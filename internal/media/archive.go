@@ -1,0 +1,282 @@
+package media
+
+import (
+	"archive/zip"
+	"errors"
+	"fmt"
+	"io"
+	"path"
+	"sort"
+	"strings"
+	"unicode"
+
+	"github.com/bodgit/sevenzip"
+	"github.com/nwaples/rardecode/v2"
+)
+
+// Archive is a read-only view of a ZIP, RAR or 7z archive.
+type Archive interface {
+	// Names lists the regular files in the archive, in archive order.
+	Names() []string
+	// ReadFiles returns the contents of the named files. Files larger than limit are skipped.
+	// RAR archives are read sequentially, so asking for several files at once is much cheaper
+	// than asking one by one.
+	ReadFiles(names []string, limit int64) (map[string][]byte, error)
+	Close() error
+}
+
+// OpenArchive opens the comic archive at p according to its format.
+// Many CBR files are really ZIPs and vice versa, so the content signature wins over the extension.
+func OpenArchive(p string, f Format) (Archive, error) {
+	switch sniffArchive(p, f) {
+	case CBZ:
+		return openZip(p)
+	case CBR:
+		return openRar(p)
+	case CB7:
+		return open7z(p)
+	}
+	return nil, fmt.Errorf("%s is not an archive format", f)
+}
+
+// ---- ZIP ----
+
+type zipArchive struct {
+	rc    *zip.ReadCloser
+	files map[string]*zip.File
+	names []string
+}
+
+func openZip(p string) (*zipArchive, error) {
+	rc, err := zip.OpenReader(p)
+	if err != nil {
+		return nil, err
+	}
+	return newZipArchive(rc), nil
+}
+
+func newZipArchive(rc *zip.ReadCloser) *zipArchive {
+	a := &zipArchive{rc: rc, files: make(map[string]*zip.File, len(rc.File))}
+	for _, f := range rc.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		a.files[f.Name] = f
+		a.names = append(a.names, f.Name)
+	}
+	return a
+}
+
+func (a *zipArchive) Names() []string { return a.names }
+func (a *zipArchive) Close() error    { return a.rc.Close() }
+
+func (a *zipArchive) ReadFiles(names []string, limit int64) (map[string][]byte, error) {
+	out := make(map[string][]byte, len(names))
+	for _, n := range names {
+		f, ok := a.files[n]
+		if !ok || int64(f.UncompressedSize64) > limit {
+			continue
+		}
+		data, err := readZipFile(f, limit)
+		if err != nil {
+			return out, fmt.Errorf("%s: %w", n, err)
+		}
+		out[n] = data
+	}
+	return out, nil
+}
+
+func readZipFile(f *zip.File, limit int64) ([]byte, error) {
+	r, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return io.ReadAll(io.LimitReader(r, limit))
+}
+
+// ---- RAR ----
+
+type rarArchive struct {
+	path  string
+	names []string
+}
+
+func openRar(p string) (*rarArchive, error) {
+	files, err := rardecode.List(p)
+	if err != nil {
+		return nil, err
+	}
+	a := &rarArchive{path: p}
+	for _, f := range files {
+		if !f.IsDir {
+			a.names = append(a.names, f.Name)
+		}
+	}
+	return a, nil
+}
+
+func (a *rarArchive) Names() []string { return a.names }
+func (a *rarArchive) Close() error    { return nil }
+
+func (a *rarArchive) ReadFiles(names []string, limit int64) (map[string][]byte, error) {
+	want := make(map[string]bool, len(names))
+	for _, n := range names {
+		want[n] = true
+	}
+	out := make(map[string][]byte, len(names))
+	if len(want) == 0 {
+		return out, nil
+	}
+	r, err := rardecode.OpenReader(a.path)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	for len(out) < len(want) {
+		h, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return out, err
+		}
+		if !want[h.Name] || h.IsDir || h.UnPackedSize > limit {
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(r, limit))
+		if err != nil {
+			return out, fmt.Errorf("%s: %w", h.Name, err)
+		}
+		out[h.Name] = data
+	}
+	return out, nil
+}
+
+// ---- 7z ----
+
+type sevenZipArchive struct {
+	rc    *sevenzip.ReadCloser
+	files map[string]*sevenzip.File
+	names []string
+}
+
+func open7z(p string) (*sevenZipArchive, error) {
+	rc, err := sevenzip.OpenReader(p)
+	if err != nil {
+		return nil, err
+	}
+	a := &sevenZipArchive{rc: rc, files: make(map[string]*sevenzip.File, len(rc.File))}
+	for _, f := range rc.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		a.files[f.Name] = f
+		a.names = append(a.names, f.Name)
+	}
+	return a, nil
+}
+
+func (a *sevenZipArchive) Names() []string { return a.names }
+func (a *sevenZipArchive) Close() error    { return a.rc.Close() }
+
+func (a *sevenZipArchive) ReadFiles(names []string, limit int64) (map[string][]byte, error) {
+	out := make(map[string][]byte, len(names))
+	for _, n := range names {
+		f, ok := a.files[n]
+		if !ok || int64(f.UncompressedSize) > limit {
+			continue
+		}
+		r, err := f.Open()
+		if err != nil {
+			return out, fmt.Errorf("%s: %w", n, err)
+		}
+		data, err := io.ReadAll(io.LimitReader(r, limit))
+		r.Close()
+		if err != nil {
+			return out, fmt.Errorf("%s: %w", n, err)
+		}
+		out[n] = data
+	}
+	return out, nil
+}
+
+// ---- helpers ----
+
+// sniffArchive looks at the first bytes of the file to find the real archive type.
+func sniffArchive(p string, fallback Format) Format {
+	head, err := readHead(p, 8)
+	if err != nil {
+		return fallback
+	}
+	switch {
+	case strings.HasPrefix(string(head), "PK\x03\x04"), strings.HasPrefix(string(head), "PK\x05\x06"):
+		return CBZ
+	case strings.HasPrefix(string(head), "Rar!\x1a\x07"):
+		return CBR
+	case strings.HasPrefix(string(head), "7z\xbc\xaf\x27\x1c"):
+		return CB7
+	}
+	return fallback
+}
+
+var imageExts = map[string]bool{
+	".jpg": true, ".jpeg": true, ".png": true, ".gif": true, ".webp": true,
+	".avif": true, ".jxl": true, ".bmp": true,
+}
+
+// IsImageName reports whether name looks like a page image inside an archive.
+func IsImageName(name string) bool {
+	base := path.Base(name)
+	if strings.HasPrefix(base, ".") || strings.Contains(name, "__MACOSX/") {
+		return false
+	}
+	return imageExts[strings.ToLower(path.Ext(base))]
+}
+
+// PageNames returns the page images of an archive in reading order (natural sort, so that
+// "page2.jpg" comes before "page10.jpg").
+func PageNames(a Archive) []string {
+	var pages []string
+	for _, n := range a.Names() {
+		if IsImageName(n) {
+			pages = append(pages, n)
+		}
+	}
+	sort.SliceStable(pages, func(i, j int) bool { return NaturalLess(pages[i], pages[j]) })
+	return pages
+}
+
+// NaturalLess compares strings case-insensitively, treating runs of digits as numbers.
+func NaturalLess(a, b string) bool {
+	ra, rb := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
+	i, j := 0, 0
+	for i < len(ra) && j < len(rb) {
+		ca, cb := ra[i], rb[j]
+		if unicode.IsDigit(ca) && unicode.IsDigit(cb) {
+			si := i
+			for i < len(ra) && unicode.IsDigit(ra[i]) {
+				i++
+			}
+			sj := j
+			for j < len(rb) && unicode.IsDigit(rb[j]) {
+				j++
+			}
+			na := strings.TrimLeft(string(ra[si:i]), "0")
+			nb := strings.TrimLeft(string(rb[sj:j]), "0")
+			if len(na) != len(nb) {
+				return len(na) < len(nb)
+			}
+			if na != nb {
+				return na < nb
+			}
+			continue
+		}
+		if ca != cb {
+			return ca < cb
+		}
+		i++
+		j++
+	}
+	return len(ra)-i < len(rb)-j
+}

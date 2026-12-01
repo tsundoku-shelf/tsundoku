@@ -7,7 +7,7 @@ It manages your collection, fetches metadata from several providers, converts fi
 you choose for each library, handles requests through **Prowlarr**, and ships a customizable reader
 that runs in the browser as an **installable PWA**.
 
-> **Status:** early scaffold, not usable yet.
+> **Status:** early development. Libraries can be scanned ([how](docs/scanning.md)); there is no UI or reader yet.
 
 ## Planned features
 
@@ -78,7 +78,8 @@ cmd/tsundoku/      server entry point
 internal/config/   configuration from environment variables
 internal/db/       SQLite and migrations
 internal/server/   HTTP API and serving the PWA
-internal/library/  scanning library folders
+internal/library/  scanning library folders into the database
+internal/media/    formats, comic archives, embedded metadata, covers
 internal/convert/  format conversion
 internal/metadata/ metadata providers
 internal/nfo/      reading/writing series.nfo and author.nfo
@@ -105,6 +106,7 @@ Configuration via environment variables:
 |---|---|---|
 | `TSUNDOKU_ADDR` | `:8080` | HTTP listen address |
 | `TSUNDOKU_DATA_DIR` | `./data` | database, covers and cache |
+| `TSUNDOKU_SCAN_INTERVAL` | `1h` | how often all libraries are rescanned (`30m`, `6h`, `0` = only at startup and on request) |
 
 ### Adding a language
 

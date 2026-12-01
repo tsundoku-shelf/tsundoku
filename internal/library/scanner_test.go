@@ -1,0 +1,257 @@
+package library_test
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"image/color"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+)
+
+var blue = color.RGBA{30, 60, 200, 255}
+
+type env struct {
+	t    testing.TB
+	db   *sql.DB
+	data string
+	root string
+	lib  library.Library
+	s    *library.Scanner
+}
+
+func newEnv(t testing.TB, kind library.Kind) *env {
+	t.Helper()
+	data := t.TempDir()
+	conn, err := db.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	root := t.TempDir()
+	var id int64
+	if err := conn.QueryRow(`INSERT INTO libraries (name, root_path, kind) VALUES ('Test', ?, ?) RETURNING id`,
+		root, string(kind)).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return &env{t: t, db: conn, data: data, root: root,
+		lib: library.Library{ID: id, Root: root, Kind: kind},
+		s:   &library.Scanner{DB: conn, DataDir: data, Workers: 3}}
+}
+
+func (e *env) write(rel string, data []byte) string { return mediatest.Write(e.t, e.root, rel, data) }
+
+func (e *env) scan(force bool) library.Result {
+	e.t.Helper()
+	res, err := e.s.Scan(context.Background(), e.lib, library.Options{Force: force})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return res
+}
+
+func (e *env) str(q string, args ...any) string {
+	e.t.Helper()
+	var s sql.NullString
+	if err := e.db.QueryRow(q, args...).Scan(&s); err != nil {
+		e.t.Fatalf("%s: %v", q, err)
+	}
+	return s.String
+}
+
+func (e *env) count(q string, args ...any) int {
+	e.t.Helper()
+	var n int
+	if err := e.db.QueryRow(q, args...).Scan(&n); err != nil {
+		e.t.Fatalf("%s: %v", q, err)
+	}
+	return n
+}
+
+// touch changes a file's modification time so the scanner notices the change even on
+// filesystems with coarse timestamps.
+func touch(t *testing.T, p string) {
+	t.Helper()
+	later := time.Now().Add(time.Minute)
+	if err := os.Chtimes(p, later, later); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestScanBookLibrary(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	cover := mediatest.PNG(200, 300, blue)
+	e.write("Terry Pratchett/author.nfo", []byte(`<author><name>Terry Pratchett</name><biography>Wrote Discworld.</biography></author>`))
+	e.write("Terry Pratchett/Discworld/series.nfo", []byte(`<series><title>Discworld</title><status>ended</status><genre>Fantasy</genre><uniqueid type="openlibrary">OL1</uniqueid></series>`))
+	e.write("Terry Pratchett/Discworld/01 - The Colour of Magic.epub", mediatest.EPUB(mediatest.EPUBOptions{
+		Title: "The Colour of Magic", Authors: []string{"Terry Pratchett"}, Cover: cover}))
+	e.write("Terry Pratchett/Discworld/04 - Mort.azw3", mediatest.MOBI("Mort", "Terry Pratchett", cover))
+	e.write("Terry Pratchett/Good Omens (1990).epub", mediatest.EPUB(mediatest.EPUBOptions{
+		Authors: []string{"Terry Pratchett", "Neil Gaiman"}}))
+	e.write("Andrzej Sapkowski/The Last Wish.epub", mediatest.EPUB(mediatest.EPUBOptions{
+		Title: "The Last Wish", Authors: []string{"Andrzej Sapkowski"}, Series: "The Witcher", SeriesIndex: "1"}))
+	e.write("Andrzej Sapkowski/notes.txt", []byte("ignored"))
+	e.write(".hidden/secret.epub", []byte("ignored"))
+
+	res := e.scan(false)
+	if res.Added != 4 || res.Failed != 0 {
+		t.Fatalf("first scan: %+v", res)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM series`); n != 2 {
+		t.Errorf("series = %d, want Discworld and The Witcher", n)
+	}
+	if got := e.str(`SELECT s.title || '|' || s.status || '|' || a.name FROM series s JOIN authors a ON a.id = s.author_id WHERE s.scan_key = 'Terry Pratchett/Discworld'`); got != "Discworld|ended|Terry Pratchett" {
+		t.Errorf("Discworld = %q", got)
+	}
+	if got := e.str(`SELECT group_concat(number || ':' || title, ', ') FROM (SELECT b.number, b.title FROM books b JOIN series s ON s.id = b.series_id WHERE s.title = 'Discworld' ORDER BY b.number)`); got != "1.0:The Colour of Magic, 4.0:Mort" {
+		t.Errorf("Discworld books = %q", got)
+	}
+	if got := e.str(`SELECT title || '|' || year || '|' || (series_id IS NULL) FROM books WHERE path LIKE '%Good Omens%'`); got != "Good Omens|1990|1" {
+		t.Errorf("Good Omens = %q", got)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM book_authors ba JOIN books b ON b.id = ba.book_id WHERE b.title = 'Good Omens'`); n != 2 {
+		t.Errorf("Good Omens authors = %d", n)
+	}
+	if got := e.str(`SELECT s.title || '|' || b.number FROM books b JOIN series s ON s.id = b.series_id WHERE b.title = 'The Last Wish'`); got != "The Witcher|1.0" {
+		t.Errorf("The Last Wish = %q", got)
+	}
+	if got := e.str(`SELECT biography || '|' || sort_name FROM authors WHERE name = 'Terry Pratchett'`); got != "Wrote Discworld.|Pratchett, Terry" {
+		t.Errorf("author = %q", got)
+	}
+	if got := e.str(`SELECT value FROM series_tags WHERE kind = 'genre'`); got != "Fantasy" {
+		t.Errorf("genre = %q", got)
+	}
+	var colourID int64
+	e.db.QueryRow(`SELECT id FROM books WHERE title = 'The Colour of Magic'`).Scan(&colourID)
+	if _, err := os.Stat(library.BookCoverPath(e.data, colourID)); err != nil {
+		t.Errorf("thumbnail missing: %v", err)
+	}
+
+	// Nothing changed: nothing is read again.
+	if res := e.scan(false); res.Unchanged != 4 || res.Added+res.Updated+res.Removed+res.Moved != 0 {
+		t.Errorf("rescan: %+v", res)
+	}
+
+	// Rename a file, delete another, change the series NFO.
+	if err := os.Rename(filepath.Join(e.root, "Terry Pratchett/Discworld/01 - The Colour of Magic.epub"),
+		filepath.Join(e.root, "Terry Pratchett/Discworld/01 - Colour of Magic.epub")); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(e.root, "Terry Pratchett/Good Omens (1990).epub"))
+	nfo := e.write("Terry Pratchett/Discworld/series.nfo", []byte(`<series><title>Scheibenwelt</title></series>`))
+	touch(t, nfo)
+
+	res = e.scan(false)
+	if res.Moved != 1 || res.Removed != 1 || res.Unchanged != 2 {
+		t.Errorf("after changes: %+v", res)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM books WHERE id = ? AND path LIKE '%01 - Colour of Magic.epub'`, colourID); n != 1 {
+		t.Error("moved file did not keep its id")
+	}
+	if got := e.str(`SELECT title FROM series WHERE scan_key = 'Terry Pratchett/Discworld'`); got != "Scheibenwelt" {
+		t.Errorf("series title after NFO change = %q", got)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM authors WHERE name = 'Neil Gaiman'`); n != 0 {
+		t.Error("orphaned author was not removed")
+	}
+
+	// A forced scan reads everything again.
+	if res := e.scan(true); res.Updated != 3 {
+		t.Errorf("forced scan: %+v", res)
+	}
+}
+
+func TestScanMangaAndComics(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	page := mediatest.PNG(100, 150, blue)
+	e.write("Yotsuba&!/Yotsuba&! v01.cbz", mediatest.Zip(mediatest.File{Name: "001.png", Data: page}))
+	e.write("Yotsuba&!/Yotsuba&! v02.cbr", mediatest.RAR(mediatest.File{Name: "001.png", Data: page}))
+	e.write("Berserk v03.cb7", mediatest.SevenZip(mediatest.File{Name: "a.png", Data: page}))
+	e.write("Yotsuba&!/cover.png", mediatest.PNG(100, 150, blue))
+	e.scan(false)
+
+	if got := e.str(`SELECT group_concat(title, ', ') FROM (SELECT title FROM series ORDER BY title)`); got != "Berserk, Yotsuba&!" {
+		t.Errorf("series = %q", got)
+	}
+	if got := e.str(`SELECT group_concat(v, ', ') FROM (SELECT b.number || '/' || b.page_count || '/' || b.format AS v FROM books b JOIN series s ON s.id = b.series_id WHERE s.title = 'Yotsuba&!' ORDER BY b.number)`); got != "1.0/1/cbz, 2.0/1/cbr" {
+		t.Errorf("volumes = %q", got)
+	}
+	var sid int64
+	e.db.QueryRow(`SELECT id FROM series WHERE title = 'Yotsuba&!'`).Scan(&sid)
+	if _, err := os.Stat(library.SeriesCoverPath(e.data, sid)); err != nil {
+		t.Errorf("series cover missing: %v", err)
+	}
+
+	c := newEnv(t, library.KindComic)
+	c.write("Image/Saga (2012)/Saga #001 (2012).cbz", mediatest.Zip(
+		mediatest.File{Name: "01.png", Data: page},
+		mediatest.ComicInfo("Title", "Chapter One", "Number", "1", "Writer", "Brian K. Vaughan")))
+	c.write("Image/Saga (2012)/broken #002.cbz", []byte("not a zip"))
+	res := c.scan(false)
+	if res.Added != 2 || res.Failed != 1 {
+		t.Errorf("comic scan: %+v", res)
+	}
+	if got := c.str(`SELECT title || '|' || publisher || '|' || year FROM series`); got != "Saga|Image|2012" {
+		t.Errorf("comic series = %q", got)
+	}
+	if got := c.str(`SELECT b.title || '|' || a.name || '|' || ba.role FROM books b JOIN book_authors ba ON ba.book_id = b.id JOIN authors a ON a.id = ba.author_id`); got != "Chapter One|Brian K. Vaughan|writer" {
+		t.Errorf("comic book = %q", got)
+	}
+	if got := c.str(`SELECT scan_error IS NOT NULL FROM books WHERE path LIKE '%broken%'`); got != "1" {
+		t.Error("broken file has no scan_error")
+	}
+}
+
+func TestScanRefusesEmptyOrMissingFolder(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	p := e.write("A/A v01.cbz", mediatest.Zip(mediatest.File{Name: "1.png", Data: mediatest.PNG(5, 5, blue)}))
+	e.scan(false)
+
+	// An unmounted drive shows up as an empty folder: keep the library as it is.
+	os.RemoveAll(filepath.Dir(p))
+	_, err := e.s.Scan(context.Background(), e.lib, library.Options{})
+	if !errors.Is(err, library.ErrLibraryUnavailable) {
+		t.Fatalf("err = %v, want ErrLibraryUnavailable", err)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM books`); n != 1 {
+		t.Errorf("books = %d, want 1", n)
+	}
+
+	e.lib.Root = filepath.Join(e.root, "missing")
+	if _, err := e.s.Scan(context.Background(), e.lib, library.Options{}); !errors.Is(err, library.ErrLibraryUnavailable) {
+		t.Fatalf("err = %v, want ErrLibraryUnavailable", err)
+	}
+}
+
+// BenchmarkRescan measures an incremental scan of an unchanged library of 5,000 volumes,
+// the common case for periodic scans.
+func BenchmarkRescan(b *testing.B) {
+	e := newEnv(b, library.KindManga)
+	page := mediatest.PNG(20, 30, blue)
+	file := mediatest.Zip(mediatest.File{Name: "1.png", Data: page})
+	for s := 0; s < 250; s++ {
+		for v := 1; v <= 20; v++ {
+			p := filepath.Join(e.root, fmt.Sprintf("Series %03d/Series %03d v%02d.cbz", s, s, v))
+			os.MkdirAll(filepath.Dir(p), 0o755)
+			os.WriteFile(p, file, 0o644)
+		}
+	}
+	start := time.Now()
+	if _, err := e.s.Scan(context.Background(), e.lib, library.Options{}); err != nil {
+		b.Fatal(err)
+	}
+	b.Logf("initial scan of 5000 files: %v", time.Since(start))
+	b.ResetTimer()
+	for b.Loop() {
+		if _, err := e.s.Scan(context.Background(), e.lib, library.Options{}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

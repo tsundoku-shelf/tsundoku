@@ -13,6 +13,7 @@ import (
 
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/server"
 	"github.com/Jeansy91/tsundoku/web"
 )
@@ -28,7 +29,10 @@ func main() {
 }
 
 func run() error {
-	cfg := config.FromEnv()
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return err
+	}
 
 	database, err := db.Open(cfg.DataDir)
 	if err != nil {
@@ -36,14 +40,24 @@ func run() error {
 	}
 	defer database.Close()
 
-	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           server.New(database, web.Dist()),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Scan all libraries at startup and then every ScanInterval. Scans only read new and changed
+	// files, so this is cheap for libraries that did not change.
+	scanner := &library.Scanner{DB: database, DataDir: cfg.DataDir}
+	scans := library.NewManager(ctx, scanner, cfg.ScanInterval)
+	go scans.Run(ctx)
+	defer func() {
+		stop() // cancel running scans, also when the server failed to start
+		scans.Wait()
+	}()
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           server.New(database, web.Dist(), scans, cfg.DataDir),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 
 	go func() {
 		<-ctx.Done()

@@ -10,10 +10,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/Jeansy91/tsundoku/internal/library"
 )
 
-// New returns the root HTTP handler. dist holds the built web app.
-func New(db *sql.DB, dist fs.FS) http.Handler {
+// New returns the root HTTP handler. dist holds the built web app, scans runs library scans and
+// dataDir holds the database, thumbnails and cache.
+func New(db *sql.DB, dist fs.FS, scans *library.Manager, dataDir string) http.Handler {
+	libs := &libraryAPI{db: db, scans: scans, dataDir: dataDir}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.RealIP, middleware.Logger, middleware.Recoverer)
 
@@ -25,6 +29,7 @@ func New(db *sql.DB, dist fs.FS) http.Handler {
 			}
 			writeJSON(w, http.StatusOK, map[string]string{"status": status})
 		})
+		libs.routes(r)
 	})
 
 	r.Handle("/*", spaHandler(dist))
