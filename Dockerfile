@@ -7,7 +7,7 @@ COPY web/ ./
 RUN npm run build
 
 # --- Go binary ---
-FROM golang:1.24-bookworm AS server
+FROM golang:1.26-bookworm AS server
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

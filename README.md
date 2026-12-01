@@ -49,7 +49,7 @@ web/               PWA (React + Vite), wird ins Binary eingebettet
 
 ## Entwicklung
 
-Voraussetzungen: Go 1.24+, Node.js 22+.
+Voraussetzungen: Go 1.26+, Node.js 22+.
 
 ```sh
 make build        # baut die PWA und das Go-Binary nach bin/tsundoku
