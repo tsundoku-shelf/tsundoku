@@ -5,9 +5,21 @@ CREATE TABLE libraries (
     name        TEXT NOT NULL,
     root_path   TEXT NOT NULL UNIQUE,
     kind        TEXT NOT NULL CHECK (kind IN ('book', 'manga', 'comic')),
-    -- Target format that imported files are converted to, e.g. 'epub' or 'cbz'.
+    -- 'managed': Tsundoku renames, sorts and converts files.
+    -- 'readonly': files and folders are never touched.
+    mode        TEXT NOT NULL DEFAULT 'readonly' CHECK (mode IN ('managed', 'readonly')),
+    -- Target format that imported files are converted to, e.g. 'epub' or 'cbz' (managed only).
     target_format TEXT,
+    -- Naming template for managed libraries, e.g. '{author}/{series}/{number} - {title}'.
+    naming_template TEXT,
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE authors (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL,
+    sort_name   TEXT,
+    UNIQUE (name)
 );
 
 CREATE TABLE series (
@@ -36,6 +48,25 @@ CREATE TABLE books (
 );
 CREATE INDEX idx_books_series ON books(series_id);
 CREATE INDEX idx_books_library ON books(library_id);
+
+CREATE TABLE book_authors (
+    book_id     INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    author_id   INTEGER NOT NULL REFERENCES authors(id) ON DELETE CASCADE,
+    role        TEXT NOT NULL DEFAULT 'author', -- author, writer, artist, translator, ...
+    PRIMARY KEY (book_id, author_id, role)
+);
+
+CREATE TABLE collections (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE collection_series (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    series_id     INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (collection_id, series_id)
+);
 
 CREATE VIRTUAL TABLE books_fts USING fts5(title, content='books', content_rowid='id');
 CREATE TRIGGER books_ai AFTER INSERT ON books BEGIN

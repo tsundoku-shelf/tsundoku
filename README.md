@@ -20,6 +20,27 @@ anpassbaren Reader mit, der als **installierbare PWA** im Browser läuft.
 - **PWA**: installierbar, offline lesen
 - später: OPDS-Feed, Kobo-Sync, mehrere Benutzer
 
+## Bibliotheksaufbau
+
+Bibliothek → Serie → Band/Ausgabe → Datei, bei Büchern zusätzlich Autoren. Sammlungen fassen Serien
+zusammen, ohne Dateien zu verschieben.
+
+Jede Bibliothek hat einen Typ (Buch, Manga, Comic) und einen **Modus**:
+
+- **verwalten**: Tsundoku benennt Dateien nach einem Schema um, sortiert sie ein und konvertiert sie ins Zielformat
+- **nur lesen**: Ordner und Dateien bleiben unangetastet
+
+Standard-Benennung im Modus *verwalten*:
+
+| Typ | Schema |
+|---|---|
+| Bücher | `{Autor}/{Serie}/{Nr} - {Titel}.epub`, ohne Serie `{Autor}/{Titel} ({Jahr}).epub` |
+| Manga | `{Serie}/{Serie} v01.cbz` |
+| Comics | `{Verlag}/{Serie} ({Startjahr})/{Serie} #001 ({Jahr}).cbz` |
+
+Metadaten werden zusätzlich in die Dateien geschrieben (OPF im EPUB, ComicInfo.xml im CBZ), damit die
+Bibliothek auch ohne Tsundoku vollständig bleibt.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Warum |
