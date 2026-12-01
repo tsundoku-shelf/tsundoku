@@ -1,22 +1,22 @@
-# NFO-Dateien
+# NFO files
 
-Metadaten zu **Serien** und **Autoren** liegen als NFO-Datei im jeweiligen Ordner. Das Format ist
-XML im Stil von Kodi/Jellyfin, also mit jedem Texteditor lesbar und änderbar.
+Metadata for **series** and **authors** lives in an NFO file inside the respective folder. The format is
+XML in the style of Kodi/Jellyfin, so it can be read and edited with any text editor.
 
 ```
-Bücher/
+Books/
   Terry Pratchett/
     author.nfo
-    Scheibenwelt/
+    Discworld/
       series.nfo
-      01 - Die Farben der Magie.epub
+      01 - The Colour of Magic.epub
 Manga/
   Yotsuba&!/
     series.nfo
     Yotsuba&! v01.cbz
 ```
 
-Metadaten einzelner Bände bleiben in der Datei selbst (OPF im EPUB, ComicInfo.xml im CBZ).
+Metadata for single volumes stays inside the file itself (OPF in EPUB, ComicInfo.xml in CBZ).
 
 ## series.nfo
 
@@ -34,13 +34,13 @@ Metadaten einzelner Bände bleiben in der Datei selbst (OPF im EPUB, ComicInfo.x
   <readingdirection>rtl</readingdirection> <!-- ltr | rtl | vertical -->
   <agerating>all</agerating>
   <summary>…</summary>
-  <author>Kiyohiko Azuma</author>          <!-- mehrfach möglich -->
-  <genre>Comedy</genre>                    <!-- mehrfach möglich -->
-  <tag>Slice of Life</tag>                 <!-- mehrfach möglich -->
+  <author>Kiyohiko Azuma</author>          <!-- repeatable -->
+  <genre>Comedy</genre>                    <!-- repeatable -->
+  <tag>Slice of Life</tag>                 <!-- repeatable -->
   <totalvolumes>15</totalvolumes>
   <uniqueid type="anilist">30104</uniqueid>
   <uniqueid type="mangadex">58be6aa6-…</uniqueid>
-  <lockedfield>summary</lockedfield>       <!-- wird beim Metadaten-Abgleich nicht überschrieben -->
+  <lockedfield>summary</lockedfield>       <!-- never overwritten by metadata refresh -->
 </series>
 ```
 
@@ -60,14 +60,13 @@ Metadaten einzelner Bände bleiben in der Datei selbst (OPF im EPUB, ComicInfo.x
 </author>
 ```
 
-## Regeln
+## Rules
 
-- **Lesen:** Beim Scan liest Tsundoku vorhandene NFO-Dateien in jeder Bibliothek, auch im Modus *nur lesen*.
-  Werte aus der NFO haben Vorrang vor Werten der Metadaten-Anbieter.
-- **Schreiben:** Nur im Modus *verwalten* legt Tsundoku NFO-Dateien an und aktualisiert sie, wenn sich
-  Metadaten ändern. Im Modus *nur lesen* bleiben sie unangetastet.
-- **Gesperrte Felder:** Felder in `<lockedfield>` überschreibt der automatische Abgleich nie. Wer eine
-  Zusammenfassung von Hand korrigiert, sperrt sie damit.
-- **Anbieter-IDs:** `<uniqueid>` verknüpft die Serie fest mit einem Anbieter, sodass die Suche danach
-  nicht mehr raten muss.
-- Unbekannte Elemente werden beim Lesen ignoriert.
+- **Reading:** during a scan Tsundoku reads existing NFO files in every library, including read-only
+  ones. Values from an NFO take precedence over values from metadata providers.
+- **Writing:** Tsundoku creates and updates NFO files only in *managed* libraries. In *read-only*
+  libraries they are left untouched.
+- **Locked fields:** fields listed in `<lockedfield>` are never overwritten by the automatic refresh.
+  Correct a summary by hand and lock it to keep it.
+- **Provider IDs:** `<uniqueid>` pins the series to a provider entry, so matching no longer has to guess.
+- Unknown elements are ignored when reading.

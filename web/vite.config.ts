@@ -11,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: 'Tsundoku',
         short_name: 'Tsundoku',
-        description: 'Deine Bibliothek für Bücher, Manga und Comics',
+        description: 'Your library for books, manga and comics',
         theme_color: '#1b1a22',
         background_color: '#1b1a22',
         display: 'standalone',

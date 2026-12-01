@@ -1,105 +1,115 @@
 # Tsundoku 📚
 
-> *積ん読 (tsundoku)*: Bücher kaufen und ungelesen stapeln.
+> *積ん読 (tsundoku)*: buying books and letting them pile up unread.
 
-Tsundoku ist eine selbst gehostete Bibliothek und ein Reader für **Bücher, Manga und Comics**.
-Es verwaltet deine Sammlung, lädt Metadaten automatisch aus mehreren Quellen, konvertiert Dateien
-in dein gewähltes Bibliotheksformat, nimmt Requests über **Prowlarr** entgegen und bringt einen
-anpassbaren Reader mit, der als **installierbare PWA** im Browser läuft.
+Tsundoku is a self-hosted library and reader for **books, manga and comics**.
+It manages your collection, fetches metadata from several providers, converts files into the format
+you choose for each library, handles requests through **Prowlarr**, and ships a customizable reader
+that runs in the browser as an **installable PWA**.
 
-> **Status:** frühes Grundgerüst, noch nicht nutzbar.
+> **Status:** early scaffold, not usable yet.
 
-## Geplante Funktionen
+## Planned features
 
-- **Bibliotheken** für Bücher, Manga und Comics mit Serien, Bänden und Lesefortschritt
-- **Reader** im Browser: EPUB, PDF, CBZ/CBR, anpassbar (Schrift, Ränder, Themes, Seitenmodus,
-  Rechts-nach-links, Doppelseite, Webtoon-Scroll)
-- **Konvertierung** in ein Zielformat pro Bibliothek (z. B. alles nach EPUB bzw. CBZ)
-- **Metadaten** von mehreren Anbietern, zusammengeführt und als OPF / ComicInfo.xml gespeichert
-- **Requests**: Suche über Prowlarr, Übergabe an qBittorrent / SABnzbd, automatischer Import
-- **PWA**: installierbar, offline lesen
-- **Mehrere Benutzer** mit eigenem Lesefortschritt und eigenen Reader-Einstellungen
-- später: OPDS-Feed, Kobo-Sync
+- **Libraries** for books, manga and comics with series, volumes and reading progress
+- **Reader** in the browser: EPUB, PDF, CBZ/CBR, customizable (fonts, margins, themes, page mode,
+  right-to-left, double page, webtoon scroll)
+- **Conversion** into one target format per library (e.g. everything to EPUB or CBZ)
+- **Metadata** from several providers, merged and stored next to your files
+- **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import
+- **Multiple users** with roles, their own reading progress and reader settings
+- **Multiple languages** in the UI
+- **PWA**: installable, read offline
+- later: OPDS feed, Kobo sync
 
-## Bibliotheksaufbau
+## Library structure
 
-Bibliothek → Serie → Band/Ausgabe → Datei, bei Büchern zusätzlich Autoren. Sammlungen fassen Serien
-zusammen, ohne Dateien zu verschieben.
+Library → series → volume/issue → file; books also have authors. Collections group series without
+moving files.
 
-Jede Bibliothek hat einen Typ (Buch, Manga, Comic) und einen **Modus**:
+Every library has a type (book, manga, comic) and a **mode**:
 
-- **verwalten**: Tsundoku benennt Dateien nach einem Schema um, sortiert sie ein und konvertiert sie ins Zielformat
-- **nur lesen**: Ordner und Dateien bleiben unangetastet
+- **managed**: Tsundoku renames files according to a naming template, sorts them into folders and
+  converts them into the target format
+- **read-only**: folders and files are never touched
 
-Standard-Benennung im Modus *verwalten*:
+Default naming in *managed* mode:
 
-| Typ | Schema |
+| Type | Template |
 |---|---|
-| Bücher | `{Autor}/{Serie}/{Nr} - {Titel}.epub`, ohne Serie `{Autor}/{Titel} ({Jahr}).epub` |
-| Manga | `{Serie}/{Serie} v01.cbz` |
-| Comics | `{Verlag}/{Serie} ({Startjahr})/{Serie} #001 ({Jahr}).cbz` |
+| Books | `{Author}/{Series}/{Number} - {Title}.epub`, without a series `{Author}/{Title} ({Year}).epub` |
+| Manga | `{Series}/{Series} v01.cbz` (one file per volume) |
+| Comics | `{Publisher}/{Series} ({Start year})/{Series} #001 ({Year}).cbz` |
 
-Metadaten liegen zusätzlich auf der Platte, damit die Bibliothek auch ohne Tsundoku vollständig bleibt:
+Metadata is also kept on disk, so the library stays complete without Tsundoku:
 
-- **Serien und Autoren:** `series.nfo` bzw. `author.nfo` im jeweiligen Ordner ([Format](docs/nfo.md))
-- **Einzelne Bände:** in der Datei selbst (OPF im EPUB, ComicInfo.xml im CBZ)
+- **Series and authors:** `series.nfo` / `author.nfo` in the respective folder ([format](docs/nfo.md))
+- **Single volumes:** inside the file itself (OPF in EPUB, ComicInfo.xml in CBZ)
 
-## Benutzer und Rollen
+## Users and roles
 
-| Rolle | Darf |
+| Role | Can |
 |---|---|
-| Admin | alles, inkl. Benutzer, Einstellungen und Bibliotheken |
-| Bibliothekar | Metadaten bearbeiten, Requests freigeben, Scans und Konvertierungen starten |
-| Leser | lesen und Requests stellen (die freigegeben werden müssen) |
+| Admin | everything, including users, settings and libraries |
+| Librarian | edit metadata, approve requests, start scans and conversions |
+| Reader | read and file requests (which need approval) |
 
-Pro Benutzer einstellbar: sichtbare Bibliotheken, Requests ohne Freigabe, Altersgrenze (z. B. für Kinderkonten).
+Per user: visible libraries, requests without approval, and an optional age rating limit
+(e.g. for children's accounts).
 
-## Tech-Stack
+## Tech stack
 
-| Bereich | Wahl | Warum |
+| Area | Choice | Why |
 |---|---|---|
-| Backend | Go (chi) | Ein schlankes Binary, schnell beim Scannen großer Bibliotheken und beim Streamen von Seiten aus Archiven |
-| Datenbank | SQLite (WAL, FTS5), reiner Go-Treiber | Kein Zusatzdienst, Volltextsuche eingebaut |
-| Frontend | React, Vite, TypeScript, TanStack Query, Motion | Großes Ökosystem, flüssige Animationen |
-| PWA | vite-plugin-pwa (Workbox) | Installierbar, Offline-Cache |
-| Reader | foliate-js (EPUB/MOBI/FB2), PDF.js, eigener Bild-Reader für Manga/Comics | |
-| Konvertierung | Calibre `ebook-convert`, 7z / unar / MuPDF | Bewährte Werkzeuge, im Docker-Image enthalten |
-| Metadaten | Open Library, Google Books, Hardcover, AniList, MangaDex, MangaUpdates, ComicVine, Metron | |
-| Deployment | Docker (amd64/arm64) über GHCR | |
+| Backend | Go (chi) | Single lean binary, fast at scanning large libraries and streaming pages from archives |
+| Database | SQLite (WAL, FTS5), pure-Go driver | No extra service, built-in full-text search |
+| Frontend | React, Vite, TypeScript, TanStack Query, Motion | Large ecosystem, smooth animations |
+| i18n | i18next / react-i18next | UI translations, language detection |
+| PWA | vite-plugin-pwa (Workbox) | Installable, offline cache |
+| Reader | foliate-js (EPUB/MOBI/FB2), PDF.js, custom image reader for manga/comics | |
+| Conversion | Calibre `ebook-convert`, 7z / unar / MuPDF | Proven tools, included in the Docker image |
+| Metadata | Open Library, Google Books, Hardcover, AniList, MangaDex, MangaUpdates, ComicVine, Metron | |
+| Deployment | Docker (amd64/arm64) via GHCR | |
 
-## Projektstruktur
+## Project layout
 
 ```
-cmd/tsundoku/      Einstiegspunkt des Servers
-internal/config/   Konfiguration aus Umgebungsvariablen
-internal/db/       SQLite und Migrationen
-internal/server/   HTTP-API und Auslieferung der PWA
-internal/library/  Scannen der Bibliotheksordner
-internal/convert/  Formatkonvertierung
-internal/metadata/ Metadaten-Anbieter
-internal/nfo/      series.nfo und author.nfo lesen/schreiben
-internal/requests/ Prowlarr und Download-Clients
-web/               PWA (React + Vite), wird ins Binary eingebettet
+cmd/tsundoku/      server entry point
+internal/config/   configuration from environment variables
+internal/db/       SQLite and migrations
+internal/server/   HTTP API and serving the PWA
+internal/library/  scanning library folders
+internal/convert/  format conversion
+internal/metadata/ metadata providers
+internal/nfo/      reading/writing series.nfo and author.nfo
+internal/requests/ Prowlarr and download clients
+web/               PWA (React + Vite), embedded into the binary
+web/src/locales/   UI translations
 ```
 
-## Entwicklung
+## Development
 
-Voraussetzungen: Go 1.26+, Node.js 22+.
+Requirements: Go 1.26+, Node.js 22+.
 
 ```sh
-make build        # baut die PWA und das Go-Binary nach bin/tsundoku
-./bin/tsundoku    # startet auf http://localhost:8080
+make build        # builds the PWA and the Go binary into bin/tsundoku
+./bin/tsundoku    # starts on http://localhost:8080
 
-make dev-web      # Vite-Dev-Server mit Hot Reload (leitet /api an :8080 weiter)
+make dev-web      # Vite dev server with hot reload (proxies /api to :8080)
 make test         # go vet + go test
 ```
 
-Konfiguration über Umgebungsvariablen:
+Configuration via environment variables:
 
-| Variable | Standard | Bedeutung |
+| Variable | Default | Meaning |
 |---|---|---|
-| `TSUNDOKU_ADDR` | `:8080` | Adresse des HTTP-Servers |
-| `TSUNDOKU_DATA_DIR` | `./data` | Datenbank, Cover und Cache |
+| `TSUNDOKU_ADDR` | `:8080` | HTTP listen address |
+| `TSUNDOKU_DATA_DIR` | `./data` | database, covers and cache |
+
+### Adding a language
+
+Copy `web/src/locales/en.json` to `web/src/locales/<code>.json`, translate the values and register the
+file in `web/src/i18n.ts`.
 
 ## Docker
 
@@ -107,8 +117,8 @@ Konfiguration über Umgebungsvariablen:
 docker compose up -d
 ```
 
-Passe vorher in `docker-compose.yml` die Pfade zu Bibliothek und Downloads an.
+Adjust the library and download paths in `docker-compose.yml` first.
 
-## Lizenz
+## License
 
 [AGPL-3.0](LICENSE)

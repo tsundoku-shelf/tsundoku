@@ -1,0 +1,7 @@
+{
+  "app": {
+    "tagline": "Books, manga and comics in one place.",
+    "serverStatus": "Server: {{status}}",
+    "serverUnreachable": "unreachable"
+  }
+}

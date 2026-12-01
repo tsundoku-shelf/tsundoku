@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
+import { useTranslation } from 'react-i18next'
 
 type Health = { status: string }
 
 export default function App() {
+  const { t } = useTranslation()
   const health = useQuery({
     queryKey: ['health'],
     queryFn: async (): Promise<Health> => {
@@ -32,9 +34,11 @@ export default function App() {
         ))}
       </motion.div>
       <h1>Tsundoku</h1>
-      <p className="tagline">Bücher, Manga und Comics an einem Ort.</p>
+      <p className="tagline">{t('app.tagline')}</p>
       <p className="status">
-        Server: {health.isPending ? '…' : health.isError ? 'nicht erreichbar' : health.data.status}
+        {t('app.serverStatus', {
+          status: health.isPending ? '…' : health.isError ? t('app.serverUnreachable') : health.data.status,
+        })}
       </p>
     </main>
   )
