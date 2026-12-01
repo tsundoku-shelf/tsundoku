@@ -1,0 +1,152 @@
+package library
+
+import (
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Kind is the type of a library.
+type Kind string
+
+const (
+	KindBook  Kind = "book"
+	KindManga Kind = "manga"
+	KindComic Kind = "comic"
+)
+
+// pathInfo is what the folder layout and file name say about a file.
+//
+//	Books:  {Author}/{Series}/{Number} - {Title}.epub   or   {Author}/{Title} ({Year}).epub
+//	Manga:  {Series}/{Series} v01.cbz
+//	Comics: {Publisher}/{Series} ({Start year})/{Series} #001 ({Year}).cbz
+//
+// Deviating layouts are handled gracefully: the deepest folder is the series, files in the library
+// root get their series from the file name or the embedded metadata.
+type pathInfo struct {
+	Author     string // books: the first folder
+	AuthorDir  string // relative folder of the author, for author.nfo
+	Publisher  string // comics: the first of two or more folders
+	Series     string // series title derived from the folder (or file name)
+	SeriesYear int    // "(2016)" in a comic series folder
+	SeriesDir  string // relative series folder; "" if the series does not come from a folder
+	Title      string
+	Number     *float64
+	Year       int
+}
+
+var (
+	reTrailingYear = regexp.MustCompile(`\s*\((\d{4})\)\s*$`)
+	reBrackets     = regexp.MustCompile(`\s*(\[[^\]]*\]|\{[^}]*\})`)
+	reParens       = regexp.MustCompile(`\s*\([^)]*\)`)
+	reBookNumber   = regexp.MustCompile(`^(\d+(?:\.\d+)?)\s*[-–._]\s*(.+)$`)
+	reVolume       = regexp.MustCompile(`(?i)(?:^|[\s_.-])(?:v|vol\.?|volume|band|bd\.?|tome)\s*\.?\s*(\d+(?:\.\d+)?)(?:\b|$)`)
+	reIssue        = regexp.MustCompile(`#\s*(\d+(?:\.\d+)?)`)
+	reTrailingNum  = regexp.MustCompile(`(?:^|[\s_.-])(\d+(?:\.\d+)?)\s*$`)
+)
+
+// parsePath derives author, series, title and number from a path relative to the library root
+// (slash-separated).
+func parsePath(kind Kind, rel string) pathInfo {
+	dir, file := path.Split(rel)
+	dir = strings.Trim(dir, "/")
+	var dirs []string
+	if dir != "" {
+		dirs = strings.Split(dir, "/")
+	}
+	stem := strings.TrimSuffix(file, path.Ext(file))
+	var pi pathInfo
+
+	switch kind {
+	case KindBook:
+		if len(dirs) >= 1 {
+			pi.Author = dirs[0]
+			pi.AuthorDir = dirs[0]
+		}
+		if len(dirs) >= 2 {
+			pi.SeriesDir = dir
+			pi.Series, _ = splitYear(dirs[len(dirs)-1])
+		}
+		title := stem
+		if m := reBookNumber.FindStringSubmatch(title); m != nil && pi.SeriesDir != "" {
+			if n, err := strconv.ParseFloat(m[1], 64); err == nil {
+				pi.Number = &n
+				title = m[2]
+			}
+		}
+		pi.Title, pi.Year = splitYear(title)
+
+	case KindManga, KindComic:
+		if len(dirs) >= 1 {
+			pi.SeriesDir = dir
+			pi.Series, pi.SeriesYear = splitYear(dirs[len(dirs)-1])
+		}
+		if kind == KindComic && len(dirs) >= 2 {
+			pi.Publisher = dirs[0]
+		}
+		clean := reBrackets.ReplaceAllString(stem, "")
+		_, pi.Year = splitYear(clean)
+		noParens := strings.TrimSpace(reParens.ReplaceAllString(clean, ""))
+
+		var loc []int
+		if kind == KindComic {
+			loc = reIssue.FindStringSubmatchIndex(noParens)
+		}
+		if loc == nil {
+			loc = reVolume.FindStringSubmatchIndex(noParens)
+		}
+		if loc == nil {
+			loc = reTrailingNum.FindStringSubmatchIndex(noParens)
+		}
+		if loc != nil {
+			if n, err := strconv.ParseFloat(noParens[loc[2]:loc[3]], 64); err == nil {
+				pi.Number = &n
+			}
+			if pi.Series == "" {
+				// File directly in the library root: the series is what precedes the number.
+				pi.Series = strings.TrimRight(strings.TrimSpace(noParens[:loc[0]]), " -_.,")
+			}
+		}
+		if pi.Series == "" {
+			pi.Series = noParens
+		}
+		pi.Title = strings.TrimSpace(clean)
+	}
+	return pi
+}
+
+// splitYear turns "Saga (2012)" into ("Saga", 2012).
+func splitYear(s string) (string, int) {
+	if m := reTrailingYear.FindStringSubmatchIndex(s); m != nil {
+		y, _ := strconv.Atoi(s[m[2]:m[3]])
+		if y >= 1800 && y <= 2200 {
+			return strings.TrimSpace(s[:m[0]]), y
+		}
+	}
+	return strings.TrimSpace(s), 0
+}
+
+// sortName turns "Terry Pratchett" into "Pratchett, Terry". Names that already contain a comma,
+// or consist of one word, are returned unchanged.
+func sortName(name string) string {
+	if strings.Contains(name, ",") {
+		return name
+	}
+	f := strings.Fields(name)
+	if len(f) < 2 {
+		return name
+	}
+	return f[len(f)-1] + ", " + strings.Join(f[:len(f)-1], " ")
+}
+
+// sortTitle drops leading articles so that "The Expanse" sorts under E.
+func sortTitle(title string) string {
+	lower := strings.ToLower(title)
+	for _, a := range []string{"the ", "a ", "an ", "der ", "die ", "das ", "ein ", "eine "} {
+		if strings.HasPrefix(lower, a) && len(title) > len(a) {
+			return strings.TrimSpace(title[len(a):]) + ", " + strings.TrimSpace(title[:len(a)])
+		}
+	}
+	return title
+}

@@ -1,0 +1,87 @@
+# Library scanning
+
+The scanner keeps the database in sync with the files in each library folder. It never changes
+files, in *managed* or *read-only* libraries alike; renaming and converting are separate steps.
+
+## When scans run
+
+- when a library is created
+- at startup and then every `TSUNDOKU_SCAN_INTERVAL` (default `1h`, `0` disables it)
+- on request: `POST /api/v1/libraries/{id}/scan` (add `?force=1` to re-read every file)
+
+Only one scan per library runs at a time; different libraries are scanned in parallel.
+
+## Incremental scans
+
+A scan walks the folder and compares each file's size and modification time with the database.
+Only new and changed files are opened, so rescanning a large library that did not change costs
+little more than listing its folders (5,000 volumes: about 20 ms on a test machine).
+
+Files are read in parallel (one worker per CPU, at least 4) and written in batches of 200 per
+transaction, so the web UI stays responsive during a scan.
+
+- **Moved or renamed files** are recognized by a fingerprint (size plus the first and last 64 KiB)
+  and keep their ID, so reading progress survives a rename.
+- **Deleted files** are removed from the database, together with series and authors that no longer
+  have any books.
+- **Unreadable files** (corrupt, DRM-protected) are still listed, with `scan_error` set.
+- **Missing folders:** if the library folder is missing, or empty while the database still has
+  books for it, the scan is aborted without changing anything. An unmounted drive therefore does not
+  wipe the library.
+
+Hidden files and folders (starting with `.`) as well as `@eaDir`, `#recycle`, `$RECYCLE.BIN` and
+`__MACOSX` are ignored.
+
+## Supported formats
+
+| Format | Metadata | Cover |
+|---|---|---|
+| EPUB (`.epub`, `.kepub`) | OPF: title, creators with roles, series (calibre and EPUB 3), description, publisher, date, language, ISBN | cover image from the OPF |
+| MOBI / AZW / AZW3 | EXTH: title, author, description, publisher, date, language, ISBN | embedded cover image |
+| PDF | info dictionary: title, author, subject, date; page count | page 1 rendered with MuPDF (`mutool`, included in the Docker image) |
+| CBZ / CBR / CB7 | `ComicInfo.xml`: title, series, number, creators, publisher, date, language, age rating, right-to-left; page count | `FrontCover` page from ComicInfo, else the first image |
+
+Comic archives are opened by content, not extension, so a `.cbr` that is really a ZIP works. RAR and
+7z are read in pure Go; no `unrar` or `7z` is needed. Pages are sorted naturally (`2.jpg` before
+`10.jpg`).
+
+Thumbnails (400 px wide JPEG) are stored in `$TSUNDOKU_DATA_DIR/covers/`.
+
+## From folders to series
+
+The folder layout decides which series a file belongs to; embedded metadata fills in the details.
+
+| Library | Layout | Series | Number |
+|---|---|---|---|
+| Books | `{Author}/{Series}/{Number} - {Title}.epub` | series folder | `01 - ` prefix, or the OPF series index |
+| Books | `{Author}/{Title} ({Year}).epub` | series from the OPF if it names one, else none | OPF series index |
+| Manga | `{Series}/{Series} v01.cbz` | series folder | `v01`, `Vol. 1`, `Volume 1`, `Band 1` or a trailing number |
+| Comics | `{Publisher}/{Series} ({Year})/{Series} #001 ({Year}).cbz` | series folder (year split off) | `#001` or a trailing number |
+
+Files directly in the library root get their series from the file name (`Berserk v03.cbz` → Berserk).
+For comics and manga, `<Number>` from ComicInfo.xml wins over the file name.
+
+Series folder metadata:
+
+- `series.nfo` overrides the folder name and fills summary, status, genres, tags and provider IDs
+  ([format](nfo.md)). It is only re-read when it changes.
+- `author.nfo` in an author folder (book libraries) sets the author's name, biography and sort name.
+- `cover.jpg`, `folder.jpg` or `poster.jpg` (also `.png`/`.webp`) in a series folder is used as the
+  series cover; otherwise the cover of the first volume.
+
+## API
+
+| Request | Description |
+|---|---|
+| `GET /api/v1/libraries` | libraries with counts and scan status |
+| `POST /api/v1/libraries` | create: `{"name", "root_path", "kind": "book"\|"manga"\|"comic", "mode": "readonly"\|"managed", "target_format"}`; starts a scan |
+| `GET /api/v1/libraries/{id}` | one library |
+| `DELETE /api/v1/libraries/{id}` | remove the library from Tsundoku (files stay on disk) |
+| `POST /api/v1/libraries/{id}/scan[?force=1]` | start a scan |
+| `GET /api/v1/libraries/{id}/scan` | scan progress and last result |
+| `GET /api/v1/libraries/{id}/series?limit=&offset=` | series, sorted by sort title |
+| `GET /api/v1/series/{id}` | series with its volumes |
+| `GET /api/v1/books/{id}` | one volume |
+| `GET /api/v1/series/{id}/cover`, `GET /api/v1/books/{id}/cover` | thumbnails |
+
+These endpoints are not protected yet; access control follows with the login.

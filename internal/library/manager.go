@@ -1,0 +1,154 @@
+package library
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"sync"
+	"time"
+)
+
+// ErrScanRunning is returned when a scan of the same library is already in progress.
+var ErrScanRunning = errors.New("a scan of this library is already running")
+
+// Status is the scan state of one library, as shown in the UI.
+type Status struct {
+	Running    bool      `json:"running"`
+	Progress   Progress  `json:"progress"`
+	StartedAt  time.Time `json:"started_at,omitzero"`
+	FinishedAt time.Time `json:"finished_at,omitzero"`
+	Result     *Result   `json:"result,omitempty"`
+	Error      string    `json:"error,omitempty"`
+}
+
+// Manager runs scans in the background: on request, at startup and periodically.
+// At most one scan per library runs at a time; scans of different libraries run in parallel.
+type Manager struct {
+	Scanner  *Scanner
+	Interval time.Duration // periodic rescan of all libraries; 0 disables it
+
+	mu     sync.Mutex
+	status map[int64]*Status
+	wg     sync.WaitGroup
+	ctx    context.Context
+}
+
+// NewManager creates a Manager. Scans started through it are cancelled when ctx ends.
+func NewManager(ctx context.Context, s *Scanner, interval time.Duration) *Manager {
+	return &Manager{Scanner: s, Interval: interval, status: map[int64]*Status{}, ctx: ctx}
+}
+
+// Start begins a scan of the library in the background.
+func (m *Manager) Start(libID int64, force bool) error {
+	lib, err := m.loadLibrary(libID)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	if st := m.status[libID]; st != nil && st.Running {
+		m.mu.Unlock()
+		return ErrScanRunning
+	}
+	st := &Status{Running: true, StartedAt: time.Now(), Progress: Progress{Phase: "walking"}}
+	m.status[libID] = st
+	m.mu.Unlock()
+
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		log := m.Scanner.log().With("library", libID)
+		log.Info("scan started", "root", lib.Root, "force", force)
+		res, err := m.Scanner.Scan(m.ctx, lib, Options{
+			Force: force,
+			Progress: func(p Progress) {
+				m.mu.Lock()
+				st.Progress = p
+				m.mu.Unlock()
+			},
+		})
+		m.mu.Lock()
+		st.Running = false
+		st.FinishedAt = time.Now()
+		if err != nil {
+			st.Error = err.Error()
+		} else {
+			st.Result = &res
+		}
+		m.mu.Unlock()
+		if err != nil {
+			log.Error("scan failed", "err", err)
+		} else {
+			log.Info("scan finished", "added", res.Added, "updated", res.Updated, "moved", res.Moved,
+				"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "took", res.Duration)
+		}
+	}()
+	return nil
+}
+
+// Status returns a copy of the scan state of a library.
+func (m *Manager) Status(libID int64) Status {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if st := m.status[libID]; st != nil {
+		c := *st
+		return c
+	}
+	return Status{}
+}
+
+// Wait blocks until all running scans have finished.
+func (m *Manager) Wait() { m.wg.Wait() }
+
+// Run scans all libraries once and then every Interval until ctx ends.
+func (m *Manager) Run(ctx context.Context) {
+	m.scanAll()
+	if m.Interval <= 0 {
+		return
+	}
+	t := time.NewTicker(m.Interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			m.scanAll()
+		}
+	}
+}
+
+func (m *Manager) scanAll() {
+	rows, err := m.Scanner.DB.QueryContext(m.ctx, `SELECT id FROM libraries ORDER BY id`)
+	if err != nil {
+		m.Scanner.log().Error("list libraries", "err", err)
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	for _, id := range ids {
+		if err := m.Start(id, false); err != nil && !errors.Is(err, ErrScanRunning) {
+			m.Scanner.log().Error("start scan", "library", id, "err", err)
+		}
+	}
+}
+
+func (m *Manager) loadLibrary(id int64) (Library, error) {
+	lib := Library{ID: id}
+	var kind string
+	err := m.Scanner.DB.QueryRowContext(m.ctx, `SELECT root_path, kind FROM libraries WHERE id = ?`, id).
+		Scan(&lib.Root, &kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return lib, ErrLibraryNotFound
+	}
+	lib.Kind = Kind(kind)
+	return lib, err
+}
+
+// ErrLibraryNotFound is returned for unknown library IDs.
+var ErrLibraryNotFound = errors.New("library not found")

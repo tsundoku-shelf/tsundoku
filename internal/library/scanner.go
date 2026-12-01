@@ -1,0 +1,456 @@
+package library
+
+import (
+	"context"
+	"crypto/sha1"
+	"database/sql"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/Jeansy91/tsundoku/internal/nfo"
+)
+
+// Library is a library row as the scanner needs it.
+type Library struct {
+	ID   int64
+	Root string
+	Kind Kind
+}
+
+// Options control a single scan.
+type Options struct {
+	// Force re-reads every file instead of only new and changed ones.
+	Force bool
+	// Progress, if set, is called from the scanning goroutine as the scan advances.
+	Progress func(Progress)
+}
+
+// Progress describes how far a running scan is.
+type Progress struct {
+	Phase string `json:"phase"` // walking, reading, cleanup, metadata
+	Total int    `json:"total"`
+	Done  int    `json:"done"`
+}
+
+// Result summarizes a finished scan.
+type Result struct {
+	Added     int           `json:"added"`
+	Updated   int           `json:"updated"`
+	Moved     int           `json:"moved"`
+	Removed   int           `json:"removed"`
+	Unchanged int           `json:"unchanged"`
+	Failed    int           `json:"failed"` // files listed with a scan_error
+	Duration  time.Duration `json:"duration_ns"`
+}
+
+// Scanner keeps the database in sync with the files of a library.
+//
+// A scan walks the library folder and only reads files that are new or whose size or
+// modification time changed, so rescanning a large, mostly unchanged library costs little more
+// than listing its folders. Files that disappeared and reappear elsewhere with the same content
+// are treated as moved, so reading progress survives renames.
+type Scanner struct {
+	DB      *sql.DB
+	DataDir string // thumbnails go to DataDir/covers
+	Workers int    // parallel file readers; default: number of CPUs, at least 4
+	Log     *slog.Logger
+
+	nfoCache sync.Map // author.nfo path -> cachedAuthorNFO
+}
+
+type cachedAuthorNFO struct {
+	mtime int64
+	nfo   *nfo.Author
+}
+
+// ErrLibraryUnavailable means the library folder is missing or unreadable. The scan is aborted
+// without touching the database, so an unmounted drive does not wipe the library.
+var ErrLibraryUnavailable = errors.New("library folder is not available")
+
+type existingBook struct {
+	id    int64
+	path  string
+	size  int64
+	mtime int64
+	hash  string
+}
+
+type job struct {
+	path   string
+	rel    string // slash-separated, relative to the library root
+	format media.Format
+	size   int64
+	mtime  int64
+	bookID int64 // existing row for this path, 0 if new
+}
+
+type item struct {
+	job
+	pi    pathInfo
+	meta  *media.Meta
+	hash  string
+	thumb []byte // encoded JPEG thumbnail; nil if the file has no usable cover
+	err   error
+}
+
+// BookCoverPath is where the thumbnail of a book is stored.
+func BookCoverPath(dataDir string, bookID int64) string {
+	return filepath.Join(dataDir, "covers", "books", fmt.Sprintf("%d.jpg", bookID))
+}
+
+// SeriesCoverPath is where the thumbnail of a series' own cover image (cover.jpg in its folder) is stored.
+func SeriesCoverPath(dataDir string, seriesID int64) string {
+	return filepath.Join(dataDir, "covers", "series", fmt.Sprintf("%d.jpg", seriesID))
+}
+
+func (s *Scanner) log() *slog.Logger {
+	if s.Log != nil {
+		return s.Log
+	}
+	return slog.Default()
+}
+
+// Scan synchronizes one library with its folder.
+func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, error) {
+	start := time.Now()
+	var res Result
+	progress := func(phase string, total, done int) {
+		if opt.Progress != nil {
+			opt.Progress(Progress{Phase: phase, Total: total, Done: done})
+		}
+	}
+
+	root, err := filepath.Abs(lib.Root)
+	if err != nil {
+		return res, err
+	}
+	if st, err := os.Stat(root); err != nil || !st.IsDir() {
+		return res, fmt.Errorf("%w: %s", ErrLibraryUnavailable, root)
+	}
+	if entries, err := os.ReadDir(root); err != nil {
+		return res, fmt.Errorf("%w: %v", ErrLibraryUnavailable, err)
+	} else if len(entries) == 0 {
+		// An empty mount point looks exactly like an unmounted drive. Refuse to delete
+		// everything; an intentionally emptied library can be removed instead.
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM books WHERE library_id = ?`, lib.ID).Scan(&n); err == nil && n > 0 {
+			return res, fmt.Errorf("%w: %s is empty", ErrLibraryUnavailable, root)
+		}
+	}
+
+	existing, err := s.loadBooks(ctx, lib.ID)
+	if err != nil {
+		return res, err
+	}
+
+	// 1. Walk the folder and find new and changed files.
+	progress("walking", 0, 0)
+	var jobs []job
+	seen := make(map[string]bool, len(existing))
+	authorDirs := map[string]bool{}
+	walkErr := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == root {
+				return err
+			}
+			s.log().Warn("scan: skipping unreadable path", "path", p, "err", err)
+			if d != nil && d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		name := d.Name()
+		if p != root && ignoredName(name) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if lib.Kind == KindBook && p != root && !strings.Contains(rel, "/") {
+				authorDirs[rel] = true
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		format := media.DetectFormat(name)
+		if format == "" {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		seen[p] = true
+		if len(seen)%1000 == 0 {
+			progress("walking", 0, len(seen))
+		}
+		j := job{path: p, rel: rel, format: format, size: info.Size(), mtime: info.ModTime().UnixNano()}
+		if e, ok := existing[p]; ok {
+			if !opt.Force && e.size == j.size && e.mtime == j.mtime {
+				res.Unchanged++
+				return nil
+			}
+			j.bookID = e.id
+		}
+		jobs = append(jobs, j)
+		return nil
+	})
+	if walkErr != nil {
+		return res, walkErr
+	}
+
+	// Files that are gone. They may show up among the new files under another name (moved).
+	missing := map[string]*existingBook{}
+	for p, e := range existing {
+		if !seen[p] {
+			missing[p] = e
+		}
+	}
+	missingByHash := map[string]*existingBook{}
+	for _, e := range missing {
+		if e.hash != "" {
+			missingByHash[e.hash] = e
+		}
+	}
+
+	authorNFOs := s.readAuthorNFOs(root, authorDirs)
+
+	// 2. Read new and changed files in parallel; write them from this goroutine in batches.
+	progress("reading", len(jobs), 0)
+	w := &writer{s: s, lib: lib, root: root, authorIDs: map[string]int64{}, seriesIDs: map[string]int64{}}
+	if err := w.begin(ctx); err != nil {
+		return res, err
+	}
+	defer w.rollback()
+
+	items := s.readAll(ctx, lib.Kind, jobs, authorNFOs)
+	done := 0
+	for it := range items {
+		done++
+		if done%50 == 0 || done == len(jobs) {
+			progress("reading", len(jobs), done)
+		}
+		if it.err != nil {
+			res.Failed++
+			s.log().Warn("scan: could not read file", "path", it.path, "err", it.err)
+		}
+		moved := false
+		if it.bookID == 0 && it.hash != "" {
+			if e, ok := missingByHash[it.hash]; ok {
+				it.bookID = e.id
+				delete(missingByHash, it.hash)
+				delete(missing, e.path)
+				moved = true
+			}
+		}
+		isNew := it.bookID == 0
+		if err := w.store(ctx, it); err != nil {
+			return res, fmt.Errorf("store %s: %w", it.path, err)
+		}
+		switch {
+		case moved:
+			res.Moved++
+		case isNew:
+			res.Added++
+		default:
+			res.Updated++
+		}
+		if err := w.maybeCommit(ctx); err != nil {
+			return res, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return res, err
+	}
+
+	// 3. Remove files that are gone, then series and authors that became empty.
+	progress("cleanup", len(missing), 0)
+	for _, e := range missing {
+		if _, err := w.tx.ExecContext(ctx, `DELETE FROM books WHERE id = ?`, e.id); err != nil {
+			return res, err
+		}
+		os.Remove(BookCoverPath(s.DataDir, e.id))
+		res.Removed++
+	}
+	if err := w.removeOrphans(ctx); err != nil {
+		return res, err
+	}
+
+	// 4. Series and author metadata from NFO files, series cover images.
+	progress("metadata", 0, 0)
+	if err := w.applySeriesNFOs(ctx, opt.Force); err != nil {
+		return res, err
+	}
+	if err := w.applyAuthorNFOs(ctx, authorNFOs, opt.Force); err != nil {
+		return res, err
+	}
+	if _, err := w.tx.ExecContext(ctx, `UPDATE libraries SET last_scan_at = datetime('now') WHERE id = ?`, lib.ID); err != nil {
+		return res, err
+	}
+	if err := w.commit(); err != nil {
+		return res, err
+	}
+	res.Duration = time.Since(start)
+	return res, nil
+}
+
+func ignoredName(name string) bool {
+	if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "._") {
+		return true
+	}
+	switch name {
+	case "@eaDir", "#recycle", "$RECYCLE.BIN", "System Volume Information", "lost+found", "__MACOSX":
+		return true
+	}
+	return false
+}
+
+func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*existingBook, error) {
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT id, path, size_bytes, COALESCE(mtime, 0), COALESCE(file_hash, '') FROM books WHERE library_id = ?`, libID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*existingBook{}
+	for rows.Next() {
+		e := &existingBook{}
+		if err := rows.Scan(&e.id, &e.path, &e.size, &e.mtime, &e.hash); err != nil {
+			return nil, err
+		}
+		out[e.path] = e
+	}
+	return out, rows.Err()
+}
+
+// readAuthorNFOs reads author.nfo from the author folders of a book library. Results are cached by
+// modification time, so unchanged files are not parsed again on the next scan.
+func (s *Scanner) readAuthorNFOs(root string, dirs map[string]bool) map[string]*nfo.Author {
+	out := map[string]*nfo.Author{}
+	for dir := range dirs {
+		p := filepath.Join(root, filepath.FromSlash(dir), nfo.AuthorFile)
+		st, err := os.Stat(p)
+		if err != nil {
+			s.nfoCache.Delete(p)
+			continue
+		}
+		mt := st.ModTime().UnixNano()
+		if c, ok := s.nfoCache.Load(p); ok && c.(cachedAuthorNFO).mtime == mt {
+			out[dir] = c.(cachedAuthorNFO).nfo
+			continue
+		}
+		a, err := nfo.ReadAuthor(filepath.Dir(p))
+		if err != nil {
+			s.log().Warn("scan: invalid author.nfo", "path", p, "err", err)
+			continue
+		}
+		if a != nil {
+			a.Name = strings.TrimSpace(a.Name)
+		}
+		s.nfoCache.Store(p, cachedAuthorNFO{mtime: mt, nfo: a})
+		out[dir] = a
+	}
+	return out
+}
+
+// readAll reads files with a pool of workers. The returned channel is closed when all jobs are
+// done or ctx is cancelled.
+func (s *Scanner) readAll(ctx context.Context, kind Kind, jobs []job, authorNFOs map[string]*nfo.Author) <-chan item {
+	workers := s.Workers
+	if workers <= 0 {
+		workers = max(runtime.NumCPU(), 4)
+	}
+	in := make(chan job)
+	out := make(chan item, workers*2)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range in {
+				it := readItem(kind, j, authorNFOs)
+				select {
+				case out <- it:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
+	}
+	go func() {
+		defer close(in)
+		for _, j := range jobs {
+			select {
+			case in <- j:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	go func() {
+		wg.Wait()
+		close(out)
+	}()
+	return out
+}
+
+func readItem(kind Kind, j job, authorNFOs map[string]*nfo.Author) item {
+	it := item{job: j, pi: parsePath(kind, j.rel)}
+	if a := authorNFOs[it.pi.AuthorDir]; a != nil && a.Name != "" {
+		it.pi.Author = a.Name
+	}
+	it.hash, _ = quickHash(j.path, j.size)
+	it.meta, it.err = media.Read(j.path, j.format)
+	if len(it.meta.Cover) > 0 {
+		it.thumb, _ = media.Thumbnail(it.meta.Cover)
+		it.meta.Cover = nil // free memory early
+	}
+	return it
+}
+
+// quickHash fingerprints a file by its size and its first and last 64 KiB. It is cheap even for
+// huge files and good enough to recognize a moved file.
+func quickHash(p string, size int64) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha1.New()
+	var sz [8]byte
+	binary.LittleEndian.PutUint64(sz[:], uint64(size))
+	h.Write(sz[:])
+	const chunk = 64 << 10
+	if _, err := io.Copy(h, io.LimitReader(f, chunk)); err != nil {
+		return "", err
+	}
+	if size > 2*chunk {
+		if _, err := f.Seek(-chunk, io.SeekEnd); err != nil {
+			return "", err
+		}
+		if _, err := io.Copy(h, f); err != nil {
+			return "", err
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
