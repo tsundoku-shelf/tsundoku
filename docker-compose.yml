@@ -1,0 +1,12 @@
+services:
+  tsundoku:
+    image: ghcr.io/jeansy91/tsundoku:latest
+    build: .
+    container_name: tsundoku
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data          # database, covers, cache
+      - /path/to/library:/library
+      - /path/to/downloads:/downloads
+    restart: unless-stopped
