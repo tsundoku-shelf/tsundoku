@@ -38,8 +38,10 @@ Standard-Benennung im Modus *verwalten*:
 | Manga | `{Serie}/{Serie} v01.cbz` |
 | Comics | `{Verlag}/{Serie} ({Startjahr})/{Serie} #001 ({Jahr}).cbz` |
 
-Metadaten werden zusätzlich in die Dateien geschrieben (OPF im EPUB, ComicInfo.xml im CBZ), damit die
-Bibliothek auch ohne Tsundoku vollständig bleibt.
+Metadaten liegen zusätzlich auf der Platte, damit die Bibliothek auch ohne Tsundoku vollständig bleibt:
+
+- **Serien und Autoren:** `series.nfo` bzw. `author.nfo` im jeweiligen Ordner ([Format](docs/nfo.md))
+- **Einzelne Bände:** in der Datei selbst (OPF im EPUB, ComicInfo.xml im CBZ)
 
 ## Tech-Stack
 
@@ -64,6 +66,7 @@ internal/server/   HTTP-API und Auslieferung der PWA
 internal/library/  Scannen der Bibliotheksordner
 internal/convert/  Formatkonvertierung
 internal/metadata/ Metadaten-Anbieter
+internal/nfo/      series.nfo und author.nfo lesen/schreiben
 internal/requests/ Prowlarr und Download-Clients
 web/               PWA (React + Vite), wird ins Binary eingebettet
 ```
