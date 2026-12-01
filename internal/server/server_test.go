@@ -1,78 +1,296 @@
 package server
 
 import (
+	"database/sql"
 	"encoding/json"
 	"image/color"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
 )
 
-func TestHealthAndSPAFallback(t *testing.T) {
-	conn, err := db.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
+const adminPassword = "correct horse battery"
 
-	dist := fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}}
-	scans := library.NewManager(t.Context(), &library.Scanner{DB: conn, DataDir: t.TempDir()}, 0)
-	h := New(conn, dist, scans, t.TempDir())
-
-	for _, tc := range []struct {
-		path string
-		want int
-	}{
-		{"/api/v1/health", http.StatusOK},
-		{"/", http.StatusOK},
-		{"/library/42", http.StatusOK}, // client-side route -> index.html
-	} {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
-		if rec.Code != tc.want {
-			t.Errorf("%s: got %d, want %d", tc.path, rec.Code, tc.want)
-		}
-	}
+type testServer struct {
+	t     *testing.T
+	h     http.Handler
+	db    *sql.DB
+	data  string
+	scans *library.Manager
+	setup *auth.SetupToken
+	token string
 }
 
-func TestLibraryAPI(t *testing.T) {
+func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
+	t.Helper()
 	data := t.TempDir()
 	conn, err := db.Open(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	t.Cleanup(func() { conn.Close() })
 	scans := library.NewManager(t.Context(), &library.Scanner{DB: conn, DataDir: data}, 0)
-	h := New(conn, fstest.MapFS{"index.html": {Data: []byte("x")}}, scans, data)
+	setup := &auth.SetupToken{}
+	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate()}
+	ts.h = New(Deps{
+		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
+		Scans: scans, DataDir: data, Setup: setup, TrustedProxies: proxies,
+	})
+	return ts
+}
+
+// client keeps cookies between requests, like a browser.
+type client struct {
+	ts      *testServer
+	cookies map[string]*http.Cookie
+	header  http.Header
+}
+
+func (ts *testServer) client() *client {
+	return &client{ts: ts, cookies: map[string]*http.Cookie{}, header: http.Header{}}
+}
+
+func (c *client) do(method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	for k, v := range c.header {
+		req.Header[k] = v
+	}
+	for _, ck := range c.cookies {
+		req.AddCookie(ck)
+	}
+	rec := httptest.NewRecorder()
+	c.ts.h.ServeHTTP(rec, req)
+	for _, ck := range rec.Result().Cookies() {
+		if ck.MaxAge < 0 {
+			delete(c.cookies, ck.Name)
+		} else {
+			c.cookies[ck.Name] = ck
+		}
+	}
+	return rec
+}
+
+func (c *client) mustDo(method, path, body string, want int) *httptest.ResponseRecorder {
+	c.ts.t.Helper()
+	rec := c.do(method, path, body)
+	if rec.Code != want {
+		c.ts.t.Fatalf("%s %s: got %d, want %d: %s", method, path, rec.Code, want, rec.Body)
+	}
+	return rec
+}
+
+// admin runs first-time setup and returns a client signed in as the admin.
+func (ts *testServer) admin() *client {
+	c := ts.client()
+	c.mustDo("POST", "/api/v1/auth/setup", `{"token":"`+ts.token+`","username":"admin","password":"`+adminPassword+`"}`, http.StatusCreated)
+	return c
+}
+
+func (ts *testServer) login(user, password string) *client {
+	c := ts.client()
+	c.mustDo("POST", "/api/v1/auth/login", `{"username":"`+user+`","password":"`+password+`"}`, http.StatusOK)
+	return c
+}
+
+func TestHealthAndSPAFallback(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.client()
+	for _, path := range []string{"/api/v1/health", "/", "/library/42"} {
+		rec := c.mustDo("GET", path, "", http.StatusOK)
+		if rec.Header().Get("Content-Security-Policy") == "" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s: security headers missing", path)
+		}
+	}
+}
+
+func TestSetup(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.client()
+
+	var st statusJSON
+	json.Unmarshal(c.mustDo("GET", "/api/v1/auth/status", "", 200).Body.Bytes(), &st)
+	if !st.SetupRequired || st.User != nil {
+		t.Fatalf("status before setup: %+v", st)
+	}
+	c.mustDo("GET", "/api/v1/libraries", "", http.StatusUnauthorized)
+	c.mustDo("POST", "/api/v1/auth/setup", `{"token":"WRONG","username":"admin","password":"`+adminPassword+`"}`, http.StatusForbidden)
+	c.mustDo("POST", "/api/v1/auth/setup", `{"token":"`+ts.token+`","username":"admin","password":"short"}`, http.StatusBadRequest)
+
+	// The token is accepted in lower case and without dashes, as people may type it.
+	tok := strings.ToLower(strings.ReplaceAll(ts.token, "-", ""))
+	rec := c.mustDo("POST", "/api/v1/auth/setup", `{"token":"`+tok+`","username":"admin","password":"`+adminPassword+`"}`, http.StatusCreated)
+	ck := rec.Result().Cookies()
+	if len(ck) != 1 || !ck[0].HttpOnly || ck[0].SameSite != http.SameSiteLaxMode || ck[0].Name != cookieInsecure {
+		t.Fatalf("session cookie: %+v", ck)
+	}
+	json.Unmarshal(c.mustDo("GET", "/api/v1/auth/status", "", 200).Body.Bytes(), &st)
+	if st.SetupRequired || st.User == nil || st.User.Role != auth.RoleAdmin {
+		t.Fatalf("status after setup: %+v", st)
+	}
+	c.mustDo("GET", "/api/v1/libraries", "", http.StatusOK)
+
+	// Setup works once only, also with the right token.
+	ts.client().mustDo("POST", "/api/v1/auth/setup", `{"token":"`+ts.token+`","username":"evil","password":"`+adminPassword+`"}`, http.StatusConflict)
+}
+
+func TestSecureCookieBehindHTTPS(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.client()
+	c.header.Set("X-Forwarded-Proto", "https")
+	rec := c.mustDo("POST", "/api/v1/auth/setup", `{"token":"`+ts.token+`","username":"admin","password":"`+adminPassword+`"}`, http.StatusCreated)
+	ck := rec.Result().Cookies()[0]
+	if ck.Name != cookieSecure || !ck.Secure || ck.Path != "/" || ck.Domain != "" {
+		t.Errorf("cookie over HTTPS: %+v", ck)
+	}
+	if rec.Header().Get("Strict-Transport-Security") == "" {
+		t.Error("no HSTS over HTTPS")
+	}
+	c.mustDo("GET", "/api/v1/auth/me", "", http.StatusOK)
+}
+
+func TestLoginLogoutAndSessions(t *testing.T) {
+	ts := newTestServer(t)
+	ts.admin()
+
+	ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"admin","password":"wrong password!"}`, http.StatusUnauthorized)
+	ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"nobody","password":"wrong password!"}`, http.StatusUnauthorized)
+
+	// Usernames are case-insensitive.
+	phone := ts.login("ADMIN", adminPassword)
+	laptop := ts.login("admin", adminPassword)
+
+	var sessions []auth.Session
+	json.Unmarshal(laptop.mustDo("GET", "/api/v1/auth/sessions", "", 200).Body.Bytes(), &sessions)
+	if len(sessions) != 3 {
+		t.Fatalf("sessions: %+v", sessions)
+	}
+
+	// Changing the password needs the current one and signs out all other devices.
+	laptop.mustDo("POST", "/api/v1/auth/password", `{"current_password":"nope nope nope","new_password":"a whole new passphrase"}`, http.StatusForbidden)
+	laptop.mustDo("POST", "/api/v1/auth/password", `{"current_password":"`+adminPassword+`","new_password":"a whole new passphrase"}`, http.StatusNoContent)
+	phone.mustDo("GET", "/api/v1/auth/me", "", http.StatusUnauthorized)
+	if len(phone.cookies) != 0 {
+		t.Error("stale cookie was not cleared")
+	}
+	laptop.mustDo("GET", "/api/v1/auth/me", "", http.StatusOK)
+	ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"admin","password":"`+adminPassword+`"}`, http.StatusUnauthorized)
+
+	// Logout ends the session on the server, so a copied cookie is useless afterwards.
+	stolen := map[string]*http.Cookie{}
+	for k, v := range laptop.cookies {
+		stolen[k] = v
+	}
+	laptop.mustDo("POST", "/api/v1/auth/logout", "", http.StatusNoContent)
+	thief := ts.client()
+	thief.cookies = stolen
+	thief.mustDo("GET", "/api/v1/auth/me", "", http.StatusUnauthorized)
+}
+
+func TestLoginThrottling(t *testing.T) {
+	ts := newTestServer(t)
+	ts.admin()
+	bad := `{"username":"admin","password":"not the password"}`
+	for range 6 {
+		ts.client().mustDo("POST", "/api/v1/auth/login", bad, http.StatusUnauthorized)
+	}
+	// After 5 free failures, the 6th starts a lockout; even the right password has to wait.
+	rec := ts.client().do("POST", "/api/v1/auth/login", `{"username":"admin","password":"`+adminPassword+`"}`)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Fatalf("locked login: %d %v", rec.Code, rec.Header())
+	}
+}
+
+func TestCrossOriginRequestsRejected(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.admin()
+	c.header.Set("Sec-Fetch-Site", "cross-site")
+	c.mustDo("POST", "/api/v1/auth/logout", "", http.StatusForbidden)
+	c.mustDo("GET", "/api/v1/auth/me", "", http.StatusOK) // safe methods stay allowed
+	c.header.Set("Sec-Fetch-Site", "same-origin")
+	c.mustDo("POST", "/api/v1/auth/logout", "", http.StatusNoContent)
+}
+
+func TestClientIP(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		trusted string
+		remote  string
+		xff     string
+		want    string
+	}{
+		{"untrusted peer cannot spoof", "", "203.0.113.9:1234", "1.2.3.4", "203.0.113.9"},
+		{"trusted proxy", "10.0.0.0/8", "10.0.0.2:1234", "198.51.100.7", "198.51.100.7"},
+		{"rightmost untrusted hop wins", "10.0.0.0/8", "10.0.0.2:1234", "1.2.3.4, 198.51.100.7, 10.0.0.5", "198.51.100.7"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var trusted []netip.Prefix
+			if tc.trusted != "" {
+				trusted = []netip.Prefix{netip.MustParsePrefix(tc.trusted)}
+			}
+			var got string
+			h := clientIP(trusted)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.RemoteAddr }))
+			req := httptest.NewRequest("GET", "/", nil)
+			req.RemoteAddr = tc.remote
+			req.Header.Set("X-Forwarded-For", tc.xff)
+			h.ServeHTTP(httptest.NewRecorder(), req)
+			if got != tc.want {
+				t.Errorf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestUserManagement(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+
+	admin.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"short","role":"reader"}`, http.StatusBadRequest)
+	admin.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password 123","role":"superuser"}`, http.StatusBadRequest)
+	admin.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password 123","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"username":"KID","password":"kid password 123","role":"reader"}`, http.StatusConflict)
+
+	kid := ts.login("kid", "kid password 123")
+	kid.mustDo("GET", "/api/v1/users", "", http.StatusForbidden)
+	kid.mustDo("POST", "/api/v1/users", `{"username":"x","password":"kid password 123","role":"admin"}`, http.StatusForbidden)
+
+	// The only admin can neither demote, disable nor delete themselves.
+	admin.mustDo("PUT", "/api/v1/users/1", `{"username":"admin","role":"reader"}`, http.StatusConflict)
+	admin.mustDo("PUT", "/api/v1/users/1", `{"username":"admin","role":"admin","disabled":true}`, http.StatusBadRequest)
+	admin.mustDo("DELETE", "/api/v1/users/1", "", http.StatusBadRequest)
+
+	// Disabling a user ends their sessions at once.
+	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"kid","role":"reader","disabled":true}`, http.StatusOK)
+	kid.mustDo("GET", "/api/v1/auth/me", "", http.StatusUnauthorized)
+	ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"kid","password":"kid password 123"}`, http.StatusUnauthorized)
+
+	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"kid","role":"reader"}`, http.StatusOK)
+	admin.mustDo("POST", "/api/v1/users/2/password", `{"password":"reset by the admin"}`, http.StatusNoContent)
+	ts.login("kid", "reset by the admin")
+	admin.mustDo("DELETE", "/api/v1/users/2", "", http.StatusNoContent)
+	admin.mustDo("GET", "/api/v1/users/2", "", http.StatusNotFound)
+}
+
+func TestLibraryAPI(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.admin()
 
 	root := t.TempDir()
 	mediatest.Write(t, root, "Saga/Saga v01.cbz", mediatest.Zip(
 		mediatest.File{Name: "1.png", Data: mediatest.PNG(40, 60, color.RGBA{1, 2, 3, 255})}))
 
-	do := func(method, path, body string) *httptest.ResponseRecorder {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
-		return rec
-	}
-
-	if rec := do("POST", "/api/v1/libraries", `{"name":"Manga","root_path":"relative","kind":"manga"}`); rec.Code != http.StatusBadRequest {
-		t.Errorf("relative path: %d", rec.Code)
-	}
-	rec := do("POST", "/api/v1/libraries", `{"name":"Manga","root_path":`+strconv.Quote(root)+`,"kind":"manga"}`)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("create: %d %s", rec.Code, rec.Body)
-	}
-	if rec := do("POST", "/api/v1/libraries", `{"name":"Nested","root_path":`+strconv.Quote(root+"/Saga")+`,"kind":"manga"}`); rec.Code != http.StatusConflict {
-		t.Errorf("nested library: %d", rec.Code)
-	}
-	scans.Wait()
+	c.mustDo("POST", "/api/v1/libraries", `{"name":"Manga","root_path":"relative","kind":"manga"}`, http.StatusBadRequest)
+	c.mustDo("POST", "/api/v1/libraries", `{"name":"Manga","root_path":`+strconv.Quote(root)+`,"kind":"manga"}`, http.StatusCreated)
+	c.mustDo("POST", "/api/v1/libraries", `{"name":"Nested","root_path":`+strconv.Quote(root+"/Saga")+`,"kind":"manga"}`, http.StatusConflict)
+	ts.scans.Wait()
 
 	var series struct {
 		Total int `json:"total"`
@@ -83,25 +301,90 @@ func TestLibraryAPI(t *testing.T) {
 			CoverURL  string `json:"cover_url"`
 		} `json:"items"`
 	}
-	rec = do("GET", "/api/v1/libraries/1/series", "")
+	rec := c.mustDo("GET", "/api/v1/libraries/1/series", "", 200)
 	if err := json.Unmarshal(rec.Body.Bytes(), &series); err != nil || series.Total != 1 || series.Items[0].Title != "Saga" || series.Items[0].BookCount != 1 {
 		t.Fatalf("series: %s", rec.Body)
 	}
-	if rec := do("GET", series.Items[0].CoverURL, ""); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
-		t.Errorf("series cover: %d", rec.Code)
+	if rec := c.mustDo("GET", series.Items[0].CoverURL, "", 200); rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Errorf("series cover: %v", rec.Header())
 	}
-	rec = do("GET", "/api/v1/series/1", "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"number":1`) {
-		t.Errorf("series detail: %d %s", rec.Code, rec.Body)
+	if rec := c.mustDo("GET", "/api/v1/series/1", "", 200); !strings.Contains(rec.Body.String(), `"number":1`) {
+		t.Errorf("series detail: %s", rec.Body)
 	}
-	rec = do("GET", "/api/v1/libraries/1/scan", "")
-	if !strings.Contains(rec.Body.String(), `"added":1`) {
+	if rec := c.mustDo("GET", "/api/v1/libraries/1/scan", "", 200); !strings.Contains(rec.Body.String(), `"added":1`) {
 		t.Errorf("scan status: %s", rec.Body)
 	}
-	if rec := do("DELETE", "/api/v1/libraries/1", ""); rec.Code != http.StatusNoContent {
-		t.Errorf("delete: %d", rec.Code)
+	c.mustDo("DELETE", "/api/v1/libraries/1", "", http.StatusNoContent)
+	c.mustDo("GET", "/api/v1/books/1/cover", "", http.StatusNotFound)
+}
+
+func TestLibraryAccess(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+
+	root := t.TempDir()
+	page := mediatest.Zip(mediatest.File{Name: "1.png", Data: mediatest.PNG(40, 60, color.RGBA{1, 2, 3, 255})})
+	mediatest.Write(t, root, "Saga/Saga v01.cbz", page)
+	mediatest.Write(t, root, "Yotsuba/Yotsuba v01.cbz", page)
+	mediatest.Write(t, root, "Unrated/Unrated v01.cbz", page)
+	admin.mustDo("POST", "/api/v1/libraries", `{"name":"Manga","root_path":`+strconv.Quote(root)+`,"kind":"manga"}`, http.StatusCreated)
+	ts.scans.Wait()
+	for title, rating := range map[string]string{"Saga": "Adults Only 18+", "Yotsuba": "Everyone"} {
+		if _, err := ts.db.Exec(`UPDATE series SET age_rating = ? WHERE title = ?`, rating, title); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if rec := do("GET", "/api/v1/books/1/cover", ""); rec.Code != http.StatusNotFound {
-		t.Errorf("cover after delete: %d", rec.Code)
+
+	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
+	reader := ts.login("reader", "reader password")
+
+	// Without access to the library, it does not exist for the reader.
+	if rec := reader.mustDo("GET", "/api/v1/libraries", "", 200); strings.TrimSpace(rec.Body.String()) != "[]" {
+		t.Errorf("libraries without access: %s", rec.Body)
 	}
+	reader.mustDo("GET", "/api/v1/libraries/1", "", http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/libraries/1/series", "", http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/series/1", "", http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/books/1", "", http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/books/1/cover", "", http.StatusNotFound)
+	reader.mustDo("POST", "/api/v1/libraries/1/scan", "", http.StatusForbidden)
+	reader.mustDo("DELETE", "/api/v1/libraries/1", "", http.StatusForbidden)
+
+	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"reader","library_ids":[1]}`, http.StatusOK)
+	rec := reader.mustDo("GET", "/api/v1/libraries/1", "", 200)
+	if strings.Contains(rec.Body.String(), "root_path") || !strings.Contains(rec.Body.String(), `"series_count":3`) {
+		t.Errorf("library for reader: %s", rec.Body)
+	}
+	if rec := reader.mustDo("GET", "/api/v1/books/1", "", 200); strings.Contains(rec.Body.String(), `"path"`) {
+		t.Errorf("book path shown to reader: %s", rec.Body)
+	}
+
+	titles := func(c *client) string {
+		var out struct{ Items []struct{ Title string } }
+		json.Unmarshal(c.mustDo("GET", "/api/v1/libraries/1/series", "", 200).Body.Bytes(), &out)
+		var s []string
+		for _, it := range out.Items {
+			s = append(s, it.Title)
+		}
+		return strings.Join(s, ",")
+	}
+	if got := titles(reader); got != "Saga,Unrated,Yotsuba" {
+		t.Errorf("without age limit: %s", got)
+	}
+	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"reader","library_ids":[1],"max_age_rating":12}`, http.StatusOK)
+	if got := titles(reader); got != "Yotsuba" {
+		t.Errorf("age limit 12: %s", got)
+	}
+	var sagaID int64
+	ts.db.QueryRow(`SELECT id FROM series WHERE title = 'Saga'`).Scan(&sagaID)
+	reader.mustDo("GET", "/api/v1/series/"+strconv.FormatInt(sagaID, 10), "", http.StatusNotFound)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"reader","library_ids":[1],"max_age_rating":12,"allow_unrated":true}`, http.StatusOK)
+	if got := titles(reader); got != "Unrated,Yotsuba" {
+		t.Errorf("age limit 12 with unrated: %s", got)
+	}
+
+	// Librarians may scan the libraries they can see.
+	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"librarian","library_ids":[1]}`, http.StatusOK)
+	reader.mustDo("POST", "/api/v1/libraries/1/scan", "", http.StatusAccepted)
+	ts.scans.Wait()
 }

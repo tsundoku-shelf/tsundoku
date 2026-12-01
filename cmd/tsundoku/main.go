@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
@@ -22,6 +24,13 @@ func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
+	if len(os.Args) > 1 {
+		if err := command(os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		slog.Error("tsundoku stopped", "err", err)
 		os.Exit(1)
@@ -53,9 +62,24 @@ func run() error {
 		scans.Wait()
 	}()
 
+	store := &auth.Store{DB: database}
+	setup := &auth.SetupToken{}
+	hasUsers, err := store.HasUsers(ctx)
+	if err != nil {
+		return err
+	}
+	if !hasUsers {
+		slog.Warn("no accounts yet: open Tsundoku in the browser and create the admin account with this setup token",
+			"token", setup.Generate())
+	}
+	go purgeSessions(ctx, store)
+
 	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           server.New(database, web.Dist(), scans, cfg.DataDir),
+		Addr: cfg.Addr,
+		Handler: server.New(server.Deps{
+			DB: database, Dist: web.Dist(), Scans: scans, DataDir: cfg.DataDir,
+			TrustedProxies: cfg.TrustedProxies, Setup: setup,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -70,5 +94,63 @@ func run() error {
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	return nil
+}
+
+// purgeSessions deletes expired sessions once an hour.
+func purgeSessions(ctx context.Context, store *auth.Store) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := store.PurgeExpiredSessions(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("purging expired sessions failed", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// command runs a maintenance subcommand instead of the server.
+func command(args []string) error {
+	switch args[0] {
+	case "reset-password":
+		if len(args) != 2 {
+			return errors.New("usage: tsundoku reset-password <username>")
+		}
+		return resetPassword(args[1])
+	case "help", "-h", "--help":
+		fmt.Println(`Usage:
+  tsundoku                           start the server
+  tsundoku reset-password <username> set a new random password and sign the user out everywhere`)
+		return nil
+	}
+	return fmt.Errorf("unknown command %q (try: tsundoku help)", args[0])
+}
+
+// resetPassword is the way back in for an admin who lost their password.
+func resetPassword(username string) error {
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return err
+	}
+	database, err := db.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	store := &auth.Store{DB: database}
+	ctx := context.Background()
+	u, err := store.UserByName(ctx, username)
+	if err != nil {
+		return err
+	}
+	pw := auth.RandomPassword()
+	if err := store.SetPassword(ctx, u.ID, pw, 0); err != nil {
+		return err
+	}
+	fmt.Printf("New password for %s: %s\nAll sessions of this user were ended. Change the password after signing in.\n", u.Username, pw)
 	return nil
 }

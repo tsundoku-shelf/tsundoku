@@ -1,16 +1,29 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router'
+import { ApiError } from './api'
 import App from './App.tsx'
 import './i18n'
 import './index.css'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // Do not retry requests the server refused; only network hiccups and server errors.
+    queries: { retry: (n, err) => n < 2 && !(err instanceof ApiError && err.status < 500) },
+  },
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <BrowserRouter>
+        {/* Animations follow the system's "reduce motion" setting. */}
+        <MotionConfig reducedMotion="user">
+          <App />
+        </MotionConfig>
+      </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
 )

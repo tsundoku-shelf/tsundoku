@@ -7,7 +7,8 @@ It manages your collection, fetches metadata from several providers, converts fi
 you choose for each library, handles requests through **Prowlarr**, and ships a customizable reader
 that runs in the browser as an **installable PWA**.
 
-> **Status:** early development. Libraries can be scanned ([how](docs/scanning.md)); there is no UI or reader yet.
+> **Status:** early development. Libraries can be scanned ([how](docs/scanning.md)), users can sign in
+> ([how](docs/authentication.md)); there is no library UI or reader yet.
 
 ## Planned features
 
@@ -55,7 +56,9 @@ Metadata is also kept on disk, so the library stays complete without Tsundoku:
 | Reader | read and file requests (which need approval) |
 
 Per user: visible libraries, requests without approval, and an optional age rating limit
-(e.g. for children's accounts).
+(e.g. for children's accounts). On first start, the admin account is created with a setup token
+from the server log. Passwords are hashed with Argon2id, sessions are server-side, and logins are
+throttled; see [authentication](docs/authentication.md).
 
 ## Tech stack
 
@@ -77,6 +80,7 @@ Per user: visible libraries, requests without approval, and an optional age rati
 cmd/tsundoku/      server entry point
 internal/config/   configuration from environment variables
 internal/db/       SQLite and migrations
+internal/auth/     users, passwords, sessions, login throttling
 internal/server/   HTTP API and serving the PWA
 internal/library/  scanning library folders into the database
 internal/media/    formats, comic archives, embedded metadata, covers
@@ -107,6 +111,7 @@ Configuration via environment variables:
 | `TSUNDOKU_ADDR` | `:8080` | HTTP listen address |
 | `TSUNDOKU_DATA_DIR` | `./data` | database, covers and cache |
 | `TSUNDOKU_SCAN_INTERVAL` | `1h` | how often all libraries are rescanned (`30m`, `6h`, `0` = only at startup and on request) |
+| `TSUNDOKU_TRUSTED_PROXIES` | (none) | reverse proxies allowed to set `X-Forwarded-For`, e.g. `172.16.0.0/12` ([why](docs/authentication.md#behind-a-reverse-proxy)) |
 
 ### Adding a language
 
@@ -119,7 +124,8 @@ file in `web/src/i18n.ts`.
 docker compose up -d
 ```
 
-Adjust the library and download paths in `docker-compose.yml` first.
+Adjust the library and download paths in `docker-compose.yml` first. On first start, take the
+setup token from `docker logs tsundoku` to create the admin account.
 
 ## License
 

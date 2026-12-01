@@ -2,9 +2,9 @@ package server
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,11 +13,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/library"
 )
 
-// libraryAPI serves libraries, series, books and covers.
-// TODO: restrict to logged-in users and their libraries once authentication exists.
+// libraryAPI serves libraries, series, books and covers. Every handler only returns what the
+// signed-in user may see (see access.go); anything else answers 404, as if it did not exist.
 type libraryAPI struct {
 	db      *sql.DB
 	scans   *library.Manager
@@ -25,11 +26,11 @@ type libraryAPI struct {
 }
 
 func (a *libraryAPI) routes(r chi.Router) {
+	r.With(requireRole(auth.RoleAdmin)).Post("/libraries", a.createLibrary)
+	r.With(requireRole(auth.RoleAdmin)).Delete("/libraries/{id}", a.deleteLibrary)
+	r.With(requireRole(auth.RoleLibrarian)).Post("/libraries/{id}/scan", a.startScan)
 	r.Get("/libraries", a.listLibraries)
-	r.Post("/libraries", a.createLibrary)
 	r.Get("/libraries/{id}", a.getLibrary)
-	r.Delete("/libraries/{id}", a.deleteLibrary)
-	r.Post("/libraries/{id}/scan", a.startScan)
 	r.Get("/libraries/{id}/scan", a.scanStatus)
 	r.Get("/libraries/{id}/series", a.listSeries)
 	r.Get("/series/{id}", a.getSeries)
@@ -41,7 +42,7 @@ func (a *libraryAPI) routes(r chi.Router) {
 type libraryJSON struct {
 	ID           int64          `json:"id"`
 	Name         string         `json:"name"`
-	RootPath     string         `json:"root_path"`
+	RootPath     string         `json:"root_path,omitempty"` // admins only
 	Kind         string         `json:"kind"`
 	Mode         string         `json:"mode"`
 	TargetFormat *string        `json:"target_format"`
@@ -51,24 +52,61 @@ type libraryJSON struct {
 	Scan         library.Status `json:"scan"`
 }
 
-const librarySelect = `
+// librarySelect returns the query for the libraries u may see, with counts of what u may see in
+// them, followed by "WHERE <visible>"; callers append "AND ..." conditions.
+func librarySelect(u *auth.User) (string, []any) {
+	sv, sargs := seriesVisible(u)
+	bv, bargs := bookVisible(u)
+	lv, largs := libraryVisible(u, "l.id")
+	q := `
 	SELECT l.id, l.name, l.root_path, l.kind, l.mode, l.target_format, l.last_scan_at,
-	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id),
-	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id)
-	FROM libraries l`
+	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id AND ` + sv + `),
+	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `)
+	FROM libraries l WHERE ` + lv
+	return q, append(append(sargs, bargs...), largs...)
+}
 
-func (a *libraryAPI) scanLibrary(row interface{ Scan(...any) error }) (libraryJSON, error) {
+func (a *libraryAPI) scanLibrary(u *auth.User, row interface{ Scan(...any) error }) (libraryJSON, error) {
 	var l libraryJSON
 	err := row.Scan(&l.ID, &l.Name, &l.RootPath, &l.Kind, &l.Mode, &l.TargetFormat, &l.LastScanAt,
 		&l.SeriesCount, &l.BookCount)
 	if err == nil {
 		l.Scan = a.scans.Status(l.ID)
 	}
+	if !u.IsAdmin() {
+		l.RootPath = "" // server paths are none of a reader's business
+	}
 	return l, err
 }
 
+// queryLibrary loads one library if u may see it.
+func (a *libraryAPI) queryLibrary(r *http.Request, id int64) (libraryJSON, error) {
+	u := currentUser(r)
+	q, args := librarySelect(u)
+	return a.scanLibrary(u, a.db.QueryRowContext(r.Context(), q+` AND l.id = ?`, append(args, id)...))
+}
+
+// canSeeLibrary answers 404 and returns false if the library does not exist for u.
+func (a *libraryAPI) canSeeLibrary(w http.ResponseWriter, r *http.Request, id int64) bool {
+	lv, args := libraryVisible(currentUser(r), "id")
+	var n int
+	err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM libraries WHERE id = ? AND `+lv,
+		append([]any{id}, args...)...).Scan(&n)
+	if err != nil {
+		serverError(w, err)
+		return false
+	}
+	if n == 0 {
+		writeError(w, http.StatusNotFound, "library not found")
+		return false
+	}
+	return true
+}
+
 func (a *libraryAPI) listLibraries(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.QueryContext(r.Context(), librarySelect+` ORDER BY l.name COLLATE NOCASE`)
+	u := currentUser(r)
+	q, args := librarySelect(u)
+	rows, err := a.db.QueryContext(r.Context(), q+` ORDER BY l.name COLLATE NOCASE`, args...)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -76,7 +114,7 @@ func (a *libraryAPI) listLibraries(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	out := []libraryJSON{}
 	for rows.Next() {
-		l, err := a.scanLibrary(rows)
+		l, err := a.scanLibrary(u, rows)
 		if err != nil {
 			serverError(w, err)
 			return
@@ -91,7 +129,7 @@ func (a *libraryAPI) getLibrary(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	l, err := a.scanLibrary(a.db.QueryRowContext(r.Context(), librarySelect+` WHERE l.id = ?`, id))
+	l, err := a.queryLibrary(r, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "library not found")
 		return
@@ -111,8 +149,7 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		Mode         string `json:"mode"`
 		TargetFormat string `json:"target_format"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON")
+	if !decode(w, r, &in) {
 		return
 	}
 	in.Name = strings.TrimSpace(in.Name)
@@ -170,7 +207,7 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	l, err := a.scanLibrary(a.db.QueryRowContext(r.Context(), librarySelect+` WHERE l.id = ?`, id))
+	l, err := a.queryLibrary(r, id)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -239,6 +276,9 @@ func (a *libraryAPI) startScan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !a.canSeeLibrary(w, r, id) {
+		return
+	}
 	force := r.URL.Query().Get("force") == "1" || r.URL.Query().Get("force") == "true"
 	switch err := a.scans.Start(id, force); {
 	case errors.Is(err, library.ErrLibraryNotFound):
@@ -255,6 +295,9 @@ func (a *libraryAPI) startScan(w http.ResponseWriter, r *http.Request) {
 func (a *libraryAPI) scanStatus(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
+		return
+	}
+	if !a.canSeeLibrary(w, r, id) {
 		return
 	}
 	writeJSON(w, http.StatusOK, a.scans.Status(id))
@@ -299,11 +342,15 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !a.canSeeLibrary(w, r, id) {
+		return
+	}
 	limit, offset := paging(r)
+	sv, sargs := seriesVisible(currentUser(r))
 	rows, err := a.db.QueryContext(r.Context(), seriesSelect+`
-		WHERE s.library_id = ?
+		WHERE s.library_id = ? AND `+sv+`
 		ORDER BY COALESCE(s.sort_title, s.title) COLLATE NOCASE, s.id
-		LIMIT ? OFFSET ?`, id, limit, offset)
+		LIMIT ? OFFSET ?`, append(append([]any{id}, sargs...), limit, offset)...)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -320,7 +367,8 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 		out = append(out, s)
 	}
 	var total int
-	_ = a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series WHERE library_id = ?`, id).Scan(&total)
+	_ = a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series s WHERE s.library_id = ? AND `+sv,
+		append([]any{id}, sargs...)...).Scan(&total)
 	writeJSON(w, http.StatusOK, map[string]any{"total": total, "items": out})
 }
 
@@ -339,7 +387,7 @@ type bookJSON struct {
 	Language    *string      `json:"language"`
 	ISBN        *string      `json:"isbn"`
 	Summary     *string      `json:"summary,omitempty"`
-	Path        string       `json:"path"`
+	Path        string       `json:"path,omitempty"` // librarians and admins only
 	ScanError   *string      `json:"scan_error,omitempty"`
 	CoverURL    string       `json:"cover_url"`
 	Authors     []authorJSON `json:"authors"`
@@ -352,16 +400,19 @@ type authorJSON struct {
 }
 
 const bookSelect = `
-	SELECT id, library_id, series_id, title, number, format, page_count, size_bytes, year, release_date,
-	       publisher, language, isbn, summary, path, scan_error
-	FROM books`
+	SELECT b.id, b.library_id, b.series_id, b.title, b.number, b.format, b.page_count, b.size_bytes, b.year,
+	       b.release_date, b.publisher, b.language, b.isbn, b.summary, b.path, b.scan_error
+	FROM books b`
 
-func scanBook(row interface{ Scan(...any) error }) (bookJSON, error) {
+func scanBook(u *auth.User, row interface{ Scan(...any) error }) (bookJSON, error) {
 	var b bookJSON
 	err := row.Scan(&b.ID, &b.LibraryID, &b.SeriesID, &b.Title, &b.Number, &b.Format, &b.PageCount,
 		&b.SizeBytes, &b.Year, &b.ReleaseDate, &b.Publisher, &b.Language, &b.ISBN, &b.Summary, &b.Path,
 		&b.ScanError)
 	b.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", b.ID)
+	if !u.Role.AtLeast(auth.RoleLibrarian) {
+		b.Path = ""
+	}
 	b.Authors = []authorJSON{}
 	return b, err
 }
@@ -402,7 +453,10 @@ func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s, err := scanSeries(a.db.QueryRowContext(r.Context(), seriesSelect+` WHERE s.id = ?`, id))
+	u := currentUser(r)
+	sv, sargs := seriesVisible(u)
+	s, err := scanSeries(a.db.QueryRowContext(r.Context(), seriesSelect+` WHERE s.id = ? AND `+sv,
+		append([]any{id}, sargs...)...))
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "series not found")
 		return
@@ -425,15 +479,17 @@ func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
 		rows.Close()
 	}
 
+	bv, bargs := bookVisible(u)
 	rows, err := a.db.QueryContext(r.Context(), bookSelect+`
-		WHERE series_id = ? ORDER BY number IS NULL, number, title COLLATE NOCASE`, id)
+		WHERE b.series_id = ? AND `+bv+` ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE`,
+		append([]any{id}, bargs...)...)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	books := []bookJSON{}
 	for rows.Next() {
-		b, err := scanBook(rows)
+		b, err := scanBook(u, rows)
 		if err != nil {
 			rows.Close()
 			serverError(w, err)
@@ -455,7 +511,10 @@ func (a *libraryAPI) getBook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	b, err := scanBook(a.db.QueryRowContext(r.Context(), bookSelect+` WHERE id = ?`, id))
+	u := currentUser(r)
+	bv, bargs := bookVisible(u)
+	b, err := scanBook(u, a.db.QueryRowContext(r.Context(), bookSelect+` WHERE b.id = ? AND `+bv,
+		append([]any{id}, bargs...)...))
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "book not found")
 		return
@@ -477,6 +536,13 @@ func (a *libraryAPI) bookCover(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	bv, bargs := bookVisible(currentUser(r))
+	var n int
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM books b WHERE b.id = ? AND `+bv,
+		append([]any{id}, bargs...)...).Scan(&n); err != nil || n == 0 {
+		http.NotFound(w, r)
+		return
+	}
 	serveCover(w, r, library.BookCoverPath(a.dataDir, id))
 }
 
@@ -487,12 +553,22 @@ func (a *libraryAPI) seriesCover(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	u := currentUser(r)
+	sv, sargs := seriesVisible(u)
+	var n int
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series s WHERE s.id = ? AND `+sv,
+		append([]any{id}, sargs...)...).Scan(&n); err != nil || n == 0 {
+		http.NotFound(w, r)
+		return
+	}
 	p := library.SeriesCoverPath(a.dataDir, id)
 	if _, err := os.Stat(p); err != nil {
 		var bookID int64
+		bv, bargs := bookVisible(u)
 		err := a.db.QueryRowContext(r.Context(), `
-			SELECT id FROM books WHERE series_id = ? AND has_cover = 1
-			ORDER BY number IS NULL, number, title COLLATE NOCASE LIMIT 1`, id).Scan(&bookID)
+			SELECT b.id FROM books b WHERE b.series_id = ? AND b.has_cover = 1 AND `+bv+`
+			ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE LIMIT 1`,
+			append([]any{id}, bargs...)...).Scan(&bookID)
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -542,6 +618,8 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
+// serverError logs err and answers 500 without details, which could reveal paths or SQL.
 func serverError(w http.ResponseWriter, err error) {
-	writeError(w, http.StatusInternalServerError, err.Error())
+	slog.Error("request failed", "err", err)
+	writeError(w, http.StatusInternalServerError, "internal server error")
 }

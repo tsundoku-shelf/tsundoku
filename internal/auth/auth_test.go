@@ -1,0 +1,140 @@
+package auth
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/db"
+)
+
+func TestPasswordHash(t *testing.T) {
+	h, err := HashPassword("correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(h, "$argon2id$v=19$m=65536,t=3,p=4$") {
+		t.Errorf("hash format: %s", h)
+	}
+	if ok, rehash := VerifyPassword("correct horse battery", h); !ok || rehash {
+		t.Errorf("verify: ok=%v rehash=%v", ok, rehash)
+	}
+	if ok, _ := VerifyPassword("correct horse batterY", h); ok {
+		t.Error("wrong password accepted")
+	}
+	if ok, _ := VerifyPassword("", ""); ok {
+		t.Error("empty hash accepted")
+	}
+	// Hashes with weaker parameters are still accepted, and flagged for an upgrade.
+	weak := "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$" // key appended below
+	salt, _ := b64.DecodeString("c29tZXNhbHRzb21lc2FsdA")
+	weak += b64.EncodeToString(derive("pw", salt, argonParams{Memory: 19456, Time: 2, Threads: 1, KeyLen: 32}))
+	if ok, rehash := VerifyPassword("pw", weak); !ok || !rehash {
+		t.Errorf("weak hash: ok=%v rehash=%v", ok, rehash)
+	}
+}
+
+func TestCheckPassword(t *testing.T) {
+	for pw, want := range map[string]error{
+		"short":                    ErrPasswordTooShort,
+		"aaaaaaaaaaaaaaaa":         ErrPasswordWeak,
+		"Mustermann1234":           ErrPasswordWeak, // same as username
+		"my tsundoku password":     ErrPasswordWeak,
+		"correct horse battery":    nil,
+		"ÄÖÜ äöü ß 漢字 ok":          nil,
+		strings.Repeat("ab", 1000): ErrPasswordTooLong,
+	} {
+		if got := CheckPassword(pw, "mustermann1234"); got != want {
+			t.Errorf("%q: got %v, want %v", pw, got, want)
+		}
+	}
+}
+
+func TestGuard(t *testing.T) {
+	now := time.Unix(0, 0)
+	g := NewGuard()
+	g.Now = func() time.Time { return now }
+	for range 5 {
+		if g.check("alice", "1.1.1.1") != 0 {
+			t.Fatal("throttled too early")
+		}
+		g.fail("alice")
+	}
+	g.fail("alice")
+	if d := g.check("alice", "2.2.2.2"); d != 30*time.Second {
+		t.Errorf("after 6 failures: %v", d)
+	}
+	if g.check("bob", "2.2.2.2") != 0 {
+		t.Error("other users are not affected")
+	}
+	now = now.Add(31 * time.Second)
+	g.fail("alice")
+	if d := g.check("alice", "3.3.3.3"); d != time.Minute {
+		t.Errorf("backoff doubles: %v", d)
+	}
+	for range 20 {
+		g.fail("alice")
+	}
+	if d := g.check("alice", "3.3.3.3"); d != g.MaxLockout {
+		t.Errorf("capped: %v", d)
+	}
+	g.succeed("alice")
+
+	// Per address: a burst of 10, then one attempt every 6 seconds.
+	for i := range 10 {
+		if g.Allow("9.9.9.9") != 0 {
+			t.Fatalf("attempt %d throttled", i)
+		}
+	}
+	if g.Allow("9.9.9.9") == 0 {
+		t.Error("burst not limited")
+	}
+	now = now.Add(6 * time.Second)
+	if g.Allow("9.9.9.9") != 0 {
+		t.Error("bucket did not refill")
+	}
+}
+
+func TestAgeRatings(t *testing.T) {
+	conn, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for rating, want := range map[string]any{
+		"Everyone": int64(0), "G": int64(0), "Kids to Adults": int64(0), "Everyone 10+": int64(10),
+		"PG": int64(8), "PG-13": int64(13), "Teen": int64(13), "T": int64(13), "MA15+": int64(15),
+		"FSK 16": int64(16), "16": int64(16), "16+": int64(16), "PEGI 12": int64(12), "M": int64(17),
+		"Mature 17+": int64(17), "Adults Only 18+": int64(18), "R18+": int64(18), "X18+": int64(18),
+		"Rating Pending": nil, "Unknown": nil, "": nil,
+	} {
+		var got any
+		if _, err := conn.Exec(`INSERT INTO libraries (name, root_path, kind) VALUES ('l', ?, 'book')`, "/"+rating); err != nil {
+			t.Fatal(err)
+		}
+		_, err := conn.Exec(`INSERT INTO books (library_id, path, format, title, size_bytes, age_rating)
+			VALUES ((SELECT id FROM libraries WHERE root_path = ?), ?, 'epub', 't', 1, ?)`, "/"+rating, "/"+rating+"/b", rating)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn.QueryRow(`SELECT age_min FROM books WHERE path = ?`, "/"+rating+"/b").Scan(&got)
+		if got != want {
+			t.Errorf("%q: got %v, want %v", rating, got, want)
+		}
+	}
+}
+
+func TestSetupToken(t *testing.T) {
+	var s SetupToken
+	if s.Check("") {
+		t.Error("empty token accepted before Generate")
+	}
+	tok := s.Generate()
+	if len(tok) != 23 || !s.Check(tok) || !s.Check(strings.ToLower(strings.ReplaceAll(tok, "-", " "))) {
+		t.Errorf("token %q", tok)
+	}
+	s.Clear()
+	if s.Check(tok) {
+		t.Error("token accepted after Clear")
+	}
+}

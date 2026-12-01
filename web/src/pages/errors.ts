@@ -1,0 +1,16 @@
+import type { TFunction } from 'i18next'
+import { ApiError } from '../api'
+
+/** Turns an API error into a message for the user. */
+export function errorText(t: TFunction, err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      const minutes = Math.max(1, Math.ceil((err.retryAfter ?? 60) / 60))
+      return t('errors.throttled', { count: minutes, minutes })
+    }
+    if (err.status === 401) return t('errors.invalidCredentials')
+    if (err.status >= 500) return t('errors.server')
+    return err.message
+  }
+  return t('errors.network')
+}

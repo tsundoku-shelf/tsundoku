@@ -6,33 +6,73 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
+	"net/netip"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/library"
 )
 
-// New returns the root HTTP handler. dist holds the built web app, scans runs library scans and
-// dataDir holds the database, thumbnails and cache.
-func New(db *sql.DB, dist fs.FS, scans *library.Manager, dataDir string) http.Handler {
-	libs := &libraryAPI{db: db, scans: scans, dataDir: dataDir}
+// Deps are what the HTTP handlers need.
+type Deps struct {
+	DB      *sql.DB
+	Dist    fs.FS            // the built web app
+	Scans   *library.Manager // runs library scans
+	DataDir string           // database, thumbnails and cache
+	// TrustedProxies may set X-Forwarded-For.
+	TrustedProxies []netip.Prefix
+	// Setup holds the token for creating the first admin; nil disables setup.
+	Setup *auth.SetupToken
+	// Guard throttles login attempts; nil uses the defaults.
+	Guard *auth.Guard
+}
+
+// New returns the root HTTP handler.
+func New(d Deps) http.Handler {
+	store := &auth.Store{DB: d.DB}
+	if d.Guard == nil {
+		d.Guard = auth.NewGuard()
+	}
+	if d.Setup == nil {
+		d.Setup = &auth.SetupToken{}
+	}
+	authn := &authAPI{store: store, guard: d.Guard, setup: d.Setup}
+	users := &usersAPI{store: store}
+	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
+
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, middleware.Logger, middleware.Recoverer)
+	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), middleware.Logger, middleware.Recoverer, securityHeaders)
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(noStore, csrf, authn.session)
+
+		// Public: health check for container orchestration, and everything needed to sign in.
 		r.Get("/health", func(w http.ResponseWriter, req *http.Request) {
 			status := "ok"
-			if err := db.PingContext(req.Context()); err != nil {
+			if err := d.DB.PingContext(req.Context()); err != nil {
 				status = "db-unavailable"
 			}
 			writeJSON(w, http.StatusOK, map[string]string{"status": status})
 		})
-		libs.routes(r)
+		authn.publicRoutes(r)
+
+		// Everything else needs a signed-in user; handlers check roles and visibility further.
+		r.Group(func(r chi.Router) {
+			r.Use(requireUser)
+			authn.userRoutes(r)
+			libs.routes(r)
+			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
+		})
+
+		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+			writeError(w, http.StatusNotFound, "not found")
+		})
 	})
 
-	r.Handle("/*", spaHandler(dist))
+	r.Handle("/*", spaHandler(d.Dist))
 	return r
 }
 

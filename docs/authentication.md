@@ -1,0 +1,86 @@
+# Authentication and permissions
+
+## First start
+
+While no account exists, Tsundoku prints a one-time **setup token** to its log:
+
+```
+level=WARN msg="no accounts yet: open Tsundoku in the browser and create the admin account with this setup token" token=C7QZM-KFR7H-4IFJZ-VTIYT
+```
+
+Open Tsundoku in the browser and enter the token together with the admin's username and password
+(`docker logs tsundoku` shows the log). The token makes sure that only whoever runs the server can
+claim the admin account, even if the server is reachable before setup is done. A new token is
+generated on every start until setup is complete.
+
+## Lost admin password
+
+```sh
+docker exec tsundoku tsundoku reset-password <username>
+```
+
+prints a new random password and signs the user out everywhere.
+
+## Roles
+
+| Role | Can |
+|---|---|
+| Admin | everything, including users, settings and libraries; sees all libraries and content |
+| Librarian | edit metadata, approve requests, start scans and conversions in their libraries |
+| Reader | read and file requests in their libraries |
+
+Per user, admins choose the **visible libraries**, an optional **age limit**, whether content
+without an age rating is shown under that limit (hidden by default), and whether the user's
+requests need approval. Content a user may not see answers `404`, as if it did not exist; server
+paths are only shown to librarians (file paths) and admins (library folders).
+
+### Age ratings
+
+`age_rating` comes from ComicInfo.xml, OPF metadata or `series.nfo` and is free text. Tsundoku
+reads the minimum age from it: a number anywhere after leading letters (`16`, `16+`, `FSK 16`,
+`PEGI 12`, `MA15+`, `Mature 17+`, `Adults Only 18+`), or a known word (`Everyone`/`G` = 0,
+`PG` = 8, `Teen` = 13, `M`/`Mature` = 17, `Adult`/`R`/`X` = 18). A series without a rating of its
+own takes the highest rating of its volumes; a volume without one takes its series' rating.
+
+## How it works
+
+| Topic | Implementation |
+|---|---|
+| Passwords | Argon2id (64 MiB, 3 passes, 4 lanes, RFC 9106), PHC string format. Older parameters are upgraded at the next login. At least 12 characters, no composition rules (NIST SP 800-63B), must not equal the username. |
+| Sessions | Server-side. The cookie holds 256 random bits; the database only stores their SHA-256. Sessions end after 30 days without use (12 hours without "stay signed in") and after 180 days at most. Users see and end their sessions under *Account*. |
+| Cookie | `HttpOnly`, `SameSite=Lax`, `Path=/`. Over HTTPS: `Secure` and the `__Host-` prefix. |
+| CSRF | State-changing requests from other sites are rejected based on `Sec-Fetch-Site` / `Origin` (Go's `http.CrossOriginProtection`), on top of `SameSite` cookies. |
+| Brute force | Per username: 5 failures, then 30 s waiting time doubling up to 15 min (the account is never locked for good). Per client address: bursts of 10, then 1 attempt per 6 s. Unknown usernames are throttled and hashed like real ones, so neither timing nor throttling reveals which accounts exist. |
+| Session changes | A new session on every login. Changing or resetting a password, and disabling a user, ends the user's other sessions. |
+| Headers | Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, COOP/CORP, HSTS over HTTPS. API responses are `no-store`. |
+| Errors | Internal errors are logged, clients only get "internal server error". |
+
+## Behind a reverse proxy
+
+Set `TSUNDOKU_TRUSTED_PROXIES` to the proxy's address or network, e.g.
+`TSUNDOKU_TRUSTED_PROXIES=172.16.0.0/12` for a proxy in a Docker network. Only then does Tsundoku
+believe the `X-Forwarded-For` header, which login throttling and the session list rely on.
+Otherwise anyone could pick their own address per request. The proxy should pass
+`X-Forwarded-Proto: https` so cookies get the `Secure` flag.
+
+## API
+
+| Endpoint | Who |
+|---|---|
+| `GET /api/v1/health` | anyone |
+| `GET /api/v1/auth/status` | anyone: `setup_required`, the signed-in `user` or `null` |
+| `POST /api/v1/auth/setup` `{token, username, password, display_name}` | anyone, once |
+| `POST /api/v1/auth/login` `{username, password, remember}` | anyone |
+| `POST /api/v1/auth/logout` | anyone |
+| `GET/PATCH /api/v1/auth/me`, `POST /api/v1/auth/password` `{current_password, new_password}` | signed in |
+| `GET/DELETE /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}` | signed in (own sessions) |
+| `GET /api/v1/libraries…`, `/series/…`, `/books/…` | signed in, filtered by library access and age limit |
+| `POST /api/v1/libraries/{id}/scan` | librarian |
+| `POST /api/v1/libraries`, `DELETE /api/v1/libraries/{id}` | admin |
+| `GET/POST /api/v1/users`, `GET/PUT/DELETE /api/v1/users/{id}`, `POST /api/v1/users/{id}/password` | admin |
+
+## Planned
+
+1. Passkeys (WebAuthn) and TOTP as a second factor, with recovery codes
+2. Single sign-on via OpenID Connect (Authelia, Authentik, Keycloak, …)
+3. App passwords per device for OPDS readers, Kobo sync and scripts

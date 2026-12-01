@@ -9,4 +9,7 @@ services:
       - ./data:/data          # database, covers, cache
       - /path/to/library:/library
       - /path/to/downloads:/downloads
+    # environment:
+    #   # Behind a reverse proxy (Traefik, Caddy, nginx ...): its address or network.
+    #   TSUNDOKU_TRUSTED_PROXIES: 172.16.0.0/12
     restart: unless-stopped
