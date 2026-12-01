@@ -6,8 +6,10 @@ require (
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/nwaples/rardecode/v2 v2.4.6
+	golang.org/x/crypto v0.59.0
 	golang.org/x/image v0.48.0
 	golang.org/x/text v0.44.0
+	golang.org/x/time v0.16.0
 	modernc.org/sqlite v1.64.0
 )
 

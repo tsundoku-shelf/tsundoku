@@ -1,7 +1,88 @@
 {
   "app": {
-    "tagline": "Books, manga and comics in one place.",
-    "serverStatus": "Server: {{status}}",
-    "serverUnreachable": "unreachable"
+    "tagline": "Books, manga and comics in one place."
+  },
+  "nav": { "home": "Library", "users": "Users", "logout": "Sign out" },
+  "fields": {
+    "username": "Username",
+    "displayName": "Display name",
+    "password": "Password",
+    "confirmPassword": "Repeat password",
+    "passwordHint_one": "At least {{count}} character. A passphrase of a few words is easy to remember.",
+    "passwordHint_other": "At least {{count}} characters. A passphrase of a few words is easy to remember.",
+    "role": "Role"
+  },
+  "login": {
+    "subtitle": "Sign in to your library",
+    "remember": "Stay signed in on this device",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…"
+  },
+  "setup": {
+    "title": "Welcome to Tsundoku",
+    "subtitle": "Create the admin account to get started.",
+    "token": "Setup token",
+    "tokenHint": "Printed in the server log on startup, e.g. with \"docker logs tsundoku\".",
+    "create": "Create admin account"
+  },
+  "home": {
+    "greeting": "Hello, {{name}}",
+    "noLibraries": "No libraries have been shared with you yet. Ask an admin.",
+    "noLibrariesAdmin": "There are no libraries yet.",
+    "counts": "{{series}} series, {{books}} volumes"
+  },
+  "kinds": { "book": "Books", "manga": "Manga", "comic": "Comics" },
+  "roles": {
+    "admin": "Admin",
+    "librarian": "Librarian",
+    "reader": "Reader",
+    "adminHint": "Everything, including users, settings and libraries.",
+    "librarianHint": "Edit metadata, approve requests, start scans and conversions.",
+    "readerHint": "Read and file requests."
+  },
+  "account": {
+    "title": "Account",
+    "profile": "Profile",
+    "password": "Password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed. All other devices were signed out.",
+    "sessions": "Signed-in devices",
+    "thisDevice": "this device",
+    "unknownDevice": "Unknown device",
+    "lastSeen": "last active {{when}}",
+    "revoke": "Sign out",
+    "revokeOthers": "Sign out all other devices"
+  },
+  "users": {
+    "title": "Users",
+    "add": "Add user",
+    "lastLogin": "Last sign-in",
+    "disabled": "disabled",
+    "libraries": "Libraries",
+    "noLibraries": "There are no libraries yet.",
+    "ageLimit": "Age limit",
+    "limitAge": "Only show content up to an age rating",
+    "maxAge": "Maximum age rating",
+    "allowUnrated": "Also show content without an age rating",
+    "autoApprove": "Requests need no approval",
+    "disable": "Account disabled (cannot sign in)",
+    "resetPassword": "New password",
+    "setPassword": "Set password",
+    "passwordSet": "Password set. The user was signed out everywhere.",
+    "delete": "Delete user",
+    "deleteConfirm": "Delete {{name}} with reading progress and settings? This cannot be undone."
+  },
+  "actions": { "save": "Save", "saved": "Saved", "cancel": "Cancel", "edit": "Edit", "retry": "Try again" },
+  "errors": {
+    "invalidCredentials": "Wrong username or password.",
+    "throttled_one": "Too many attempts. Please wait {{minutes}} minute.",
+    "throttled_other": "Too many attempts. Please wait {{minutes}} minutes.",
+    "passwordMismatch": "The passwords do not match.",
+    "currentPasswordWrong": "Your current password is wrong.",
+    "setupToken": "Wrong setup token. Copy it from the server log.",
+    "server": "Something went wrong on the server.",
+    "network": "The server cannot be reached."
   }
 }

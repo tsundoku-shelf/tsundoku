@@ -1,0 +1,349 @@
+// Package auth handles users, passwords, sessions and login throttling.
+package auth
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+)
+
+// Role is a user's role. Each role can do everything the roles below it can.
+type Role string
+
+const (
+	RoleAdmin     Role = "admin"     // everything, incl. users, settings and libraries
+	RoleLibrarian Role = "librarian" // metadata, approving requests, scans and conversions
+	RoleReader    Role = "reader"    // reading and filing requests
+)
+
+func (r Role) rank() int {
+	switch r {
+	case RoleAdmin:
+		return 3
+	case RoleLibrarian:
+		return 2
+	case RoleReader:
+		return 1
+	}
+	return 0
+}
+
+// Valid reports whether r is a known role.
+func (r Role) Valid() bool { return r.rank() > 0 }
+
+// AtLeast reports whether r includes the permissions of min.
+func (r Role) AtLeast(min Role) bool { return r.rank() >= min.rank() }
+
+// User is an account as the rest of the server sees it.
+type User struct {
+	ID           int64   `json:"id"`
+	Username     string  `json:"username"`
+	DisplayName  *string `json:"display_name"`
+	Role         Role    `json:"role"`
+	Disabled     bool    `json:"disabled"`
+	AutoApprove  bool    `json:"auto_approve_requests"`
+	MaxAgeRating *int    `json:"max_age_rating"`
+	AllowUnrated bool    `json:"allow_unrated"`
+	LibraryIDs   []int64 `json:"library_ids"` // libraries the user may see; ignored for admins
+	CreatedAt    string  `json:"created_at"`
+	LastLoginAt  *string `json:"last_login_at"`
+
+	passwordHash string
+}
+
+// IsAdmin reports whether the user is an admin.
+func (u *User) IsAdmin() bool { return u.Role == RoleAdmin }
+
+var (
+	ErrUserNotFound    = errors.New("user not found")
+	ErrUsernameTaken   = errors.New("username is already taken")
+	ErrInvalidUsername = errors.New("username must be 1 to 64 characters without spaces at the ends or control characters")
+	ErrLastAdmin       = errors.New("there must be at least one active admin")
+)
+
+const userSelect = `
+	SELECT id, username, display_name, role, disabled, auto_approve_requests, max_age_rating,
+	       allow_unrated, created_at, last_login_at, password_hash
+	FROM users`
+
+func scanUser(row interface{ Scan(...any) error }) (*User, error) {
+	var u User
+	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Disabled, &u.AutoApprove,
+		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrUserNotFound
+	}
+	return &u, err
+}
+
+// Store reads and writes users and sessions.
+type Store struct {
+	DB  *sql.DB
+	Now func() time.Time // for tests; defaults to time.Now
+}
+
+func (s *Store) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// HasUsers reports whether any account exists. Without one, the server waits for setup.
+func (s *Store) HasUsers(ctx context.Context) (bool, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users)`).Scan(&n)
+	return n == 1, err
+}
+
+// User loads one user with their libraries.
+func (s *Store) User(ctx context.Context, id int64) (*User, error) {
+	u, err := scanUser(s.DB.QueryRowContext(ctx, userSelect+` WHERE id = ?`, id))
+	if err != nil {
+		return nil, err
+	}
+	return u, s.loadLibraries(ctx, []*User{u})
+}
+
+// UserByName loads a user by username (case-insensitive).
+func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
+	return scanUser(s.DB.QueryRowContext(ctx, userSelect+` WHERE username = ?`, strings.TrimSpace(name)))
+}
+
+// Users lists all users.
+func (s *Store) Users(ctx context.Context) ([]*User, error) {
+	rows, err := s.DB.QueryContext(ctx, userSelect+` ORDER BY username`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*User{}
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, s.loadLibraries(ctx, out)
+}
+
+func (s *Store) loadLibraries(ctx context.Context, users []*User) error {
+	idx := map[int64]*User{}
+	for _, u := range users {
+		u.LibraryIDs = []int64{}
+		idx[u.ID] = u
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT user_id, library_id FROM user_libraries ORDER BY library_id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var uid, lid int64
+		if err := rows.Scan(&uid, &lid); err != nil {
+			return err
+		}
+		if u := idx[uid]; u != nil {
+			u.LibraryIDs = append(u.LibraryIDs, lid)
+		}
+	}
+	return rows.Err()
+}
+
+// NewUser holds the fields for creating or updating an account.
+type NewUser struct {
+	Username     string
+	DisplayName  *string
+	Password     string // only for Create
+	Role         Role
+	Disabled     bool
+	AutoApprove  bool
+	MaxAgeRating *int
+	AllowUnrated bool
+	LibraryIDs   []int64
+}
+
+// ValidUsername checks a username: 1–64 characters, no control characters, no surrounding spaces.
+func ValidUsername(name string) error {
+	if name == "" || len(name) > 64 || strings.TrimSpace(name) != name {
+		return ErrInvalidUsername
+	}
+	for _, r := range name {
+		if r < 0x20 || r == 0x7f {
+			return ErrInvalidUsername
+		}
+	}
+	return nil
+}
+
+// CreateUser creates an account. The password must already have passed CheckPassword.
+func (s *Store) CreateUser(ctx context.Context, n NewUser) (*User, error) {
+	if err := ValidUsername(n.Username); err != nil {
+		return nil, err
+	}
+	if !n.Role.Valid() {
+		return nil, errors.New("invalid role")
+	}
+	hash, err := HashPassword(n.Password)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var id int64
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO users (username, display_name, password_hash, role, disabled, auto_approve_requests,
+		                   max_age_rating, allow_unrated, password_changed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now')) RETURNING id`,
+		n.Username, n.DisplayName, hash, n.Role, n.Disabled, n.AutoApprove, n.MaxAgeRating, n.AllowUnrated,
+	).Scan(&id)
+	if isUnique(err) {
+		return nil, ErrUsernameTaken
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := setLibraries(ctx, tx, id, n.LibraryIDs); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return s.User(ctx, id)
+}
+
+// UpdateUser changes an account's settings (not its password). Disabling a user ends their sessions.
+func (s *Store) UpdateUser(ctx context.Context, id int64, n NewUser) (*User, error) {
+	if err := ValidUsername(n.Username); err != nil {
+		return nil, err
+	}
+	if !n.Role.Valid() {
+		return nil, errors.New("invalid role")
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
+		UPDATE users SET username = ?, display_name = ?, role = ?, disabled = ?, auto_approve_requests = ?,
+		       max_age_rating = ?, allow_unrated = ?
+		WHERE id = ?`,
+		n.Username, n.DisplayName, n.Role, n.Disabled, n.AutoApprove, n.MaxAgeRating, n.AllowUnrated, id)
+	if isUnique(err) {
+		return nil, ErrUsernameTaken
+	}
+	if err != nil {
+		return nil, err
+	}
+	if k, _ := res.RowsAffected(); k == 0 {
+		return nil, ErrUserNotFound
+	}
+	if err := ensureAdmin(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := setLibraries(ctx, tx, id, n.LibraryIDs); err != nil {
+		return nil, err
+	}
+	if n.Disabled {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return s.User(ctx, id)
+}
+
+// SetDisplayName lets users change their own display name.
+func (s *Store) SetDisplayName(ctx context.Context, id int64, name *string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE users SET display_name = ? WHERE id = ?`, name, id)
+	return err
+}
+
+// DeleteUser removes an account with its sessions, progress and settings.
+func (s *Store) DeleteUser(ctx context.Context, id int64) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if k, _ := res.RowsAffected(); k == 0 {
+		return ErrUserNotFound
+	}
+	if err := ensureAdmin(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SetPassword replaces a password and ends the user's sessions, except keepSession (0 for none).
+// The password must already have passed CheckPassword.
+func (s *Store) SetPassword(ctx context.Context, id int64, password string, keepSession int64) error {
+	hash, err := HashPassword(password)
+	if err != nil {
+		return err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
+		`UPDATE users SET password_hash = ?, password_changed_at = datetime('now') WHERE id = ?`, hash, id)
+	if err != nil {
+		return err
+	}
+	if k, _ := res.RowsAffected(); k == 0 {
+		return ErrUserNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND id != ?`, id, keepSession); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ensureAdmin fails if a change left no enabled admin, so nobody can lock everyone out.
+func ensureAdmin(ctx context.Context, tx *sql.Tx) error {
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrLastAdmin
+	}
+	return nil
+}
+
+func setLibraries(ctx context.Context, tx *sql.Tx, userID int64, ids []int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_libraries WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	for _, lid := range ids {
+		// Unknown library ids are skipped rather than failing the whole update.
+		if _, err := tx.ExecContext(ctx, `
+			INSERT OR IGNORE INTO user_libraries (user_id, library_id)
+			SELECT ?, id FROM libraries WHERE id = ?`, userID, lid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func isUnique(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
+}

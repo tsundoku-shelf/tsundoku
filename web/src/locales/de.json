@@ -1,7 +1,88 @@
 {
   "app": {
-    "tagline": "Bücher, Manga und Comics an einem Ort.",
-    "serverStatus": "Server: {{status}}",
-    "serverUnreachable": "nicht erreichbar"
+    "tagline": "Bücher, Manga und Comics an einem Ort."
+  },
+  "nav": { "home": "Bibliothek", "users": "Benutzer", "logout": "Abmelden" },
+  "fields": {
+    "username": "Benutzername",
+    "displayName": "Anzeigename",
+    "password": "Passwort",
+    "confirmPassword": "Passwort wiederholen",
+    "passwordHint_one": "Mindestens {{count}} Zeichen. Eine Passphrase aus ein paar Wörtern merkt man sich leicht.",
+    "passwordHint_other": "Mindestens {{count}} Zeichen. Eine Passphrase aus ein paar Wörtern merkt man sich leicht.",
+    "role": "Rolle"
+  },
+  "login": {
+    "subtitle": "Melde dich bei deiner Bibliothek an",
+    "remember": "Auf diesem Gerät angemeldet bleiben",
+    "signIn": "Anmelden",
+    "signingIn": "Anmelden…"
+  },
+  "setup": {
+    "title": "Willkommen bei Tsundoku",
+    "subtitle": "Lege zuerst das Admin-Konto an.",
+    "token": "Einrichtungs-Token",
+    "tokenHint": "Steht beim Start im Server-Log, z. B. mit \"docker logs tsundoku\".",
+    "create": "Admin-Konto anlegen"
+  },
+  "home": {
+    "greeting": "Hallo, {{name}}",
+    "noLibraries": "Für dich wurden noch keine Bibliotheken freigegeben. Frag einen Admin.",
+    "noLibrariesAdmin": "Es gibt noch keine Bibliotheken.",
+    "counts": "{{series}} Serien, {{books}} Bände"
+  },
+  "kinds": { "book": "Bücher", "manga": "Manga", "comic": "Comics" },
+  "roles": {
+    "admin": "Admin",
+    "librarian": "Bibliothekar",
+    "reader": "Leser",
+    "adminHint": "Alles, auch Benutzer, Einstellungen und Bibliotheken.",
+    "librarianHint": "Metadaten bearbeiten, Requests freigeben, Scans und Konvertierungen starten.",
+    "readerHint": "Lesen und Requests stellen."
+  },
+  "account": {
+    "title": "Konto",
+    "profile": "Profil",
+    "password": "Passwort",
+    "currentPassword": "Aktuelles Passwort",
+    "newPassword": "Neues Passwort",
+    "changePassword": "Passwort ändern",
+    "passwordChanged": "Passwort geändert. Alle anderen Geräte wurden abgemeldet.",
+    "sessions": "Angemeldete Geräte",
+    "thisDevice": "dieses Gerät",
+    "unknownDevice": "Unbekanntes Gerät",
+    "lastSeen": "zuletzt aktiv {{when}}",
+    "revoke": "Abmelden",
+    "revokeOthers": "Alle anderen Geräte abmelden"
+  },
+  "users": {
+    "title": "Benutzer",
+    "add": "Benutzer anlegen",
+    "lastLogin": "Letzte Anmeldung",
+    "disabled": "deaktiviert",
+    "libraries": "Bibliotheken",
+    "noLibraries": "Es gibt noch keine Bibliotheken.",
+    "ageLimit": "Altersgrenze",
+    "limitAge": "Nur Inhalte bis zu einer Altersfreigabe zeigen",
+    "maxAge": "Höchste Altersfreigabe",
+    "allowUnrated": "Auch Inhalte ohne Altersfreigabe zeigen",
+    "autoApprove": "Requests ohne Freigabe",
+    "disable": "Konto deaktiviert (keine Anmeldung möglich)",
+    "resetPassword": "Neues Passwort",
+    "setPassword": "Passwort setzen",
+    "passwordSet": "Passwort gesetzt. Der Benutzer wurde überall abgemeldet.",
+    "delete": "Benutzer löschen",
+    "deleteConfirm": "{{name}} mit Lesefortschritt und Einstellungen löschen? Das lässt sich nicht rückgängig machen."
+  },
+  "actions": { "save": "Speichern", "saved": "Gespeichert", "cancel": "Abbrechen", "edit": "Bearbeiten", "retry": "Erneut versuchen" },
+  "errors": {
+    "invalidCredentials": "Benutzername oder Passwort ist falsch.",
+    "throttled_one": "Zu viele Versuche. Bitte warte {{minutes}} Minute.",
+    "throttled_other": "Zu viele Versuche. Bitte warte {{minutes}} Minuten.",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "currentPasswordWrong": "Dein aktuelles Passwort ist falsch.",
+    "setupToken": "Falsches Einrichtungs-Token. Kopiere es aus dem Server-Log.",
+    "server": "Auf dem Server ist etwas schiefgegangen.",
+    "network": "Der Server ist nicht erreichbar."
   }
 }
