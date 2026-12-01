@@ -80,10 +80,51 @@ CREATE TRIGGER books_au AFTER UPDATE ON books BEGIN
     INSERT INTO books_fts(rowid, title) VALUES (new.id, new.title);
 END;
 
+-- Users and roles.
+--   admin:     everything, incl. users, settings and libraries
+--   librarian: edit metadata, approve requests, trigger scans and conversions
+--   reader:    read and file requests (which a librarian/admin approves)
+CREATE TABLE users (
+    id            INTEGER PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name  TEXT,
+    password_hash TEXT NOT NULL,           -- argon2id
+    role          TEXT NOT NULL DEFAULT 'reader' CHECK (role IN ('admin', 'librarian', 'reader')),
+    -- Requests from this user skip approval.
+    auto_approve_requests INTEGER NOT NULL DEFAULT 0,
+    -- Optional cap for age ratings (e.g. for children's accounts); NULL = no limit.
+    max_age_rating INTEGER,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Libraries a user may see. Admins see all; others only the listed ones.
+CREATE TABLE user_libraries (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    library_id  INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, library_id)
+);
+
+CREATE TABLE sessions (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at  TEXT NOT NULL,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE read_progress (
-    book_id     INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id     INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
     locator     TEXT NOT NULL,   -- EPUB CFI or page number
     percent     REAL NOT NULL DEFAULT 0,
     completed   INTEGER NOT NULL DEFAULT 0,
-    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, book_id)
+);
+
+-- Per-user reader settings (font, margins, theme, page mode ...), stored as JSON.
+CREATE TABLE reader_settings (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope       TEXT NOT NULL DEFAULT 'global', -- 'global', 'library:<id>' or 'series:<id>'
+    settings    TEXT NOT NULL,
+    PRIMARY KEY (user_id, scope)
 );

@@ -18,7 +18,8 @@ anpassbaren Reader mit, der als **installierbare PWA** im Browser läuft.
 - **Metadaten** von mehreren Anbietern, zusammengeführt und als OPF / ComicInfo.xml gespeichert
 - **Requests**: Suche über Prowlarr, Übergabe an qBittorrent / SABnzbd, automatischer Import
 - **PWA**: installierbar, offline lesen
-- später: OPDS-Feed, Kobo-Sync, mehrere Benutzer
+- **Mehrere Benutzer** mit eigenem Lesefortschritt und eigenen Reader-Einstellungen
+- später: OPDS-Feed, Kobo-Sync
 
 ## Bibliotheksaufbau
 
@@ -42,6 +43,16 @@ Metadaten liegen zusätzlich auf der Platte, damit die Bibliothek auch ohne Tsun
 
 - **Serien und Autoren:** `series.nfo` bzw. `author.nfo` im jeweiligen Ordner ([Format](docs/nfo.md))
 - **Einzelne Bände:** in der Datei selbst (OPF im EPUB, ComicInfo.xml im CBZ)
+
+## Benutzer und Rollen
+
+| Rolle | Darf |
+|---|---|
+| Admin | alles, inkl. Benutzer, Einstellungen und Bibliotheken |
+| Bibliothekar | Metadaten bearbeiten, Requests freigeben, Scans und Konvertierungen starten |
+| Leser | lesen und Requests stellen (die freigegeben werden müssen) |
+
+Pro Benutzer einstellbar: sichtbare Bibliotheken, Requests ohne Freigabe, Altersgrenze (z. B. für Kinderkonten).
 
 ## Tech-Stack
 
