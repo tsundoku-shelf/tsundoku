@@ -43,6 +43,8 @@ export type ComicSettings = {
   background: 'black' | 'grey' | 'paper'
   pageTurn: PageTurn
   gutter: boolean
+  /** Phone portrait: a two-page artwork shown whole, or split into its two halves. */
+  twoPage: 'together' | 'separate'
 }
 
 export type SettingsMap = { books: BookSettings; manga: ComicSettings; comics: ComicSettings }
@@ -72,6 +74,7 @@ const COMIC_DEFAULTS: ComicSettings = {
   background: 'black',
   pageTurn: 'auto',
   gutter: true,
+  twoPage: 'together',
 }
 
 export const DEFAULTS: SettingsMap = {
@@ -112,6 +115,7 @@ const COMIC_VALID: Validators<ComicSettings> = {
   background: oneOf('black', 'grey', 'paper'),
   pageTurn: turn,
   gutter: bool,
+  twoPage: oneOf('together', 'separate'),
 }
 
 const VALID: { [K in ReaderType]: Validators<SettingsMap[K]> } = { books: BOOK_VALID, manga: COMIC_VALID, comics: COMIC_VALID }

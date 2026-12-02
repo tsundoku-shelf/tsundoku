@@ -293,3 +293,17 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 @media (prefers-reduced-motion: reduce) {
   .reader, .reader * { transition: none !important; }
 }
+
+/* Phone: a page fills the screen; its number lies on the page. Paper: soft shadow above and below
+   (clipped at the sides, a neighbour's shadow would fall on the page); Ink: heavy rules above and below.
+   A two-page artwork lies whole on the background instead of on a page. */
+.cspread-phone { box-shadow: 0 8px 28px rgb(60 45 25 / 0.2); clip-path: inset(-40px 0 -40px 0); }
+.reader[data-dark='true'] .cspread-phone { box-shadow: 0 10px 40px rgb(0 0 0 / 0.6); }
+[data-theme='tusche'] .cspread-phone { box-shadow: none; }
+.cspread-phone::after { border: 0; border-top: var(--spread-border); border-bottom: var(--spread-border); }
+.cspread-phone .cpage-img { bottom: 0; }
+.cspread-phone .cpage-num { bottom: 1.8%; height: auto; line-height: 1; font: 10px Inter, var(--font); color: #8a8a8a; }
+.cspread-art { box-shadow: none; clip-path: none; background: transparent; }
+.cspread-art::after { display: none; }
+.cspread-art .cpage { background: transparent; }
+.cspread-art .cpage-num { color: var(--rd-fg); opacity: 0.6; }

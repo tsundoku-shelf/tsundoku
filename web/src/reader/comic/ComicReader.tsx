@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
 import { Chrome } from '../Chrome'
-import { IconArrow } from '../icons'
+import { IconArrow, IconBookmark } from '../icons'
+import { Sheet } from '../phone/Sheet'
+import { ZoomLayer } from '../phone/ZoomLayer'
 import type { ComicSettings } from '../settings'
 import { readerType } from '../settings'
 import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
@@ -13,7 +15,8 @@ import { useSize } from '../useSize'
 import { ComicPage } from './ComicPage'
 import { ComicSettingsPanel } from './ComicSettingsPanel'
 import { ComicSpread } from './ComicSpread'
-import { buildSpreads, pageDimensions, pageRatio, spreadIndexOf } from './layout'
+import { buildSpreads, isArt, pageDimensions, pageRatio, phoneDimensions, spreadIndexOf } from './layout'
+import { PagesGrid, PagesHeader, PhoneBar, ViewHeader, ViewSettings } from './PhoneUI'
 import { pageUrl, preload, thumbUrl } from './preload'
 import { Webtoon } from './Webtoon'
 
@@ -53,9 +56,12 @@ export default function ComicReader(props: EngineProps<ComicSettings>) {
 function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: EngineProps<ComicSettings> & { pages: PageInfo[] }) {
   const { t, i18n } = useTranslation()
   const reduce = useReducedMotion() ?? false
+  const root = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const turner = useRef<TurnerHandle>(null)
   const { w, h } = useSize(box)
+  // The whole screen: the stage shrinks while the view sheet is open, the layout must not change with it.
+  const screen = useSize(root)
   const total = pages.length
   const s = settings.values
   const type = readerType(book.library_kind)
@@ -64,17 +70,28 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
   const [chrome, setChrome] = useState(false)
   const [panel, setPanel] = useState(false)
   const [jump, setJump] = useState<{ page: number; nonce: number } | null>(null)
+  // Phone: which bottom sheet is open, the scrubbed page, which half of a split artwork, zoomed in.
+  const [sheet, setSheet] = useState<'none' | 'pages' | 'view'>('none')
+  const [viewFull, setViewFull] = useState(false)
+  const [scrub, setScrub] = useState<number | null>(null)
+  const [sub, setSub] = useState(0)
+  const [zoomed, setZoomed] = useState(false)
+  const keepChrome = useRef(false)
+  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const vertical = s.direction === 'vertical'
   const rtl = s.direction === 'rtl'
-  // A phone held upright: one page, sliding; curl and spreads need room.
-  const narrow = w > 0 && w < 700 && h >= w
+  // A phone held upright: one page per screen, fitted to the width. This is the only place that decides it.
+  const narrow = screen.w > 0 && screen.w < 700 && screen.h >= screen.w
   const double = !vertical && !narrow && (s.pages === 'double' || (s.pages === 'auto' && w > h && w >= 900))
-  const spreads = useMemo(() => buildSpreads(pages, double, s.coverAlone), [pages, double, s.coverAlone])
-  const index = spreadIndexOf(spreads, page)
+  const split = narrow && !vertical && s.twoPage === 'separate'
+  const spreads = useMemo(() => buildSpreads(pages, double, s.coverAlone, split ? { rtl } : undefined), [pages, double, s.coverAlone, split, rtl])
+  const index = spreadIndexOf(spreads, page, split ? sub : 0)
   const ratio = useMemo(() => pageRatio(pages), [pages])
-  const dim = pageDimensions(w, h, ratio, double ? 2 : 1, s.fit)
-  const mode = narrow && s.pageTurn !== 'off' ? 'slide' : s.pageTurn
+  const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit)
+  // Spreads (whole double-page artworks) always slide.
+  const nearArt = narrow && [index - 1, index, index + 1].some((i) => spreads[i] && isArt(spreads[i]))
+  const mode = nearArt ? 'slide' : s.pageTurn
 
   const here = vertical ? { first: page, last: page } : spreads[index]
   const pct = Math.round((here.last / total) * 100)
@@ -91,10 +108,13 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
     (i: number) => {
       const sp = spreads[i]
       if (!sp) return
+      setSub(i - spreadIndexOf(spreads, sp.first))
       setPage(sp.first)
       report(sp.first, sp.last)
+      // A page turn on the phone hides the bars (but not the jump of the progress track).
+      if (narrow && !keepChrome.current) setChrome(false)
     },
-    [spreads, report],
+    [spreads, report, narrow],
   )
   const onScrollPage = useCallback(
     (n: number) => {
@@ -114,12 +134,42 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
     setChrome((c) => !c)
     setPanel(false)
   }, [])
+  // Phone: a single tap in the middle waits for a possible second tap (zoom) before it counts.
+  const cancelTap = useCallback(() => clearTimeout(tapTimer.current), [])
+  const delayedToggle = useCallback(() => {
+    clearTimeout(tapTimer.current)
+    tapTimer.current = setTimeout(toggleChrome, 260)
+  }, [toggleChrome])
+  useEffect(() => cancelTap, [cancelTap])
+
+  const closeSheet = useCallback(() => {
+    setSheet('none')
+    setViewFull(false)
+  }, [])
+  const goToPage = (n: number) => {
+    if (vertical) setJump({ page: n, nonce: (jump?.nonce ?? 0) + 1 })
+    else turner.current?.goTo(spreadIndexOf(spreads, n))
+  }
+  const commitScrub = () => {
+    if (scrub === null) return
+    const n = scrub
+    setScrub(null)
+    keepChrome.current = true
+    goToPage(n)
+    keepChrome.current = false
+  }
+  const openSheet = (which: 'pages' | 'view') => {
+    setSheet(which)
+    setViewFull(false)
+    setChrome(false)
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'Escape') {
-        if (panel) setPanel(false)
+        if (sheet !== 'none') closeSheet()
+        else if (panel) setPanel(false)
         else if (chrome) setChrome(false)
         else return
         e.preventDefault()
@@ -128,7 +178,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
       const el = e.target as HTMLElement
       if (el.closest('input, textarea, select, [role="dialog"], button')) return
       if (e.key === 'm' || e.key === 'M') return toggleChrome()
-      if (vertical) return // the column scrolls natively
+      if (vertical || zoomed) return // the column scrolls natively; a zoomed page does not turn
       const next = () => turner.current?.turn(1)
       const prev = () => turner.current?.turn(-1)
       const to = (i: number) => turner.current?.goTo(i)
@@ -166,20 +216,16 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [panel, chrome, rtl, vertical, spreads.length, toggleChrome])
+  }, [panel, chrome, rtl, vertical, zoomed, sheet, closeSheet, spreads.length, toggleChrome])
 
   const bg = s.background
   const title = book.series_title && book.number != null ? t('reader.volumeTitle', { series: book.series_title, number: book.number }) : book.title
   const num = new Intl.NumberFormat(i18n.language, { style: 'percent' })
   const dirLabel = t(`reader.direction.${s.direction}`)
+  const phonePage = here.first === here.last ? t('reader.cp.pageOne', { n: here.first, total }) : t('reader.cp.pageTwo', { a: here.first, b: here.last, total })
+  const viewSnap = sheet !== 'view' ? 'closed' : viewFull ? 'full' : 'half'
 
-  return (
-    <div className="reader" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction}>
-      <div ref={box} className="rd-stage">
-        {vertical ? (
-          <Webtoon bookId={book.id} pages={pages} initialPage={page} onPage={onScrollPage} onTap={toggleChrome} jump={jump} />
-        ) : (
-          w > 0 && (
+  const turnerEl = w > 0 && (
             <PageTurner
               ref={turner}
               count={spreads.length}
@@ -193,9 +239,10 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
               pageH={dim.pageH}
               contentH={dim.contentH}
               top={dim.top}
-              renderSpread={(i) => <ComicSpread bookId={book.id} spread={spreads[i]} rtl={rtl} gutter={s.gutter} done={(spreads[i].first - 1) / total} />}
+              renderSpread={(i) => <ComicSpread bookId={book.id} spread={spreads[i]} rtl={rtl} gutter={s.gutter} done={(spreads[i].first - 1) / total} phone={narrow} />}
               renderFace={(i, side) => {
                 const sp = spreads[i]
+                if (sp.half) return <ComicPage bookId={book.id} page={sp.pages[0]} half={sp.half} />
                 if (sp.wide) return <ComicPage bookId={book.id} page={sp.pages[0]} half={side} />
                 if (sp.pages.length === 2) {
                   const screen = rtl ? [sp.pages[1], sp.pages[0]] : sp.pages
@@ -204,29 +251,111 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
                 return <ComicPage bookId={book.id} page={sp.pages[0]} />
               }}
               gutter={s.gutter}
-              onMiddleTap={toggleChrome}
-              blocked={panel}
-              onBlockedTap={() => setPanel(false)}
+              onMiddleTap={narrow ? delayedToggle : toggleChrome}
+              blocked={panel || sheet !== 'none'}
+              onBlockedTap={() => {
+                setPanel(false)
+                closeSheet()
+              }}
               labels={{ prev: t('reader.prevPage'), next: t('reader.nextPage') }}
             />
-          )
+  )
+
+  return (
+    <div ref={root} className="reader" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction}>
+      <div ref={box} className="rd-stage">
+        {vertical ? (
+          <Webtoon bookId={book.id} pages={pages} initialPage={page} onPage={onScrollPage} onTap={sheet !== 'none' ? closeSheet : toggleChrome} jump={jump} />
+        ) : narrow ? (
+          <ZoomLayer
+            enabled={sheet === 'none'}
+            boxW={dim.pageW}
+            boxH={dim.pageH}
+            resetKey={index}
+            reduced={reduce}
+            onTap={delayedToggle}
+            onCancelTap={cancelTap}
+            onZoomed={setZoomed}
+          >
+            {turnerEl}
+          </ZoomLayer>
+        ) : (
+          turnerEl
         )}
       </div>
 
+      {narrow && (
+        <>
+          {sheet !== 'none' && <button type="button" className="ph-scrim" data-full={sheet === 'pages' || viewFull} aria-label={t('reader.cp.close')} onClick={closeSheet} />}
+          <Sheet snap={sheet === 'pages' ? 'full' : 'closed'} onSnap={(sn) => sn === 'closed' && closeSheet()} snaps={['closed', 'full']} viewH={screen.h} label={t('reader.cp.pages')} top={<PagesHeader info={book.number != null ? t('reader.cp.volumeShort', { n: book.number }) : ''} total={total} />} bare>
+            <PagesGrid
+              bookId={book.id}
+              pages={pages}
+              current={here.first}
+              rtl={rtl}
+              open={sheet === 'pages'}
+              onPick={(n) => {
+                closeSheet()
+                setChrome(false)
+                goToPage(n)
+              }}
+            />
+          </Sheet>
+          <Sheet
+            snap={viewSnap}
+            onSnap={(sn) => {
+              if (sn === 'closed') closeSheet()
+              else setViewFull(sn === 'full')
+            }}
+            snaps={['closed', 'half', 'full']}
+            viewH={screen.h}
+            label={t('reader.cp.view')}
+            top={<ViewHeader api={settings} manga={type === 'manga'} />}
+          >
+            <ViewSettings api={settings} />
+          </Sheet>
+        </>
+      )}
+
       <Chrome
-        visible={chrome}
+        visible={chrome || (narrow && sheet !== 'none')}
         title={title}
-        subtitle={pageLabel}
+        subtitle={narrow ? undefined : pageLabel}
+        hideSettings={narrow}
+        actions={
+          narrow ? (
+            // There is no place to store bookmarks yet; the button is a visible stub, as in the book reader.
+            <button type="button" className="rd-btn rd-ico" disabled aria-label={t('reader.cp.bookmarkSoon')} title={t('reader.cp.bookmarkSoon')}>
+              <IconBookmark />
+            </button>
+          ) : undefined
+        }
         backText={t('reader.back')}
         backLabel={t('reader.backLabel')}
         onBack={onExit}
         settingsLabel={t('reader.settings.title')}
-        settingsOpen={panel}
+        settingsOpen={panel && !narrow}
         onSettings={() => setPanel((p) => !p)}
         toggleLabel={t('reader.toggleMenu')}
         onToggle={toggleChrome}
-        panel={<ComicSettingsPanel api={settings} type={type} />}
+        panel={narrow ? null : <ComicSettingsPanel api={settings} type={type} />}
         bottom={
+          narrow ? (
+            <PhoneBar
+              bookId={book.id}
+              total={total}
+              page={here.first}
+              scrub={scrub}
+              dir={s.direction}
+              pageLabel={phonePage}
+              onScrub={setScrub}
+              onCommit={commitScrub}
+              onPages={() => openSheet('pages')}
+              onView={() => openSheet('view')}
+              pagesOpen={sheet === 'pages'}
+              viewOpen={sheet === 'view'}
+            />
+          ) : (
           <>
             <span className="rd-dir">
               <IconArrow style={{ transform: s.direction === 'rtl' ? undefined : s.direction === 'ltr' ? 'rotate(180deg)' : 'rotate(-90deg)' }} />
@@ -275,6 +404,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
             </div>
             <span className="rd-pct">{num.format(pct / 100)}</span>
           </>
+          )
         }
       />
     </div>

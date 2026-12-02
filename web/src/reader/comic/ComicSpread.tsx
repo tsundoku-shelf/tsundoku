@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { ComicPage } from './ComicPage'
-import type { Spread } from './layout'
+import { isArt, type Spread } from './layout'
 
 /** Halftone dots of the Ink theme: bigger and closer towards the spine, mirrored on the other side. */
 const DOTS = (() => {
@@ -18,21 +18,27 @@ type Props = {
   gutter: boolean
   /** Read share before this spread, 0..1: the page-edge stacks follow it. */
   done: number
+  /** Phone: the page fills the screen; a double-page artwork sits whole on the background. */
+  phone?: boolean
 }
 
 /**
  * A resting spread. Two pages meet exactly at the spine (no gap, no line); the gutter is only a
  * very light shade over them. Page-edge stacks at the outer edges grow with the reading progress.
  */
-export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done }: Props) {
+export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done, phone }: Props) {
   const two = spread.slots === 2
   const ordered = spread.pages.length === 2 && rtl ? [spread.pages[1], spread.pages[0]] : spread.pages
   const read = Math.round(2 + done * 12)
   const rest = Math.round(2 + (1 - done) * 12)
   return (
-    <div className="cspread">
+    <div className={phone ? (isArt(spread) ? 'cspread cspread-phone cspread-art' : 'cspread cspread-phone') : 'cspread'}>
       <div className="cspread-pages">
-        {spread.wide ? (
+        {spread.half ? (
+          <div className="cslot">
+            <ComicPage bookId={bookId} page={spread.pages[0]} half={spread.half} />
+          </div>
+        ) : spread.wide ? (
           <div className="cslot cslot-wide">
             <ComicPage bookId={bookId} page={spread.pages[0]} />
           </div>

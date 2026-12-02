@@ -274,6 +274,43 @@
       "auto": "Automatisch"
     },
     "coverAlone": "Cover einzeln zeigen",
+    "cp": {
+      "pages": "Seiten",
+      "view": "Ansicht",
+      "close": "Schließen",
+      "expand": "Blatt aufziehen",
+      "collapse": "Blatt verkleinern",
+      "pageOne": "Seite {{n}} / {{total}}",
+      "pageTwo": "Seite {{a}}–{{b}} / {{total}}",
+      "dir": {
+        "rtl": "Manga",
+        "ltr": "Comic",
+        "vertical": "Webtoon"
+      },
+      "twoPage": {
+        "label": "Doppelseiten im Hochformat",
+        "together": "Zusammen",
+        "separate": "Einzeln",
+        "note": "Zusammen zeigt Bilder über zwei Seiten verkleinert am Stück. Im Querformat erscheinen sie groß als Doppelseite."
+      },
+      "turnNote": "Zoomen mit zwei Fingern oder doppelt tippen in der Mitte. Vergrößert verschiebst du die Seite mit einem Finger.",
+      "pageN": "Seite {{n}}",
+      "pagesCount_one": "{{count}} Seite",
+      "pagesCount_other": "{{count}} Seiten",
+      "volumeShort": "Band {{n}}",
+      "bookmarkSoon": "Lesezeichen kommen bald",
+      "dirNote": "Aus den Metadaten übernommen, hier änderbar.",
+      "dirSub": {
+        "rtl": "von rechts",
+        "ltr": "von links",
+        "vertical": "von oben"
+      },
+      "dirAria": {
+        "rtl": "Manga, von rechts nach links",
+        "ltr": "Comic, von links nach rechts",
+        "vertical": "Webtoon, von oben nach unten"
+      }
+    },
     "gutter": "Buchsteg andeuten",
     "fit": {
       "label": "Einpassen",

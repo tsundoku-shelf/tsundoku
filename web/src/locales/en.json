@@ -274,6 +274,43 @@
       "auto": "Automatic"
     },
     "coverAlone": "Show cover alone",
+    "cp": {
+      "pages": "Pages",
+      "view": "View",
+      "close": "Close",
+      "expand": "Expand the sheet",
+      "collapse": "Collapse the sheet",
+      "pageOne": "Page {{n}} / {{total}}",
+      "pageTwo": "Page {{a}}–{{b}} / {{total}}",
+      "dir": {
+        "rtl": "Manga",
+        "ltr": "Comic",
+        "vertical": "Webtoon"
+      },
+      "twoPage": {
+        "label": "Two-page art in portrait",
+        "together": "Together",
+        "separate": "Separate",
+        "note": "Together shows artwork across two pages scaled down in one piece. In landscape it appears large as a spread."
+      },
+      "turnNote": "Zoom with two fingers or double tap in the middle. Zoomed in, drag the page with one finger.",
+      "pageN": "Page {{n}}",
+      "pagesCount_one": "{{count}} page",
+      "pagesCount_other": "{{count}} pages",
+      "volumeShort": "Volume {{n}}",
+      "bookmarkSoon": "Bookmarks are coming soon",
+      "dirNote": "Taken from the metadata; you can change it here.",
+      "dirSub": {
+        "rtl": "from the right",
+        "ltr": "from the left",
+        "vertical": "from the top"
+      },
+      "dirAria": {
+        "rtl": "Manga, right to left",
+        "ltr": "Comic, left to right",
+        "vertical": "Webtoon, top to bottom"
+      }
+    },
     "gutter": "Hint at the gutter",
     "fit": {
       "label": "Fit",

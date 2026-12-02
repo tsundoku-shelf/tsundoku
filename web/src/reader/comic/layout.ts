@@ -9,17 +9,29 @@ export type Spread = {
   wide: boolean
   first: number
   last: number
+  /** Phone, "separate": one half of a double-page artwork (the file is shown twice, half each). */
+  half?: 'left' | 'right'
 }
 
-const isWide = (p: PageInfo) => p.width > p.height && p.height > 0
+export const isWide = (p: PageInfo) => p.width > p.height && p.height > 0
+/** A whole double-page artwork on a single-page screen (phone, "together"). */
+export const isArt = (s: Spread) => !s.half && s.pages.length === 1 && isWide(s.pages[0])
 
-/** Groups pages into spreads. Wide pages stand alone as a spread in double mode. */
-export function buildSpreads(pages: PageInfo[], double: boolean, coverAlone: boolean): Spread[] {
+/**
+ * Groups pages into spreads. Wide pages stand alone as a spread in double mode. With `split`
+ * (phone, one page per screen) a wide page becomes two screens, in reading order.
+ */
+export function buildSpreads(pages: PageInfo[], double: boolean, coverAlone: boolean, split?: { rtl: boolean }): Spread[] {
   const out: Spread[] = []
-  const push = (ps: PageInfo[], wide = false) =>
-    out.push({ pages: ps, slots: wide || ps.length === 2 ? 2 : 1, wide, first: ps[0].n, last: ps[ps.length - 1].n })
+  const push = (ps: PageInfo[], wide = false, half?: 'left' | 'right') =>
+    out.push({ pages: ps, slots: wide || ps.length === 2 ? 2 : 1, wide, first: ps[0].n, last: ps[ps.length - 1].n, ...(half ? { half } : {}) })
   if (!double) {
-    for (const p of pages) push([p])
+    for (const p of pages) {
+      if (split && isWide(p)) {
+        const order = split.rtl ? (['right', 'left'] as const) : (['left', 'right'] as const)
+        for (const half of order) push([p], false, half)
+      } else push([p])
+    }
     return out
   }
   let i = 0
@@ -52,9 +64,11 @@ export function pageRatio(pages: PageInfo[]): number {
   return r[Math.floor(r.length / 2)]
 }
 
-export function spreadIndexOf(spreads: Spread[], page: number): number {
+/** Index of the spread holding `page`; `sub` picks the second half of a split artwork. */
+export function spreadIndexOf(spreads: Spread[], page: number, sub = 0): number {
   const i = spreads.findIndex((s) => page <= s.last)
-  return i < 0 ? Math.max(0, spreads.length - 1) : i
+  if (i < 0) return Math.max(0, spreads.length - 1)
+  return sub > 0 && spreads[i + sub]?.first === spreads[i].first ? i + sub : i
 }
 
 export type Dimensions = {
@@ -84,4 +98,10 @@ export function pageDimensions(w: number, h: number, ratio: number, slots: 1 | 2
   if (pageW > fitW) pageW = Math.floor(fitW)
   pageW = Math.max(80, pageW)
   return { pageW, pageH: Math.round(pageW / ratio) + NUM_H }
+}
+
+/** One page per screen on a phone: fitted to the width, or to the height when the page is taller than the screen. The page number lies on the page. */
+export function phoneDimensions(w: number, h: number, ratio: number): Dimensions {
+  const pageW = Math.max(80, Math.min(Math.floor(w), Math.floor(h * ratio)))
+  return { pageW, pageH: Math.round(pageW / ratio) }
 }
