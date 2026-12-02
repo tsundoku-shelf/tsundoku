@@ -3,7 +3,7 @@
 Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
 This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
 Nationalbibliothek, Google Books, Hardcover, ISBNdb, AniList, MangaDex, MangaUpdates, ComicVine, Metron,
-and the web page providers Goodreads, Amazon and Kobo) are all there, see the tables below. Metadata is only written to the **database**. Writing it back into OPF, ComicInfo.xml and `series.nfo` is a separate step.
+and the web page providers Goodreads, Amazon and Kobo) are all there, see the tables below. Metadata is written to the **database**; in *managed* libraries it is also written back into the files, see "Writing metadata to files".
 
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
 provider, so the web UI stays fast however large the library is.
@@ -285,6 +285,67 @@ candidates (cover, title, year, people, provider, score as a bar). Actions: conf
 use another candidate, search manually, edit, or "Not this one" (reject). The list loads on demand;
 the library header and the metadata settings page link to it with the number waiting.
 
+## Writing metadata to files
+
+Metadata also lives in the files: the OPF inside EPUB, `ComicInfo.xml` inside CBZ, and `series.nfo` /
+`author.nfo` in the series and author folders ([NFO format](nfo.md)). This happens **only in libraries
+in mode `managed`**; `readonly` libraries are never touched. Admins can switch it off per library (default
+on): `PATCH /api/v1/libraries/{id}` with `{"writeback": false}`, or the switch under **Metadata, Write
+metadata to files**.
+
+**What is written**
+
+| File | Content |
+|---|---|
+| EPUB 2 and 3 | OPF edited in place: title (and sort title where the file has none), creators with role and `file-as`, description, publisher, date, language, ISBN, provider IDs (`<dc:identifier opf:scheme="GOODREADS">`; EPUB 3: `<meta property="dcterms:identifier">goodreads:123</meta>`), subjects (genres and tags of the series), series as `calibre:series` / `calibre:series_index` and, in EPUB 3, `belongs-to-collection` with `group-position`. The cover is replaced only if it is a manual or provider value and differs |
+| CBZ | `ComicInfo.xml` written or replaced: Title, Series, Number, Count, Volume (manga), Summary, Year/Month/Day, Writer, Penciller, Inker, Colorist, Letterer, CoverArtist, Editor, Translator, Publisher, Genre, Tags, Web (AniList, MangaDex), PageCount (if missing), LanguageISO, Manga (`YesAndRightToLeft`), AgeRating, GTIN (ISBN). Pages and fields we do not manage stay |
+| `series.nfo` | series fields, genres, tags, provider IDs as `<uniqueid>`, locked fields as `<lockedfield>`; unknown elements of an existing file are kept. Created only when there is something to say beyond the folder name; series without a folder of their own (`meta:` series) get none |
+| `author.nfo` | name, sort name, biography, born, died, website (book libraries, the author folder of the series). Written if it exists or the database has more than the folder name tells. Authors have no provider IDs in the database; existing `<uniqueid>` and unknown elements stay |
+
+**Not written, and why.** CBR (RAR) and CB7 (7z) cannot be rewritten in pure Go; MOBI/AZW and PDF are out of
+scope. Their metadata stays in the database (and the series NFO). DRM protected EPUBs (encrypted content,
+`rights.xml`) and signed ones (`signatures.xml`) are skipped and logged, as is anything unreadable. Series
+and book covers are not written into CBZ files or `cover.jpg`. The EPUB cover is
+written in its **original resolution**, never as the 400 px thumbnail: manual uploads and provider
+downloads are also kept as received under `covers/original/books/<id>` (the thumbnail stays for the UI);
+the original goes away when the cover is reset or replaced, and with the book. A cover without an original
+(stored before this existed, or read from the file) is not written; the file keeps its own.
+
+**Additive.** Empty values never remove something from a file, and genres, tags and provider IDs are only
+added to. The series NFO is the exception: it mirrors the database (a cleared genre disappears).
+
+**Safety.** Files are written atomically: a temporary file in the same folder, `fsync`, rename. There is no
+`.bak`; the rename means open readers keep the old file and a crash leaves either the old or the new one.
+EPUBs and CBZs are rewritten with `archive/zip`'s raw copy: every entry but the OPF (or `ComicInfo.xml`) is
+copied **byte for byte, without recompression**, in the original order, so `mimetype` stays first and stored.
+Permissions and owner are kept, symbolic links are followed. Nothing is written if the file already says
+the same (compared by meaning, not text: an HTML description that reads the same stays as it is); then not
+even the modification time changes. A file that changes while its copy is prepared is left alone and tried
+again later. A missing sort name alone never causes a rewrite, and either series notation (calibre or
+EPUB 3) that is already correct is enough.
+
+**When.** A job of kind `writeback` (own workers, 2 at a time, `WritebackWorkers`) is queued after a
+refresh or match that changed something, and after a manual edit or cover upload. It runs 30 s
+(`WritebackDelay`) after the *last* change of the entry, so a burst of edits is written once; a change while
+the job is writing makes it run again. Changing a series also queues its volumes (embedded series name,
+genres). One job per entry also holds for write-back jobs: a lookup job replaces a queued write-back (and
+queues a write-back itself when it changed something). **Write to files now** (`POST
+/api/v1/libraries/{id}/metadata/writeback`, librarian or admin, `409` for read-only libraries or write-back off)
+queues every EPUB, CBZ and series folder of the library to run at once; files that already match are not
+touched, and a database/file pair that did not change since the last look is skipped without opening the
+file (`books.writeback_spec` plus size and modification time).
+
+**Scanner interplay.** After a write the database row gets the new size, modification time and fingerprint
+in the same step (the fingerprint is stored before the rename, the rest after), so the scanner does not see
+an external change. If it reads the file anyway (a forced scan, a touched file), it computes
+`media.Fingerprint` of what it read (metadata and cover). If it equals `books.writeback_fp`, the fingerprint
+of what we wrote, the change is our own: the database wins (it may even be newer than the file), only size,
+modification time and hash are taken over, and **field origins stay**: a provider value written to the OPF
+is still a provider value that a later refresh may replace, a manual one stays manual. Any other content is
+an external change as before: the file wins, origins are reset, the fingerprint is cleared. `series.nfo`
+works the same with `series.nfo_hash` (SHA-1 of the bytes we wrote); a hand edit changes the hash and is read
+as NFO values. If the database is lost, rescanned files and NFOs count as file and NFO values.
+
 ## Which value wins (precedence)
 
 Per field, highest first:
@@ -342,6 +403,7 @@ is already queued upgrades it (a refresh replaces a match, the higher priority w
 |---|---|
 | `match` | searches providers that have no match for the entry yet, then fetches and applies metadata |
 | `refresh` | additionally searches again where nothing was found or decided (`none`, `pending`), and re-reads matched entries |
+| `writeback` | writes metadata into the files of a managed library, see "Writing metadata to files" |
 
 A small pool of workers (4) takes jobs by priority: requests from people (10) before new entries (0)
 before periodic refreshes (-1). Searching and downloading happen without a database transaction; the
@@ -387,6 +449,7 @@ Admin and librarian (only for libraries they may see; others answer 404):
 |---|---|
 | `POST /api/v1/series/{id}/metadata/refresh`, `POST /api/v1/books/{id}/metadata/refresh` | queue a refresh; `202`, or `409` if no provider is enabled |
 | `POST /api/v1/libraries/{id}/metadata/refresh` | queue a refresh of the whole library |
+| `POST /api/v1/libraries/{id}/metadata/writeback` | queue writing the library's metadata into its files; `202` with `queued`, `409` if the library is read-only or write-back is off. Admin only: `PATCH /api/v1/libraries/{id}` `{"writeback": bool}` |
 | `GET /api/v1/libraries/{id}/metadata/review?limit=&offset=` | matches waiting for a decision, with candidates; served from a partial index |
 | `GET /api/v1/series/{id}/metadata/matches`, `GET /api/v1/books/{id}/metadata/matches` | stored matches of one entry |
 | `POST /api/v1/series/{id}/metadata/match`, `POST /api/v1/books/{id}/metadata/match` | `{"provider", "action": "confirm" \| "set" \| "reject", "external_id"}`: `confirm` accepts a stored candidate, `set` any ID entered by hand, `reject` says none fits. Confirming and setting queue a refresh that applies the metadata |

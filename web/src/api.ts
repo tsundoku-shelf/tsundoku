@@ -55,6 +55,10 @@ export type Library = {
   id: number
   name: string
   kind: 'book' | 'manga' | 'comic'
+  /** "managed" libraries get metadata written into their files; "readonly" ones are never changed. */
+  mode: 'managed' | 'readonly'
+  /** Per-library switch for writing metadata into files (only meaningful in managed libraries). */
+  writeback: boolean
   series_count: number
   book_count: number
 }
@@ -92,7 +96,7 @@ export type MetadataProvider = {
 
 /** GET /metadata/jobs */
 export type MetadataJobs = {
-  queue: { queued: number; delayed: number; running: number; failed: number }
+  queue: { queued: number; delayed: number; running: number; failed: number; writeback: number }
   idle: boolean
   refresh_interval_hours: number
 }

@@ -28,6 +28,7 @@ type libraryAPI struct {
 
 func (a *libraryAPI) routes(r chi.Router) {
 	r.With(requireRole(auth.RoleAdmin)).Post("/libraries", a.createLibrary)
+	r.With(requireRole(auth.RoleAdmin)).Patch("/libraries/{id}", a.updateLibrary)
 	r.With(requireRole(auth.RoleAdmin)).Delete("/libraries/{id}", a.deleteLibrary)
 	r.With(requireRole(auth.RoleLibrarian)).Post("/libraries/{id}/scan", a.startScan)
 	r.Get("/libraries", a.listLibraries)
@@ -46,11 +47,13 @@ func (a *libraryAPI) routes(r chi.Router) {
 }
 
 type libraryJSON struct {
-	ID           int64          `json:"id"`
-	Name         string         `json:"name"`
-	RootPath     string         `json:"root_path,omitempty"` // admins only
-	Kind         string         `json:"kind"`
-	Mode         string         `json:"mode"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	RootPath string `json:"root_path,omitempty"` // admins only
+	Kind     string `json:"kind"`
+	Mode     string `json:"mode"`
+	// Writeback: metadata is written into the files (managed libraries only; read-only ones never are).
+	Writeback    bool           `json:"writeback"`
 	TargetFormat *string        `json:"target_format"`
 	LastScanAt   *string        `json:"last_scan_at"`
 	SeriesCount  int            `json:"series_count"`
@@ -65,7 +68,7 @@ func librarySelect(u *auth.User) (string, []any) {
 	bv, bargs := bookVisible(u)
 	lv, largs := libraryVisible(u, "l.id")
 	q := `
-	SELECT l.id, l.name, l.root_path, l.kind, l.mode, l.target_format, l.last_scan_at,
+	SELECT l.id, l.name, l.root_path, l.kind, l.mode, l.target_format, l.last_scan_at, l.writeback,
 	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id AND ` + sv + `),
 	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `)
 	FROM libraries l WHERE ` + lv
@@ -74,7 +77,7 @@ func librarySelect(u *auth.User) (string, []any) {
 
 func (a *libraryAPI) scanLibrary(u *auth.User, row interface{ Scan(...any) error }) (libraryJSON, error) {
 	var l libraryJSON
-	err := row.Scan(&l.ID, &l.Name, &l.RootPath, &l.Kind, &l.Mode, &l.TargetFormat, &l.LastScanAt,
+	err := row.Scan(&l.ID, &l.Name, &l.RootPath, &l.Kind, &l.Mode, &l.TargetFormat, &l.LastScanAt, &l.Writeback,
 		&l.SeriesCount, &l.BookCount)
 	if err == nil {
 		l.Scan = a.scans.Status(l.ID)
@@ -221,6 +224,41 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, l)
 }
 
+// updateLibrary changes settings of a library. Only the write-back switch can be changed so far.
+func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Writeback *bool `json:"writeback"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Writeback != nil {
+		res, err := a.db.ExecContext(r.Context(), `UPDATE libraries SET writeback = ? WHERE id = ?`, *in.Writeback, id)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			writeError(w, http.StatusNotFound, "library not found")
+			return
+		}
+	}
+	l, err := a.queryLibrary(r, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "library not found")
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, l)
+}
+
 func pathsOverlap(a, b string) bool {
 	a, b = filepath.Clean(a)+string(filepath.Separator), filepath.Clean(b)+string(filepath.Separator)
 	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
@@ -249,6 +287,7 @@ func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 	// Only Tsundoku's own data goes; the files in the library folder are never touched here.
 	for _, b := range bookIDs {
 		os.Remove(library.BookCoverPath(a.dataDir, b))
+		os.Remove(library.BookOriginalCoverPath(a.dataDir, b))
 	}
 	for _, s := range seriesIDs {
 		os.Remove(library.SeriesCoverPath(a.dataDir, s))

@@ -20,6 +20,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 	"github.com/Jeansy91/tsundoku/internal/server"
+	"github.com/Jeansy91/tsundoku/internal/writeback"
 	"github.com/Jeansy91/tsundoku/web"
 )
 
@@ -70,6 +71,8 @@ func run() error {
 	meta := metadata.NewService(database, cfg.DataDir, box)
 	providers.Register(meta.Registry)
 	meta.RefreshInterval = cfg.MetadataRefreshInterval
+	// Managed libraries get the metadata written into their EPUB and CBZ files and NFO files.
+	meta.Writeback = &writeback.Writer{DB: database, DataDir: cfg.DataDir}
 	scans.AfterScan = meta.AfterScan
 	meta.Start(ctx)
 	go scans.Run(ctx)

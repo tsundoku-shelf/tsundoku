@@ -33,6 +33,7 @@ func (a *metadataAPI) routes(r chi.Router) {
 	lib.Get("/metadata/jobs", a.jobs)
 	lib.Post("/libraries/{id}/metadata/refresh", a.refreshLibrary)
 	lib.Get("/libraries/{id}/metadata/review", a.review)
+	lib.Post("/libraries/{id}/metadata/writeback", a.writeLibrary)
 	lib.Post("/series/{id}/metadata/refresh", a.refreshTarget(metadata.TargetSeries))
 	lib.Get("/series/{id}/metadata/matches", a.matches(metadata.TargetSeries))
 	lib.Post("/series/{id}/metadata/match", a.match(metadata.TargetSeries))
@@ -291,6 +292,28 @@ func (a *metadataAPI) refreshLibrary(w http.ResponseWriter, r *http.Request) {
 	n, err := a.svc.RefreshLibrary(r.Context(), id)
 	if err != nil {
 		metadataError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"queued": n})
+}
+
+// writeLibrary queues writing the metadata of a managed library into its files. Files that already
+// carry it are not touched.
+func (a *metadataAPI) writeLibrary(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.libs.canSeeLibrary(w, r, id) {
+		return
+	}
+	n, err := a.svc.WriteLibrary(r.Context(), id)
+	switch {
+	case errors.Is(err, metadata.ErrLibraryReadOnly), errors.Is(err, metadata.ErrWritebackOff):
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	case err != nil:
+		serverError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"queued": n})

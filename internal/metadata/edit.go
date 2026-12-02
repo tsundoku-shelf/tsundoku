@@ -362,21 +362,39 @@ func (s *Service) Edit(ctx context.Context, t Target, p Patch) error {
 	if err := p.clean(t.Type); err != nil {
 		return err
 	}
-	return s.inTx(ctx, func(tx *sql.Tx) error { return s.edit(ctx, tx, t, &p) })
+	changed := false
+	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		changed, err = s.edit(ctx, tx, t, &p)
+		return err
+	}); err != nil {
+		return err
+	}
+	if changed {
+		s.queueWriteback(ctx, t)
+	}
+	return nil
 }
 
-func (s *Service) edit(ctx context.Context, tx *sql.Tx, t Target, p *Patch) error {
+// queueWriteback schedules the files for a change that was saved; a failure only costs the write.
+func (s *Service) queueWriteback(ctx context.Context, t Target) {
+	if err := s.QueueWriteback(context.WithoutCancel(ctx), t); err != nil {
+		s.log().Warn("metadata: queue write-back", "target", t, "err", err)
+	}
+}
+
+// edit reports whether it changed a value or a lock.
+func (s *Service) edit(ctx context.Context, tx *sql.Tx, t Target, p *Patch) (bool, error) {
 	// The first statement of a transaction is a write, see process.
 	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET id = id WHERE id = ?`, t.ID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrTargetGone
+		return false, ErrTargetGone
 	}
 	st, err := loadState(ctx, tx, t)
 	if err != nil {
-		return err
+		return false, err
 	}
 	vals, set := p.values()
 	merged := st.Current
@@ -389,29 +407,29 @@ func (s *Service) edit(ctx context.Context, tx *sql.Tx, t Target, p *Patch) erro
 	}
 	if len(changed) > 0 {
 		if err := s.write(ctx, tx, &entry{Target: t}, MergeResult{Values: merged, Changed: changed}, nil); err != nil {
-			return err
+			return false, err
 		}
 		if t.Type == TargetSeries && slices.Contains(changed, FieldAuthors) && len(merged.Authors) == 0 {
 			if _, err := tx.ExecContext(ctx, `UPDATE series SET author_id = NULL WHERE id = ?`, t.ID); err != nil {
-				return err
+				return false, err
 			}
 		}
 	}
 	if p.ReadingDirection != nil {
 		var cur sql.NullString
 		if err := tx.QueryRowContext(ctx, `SELECT reading_direction FROM series WHERE id = ?`, t.ID).Scan(&cur); err != nil {
-			return err
+			return false, err
 		}
 		if cur.String != *p.ReadingDirection {
 			if _, err := tx.ExecContext(ctx, `UPDATE series SET reading_direction = ? WHERE id = ?`, nullStr(*p.ReadingDirection), t.ID); err != nil {
-				return err
+				return false, err
 			}
 			changed = append(changed, FieldReadingDirection)
 		}
 	}
 	for _, f := range changed {
 		if err := markSource(ctx, tx, t, f, "", KindManual); err != nil {
-			return err
+			return false, err
 		}
 	}
 	table, col := lockTable(t.Type)
@@ -422,10 +440,10 @@ func (s *Service) edit(ctx context.Context, tx *sql.Tx, t Target, p *Patch) erro
 			q = `INSERT OR IGNORE INTO ` + table + ` (` + col + `, field) VALUES (?, ?)`
 		}
 		if _, err := tx.ExecContext(ctx, q, t.ID, field); err != nil {
-			return err
+			return false, err
 		}
 	}
-	return nil
+	return len(changed) > 0 || len(p.Locked) > 0, nil
 }
 
 // View is an entry with the origin of each value.
@@ -490,9 +508,12 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 	if !slices.Contains(EditableFields(t.Type), field) {
 		return bad("field", "unknown field %q", field)
 	}
-	var coverPath string
-	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath) }); err != nil {
+	var coverPath, origPath string
+	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath, &origPath) }); err != nil {
 		return err
+	}
+	if origPath != "" {
+		_ = os.Remove(origPath)
 	}
 	if coverPath != "" {
 		if err := os.Remove(coverPath); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -505,7 +526,7 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 	return nil
 }
 
-func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, coverPath *string) error {
+func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, coverPath, origPath *string) error {
 	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET id = id WHERE id = ?`, t.ID)
 	if err != nil {
 		return err
@@ -523,6 +544,7 @@ func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, 
 			_, err = tx.ExecContext(ctx, `UPDATE series SET cover_url = NULL, cover_mtime = NULL WHERE id = ?`, t.ID)
 		} else {
 			_, err = tx.ExecContext(ctx, `UPDATE books SET cover_url = NULL, has_cover = 0 WHERE id = ?`, t.ID)
+			*origPath = library.BookOriginalCoverPath(s.DataDir, t.ID)
 		}
 	case FieldTitle:
 		err = s.resetTitle(ctx, tx, t)
@@ -600,7 +622,7 @@ func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) erro
 	if t.Type == TargetBook {
 		set += `, has_cover = 1, updated_at = datetime('now')`
 	}
-	return s.inTx(ctx, func(tx *sql.Tx) error {
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, t.ID)
 		if err != nil {
 			return err
@@ -611,8 +633,18 @@ func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) erro
 		if err := markSource(ctx, tx, t, FieldCover, "", KindManual); err != nil {
 			return err
 		}
-		return media.WriteFileAtomic(dst, thumb)
+		if err := media.WriteFileAtomic(dst, thumb); err != nil {
+			return err
+		}
+		if t.Type == TargetBook {
+			return storeOriginalCover(s.DataDir, t.ID, data)
+		}
+		return nil
 	})
+	if err == nil && t.Type == TargetBook { // the series cover is not part of any file
+		s.queueWriteback(ctx, t)
+	}
+	return err
 }
 
 // SetCoverURL downloads a candidate's cover (see FetchImage) and stores it like an upload.

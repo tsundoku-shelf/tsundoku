@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/Jeansy91/tsundoku/internal/library"
@@ -249,9 +250,13 @@ func (e *entry) merge(ctx context.Context, q queryer) (entryState, MergeResult, 
 		Providers: e.Sources, Fields: e.Fields}), nil
 }
 
+// coverImages is a downloaded cover: the thumbnail for the UI and the image as delivered, which is
+// what gets written into EPUB files.
+type coverImages struct{ Thumb, Orig []byte }
+
 // write stores the merged values. thumb is the cover image if the cover is among the changes; it is
 // a JPEG thumbnail ready to be saved. The caller commits.
-func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResult, thumb map[string][]byte) error {
+func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResult, thumb map[string]coverImages) error {
 	t := e.Target
 	var sets []string
 	var args []any
@@ -261,7 +266,7 @@ func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResu
 	}
 	changed := res.Changed[:0:0]
 	for _, f := range res.Changed {
-		if f == FieldCover && thumb[res.Values.Cover] == nil {
+		if f == FieldCover && thumb[res.Values.Cover].Thumb == nil {
 			delete(res.Owners, f) // download failed: keep what is there
 			continue
 		}
@@ -323,7 +328,10 @@ func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResu
 			if t.Type == TargetSeries {
 				dst = library.SeriesCoverPath(s.DataDir, t.ID)
 			}
-			err = media.WriteFileAtomic(dst, thumb[res.Values.Cover])
+			err = media.WriteFileAtomic(dst, thumb[res.Values.Cover].Thumb)
+			if err == nil && t.Type == TargetBook {
+				err = storeOriginalCover(s.DataDir, t.ID, thumb[res.Values.Cover].Orig)
+			}
 		}
 		if err != nil {
 			return fmt.Errorf("write %s: %w", f, err)
@@ -505,4 +513,17 @@ func setProviderID(ctx context.Context, q queryer, t Target, provider, value str
 	_, err := q.ExecContext(ctx, verb+` INTO `+table+` (`+col+`, provider, value) VALUES (?, ?, ?)`,
 		t.ID, strings.ToLower(provider), value)
 	return err
+}
+
+// storeOriginalCover keeps the cover in its original resolution for writing it into the book's file;
+// without an image any older original goes (it belongs to a cover that is gone).
+func storeOriginalCover(dataDir string, id int64, data []byte) error {
+	p := library.BookOriginalCoverPath(dataDir, id)
+	if len(data) == 0 {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return media.WriteFileAtomic(p, data)
 }

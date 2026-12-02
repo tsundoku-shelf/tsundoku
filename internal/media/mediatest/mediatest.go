@@ -55,7 +55,12 @@ func Zip(files ...File) []byte {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for _, f := range files {
-		w, _ := zw.Create(f.Name)
+		// An EPUB's mimetype entry is stored, not compressed.
+		method := zip.Deflate
+		if f.Name == "mimetype" {
+			method = zip.Store
+		}
+		w, _ := zw.CreateHeader(&zip.FileHeader{Name: f.Name, Method: method})
 		_, _ = w.Write(f.Data)
 	}
 	_ = zw.Close()

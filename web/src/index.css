@@ -709,6 +709,10 @@ a.spot:hover .spot-title { text-decoration: underline; }
 @media (hover: none) { .vol-edit { opacity: 1; } }
 
 .review-link .count, .count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; background: var(--accent); color: var(--on-accent); border-radius: var(--r-pill); font-size: 12px; font-weight: 700; }
+.lib-write { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--border); }
+.lib-write-text { flex: 1 1 28ch; min-width: 0; }
+.lib-write-text p { margin: 2px 0 0; max-width: 60ch; }
+.lib-write-ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .lib-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .review-intro { margin: 0; max-width: 72ch; }
 .review-empty { text-align: center; }
