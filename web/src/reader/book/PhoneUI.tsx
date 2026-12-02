@@ -143,7 +143,7 @@ export function PhoneSettings({ api, ink, snap, onSnap, canGutter }: { api: Read
   const papers = Object.keys(PAPER_DEFS) as (keyof typeof PAPER_DEFS)[]
   const custom = paperOf({ paper: 'custom', customPaper: s.customPaper }, ink)
   const dark = paperOf(s, ink).dark
-  const size = String(FONT_SIZES[s.fontSize]).replace('.', i18n.language.startsWith('de') ? ',' : '.')
+  const size = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(FONT_SIZES[s.fontSize])
   const paperName = s.paper === 'custom' ? t('reader.book.paper.custom') : t(`reader.book.paper.${s.paper}`)
   // Swatch outline and selection ring as in the design.
   const swBorder = (on: boolean, d: { bg: string; dark: boolean }) =>

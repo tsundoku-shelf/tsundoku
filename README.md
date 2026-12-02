@@ -122,7 +122,8 @@ Configuration via environment variables:
 ### Adding a language
 
 Copy `web/src/locales/en.json` to `web/src/locales/<code>.json`, translate the values and register the
-file in `web/src/i18n.ts`.
+file (plus its own-language name for the language picker) in `web/src/i18n.ts`. Run `npm run check:i18n`
+in `web/` to catch missing or extra keys, mismatched `{{variables}}` and empty values; CI runs it too.
 
 ## Docker
 
