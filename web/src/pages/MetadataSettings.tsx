@@ -3,6 +3,7 @@ import { motion, Reorder, useDragControls } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider, type SettingField } from '../api'
+import { LibraryWriteback } from '../components/LibraryWriteback'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { errorText } from './errors'
@@ -53,6 +54,7 @@ export default function MetadataSettings() {
                   <ReviewLink libraryId={l.id} always />
                   <MetadataRefresh libraryId={l.id} />
                 </span>
+                <LibraryWriteback library={l} />
               </li>
             ))}
           </ul>
@@ -86,6 +88,11 @@ function Jobs() {
           </div>
         ))}
       </dl>
+      {q && q.writeback > 0 && (
+        <p className="small muted" role="status">
+          {t('metadata.writePending', { count: q.writeback })}
+        </p>
+      )}
     </section>
   )
 }
