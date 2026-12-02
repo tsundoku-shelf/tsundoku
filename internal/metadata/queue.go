@@ -31,6 +31,9 @@ const (
 	// JobRefresh additionally searches again where nothing was found or confirmed, and re-reads
 	// the matched entries from their providers.
 	JobRefresh JobKind = "refresh"
+	// JobWriteback writes the metadata of a book into its file, or of a series into its series.nfo
+	// (and author.nfo). Only libraries in mode "managed" ever get one; see internal/writeback.
+	JobWriteback JobKind = "writeback"
 )
 
 // Job priorities. People waiting for a result go first, background refreshes last.
@@ -38,6 +41,8 @@ const (
 	PriorityRequest = 10
 	PriorityNew     = 0
 	PriorityStale   = -1
+	// PriorityWriteback is for jobs that write files. They run on their own workers.
+	PriorityWriteback = -2
 )
 
 // Job is a claimed queue entry.
@@ -47,6 +52,8 @@ type Job struct {
 	Target   Target
 	Attempts int
 	Priority int
+	// Changed is set by a lookup that changed the entry; the service then queues a write-back.
+	Changed bool
 }
 
 // JobCounts is the state of the queue.
@@ -55,6 +62,8 @@ type JobCounts struct {
 	Delayed int `json:"delayed"` // waiting for a retry
 	Running int `json:"running"`
 	Failed  int `json:"failed"` // gave up after MaxAttempts; kept for a week
+	// Writeback is how many of the queued, delayed and running jobs write metadata into files.
+	Writeback int `json:"writeback"`
 }
 
 // Queue is the persistent job queue in metadata_jobs. There is at most one job per series or book:
@@ -93,13 +102,22 @@ func (q *Queue) notify() {
 
 const upsertJob = `
 	ON CONFLICT (target_type, target_id) DO UPDATE SET
-		kind       = CASE WHEN excluded.kind = 'refresh' THEN 'refresh' ELSE metadata_jobs.kind END,
+		kind       = CASE WHEN metadata_jobs.state = 'running' THEN metadata_jobs.kind
+		                  WHEN metadata_jobs.kind = 'writeback' THEN excluded.kind
+		                  WHEN excluded.kind = 'refresh' THEN 'refresh' ELSE metadata_jobs.kind END,
 		priority   = MAX(metadata_jobs.priority, excluded.priority),
-		not_before = CASE WHEN excluded.priority > 0 THEN MIN(metadata_jobs.not_before, excluded.not_before)
+		not_before = CASE WHEN metadata_jobs.state = 'running' THEN metadata_jobs.not_before
+		                  WHEN metadata_jobs.kind = 'writeback' THEN excluded.not_before
+		                  WHEN excluded.priority > 0 THEN MIN(metadata_jobs.not_before, excluded.not_before)
 		                  ELSE metadata_jobs.not_before END,
-		state      = 'queued',
+		state      = CASE WHEN metadata_jobs.state = 'running' THEN 'running' ELSE 'queued' END,
+		-- a lookup requested while a write-back runs follows it (2 match, 3 refresh)
+		dirty      = CASE WHEN metadata_jobs.state = 'running'
+		                  THEN MAX(metadata_jobs.dirty, CASE excluded.kind WHEN 'refresh' THEN 3 ELSE 2 END)
+		                  ELSE 0 END,
 		attempts   = CASE WHEN metadata_jobs.state = 'failed' THEN 0 ELSE metadata_jobs.attempts END
-	WHERE metadata_jobs.state = 'queued' OR (metadata_jobs.state = 'failed' AND %d)`
+	WHERE metadata_jobs.state = 'queued' OR (metadata_jobs.state = 'failed' AND %d)
+	   OR (metadata_jobs.state = 'running' AND metadata_jobs.kind = 'writeback')`
 
 func retryFlag(retryFailed bool) int {
 	if retryFailed {
@@ -228,15 +246,20 @@ func (q *Queue) EnqueueLibrary(ctx context.Context, libID int64, j LibraryJobs) 
 	return total, nil
 }
 
-// Claim takes the next job that is due, or returns nil if there is none.
-func (q *Queue) Claim(ctx context.Context) (*Job, error) {
+// Claim takes the next lookup job (match or refresh) that is due, or returns nil if there is none.
+func (q *Queue) Claim(ctx context.Context) (*Job, error) { return q.claim(ctx, false) }
+
+// ClaimWriteback takes the next write-back job that is due, or returns nil.
+func (q *Queue) ClaimWriteback(ctx context.Context) (*Job, error) { return q.claim(ctx, true) }
+
+func (q *Queue) claim(ctx context.Context, writeback bool) (*Job, error) {
 	var j Job
 	var kind, typ string
 	err := q.DB.QueryRowContext(ctx, `
 		UPDATE metadata_jobs SET state = 'running' WHERE id = (
-			SELECT id FROM metadata_jobs WHERE state = 'queued' AND not_before <= ?
+			SELECT id FROM metadata_jobs WHERE state = 'queued' AND not_before <= ? AND (kind = 'writeback') = ?
 			ORDER BY priority DESC, not_before, id LIMIT 1)
-		RETURNING id, kind, target_type, target_id, attempts, priority`, q.now().Unix()).
+		RETURNING id, kind, target_type, target_id, attempts, priority`, q.now().Unix(), writeback).
 		Scan(&j.ID, &kind, &typ, &j.Target.ID, &j.Attempts, &j.Priority)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -248,9 +271,22 @@ func (q *Queue) Claim(ctx context.Context) (*Job, error) {
 	return &j, nil
 }
 
-// Complete removes a finished job.
+// Complete removes a finished job. A job that was asked for again while it ran (a write-back
+// that changed again, a lookup requested during a write-back) goes back into the queue instead.
 func (q *Queue) Complete(ctx context.Context, j *Job) error {
-	_, err := q.DB.ExecContext(ctx, `DELETE FROM metadata_jobs WHERE id = ?`, j.ID)
+	res, err := q.DB.ExecContext(ctx, `
+		UPDATE metadata_jobs SET state = 'queued', attempts = 0,
+		       kind = CASE dirty WHEN 3 THEN 'refresh' WHEN 2 THEN 'match' ELSE kind END,
+		       not_before = CASE WHEN dirty = 1 THEN not_before ELSE 0 END, dirty = 0
+		WHERE id = ? AND dirty > 0`, j.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		q.notify()
+		return nil
+	}
+	_, err = q.DB.ExecContext(ctx, `DELETE FROM metadata_jobs WHERE id = ?`, j.ID)
 	return err
 }
 
@@ -297,8 +333,9 @@ func (q *Queue) Counts(ctx context.Context) (JobCounts, error) {
 		SELECT COALESCE(SUM(state = 'queued' AND not_before <= ?), 0),
 		       COALESCE(SUM(state = 'queued' AND not_before > ?), 0),
 		       COALESCE(SUM(state = 'running'), 0),
-		       COALESCE(SUM(state = 'failed'), 0)
-		FROM metadata_jobs`, q.now().Unix(), q.now().Unix()).Scan(&c.Queued, &c.Delayed, &c.Running, &c.Failed)
+		       COALESCE(SUM(state = 'failed'), 0),
+		       COALESCE(SUM(kind = 'writeback' AND state != 'failed'), 0)
+		FROM metadata_jobs`, q.now().Unix(), q.now().Unix()).Scan(&c.Queued, &c.Delayed, &c.Running, &c.Failed, &c.Writeback)
 	return c, err
 }
 
@@ -321,4 +358,104 @@ func RetryDelay(attempts int) time.Duration {
 		d = time.Hour
 	}
 	return d/2 + time.Duration(rand.Int64N(int64(d/2)+1))
+}
+
+// writebackUpsert queues a write-back, or moves the time of the one that is queued: every change
+// pushes it back, so a burst of edits is written once, after the last of them. A job that is running
+// is marked to run again. Lookup jobs of the same target are left alone; they queue a write-back of
+// their own when they are done.
+const writebackUpsert = `
+	ON CONFLICT (target_type, target_id) DO UPDATE SET
+		not_before = excluded.not_before,
+		state      = CASE WHEN metadata_jobs.state = 'running' THEN 'running' ELSE 'queued' END,
+		dirty      = CASE WHEN metadata_jobs.state = 'running' THEN 1 ELSE 0 END,
+		attempts   = CASE WHEN metadata_jobs.state = 'failed' THEN 0 ELSE metadata_jobs.attempts END
+	WHERE metadata_jobs.kind = 'writeback'`
+
+const (
+	eligibleBooks = `FROM books s JOIN libraries l ON l.id = s.library_id
+		WHERE l.mode = 'managed' AND l.writeback = 1 AND s.format IN ('epub', 'cbz') AND s.scan_error IS NULL`
+	eligibleSeries = `FROM series s JOIN libraries l ON l.id = s.library_id
+		WHERE l.mode = 'managed' AND l.writeback = 1 AND s.folder IS NOT NULL`
+)
+
+// notBefore is the time (unix seconds) a job delayed by d may run: never earlier than d from now.
+func (q *Queue) notBefore(d time.Duration) int64 {
+	now := q.now()
+	if d <= 0 {
+		return now.Unix()
+	}
+	t := now.Add(d)
+	if t.Nanosecond() > 0 {
+		return t.Unix() + 1
+	}
+	return t.Unix()
+}
+
+// EnqueueWriteback queues write-back jobs for series and books to run after delay, if they are in a
+// library that is managed and has write-back switched on. It returns how many jobs were added or
+// moved.
+func (q *Queue) EnqueueWriteback(ctx context.Context, delay time.Duration, targets ...Target) (int, error) {
+	notBefore := q.notBefore(delay)
+	n := 0
+	for _, t := range targets {
+		eligible := eligibleBooks
+		if t.Type == TargetSeries {
+			eligible = eligibleSeries
+		}
+		res, err := q.DB.ExecContext(ctx, `
+			INSERT INTO metadata_jobs (kind, target_type, target_id, priority, not_before)
+			SELECT 'writeback', ?, s.id, ?, ? `+eligible+` AND s.id = ?`+writebackUpsert,
+			string(t.Type), PriorityWriteback, notBefore, t.ID)
+		if err != nil {
+			return n, err
+		}
+		c, _ := res.RowsAffected()
+		n += int(c)
+	}
+	if n > 0 {
+		q.notify()
+	}
+	return n, nil
+}
+
+// EnqueueSeriesBooks queues write-back jobs for the books of a series (their embedded series name,
+// genres and covers follow the series).
+func (q *Queue) EnqueueSeriesBooks(ctx context.Context, seriesID int64, delay time.Duration) (int, error) {
+	res, err := q.DB.ExecContext(ctx, `
+		INSERT INTO metadata_jobs (kind, target_type, target_id, priority, not_before)
+		SELECT 'writeback', 'book', s.id, ?, ? `+eligibleBooks+` AND s.series_id = ?`+writebackUpsert,
+		PriorityWriteback, q.notBefore(delay), seriesID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	if n > 0 {
+		q.notify()
+	}
+	return int(n), nil
+}
+
+// EnqueueLibraryWriteback queues write-back jobs for every series folder and every EPUB and CBZ of a
+// library, to run at once. Files that already say what they should are not touched by the jobs.
+func (q *Queue) EnqueueLibraryWriteback(ctx context.Context, libID int64) (int, error) {
+	total := 0
+	for _, t := range []struct {
+		typ      TargetType
+		eligible string
+	}{{TargetSeries, eligibleSeries}, {TargetBook, eligibleBooks}} {
+		res, err := q.DB.ExecContext(ctx, `
+			INSERT INTO metadata_jobs (kind, target_type, target_id, priority, not_before)
+			SELECT 'writeback', ?, s.id, 0, 0 `+t.eligible+` AND s.library_id = ?`+writebackUpsert,
+			string(t.typ), libID)
+		if err != nil {
+			return total, err
+		}
+		n, _ := res.RowsAffected()
+		total += int(n)
+	}
+	if total > 0 {
+		q.notify()
+	}
+	return total, nil
 }

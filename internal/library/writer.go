@@ -2,7 +2,9 @@ package library
 
 import (
 	"context"
+	"crypto/sha1"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -160,6 +162,14 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 
 // store inserts or updates the book row of a scanned file.
 func (w *writer) store(ctx context.Context, it item) error {
+	if it.ownWrite && it.bookID != 0 {
+		// The file holds what Tsundoku wrote into it: values, origins, people and cover in the database
+		// are the truth (and may be newer than the file). Only the file's own data is taken over.
+		_, err := w.tx.ExecContext(ctx, `
+			UPDATE books SET size_bytes = ?, mtime = ?, file_hash = COALESCE(?, file_hash), scan_error = NULL
+			WHERE id = ?`, it.size, it.mtime, nullStr(it.hash), it.bookID)
+		return err
+	}
 	seriesID, err := w.seriesFor(ctx, &it)
 	if err != nil {
 		return err
@@ -216,7 +226,8 @@ func (w *writer) store(ctx context.Context, it item) error {
 			UPDATE books SET series_id = ?, path = ?, format = ?, title = ?, number = ?, page_count = ?,
 			       size_bytes = ?, file_hash = ?, mtime = ?, summary = ?, year = ?, release_date = ?,
 			       publisher = ?, language = ?, isbn = ?, age_rating = ?, has_cover = ?, scan_error = ?,
-			       cover_url = NULL, metadata_refreshed_at = NULL, updated_at = datetime('now')
+			       cover_url = NULL, metadata_refreshed_at = NULL, updated_at = datetime('now'),
+			       writeback_fp = NULL, writeback_spec = NULL
 			WHERE id = ?`,
 			series, it.path, format, title, number, pages, it.size,
 			nullStr(it.hash), it.mtime, nullStr(m.Summary), nullInt(year), nullStr(m.ReleaseDate),
@@ -308,9 +319,10 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 		id                   int64
 		key, folder          string
 		nfoMtime, coverMtime int64
+		nfoHash              string
 	}
 	rows, err := w.tx.QueryContext(ctx, `
-		SELECT id, scan_key, folder, COALESCE(nfo_mtime, 0), COALESCE(cover_mtime, 0)
+		SELECT id, scan_key, folder, COALESCE(nfo_mtime, 0), COALESCE(cover_mtime, 0), COALESCE(nfo_hash, '')
 		FROM series WHERE library_id = ? AND folder IS NOT NULL`, w.lib.ID)
 	if err != nil {
 		return err
@@ -318,7 +330,7 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 	var list []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.id, &r.key, &r.folder, &r.nfoMtime, &r.coverMtime); err != nil {
+		if err := rows.Scan(&r.id, &r.key, &r.folder, &r.nfoMtime, &r.coverMtime, &r.nfoHash); err != nil {
 			rows.Close()
 			return err
 		}
@@ -336,7 +348,7 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 			mt = st.ModTime().UnixNano()
 		}
 		if force || mt != r.nfoMtime {
-			if err := w.applySeriesNFO(ctx, r.id, r.folder, mt); err != nil {
+			if err := w.applySeriesNFO(ctx, r.id, r.folder, mt, r.nfoHash); err != nil {
 				w.s.log().Warn("scan: invalid series.nfo", "folder", r.folder, "err", err)
 			}
 		}
@@ -377,17 +389,23 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 	return nil
 }
 
-func (w *writer) applySeriesNFO(ctx context.Context, id int64, folder string, mtime int64) error {
+func (w *writer) applySeriesNFO(ctx context.Context, id int64, folder string, mtime int64, ownHash string) error {
 	if mtime == 0 {
 		// series.nfo was removed: fall back to the folder name.
 		title, year := splitYear(filepath.Base(folder))
 		_, err := w.tx.ExecContext(ctx,
-			`UPDATE series SET title = ?, sort_title = ?, year = COALESCE(?, year), nfo_mtime = NULL WHERE id = ?`,
+			`UPDATE series SET title = ?, sort_title = ?, year = COALESCE(?, year), nfo_mtime = NULL, nfo_hash = NULL WHERE id = ?`,
 			title, sortTitle(title), nullInt(year), id)
 		return err
 	}
-	s, err := nfo.ReadSeries(folder)
+	s, raw, err := nfo.ReadSeriesRaw(folder)
 	if err != nil || s == nil {
+		return err
+	}
+	if sum := sha1.Sum(raw); ownHash != "" && hex.EncodeToString(sum[:]) == ownHash {
+		// Our own write (a touched file, a forced scan): the database already has these values, with
+		// their origins. Reading them as NFO values would turn provider values into NFO values.
+		_, err := w.tx.ExecContext(ctx, `UPDATE series SET nfo_mtime = ? WHERE id = ?`, mtime, id)
 		return err
 	}
 	title := strings.TrimSpace(s.Title)
@@ -419,6 +437,7 @@ func (w *writer) applySeriesNFO(ctx context.Context, id int64, folder string, mt
 			author_id         = COALESCE(?, author_id),
 			original_title    = COALESCE(?, original_title),
 			metadata_refreshed_at = NULL,
+			nfo_hash          = NULL,
 			nfo_mtime         = ?
 		WHERE id = ?`,
 		nullStr(title), nullStr(sort), nullStr(s.Summary), nullStr(s.Status), nullInt(s.Year),

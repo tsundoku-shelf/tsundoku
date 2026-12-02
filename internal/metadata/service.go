@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Jeansy91/tsundoku/internal/secrets"
+	"github.com/Jeansy91/tsundoku/internal/writeback"
 )
 
 // Service runs the metadata jobs in the background and offers what the HTTP API needs. Everything
@@ -34,6 +35,14 @@ type Service struct {
 	MaintenanceInterval time.Duration
 	// PollInterval is how often idle workers look for jobs whose retry time has come (default 5 s).
 	PollInterval time.Duration
+	// Writeback writes metadata into files of managed libraries (jobs of kind "writeback"). Without
+	// it no such jobs are queued.
+	Writeback *writeback.Writer
+	// WritebackDelay is how long a change waits before its files are written; every further change
+	// of the same entry starts the wait again (default 30 s).
+	WritebackDelay time.Duration
+	// WritebackWorkers is the number of files written in parallel (default 2).
+	WritebackWorkers int
 	// Thresholds for matching; the zero value means DefaultThresholds.
 	Thresholds Thresholds
 	// AllowPrivateHosts lets a cover be fetched from loopback and private addresses; only tests need it.
@@ -75,8 +84,17 @@ func (s *Service) Start(ctx context.Context) {
 		s.wg.Add(1)
 		go func() {
 			defer s.wg.Done()
-			s.worker(ctx)
+			s.worker(ctx, false)
 		}()
+	}
+	if s.Writeback != nil {
+		for range cmpOr(s.WritebackWorkers, 2) {
+			s.wg.Add(1)
+			go func() {
+				defer s.wg.Done()
+				s.worker(ctx, true)
+			}()
+		}
 	}
 	s.wg.Add(1)
 	go func() {
@@ -88,10 +106,14 @@ func (s *Service) Start(ctx context.Context) {
 // Wait blocks until the workers have stopped.
 func (s *Service) Wait() { s.wg.Wait() }
 
-func (s *Service) worker(ctx context.Context) {
+func (s *Service) worker(ctx context.Context, writeback bool) {
 	poll := cmpOr(s.PollInterval, 5*time.Second)
 	for ctx.Err() == nil {
-		job, err := s.Queue.Claim(ctx)
+		claim := s.Queue.Claim
+		if writeback {
+			claim = s.Queue.ClaimWriteback
+		}
+		job, err := claim(ctx)
 		if err != nil && ctx.Err() == nil {
 			s.log().Error("metadata: claim job", "err", err)
 		}
@@ -118,8 +140,14 @@ func (s *Service) run(ctx context.Context, job *Job) {
 	defer cancel()
 	var qerr error
 	switch {
-	case err == nil, errors.Is(err, ErrTargetGone):
+	case err == nil, errors.Is(err, ErrTargetGone), errors.Is(err, writeback.ErrGone):
 		qerr = s.Queue.Complete(bg, job)
+		if qerr == nil && err == nil && job.Changed && job.Kind != JobWriteback {
+			// Complete first: the job's row would otherwise swallow the write-back of the same target.
+			if werr := s.QueueWriteback(bg, job.Target); werr != nil {
+				s.log().Warn("metadata: queue write-back", "target", job.Target, "err", werr)
+			}
+		}
 	case ctx.Err() != nil:
 		qerr = s.Queue.Release(bg, job)
 	default:
@@ -145,6 +173,9 @@ func (s *Service) safeProcess(ctx context.Context, job *Job) (err error) {
 			err = &permanentError{fmt.Errorf("panic: %v", r)}
 		}
 	}()
+	if job.Kind == JobWriteback {
+		return s.processWriteback(ctx, job)
+	}
 	return s.process(ctx, job)
 }
 
@@ -398,4 +429,74 @@ func (s *Service) Matches(ctx context.Context, t Target) ([]MatchState, error) {
 	}
 	slices.SortFunc(out, func(a, b MatchState) int { return strings.Compare(a.Provider, b.Provider) })
 	return out, nil
+}
+
+// writebackDelay is how long changes wait before they are written into files.
+func (s *Service) writebackDelay() time.Duration {
+	if s.WritebackDelay > 0 {
+		return s.WritebackDelay
+	}
+	return 30 * time.Second
+}
+
+// QueueWriteback schedules writing the metadata of a series or book into its files, after the
+// debounce delay. It does nothing for libraries that are read-only or have write-back switched off,
+// and for files of other formats than EPUB and CBZ. A series also queues its volumes, whose embedded
+// series name, genres and covers come from it.
+func (s *Service) QueueWriteback(ctx context.Context, t Target) error {
+	if s.Writeback == nil {
+		return nil
+	}
+	if _, err := s.Queue.EnqueueWriteback(ctx, s.writebackDelay(), t); err != nil {
+		return err
+	}
+	if t.Type == TargetSeries {
+		_, err := s.Queue.EnqueueSeriesBooks(ctx, t.ID, s.writebackDelay())
+		return err
+	}
+	return nil
+}
+
+// Errors of WriteLibrary.
+var (
+	ErrLibraryReadOnly = errors.New("the library is read-only; files are only written in managed libraries")
+	ErrWritebackOff    = errors.New("writing metadata to files is switched off for this library")
+)
+
+// WriteLibrary queues writing the metadata of the whole library into its files, to start at once.
+// Files that already carry the metadata are not touched.
+func (s *Service) WriteLibrary(ctx context.Context, libID int64) (int, error) {
+	var mode string
+	var on bool
+	if err := s.DB.QueryRowContext(ctx, `SELECT mode, writeback FROM libraries WHERE id = ?`, libID).Scan(&mode, &on); err != nil {
+		return 0, err
+	}
+	switch {
+	case mode != "managed":
+		return 0, ErrLibraryReadOnly
+	case !on:
+		return 0, ErrWritebackOff
+	case s.Writeback == nil:
+		return 0, errors.New("writing metadata to files is not available")
+	}
+	return s.Queue.EnqueueLibraryWriteback(ctx, libID)
+}
+
+// processWriteback writes one series or book. Skipped files (DRM, read-only library, formats that
+// cannot be rewritten) are not errors.
+func (s *Service) processWriteback(ctx context.Context, job *Job) error {
+	if s.Writeback == nil {
+		return nil
+	}
+	var err error
+	if job.Target.Type == TargetSeries {
+		_, err = s.Writeback.WriteSeries(ctx, job.Target.ID)
+	} else {
+		_, err = s.Writeback.WriteBook(ctx, job.Target.ID)
+	}
+	if writeback.IsSkipped(err) {
+		s.log().Info("writeback: skipped", "target", job.Target, "why", err)
+		return nil
+	}
+	return err
 }

@@ -85,6 +85,8 @@ type existingBook struct {
 	size  int64
 	mtime int64
 	hash  string
+	// fp is the fingerprint of the metadata Tsundoku wrote into the file last (see writeback).
+	fp string
 }
 
 type job struct {
@@ -93,7 +95,8 @@ type job struct {
 	format media.Format
 	size   int64
 	mtime  int64
-	bookID int64 // existing row for this path, 0 if new
+	bookID int64  // existing row for this path, 0 if new
+	prevFP string // fingerprint of Tsundoku's own last write into the file, "" if there is none
 }
 
 type item struct {
@@ -103,6 +106,9 @@ type item struct {
 	hash  string
 	thumb []byte // encoded JPEG thumbnail; nil if the file has no usable cover
 	err   error
+	// ownWrite: the file's metadata is exactly what Tsundoku wrote itself, so the database is
+	// authoritative and only the file's size, modification time and hash are taken over.
+	ownWrite bool
 }
 
 // BookCoverPath is where the thumbnail of a book is stored.
@@ -211,6 +217,7 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 				return nil
 			}
 			j.bookID = e.id
+			j.prevFP = e.fp
 		}
 		jobs = append(jobs, j)
 		return nil
@@ -327,7 +334,8 @@ func ignoredName(name string) bool {
 
 func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*existingBook, error) {
 	rows, err := s.DB.QueryContext(ctx,
-		`SELECT id, path, size_bytes, COALESCE(mtime, 0), COALESCE(file_hash, '') FROM books WHERE library_id = ?`, libID)
+		`SELECT id, path, size_bytes, COALESCE(mtime, 0), COALESCE(file_hash, ''), COALESCE(writeback_fp, '')
+		 FROM books WHERE library_id = ?`, libID)
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +343,7 @@ func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*exist
 	out := map[string]*existingBook{}
 	for rows.Next() {
 		e := &existingBook{}
-		if err := rows.Scan(&e.id, &e.path, &e.size, &e.mtime, &e.hash); err != nil {
+		if err := rows.Scan(&e.id, &e.path, &e.size, &e.mtime, &e.hash, &e.fp); err != nil {
 			return nil, err
 		}
 		out[e.path] = e
@@ -421,12 +429,19 @@ func readItem(kind Kind, j job, authorNFOs map[string]*nfo.Author) item {
 	}
 	it.hash, _ = quickHash(j.path, j.size)
 	it.meta, it.err = media.Read(j.path, j.format)
+	if it.err == nil && j.prevFP != "" && media.Fingerprint(it.meta) == j.prevFP {
+		it.ownWrite = true
+	}
 	if len(it.meta.Cover) > 0 {
 		it.thumb, _ = media.Thumbnail(it.meta.Cover)
 		it.meta.Cover = nil // free memory early
 	}
 	return it
 }
+
+// QuickHash fingerprints a file by its size and its first and last 64 KiB; see the scanner. Writers
+// that change a file call it to keep the stored fingerprint current.
+func QuickHash(p string, size int64) (string, error) { return quickHash(p, size) }
 
 // quickHash fingerprints a file by its size and its first and last 64 KiB. It is cheap even for
 // huge files and good enough to recognize a moved file.

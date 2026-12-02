@@ -355,6 +355,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			return err
 		}
 	}
+	changed := false // something that goes into the files
 	for i := range entries {
 		e := &entries[i]
 		if len(e.Sources) == 0 {
@@ -367,8 +368,10 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		if err := s.write(ctx, tx, e, res, thumbs[i]); err != nil {
 			return err
 		}
+		changed = changed || len(res.Changed) > 0
 	}
 	for _, a := range fetched {
+		changed = changed || pins[a.Info.ID] != a.externalID
 		if err := setProviderID(ctx, tx, t, a.Info.ID, a.externalID, false); err != nil {
 			return err
 		}
@@ -377,11 +380,16 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		if slices.ContainsFunc(fetched, func(a accepted) bool { return a.Info.ID == k }) {
 			continue
 		}
+		changed = changed || pins[k] == ""
 		if err := setProviderID(ctx, tx, t, k, v, true); err != nil {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	job.Changed = changed
+	return nil
 }
 
 // fetchError classifies an error of GetSeries/GetBook: nil means "carry on without this provider".
