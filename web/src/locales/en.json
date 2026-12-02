@@ -231,6 +231,77 @@
     "empty": "Nothing on this shelf yet.",
     "loading": "Loading…",
     "notFound": "This series does not exist or is not shared with you.",
-    "range": "Volumes {{from}}–{{to}}"
+    "range": "Volumes {{from}}–{{to}}",
+    "read": "Read",
+    "readVolume": "Read {{title}}",
+    "continueReading": "Continue reading",
+    "startReading": "Start reading"
+  },
+  "reader": {
+    "loading": "Opening…",
+    "back": "Back",
+    "backLabel": "Close the reader",
+    "notFound": "This book does not exist or is not shared with you.",
+    "pagesError": "The pages could not be loaded.",
+    "noPages": "This file contains no readable pages.",
+    "comingSoon": "Reading {{format}} files in the browser is not available yet.",
+    "download": "Download file",
+    "toggleMenu": "Show or hide the menu",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "thumbnails": "Pages",
+    "goToPage": "Go to page {{n}}",
+    "position": "Position in the book",
+    "volumeTitle": "{{series}}, volume {{number}}",
+    "page": {
+      "one": "Page {{n}} of {{total}}",
+      "two": "Pages {{a}}–{{b}} of {{total}}"
+    },
+    "settings": {
+      "title": "Display settings"
+    },
+    "direction": {
+      "label": "Reading direction",
+      "rtl": "Right to left",
+      "ltr": "Left to right",
+      "vertical": "Vertical",
+      "hintManga": "Manga reads right to left unless you change it."
+    },
+    "pages": {
+      "label": "Pages",
+      "single": "Single",
+      "double": "Double",
+      "auto": "Automatic"
+    },
+    "coverAlone": "Show cover alone",
+    "gutter": "Hint at the gutter",
+    "fit": {
+      "label": "Fit",
+      "height": "Height",
+      "width": "Width"
+    },
+    "background": {
+      "label": "Background",
+      "black": "Black",
+      "grey": "Grey",
+      "paper": "Paper"
+    },
+    "turn": {
+      "label": "Page turning",
+      "auto": "Automatic",
+      "curl": "Page curl",
+      "slide": "Slide",
+      "off": "Off",
+      "autoHint": "Automatic: curl for spreads, slide for single pages."
+    },
+    "scope": {
+      "label": "Applies to",
+      "manga": "All manga",
+      "comics": "All comics",
+      "series": "This series",
+      "book": "This volume",
+      "reset": "Remove this override",
+      "resetType": "Back to the defaults"
+    }
   }
 }

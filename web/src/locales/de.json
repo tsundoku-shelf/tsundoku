@@ -231,6 +231,77 @@
     "empty": "In diesem Regal steht noch nichts.",
     "loading": "Lädt …",
     "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
-    "range": "Bände {{from}}–{{to}}"
+    "range": "Bände {{from}}–{{to}}",
+    "read": "Lesen",
+    "readVolume": "{{title}} lesen",
+    "continueReading": "Weiterlesen",
+    "startReading": "Mit dem Lesen beginnen"
+  },
+  "reader": {
+    "loading": "Wird geöffnet …",
+    "back": "Zurück",
+    "backLabel": "Leser schließen",
+    "notFound": "Dieses Buch gibt es nicht oder es ist nicht für dich freigegeben.",
+    "pagesError": "Die Seiten konnten nicht geladen werden.",
+    "noPages": "Diese Datei enthält keine lesbaren Seiten.",
+    "comingSoon": "{{format}}-Dateien lassen sich im Browser noch nicht lesen.",
+    "download": "Datei herunterladen",
+    "toggleMenu": "Menü ein- oder ausblenden",
+    "prevPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "thumbnails": "Seiten",
+    "goToPage": "Zu Seite {{n}}",
+    "position": "Position im Buch",
+    "volumeTitle": "{{series}}, Band {{number}}",
+    "page": {
+      "one": "Seite {{n}} von {{total}}",
+      "two": "Seiten {{a}}–{{b}} von {{total}}"
+    },
+    "settings": {
+      "title": "Ansicht anpassen"
+    },
+    "direction": {
+      "label": "Leserichtung",
+      "rtl": "Rechts nach links",
+      "ltr": "Links nach rechts",
+      "vertical": "Vertikal",
+      "hintManga": "Manga wird von rechts nach links gelesen, solange du es nicht änderst."
+    },
+    "pages": {
+      "label": "Seiten",
+      "single": "Einzeln",
+      "double": "Doppelseite",
+      "auto": "Automatisch"
+    },
+    "coverAlone": "Cover einzeln zeigen",
+    "gutter": "Buchsteg andeuten",
+    "fit": {
+      "label": "Einpassen",
+      "height": "Höhe",
+      "width": "Breite"
+    },
+    "background": {
+      "label": "Hintergrund",
+      "black": "Schwarz",
+      "grey": "Grau",
+      "paper": "Papier"
+    },
+    "turn": {
+      "label": "Seitenwechsel",
+      "auto": "Automatisch",
+      "curl": "Blättern",
+      "slide": "Schieben",
+      "off": "Aus",
+      "autoHint": "Automatisch: Blättern bei Doppelseiten, Schieben bei Einzelseiten."
+    },
+    "scope": {
+      "label": "Gilt für",
+      "manga": "Alle Manga",
+      "comics": "Alle Comics",
+      "series": "Diese Serie",
+      "book": "Dieser Band",
+      "reset": "Diese Abweichung entfernen",
+      "resetType": "Zurück zu den Standardwerten"
+    }
   }
 }

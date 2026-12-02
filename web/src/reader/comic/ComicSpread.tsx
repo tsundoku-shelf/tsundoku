@@ -1,0 +1,60 @@
+import { memo } from 'react'
+import { ComicPage } from './ComicPage'
+import type { Spread } from './layout'
+
+/** Halftone dots of the Ink theme: bigger and closer towards the spine, mirrored on the other side. */
+const DOTS = (() => {
+  const side = ([[12, 0.5, 2], [10, 0.65, 2], [8, 0.8, 2], [7, 0.95, 2], [6, 1.1, 1], [5, 1.25, 1], [4, 1.4, 1], [3.5, 1.5, 1]] as const).map(([spacing, r, m]) => ({
+    w: spacing * m,
+    background: `radial-gradient(rgba(17,17,17,0.2) ${r}px, transparent ${r + 0.5}px) 0 0/${spacing}px ${spacing}px`,
+  }))
+  return [...side, ...side.slice().reverse()]
+})()
+
+type Props = {
+  bookId: number
+  spread: Spread
+  rtl: boolean
+  gutter: boolean
+  /** Read share before this spread, 0..1: the page-edge stacks follow it. */
+  done: number
+}
+
+/**
+ * A resting spread. Two pages meet exactly at the spine (no gap, no line); the gutter is only a
+ * very light shade over them. Page-edge stacks at the outer edges grow with the reading progress.
+ */
+export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done }: Props) {
+  const two = spread.slots === 2
+  const ordered = spread.pages.length === 2 && rtl ? [spread.pages[1], spread.pages[0]] : spread.pages
+  const read = Math.round(2 + done * 12)
+  const rest = Math.round(2 + (1 - done) * 12)
+  return (
+    <div className="cspread">
+      <div className="cspread-pages">
+        {spread.wide ? (
+          <div className="cslot cslot-wide">
+            <ComicPage bookId={bookId} page={spread.pages[0]} />
+          </div>
+        ) : (
+          ordered.map((p) => (
+            <div key={p.n} className="cslot">
+              <ComicPage bookId={bookId} page={p} />
+            </div>
+          ))
+        )}
+      </div>
+      {two && gutter && (
+        <>
+          <div className="cgutter" aria-hidden="true">
+            {DOTS.map((d, i) => (
+              <span key={i} className="cdot" style={{ width: d.w, background: d.background }} />
+            ))}
+          </div>
+          <span className="cedge l" aria-hidden="true" style={{ width: rtl ? rest : read }} />
+          <span className="cedge r" aria-hidden="true" style={{ width: rtl ? read : rest }} />
+        </>
+      )}
+    </div>
+  )
+})
