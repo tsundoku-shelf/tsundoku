@@ -29,14 +29,38 @@
     "or": "or",
     "withPasskey": "Sign in with a passkey",
     "withSso": "Sign in with {{provider}}",
-    "title": "Sign in"
+    "title": "Welcome back"
   },
   "setup": {
     "title": "Welcome to Tsundoku",
     "subtitle": "Create the admin account to get started.",
     "token": "Setup token",
-    "tokenHint": "Printed in the server log on startup, e.g. with \"docker logs tsundoku\".",
-    "create": "Create admin account"
+    "tokenHint": "Printed in the server log on startup, for example with",
+    "create": "Create admin account",
+    "step": "Step {{n}} of 2",
+    "tokenSubtitle": "First confirm that you run this server.",
+    "adminTitle": "Your admin account",
+    "adminSubtitle": "You use it to manage libraries, users and downloads.",
+    "paste": "Paste",
+    "next": "Next",
+    "backToToken": "Back to token",
+    "optional": "(optional)",
+    "matches": "Matches",
+    "strength": {
+      "short": "Too short",
+      "weak": "Weak",
+      "okay": "Okay",
+      "good": "Good",
+      "great": "Very good"
+    }
+  },
+  "auth": {
+    "tagBefore": "For all the",
+    "words": { "books": "Books", "manga": "Manga", "comics": "Comics" },
+    "tagAfter": "still waiting for you.",
+    "caption": "tsundoku: buying reading material and letting it pile up unread.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "home": {
     "greeting": {

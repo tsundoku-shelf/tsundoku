@@ -97,23 +97,6 @@ legend { padding: 0 0.25rem; font-size: 0.9rem; }
   color: var(--pill-fg);
 }
 
-/* Login and setup */
-.auth-page { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; gap: 1rem; }
-.auth-card { width: min(100%, 400px); text-align: center; }
-.auth-card .form { text-align: left; margin-top: 1.25rem; }
-.auth-logo { display: flex; justify-content: center; margin-bottom: 1.25rem; }
-.auth-logo .logo-word { font-size: calc(var(--logo-size) * 1.25); }
-.auth-logo .logo-kanji { font-size: 16px; color: var(--accent); }
-.auth-spines { display: flex; align-items: flex-end; justify-content: center; gap: var(--spine-gap); padding: 0 1rem; }
-.auth-spine {
-  width: 26px;
-  height: var(--h);
-  border: var(--spine-border);
-  border-radius: var(--spine-radius);
-  box-shadow: var(--spine-shadow);
-}
-.auth-board { height: var(--board-h); margin: 0 auto 1.25rem; width: 60%; background: var(--board); box-shadow: var(--board-shadow); border-radius: var(--board-radius); }
-
 /* Logo */
 .logo { display: flex; align-items: baseline; gap: 10px; }
 .logo-word {

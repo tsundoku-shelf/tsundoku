@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type LoginResult } from '../api'
 import { useResetSession } from '../auth'
 import { autofillSupported, isCancelled, passkeyLogin, passkeysAvailable, passkeySecondFactor } from '../passkeys'
-import { AuthCard } from './AuthCard'
+import { AuthForm, AuthHead, AuthLayout, KeyIcon, PasswordInput } from './AuthLayout'
 import { errorText } from './errors'
 
 type Methods = Extract<LoginResult, { mfa_required: true }>['methods']
@@ -24,6 +24,9 @@ export default function Login({ sso, passwordLogin }: { sso: string | null; pass
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
   const [methods, setMethods] = useState<Methods | null>(null)
+  const [shown, setShown] = useState(false)
+  const [take, setTake] = useState(0)
+  const rememberId = useId()
 
   const done = (res: LoginResult) => {
     if (res.mfa_required) {
@@ -58,79 +61,93 @@ export default function Login({ sso, passwordLogin }: { sso: string | null; pass
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [methods])
 
-  if (methods) {
-    return <SecondFactor methods={methods} onDone={done} onRestart={() => setMethods(null)} />
-  }
-
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    setTake((n) => n + 1) // only a visual: the request is not delayed
     login.mutate()
   }
   const error = login.error ?? (withPasskey.error && !isCancelled(withPasskey.error) ? withPasskey.error : null)
 
   const ssoButton = sso && (
-    <a className={passwordLogin ? 'button' : 'button primary'} href={`/api/v1/auth/oidc/login?remember=${remember ? 1 : 0}`}>
+    <a className={passwordLogin ? 'au-btn au-secondary' : 'au-btn au-primary'} href={`/api/v1/auth/oidc/login?remember=${remember ? 1 : 0}`}>
       {t('login.withSso', { provider: sso })}
     </a>
   )
 
   return (
-    <AuthCard title={t('login.title')} subtitle={t('login.subtitle')}>
-      <form className="form" onSubmit={submit}>
-        {ssoError && (
-          <p className="error" role="alert">
-            {t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.server'), provider: sso })}
-          </p>
-        )}
-        {passwordLogin && (
-          <>
-            <label>
-              {t('fields.username')}
-              <input
-                name="username"
-                autoComplete="username webauthn"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                autoFocus
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </label>
-            <label>
-              {t('fields.password')}
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-          </>
-        )}
-        <label className="check">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          {t('login.remember')}
-        </label>
-        <ErrorLine error={error} />
-        {passwordLogin ? (
-          <button className="primary" disabled={login.isPending}>
-            {login.isPending ? t('login.signingIn') : t('login.signIn')}
-          </button>
-        ) : (
-          ssoButton
-        )}
-        {(passkeysAvailable() || (sso && passwordLogin)) && <div className="divider">{t('login.or')}</div>}
-        {passwordLogin && ssoButton}
-        {passkeysAvailable() && (
-          <button type="button" onClick={() => withPasskey.mutate()} disabled={withPasskey.isPending}>
-            {t('login.withPasskey')}
-          </button>
-        )}
-      </form>
-    </AuthCard>
+    <AuthLayout take={take}>
+      {methods ? (
+        <SecondFactor methods={methods} onDone={done} onRestart={() => setMethods(null)} />
+      ) : (
+        <AuthForm onSubmit={submit}>
+          <AuthHead title={t('login.title')} subtitle={t('login.subtitle')} />
+          {ssoError && (
+            <p className="error" role="alert">
+              {t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.server'), provider: sso })}
+            </p>
+          )}
+          {passwordLogin && (
+            <>
+              <label className="au-field">
+                {t('fields.username')}
+                <input
+                  name="username"
+                  className="au-input"
+                  autoComplete="username webauthn"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  autoFocus
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </label>
+              <label className="au-field">
+                {t('fields.password')}
+                <PasswordInput
+                  name="password"
+                  shown={shown}
+                  onToggle={() => setShown(!shown)}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          <div className="au-toggle">
+            <span id={rememberId}>{t('login.remember')}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={remember}
+              aria-labelledby={rememberId}
+              className={remember ? 'au-switch on' : 'au-switch'}
+              onClick={() => setRemember(!remember)}
+            >
+              <span className="au-knob" />
+            </button>
+          </div>
+          <ErrorLine error={error} />
+          {passwordLogin ? (
+            <button className="au-btn au-primary" disabled={login.isPending}>
+              {login.isPending ? t('login.signingIn') : t('login.signIn')}
+            </button>
+          ) : (
+            ssoButton
+          )}
+          {(passkeysAvailable() || (sso && passwordLogin)) && <div className="au-or">{t('login.or')}</div>}
+          {passwordLogin && ssoButton}
+          {passkeysAvailable() && (
+            <button type="button" className="au-btn au-secondary" onClick={() => withPasskey.mutate()} disabled={withPasskey.isPending}>
+              <KeyIcon />
+              {t('login.withPasskey')}
+            </button>
+          )}
+        </AuthForm>
+      )}
+    </AuthLayout>
   )
 }
 
@@ -202,47 +219,46 @@ function SecondFactor({ methods, onDone, onRestart }: { methods: Methods; onDone
   )
 
   return (
-    <AuthCard title={t('mfa.title')} subtitle={hint}>
-      <form className="form" onSubmit={submit}>
-        {mode !== 'passkey' && (
-          <motion.label key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-            {mode === 'totp' ? t('mfa.code') : t('mfa.recoveryCode')}
-            <input
-              name="code"
-              className="code"
-              autoComplete="one-time-code"
-              inputMode={mode === 'totp' ? 'numeric' : 'text'}
-              maxLength={mode === 'totp' ? 7 : 24}
-              autoCapitalize="characters"
-              spellCheck={false}
-              required
-              autoFocus
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </motion.label>
-        )}
-        <ErrorLine error={error} />
-        {mode === 'passkey' ? (
-          <button type="button" className="primary" onClick={() => passkey.mutate()} disabled={passkey.isPending}>
-            {t('mfa.usePasskey')}
+    <AuthForm onSubmit={submit}>
+      <AuthHead title={t('mfa.title')} subtitle={hint} />
+      {mode !== 'passkey' && (
+        <motion.label className="au-field" key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+          {mode === 'totp' ? t('mfa.code') : t('mfa.recoveryCode')}
+          <input
+            name="code"
+            className="au-input mono center"
+            autoComplete="one-time-code"
+            inputMode={mode === 'totp' ? 'numeric' : 'text'}
+            maxLength={mode === 'totp' ? 7 : 24}
+            autoCapitalize="characters"
+            spellCheck={false}
+            required
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </motion.label>
+      )}
+      <ErrorLine error={error} />
+      {mode === 'passkey' ? (
+        <button type="button" className="au-btn au-primary" onClick={() => passkey.mutate()} disabled={passkey.isPending}>
+          {t('mfa.usePasskey')}
+        </button>
+      ) : (
+        <button className="au-btn au-primary" disabled={verify.isPending}>
+          {t('mfa.verify')}
+        </button>
+      )}
+      <div className="au-links">
+        {others.map((m) => (
+          <button key={m} type="button" className="link" onClick={() => switchTo(m)}>
+            {t(`mfa.switch.${m}`)}
           </button>
-        ) : (
-          <button className="primary" disabled={verify.isPending}>
-            {t('mfa.verify')}
-          </button>
-        )}
-        <div className="links">
-          {others.map((m) => (
-            <button key={m} type="button" className="link" onClick={() => switchTo(m)}>
-              {t(`mfa.switch.${m}`)}
-            </button>
-          ))}
-          <button type="button" className="link" onClick={onRestart}>
-            {t('mfa.back')}
-          </button>
-        </div>
-      </form>
-    </AuthCard>
+        ))}
+        <button type="button" className="link" onClick={onRestart}>
+          {t('mfa.back')}
+        </button>
+      </div>
+    </AuthForm>
   )
 }
