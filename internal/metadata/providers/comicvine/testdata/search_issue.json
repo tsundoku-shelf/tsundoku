@@ -1,0 +1,4 @@
+{"error":"OK","limit":10,"offset":0,"number_of_page_results":2,"number_of_total_results":2,"status_code":1,"version":"1.0","results":[
+ {"id":300001,"name":"Chapter One","issue_number":"1","cover_date":"2012-03-01","store_date":"2012-03-14","image":{"original_url":"https://cv/saga1.jpg"},"site_detail_url":"https://comicvine.gamespot.com/saga-1/4000-300001/","volume":{"id":18057,"name":"Saga"}},
+ {"id":300009,"name":null,"issue_number":"7","cover_date":"2012-10-00","store_date":null,"image":null,"site_detail_url":"","volume":null}
+]}

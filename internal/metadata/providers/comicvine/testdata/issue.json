@@ -1,0 +1,5 @@
+{"error":"OK","limit":1,"offset":0,"number_of_page_results":1,"number_of_total_results":1,"status_code":1,"version":"1.0","results":
+ {"id":300001,"name":"Chapter One","issue_number":"1","description":"<p>Alana and Marko <em>run</em>.</p>","cover_date":"2012-03-01","store_date":"2012-03-14",
+  "image":{"original_url":"https://cv/saga1.jpg","super_url":"https://cv/saga1-l.jpg"},"site_detail_url":"https://comicvine.gamespot.com/saga-1-chapter-one/4000-300001/",
+  "volume":{"id":18057,"name":"Saga"},
+  "person_credits":[{"id":1,"name":"Brian K. Vaughan","role":"writer"},{"id":2,"name":"Fiona Staples","role":"penciler, inker, colorist, cover"},{"id":3,"name":"Fonografiks","role":"letterer"},{"id":4,"name":"Someone","role":"other"}]}}

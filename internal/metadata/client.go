@@ -35,7 +35,17 @@ type HTTPError struct {
 func (e *HTTPError) Error() string { return fmt.Sprintf("%s: HTTP %d", e.URL, e.Status) }
 
 // Temporary reports whether trying again later may help.
-func (e *HTTPError) Temporary() bool { return e.Status >= 500 || e.Status == 408 || e.Status == 429 }
+func (e *HTTPError) Temporary() bool {
+	return e.Status >= 500 || e.Status == 408 || e.Status == 429 || e.Status == StatusEnhanceYourCalm
+}
+
+// StatusEnhanceYourCalm is the non-standard 420 that ComicVine answers when its hourly limit is
+// reached; it is handled like 429.
+const StatusEnhanceYourCalm = 420
+
+// rateLimitPause is how long requests wait after a 420, which comes without Retry-After and means
+// an hourly quota is used up. It is longer than MaxWait, so the job is put back into the queue.
+const rateLimitPause = 10 * time.Minute
 
 // RateLimitedError means the provider asked us to wait longer than the client is willing to block.
 // The job runner puts the job back into the queue for RetryAfter.
@@ -314,8 +324,11 @@ func (c *Client) once(ctx context.Context, req Request) (*Response, time.Duratio
 	}
 	he := &HTTPError{Status: resp.StatusCode, URL: safeURL(req), Body: string(data[:min(len(data), 200)])}
 	var ra time.Duration
-	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == StatusEnhanceYourCalm {
 		ra = parseRetryAfter(resp.Header.Get("Retry-After"), c.now())
+		if ra == 0 && resp.StatusCode == StatusEnhanceYourCalm {
+			ra = rateLimitPause
+		}
 	}
 	return nil, ra, he
 }

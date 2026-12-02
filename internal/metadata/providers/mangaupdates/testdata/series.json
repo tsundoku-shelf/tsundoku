@@ -1,0 +1,13 @@
+{"series_id":55099335,"title":"Berserk","url":"https://www.mangaupdates.com/series/pb8uwds/berserk",
+ "associated":[{"title":"Berserk: The Prototype"},{"title":"ベルセルク"},{"title":"Berserk"},{"title":"Ber&amp;serk"}],
+ "description":"Guts, a former mercenary &amp; swordsman.<br /><br />Dark fantasy <i>at its best</i>.",
+ "image":{"url":{"original":"https://cdn.mangaupdates.com/image/i1.jpg","thumb":"https://cdn.mangaupdates.com/image/thumb/i1.jpg"},"height":500,"width":350},
+ "type":"Manga","year":"1989","bayesian_rating":9.36,"rating_votes":40000,
+ "genres":[{"genre":"Action"},{"genre":"Adventure"},{"genre":"Horror"},{"genre":"Mature"}],
+ "categories":[{"series_id":55099335,"category":"Dark Fantasy","votes":60,"votes_plus":55,"votes_minus":5,"added_by":1},
+               {"series_id":55099335,"category":"Revenge","votes":120,"votes_plus":100,"votes_minus":20,"added_by":2},
+               {"series_id":55099335,"category":"Disputed","votes":10,"votes_plus":5,"votes_minus":5,"added_by":3},
+               {"series_id":55099335,"category":"Cooking","votes":2,"votes_plus":2,"votes_minus":0,"added_by":3}],
+ "latest_chapter":376,"status":"41 Volumes (Ongoing)\n376 Chapters (Ongoing)","licensed":true,"completed":false,
+ "authors":[{"name":"MIURA Kentarou","author_id":1,"type":"Author"},{"name":"MIURA Kentarou","author_id":1,"type":"Artist"},{"name":"MORI Kouji","author_id":2,"type":"Author"},{"name":"Someone","author_id":3,"type":"Editor"}],
+ "publishers":[{"publisher_name":"Hakusensha","publisher_id":1,"type":"Original","notes":"Young Animal"},{"publisher_name":"Dark Horse Comics","publisher_id":2,"type":"English","notes":"Omnibus"}]}

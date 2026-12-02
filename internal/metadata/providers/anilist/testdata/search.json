@@ -1,0 +1,8 @@
+{"data":{"Page":{"media":[
+ {"id":30013,"title":{"romaji":"Yotsuba&!","english":"Yotsuba&!","native":"よつばと!"},"synonyms":["Yotsuba to!","Yotsubato!"],"startDate":{"year":2003},"siteUrl":"https://anilist.co/manga/30013",
+  "coverImage":{"large":"https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx30013.jpg"},
+  "staff":{"edges":[{"role":"Story & Art","node":{"name":{"full":"Kiyohiko Azuma"}}}]}},
+ {"id":99999,"title":{"romaji":"Yotsuba Spin-off","english":null,"native":null},"synonyms":[],"startDate":{"year":null},"siteUrl":"https://anilist.co/manga/99999",
+  "coverImage":{"large":null},"staff":{"edges":[]}},
+ {"id":0,"title":{"romaji":"Broken"}}
+]}}}

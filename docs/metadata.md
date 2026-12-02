@@ -3,8 +3,7 @@
 Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
 This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
 Nationalbibliothek, Google Books, Hardcover, ISBNdb, AniList, MangaDex, MangaUpdates, ComicVine, Metron)
-are added one by one; the book providers are there, see the table below. Metadata is only written
-to the **database**. Writing it back into OPF, ComicInfo.xml and `series.nfo` is a separate step.
+are all there, see the tables below. Metadata is only written to the **database**. Writing it back into OPF, ComicInfo.xml and `series.nfo` is a separate step.
 
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
 provider, so the web UI stays fast however large the library is.
@@ -20,6 +19,9 @@ by ISBN, per-volume covers. Admins configure each provider:
   are set. Once an admin has switched a provider, that choice sticks.
 - **credentials**: stored encrypted with the key in the data folder (`secret.key`, see
   `internal/secrets`), bound to the provider. The API never returns them, only `credentials_set`.
+  Most providers take one API key. A provider can declare several fields (`credential_fields`): Metron
+  needs a user name and a password, the admin page shows both inputs, and the credentials are stored
+  as the JSON object `{"username": "...", "password": "..."}`.
 - **settings**: rate limit and cache overrides (below) and options of the provider.
 - **priority per media type**: the order in which providers are consulted. Providers not listed come
   last, in registration order.
@@ -34,6 +36,44 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
 | ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
 
+### Manga providers
+
+| Provider | ID | Key | Series | Terms |
+|---|---|---|---|---|
+| AniList | `anilist` | none | search, titles in several scripts, summary, status, genres, tags (no spoilers), staff, cover; no volumes | non-commercial use under AniList's terms; 90 requests/min nominal, currently 30, so 0.5 requests/s |
+| MangaDex | `mangadex` | none | search, localized summary, tags, status, content rating, links; **a cover for every volume** | free API; descriptive User-Agent (sent), credit MangaDex, no advertising around the content; about 5 requests/s allowed, 2 used |
+| MangaUpdates | `mangaupdates` | none | search, titles, summary, genres, voted categories, authors and artists, publishers, year, status text ("12 Volumes (Complete)") | public API; about 1 request/s |
+
+Manga are handled as **volumes**, not chapters. AniList and MangaUpdates only describe the series
+(`total_volumes` comes from AniList's volume count and from MangaUpdates' status text); MangaDex adds
+the volume covers. MangaDex's description is taken in the language set in the provider's `language`
+setting (the library language is not known when a series is fetched), then German, then English; the
+volume cover in that language, then German, English, the original language (Japanese), then any.
+MangaDex also tells the AniList and MyAnimeList IDs of a series, which are stored as provider IDs.
+Age ratings use the ComicInfo words ("Teen", "Mature 17+", "Adults Only 18+"); a "safe" content rating
+leaves the field empty.
+
+### Comic providers
+
+| Provider | ID | Key | Series | Terms |
+|---|---|---|---|---|
+| ComicVine | `comicvine` | free API key from comicvine.gamespot.com/api | volume (= series) search, issues with number, title, date and cover, issue details with credits | non-commercial use only, attribute ComicVine; 200 requests per resource and hour |
+| Metron | `metron` | free account (user name and password) | series search, issues with number, date and cover, issue details with credits, ISBN, UPC, page count and age rating | data CC-BY-SA, credit Metron and share alike; 30 requests/min and 10,000/day, so 0.4 requests/s |
+
+ComicVine's *volume* is a Tsundoku series and its *issue* a book. Both providers are off until
+credentials are stored. ComicVine answers HTTP 420 when the hourly quota is used up: the client treats
+it like 429, pauses the provider for 10 minutes and puts the job back into the queue. Metron's and
+ComicVine's IDs of a series are linked (Metron knows the ComicVine ID).
+
+**Numbers.** Volumes and issues of a series are matched to books by plain number equality. The
+scanner turns `v01`, `Vol. 1` and `#001` into 1, and providers' `"1"`, `"01"`, `"001"` and `"1.5"` go
+through `metadata.ParseNumber` into 1 and 1.5, so they meet. Numbers that are not plain numbers
+(`1AU`, `Annual 1`, `½`) are left out, and only the first entry with a number is used.
+
+Default priority per media type is the order in the tables: manga AniList, MangaDex, MangaUpdates;
+comics Metron, ComicVine. Because the first non-empty value wins per field, AniList provides the
+series data and MangaDex the covers of the volumes (nobody else has them).
+
 Defaults: 1 request per second (Google Books 2), responses cached 30 days (searches 7 days). The
 default priority is Hardcover, DNB, Open Library, Google Books, ISBNdb. Admins set key, switch and
 order under **Account menu, Metadata** (`/admin/metadata`), which also shows the queue and can queue a
@@ -43,7 +83,7 @@ refresh per library; librarians find "Refresh metadata" in the library view.
 converted, list items become `- ` lines); `metadata.PlainText` does this.
 
 The fixtures of the provider tests were written by hand after the documented response formats, not
-captured live.
+captured live; field names are the part to check against the real services.
 
 ## Matching
 
@@ -167,8 +207,8 @@ Admin only:
 
 | Request | Description |
 |---|---|
-| `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `description`, `key_url`, `paid`, `default_enabled`, `credentials_set`, `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
-| `PUT /api/v1/metadata/providers/{id}` | `{"enabled"?, "settings"?, "credentials"?}`; omitted fields stay, `"credentials": ""` removes them |
+| `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `description`, `key_url`, `paid`, `default_enabled`, `credentials_set`, `credential_fields` (`name`, `label`, `secret`), `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
+| `PUT /api/v1/metadata/providers/{id}` | `{"enabled"?, "settings"?, "credentials"?}`; omitted fields stay, `"credentials": ""` removes them. For a provider with several credential fields `credentials` is a JSON object (as a string) with all of them, else 400 |
 | `PUT /api/v1/metadata/priority/{book\|manga\|comic}` | `{"providers": ["anilist", "mangadex"]}` |
 
 Admin and librarian (only for libraries they may see; others answer 404):

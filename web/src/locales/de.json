@@ -527,7 +527,29 @@
       "dnb": "Katalog der Deutschen Nationalbibliothek mit genauen Daten zu deutschen Ausgaben. Kein Schlüssel nötig.",
       "googlebooks": "Großer Katalog mit Zusammenfassungen und Covern. Ein kostenloser API-Schlüssel erhöht das Anfragelimit.",
       "hardcover": "Bücher, Reihen mit Bandreihenfolge, Mitwirkende und Genres. Braucht ein kostenloses API-Token.",
-      "isbndb": "Kommerzielle ISBN-Datenbank mit Verlagen, Seitenzahlen und Covern. Braucht einen kostenpflichtigen API-Schlüssel."
+      "isbndb": "Kommerzielle ISBN-Datenbank mit Verlagen, Seitenzahlen und Covern. Braucht einen kostenpflichtigen API-Schlüssel.",
+      "anilist": "Manga-Datenbank mit Titeln in mehreren Schriften, Zusammenfassungen, Genres, Tags und Mitwirkenden. Kein Schlüssel nötig.",
+      "mangadex": "Manga mit übersetzten Zusammenfassungen und einem Cover für jeden Band. Kein Schlüssel nötig.",
+      "mangaupdates": "Manga, Manhwa und Manhua mit Zusammenfassungen, Genres, bewerteten Tags, Autoren und Bandzahlen. Kein Schlüssel nötig.",
+      "comicvine": "Westliche Comics: Reihen, Hefte mit Covern und Daten, Mitwirkende. Braucht einen kostenlosen API-Schlüssel; nur nicht-kommerzielle Nutzung.",
+      "metron": "Comic-Datenbank der Community mit Reihen, Heften, Mitwirkenden, Covern, ISBN und Seitenzahlen. Braucht ein kostenloses Konto."
+    },
+    "keyMissingMulti": "Zugangsdaten nötig",
+    "keySetMulti": "Zugangsdaten gespeichert",
+    "needsKeyFirstMulti": "Zum Einschalten zuerst die Zugangsdaten eintragen.",
+    "setKeyMulti": "Zugangsdaten eintragen",
+    "changeKeyMulti": "Zugangsdaten ersetzen",
+    "getKeyMulti": "Konto anlegen",
+    "keyHintSetMulti": "Die Zugangsdaten sind gespeichert und werden nie wieder angezeigt. Gib beide neu ein, um sie zu ersetzen.",
+    "keyHintRequiredMulti": "Werden verschlüsselt auf dem Server gespeichert und nie wieder angezeigt.",
+    "keyHintOptionalMulti": "Optional.",
+    "saveKeyMulti": "Zugangsdaten speichern",
+    "removeKeyMulti": "Zugangsdaten entfernen",
+    "removeKeyConfirmMulti": "Die Zugangsdaten von {{name}} entfernen? Der Anbieter wird ausgeschaltet.",
+    "field": {
+      "api_key": "API-Schlüssel",
+      "username": "Benutzername",
+      "password": "Passwort"
     }
   }
 }

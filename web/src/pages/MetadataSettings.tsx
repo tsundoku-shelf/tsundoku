@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@
 import { motion, Reorder, useDragControls } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type Library, type MediaKind, type MetadataJobs, type MetadataProvider } from '../api'
+import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider } from '../api'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { errorText } from './errors'
 
@@ -146,6 +146,9 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
   })
   const canEnable = !p.requires_credentials || p.credentials_set
   const hasKey = p.requires_credentials || p.key_url !== ''
+  const multi = p.credential_fields.length > 1
+  // Providers with several fields (username and password) speak of credentials, not of a key.
+  const w = (key: string) => t(`metadata.${key}${multi ? 'Multi' : ''}`)
   const keyStatus = p.credentials_set ? 'keySet' : p.requires_credentials ? 'keyMissing' : hasKey ? 'keyOptional' : 'keyNone'
 
   return (
@@ -179,7 +182,7 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
             {p.paid && <span className="badge">{t('metadata.paid')}</span>}
           </h3>
           <p className="muted small">{t(`metadata.provider.${p.id}`, { defaultValue: p.description })}</p>
-          <p className={`small prov-key ${keyStatus}`}>{t(`metadata.${keyStatus}`)}</p>
+          <p className={`small prov-key ${keyStatus}`}>{w(keyStatus)}</p>
         </div>
         <div className="prov-ctl">
           <div className="moves">
@@ -200,7 +203,7 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
               </svg>
             </button>
           </div>
-          <label className="switch" title={canEnable ? undefined : t('metadata.needsKeyFirst')}>
+          <label className="switch" title={canEnable ? undefined : w('needsKeyFirst')}>
             <input
               type="checkbox"
               role="switch"
@@ -217,11 +220,11 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
       {hasKey && (
         <div className="prov-keys">
           <button type="button" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
-            {keyOpen ? t('metadata.closeKey') : p.credentials_set ? t('metadata.changeKey') : t('metadata.setKey')}
+            {keyOpen ? t('metadata.closeKey') : p.credentials_set ? w('changeKey') : w('setKey')}
           </button>
           {p.key_url && (
             <a href={p.key_url} target="_blank" rel="noreferrer noopener" className="small">
-              {t('metadata.getKey')}
+              {w('getKey')}
             </a>
           )}
           {p.paid && <span className="small muted">{t('metadata.paidNote')}</span>}
@@ -232,49 +235,78 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
   )
 }
 
-/** Write-only: the stored key is never shown, a new one replaces it. */
+/**
+ * Write-only: stored credentials are never shown, new ones replace them. A provider with one field gets its
+ * value as the credentials; with several (Metron) they are sent as a JSON object keyed by field name.
+ */
 function KeyForm(props: { provider: MetadataProvider; update: UseMutationResult<MetadataProvider, Error, Update>; onDone: () => void }) {
   const { provider: p, update, onDone } = props
   const { t } = useTranslation()
-  const [key, setKey] = useState('')
-  // A key that a provider cannot do without also switches it on the first time.
+  const fields = p.credential_fields
+  const multi = fields.length > 1
+  const [values, setValues] = useState<Record<string, string>>({})
+  const filled = fields.every((f) => (values[f.name] ?? '').trim() !== '')
+  // Credentials that a provider cannot do without also switch it on the first time.
   const switchOn = p.requires_credentials && !p.enabled
+  const credentials = () => {
+    if (!multi) return (values[fields[0].name] ?? '').trim()
+    return JSON.stringify(Object.fromEntries(fields.map((f) => [f.name, (values[f.name] ?? '').trim()])))
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!key.trim()) return
-    update.mutate({ credentials: key.trim(), ...(switchOn ? { enabled: true } : {}) }, { onSuccess: () => { setKey(''); onDone() } })
+    if (!filled) return
+    update.mutate({ credentials: credentials(), ...(switchOn ? { enabled: true } : {}) }, { onSuccess: () => { setValues({}); onDone() } })
   }
   const remove = () => {
-    if (!window.confirm(t('metadata.removeKeyConfirm', { name: p.name }))) return
+    if (!window.confirm(t(multi ? 'metadata.removeKeyConfirmMulti' : 'metadata.removeKeyConfirm', { name: p.name }))) return
     update.mutate({ credentials: '', ...(p.requires_credentials ? { enabled: false } : {}) }, { onSuccess: onDone })
   }
+  const hint = p.credentials_set ? 'keyHintSet' : p.requires_credentials ? 'keyHintRequired' : 'keyHintOptional'
   return (
     <motion.form className="form key-form" onSubmit={submit} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ duration: 0.2 }}>
-      <label>
-        {t('metadata.keyLabel')}
-        <input
-          type="password"
-          autoComplete="new-password"
-          autoCapitalize="none"
-          spellCheck={false}
-          data-1p-ignore
-          value={key}
-          placeholder={p.credentials_set ? '••••••••••••' : ''}
-          onChange={(e) => setKey(e.target.value)}
+      {fields.map((f, i) => (
+        <CredentialInput
+          key={f.name}
+          field={f}
+          value={values[f.name] ?? ''}
+          set={p.credentials_set}
+          hint={i === fields.length - 1 ? t(multi ? `metadata.${hint}Multi` : `metadata.${hint}`) : undefined}
+          onChange={(v) => setValues({ ...values, [f.name]: v })}
         />
-        <small className="muted">{p.credentials_set ? t('metadata.keyHintSet') : p.requires_credentials ? t('metadata.keyHintRequired') : t('metadata.keyHintOptional')}</small>
-      </label>
+      ))}
       {update.isError && <p className="error">{errorText(t, update.error)}</p>}
       <div className="buttons">
         {p.credentials_set && (
           <button type="button" className="danger" disabled={update.isPending} onClick={remove}>
-            {t('metadata.removeKey')}
+            {t(multi ? 'metadata.removeKeyMulti' : 'metadata.removeKey')}
           </button>
         )}
-        <button className="primary" disabled={update.isPending || !key.trim()}>
-          {switchOn ? t('metadata.saveKeyEnable') : t('metadata.saveKey')}
+        <button className="primary" disabled={update.isPending || !filled}>
+          {switchOn ? t('metadata.saveKeyEnable') : t(multi ? 'metadata.saveKeyMulti' : 'metadata.saveKey')}
         </button>
       </div>
     </motion.form>
+  )
+}
+
+function CredentialInput(props: { field: CredentialField; value: string; set: boolean; hint?: string; onChange: (v: string) => void }) {
+  const { field: f, value, set, hint, onChange } = props
+  const { t } = useTranslation()
+  return (
+    <label>
+      {t(`metadata.field.${f.label}`, { defaultValue: f.name })}
+      <input
+        type={f.secret ? 'password' : 'text'}
+        name={`metadata-${f.name}`}
+        autoComplete={f.secret ? 'new-password' : 'off'}
+        autoCapitalize="none"
+        spellCheck={false}
+        data-1p-ignore
+        value={value}
+        placeholder={set ? '••••••••••••' : ''}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {hint && <small className="muted">{hint}</small>}
+    </label>
   )
 }

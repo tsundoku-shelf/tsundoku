@@ -527,7 +527,29 @@
       "dnb": "Catalogue of the German National Library; exact data on German editions. No key needed.",
       "googlebooks": "Large catalogue with summaries and covers. A free API key raises the request quota.",
       "hardcover": "Books, series with volume order, contributors and genres. Needs a free API token.",
-      "isbndb": "Commercial ISBN database with publishers, page counts and covers. Needs a paid API key."
+      "isbndb": "Commercial ISBN database with publishers, page counts and covers. Needs a paid API key.",
+      "anilist": "Manga database with titles in several scripts, summaries, genres, tags and staff. No key needed.",
+      "mangadex": "Manga with localized summaries and a cover for every volume. No key needed.",
+      "mangaupdates": "Manga, manhwa and manhua with summaries, genres, voted tags, authors and volume counts. No key needed.",
+      "comicvine": "Western comics: series, issues with covers and dates, creators. Needs a free API key; non-commercial use.",
+      "metron": "Community comic database with series, issues, credits, covers, ISBN and page counts. Needs a free account."
+    },
+    "keyMissingMulti": "Credentials needed",
+    "keySetMulti": "Credentials stored",
+    "needsKeyFirstMulti": "Enter the credentials to switch this on.",
+    "setKeyMulti": "Set credentials",
+    "changeKeyMulti": "Replace credentials",
+    "getKeyMulti": "Create an account",
+    "keyHintSetMulti": "Credentials are stored and never shown again. Enter both again to replace them.",
+    "keyHintRequiredMulti": "Stored encrypted on the server and never shown again.",
+    "keyHintOptionalMulti": "Optional.",
+    "saveKeyMulti": "Save credentials",
+    "removeKeyMulti": "Remove credentials",
+    "removeKeyConfirmMulti": "Remove the credentials of {{name}}? The provider is switched off.",
+    "field": {
+      "api_key": "API key",
+      "username": "Username",
+      "password": "Password"
     }
   }
 }

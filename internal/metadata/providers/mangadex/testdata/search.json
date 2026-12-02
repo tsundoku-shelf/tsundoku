@@ -1,0 +1,13 @@
+{"result":"ok","response":"collection","total":2,"limit":10,"offset":0,"data":[
+ {"id":"a96676e5-8ae2-425e-b549-7f15dd34a6d8","type":"manga","attributes":{
+   "title":{"en":"Komi Can't Communicate"},
+   "altTitles":[{"ja":"古見さんは、コミュ症です。"},{"ja-ro":"Komi-san wa, Komyushou desu."},{"de":"Komi-san kann nicht kommunizieren"}],
+   "description":{"en":"Komi is a beautiful girl.","de":"Komi ist ein schönes Mädchen."},
+   "originalLanguage":"ja","status":"ongoing","year":2015,"contentRating":"safe"},
+  "relationships":[
+   {"id":"1","type":"author","attributes":{"name":"Oda Tomohito"}},
+   {"id":"1","type":"artist","attributes":{"name":"Oda Tomohito"}},
+   {"id":"2","type":"cover_art","attributes":{"fileName":"main.jpg","volume":"1","locale":"ja"}}]},
+ {"id":"11111111-2222-3333-4444-555555555555","type":"manga","attributes":{"title":{"ja-ro":"Nur Romaji"},"altTitles":[],"description":{},"originalLanguage":"ja","status":"completed","year":null,"contentRating":"erotica"},"relationships":[]},
+ {"id":"","type":"manga","attributes":{"title":{"en":"No ID"}}}
+]}

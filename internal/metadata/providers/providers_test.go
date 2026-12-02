@@ -1,6 +1,7 @@
 package providers_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Jeansy91/tsundoku/internal/metadata"
@@ -24,15 +25,36 @@ func TestFactories(t *testing.T) {
 		if !i.Capabilities.BookSearch && !i.Capabilities.SeriesSearch {
 			t.Errorf("%s searches nothing", i.ID)
 		}
-		for _, m := range i.MediaTypes {
-			if m != metadata.MediaBook {
-				t.Errorf("%s: only book providers are part of this stage", i.ID)
-			}
+		if len(i.Fields()) == 0 {
+			t.Errorf("%s: no credential fields", i.ID)
+		}
+		if len(i.CredentialFields) > 1 && !i.RequiresCredentials {
+			t.Errorf("%s: several credential fields without required credentials", i.ID)
 		}
 	}
-	for _, id := range []string{"openlibrary", "dnb", "googlebooks", "hardcover", "isbndb"} {
+	for _, id := range []string{"openlibrary", "dnb", "googlebooks", "hardcover", "isbndb", "anilist", "mangadex", "mangaupdates", "comicvine", "metron"} {
 		if !seen[id] {
 			t.Errorf("%s missing", id)
+		}
+	}
+}
+
+// Every media type has providers, and the default order is the one documented.
+func TestDefaultPriority(t *testing.T) {
+	order := map[metadata.MediaType][]string{}
+	for _, f := range providers.Factories() {
+		for _, m := range f.Info.MediaTypes {
+			order[m] = append(order[m], f.Info.ID)
+		}
+	}
+	want := map[metadata.MediaType][]string{
+		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "googlebooks", "isbndb"},
+		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates"},
+		metadata.MediaComic: {"metron", "comicvine"},
+	}
+	for m, w := range want {
+		if !slices.Equal(order[m], w) {
+			t.Errorf("%s: %v, want %v", m, order[m], w)
 		}
 	}
 }

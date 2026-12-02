@@ -136,6 +136,26 @@ func TestClientLongRetryAfterIsReturned(t *testing.T) {
 	}
 }
 
+// ComicVine answers 420 when its hourly quota is used up, without Retry-After.
+func TestClientStatus420IsRateLimited(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(metadata.StatusEnhanceYourCalm)
+	}))
+	defer srv.Close()
+	clock := newClock()
+	c := testClient(clock)
+	_, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+	var rl *metadata.RateLimitedError
+	if !errors.As(err, &rl) || rl.RetryAfter < time.Minute || !metadata.IsTemporary(err) {
+		t.Fatalf("err = %v", err)
+	}
+	if calls.Load() != 1 || len(clock.sleeps) != 0 || c.Cooldown() < time.Minute {
+		t.Errorf("%d requests, sleeps %v, cooldown %v", calls.Load(), clock.sleeps, c.Cooldown())
+	}
+}
+
 func TestClientBackoffWithJitter(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

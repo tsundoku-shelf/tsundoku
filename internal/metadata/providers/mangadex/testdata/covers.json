@@ -1,0 +1,10 @@
+{"result":"ok","response":"collection","total":8,"limit":100,"offset":0,"data":[
+ {"id":"c1","type":"cover_art","attributes":{"volume":"1","fileName":"v1-ja.jpg","locale":"ja"}},
+ {"id":"c2","type":"cover_art","attributes":{"volume":"1","fileName":"v1-en.jpg","locale":"en"}},
+ {"id":"c3","type":"cover_art","attributes":{"volume":"1","fileName":"v1-de.jpg","locale":"de"}},
+ {"id":"c4","type":"cover_art","attributes":{"volume":"2","fileName":"v2-ja.jpg","locale":"ja"}},
+ {"id":"c5","type":"cover_art","attributes":{"volume":"2","fileName":"v2-fr.jpg","locale":"fr"}},
+ {"id":"c6","type":"cover_art","attributes":{"volume":"1.5","fileName":"v1.5.jpg","locale":"ja"}},
+ {"id":"c7","type":"cover_art","attributes":{"volume":"","fileName":"novolume.jpg","locale":"ja"}},
+ {"id":"c8","type":"cover_art","attributes":{"volume":"3","fileName":"v3-ko.jpg","locale":"ko"}}
+]}

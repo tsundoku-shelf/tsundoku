@@ -117,3 +117,18 @@ func InvertName(s string) string {
 	}
 	return first + " " + last
 }
+
+var reStrictNumber = regexp.MustCompile(`^#?\s*(\d{1,6}(?:\.\d{1,3})?)$`)
+
+// ParseNumber reads a volume or issue number as providers write it: "1", "01", "001", "#12", "1.5".
+// Anything else ("1AU", "Annual 1", "½", "") is not a position in the series and gives false, so it
+// cannot be mistaken for another volume. The result is the number Tsundoku stores for "v01" and
+// "#001" files, so volumes are matched by plain equality.
+func ParseNumber(s string) (float64, bool) {
+	m := reStrictNumber.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return 0, false
+	}
+	n, err := strconv.ParseFloat(m[1], 64)
+	return n, err == nil
+}

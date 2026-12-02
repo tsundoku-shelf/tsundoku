@@ -1,0 +1,18 @@
+{"result":"ok","response":"entity","data":{"id":"a96676e5-8ae2-425e-b549-7f15dd34a6d8","type":"manga","attributes":{
+ "title":{"en":"Komi Can't Communicate"},
+ "altTitles":[{"ja":"古見さんは、コミュ症です。"},{"ja-ro":"Komi-san wa, Komyushou desu."},{"de":"Komi-san kann nicht kommunizieren"},{"en":"Komi Can't Communicate"}],
+ "description":{"en":"Komi is a beautiful girl.\n\n---\n**Links**","de":"Komi ist ein schönes Mädchen."},
+ "originalLanguage":"ja","status":"completed","year":2015,"contentRating":"suggestive","lastVolume":"37","lastChapter":"496",
+ "links":{"al":"85737","mu":"126364","mal":"96563","ap":"komi-cant-communicate"},
+ "tags":[
+  {"attributes":{"name":{"en":"Comedy"},"group":"genre"}},
+  {"attributes":{"name":{"en":"Romance"},"group":"genre"}},
+  {"attributes":{"name":{"en":"School Life"},"group":"theme"}},
+  {"attributes":{"name":{"en":"Gore"},"group":"content"}},
+  {"attributes":{"name":{"en":"Full Color"},"group":"format"}}]},
+ "relationships":[
+  {"id":"a","type":"author","attributes":{"name":"Oda Tomohito"}},
+  {"id":"a","type":"artist","attributes":{"name":"Oda Tomohito"}},
+  {"id":"b","type":"artist","attributes":{"name":"Second Artist"}},
+  {"id":"c","type":"cover_art","attributes":{"fileName":"main-cover.jpg","volume":"37","locale":"ja"}},
+  {"id":"d","type":"manga","related":"colored"}]}}

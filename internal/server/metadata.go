@@ -53,9 +53,18 @@ type providerJSON struct {
 	Paid                bool                       `json:"paid"`            // the key costs money
 	DefaultEnabled      bool                       `json:"default_enabled"` // state before an admin decides
 	CredentialsSet      bool                       `json:"credentials_set"` // the credentials themselves are never returned
+	CredentialFields    []credentialFieldJSON      `json:"credential_fields"`
 	Settings            map[string]any             `json:"settings"`
 	DefaultRate         metadata.Rate              `json:"default_rate"`
 	Priority            map[metadata.MediaType]int `json:"priority"` // position per media type, 0 = asked first
+}
+
+// credentialFieldJSON is an input of the credentials form. A provider with one field takes the
+// value as its credentials; with several, the web UI sends them as a JSON object keyed by name.
+type credentialFieldJSON struct {
+	Name   string `json:"name"`
+	Label  string `json:"label"`
+	Secret bool   `json:"secret"`
 }
 
 func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSON, error) {
@@ -67,6 +76,9 @@ func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSO
 		Enabled: cfg.Enabled, RequiresCredentials: info.RequiresCredentials, CredentialsSet: cfg.CredentialsSet,
 		Description: info.Description, KeyURL: info.KeyURL, Paid: info.Paid, DefaultEnabled: info.DefaultEnabled,
 		Settings: cfg.Settings, DefaultRate: info.Rate, Priority: map[metadata.MediaType]int{}}
+	for _, f := range info.Fields() {
+		p.CredentialFields = append(p.CredentialFields, credentialFieldJSON{Name: f.Name, Label: f.Label, Secret: f.Secret})
+	}
 	if p.Settings == nil {
 		p.Settings = map[string]any{}
 	}
@@ -134,6 +146,12 @@ func (a *metadataAPI) updateProvider(w http.ResponseWriter, r *http.Request) {
 		if len(c) > 4096 {
 			writeError(w, http.StatusBadRequest, "credentials are too long")
 			return
+		}
+		if c != "" {
+			if err := metadata.ValidateCredentials(info, c); err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 		}
 		in.Credentials = &c
 	}
