@@ -77,9 +77,13 @@ export function Spotlight() {
                 {body}
               </Link>
             ) : (
-              // TODO: link to the book once the reader exists.
-              <div className="spot">{body}</div>
+              <Link to={`/read/${book.id}`} className="spot">
+                {body}
+              </Link>
             )}
+            <Link to={`/read/${book.id}`} className="button primary spot-read">
+              {t(book.progress && book.progress.percent > 0 ? 'library.continueReading' : 'library.startReading')}
+            </Link>
           </motion.div>
         </AnimatePresence>
       </div>

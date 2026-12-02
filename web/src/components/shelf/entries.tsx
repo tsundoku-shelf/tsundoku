@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { Link } from 'react-router'
 import type { Book, Series } from '../../api'
 import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
@@ -11,6 +12,15 @@ export type LibraryItem = { type: 'series'; series: Series } | { type: 'book'; b
 const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
 /** Even a one-spine bundle gets this much room, so its tag stays readable. */
 const MIN_WIDTH = 76
+
+/** A cover that opens the reader. */
+function readCover(book: Book, t: TFunction, badge?: string) {
+  return (
+    <Link to={`/read/${book.id}`} className="cover-link" aria-label={t('library.readVolume', { title: book.title })}>
+      <Cover src={book.cover_url} title={book.title} badge={badge} className="cover-lift" />
+    </Link>
+  )
+}
 
 /** Upper bound of the item's width in px at the default shelf height, for packing rows. */
 export function itemSize(item: LibraryItem) {
@@ -43,18 +53,16 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
   return {
     key: itemKey(item),
     width: COVER_WIDTH,
-    // TODO: link to the reader once it exists.
-    node: <Cover src={b.cover_url} title={b.title} className="cover-lift" />,
+    node: readCover(b, t),
     tag: { text: b.format.toUpperCase(), progress: b.progress?.percent },
   }
 }
 
-export function volumeEntry(book: Book): ShelfEntry {
+export function volumeEntry(book: Book, t: TFunction): ShelfEntry {
   return {
     key: book.id,
     width: COVER_WIDTH,
-    // TODO: link to the reader once it exists.
-    node: <Cover src={book.cover_url} title={book.title} badge={volumeNumber(book.number)} className="cover-lift" />,
+    node: readCover(book, t, volumeNumber(book.number)),
     tag: book.progress ? { text: `${Math.round(book.progress.percent * 100)}%`, progress: book.progress.percent } : undefined,
   }
 }

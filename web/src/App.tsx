@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useAuth } from './auth'
@@ -12,6 +12,9 @@ import SeriesPage from './pages/SeriesPage'
 import Setup from './pages/Setup'
 import { applyTheme } from './themes'
 import Users from './pages/Users'
+
+// The reader and its engines are only fetched when a book is opened.
+const ReaderPage = lazy(() => import('./reader/ReaderPage'))
 
 export default function App() {
   const { t } = useTranslation()
@@ -37,6 +40,15 @@ export default function App() {
 
   return (
     <Routes>
+      {/* Full-bleed reader without the app chrome. */}
+      <Route
+        path="read/:bookId"
+        element={
+          <Suspense fallback={<main className="auth-page" aria-busy />}>
+            <ReaderPage />
+          </Suspense>
+        }
+      />
       <Route element={<Layout user={user} />}>
         <Route index element={<Home user={user} />} />
         <Route path="library" element={<Library />} />

@@ -231,6 +231,250 @@
     "empty": "Nothing on this shelf yet.",
     "loading": "Loading…",
     "notFound": "This series does not exist or is not shared with you.",
-    "range": "Volumes {{from}}–{{to}}"
+    "range": "Volumes {{from}}–{{to}}",
+    "read": "Read",
+    "readVolume": "Read {{title}}",
+    "continueReading": "Continue reading",
+    "startReading": "Start reading"
+  },
+  "reader": {
+    "loading": "Opening…",
+    "back": "Back",
+    "backLabel": "Close the reader",
+    "notFound": "This book does not exist or is not shared with you.",
+    "pagesError": "The pages could not be loaded.",
+    "noPages": "This file contains no readable pages.",
+    "comingSoon": "Reading {{format}} files in the browser is not available yet.",
+    "download": "Download file",
+    "toggleMenu": "Show or hide the menu",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "thumbnails": "Pages",
+    "goToPage": "Go to page {{n}}",
+    "position": "Position in the book",
+    "volumeTitle": "{{series}}, volume {{number}}",
+    "page": {
+      "one": "Page {{n}} of {{total}}",
+      "two": "Pages {{a}}–{{b}} of {{total}}"
+    },
+    "settings": {
+      "title": "Display settings"
+    },
+    "direction": {
+      "label": "Reading direction",
+      "rtl": "Right to left",
+      "ltr": "Left to right",
+      "vertical": "Vertical",
+      "hintManga": "Manga reads right to left unless you change it."
+    },
+    "pages": {
+      "label": "Pages",
+      "single": "Single",
+      "double": "Double",
+      "auto": "Automatic"
+    },
+    "coverAlone": "Show cover alone",
+    "cp": {
+      "pages": "Pages",
+      "view": "View",
+      "close": "Close",
+      "expand": "Expand the sheet",
+      "collapse": "Collapse the sheet",
+      "pageOne": "Page {{n}} / {{total}}",
+      "pageTwo": "Page {{a}}–{{b}} / {{total}}",
+      "dir": {
+        "rtl": "Manga",
+        "ltr": "Comic",
+        "vertical": "Webtoon"
+      },
+      "twoPage": {
+        "label": "Two-page art in portrait",
+        "together": "Together",
+        "separate": "Separate",
+        "note": "Together shows artwork across two pages scaled down in one piece. In landscape it appears large as a spread."
+      },
+      "turnNote": "Zoom with two fingers or double tap in the middle. Zoomed in, drag the page with one finger.",
+      "pageN": "Page {{n}}",
+      "pagesCount_one": "{{count}} page",
+      "pagesCount_other": "{{count}} pages",
+      "volumeShort": "Volume {{n}}",
+      "bookmarkSoon": "Bookmarks are coming soon",
+      "dirNote": "Taken from the metadata; you can change it here.",
+      "dirSub": {
+        "rtl": "from the right",
+        "ltr": "from the left",
+        "vertical": "from the top"
+      },
+      "dirAria": {
+        "rtl": "Manga, right to left",
+        "ltr": "Comic, left to right",
+        "vertical": "Webtoon, top to bottom"
+      }
+    },
+    "gutter": "Hint at the gutter",
+    "fit": {
+      "label": "Fit",
+      "height": "Height",
+      "width": "Width"
+    },
+    "background": {
+      "label": "Background",
+      "black": "Black",
+      "grey": "Grey",
+      "paper": "Paper"
+    },
+    "turn": {
+      "label": "Page turning",
+      "auto": "Automatic",
+      "curl": "Page curl",
+      "slide": "Slide",
+      "off": "Off",
+      "autoHint": "Automatic: curl for spreads, slide for single pages.",
+      "autoHintBook": "Automatic: curl for two columns, slide for one."
+    },
+    "scope": {
+      "label": "Applies to",
+      "manga": "All manga",
+      "comics": "All comics",
+      "series": "This series",
+      "book": "This volume",
+      "reset": "Remove this override",
+      "resetType": "Back to the defaults",
+      "books": "All books",
+      "bookOnly": "Only this book"
+    },
+    "book": {
+      "paper": {
+        "label": "Paper",
+        "light": "Light",
+        "cream": "Cream",
+        "sepia": "Sepia",
+        "sage": "Sage",
+        "rose": "Rosé",
+        "sky": "Sky",
+        "lavender": "Lavender",
+        "dark": "Dark",
+        "night": "Night blue",
+        "forest": "Forest green",
+        "black": "Black (OLED)",
+        "custom": "Custom colour"
+      },
+      "font": {
+        "label": "Font",
+        "newsreader": "Newsreader",
+        "literata": "Literata",
+        "garamond": "EB Garamond",
+        "crimson": "Crimson Pro",
+        "baskerville": "Libre Baskerville",
+        "source-serif": "Source Serif 4",
+        "lora": "Lora",
+        "merriweather": "Merriweather",
+        "spectral": "Spectral",
+        "atkinson": "Atkinson Hyperlegible",
+        "lexend": "Lexend",
+        "inter": "Inter",
+        "publisher": "As in the book",
+        "kind": {
+          "serif": "Serif",
+          "classic": "Classic",
+          "sans": "Sans",
+          "readable": "Easy to read",
+          "publisher": "Publisher"
+        }
+      },
+      "size": "Size",
+      "smaller": "Smaller text",
+      "larger": "Larger text",
+      "sizeValue": "Text size {{px}} px",
+      "spacing": {
+        "label": "Line spacing",
+        "tight": "Tight",
+        "normal": "Normal",
+        "wide": "Wide"
+      },
+      "margins": {
+        "label": "Margins",
+        "narrow": "Narrow",
+        "normal": "Normal",
+        "wide": "Wide"
+      },
+      "view": {
+        "label": "View",
+        "pages": "Pages",
+        "scroll": "Scroll"
+      },
+      "columns": {
+        "label": "Columns",
+        "auto": "Automatic",
+        "one": "One",
+        "two": "Two",
+        "narrowHint": "Narrow screens always show one column."
+      },
+      "status": {
+        "label": "Status line",
+        "page": "Page",
+        "percent": "Percent",
+        "time": "Time left",
+        "off": "Off"
+      },
+      "justify": "Justified text",
+      "hyphenation": "Hyphenation",
+      "toc": {
+        "title": "Contents",
+        "contents": "Contents",
+        "bookmarks": "Bookmarks",
+        "notes": "Notes",
+        "none": "This book has no table of contents.",
+        "untitled": "Untitled",
+        "noBookmarks": "No bookmarks yet.",
+        "noNotes": "No notes yet."
+      },
+      "search": {
+        "title": "Search in book",
+        "placeholder": "Search in book…",
+        "clear": "Clear search",
+        "searching": "Searching… {{percent}} %",
+        "results_one": "{{count}} result",
+        "results_other": "{{count}} results",
+        "short": "Search"
+      },
+      "close": "Close",
+      "bookmarkSoon": "Bookmarks are not available yet",
+      "fixedLayout": "This book has a fixed page layout, which the reader does not support yet.",
+      "openError": "The book could not be opened.",
+      "pageOne": "{{n}} / {{total}}",
+      "pageTwo": "{{a}}–{{b}} / {{total}}",
+      "lessThanMinute": "under 1 min",
+      "minutes": "{{count}} min",
+      "hoursMinutes": "{{h}} h {{m}} min",
+      "timeLeftShort": "{{time}} left",
+      "timeLeftChapter": "{{time}} left in chapter",
+      "timeLeftBook": "{{time}} left in book",
+      "edge": "Book edge",
+      "display": "Display",
+      "phonePage": "Page {{n}} / {{total}}",
+      "phone": {
+        "allSettings": "All settings",
+        "expand": "Expand settings",
+        "collapse": "Collapse settings",
+        "page": "Page",
+        "pageChange": "Page change",
+        "turnNote": "Automatic: slide on the phone, curl on wide screens.",
+        "text": "Text",
+        "justifyNote": "Even right edge, like in print.",
+        "hyphenNote": "Splits long words at the line end.",
+        "edgeNote": "Draws the spine and page edges of a book."
+      }
+    },
+    "pdf": {
+      "pageImage": "Page {{n}}",
+      "openLink": "Open {{url}} in a new tab",
+      "openError": "This PDF could not be opened.",
+      "password": "This PDF is password protected. Password protected files cannot be opened here yet.",
+      "select": "Select text",
+      "selectHint": "Select text: page turning is paused until you switch this off",
+      "searchPage": "Page {{n}}",
+      "dirNote": "Which way the pages turn. Spreads with landscape pages are shown across both sides."
+    }
   }
 }

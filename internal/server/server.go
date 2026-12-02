@@ -61,6 +61,7 @@ func New(d Deps) http.Handler {
 		authn.ssoName = d.OIDC.Name
 	}
 	users := &usersAPI{store: store}
+	reader := newReaderAPI(d.DB, d.DataDir)
 	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
 
 	r := chi.NewRouter()
@@ -90,6 +91,7 @@ func New(d Deps) http.Handler {
 				sso.userRoutes(r)
 			}
 			libs.routes(r)
+			reader.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
 		})
 

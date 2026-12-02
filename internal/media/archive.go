@@ -280,3 +280,7 @@ func NaturalLess(a, b string) bool {
 	}
 	return len(ra)-i < len(rb)-j
 }
+
+// ArchiveKind returns the real archive type of the file at p (CBZ, CBR or CB7), judged by its
+// content signature and falling back to f. OpenArchive uses the same rule.
+func ArchiveKind(p string, f Format) Format { return sniffArchive(p, f) }

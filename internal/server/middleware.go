@@ -56,8 +56,11 @@ func remoteIP(r *http.Request) string { return r.RemoteAddr }
 
 // securityHeaders sets headers that limit what a page of ours may do and who may embed it.
 func securityHeaders(next http.Handler) http.Handler {
-	const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; " +
+	// style-src and font-src allow blob: because the book reader (foliate-js) shows every EPUB
+	// section in a blob: iframe whose stylesheets and embedded fonts are blob: URLs too. Scripts
+	// stay limited to 'self', so nothing inside a book can run.
+	const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; " +
+		"img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; " +
 		"worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; " +
 		"form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -486,7 +486,17 @@ ol.codes li { padding: 0.2rem 0; }
 .home-main section > .label { margin-bottom: 8px; }
 .home-main .section-head .label { margin-bottom: 0; }
 .reading-list { list-style: none; margin: 0; padding: 0; }
-.reading-row { display: flex; align-items: center; gap: 18px; padding: 10px 0; border-bottom: var(--row-line); }
+.reading-list > li { border-bottom: var(--row-line); }
+.reading-row { display: flex; align-items: center; gap: 18px; padding: 10px 0; color: inherit; text-decoration: none; }
+.reading-row:hover .reading-title { text-decoration: underline; }
+.cover-link { display: block; width: 100%; height: 100%; color: inherit; }
+.cover-link .cover { height: 100%; }
+.read-action { width: auto; margin-left: auto; }
+.spot-read { width: 100%; margin-top: 16px; }
+.newvol-item { display: flex; align-items: center; gap: 8px; }
+.newvol-item .newvol-row { flex: 1; min-width: 0; }
+.newvol-read { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; color: var(--muted); border-radius: var(--btn-radius); }
+.newvol-read:hover { color: var(--fg); background: var(--btn-hover-bg); }
 .thumb { flex: none; width: 46px; height: 68px; overflow: hidden; border: var(--thumb-border); border-radius: var(--cover-radius); box-shadow: var(--thumb-shadow); background: var(--cover-bg); }
 .thumb .cover { height: 100%; border: 0; border-radius: 0; box-shadow: none; }
 .thumb .cover-fallback { font-size: 8px; padding: 3px; }

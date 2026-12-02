@@ -44,21 +44,22 @@ export default function Home({ user }: { user: User }) {
             </h2>
             <ul className="reading-list">
               {reading.data.map((b) => (
-                <li key={b.id} className="reading-row">
-                  {/* TODO: open the reader once it exists. */}
-                  <span className="thumb">
-                    <Cover src={b.cover_url} title={b.title} />
-                  </span>
-                  <span className="reading-text">
-                    <span className="reading-title">{b.title}</span>
-                    <span className="muted small">{[b.authors.map((a) => a.name).join(', '), b.series_title].filter(Boolean).join(' · ')}</span>
-                  </span>
-                  <span className="reading-progress">
-                    <span className="muted small">{percent.format(b.progress?.percent ?? 0)}</span>
-                    <span className="bar" aria-hidden="true">
-                      <span style={{ width: `${Math.round((b.progress?.percent ?? 0) * 100)}%` }} />
+                <li key={b.id}>
+                  <Link to={`/read/${b.id}`} className="reading-row">
+                    <span className="thumb">
+                      <Cover src={b.cover_url} title={b.title} />
                     </span>
-                  </span>
+                    <span className="reading-text">
+                      <span className="reading-title">{b.title}</span>
+                      <span className="muted small">{[b.authors.map((a) => a.name).join(', '), b.series_title].filter(Boolean).join(' · ')}</span>
+                    </span>
+                    <span className="reading-progress">
+                      <span className="muted small">{percent.format(b.progress?.percent ?? 0)}</span>
+                      <span className="bar" aria-hidden="true">
+                        <span style={{ width: `${Math.round((b.progress?.percent ?? 0) * 100)}%` }} />
+                      </span>
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -89,8 +90,9 @@ export default function Home({ user }: { user: User }) {
                     >
                       {recent.data.map((b) => (
                         <motion.li key={b.id} variants={{ hidden: { opacity: 0, y: 12 }, shown: { opacity: 1, y: 0 } }}>
-                          {/* TODO: link to the book once the reader exists. */}
-                          <Cover src={b.cover_url} title={b.title} className="cover-lift" />
+                          <Link to={`/read/${b.id}`} className="cover-link" aria-label={t('library.readVolume', { title: b.title })}>
+                            <Cover src={b.cover_url} title={b.title} className="cover-lift" />
+                          </Link>
                         </motion.li>
                       ))}
                     </motion.ul>

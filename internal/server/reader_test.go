@@ -1,0 +1,260 @@
+package server
+
+import (
+	"bytes"
+	"image"
+	"encoding/json"
+	"image/color"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+)
+
+// readerFixture has library 1 (comic, with a CBZ, a CBR and an EPUB-ish file) and library 2 (book,
+// not accessible to the "reader" user).
+func readerFixture(t *testing.T) (ts *testServer, admin, reader *client, dir string) {
+	t.Helper()
+	ts = newTestServer(t)
+	admin = ts.admin()
+	dir = t.TempDir()
+	pages := []mediatest.File{
+		{Name: "p10.png", Data: mediatest.PNG(30, 40, color.Black)},
+		{Name: "p2.png", Data: mediatest.PNG(20, 10, color.White)},
+		{Name: "p1.png", Data: mediatest.PNG(10, 20, color.Black)},
+		{Name: "notes.txt", Data: []byte("x")},
+	}
+	cbz := mediatest.Write(t, dir, "a.cbz", mediatest.Zip(pages...))
+	cbr := mediatest.Write(t, dir, "b.cbr", mediatest.RAR(pages...))
+	epub := mediatest.Write(t, dir, "c.epub", []byte("0123456789"))
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := ts.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	epub2 := mediatest.Write(t, dir, "d.epub", []byte("abc"))
+	exec(`INSERT INTO libraries (name, root_path, kind) VALUES ('comics', '/lib/c', 'comic'), ('novels', '/lib/n', 'book')`)
+	exec(`INSERT INTO series (id, library_id, title) VALUES (1, 1, 'Saga')`)
+	for i, b := range []struct {
+		path, format string
+		lib          int
+		series       any
+	}{{cbz, "cbz", 1, 1}, {cbr, "cbr", 1, nil}, {epub, "epub", 1, nil}, {epub2, "epub", 2, nil}} {
+		exec(`INSERT INTO books (id, series_id, library_id, path, format, title, size_bytes) VALUES (?, ?, ?, ?, ?, ?, 1)`,
+			i+1, b.series, b.lib, b.path, b.format, "Book "+b.format)
+	}
+	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	reader = ts.login("reader", "reader password")
+	return
+}
+
+func TestReaderFileRange(t *testing.T) {
+	ts, _, reader, _ := readerFixture(t)
+	_ = ts
+	rec := reader.mustDo("GET", "/api/v1/books/3/file", "", 200)
+	if rec.Body.String() != "0123456789" || rec.Header().Get("Content-Type") != "application/epub+zip" ||
+		rec.Header().Get("Cache-Control") != "private, max-age=3600" {
+		t.Errorf("file: %q %v", rec.Body, rec.Header())
+	}
+	req := httptestRequest(reader, "/api/v1/books/3/file", "bytes=2-4")
+	if req.Code != http.StatusPartialContent || req.Body.String() != "234" {
+		t.Errorf("range: %d %q", req.Code, req.Body)
+	}
+	reader.mustDo("GET", "/api/v1/books/4/file", "", http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/books/4/pages", "", http.StatusNotFound)
+	reader.mustDo("PUT", "/api/v1/books/4/progress", `{"locator":"1","percent":0.1}`, http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/books/3/pages", "", http.StatusBadRequest)
+}
+
+func httptestRequest(c *client, path, rng string) *httptest.ResponseRecorder {
+	c.header.Set("Range", rng)
+	defer c.header.Del("Range")
+	return c.do("GET", path, "")
+}
+
+func TestReaderPages(t *testing.T) {
+	_, admin, reader, _ := readerFixture(t)
+	for _, id := range []string{"1", "2"} { // CBZ (random access) and CBR (extracted to disk)
+		for range 2 { // second time served from the cache
+			var out struct {
+				Pages []struct{ N, Width, Height int } `json:"pages"`
+			}
+			if err := json.Unmarshal(reader.mustDo("GET", "/api/v1/books/"+id+"/pages", "", 200).Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			// natural order: p1, p2, p10
+			want := [][2]int{{10, 20}, {20, 10}, {30, 40}}
+			if len(out.Pages) != 3 {
+				t.Fatalf("book %s: %+v", id, out)
+			}
+			for i, p := range out.Pages {
+				if p.N != i+1 || p.Width != want[i][0] || p.Height != want[i][1] {
+					t.Errorf("book %s page %d: %+v", id, i, p)
+				}
+			}
+		}
+		rec := reader.mustDo("GET", "/api/v1/books/"+id+"/pages/3", "", 200)
+		if rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("ETag") == "" ||
+			!strings.Contains(rec.Header().Get("Cache-Control"), "max-age=86400") {
+			t.Errorf("page headers: %v", rec.Header())
+		}
+		if dimsOf(rec.Body.Bytes()) != (pageDim{30, 40}) {
+			t.Errorf("book %s page 3 is not p10.png", id)
+		}
+		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/4", "", http.StatusNotFound)
+		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/0", "", http.StatusNotFound)
+	}
+	// Cache files use index names only.
+	if _, err := os.Stat(filepath.Join(admin.ts.data, "cache", "pages", "2", "0001.img")); err != nil {
+		t.Errorf("extracted page missing: %v", err)
+	}
+}
+
+func TestReaderThumb(t *testing.T) {
+	_, _, reader, _ := readerFixture(t)
+	for _, id := range []string{"1", "2"} {
+		url := "/api/v1/books/" + id + "/pages/3/thumb"
+		rec := reader.mustDo("GET", url, "", 200)
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil || format != "jpeg" || cfg.Width > 160 || cfg.Width == 0 {
+			t.Fatalf("book %s thumb: %v %q %+v", id, err, format, cfg)
+		}
+		etag := rec.Header().Get("ETag")
+		if !strings.Contains(etag, "thumb") || !strings.Contains(rec.Header().Get("Cache-Control"), "max-age=86400") ||
+			!strings.Contains(rec.Header().Get("Cache-Control"), "private") {
+			t.Errorf("thumb headers: %v", rec.Header())
+		}
+		file := filepath.Join(reader.ts.data, "cache", "pages", id, "thumbs", "0003.jpg")
+		if _, err := os.Stat(file); err != nil {
+			t.Fatalf("thumb not cached: %v", err)
+		}
+		// Second request comes from disk: replace the cached file and see it served.
+		if err := os.WriteFile(file, []byte("cached"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := reader.mustDo("GET", url, "", 200).Body.String(); got != "cached" {
+			t.Errorf("book %s: second thumb not from cache", id)
+		}
+		reader.header.Set("If-None-Match", etag)
+		reader.mustDo("GET", url, "", http.StatusNotModified)
+		reader.header.Del("If-None-Match")
+		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/4/thumb", "", http.StatusNotFound)
+		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/0/thumb", "", http.StatusNotFound)
+	}
+	reader.mustDo("GET", "/api/v1/books/4/pages/1/thumb", "", http.StatusNotFound)
+}
+
+func TestReaderCacheTrim(t *testing.T) {
+	ts, admin, _, _ := readerFixture(t)
+	api := newReaderAPI(ts.db, ts.data)
+	api.cacheLimit = 1
+	for _, id := range []int64{1, 2} {
+		b := readerBook{id: id, format: "cbz"}
+		st := admin
+		_ = st
+		var p string
+		_ = ts.db.QueryRow(`SELECT path FROM books WHERE id = ?`, id).Scan(&p)
+		b.path = p
+		if id == 2 {
+			b.format = "cbr"
+		}
+		fi, _ := os.Stat(p)
+		if _, err := api.ensureMeta(b, fi); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Limit 1 byte: everything but the newest book is gone.
+	if _, err := os.Stat(api.bookDir(1)); !os.IsNotExist(err) {
+		t.Errorf("book 1 should be evicted: %v", err)
+	}
+	if _, err := os.Stat(api.bookDir(2)); err != nil {
+		t.Errorf("book 2 should stay: %v", err)
+	}
+}
+
+func TestReaderProgress(t *testing.T) {
+	_, _, reader, _ := readerFixture(t)
+	if got := strings.TrimSpace(reader.mustDo("GET", "/api/v1/books/1/progress", "", 200).Body.String()); got != "null" {
+		t.Errorf("no progress: %s", got)
+	}
+	for _, bad := range []string{`{"locator":"","percent":0.5}`, `{"locator":"1","percent":1.5}`, `{"locator":"1","percent":-0.1}`,
+		`{"locator":"1"}`, `{"locator":"` + strings.Repeat("x", 2049) + `","percent":0.5}`} {
+		reader.mustDo("PUT", "/api/v1/books/1/progress", bad, http.StatusBadRequest)
+	}
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"2","percent":0.25}`, http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"3","percent":0.5}`, http.StatusNoContent)
+	var p bookProgressJSON
+	json.Unmarshal(reader.mustDo("GET", "/api/v1/books/1/progress", "", 200).Body.Bytes(), &p)
+	if p.Locator != "3" || p.Percent != 0.5 || p.Completed || p.UpdatedAt == "" {
+		t.Errorf("progress: %+v", p)
+	}
+	if body := reader.mustDo("GET", "/api/v1/books/continue", "", 200).Body.String(); !strings.Contains(body, `"percent":0.5`) {
+		t.Errorf("continue: %s", body)
+	}
+	// Finishing removes the book from "continue"; completed defaults to percent >= 0.999.
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"9","percent":1}`, http.StatusNoContent)
+	json.Unmarshal(reader.mustDo("GET", "/api/v1/books/1/progress", "", 200).Body.Bytes(), &p)
+	if !p.Completed {
+		t.Errorf("not completed: %+v", p)
+	}
+	if body := strings.TrimSpace(reader.mustDo("GET", "/api/v1/books/continue", "", 200).Body.String()); body != "[]" {
+		t.Errorf("continue after finish: %s", body)
+	}
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"9","percent":1,"completed":false}`, http.StatusNoContent)
+	if body := reader.mustDo("GET", "/api/v1/books/continue", "", 200).Body.String(); !strings.Contains(body, `"id":1`) {
+		t.Errorf("continue with completed=false: %s", body)
+	}
+	reader.mustDo("DELETE", "/api/v1/books/1/progress", "", http.StatusNoContent)
+	if got := strings.TrimSpace(reader.mustDo("GET", "/api/v1/books/1/progress", "", 200).Body.String()); got != "null" {
+		t.Errorf("after delete: %s", got)
+	}
+}
+
+func TestReaderSettings(t *testing.T) {
+	_, _, reader, _ := readerFixture(t)
+	get := func(path string) map[string]any {
+		t.Helper()
+		var m map[string]any
+		if err := json.Unmarshal(reader.mustDo("GET", path, "", 200).Body.Bytes(), &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	m := get("/api/v1/reader/settings?book=1")
+	if m["type"] != "comics" || m["series_id"] != float64(1) || m["type_settings"] != nil || m["series_settings"] != nil || m["book_settings"] != nil {
+		t.Errorf("empty: %v", m)
+	}
+	reader.mustDo("PUT", "/api/v1/reader/settings/type:comics", `{"fit":"width"}`, http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/reader/settings/series:1", `{"direction":"rtl"}`, http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/reader/settings/book:1", `{ "zoom": 2 }`, http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/reader/settings/book:1", `{"zoom":3}`, http.StatusNoContent) // replaces
+	m = get("/api/v1/reader/settings?book=1")
+	if m["type_settings"].(map[string]any)["fit"] != "width" || m["series_settings"].(map[string]any)["direction"] != "rtl" ||
+		m["book_settings"].(map[string]any)["zoom"] != float64(3) {
+		t.Errorf("merged: %v", m)
+	}
+	m = get("/api/v1/reader/settings")
+	if m["comics"] == nil || m["books"] != nil || m["manga"] != nil {
+		t.Errorf("types: %v", m)
+	}
+	for _, scope := range []string{"type:novels", "global", "series:x", "book:", "book:01", "type:"} {
+		reader.mustDo("PUT", "/api/v1/reader/settings/"+scope, `{}`, http.StatusBadRequest)
+	}
+	for _, body := range []string{`[]`, `null`, `"x"`, `{`, `{"a":"` + strings.Repeat("x", 17000) + `"}`} {
+		reader.mustDo("PUT", "/api/v1/reader/settings/type:books", body, http.StatusBadRequest)
+	}
+	reader.mustDo("PUT", "/api/v1/reader/settings/book:4", `{}`, http.StatusNotFound)
+	reader.mustDo("PUT", "/api/v1/reader/settings/series:99", `{}`, http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/reader/settings?book=4", "", http.StatusNotFound)
+	reader.mustDo("DELETE", "/api/v1/reader/settings/book:1", "", http.StatusNoContent)
+	if get("/api/v1/reader/settings?book=1")["book_settings"] != nil {
+		t.Error("book settings not deleted")
+	}
+}
+
+var _ = color.Black

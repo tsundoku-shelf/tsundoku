@@ -231,6 +231,250 @@
     "empty": "In diesem Regal steht noch nichts.",
     "loading": "Lädt …",
     "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
-    "range": "Bände {{from}}–{{to}}"
+    "range": "Bände {{from}}–{{to}}",
+    "read": "Lesen",
+    "readVolume": "{{title}} lesen",
+    "continueReading": "Weiterlesen",
+    "startReading": "Mit dem Lesen beginnen"
+  },
+  "reader": {
+    "loading": "Wird geöffnet …",
+    "back": "Zurück",
+    "backLabel": "Leser schließen",
+    "notFound": "Dieses Buch gibt es nicht oder es ist nicht für dich freigegeben.",
+    "pagesError": "Die Seiten konnten nicht geladen werden.",
+    "noPages": "Diese Datei enthält keine lesbaren Seiten.",
+    "comingSoon": "{{format}}-Dateien lassen sich im Browser noch nicht lesen.",
+    "download": "Datei herunterladen",
+    "toggleMenu": "Menü ein- oder ausblenden",
+    "prevPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "thumbnails": "Seiten",
+    "goToPage": "Zu Seite {{n}}",
+    "position": "Position im Buch",
+    "volumeTitle": "{{series}}, Band {{number}}",
+    "page": {
+      "one": "Seite {{n}} von {{total}}",
+      "two": "Seiten {{a}}–{{b}} von {{total}}"
+    },
+    "settings": {
+      "title": "Ansicht anpassen"
+    },
+    "direction": {
+      "label": "Leserichtung",
+      "rtl": "Rechts nach links",
+      "ltr": "Links nach rechts",
+      "vertical": "Vertikal",
+      "hintManga": "Manga wird von rechts nach links gelesen, solange du es nicht änderst."
+    },
+    "pages": {
+      "label": "Seiten",
+      "single": "Einzeln",
+      "double": "Doppelseite",
+      "auto": "Automatisch"
+    },
+    "coverAlone": "Cover einzeln zeigen",
+    "cp": {
+      "pages": "Seiten",
+      "view": "Ansicht",
+      "close": "Schließen",
+      "expand": "Blatt aufziehen",
+      "collapse": "Blatt verkleinern",
+      "pageOne": "Seite {{n}} / {{total}}",
+      "pageTwo": "Seite {{a}}–{{b}} / {{total}}",
+      "dir": {
+        "rtl": "Manga",
+        "ltr": "Comic",
+        "vertical": "Webtoon"
+      },
+      "twoPage": {
+        "label": "Doppelseiten im Hochformat",
+        "together": "Zusammen",
+        "separate": "Einzeln",
+        "note": "Zusammen zeigt Bilder über zwei Seiten verkleinert am Stück. Im Querformat erscheinen sie groß als Doppelseite."
+      },
+      "turnNote": "Zoomen mit zwei Fingern oder doppelt tippen in der Mitte. Vergrößert verschiebst du die Seite mit einem Finger.",
+      "pageN": "Seite {{n}}",
+      "pagesCount_one": "{{count}} Seite",
+      "pagesCount_other": "{{count}} Seiten",
+      "volumeShort": "Band {{n}}",
+      "bookmarkSoon": "Lesezeichen kommen bald",
+      "dirNote": "Aus den Metadaten übernommen, hier änderbar.",
+      "dirSub": {
+        "rtl": "von rechts",
+        "ltr": "von links",
+        "vertical": "von oben"
+      },
+      "dirAria": {
+        "rtl": "Manga, von rechts nach links",
+        "ltr": "Comic, von links nach rechts",
+        "vertical": "Webtoon, von oben nach unten"
+      }
+    },
+    "gutter": "Buchsteg andeuten",
+    "fit": {
+      "label": "Einpassen",
+      "height": "Höhe",
+      "width": "Breite"
+    },
+    "background": {
+      "label": "Hintergrund",
+      "black": "Schwarz",
+      "grey": "Grau",
+      "paper": "Papier"
+    },
+    "turn": {
+      "label": "Seitenwechsel",
+      "auto": "Automatisch",
+      "curl": "Blättern",
+      "slide": "Schieben",
+      "off": "Aus",
+      "autoHint": "Automatisch: Blättern bei Doppelseiten, Schieben bei Einzelseiten.",
+      "autoHintBook": "Automatisch: Blättern bei zwei Spalten, Schieben bei einer."
+    },
+    "scope": {
+      "label": "Gilt für",
+      "manga": "Alle Manga",
+      "comics": "Alle Comics",
+      "series": "Diese Serie",
+      "book": "Dieser Band",
+      "reset": "Diese Abweichung entfernen",
+      "resetType": "Zurück zu den Standardwerten",
+      "books": "Alle Bücher",
+      "bookOnly": "Nur dieses Buch"
+    },
+    "book": {
+      "paper": {
+        "label": "Papier",
+        "light": "Hell",
+        "cream": "Creme",
+        "sepia": "Sepia",
+        "sage": "Salbei",
+        "rose": "Rosé",
+        "sky": "Himmel",
+        "lavender": "Lavendel",
+        "dark": "Dunkel",
+        "night": "Nachtblau",
+        "forest": "Waldgrün",
+        "black": "Schwarz (OLED)",
+        "custom": "Eigene Farbe"
+      },
+      "font": {
+        "label": "Schrift",
+        "newsreader": "Newsreader",
+        "literata": "Literata",
+        "garamond": "EB Garamond",
+        "crimson": "Crimson Pro",
+        "baskerville": "Libre Baskerville",
+        "source-serif": "Source Serif 4",
+        "lora": "Lora",
+        "merriweather": "Merriweather",
+        "spectral": "Spectral",
+        "atkinson": "Atkinson Hyperlegible",
+        "lexend": "Lexend",
+        "inter": "Inter",
+        "publisher": "Wie im Buch",
+        "kind": {
+          "serif": "Serif",
+          "classic": "Klassisch",
+          "sans": "Sans",
+          "readable": "Gut lesbar",
+          "publisher": "Verlag"
+        }
+      },
+      "size": "Größe",
+      "smaller": "Kleinerer Text",
+      "larger": "Größerer Text",
+      "sizeValue": "Schriftgröße {{px}} px",
+      "spacing": {
+        "label": "Zeilenabstand",
+        "tight": "Eng",
+        "normal": "Normal",
+        "wide": "Weit"
+      },
+      "margins": {
+        "label": "Ränder",
+        "narrow": "Schmal",
+        "normal": "Normal",
+        "wide": "Breit"
+      },
+      "view": {
+        "label": "Ansicht",
+        "pages": "Seiten",
+        "scroll": "Scrollen"
+      },
+      "columns": {
+        "label": "Spalten",
+        "auto": "Automatisch",
+        "one": "Eine",
+        "two": "Zwei",
+        "narrowHint": "Schmale Bildschirme zeigen immer eine Spalte."
+      },
+      "status": {
+        "label": "Statuszeile",
+        "page": "Seite",
+        "percent": "Prozent",
+        "time": "Restzeit",
+        "off": "Aus"
+      },
+      "justify": "Blocksatz",
+      "hyphenation": "Silbentrennung",
+      "toc": {
+        "title": "Inhalt",
+        "contents": "Inhalt",
+        "bookmarks": "Lesezeichen",
+        "notes": "Notizen",
+        "none": "Dieses Buch hat kein Inhaltsverzeichnis.",
+        "untitled": "Ohne Titel",
+        "noBookmarks": "Noch keine Lesezeichen.",
+        "noNotes": "Noch keine Notizen."
+      },
+      "search": {
+        "title": "Im Buch suchen",
+        "placeholder": "Im Buch suchen…",
+        "clear": "Suche löschen",
+        "searching": "Suche läuft… {{percent}} %",
+        "results_one": "{{count}} Treffer",
+        "results_other": "{{count}} Treffer",
+        "short": "Suche"
+      },
+      "close": "Schließen",
+      "bookmarkSoon": "Lesezeichen sind noch nicht verfügbar",
+      "fixedLayout": "Dieses Buch hat ein festes Seitenlayout, das der Leser noch nicht unterstützt.",
+      "openError": "Das Buch konnte nicht geöffnet werden.",
+      "pageOne": "{{n}} / {{total}}",
+      "pageTwo": "{{a}}–{{b}} / {{total}}",
+      "lessThanMinute": "unter 1 Min.",
+      "minutes": "{{count}} Min.",
+      "hoursMinutes": "{{h}} Std. {{m}} Min.",
+      "timeLeftShort": "noch {{time}}",
+      "timeLeftChapter": "noch {{time}} im Kapitel",
+      "timeLeftBook": "noch {{time}} im Buch",
+      "edge": "Buchkante",
+      "display": "Darstellung",
+      "phonePage": "Seite {{n}} / {{total}}",
+      "phone": {
+        "allSettings": "Alle Einstellungen",
+        "expand": "Einstellungen aufziehen",
+        "collapse": "Einstellungen verkleinern",
+        "page": "Seite",
+        "pageChange": "Seitenwechsel",
+        "turnNote": "Automatisch: Schieben auf dem Handy, Blättern auf breiten Bildschirmen.",
+        "text": "Text",
+        "justifyNote": "Gleichmäßiger rechter Rand wie im Druck.",
+        "hyphenNote": "Trennt lange Wörter am Zeilenende.",
+        "edgeNote": "Zeichnet Buchrücken und Seitenkanten eines Buches."
+      }
+    },
+    "pdf": {
+      "pageImage": "Seite {{n}}",
+      "openLink": "{{url}} in einem neuen Tab öffnen",
+      "openError": "Dieses PDF konnte nicht geöffnet werden.",
+      "password": "Dieses PDF ist passwortgeschützt. Passwortgeschützte Dateien lassen sich hier noch nicht öffnen.",
+      "select": "Text auswählen",
+      "selectHint": "Text auswählen: Das Umblättern ruht, bis du das wieder ausschaltest",
+      "searchPage": "Seite {{n}}",
+      "dirNote": "In welche Richtung die Seiten umgeblättert werden. Querformatige Seiten werden über beide Seiten gezeigt."
+    }
   }
 }

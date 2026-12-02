@@ -84,6 +84,7 @@ export type Book = {
   number: number | null
   format: string
   page_count: number | null
+  size_bytes?: number
   year: number | null
   cover_url: string
   authors: Author[]
