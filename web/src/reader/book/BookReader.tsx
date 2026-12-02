@@ -289,7 +289,9 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     '--rd-bg': paper.bg,
     '--rd-fg': paper.fg,
     '--rd-page': paper.bg,
-    '--bar-bg': `color-mix(in srgb, ${paper.bg} 95%, transparent)`,
+    // On the phone the bars are solid paper with a hairline, as in the design.
+    '--bar-bg': phone ? paper.bg : `color-mix(in srgb, ${paper.bg} 95%, transparent)`,
+    ...(phone && !ink ? { '--bar-line': `1px solid ${paper.dark ? mix(paper.bg, '#ffffff', 0.14) : 'rgba(34,33,31,0.12)'}` } : {}),
     '--bar-fg': paper.fg,
     '--bar-muted': mix(paper.fg, paper.bg, 0.4),
   } as CSSProperties
@@ -304,7 +306,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   }
 
   return (
-    <div className="reader bk" data-dark={paper.dark} data-chrome={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
+    <div className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
       <div ref={box} className="rd-stage bk-stage" onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
         <div ref={park} className="bk-park" aria-hidden="true" />
         {!started && <div className="bk-opening" aria-busy="true" />}
@@ -351,7 +353,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
 
       {phone ? (
         <Sheet snap={drawer ? 'full' : 'closed'} onSnap={(sn) => setDrawer(sn !== 'closed')} snaps={['closed', 'full']} viewH={viewH} label={t('reader.book.toc.title')} top={null}>
-          <TocContent open={drawer} items={ctl.toc} currentId={info.chapterId} onClose={() => setDrawer(false)} onSelect={(it) => { setDrawer(false); setChrome(false); void ctl.jump(it.href) }} />
+          <TocContent open={drawer} totalPages={info.totalPages} items={ctl.toc} currentId={info.chapterId} onClose={() => setDrawer(false)} onSelect={(it) => { setDrawer(false); setChrome(false); void ctl.jump(it.href) }} />
         </Sheet>
       ) : null}
       {phone && (
@@ -415,9 +417,9 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
         )}
         actions={
           <>
-            <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
+            {!phone && <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
               <IconSearch />
-            </button>
+            </button>}
             {/* There is no place to store bookmarks yet; the button is a visible stub. */}
             <button type="button" className="rd-btn rd-ico" disabled aria-label={t('reader.book.bookmarkSoon')} title={t('reader.book.bookmarkSoon')}>
               <IconBookmark />

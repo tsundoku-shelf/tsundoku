@@ -80,6 +80,15 @@ const filter = SHOW_ELEMENT | SHOW_TEXT | SHOW_CDATA_SECTION
 // where it fails to include rects that have zero width and non-zero height
 // (CSSOM spec says "rectangles [...] of which the height or width is not zero")
 // which makes the visible range include an extra space at column boundaries
+// tsundoku patch: size from layout, not getBoundingClientRect(), which is distorted while an ancestor is
+// transformed (the back of a curling sheet); the layout size is the same with or without a transform.
+const layoutRect = el => {
+    const r = el.getBoundingClientRect()
+    const s = getComputedStyle(el)
+    const width = parseFloat(s.width), height = parseFloat(s.height)
+    return { width: Number.isFinite(width) ? width : r.width, height: Number.isFinite(height) ? height : r.height }
+}
+
 const getBoundingClientRect = target => {
     let top = Infinity, right = -Infinity, left = Infinity, bottom = -Infinity
     for (const rect of target.getClientRects()) {
@@ -684,7 +693,7 @@ export class Paginator extends HTMLElement {
         // this is needed because the iframe does not fill the whole element
         this.#background.style.background = background
 
-        const { width, height } = this.#container.getBoundingClientRect()
+        const { width, height } = layoutRect(this.#container)
         const size = vertical ? height : width
 
         const style = getComputedStyle(this.#top)
@@ -773,10 +782,10 @@ export class Paginator extends HTMLElement {
             : scrolled ? 'height' : 'width'
     }
     get size() {
-        return this.#container.getBoundingClientRect()[this.sideProp]
+        return layoutRect(this.#container)[this.sideProp]
     }
     get viewSize() {
-        return this.#view.element.getBoundingClientRect()[this.sideProp]
+        return layoutRect(this.#view.element)[this.sideProp]
     }
     get start() {
         return Math.abs(this.#container[this.scrollProp])

@@ -9,7 +9,7 @@ const EASE = [0.2, 0.8, 0.2, 1] as const
 type Tab = 'contents' | 'bookmarks' | 'notes'
 
 /** Tabs and lists of the contents panel (side drawer on wide screens, sheet on phones). */
-export function TocContent({ items, currentId, onSelect, onClose, open }: { items: FlatToc[]; currentId: number | null; onSelect: (item: FlatToc) => void; onClose: () => void; open: boolean }) {
+export function TocContent({ items, currentId, onSelect, onClose, open, totalPages }: { items: FlatToc[]; currentId: number | null; onSelect: (item: FlatToc) => void; onClose: () => void; open: boolean; totalPages?: number }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('contents')
   const current = useRef<HTMLButtonElement>(null)
@@ -42,8 +42,16 @@ export function TocContent({ items, currentId, onSelect, onClose, open }: { item
             <ul className="bk-toc">
               {items.map((it, i) => (
                 <li key={`${it.id}-${i}`}>
-                  <button ref={it.id === currentId ? current : undefined} type="button" aria-current={it.id === currentId ? 'location' : undefined} style={{ paddingInlineStart: 16 + it.depth * 16 }} onClick={() => onSelect(it)}>
-                    {it.label || t('reader.book.toc.untitled')}
+                  <button ref={it.id === currentId ? current : undefined} type="button" aria-current={it.id === currentId ? 'location' : undefined} style={{ paddingInlineStart: (totalPages !== undefined ? 15 : 16) + it.depth * 16 }} onClick={() => onSelect(it)}>
+                    {totalPages !== undefined ? (
+                      <>
+                        <span className="bk-toc-n">{i + 1}</span>
+                        <span className="bk-toc-t">{it.label || t('reader.book.toc.untitled')}</span>
+                        <span className="bk-toc-p">{it.fraction >= 0 && totalPages > 0 ? Math.min(totalPages, Math.round(it.fraction * totalPages) + 1) : ''}</span>
+                      </>
+                    ) : (
+                      it.label || t('reader.book.toc.untitled')
+                    )}
                   </button>
                 </li>
               ))}
