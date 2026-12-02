@@ -16,7 +16,10 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/openlibrary"
 )
 
-// fixtures are written after the documented responses of openlibrary.org (not captured live).
+// The *_fox.json fixtures have the shape of real responses captured from openlibrary.org on
+// 2026-12-02 (arrays cut to the first element, strings shortened): negative cover IDs, description and
+// bio as plain string or {type, value}, a search hit whose only edition is Polish. The Hobbit
+// fixtures are written by hand after the documented formats and add series, subtitles and so on.
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile("testdata/" + name)
@@ -48,6 +51,10 @@ func newServer(t *testing.T) *server {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/search.json", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("title") == "Fantastic Mr Fox" {
+			serve("search_fox.json")(w, r)
+			return
+		}
 		if r.URL.Query().Get("title") == "Nothing" || r.URL.Query().Get("author") == "Unknown" {
 			_, _ = w.Write([]byte(`{"numFound":0,"docs":[]}`))
 			return
@@ -55,7 +62,13 @@ func newServer(t *testing.T) *server {
 		serve("search_hobbit.json")(w, r)
 	})
 	mux.HandleFunc("/isbn/9780261102217.json", serve("isbn_edition.json"))
-	mux.HandleFunc("/books/OL7353617M.json", serve("isbn_edition.json"))
+	mux.HandleFunc("/isbn/9780140328721.json", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/books/OL7353617M.json", http.StatusMovedPermanently) // as the real service does
+	})
+	mux.HandleFunc("/books/OL7353617M.json", serve("edition_fox.json"))
+	mux.HandleFunc("/works/OL45804W.json", serve("work_fox.json"))
+	mux.HandleFunc("/authors/OL34184A.json", serve("author_fox.json"))
+	mux.HandleFunc("/books/OL7777777M.json", serve("isbn_edition.json"))
 	mux.HandleFunc("/books/OL26331930M.json", serve("edition_de.json"))
 	mux.HandleFunc("/works/OL262758W.json", serve("work.json"))
 	mux.HandleFunc("/authors/OL26320A.json", serve("author.json"))
@@ -107,7 +120,7 @@ func TestSearchByTitle(t *testing.T) {
 	if !slices.Equal(c.ISBNs, []string{"9780261102217"}) {
 		t.Errorf("ISBNs %v: valid, unique ISBN-13 expected", c.ISBNs)
 	}
-	if got[1].ExternalID != "OL999M" || len(got[1].Authors) != 2 {
+	if got[1].ExternalID != "OL1234W" || len(got[1].Authors) != 2 {
 		t.Errorf("%+v", got[1])
 	}
 	reqs := s.requests()
@@ -146,7 +159,7 @@ func TestSearchByISBN(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 	c := got[0]
-	if c.ExternalID != "OL7353617M" || c.Title != "The Hobbit" || c.Year != 1997 || c.ISBNs[0] != "9780261102217" ||
+	if c.ExternalID != "OL7777777M" || c.Title != "The Hobbit" || c.Year != 1997 || c.ISBNs[0] != "9780261102217" ||
 		c.CoverURL != s.URL+"/covers/b/id/8406786-L.jpg?default=false" {
 		t.Errorf("%+v", c)
 	}
@@ -168,11 +181,11 @@ func TestSearchUnknownISBNFallsBackToTitle(t *testing.T) {
 
 func TestGetBookEdition(t *testing.T) {
 	s := newServer(t)
-	b, err := provider(s).GetBook(context.Background(), "OL7353617M")
+	b, err := provider(s).GetBook(context.Background(), "OL7777777M")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.ExternalID != "OL7353617M" || b.Title != "The Hobbit" || b.Publisher != "HarperCollins Publishers" ||
+	if b.ExternalID != "OL7777777M" || b.Title != "The Hobbit" || b.Publisher != "HarperCollins Publishers" ||
 		b.ReleaseDate != "1997-07-21" || b.Year != 1997 || b.Language != "en" || b.PageCount != 320 || b.ISBN != "9780261102217" {
 		t.Errorf("%+v", b)
 	}
@@ -195,7 +208,7 @@ func TestGetBookEdition(t *testing.T) {
 	if !slices.Equal(b.AltTitles, []string{"The Hobbit: or There and Back Again", "The Hobbit, or There and Back Again", "Der kleine Hobbit"}) {
 		t.Errorf("alt titles %v", b.AltTitles)
 	}
-	if b.ExternalIDs["goodreads"] != "5907" || len(b.Links) != 1 || b.Links[0].URL != s.URL+"/books/OL7353617M" {
+	if b.ExternalIDs["goodreads"] != "5907" || len(b.Links) != 1 || b.Links[0].URL != s.URL+"/books/OL7777777M" {
 		t.Errorf("%v %v", b.ExternalIDs, b.Links)
 	}
 }
@@ -271,5 +284,94 @@ func TestBrokenJSON(t *testing.T) {
 	p := openlibrary.New(metadatatest.Client("openlibrary"), srv.URL, srv.URL)
 	if _, err := p.GetBook(context.Background(), "OL1M"); err == nil || errors.Is(err, metadata.ErrNotFound) {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestRealEditionByISBNFollowsRedirect(t *testing.T) {
+	s := newServer(t)
+	got, err := provider(s).SearchBook(context.Background(), metadata.Query{Title: "x", ISBN: "9780140328721"})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%v %v", got, err)
+	}
+	// The cover list is [15152634, 8739161, -1].
+	if c := got[0]; c.ExternalID != "OL7353617M" || c.Title != "Fantastic Mr. Fox" || c.Year != 1988 ||
+		c.CoverURL != s.URL+"/covers/b/id/15152634-L.jpg?default=false" {
+		t.Errorf("%+v", c)
+	}
+}
+
+func TestRealEditionSkipsNegativeCoversAndReadsPlainStringDescription(t *testing.T) {
+	s := newServer(t)
+	b, err := provider(s).GetBook(context.Background(), "OL7353617M")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{s.URL + "/covers/b/id/15152634-L.jpg?default=false", s.URL + "/covers/b/id/8739161-L.jpg?default=false",
+		s.URL + "/covers/b/id/6498519-L.jpg?default=false"}
+	if !slices.Equal(b.CoverURLs, want) {
+		t.Errorf("covers %v (-1 is skipped)", b.CoverURLs)
+	}
+	// The work's description is a plain string, not {type, value}.
+	if w := "The main character of Fantastic Mr. Fox is an extremely clever anthropomorphized fox named Mr. Fox.\n\nHe lives with his wife and four little foxes."; b.Summary != w {
+		t.Errorf("summary %q", b.Summary)
+	}
+	if b.Title != "Fantastic Mr. Fox" || b.Publisher != "Puffin" || b.ReleaseDate != "1988-10-01" || b.PageCount != 96 ||
+		b.ISBN != "9780140328721" || b.Language != "en" || b.ExternalIDs["goodreads"] != "1507552" {
+		t.Errorf("%+v", b)
+	}
+	if len(b.Authors) != 1 || b.Authors[0].Name != "Roald Dahl" {
+		t.Errorf("authors %+v", b.Authors)
+	}
+	if !slices.Equal(b.AltTitles, []string{"Fantastic Mr Fox"}) {
+		t.Errorf("alt titles %v", b.AltTitles)
+	}
+}
+
+func TestSearchDoesNotPickAnEditionInAnotherLanguage(t *testing.T) {
+	s := newServer(t)
+	// The only edition of the hit is Polish ("pol"): a German library gets the work, not that edition.
+	got, err := provider(s).SearchBook(context.Background(), metadata.Query{Title: "Fantastic Mr Fox", Language: "de"})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if got[0].ExternalID != "OL45804W" || got[0].CoverURL != s.URL+"/covers/b/id/6498519-L.jpg?default=false" {
+		t.Errorf("%+v", got[0])
+	}
+	// A Polish library may have it; so may a library without a known language.
+	for _, lang := range []string{"pl", "pol", ""} {
+		got, err = provider(s).SearchBook(context.Background(), metadata.Query{Title: "Fantastic Mr Fox", Language: lang})
+		if err != nil || len(got) != 1 || got[0].ExternalID != "OL57649219M" {
+			t.Errorf("language %q: %v %v", lang, got, err)
+		}
+	}
+}
+
+func TestSearchEditionChoice(t *testing.T) {
+	doc := func(body string) *server {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"docs":[{"key":"/works/OL1W","title":"T","isbn":["9780261102217"],` + body + `}]}`))
+		}))
+		t.Cleanup(srv.Close)
+		return &server{Server: srv}
+	}
+	for _, c := range []struct {
+		name, body, lang, isbn, want string
+	}{
+		{"cover edition of a single-language work", `"language":["ger"],"cover_edition_key":"OL5M","edition_key":["OL4M","OL5M"]`, "de", "", "OL5M"},
+		{"first edition without a cover edition", `"language":["ger"],"edition_key":["OL4M","OL5M"]`, "", "", "OL4M"},
+		{"mixed languages", `"language":["eng","ger"],"cover_edition_key":"OL5M","edition_key":["OL5M"]`, "de", "", "OL1W"},
+		{"mixed languages, language unknown", `"language":["eng","ger"],"edition_key":["OL5M"]`, "", "", "OL1W"},
+		{"no language info but one is wanted", `"edition_key":["OL5M"]`, "de", "", "OL1W"},
+		{"no language info, none wanted", `"edition_key":["OL5M"]`, "", "", "OL5M"},
+		{"ISBN among many editions", `"language":["eng"],"edition_key":["OL4M","OL5M"]`, "en", "9780261102217", "OL1W"},
+		{"ISBN, single edition", `"language":["eng"],"edition_key":["OL4M"]`, "en", "9780261102217", "OL4M"},
+		{"invalid edition key", `"language":["eng"],"edition_key":["junk"]`, "en", "", "OL1W"},
+	} {
+		s := doc(c.body)
+		// The ISBN lookup is a separate endpoint; the test server answers it with the hit list, which is no edition.
+		got, err := provider(s).SearchBook(context.Background(), metadata.Query{Title: "T", Language: c.lang, ISBN: c.isbn})
+		if err != nil || len(got) != 1 || got[0].ExternalID != c.want {
+			t.Errorf("%s: want %s, got %v %v", c.name, c.want, got, err)
+		}
 	}
 }

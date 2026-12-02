@@ -350,3 +350,38 @@ func TestCacheKeyAndPrune(t *testing.T) {
 		t.Fatalf("pruned %d, err %v", n, err)
 	}
 }
+
+func TestClientClassifyTurnsAnErrorIntoALongPause(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		http.Error(w, "daily quota gone", http.StatusTooManyRequests) // no Retry-After
+	}))
+	defer srv.Close()
+	clock := newClock()
+	c := testClient(clock)
+	c.Classify = func(status int, body []byte, _ time.Time) time.Duration {
+		if status == http.StatusTooManyRequests && strings.Contains(string(body), "daily quota") {
+			return 6 * time.Hour
+		}
+		return 0
+	}
+	var rl *metadata.RateLimitedError
+	_, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+	if !errors.As(err, &rl) || rl.RetryAfter != 6*time.Hour || calls.Load() != 1 || len(clock.sleeps) != 0 {
+		t.Fatalf("%v after %d calls and sleeps %v", err, calls.Load(), clock.sleeps)
+	}
+	// Other requests of the provider fail at once instead of keeping a worker asleep for hours.
+	_, err = c.Do(t.Context(), metadata.Request{URL: srv.URL + "/other"})
+	if !errors.As(err, &rl) || rl.RetryAfter < 5*time.Hour || calls.Load() != 1 || len(clock.sleeps) != 0 {
+		t.Fatalf("%v after %d calls and sleeps %v", err, calls.Load(), clock.sleeps)
+	}
+	if !metadata.IsTemporary(err) {
+		t.Error("a pause is temporary")
+	}
+	clock.Advance(7 * time.Hour)
+	_, _ = c.Do(t.Context(), metadata.Request{URL: srv.URL + "/later"})
+	if calls.Load() != 2 {
+		t.Errorf("the pause is over, the server should be asked again: %d calls", calls.Load())
+	}
+}

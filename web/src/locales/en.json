@@ -525,7 +525,7 @@
     "provider": {
       "openlibrary": "Open, community-edited catalogue of books with covers. No key needed.",
       "dnb": "Catalogue of the German National Library; exact data on German editions. No key needed.",
-      "googlebooks": "Large catalogue with summaries and covers. A free API key raises the request quota.",
+      "googlebooks": "Large catalogue with summaries and covers. A free API key is strongly recommended: without one the shared anonymous quota is usually exhausted. Off by default.",
       "hardcover": "Books, series with volume order, contributors and genres. Needs a free API token.",
       "isbndb": "Commercial ISBN database with publishers, page counts and covers. Needs a paid API key.",
       "anilist": "Manga database with titles in several scripts, summaries, genres, tags and staff. No key needed.",

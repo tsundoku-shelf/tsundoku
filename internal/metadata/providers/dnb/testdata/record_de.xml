@@ -14,10 +14,10 @@
 <datafield tag="264" ind1=" " ind2="4"><subfield code="c">©2019</subfield></datafield>
 <datafield tag="300" ind1=" " ind2=" "><subfield code="a">XII, 336 Seiten</subfield><subfield code="b">Illustrationen</subfield><subfield code="c">21 cm</subfield></datafield>
 <datafield tag="490" ind1="1" ind2=" "><subfield code="a">Tolkien-Edition</subfield><subfield code="v">Band 1</subfield></datafield>
-<datafield tag="520" ind1=" " ind2=" "><subfield code="a">Bilbo Beutlin ist ein Hobbit.&lt;br/&gt;Er liebt Ruhe und Bequemlichkeit.</subfield></datafield>
 <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Krege, Wolfgang</subfield><subfield code="4">trl</subfield></datafield>
 <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Lee, Alan</subfield><subfield code="4">ill</subfield></datafield>
 <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Sprecher, Stefan</subfield><subfield code="4">spk</subfield></datafield>
 <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Ohne Rolle, Person</subfield></datafield>
 <datafield tag="830" ind1=" " ind2="0"><subfield code="a">Tolkien-Edition</subfield><subfield code="v">1</subfield></datafield>
+<datafield tag="856" ind1="4" ind2="2"><subfield code="m">X:MVB</subfield><subfield code="q">text/html</subfield><subfield code="u">https://services.dnb.de/plus/idn/1176204537/blurb/</subfield><subfield code="3">Inhaltstext</subfield></datafield>
 </record></recordData><recordPosition>1</recordPosition></record></records><echoedSearchRetrieveRequest><version>1.1</version><query>x</query><recordSchema>MARC21-xml</recordSchema></echoedSearchRetrieveRequest></searchRetrieveResponse>

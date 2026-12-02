@@ -1,7 +1,9 @@
 // Package dnb is the metadata provider for the Deutsche Nationalbibliothek (https://www.dnb.de), the
 // German national library. It reads MARC 21 records from the SRU interface and needs no key. The
 // catalogue data is released under CC0. It is the best source for German editions, with exact titles,
-// series volumes and publishers.
+// series volumes and publishers. The records have no summary; the publisher's blurb is fetched from
+// the DNB's own blurb service. The cover service of the DNB cannot be used from a server (it asks
+// for a browser check), so the provider has no covers.
 package dnb
 
 import (
@@ -23,9 +25,10 @@ import (
 const (
 	// ID is the provider ID.
 	ID = "dnb"
-	// DefaultBaseURL is the SRU endpoint, DefaultCoverURL the cover service of the library.
-	DefaultBaseURL  = "https://services.dnb.de/sru/dnb"
-	DefaultCoverURL = "https://portal.dnb.de/opac/mvb/cover"
+	// DefaultBaseURL is the SRU endpoint.
+	DefaultBaseURL = "https://services.dnb.de/sru/dnb"
+	// blurbHost is the only host blurbs are fetched from.
+	blurbHost = "services.dnb.de"
 
 	maxResults = 10
 )
@@ -35,7 +38,7 @@ func Info() metadata.Info {
 	return metadata.Info{
 		ID: ID, Name: "Deutsche Nationalbibliothek", MediaTypes: []metadata.MediaType{metadata.MediaBook},
 		Capabilities:   metadata.Capabilities{BookSearch: true, ISBNLookup: true},
-		Description:    "Catalogue of the German National Library; exact data on German editions. No key needed.",
+		Description:    "Catalogue of the German National Library; exact data and blurbs of German editions, no covers. No key needed.",
 		DefaultEnabled: true,
 		Rate:           metadata.Rate{PerSecond: 1, Burst: 1},
 		CacheTTL:       30 * 24 * time.Hour,
@@ -45,19 +48,19 @@ func Info() metadata.Info {
 // Factory registers the provider.
 func Factory() metadata.Factory {
 	return metadata.Factory{Info: Info(), New: func(env metadata.Env) (metadata.Provider, error) {
-		return New(env.Client, DefaultBaseURL, DefaultCoverURL), nil
+		return New(env.Client, DefaultBaseURL), nil
 	}}
 }
 
 // Provider talks to the SRU interface of the DNB.
 type Provider struct {
-	c           *metadata.Client
-	base, cover string
+	c    *metadata.Client
+	base string
 }
 
-// New creates the provider; the URLs can point to a test server.
-func New(c *metadata.Client, baseURL, coverURL string) *Provider {
-	return &Provider{c: c, base: baseURL, cover: coverURL}
+// New creates the provider; the SRU URL can point to a test server.
+func New(c *metadata.Client, baseURL string) *Provider {
+	return &Provider{c: c, base: baseURL}
 }
 
 // Info implements metadata.Provider.
@@ -235,7 +238,6 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		}
 		if m.ISBN != "" {
 			c.ISBNs = []string{m.ISBN}
-			c.CoverURL = p.coverURL(m.ISBN)
 		}
 		out = append(out, c)
 	}
@@ -271,27 +273,52 @@ func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetada
 		return nil, metadata.ErrNotFound
 	}
 	b := p.book(&recs[0])
-	if b.ISBN != "" {
-		// The cover service answers 200 with a page instead of an image if it has none.
-		if u := p.coverURL(b.ISBN); p.hasCover(ctx, u) {
-			b.CoverURLs = []string{u}
-		}
+	if b.Summary == "" {
+		b.Summary = p.blurb(ctx, &recs[0])
 	}
 	return b, nil
 }
 
-func (p *Provider) coverURL(isbn string) string {
-	return p.cover + "?isbn=" + url.QueryEscape(isbn)
+// reBlurbPath is the path of the blurb service: /plus/idn/{IDN}/blurb/.
+var reBlurbPath = regexp.MustCompile(`^/plus/idn/[0-9]{8,12}[0-9Xx]?/blurb/?$`)
+
+// blurbURLs returns the URLs of the "Inhaltstext" links (856 ind1=4, $3) that point to the blurb
+// service of the DNB. Links to publisher sites, and anything else, are ignored: they are no text we
+// can use and no host we should send requests to on behalf of a record.
+func blurbURLs(r *marcRecord) []string {
+	var out []string
+	for _, f := range r.fields("856") {
+		if f.Ind1 != "4" || !strings.EqualFold(strings.TrimSpace(f.sub("3")), "Inhaltstext") {
+			continue
+		}
+		u, err := url.Parse(f.sub("u"))
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || !strings.EqualFold(u.Hostname(), blurbHost) ||
+			(u.Port() != "" && u.Port() != "80" && u.Port() != "443") || !reBlurbPath.MatchString(u.Path) {
+			continue
+		}
+		u.Scheme, u.Host, u.RawQuery, u.Fragment = "https", blurbHost, "", ""
+		out = append(out, u.String())
+	}
+	return out
 }
 
-// hasCover reports whether the cover URL serves an image. Failures count as "no cover": a cover is
-// not worth failing the whole job for.
-func (p *Provider) hasCover(ctx context.Context, u string) bool {
-	resp, err := p.c.Do(ctx, metadata.Request{URL: u, NoCache: true, Header: http.Header{"Accept": {"image/*"}}})
-	if err != nil || resp.Status != http.StatusOK || len(resp.Body) == 0 {
-		return false
+// blurb fetches the publisher's blurb, the only summary the DNB has (the records have no 520). It
+// goes through the provider's own rate-limited, cached client. Failing to get it only costs the
+// summary, not the whole job.
+func (p *Provider) blurb(ctx context.Context, r *marcRecord) string {
+	for _, u := range blurbURLs(r) {
+		resp, err := p.c.Do(ctx, metadata.Request{URL: u, Header: http.Header{"Accept": {"text/html, */*;q=0.5"}}})
+		if err != nil || resp.Status != http.StatusOK {
+			if ctx.Err() != nil {
+				return ""
+			}
+			continue
+		}
+		if s := metadata.PlainText(string(resp.Body)); s != "" {
+			return s
+		}
 	}
-	return strings.HasPrefix(http.DetectContentType(resp.Body), "image/")
+	return ""
 }
 
 func idn(r *marcRecord) string { return r.control("001") }
@@ -333,6 +360,13 @@ func cleanName(s string) string {
 	return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(s), " ,;:/="))
 }
 
+// roleTexts maps the German role text of $e to roles, for the persons that have no relator code
+// in $4 (some 700 fields lack it).
+var roleTexts = map[string]string{
+	"verfasser": metadata.RoleAuthor, "autor": metadata.RoleAuthor, "herausgeber": metadata.RoleEditor,
+	"übersetzer": metadata.RoleTranslator, "illustrator": metadata.RoleArtist, "zeichner": metadata.RoleArtist,
+}
+
 // relators maps MARC relator codes (subfield $4) to roles; other contributors (readers, authors of
 // forewords, ...) are not credited.
 var relators = map[string]string{
@@ -363,6 +397,11 @@ func (p *Provider) book(r *marcRecord) *metadata.BookMetadata {
 	hasMain := len(r.fields("100")) > 0
 	for _, tag := range []string{"100", "700"} {
 		for _, f := range r.fields(tag) {
+			if f.sub("t") != "" {
+				// An analytical entry: the work this one is based on ($a is its author, $t its
+				// title), not a contributor of this book. $t is used as the original title below.
+				continue
+			}
 			name := metadata.InvertName(cleanName(f.sub("a")))
 			if name == "" {
 				continue
@@ -376,11 +415,16 @@ func (p *Provider) book(r *marcRecord) *metadata.BookMetadata {
 				}
 			}
 			if len(f.subs("4")) == 0 {
-				switch {
-				case tag == "100" || !hasMain:
+				// No relator code: the role text ("Illustrator", "Übersetzer"), else the main entry is
+				// the author, and a further person without any role is not credited.
+				for _, e := range f.subs("e") {
+					if rr, ok := roleTexts[strings.ToLower(strings.Trim(e, " .,;"))]; ok {
+						role, known = rr, true
+						break
+					}
+				}
+				if !known && (tag == "100" || !hasMain) {
 					role, known = metadata.RoleAuthor, true
-				default:
-					known = false
 				}
 			}
 			if !known || role == "" || seen[name+"|"+role] {
@@ -391,24 +435,23 @@ func (p *Provider) book(r *marcRecord) *metadata.BookMetadata {
 		}
 	}
 
-	// Publisher and date: 264 with second indicator 1 (publication), else any 264, else 260.
-	var pub *dataField
-	for _, tag := range []string{"264", "260"} {
-		for _, f := range r.fields(tag) {
-			f := f
-			if pub == nil || (tag == "264" && f.Ind2 == "1" && pub.Ind2 != "1") {
-				pub = &f
-			}
+	// Publisher and date: the first 264 $b of the publication statements (second indicator 1; any
+	// 264 if there is none, else 260). A record may have several, e.g. "Carlsen Manga" without a
+	// place, then Hamburg : Carlsen; the first one is taken.
+	pubs := r.fields("264")
+	if pi := slices.IndexFunc(pubs, func(f dataField) bool { return f.Ind2 == "1" }); pi >= 0 {
+		pubs = slices.DeleteFunc(slices.Clone(pubs), func(f dataField) bool { return f.Ind2 != "1" })
+	}
+	pubs = append(pubs, r.fields("260")...)
+	for _, f := range pubs {
+		if b.Publisher == "" {
+			b.Publisher = clean(f.sub("b"))
 		}
-		if pub != nil {
-			break
+		if b.ReleaseDate == "" {
+			b.ReleaseDate = metadata.NormalizeDate(f.sub("c"))
 		}
 	}
-	if pub != nil {
-		b.Publisher = clean(pub.sub("b"))
-		b.ReleaseDate = metadata.NormalizeDate(pub.sub("c"))
-		b.Year = atoi(b.ReleaseDate)
-	}
+	b.Year = atoi(b.ReleaseDate)
 
 	// ISBN: 020 $a; qualifiers such as "(Pb.)" follow the number.
 	for _, f := range r.fields("020") {
@@ -419,17 +462,19 @@ func (p *Provider) book(r *marcRecord) *metadata.BookMetadata {
 		}
 	}
 
-	// Series: 830 (series added entry) is the authorized form; 490 is the statement as printed.
-	for _, tag := range []string{"830", "490"} {
-		for _, f := range r.fields(tag) {
-			if name := clean(f.sub("a")); name != "" && b.SeriesName == "" {
-				b.SeriesName = name
-				b.SeriesIndex = metadata.ParseVolume(f.sub("v"))
+	b.SeriesName, b.SeriesIndex = series(r, b.Publisher)
+
+	b.Language = language(r)
+	// A translation (041 $h names the original language) lists its original work in a 700 with $t
+	// (analytical entry); that title is the original title.
+	if len(r.fields("041")) > 0 && r.first("041", "h") != "" {
+		for _, f := range r.fields("700") {
+			if t := clean(f.sub("t")); t != "" {
+				b.OriginalTitle = t
+				break
 			}
 		}
 	}
-
-	b.Language = language(r)
 	for _, f := range r.fields("520") {
 		if s := metadata.PlainText(strings.Join(f.subs("a"), "\n\n")); s != "" {
 			b.Summary = s
@@ -454,4 +499,89 @@ func atoi(s string) int {
 	}
 	n, _ := strconv.Atoi(s[:4])
 	return n
+}
+
+// series returns the story series of the record and the volume number, or "" if there is none.
+//
+// Sources: 490 with first indicator 0 ($a only: the series as printed, no authorized entry; e.g.
+// "One Piece"), 830 (authorized series added entry, with $v) and 490 with first indicator 1 (traced
+// statement, with $v). Publishers also number their paperback lines ("Carlsen" 1693, "dtv" 12345,
+// "Fischer Taschenbuch" 90210); that is a catalogue series, not the series of the story, so such
+// names are rejected, see publisherSeries. 830 comes before 490, and an entry with a volume before one
+// without; a name with a volume found in a later field fills in the number of an earlier one of the
+// same name.
+func series(r *marcRecord, publisher string) (string, *float64) {
+	type cand struct {
+		name string
+		idx  *float64
+	}
+	var cands []cand
+	for _, tag := range []string{"830", "490"} {
+		for _, f := range r.fields(tag) {
+			if tag == "490" && f.Ind1 == "0" && f.sub("v") != "" {
+				continue // not a form that exists; ignore the odd record
+			}
+			name := clean(f.sub("a"))
+			if name == "" || publisherSeries(name, publisher, r) {
+				continue
+			}
+			cands = append(cands, cand{name, metadata.ParseVolume(f.sub("v"))})
+		}
+	}
+	for _, c := range cands {
+		if c.idx != nil {
+			return c.name, c.idx
+		}
+	}
+	if len(cands) > 0 {
+		name := cands[0].name
+		for _, c := range cands {
+			if c.idx != nil && strings.EqualFold(c.name, name) {
+				return name, c.idx
+			}
+		}
+		return name, nil
+	}
+	return "", nil
+}
+
+// imprintSeries are well-known paperback lines of publishers that are numbered like a series.
+var imprintSeries = []string{
+	"dtv", "dtv-taschenbuch", "fischer taschenbuch", "rororo", "rowohlt taschenbuch", "goldmann", "heyne", "piper", "knaur",
+	"ullstein taschenbuch", "list taschenbuch", "bastei lübbe taschenbuch", "suhrkamp taschenbuch", "insel-taschenbuch",
+	"diogenes taschenbuch", "btb", "cbt", "cbj", "blanvalet", "reclams universal-bibliothek", "penguin books", "penguin classics",
+	"carlsen",
+}
+
+// publisherSeries reports whether the series name is that of a publisher's own numbered line and not
+// a story series. It is, if the name equals the publisher of the book or one of the publishers in the
+// record (ignoring case, punctuation and a trailing "Verlag" or "Taschenbuch"; "Carlsen" equals
+// "Carlsen Manga" and "Carlsen Verlag", because one is the start of the other), or is in the list of
+// known paperback lines. A real series that happens to carry the name of the publisher is lost; that is
+// the lesser evil: the title decides in the matching anyway, and series metadata can come from other
+// providers.
+func publisherSeries(name, publisher string, r *marcRecord) bool {
+	n := metadata.NormalizeTitle(name)
+	if n == "" {
+		return true
+	}
+	if slices.Contains(imprintSeries, strings.ToLower(strings.TrimSpace(name))) {
+		return true
+	}
+	pubs := []string{publisher}
+	for _, tag := range []string{"264", "260"} {
+		for _, f := range r.fields(tag) {
+			pubs = append(pubs, f.subs("b")...)
+		}
+	}
+	for _, p := range pubs {
+		p = metadata.NormalizeTitle(clean(p))
+		if p == "" {
+			continue
+		}
+		if n == p || strings.HasPrefix(p, n+" ") || strings.HasPrefix(n, p+" ") {
+			return true
+		}
+	}
+	return false
 }
