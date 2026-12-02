@@ -125,7 +125,35 @@ Drawn on the design canvas, page "Reader": `HandyBuch` (Paper) and `HandyBuchTus
 - **Contents** opens as a full-height sheet with tabs for contents, bookmarks and notes; drag
   down to close.
 
+## Phone layout (manga and comics)
+
+Drawn on the design canvas, page "Reader": `HandyManga` (Paper) and `HandyMangaTusche` (Ink).
+Shares chrome, bottom sheets and gestures with the phone book layout above.
+
+- **One page per screen**, fitted to the width and centred on the chosen background
+  (black, grey, paper). Pages from a two-page artwork are shown **together**, scaled down
+  side by side and meeting at the spine; setting "Two-page art in portrait": together / separate.
+  In landscape they show large as a spread (not drawn yet).
+- **Reading direction** as three tiles with a small drawing: *Manga* (from the right),
+  *Comic* (from the left), *Webtoon* (top to bottom, pages stacked without gaps). Taken from
+  metadata, overridable. Right to left mirrors everything: swipe right and tap left for the
+  next page; progress track, scrubber and page grid run from the right, page 1 at the far right
+  (progress is `(page − 1) / (pages − 1)`).
+- **Page turning**: slide by default, page curl selectable (single sheet, spine on the right
+  for right to left; implemented by mirroring the curl layer). Spreads always slide.
+- **Zoom**: pinch with two fingers, continuous from 1× to 4× (rubber band to 0.8× / 5× during
+  the gesture), anchored at the point between the fingers; releasing below ~1.1× resets.
+  Double tap in the middle third toggles 2× at the tapped point; because of this a single tap
+  there shows the chrome after ~260 ms. While zoomed, one finger pans (clamped to the page,
+  rubber band at the edges) and page turning is off. Only the transform of one zoom layer
+  is written during gestures.
+- **Bottom bar**: direction and `Page 4–5 / 9`, progress track (scrubbing shows a page
+  thumbnail and jumps on release), toolbar with *Pages* and *View*.
+- **Pages** opens a full-height sheet with a three-column thumbnail grid in reading order;
+  **View** opens the two-height settings sheet (reading direction, two-page art, page turning
+  as 2 × 2 tiles, background as three swatches, "This series / All manga", default all manga).
+
 ## Open
 
-- Phone layout for manga and comics, phone landscape, and PDF specifics are not drawn yet.
+- Phone landscape and PDF specifics are not drawn yet.
 - Highlights, notes and dictionary lookup are out of scope for the first version.
