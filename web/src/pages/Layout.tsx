@@ -11,7 +11,11 @@ export default function Layout({ user }: { user: User }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
 
-  useEffect(() => window.scrollTo(0, 0), [pathname])
+  // Block body on purpose: newer browsers return a Promise from scrollTo, and React would call a
+  // returned value as the effect's cleanup ("destroy is not a function" on every navigation).
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   // A series belongs to the library, so keep that entry highlighted there too.
   const inLibrary = pathname.startsWith('/library') || pathname.startsWith('/series')
