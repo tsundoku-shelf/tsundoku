@@ -29,14 +29,38 @@
     "or": "oder",
     "withPasskey": "Mit Passkey anmelden",
     "withSso": "Mit {{provider}} anmelden",
-    "title": "Anmelden"
+    "title": "Willkommen zurück"
   },
   "setup": {
     "title": "Willkommen bei Tsundoku",
     "subtitle": "Lege zuerst das Admin-Konto an.",
     "token": "Einrichtungs-Token",
-    "tokenHint": "Steht beim Start im Server-Log, z. B. mit \"docker logs tsundoku\".",
-    "create": "Admin-Konto anlegen"
+    "tokenHint": "Steht beim Start im Server-Log, zum Beispiel mit",
+    "create": "Admin-Konto anlegen",
+    "step": "Schritt {{n}} von 2",
+    "tokenSubtitle": "Bestätige zuerst, dass du diesen Server betreibst.",
+    "adminTitle": "Dein Admin-Konto",
+    "adminSubtitle": "Damit verwaltest du Bibliotheken, Benutzer und Downloads.",
+    "paste": "Einfügen",
+    "next": "Weiter",
+    "backToToken": "Zurück zum Token",
+    "optional": "(optional)",
+    "matches": "Stimmt überein",
+    "strength": {
+      "short": "Zu kurz",
+      "weak": "Schwach",
+      "okay": "Okay",
+      "good": "Gut",
+      "great": "Sehr gut"
+    }
+  },
+  "auth": {
+    "tagBefore": "Für alle",
+    "words": { "books": "Bücher,", "manga": "Mangas,", "comics": "Comics," },
+    "tagAfter": "die noch auf dich warten.",
+    "caption": "tsundoku: Lesestoff anschaffen und ungelesen stapeln.",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen"
   },
   "home": {
     "greeting": {
