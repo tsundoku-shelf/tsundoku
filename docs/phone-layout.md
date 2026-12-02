@@ -30,7 +30,9 @@ Bibliothek auf dem Handy".
   the full width, so no label is cut off.
 - Second row: the number of series and single volumes for the selected type on the left, the view
   switch **Shelf / Grid / List** (icons) on the right.
-- **Shelf** view: one shelf per type. Each shelf scrolls sideways on its own. Series stand as
+- **Shelf** view: with **All**, one shelf per type, and each shelf scrolls sideways on its own. With
+  one type picked, its items wrap onto as many shelf boards as needed to fill the screen, with no
+  sideways scrolling. Series stand as
   bundles of spines (up to five, the last one shows "+n"), single volumes stand face out. Below
   each item a small tag shows its state (new, read, volume and percent) and a progress line while
   reading.
