@@ -55,25 +55,32 @@ func nullInt(n int) any {
 // entryState is what a merge needs to know about one series or book.
 type entryState struct {
 	Current Fields
-	Owners  map[Field]string
-	Locked  map[Field]bool
+	Owners  map[Field]string // fields written by a provider (kind "provider")
+	// Kinds tells for fields with a non-provider row ("nfo", "manual") where the value came from.
+	// They are local like fields without a row, so the merge does not look at them.
+	Kinds  map[Field]string
+	Locked map[Field]bool
 }
 
 // loadState reads the current values, who wrote them, and the locked fields.
 func loadState(ctx context.Context, q queryer, t Target) (entryState, error) {
-	st := entryState{Owners: map[Field]string{}, Locked: map[Field]bool{}}
-	rows, err := q.QueryContext(ctx, `SELECT field, provider FROM metadata_field_sources WHERE target_type = ? AND target_id = ?`,
+	st := entryState{Owners: map[Field]string{}, Kinds: map[Field]string{}, Locked: map[Field]bool{}}
+	rows, err := q.QueryContext(ctx, `SELECT field, provider, kind FROM metadata_field_sources WHERE target_type = ? AND target_id = ?`,
 		string(t.Type), t.ID)
 	if err != nil {
 		return st, err
 	}
 	for rows.Next() {
-		var f, p string
-		if err := rows.Scan(&f, &p); err != nil {
+		var f, p, kind string
+		if err := rows.Scan(&f, &p, &kind); err != nil {
 			rows.Close()
 			return st, err
 		}
-		st.Owners[Field(f)] = p
+		if kind == "provider" {
+			st.Owners[Field(f)] = p
+		} else {
+			st.Kinds[Field(f)] = kind
+		}
 	}
 	if err := rows.Close(); err != nil {
 		return st, err
@@ -109,14 +116,16 @@ func loadSeriesFields(ctx context.Context, q queryer, id int64, owners map[Field
 	var f Fields
 	var sortT, orig, alt, summary, publisher, lang, age, status, authorName, coverURL sql.NullString
 	var year, total, coverMtime sql.NullInt64
-	var booksWithCover int
+	var booksWithCover, manualCover int
 	err := q.QueryRowContext(ctx, `
 		SELECT s.title, s.sort_title, s.original_title, s.alt_titles, s.summary, s.publisher, s.year, s.language,
 		       s.age_rating, s.status, s.total_volumes, a.name, s.cover_url, s.cover_mtime,
-		       EXISTS (SELECT 1 FROM books b WHERE b.series_id = s.id AND b.has_cover = 1)
+		       EXISTS (SELECT 1 FROM books b WHERE b.series_id = s.id AND b.has_cover = 1),
+		       EXISTS (SELECT 1 FROM metadata_field_sources o WHERE o.target_type = 'series' AND o.target_id = s.id
+		               AND o.field = 'cover' AND o.kind != 'provider')
 		FROM series s LEFT JOIN authors a ON a.id = s.author_id WHERE s.id = ?`, id).
 		Scan(&f.Title, &sortT, &orig, &alt, &summary, &publisher, &year, &lang, &age, &status, &total,
-			&authorName, &coverURL, &coverMtime, &booksWithCover)
+			&authorName, &coverURL, &coverMtime, &booksWithCover, &manualCover)
 	if errors.Is(err, sql.ErrNoRows) {
 		return f, ErrTargetGone
 	}
@@ -132,7 +141,7 @@ func loadSeriesFields(ctx context.Context, q queryer, id int64, owners map[Field
 	switch {
 	case owners[FieldCover] != "" && coverURL.String != "":
 		f.Cover = coverURL.String
-	case coverMtime.Valid || booksWithCover == 1:
+	case coverMtime.Valid || booksWithCover == 1 || manualCover == 1:
 		f.Cover = localCover
 	}
 
@@ -322,8 +331,8 @@ func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResu
 	}
 	for f, p := range res.Owners {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO metadata_field_sources (target_type, target_id, field, provider) VALUES (?, ?, ?, ?)
-			ON CONFLICT (target_type, target_id, field) DO UPDATE SET provider = excluded.provider`,
+			INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES (?, ?, ?, ?, 'provider')
+			ON CONFLICT (target_type, target_id, field) DO UPDATE SET provider = excluded.provider, kind = 'provider'`,
 			string(t.Type), t.ID, string(f), p); err != nil {
 			return err
 		}

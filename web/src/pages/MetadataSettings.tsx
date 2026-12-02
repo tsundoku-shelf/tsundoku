@@ -2,14 +2,15 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@
 import { motion, Reorder, useDragControls } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider } from '../api'
+import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider, type SettingField } from '../api'
 import { MetadataRefresh } from '../components/MetadataRefresh'
+import { ReviewLink } from '../components/ReviewLink'
 import { errorText } from './errors'
 
 const KINDS: MediaKind[] = ['book', 'manga', 'comic']
 const providersKey = ['metadata', 'providers']
 
-type Update = { enabled?: boolean; credentials?: string }
+type Update = { enabled?: boolean; credentials?: string; settings?: Record<string, unknown> }
 
 /** Admin page: which metadata providers are used, with which key, and in which order. */
 export default function MetadataSettings() {
@@ -48,7 +49,10 @@ export default function MetadataSettings() {
                   <strong>{l.name}</strong>
                   <span className="badge">{t(`kinds.${l.kind}`)}</span>
                 </span>
-                <MetadataRefresh libraryId={l.id} />
+                <span className="lib-actions">
+                  <ReviewLink libraryId={l.id} always />
+                  <MetadataRefresh libraryId={l.id} />
+                </span>
               </li>
             ))}
           </ul>
@@ -180,8 +184,10 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
           <h3>
             {p.name}
             {p.paid && <span className="badge">{t('metadata.paid')}</span>}
+            {p.scraper && <span className="badge">{t('metadata.scraperBadge')}</span>}
           </h3>
           <p className="muted small">{t(`metadata.provider.${p.id}`, { defaultValue: p.description })}</p>
+          {p.scraper && <p className="small prov-warn">{t('metadata.scraperNote')}</p>}
           <p className={`small prov-key ${keyStatus}`}>{w(keyStatus)}</p>
         </div>
         <div className="prov-ctl">
@@ -217,6 +223,13 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
         </div>
       </div>
       {update.isError && !keyOpen && <p className="error small">{errorText(t, update.error)}</p>}
+      {p.setting_fields.length > 0 && (
+        <div className="prov-settings">
+          {p.setting_fields.map((f) => (
+            <SettingSelect key={f.name} provider={p} field={f} update={update} />
+          ))}
+        </div>
+      )}
       {hasKey && (
         <div className="prov-keys">
           <button type="button" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
@@ -232,6 +245,28 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
       )}
       {keyOpen && hasKey && <KeyForm provider={p} update={update} onDone={() => setKeyOpen(false)} />}
     </Reorder.Item>
+  )
+}
+
+/** A select for an option the provider declares; a change is saved at once, keeping the other settings. */
+function SettingSelect(props: { provider: MetadataProvider; field: SettingField; update: UseMutationResult<MetadataProvider, Error, Update> }) {
+  const { provider: p, field: f, update } = props
+  const { t } = useTranslation()
+  const stored = p.settings[f.name]
+  const value = typeof stored === 'string' && f.options.some((o) => o.value === stored) ? stored : f.default
+  const id = `setting-${p.id}-${f.name}`
+  return (
+    <label htmlFor={id} className="prov-setting">
+      <span>{t(`metadata.setting.${f.name}`, { defaultValue: f.name })}</span>
+      <select id={id} value={value} disabled={update.isPending} onChange={(e) => update.mutate({ settings: { ...p.settings, [f.name]: e.target.value } })}>
+        {f.options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label || (o.value === '' ? t('metadata.setting.default') : o.value)}
+          </option>
+        ))}
+      </select>
+      <small className="muted">{t(`metadata.setting.${f.name}Hint`, { defaultValue: '' })}</small>
+    </label>
   )
 }
 

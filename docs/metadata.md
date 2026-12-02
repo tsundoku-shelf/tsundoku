@@ -2,8 +2,8 @@
 
 Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
 This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
-Nationalbibliothek, Google Books, Hardcover, ISBNdb, AniList, MangaDex, MangaUpdates, ComicVine, Metron)
-are all there, see the tables below. Metadata is only written to the **database**. Writing it back into OPF, ComicInfo.xml and `series.nfo` is a separate step.
+Nationalbibliothek, Google Books, Hardcover, ISBNdb, AniList, MangaDex, MangaUpdates, ComicVine, Metron,
+and the web page providers Goodreads, Amazon and Kobo) are all there, see the tables below. Metadata is only written to the **database**. Writing it back into OPF, ComicInfo.xml and `series.nfo` is a separate step.
 
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
 provider, so the web UI stays fast however large the library is.
@@ -22,7 +22,10 @@ by ISBN, per-volume covers. Admins configure each provider:
   Most providers take one API key. A provider can declare several fields (`credential_fields`): Metron
   needs a user name and a password, the admin page shows both inputs, and the credentials are stored
   as the JSON object `{"username": "...", "password": "..."}`.
-- **settings**: rate limit and cache overrides (below) and options of the provider.
+- **settings**: rate limit and cache overrides (below) and options of the provider. Options with a
+  fixed list of values (MangaDex `language`, Amazon `domain`, Kobo `store`) are declared by the provider
+  (`setting_fields`), shown as selects on the admin page and checked by the server (400 for a value
+  that is not listed).
 - **priority per media type**: the order in which providers are consulted. Providers not listed come
   last, in registration order.
 
@@ -35,6 +38,9 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Google Books | `googlebooks` | optional, strongly recommended; off by default | no | Google APIs / Google Books API terms apply |
 | Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
 | ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
+| Goodreads | `goodreads` | none; off by default | first series of the book, with position | reads web pages, see "Web page providers" |
+| Amazon | `amazon` | none; off by default | "Book 1 of 7 : X" and "(X 1)" in titles | reads web pages, see "Web page providers" |
+| Kobo | `kobo` | none; off by default | "Book 1 - X" | reads web pages, see "Web page providers" |
 
 ### Manga providers
 
@@ -128,6 +134,79 @@ on 2026-12-02, with shortened strings; the Google quota answer) and partly writt
 documented formats (all of the manga and comic providers); the test files say which. Field names are
 the part to check against the real services.
 
+## Web page providers
+
+Goodreads, Amazon and Kobo have no usable API. Like Calibre's metadata sources, these providers read
+the sites' **web pages**. The admin page marks them with a "Web page" badge and the note "Reads the
+website. Off by default; can break when the site changes and may be against the site's terms."
+(`Info.Scraper`, `scraper` in the API). Please read that note seriously:
+
+- They are **off by default** and nobody should switch them on without knowing the terms of the site.
+  Reading pages automatically is against the conditions of use of all three sites.
+- They **break when the site changes** its pages. The parsers follow the structure of the pages as
+  seen in a desktop browser on 2026-12-02 (the tests use trimmed fixtures of exactly that structure).
+- They are **slow on purpose**: Goodreads and Kobo about one request per 3 seconds, Amazon one per
+  5 seconds. Responses are cached for 30 days like everywhere else.
+- They send a **desktop browser User-Agent** (only these providers; API providers keep the Tsundoku
+  one), because the sites serve little but a bot check to unknown clients.
+- They never return empty metadata for a page that is not what was expected. A captcha, a sign-in or
+  consent page, HTTP 403/503 or a page without the markers of the parser is a **temporary error with
+  a clear message** (`scrape.BlockedError`): nothing is cached, the job is queued again later and the
+  provider is left alone for the pause (6 hours for Amazon, 1 hour for Goodreads and Kobo), so the
+  site is not hammered while it blocks us.
+
+**Goodreads** (`goodreads`). An ISBN is resolved by `/book/isbn/{isbn}` (the redirect to
+`/book/show/{id}` carries the ID, so this one answer is not cached), a search uses
+`/book/auto_complete?format=json&q=` (the HTML search is a Next.js app and not used), and the details
+come from the book page. The page embeds an Apollo cache in `__NEXT_DATA__`; among its many `Book:`
+entries the one whose `legacyId` equals the ID is taken, and contributors, series and the work are
+resolved through their `__ref`. Mapped: title (the "(Series, #n)" suffix is cut), description (HTML to
+plain text), authors with roles (Author, Illustrator becomes artist, Translator, Editor; narrators and
+forewords are not credited), the first series with its position (later ones are odd editions of it),
+up to 10 genres, cover, publisher, publication date, page count, ISBN-13, language and the original
+title (from the work). If the embedded data is missing the schema.org `Book` of the page is the
+fallback (title, cover, pages, language, ISBN, authors). The rating is not stored: Tsundoku has no
+field for it.
+
+**Amazon** (`amazon`). Setting `domain`: amazon.com (default), .de, .co.uk, .fr, .it, .es, .co.jp,
+.ca, .com.au; use amazon.de for German libraries. `Accept-Language` follows the store. A search
+(`/s?k=..&i=stripbooks`, by ISBN or title and author) skips sponsored results and box sets; the
+product page `/dp/{ASIN}` (the ASIN of a book with an ISBN is its ISBN-10) gives title (series suffix
+"(Harry Potter 1)" cut), authors with roles from the byline ("(Autor)", "(Übersetzer)", "(Illustrator)",
+"(Author)", "(Translator)" ...), the description, the best cover (`data-old-hires`, else the largest
+dynamic image, else the image without its size modifier) and the detail bullets: publisher (the date
+in "Carlsen; 37th edition (July 21, 1998)" is used if there is no publication date), publication date
+("21. Juli 1998", "July 21, 1998"), language, page count, ISBN-10/13, original title and the series
+("Buch 1 von 7 : Harry Potter" / "Book 1 of 7 : Harry Potter", also from the series widgets). The
+labels are read in **English and German**; other stores still give title, authors, cover, summary and
+ISBN. A captcha page (a form to `validateCaptcha`), HTTP 503, 429 or 403 pause the provider for six
+hours. Expect this often from a server: Amazon is the least reliable of the three.
+
+**Kobo** (`kobo`). Setting `store` as "country/language": `us/en` (default), `gb/en`, `ca/en`,
+`au/en`, `de/de` (for German libraries), `fr/fr`, `it/it`, `es/es`, `nl/nl`. Kobo lists e-books whose
+ISBN differs from the print ISBN, so an ISBN search is not attempted and **Kobo never sets the ISBN**
+of a book. The search is by title and first author; the e-book page is read from its `data-testid`
+attributes: title, contributors (all as authors, Kobo does not tell the roles), series ("Buch 1 -
+Harry Potter" / "Book 1 - Harry Potter"), description, categories, the cover in full size (the
+`/353/569/90/` of the thumbnail URL becomes `/1650/2200/100/`), page count, language, publisher and
+release date from the details panel (labels in English and German). Study guides ("Lektürehilfe")
+are among the results; the matching score sorts them out.
+
+**Edelweiss is not supported (yet).** Its keyword search is an HTML fragment
+(`GetTreelineControl.aspx?controlName=/uc/listviews/ListHome.ascx&majorPage=3&keywordString=`) whose
+markup nobody has captured, and a parser written without it would be a guess. It also lists mostly new
+and upcoming titles, so it would add little for a library of older books.
+
+**Intentionally not supported:**
+
+- **Barnes & Noble**: every page answers HTTP 404 from Germany (geo block), so it is of no use for most
+  users and cannot be tested.
+- **Fantastic Fiction**: its search endpoint answers 400 without an AWS WAF captcha token, which a
+  server cannot get.
+- **Big Book Search**: the TLS certificate is invalid and the site is effectively dead.
+- **Google Images** (a cover search of Calibre): scraping a search engine is fragile and clearly
+  against Google's terms, and the cover sources above already deliver covers.
+
 ## Matching
 
 For every series (and for volumes that are not part of a series) Tsundoku looks for the entry at each
@@ -160,6 +239,51 @@ Signals that are unknown on either side are left out and the rest scaled up. An 
 Further statuses: `confirmed` (a person chose a candidate or entered an ID, or an ID was pinned) and
 `rejected` ("none of these"; never searched automatically again, a manual `set` overrides it).
 A match is stored per entry **and provider**, so several providers can contribute to one series.
+
+## Editing by hand
+
+Librarians and admins can correct metadata in the web UI: **Edit metadata** on a series page, and the
+pencil on a volume. Readers see none of it and the server answers 403 to them. Everything below
+respects library access and age limits (404 for entries a user may not see).
+
+**Origin of a value.** `metadata_field_sources` has a `kind` column (migration 0009):
+
+| Origin shown | Stored as | Meaning |
+|---|---|---|
+| a provider name | row, kind `provider` | written by that provider; may be replaced on refresh |
+| NFO | row, kind `nfo` | read from `series.nfo` (the scanner records it, per field) |
+| Manual | row, kind `manual` | edited in the UI |
+| File | no row (or provider `''`) | read by the scanner from the file, folder or file name |
+
+Only `provider` rows count as "owned by a provider" in the merge; `nfo`, `manual` and no row are all
+local, so the precedence rules above are unchanged. The scanner does not record "file" per field
+(too costly for books): a non-empty value without a row is shown as File. When a file is read again
+it clears the volume's rows; when `series.nfo` is read again it sets the rows of its fields to `nfo`
+and replaces the locks with its `<lockedfield>` entries.
+
+**Edit.** Only fields whose value differs from the current one are written, so a form can send
+everything. They become `manual` and providers never overwrite them. Clearing a field to empty
+makes it replaceable again (use a lock to keep it empty). **Locks** can be set per field (`locked`),
+also while empty; a reset keeps the lock. **Reset** removes the value so providers may fill it again
+and queues a refresh; a title goes back to the folder or file name and becomes replaceable. Resetting
+a cover removes it (a series gets `cover.jpg` of its folder back at the next scan).
+
+**Cover.** An uploaded image (JPEG, PNG or WebP, 10 MiB at most, checked by content) or a candidate's
+cover is stored like provider covers and becomes a manual value. A candidate's cover is fetched
+through the provider's rate limited client, only from http(s) hosts that do not resolve to private
+addresses. Candidate covers shown in the UI are loaded through our server too (`candidate-cover`),
+because the page's CSP allows images from our own origin only.
+
+**Identify.** A live search at one enabled provider (the query defaults to what the matcher uses).
+Choosing a candidate stores the match (`set`) and queues a high priority refresh. That fills fields
+that are empty or provider-owned; values from files, the NFO or manual edits stay, so reset a field
+first if the provider should replace it. A provider without series search (Open Library) cannot be
+used to identify a series.
+
+**Review queue.** `/library/{id}/review` lists the pending matches with the entry's cover next to its
+candidates (cover, title, year, people, provider, score as a bar). Actions: confirm the best one,
+use another candidate, search manually, edit, or "Not this one" (reject). The list loads on demand;
+the library header and the metadata settings page link to it with the number waiting.
 
 ## Which value wins (precedence)
 
@@ -253,7 +377,7 @@ Admin only:
 
 | Request | Description |
 |---|---|
-| `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `description`, `key_url`, `paid`, `default_enabled`, `credentials_set`, `credential_fields` (`name`, `label`, `secret`), `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
+| `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `description`, `key_url`, `paid`, `default_enabled`, `credentials_set`, `credential_fields` (`name`, `label`, `secret`), `scraper` (reads web pages), `setting_fields` (`name`, `default`, `options` with `value` and `label`), `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
 | `PUT /api/v1/metadata/providers/{id}` | `{"enabled"?, "settings"?, "credentials"?}`; omitted fields stay, `"credentials": ""` removes them. For a provider with several credential fields `credentials` is a JSON object (as a string) with all of them, else 400 |
 | `PUT /api/v1/metadata/priority/{book\|manga\|comic}` | `{"providers": ["anilist", "mangadex"]}` |
 
@@ -266,6 +390,12 @@ Admin and librarian (only for libraries they may see; others answer 404):
 | `GET /api/v1/libraries/{id}/metadata/review?limit=&offset=` | matches waiting for a decision, with candidates; served from a partial index |
 | `GET /api/v1/series/{id}/metadata/matches`, `GET /api/v1/books/{id}/metadata/matches` | stored matches of one entry |
 | `POST /api/v1/series/{id}/metadata/match`, `POST /api/v1/books/{id}/metadata/match` | `{"provider", "action": "confirm" \| "set" \| "reject", "external_id"}`: `confirm` accepts a stored candidate, `set` any ID entered by hand, `reject` says none fits. Confirming and setting queue a refresh that applies the metadata |
+| `GET /api/v1/series/{id}/metadata`, `GET /api/v1/books/{id}/metadata` | `values`, `origins` (`file`, `nfo`, `manual` or provider ID, only for fields with a value), `locked`, `fields`, `roles`, `search_providers`, `cover_url` |
+| `PATCH` the same | edit fields (`title`, `sort_title`, `original_title`, `alt_titles`, `summary`, `publisher`, `year`, `language`, `status`, `total_volumes`, `age_rating`, `reading_direction`, `genres`, `tags`, `authors` [`{name, role}`] for series; `title`, `number` (null clears), `isbn`, `release_date`, `page_count`, ... for books) and `"locked": {"field": true\|false}`; 400 with `error` and `field` if invalid; answers like GET |
+| `POST .../metadata/reset/{field}` | drop the value (see above), queue a refresh; answers like GET |
+| `GET .../metadata/search?provider=&q=` | live search; `{"items": [candidates with score, cover_url, cover_proxy, year, authors, summary]}`; 503 if the provider is busy, 502 if it failed |
+| `GET .../metadata/candidate-cover?provider=&url=` | the image of a candidate through the provider's client |
+| `PUT /api/v1/series/{id}/cover`, `PUT /api/v1/books/{id}/cover` | image as body (`image/*`) or multipart field `file`, or JSON `{"provider", "url"}` |
 | `GET /api/v1/metadata/jobs` | queue counts: `queued`, `delayed`, `running`, `failed` |
 
 ## For provider authors
@@ -276,4 +406,15 @@ all requests through `Env.Client`, naming API-key query parameters in `Request.S
 return `metadata.ErrNotFound` / `ErrUnsupported` where fitting. `internal/metadata/metadatatest`
 contains an in-memory provider for tests. A provider can set `Client.Classify` (in its factory) to
 recognise error answers that the status alone does not explain, e.g. an exhausted daily quota
-(429 without `Retry-After`), and return how long the provider should be left alone.
+(429 without `Retry-After`), and return how long the provider should be left alone. A non-temporary
+status (403) that `Classify` gives a pause longer than 30 seconds ends in a `RateLimitedError` as well.
+
+Providers that read web pages (`internal/metadata/scrape`) set `Client.UserAgent` to
+`scrape.BrowserUserAgent` and a `Client.Check` that refuses 2xx answers without the expected markers by
+returning `scrape.Blocked(site, reason, pause)`. That error unwraps to a `RateLimitedError`: the client
+holds back all further requests of the provider for the pause (a `Check` error is returned as it is
+and never cached), the job runner queues the job for later and the registry suspends the provider.
+The package also has a small tree search on top of `golang.org/x/net/html` (`Find`, `FindAll` with
+predicates, `Text`, `InnerHTML`), `Date` for English and German dates and `Language` for language
+names. A provider with a fixed choice (a store, a language) declares `Info.SettingFields`; the admin
+page renders them and `PUT` rejects values that are not listed.

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { Link } from 'react-router'
+import { PencilIcon } from '../icons'
 import type { Book, Series } from '../../api'
 import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
@@ -58,11 +59,21 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
   }
 }
 
-export function volumeEntry(book: Book, t: TFunction): ShelfEntry {
+/** A volume on a shelf; librarians get a small button that opens the metadata editor. */
+export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void): ShelfEntry {
   return {
     key: book.id,
     width: COVER_WIDTH,
-    node: readCover(book, t, volumeNumber(book.number)),
+    node: onEdit ? (
+      <>
+        {readCover(book, t, volumeNumber(book.number))}
+        <button type="button" className="vol-edit" onClick={() => onEdit(book)} aria-label={t('metadata.edit.editVolume', { title: book.title })}>
+          <PencilIcon />
+        </button>
+      </>
+    ) : (
+      readCover(book, t, volumeNumber(book.number))
+    ),
     tag: book.progress ? { text: `${Math.round(book.progress.percent * 100)}%`, progress: book.progress.percent } : undefined,
   }
 }

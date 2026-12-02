@@ -19,7 +19,10 @@ import (
 var ErrUnknownProvider = errors.New("unknown metadata provider")
 
 // InvalidError is a configuration the admin has to fix (answered with 400).
-type InvalidError struct{ Msg string }
+type InvalidError struct {
+	Msg   string
+	Field string // the input that is wrong, if there is one
+}
 
 func (e *InvalidError) Error() string { return e.Msg }
 
@@ -229,6 +232,9 @@ func (r *Registry) Update(ctx context.Context, id string, u ConfigUpdate) error 
 		if err := validateSettings(u.Settings); err != nil {
 			return err
 		}
+		if err := validateFields(f.Info, u.Settings); err != nil {
+			return err
+		}
 		c.settings = u.Settings
 	}
 	if u.Credentials != nil {
@@ -290,6 +296,21 @@ func validateSettings(s map[string]any) error {
 	}{{SettingRatePerSecond, 0.01, 100}, {SettingBurst, 1, 100}, {SettingCacheTTLHours, 0, 24 * 365}} {
 		if err := num(c.key, c.lo, c.hi); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateFields checks the options a provider declares: the value must be one of the listed ones.
+func validateFields(info Info, s map[string]any) error {
+	for _, f := range info.SettingFields {
+		v, ok := s[f.Name]
+		if !ok {
+			continue
+		}
+		str, isStr := v.(string)
+		if !isStr || !f.Valid(str) {
+			return &InvalidError{Msg: fmt.Sprintf("setting %s is not one of the allowed values", f.Name)}
 		}
 	}
 	return nil

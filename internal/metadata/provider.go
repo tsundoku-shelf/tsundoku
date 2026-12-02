@@ -55,9 +55,38 @@ type Info struct {
 	// DefaultEnabled is the state until an admin changes it. Never set it for providers that need
 	// credentials: they stay off until a key is stored.
 	DefaultEnabled bool
+	// Scraper marks a provider that reads web pages instead of an API. It is off by default, can
+	// break when the site changes and may be against the site's terms; the admin page says so.
+	Scraper bool
+	// SettingFields are the simple options of the provider (a choice from a list) that the admin
+	// page renders as selects. The values are stored in the provider's settings.
+	SettingFields []SettingField
 	// Defaults, which the admin can override in the provider's settings.
 	Rate     Rate
 	CacheTTL time.Duration
+}
+
+// SettingField is an option of a provider with a fixed list of values.
+type SettingField struct {
+	Name    string          // key in the settings, e.g. "domain"; the web UI translates metadata.setting.<Name>
+	Default string          // value used while the setting is unset ("" is allowed if listed)
+	Options []SettingOption // at least one
+}
+
+// SettingOption is one allowed value of a SettingField.
+type SettingOption struct {
+	Value string
+	Label string // shown as it is; empty means Value (or a translated "default" for the empty value)
+}
+
+// Valid reports whether v is one of the options.
+func (f SettingField) Valid(v string) bool {
+	for _, o := range f.Options {
+		if o.Value == v {
+			return true
+		}
+	}
+	return false
 }
 
 // CredentialField is one input of the credentials form.

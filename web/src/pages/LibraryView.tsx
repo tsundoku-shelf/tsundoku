@@ -6,6 +6,7 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth, atLeast } from '../auth'
 import { api, type Book, type Library, type Paged, type Series } from '../api'
 import { MetadataRefresh } from '../components/MetadataRefresh'
+import { ReviewLink } from '../components/ReviewLink'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
 import { splitRows, useWidth } from '../components/shelf/rows'
@@ -63,6 +64,7 @@ export default function LibraryView() {
             </span>
           )}
         </div>
+        {canRefresh && lib && <ReviewLink libraryId={lib.id} />}
         {canRefresh && lib && <MetadataRefresh libraryId={lib.id} />}
       </div>
       {q.isError && <p className="error">{t('errors.network')}</p>}

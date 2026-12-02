@@ -39,6 +39,7 @@ func (a *metadataAPI) routes(r chi.Router) {
 	lib.Post("/books/{id}/metadata/refresh", a.refreshTarget(metadata.TargetBook))
 	lib.Get("/books/{id}/metadata/matches", a.matches(metadata.TargetBook))
 	lib.Post("/books/{id}/metadata/match", a.match(metadata.TargetBook))
+	a.editRoutes(lib)
 }
 
 type providerJSON struct {
@@ -54,6 +55,8 @@ type providerJSON struct {
 	DefaultEnabled      bool                       `json:"default_enabled"` // state before an admin decides
 	CredentialsSet      bool                       `json:"credentials_set"` // the credentials themselves are never returned
 	CredentialFields    []credentialFieldJSON      `json:"credential_fields"`
+	Scraper             bool                       `json:"scraper"`        // reads web pages, not an API
+	SettingFields       []settingFieldJSON         `json:"setting_fields"` // options rendered as selects
 	Settings            map[string]any             `json:"settings"`
 	DefaultRate         metadata.Rate              `json:"default_rate"`
 	Priority            map[metadata.MediaType]int `json:"priority"` // position per media type, 0 = asked first
@@ -67,6 +70,18 @@ type credentialFieldJSON struct {
 	Secret bool   `json:"secret"`
 }
 
+// settingFieldJSON is an option of a provider with a list of allowed values.
+type settingFieldJSON struct {
+	Name    string              `json:"name"`
+	Default string              `json:"default"`
+	Options []settingOptionJSON `json:"options"`
+}
+
+type settingOptionJSON struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
 func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSON, error) {
 	cfg, err := a.svc.Registry.Config(r.Context(), info.ID)
 	if err != nil {
@@ -78,6 +93,15 @@ func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSO
 		Settings: cfg.Settings, DefaultRate: info.Rate, Priority: map[metadata.MediaType]int{}}
 	for _, f := range info.Fields() {
 		p.CredentialFields = append(p.CredentialFields, credentialFieldJSON{Name: f.Name, Label: f.Label, Secret: f.Secret})
+	}
+	p.Scraper = info.Scraper
+	p.SettingFields = []settingFieldJSON{}
+	for _, f := range info.SettingFields {
+		sf := settingFieldJSON{Name: f.Name, Default: f.Default, Options: []settingOptionJSON{}}
+		for _, o := range f.Options {
+			sf.Options = append(sf.Options, settingOptionJSON{Value: o.Value, Label: o.Label})
+		}
+		p.SettingFields = append(p.SettingFields, sf)
 	}
 	if p.Settings == nil {
 		p.Settings = map[string]any{}
@@ -112,9 +136,17 @@ func (a *metadataAPI) listProviders(w http.ResponseWriter, r *http.Request) {
 // metadataError answers errors of the metadata package.
 func metadataError(w http.ResponseWriter, err error) {
 	var inv *metadata.InvalidError
+	var se *metadata.SearchError
 	switch {
 	case errors.As(err, &inv):
-		writeError(w, http.StatusBadRequest, inv.Msg)
+		writeInvalid(w, inv)
+	case errors.As(err, &se):
+		// The provider's answer, not ours: 503 if it is only busy, 502 if it failed.
+		if se.Temporary() {
+			writeError(w, http.StatusServiceUnavailable, "the provider is busy or unreachable, try again later: "+se.Error())
+		} else {
+			writeError(w, http.StatusBadGateway, "the provider failed: "+se.Error())
+		}
 	case errors.Is(err, metadata.ErrUnknownProvider):
 		writeError(w, http.StatusNotFound, "unknown provider")
 	case errors.Is(err, metadata.ErrTargetGone), errors.Is(err, sql.ErrNoRows):
@@ -312,13 +344,13 @@ func (a *metadataAPI) match(typ metadata.TargetType) http.HandlerFunc {
 }
 
 type reviewItem struct {
-	TargetType string               `json:"target_type"` // series or book
-	TargetID   int64                `json:"target_id"`
-	Title      string               `json:"title"`
-	CoverURL   string               `json:"cover_url"`
-	Provider   string               `json:"provider"`
-	Score      float64              `json:"score"`
-	Candidates []metadata.Candidate `json:"candidates"`
+	TargetType string          `json:"target_type"` // series or book
+	TargetID   int64           `json:"target_id"`
+	Title      string          `json:"title"`
+	CoverURL   string          `json:"cover_url"`
+	Provider   string          `json:"provider"`
+	Score      float64         `json:"score"`
+	Candidates []candidateJSON `json:"candidates"`
 }
 
 // review lists the matches of a library that wait for a decision. Pending matches have their own
@@ -361,10 +393,11 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		it.Title, it.Score = title.String, score.Float64
-		it.Candidates = []metadata.Candidate{}
+		var found []metadata.Candidate
 		if cands.String != "" {
-			_ = json.Unmarshal([]byte(cands.String), &it.Candidates)
+			_ = json.Unmarshal([]byte(cands.String), &found)
 		}
+		it.Candidates = withCoverProxy(metadata.Target{Type: metadata.TargetType(it.TargetType), ID: it.TargetID}, found)
 		it.CoverURL = "/api/v1/series/" + strconv.FormatInt(it.TargetID, 10) + "/cover"
 		if it.TargetType == "book" {
 			it.CoverURL = "/api/v1/books/" + strconv.FormatInt(it.TargetID, 10) + "/cover"

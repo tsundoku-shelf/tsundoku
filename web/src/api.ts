@@ -64,6 +64,9 @@ export type MediaKind = Library['kind']
 /** One input of a provider's credentials form. With several fields the credentials are sent as a JSON object keyed by name. */
 export type CredentialField = { name: string; label: string; secret: boolean }
 
+/** A choice of a provider (a store, a language), rendered as a select. An empty value means "default". */
+export type SettingField = { name: string; default: string; options: { value: string; label: string }[] }
+
 /** An entry of GET /metadata/providers (admin). The key itself is never sent, only whether one is stored. */
 export type MetadataProvider = {
   id: string
@@ -78,6 +81,11 @@ export type MetadataProvider = {
   credentials_set: boolean
   /** The inputs of the credentials form; one API key unless the provider needs more (Metron: username and password). */
   credential_fields: CredentialField[]
+  /** Reads web pages instead of an API: off by default, may break, may be against the site's terms. */
+  scraper: boolean
+  /** Options the provider declares; the chosen values are in settings. */
+  setting_fields: SettingField[]
+  settings: Record<string, unknown>
   /** Position per media type, 0 = asked first. */
   priority: Partial<Record<MediaKind, number>>
 }
@@ -102,6 +110,10 @@ export type Series = {
   status: string | null
   total_volumes: number | null
   summary?: string | null
+  publisher?: string | null
+  language?: string | null
+  genres?: string[]
+  tags?: string[]
   book_count: number
   cover_url: string
 }
@@ -133,11 +145,14 @@ export class ApiError extends Error {
   status: number
   code?: string
   retryAfter?: number
-  constructor(status: number, message: string, code?: string, retryAfter?: number) {
+  /** The input the server found wrong (metadata edits), e.g. "year". */
+  field?: string
+  constructor(status: number, message: string, code?: string, retryAfter?: number, field?: string) {
     super(message)
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
+    this.field = field
   }
 }
 
@@ -148,25 +163,31 @@ export function setUnauthorizedHandler(fn: () => void) {
 }
 
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  return request<T>(method, path, body === undefined ? undefined : { 'Content-Type': 'application/json' }, body === undefined ? undefined : JSON.stringify(body))
+}
+
+/** Sends a file as the raw request body (cover upload); the server reads the image type from the bytes. */
+export async function apiUpload<T = void>(method: string, path: string, file: File): Promise<T> {
+  return request<T>(method, path, { 'Content-Type': file.type || 'application/octet-stream' }, file)
+}
+
+async function request<T>(method: string, path: string, headers: Record<string, string> | undefined, body: BodyInit | undefined): Promise<T> {
+  const res = await fetch(`/api/v1${path}`, { method, credentials: 'same-origin', headers, body })
   if (!res.ok) {
     let message = `HTTP ${res.status}`
     let code: string | undefined
+    let field: string | undefined
     try {
       const body = await res.json()
       message = body.error ?? message
       code = body.code
+      field = body.field
     } catch {
       // not JSON
     }
     if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized()
     const retry = Number(res.headers.get('Retry-After')) || undefined
-    throw new ApiError(res.status, message, code, retry)
+    throw new ApiError(res.status, message, code, retry, field)
   }
   if (res.status === 204) return undefined as T
   return res.json()

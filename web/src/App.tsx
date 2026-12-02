@@ -9,6 +9,7 @@ import Library from './pages/Library'
 import LibraryView from './pages/LibraryView'
 import Login from './pages/Login'
 import MetadataSettings from './pages/MetadataSettings'
+import ReviewQueue from './pages/ReviewQueue'
 import SeriesPage from './pages/SeriesPage'
 import Setup from './pages/Setup'
 import { applyTheme } from './themes'
@@ -54,6 +55,7 @@ export default function App() {
         <Route index element={<Home user={user} />} />
         <Route path="library" element={<Library />} />
         <Route path="library/:id" element={<LibraryView />} />
+        <Route path="library/:id/review" element={<ReviewQueue />} />
         <Route path="series/:id" element={<SeriesPage />} />
         <Route element={<Narrow />}>
           <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />

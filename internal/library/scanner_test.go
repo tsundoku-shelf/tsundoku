@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -269,7 +270,7 @@ func TestScanTakesOverFromMetadataProviders(t *testing.T) {
 	// A provider filled in the summary, the genres and a volume's summary; a cover came from a provider too.
 	for _, q := range []string{
 		`UPDATE series SET summary = 'from provider', metadata_refreshed_at = datetime('now') WHERE id = ` + fmt.Sprint(seriesID),
-		`INSERT INTO metadata_field_sources VALUES ('series', ` + fmt.Sprint(seriesID) + `, 'summary', 'anilist'),
+		`INSERT INTO metadata_field_sources (target_type, target_id, field, provider) VALUES ('series', ` + fmt.Sprint(seriesID) + `, 'summary', 'anilist'),
 			('series', ` + fmt.Sprint(seriesID) + `, 'genres', 'anilist'), ('series', ` + fmt.Sprint(seriesID) + `, 'status', 'anilist'),
 			('book', ` + fmt.Sprint(bookID) + `, 'summary', 'anilist')`,
 		`UPDATE books SET summary = 'from provider', metadata_refreshed_at = datetime('now') WHERE id = ` + fmt.Sprint(bookID),
@@ -297,9 +298,12 @@ func TestScanTakesOverFromMetadataProviders(t *testing.T) {
 		t.Errorf("original title %q", got)
 	}
 	var fields string
-	e.db.QueryRow(`SELECT group_concat(field) FROM (SELECT field FROM metadata_field_sources WHERE target_type = 'series' ORDER BY field)`).Scan(&fields)
+	e.db.QueryRow(`SELECT group_concat(field) FROM (SELECT field FROM metadata_field_sources WHERE target_type = 'series' AND kind = 'provider' ORDER BY field)`).Scan(&fields)
 	if fields != "status" {
 		t.Errorf("series fields still attributed to a provider: %q (only status was not set by the NFO)", fields)
+	}
+	if got := e.str(`SELECT group_concat(field) FROM (SELECT field FROM metadata_field_sources WHERE target_type = 'series' AND kind = 'nfo' ORDER BY field)`); !strings.Contains(got, "summary") || !strings.Contains(got, "genres") {
+		t.Errorf("fields read from series.nfo are not recorded as such: %q", got)
 	}
 	if got := e.str(`SELECT field FROM series_locked_fields`); got != "summary" {
 		t.Errorf("locked fields %q", got)

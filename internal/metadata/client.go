@@ -118,7 +118,7 @@ type Response struct {
 type Client struct {
 	Provider  string
 	HTTP      *http.Client // default: 30 s timeout
-	UserAgent string       // default UserAgent()
+	UserAgent string       // default UserAgent(); web page providers set a browser one
 	Limiter   *rate.Limiter
 	Cache     *Cache // nil disables caching
 	TTL       time.Duration
@@ -215,6 +215,11 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 		resp, retryAfter, err := c.once(ctx, req)
 		if err == nil && c.Check != nil && resp.Status/100 == 2 {
 			if err := c.Check(resp); err != nil {
+				// A check that asks for a long pause (a captcha page) holds back all requests too.
+				var rl *RateLimitedError
+				if errors.As(err, &rl) && rl.RetryAfter > 0 {
+					c.blockFor(rl.RetryAfter)
+				}
 				return nil, err
 			}
 		}
@@ -233,7 +238,9 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 		lastErr = err
 		var he *HTTPError
 		isHTTP := errors.As(err, &he)
-		if ctx.Err() != nil || (isHTTP && !he.Temporary()) {
+		// A non-temporary status (403) that Classify turned into a long pause is a block, not a
+		// verdict on the request: it ends in a RateLimitedError below.
+		if ctx.Err() != nil || (isHTTP && !he.Temporary() && retryAfter <= cmpOr(c.MaxWait, 30*time.Second)) {
 			return nil, err
 		}
 		if attempt == retries {

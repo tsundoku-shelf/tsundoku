@@ -326,6 +326,13 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 			Label  string
 			Secret bool
 		} `json:"credential_fields"`
+		Scraper        bool `json:"scraper"`
+		DefaultEnabled bool `json:"default_enabled"`
+		SettingFields  []struct {
+			Name    string
+			Default string
+			Options []struct{ Value, Label string }
+		} `json:"setting_fields"`
 		Priority map[string]int
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
@@ -344,6 +351,24 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 			t.Errorf("%s: %+v", id, list[i])
 		}
 	}
+	// Web page providers are marked, off, and declare their select options.
+	for id, field := range map[string]string{"goodreads": "", "amazon": "domain", "kobo": "store"} {
+		p, ok := list[byID[id]], false
+		if _, ok = byID[id]; !ok || !p.Scraper || p.Enabled || p.RequiresCredentials {
+			t.Errorf("%s: %+v", id, p)
+		}
+		if field != "" && (len(p.SettingFields) != 1 || p.SettingFields[0].Name != field || len(p.SettingFields[0].Options) < 2 || p.SettingFields[0].Default == "") {
+			t.Errorf("%s: %+v", id, p.SettingFields)
+		}
+	}
+	if list[byID["openlibrary"]].Scraper {
+		t.Error("openlibrary is an API")
+	}
+	if f := list[byID["mangadex"]].SettingFields; len(f) != 1 || f[0].Name != "language" {
+		t.Errorf("mangadex: %+v", f)
+	}
+	admin.mustDo("PUT", "/api/v1/metadata/providers/amazon", `{"settings":{"domain":"amazon.de"}}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/metadata/providers/amazon", `{"settings":{"domain":"example.com"}}`, http.StatusBadRequest)
 	if p := list[byID["isbndb"]]; !p.Paid || p.KeyURL == "" || !p.RequiresCredentials {
 		t.Errorf("isbndb: %+v", p)
 	}
