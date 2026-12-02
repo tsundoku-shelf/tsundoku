@@ -23,6 +23,7 @@ import { PdfContext, type PdfCtx } from './context'
 import { PdfDoc } from './document'
 import { currentEntry, loadOutline, pageOfEntry, withPage, type Outline } from './outline'
 import { isPasswordError, loadPdfjs, openPdf, type PdfLib } from './pdfjs'
+import { useLongPressSelect } from './longpress'
 import { PdfPage, PdfThumb } from './PdfPage'
 import { PageRenderer } from './render'
 import { searchDoc } from './search'
@@ -136,6 +137,9 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
   const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const zoomTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const searchToken = useRef(0)
+  // Selection mode entered by a long press (it ends with the selection); the button's mode stays until toggled.
+  const pressed = useRef(false)
+  const live = useRef({ blocked: false, zoomed: false, select: false })
 
   const rtl = s.direction === 'rtl' // vertical (webtoon) does not exist for PDFs
   // A phone held upright: one page per screen, fitted to the width. This is the only place that decides it.
@@ -248,6 +252,26 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     setChrome(false)
     setSearch(false)
   }
+
+  useEffect(() => {
+    live.current = { blocked: panel || drawer || search || sheet !== 'none', zoomed, select }
+    if (!select) pressed.current = false
+  })
+  useLongPressSelect({
+    box,
+    enabled: true,
+    allowed: () => !live.current.blocked && !live.current.zoomed && !live.current.select,
+    start: () => {
+      cancelTap()
+      pressed.current = true
+      setSelect(true)
+    },
+    end: () => {
+      pressed.current = false
+      setSelect(false)
+    },
+    active: () => pressed.current,
+  })
 
   const ctx = useMemo<PdfCtx>(() => ({ lib, doc, renderer, goto: goToPage }), [lib, doc, renderer, goToPage])
 
@@ -408,6 +432,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
       data-on={select}
       title={t('reader.pdf.selectHint')}
       onClick={() => {
+        pressed.current = false
         setSelect((v) => !v)
         closeAll()
         setChrome(true)

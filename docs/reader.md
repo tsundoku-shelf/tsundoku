@@ -187,6 +187,9 @@ manga") and is implemented in `web/src/reader/pdf/` on PDF.js.
   Page turning owns the pointer, so text is selected in a mode: the "select text" button in the top bar
   pauses dragging, tap zones and zoom, lets the pointer select text (copy as usual) and keeps the bars
   visible; Escape or the button ends it. Keys still turn pages.
+  On touch screens a long press (about 450 ms, finger within 10 px, one finger, not zoomed) on text enters the
+  same mode with the word under the finger selected, without turning or toggling the bars; the mode ends
+  when the selection is cleared.
 - **Links.** Internal links jump to the page of their destination (instantly), web links (http, https,
   mailto) open in a new tab with `rel="noopener noreferrer"`; other links are ignored.
 - **Contents and search.** The outline is the contents (drawer on wide screens, full-height sheet on
