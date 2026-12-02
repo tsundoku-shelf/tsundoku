@@ -92,6 +92,10 @@ export type Book = {
   progress?: Progress
 }
 
+/** GET /books/spotlight; the endpoint answers 204 (no body) when nothing qualifies. */
+export type SpotlightBook = Book & { summary?: string | null }
+export type Spotlight = { book: SpotlightBook; series: Series | null }
+
 export type Paged<T> = { total: number; items: T[] }
 
 export class ApiError extends Error {

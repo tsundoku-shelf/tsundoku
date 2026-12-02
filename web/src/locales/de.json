@@ -50,7 +50,17 @@
     "continue": "Weiterlesen",
     "new": "Neu im Regal",
     "toLibrary": "Zur Bibliothek",
-    "nothingNew": "Noch nichts Neues."
+    "nothingNew": "Noch nichts Neues.",
+    "spotlight": {
+      "title": "Vom Stapel gezogen",
+      "draw": "Anderen ziehen",
+      "volumes_one": "{{count}} Band",
+      "volumes_other": "{{count}} Bände"
+    },
+    "newVolumes": {
+      "title": "Neu in deinen Serien",
+      "volume": "{{series}}, Band {{number}}"
+    }
   },
   "kinds": {
     "book": "Bücher",
@@ -222,17 +232,5 @@
     "loading": "Lädt …",
     "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
     "range": "Bände {{from}}–{{to}}"
-  },
-  "reader": {
-    "heading": "So sieht der Reader aus",
-    "chapter": "Erstes Kapitel",
-    "smaller": "Schrift kleiner",
-    "larger": "Schrift größer",
-    "light": "Hell",
-    "sepia": "Sepia",
-    "dark": "Dunkel",
-    "progress": "Seite 34 von 212 · noch 18 Min. im Kapitel",
-    "text1": "Jemand mußte Josef K. verleumdet haben, denn ohne daß er etwas Böses getan hätte, wurde er eines Morgens verhaftet. Die Köchin der Frau Grubach, seiner Zimmervermieterin, die ihm jeden Tag gegen acht Uhr früh das Frühstück brachte, kam diesmal nicht.",
-    "text2": "Das war noch niemals geschehen. K. wartete noch ein Weilchen, sah von seinem Kopfkissen aus die alte Frau, die ihm gegenüber wohnte …"
   }
 }

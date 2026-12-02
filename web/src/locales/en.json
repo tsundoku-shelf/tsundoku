@@ -50,7 +50,17 @@
     "continue": "Continue reading",
     "new": "New on the shelf",
     "toLibrary": "Go to library",
-    "nothingNew": "Nothing new yet."
+    "nothingNew": "Nothing new yet.",
+    "spotlight": {
+      "title": "Pulled from the pile",
+      "draw": "Draw another",
+      "volumes_one": "{{count}} volume",
+      "volumes_other": "{{count}} volumes"
+    },
+    "newVolumes": {
+      "title": "New in your series",
+      "volume": "{{series}}, volume {{number}}"
+    }
   },
   "kinds": {
     "book": "Books",
@@ -222,17 +232,5 @@
     "loading": "Loading…",
     "notFound": "This series does not exist or is not shared with you.",
     "range": "Volumes {{from}}–{{to}}"
-  },
-  "reader": {
-    "heading": "What the reader looks like",
-    "chapter": "Chapter 1",
-    "smaller": "Smaller text",
-    "larger": "Larger text",
-    "light": "Light",
-    "sepia": "Sepia",
-    "dark": "Dark",
-    "progress": "Page 34 of 212 · 18 min left in this chapter",
-    "text1": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
-    "text2": "However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
   }
 }

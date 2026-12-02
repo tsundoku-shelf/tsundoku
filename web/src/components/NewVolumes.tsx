@@ -1,0 +1,41 @@
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { api, type Book } from '../api'
+import { Cover } from './shelf/Cover'
+
+/** Volumes that arrived later in a series, series the user is reading first. */
+export function NewVolumes() {
+  const { t, i18n } = useTranslation()
+  const q = useQuery({ queryKey: ['books', 'new-volumes'], queryFn: () => api<Book[]>('GET', '/books/new-volumes?limit=5') })
+  if (!q.data || q.data.length === 0) return null
+  const num = new Intl.NumberFormat(i18n.language)
+  return (
+    <section aria-labelledby="h-newvol" className="aside-card">
+      <h2 id="h-newvol" className="label">
+        {t('home.newVolumes.title')}
+      </h2>
+      <div className="card">
+        <ul className="newvol-list">
+          {q.data.map((b) => (
+            <li key={b.id}>
+              <Link to={`/series/${b.series_id}`} className="newvol-row">
+                <span className="thumb">
+                  <Cover src={b.cover_url} title={b.title} />
+                </span>
+                <span className="reading-text">
+                  <span className="reading-title">
+                    {b.number != null
+                      ? t('home.newVolumes.volume', { series: b.series_title, number: num.format(b.number) })
+                      : (b.series_title ?? b.title)}
+                  </span>
+                  {b.number != null && b.title !== b.series_title && <span className="muted small">{b.title}</span>}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}

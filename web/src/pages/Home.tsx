@@ -4,7 +4,8 @@ import { useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, type Book, type Library, type User } from '../api'
-import { ReaderPreview } from '../components/ReaderPreview'
+import { NewVolumes } from '../components/NewVolumes'
+import { Spotlight } from '../components/Spotlight'
 import { Cover } from '../components/shelf/Cover'
 import { ShelfBoard } from '../components/shelf/ShelfBoard'
 
@@ -102,11 +103,9 @@ export default function Home({ user }: { user: User }) {
         )}
       </div>
 
-      <aside aria-labelledby="h-reader" className="home-aside">
-        <h2 id="h-reader" className="label">
-          {t('reader.heading')}
-        </h2>
-        <ReaderPreview />
+      <aside className="home-aside">
+        <Spotlight />
+        <NewVolumes />
       </aside>
     </div>
   )

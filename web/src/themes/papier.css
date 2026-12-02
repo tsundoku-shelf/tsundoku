@@ -153,17 +153,4 @@
   --track: rgb(34 33 31 / 0.12);
   --bar-h: 2px;
   --bar-border: 0;
-
-  /* Reader preview */
-  --page: #fbfaf7;
-  --page-fg: #2a2925;
-  --page-muted: #6b665c;
-  --panel-border: 0;
-  --panel-radius: 6px;
-  --panel-shadow: 0 1px 2px rgb(34 33 31 / 0.08), 0 12px 32px rgb(34 33 31 / 0.1);
-  --tool-bg: #ffffff;
-  --tool-fg: #22211f;
-  --tool-line: #d9d3c4;
-  --tool-border: 1px solid #e3dfd6;
-  --tool-shadow: none;
 }

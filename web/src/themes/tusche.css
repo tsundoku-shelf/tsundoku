@@ -150,17 +150,4 @@
   --track: #d9d3c4;
   --bar-h: 8px;
   --bar-border: 2px solid #111111;
-
-  /* Reader preview */
-  --page: #ffffff;
-  --page-fg: #111111;
-  --page-muted: #55514a;
-  --panel-border: 3px solid #111111;
-  --panel-radius: 0;
-  --panel-shadow: 6px 6px 0 #111111;
-  --tool-bg: #ffffff;
-  --tool-fg: #111111;
-  --tool-line: #111111;
-  --tool-border: 2px solid #111111;
-  --tool-shadow: 3px 3px 0 #111111;
 }

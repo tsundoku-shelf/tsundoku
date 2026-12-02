@@ -539,3 +539,158 @@ func TestBookLists(t *testing.T) {
 		t.Errorf("continue for admin: %s", got)
 	}
 }
+
+func TestSpotlight(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := ts.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO libraries (name, root_path, kind) VALUES ('a', '/lib/a', 'book'), ('b', '/lib/b', 'book')`)
+	pick := func(c *client, seed int) (id int64, series int64, code int) {
+		t.Helper()
+		rec := c.do("GET", "/api/v1/books/spotlight?seed="+strconv.Itoa(seed), "")
+		if rec.Code == http.StatusNoContent {
+			return 0, 0, rec.Code
+		}
+		if rec.Code != 200 {
+			t.Fatalf("spotlight: %d %s", rec.Code, rec.Body)
+		}
+		var out struct {
+			Book struct {
+				ID int64 `json:"id"`
+			} `json:"book"`
+			Series *struct {
+				ID int64 `json:"id"`
+			} `json:"series"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if out.Series != nil {
+			series = out.Series.ID
+		}
+		return out.Book.ID, series, rec.Code
+	}
+	if _, _, code := pick(admin, 1); code != http.StatusNoContent {
+		t.Fatalf("empty: %d", code)
+	}
+	exec(`INSERT INTO series (id, library_id, title) VALUES (1, 1, 'A'), (2, 1, 'B'), (3, 2, 'Hidden')`)
+	book := func(id int, lib int, series any, num any) {
+		exec(`INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes, summary)
+			VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'sum')`, id, series, lib, "/p/"+strconv.Itoa(id), "t"+strconv.Itoa(id), num)
+	}
+	book(1, 1, 1, 2) // series A, volume 2
+	book(2, 1, 1, 1) // series A, first volume
+	book(3, 1, 2, 1) // series B first volume
+	book(4, 1, nil, nil)
+	book(5, 2, 3, 1) // hidden library
+	book(6, 2, nil, nil)
+	// Candidates for admin, by id: 2 (A), 3 (B), 4, 5 (Hidden), 6.
+	want := []int64{2, 3, 4, 5, 6}
+	for seed, id := range want {
+		got, _, _ := pick(admin, seed)
+		again, _, _ := pick(admin, seed)
+		if got != id || again != id {
+			t.Errorf("seed %d: got %d/%d want %d", seed, got, again, id)
+		}
+	}
+	if got, _, _ := pick(admin, 5+3); got != 5 {
+		t.Errorf("wraps: %d", got)
+	}
+	if got, s, _ := pick(admin, 0); got != 2 || s != 1 {
+		t.Errorf("series: %d %d", got, s)
+	}
+	if rec := admin.mustDo("GET", "/api/v1/books/spotlight?seed=0", "", 200); !strings.Contains(rec.Body.String(), `"summary":"sum"`) {
+		t.Errorf("summary missing: %s", rec.Body)
+	}
+
+	// Progress on any volume of a series (or on a standalone) removes it.
+	exec(`INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at) VALUES
+		(1, 1, '1', 0.1, 0, '2024-01-01 10:00:00'), (1, 4, '1', 0.1, 0, '2024-01-01 10:00:00')`)
+	want = []int64{3, 5, 6}
+	for seed, id := range want {
+		if got, _, _ := pick(admin, seed); got != id {
+			t.Errorf("progress seed %d: got %d want %d", seed, got, id)
+		}
+	}
+
+	// A reader of library 1 only sees what is visible to them; others' progress does not count.
+	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	reader := ts.login("reader", "reader password")
+	want = []int64{2, 3, 4}
+	for seed, id := range want {
+		if got, _, _ := pick(reader, seed); got != id {
+			t.Errorf("reader seed %d: got %d want %d", seed, got, id)
+		}
+	}
+	exec(`INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at) VALUES
+		(2, 2, '1', 1, 1, '2024-01-01'), (2, 3, '1', 1, 1, '2024-01-01'), (2, 4, '1', 1, 1, '2024-01-01')`)
+	if _, _, code := pick(reader, 7); code != http.StatusNoContent {
+		t.Errorf("reader empty: %d", code)
+	}
+}
+
+func TestNewVolumes(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := ts.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO libraries (name, root_path, kind) VALUES ('a', '/lib/a', 'book'), ('b', '/lib/b', 'book')`)
+	exec(`INSERT INTO series (id, library_id, title) VALUES (1, 1, 'A'), (2, 1, 'B'), (3, 2, 'C')`)
+	book := func(id int, lib int, series any, created string) {
+		exec(`INSERT INTO books (id, series_id, library_id, path, format, title, size_bytes, created_at)
+			VALUES (?, ?, ?, ?, 'cbz', ?, 1, ?)`, id, series, lib, "/p/"+strconv.Itoa(id), "t"+strconv.Itoa(id), created)
+	}
+	// Initial batches (within an hour) do not count.
+	book(1, 1, 1, "2024-01-01 10:00:00")
+	book(2, 1, 1, "2024-01-01 10:30:00")
+	book(3, 1, 2, "2024-01-01 10:00:00")
+	book(4, 1, 2, "2024-01-01 10:10:00")
+	book(5, 2, 3, "2024-01-01 10:00:00")
+	book(6, 1, nil, "2024-03-01 10:00:00") // standalone never counts
+	// Later arrivals.
+	book(7, 1, 1, "2024-02-01 10:00:00")
+	book(8, 1, 2, "2024-02-02 10:00:00")
+	book(9, 2, 3, "2024-02-03 10:00:00")
+
+	ids := func(c *client, path string) string {
+		var items []struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.Unmarshal(c.mustDo("GET", path, "", 200).Body.Bytes(), &items); err != nil {
+			t.Fatal(err)
+		}
+		var s []string
+		for _, it := range items {
+			s = append(s, strconv.FormatInt(it.ID, 10))
+		}
+		return strings.Join(s, ",")
+	}
+	if got := ids(admin, "/api/v1/books/new-volumes"); got != "9,8,7" {
+		t.Errorf("new volumes: %s", got)
+	}
+	if got := ids(admin, "/api/v1/books/new-volumes?limit=2"); got != "9,8" {
+		t.Errorf("limit: %s", got)
+	}
+	// Reading series A ranks it first.
+	exec(`INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at) VALUES (1, 1, '1', 0.1, 0, '2024-01-01')`)
+	if got := ids(admin, "/api/v1/books/new-volumes"); got != "7,9,8" {
+		t.Errorf("reading first: %s", got)
+	}
+	if rec := admin.mustDo("GET", "/api/v1/books/new-volumes?limit=1", "", 200); !strings.Contains(rec.Body.String(), `"series_title":"A"`) {
+		t.Errorf("series_title: %s", rec.Body)
+	}
+	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	reader := ts.login("reader", "reader password")
+	if got := ids(reader, "/api/v1/books/new-volumes"); got != "8,7" {
+		t.Errorf("reader: %s", got)
+	}
+}

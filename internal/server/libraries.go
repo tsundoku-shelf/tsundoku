@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,6 +39,8 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)
 	r.Get("/books/continue", a.continueBooks)
+	r.Get("/books/spotlight", a.spotlight)
+	r.Get("/books/new-volumes", a.newVolumes)
 	r.Get("/books/{id}", a.getBook)
 	r.Get("/books/{id}/cover", a.bookCover)
 }
@@ -641,6 +644,88 @@ func (a *libraryAPI) continueBooks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, books)
+}
+
+// newVolumes lists volumes that arrived in a series more than an hour after its earliest other
+// volume, so the initial scan of a series does not count. Series the user is reading come first.
+func (a *libraryAPI) newVolumes(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	bv, bargs := bookVisible(u)
+	books, err := a.queryBooks(r, ` WHERE b.series_id IS NOT NULL AND `+bv+` AND b.created_at > datetime(
+			(SELECT MIN(o.created_at) FROM books o WHERE o.series_id = b.series_id AND o.id <> b.id), '+1 hour')
+		ORDER BY EXISTS (SELECT 1 FROM read_progress rp JOIN books pb ON pb.id = rp.book_id
+			WHERE rp.user_id = ? AND pb.series_id = b.series_id) DESC, b.created_at DESC, b.id DESC LIMIT ?`,
+		append(append([]any{}, bargs...), u.ID, limitParam(r, 5)))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, books)
+}
+
+// spotlight picks one unread book for the home page: the first volume of a series the user has
+// not started, or a standalone book without progress. The pick is deterministic in ?seed=.
+// It answers 204 when nothing qualifies.
+func (a *libraryAPI) spotlight(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	seed, _ := strconv.ParseInt(r.URL.Query().Get("seed"), 10, 64)
+	sv, sargs := seriesVisible(u)
+	bv, bargs := bookVisible(u)
+	// Each candidate is a book id; series contribute their first visible volume (as in getSeries).
+	cand := `
+		SELECT fv AS id FROM (
+			SELECT (SELECT b.id FROM books b WHERE b.series_id = s.id AND ` + bv + `
+			        ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id LIMIT 1) AS fv
+			FROM series s
+			WHERE ` + sv + ` AND NOT EXISTS (
+				SELECT 1 FROM read_progress rp JOIN books pb ON pb.id = rp.book_id
+				WHERE rp.user_id = ? AND pb.series_id = s.id)
+		) WHERE fv IS NOT NULL
+		UNION ALL
+		SELECT b.id FROM books b
+		WHERE b.series_id IS NULL AND ` + bv + ` AND NOT EXISTS (
+			SELECT 1 FROM read_progress rp WHERE rp.user_id = ? AND rp.book_id = b.id)`
+	args := slices.Concat(bargs, sargs, []any{u.ID}, bargs, []any{u.ID})
+
+	var n int64
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM (`+cand+`)`, args...).Scan(&n); err != nil {
+		serverError(w, err)
+		return
+	}
+	if n == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	off := ((seed % n) + n) % n
+	var id int64
+	if err := a.db.QueryRowContext(r.Context(), `SELECT id FROM (`+cand+`) ORDER BY id LIMIT 1 OFFSET ?`,
+		append(args, off)...).Scan(&id); errors.Is(err, sql.ErrNoRows) {
+		w.WriteHeader(http.StatusNoContent) // changed between the queries
+		return
+	} else if err != nil {
+		serverError(w, err)
+		return
+	}
+	books := []bookJSON{}
+	b, err := scanBook(u, a.db.QueryRowContext(r.Context(), bookSelect+` WHERE b.id = ?`, id))
+	if err == nil {
+		books = append(books, b)
+		err = a.authorsOf(r, books)
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	var series *seriesJSON
+	if books[0].SeriesID != nil {
+		s, err := scanSeries(a.db.QueryRowContext(r.Context(), seriesSelect+` WHERE s.id = ?`, *books[0].SeriesID))
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		series = &s
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"book": books[0], "series": series})
 }
 
 func (a *libraryAPI) getBook(w http.ResponseWriter, r *http.Request) {
