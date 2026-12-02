@@ -321,7 +321,12 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 		Enabled             bool
 		RequiresCredentials bool `json:"requires_credentials"`
 		CredentialsSet      bool `json:"credentials_set"`
-		Priority            map[string]int
+		CredentialFields    []struct {
+			Name   string
+			Label  string
+			Secret bool
+		} `json:"credential_fields"`
+		Priority map[string]int
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
@@ -333,9 +338,9 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 			t.Errorf("%s: no description", p.ID)
 		}
 	}
-	for id, want := range map[string]bool{"openlibrary": true, "dnb": true, "googlebooks": true, "hardcover": false, "isbndb": false} {
+	for id, want := range map[string]bool{"openlibrary": true, "dnb": true, "googlebooks": false, "hardcover": false, "isbndb": false} {
 		i, ok := byID[id]
-		if !ok || list[i].Enabled != want || list[i].RequiresCredentials == want {
+		if !ok || list[i].Enabled != want || (id != "googlebooks" && list[i].RequiresCredentials == want) {
 			t.Errorf("%s: %+v", id, list[i])
 		}
 	}
@@ -345,6 +350,25 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 	if p := list[byID["googlebooks"]]; p.Paid || p.KeyURL == "" || p.RequiresCredentials {
 		t.Errorf("googlebooks has an optional key: %+v", p)
 	}
+	// Manga and comic providers: AniList, MangaDex and MangaUpdates need no key; ComicVine and Metron do.
+	for id, want := range map[string]bool{"anilist": true, "mangadex": true, "mangaupdates": true, "comicvine": false, "metron": false} {
+		i, ok := byID[id]
+		if !ok || list[i].Enabled != want || list[i].RequiresCredentials == want {
+			t.Errorf("%s: %+v", id, list[byID[id]])
+		}
+	}
+	if f := list[byID["isbndb"]].CredentialFields; len(f) != 1 || f[0].Name != "api_key" || !f[0].Secret {
+		t.Errorf("a provider without declared fields has one API key field: %+v", f)
+	}
+	if f := list[byID["metron"]].CredentialFields; len(f) != 2 || f[0].Name != "username" || f[0].Secret || f[1].Name != "password" || !f[1].Secret {
+		t.Errorf("metron fields: %+v", f)
+	}
+	// Providers with several fields take a JSON object with all of them.
+	admin.mustDo("PUT", "/api/v1/metadata/providers/metron", `{"enabled":true,"credentials":"just-a-key"}`, http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/metadata/providers/metron", `{"enabled":true,"credentials":"{\"username\":\"me\"}"}`, http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/metadata/providers/metron", `{"enabled":true,"credentials":"{\"username\":\"me\",\"password\":\"pw\"}"}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/metadata/priority/comic", `{"providers":["comicvine","metron"]}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["mangadex","anilist"]}`, http.StatusOK)
 	// A keyed provider cannot be switched on without its key; with one it can.
 	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true}`, http.StatusBadRequest)
 	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true,"credentials":"Bearer abc"}`, http.StatusOK)

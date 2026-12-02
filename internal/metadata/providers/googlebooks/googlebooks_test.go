@@ -11,13 +11,15 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/googlebooks"
 )
 
-// The fixtures are written by hand after the documented volume resource, not captured live.
+// The volume fixtures are written by hand after the documented volume resource. The daily-quota
+// answer (quota_day.json) has the shape of a real anonymous request made on 2026-12-02.
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -71,7 +73,7 @@ func newServer(t *testing.T) *server {
 
 func TestInfo(t *testing.T) {
 	i := googlebooks.Info()
-	if i.RequiresCredentials || !i.DefaultEnabled || i.KeyURL == "" || i.Paid || !i.Supports(metadata.MediaBook) {
+	if i.RequiresCredentials || i.DefaultEnabled || i.KeyURL == "" || i.Paid || !i.Supports(metadata.MediaBook) {
 		t.Fatalf("%+v", i)
 	}
 	if _, err := googlebooks.Factory().New(metadata.Env{Client: metadatatest.Client("x"), Credentials: "k"}); err != nil {
@@ -228,5 +230,54 @@ func TestCacheKeyIgnoresKey(t *testing.T) {
 	b := metadata.CacheKey("GET", "https://x/volumes?q=a&key=two", nil, []string{"key"}, "")
 	if a != b {
 		t.Error("the key must not be part of the cache key")
+	}
+}
+
+func TestQuotaPerDayPausesForHours(t *testing.T) {
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write(fixture(t, "quota_day.json"))
+	}))
+	defer srv.Close()
+	// The factory installs the classifier on the shared client.
+	c := metadatatest.Client("googlebooks")
+	c.MaxRetries = 3
+	if _, err := googlebooks.Factory().New(metadata.Env{Client: c}); err != nil {
+		t.Fatal(err)
+	}
+	p := googlebooks.New(c, "", srv.URL)
+	_, err := p.SearchBook(context.Background(), metadata.Query{Title: "x"})
+	var rl *metadata.RateLimitedError
+	if !errors.As(err, &rl) || rl.RetryAfter < time.Hour || rl.RetryAfter > 25*time.Hour {
+		t.Fatalf("want a long rate limit, got %v", err)
+	}
+	if hits != 1 {
+		t.Errorf("%d requests: no retries within minutes", hits)
+	}
+	// Later requests do not reach the server either.
+	if _, err := p.GetBook(context.Background(), "pD6arNyKyi8C"); !errors.As(err, &rl) || hits != 1 {
+		t.Errorf("%v, %d requests", err, hits)
+	}
+	if !metadata.IsTemporary(err) {
+		t.Error("the quota is a temporary condition")
+	}
+}
+
+func TestClassifyError(t *testing.T) {
+	now := time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC) // 12:00 Pacific
+	body := fixture(t, "quota_day.json")
+	d := googlebooks.ClassifyError(429, body, now)
+	if d != 12*time.Hour+5*time.Minute {
+		t.Errorf("until the next Pacific midnight: %v", d)
+	}
+	// Just before the reset it is still an hour at least.
+	if d := googlebooks.ClassifyError(429, body, time.Date(2026, 12, 3, 7, 58, 0, 0, time.UTC)); d != time.Hour {
+		t.Errorf("%v", d)
+	}
+	if googlebooks.ClassifyError(429, []byte(`{"error":{"message":"Rate Limit Exceeded: Queries per minute"}}`), now) != 0 ||
+		googlebooks.ClassifyError(500, body, now) != 0 {
+		t.Error("only the daily quota is special")
 	}
 }

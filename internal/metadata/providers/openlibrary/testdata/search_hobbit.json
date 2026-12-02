@@ -11,8 +11,8 @@
       "cover_i": 8406786,
       "isbn": ["9780261102217", "0261102214", "not-an-isbn", "9780261102217"],
       "cover_edition_key": "OL26331930M",
-      "edition_key": ["OL26331930M", "OL7353617M"],
-      "language": ["eng", "ger"]
+      "edition_key": ["OL26331930M", "OL7777777M"],
+      "language": ["ger"]
     },
     {
       "key": "/works/OL1234W",

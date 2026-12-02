@@ -41,7 +41,11 @@ type Info struct {
 	Name                string
 	MediaTypes          []MediaType
 	RequiresCredentials bool
-	Capabilities        Capabilities
+	// CredentialFields are the values the admin enters for the provider. Empty means one API key
+	// field (see Fields). With several fields the stored credentials are a JSON object that maps
+	// each field's Name to its value; use ParseCredentials to read it.
+	CredentialFields []CredentialField
+	Capabilities     Capabilities
 	// Description is one sentence for the admin page (the web UI has translations of its own).
 	Description string
 	// KeyURL is the page where an API key or token is requested; empty for providers without one.
@@ -54,6 +58,24 @@ type Info struct {
 	// Defaults, which the admin can override in the provider's settings.
 	Rate     Rate
 	CacheTTL time.Duration
+}
+
+// CredentialField is one input of the credentials form.
+type CredentialField struct {
+	Name   string // key in the stored JSON object, e.g. "username"
+	Label  string // suffix of the translation key metadata.field.<Label> in the web UI
+	Secret bool   // shown as a password field
+}
+
+// DefaultCredentialFields is the single key field of providers that declare none.
+var DefaultCredentialFields = []CredentialField{{Name: "api_key", Label: "api_key", Secret: true}}
+
+// Fields returns the credential fields of the provider, by default one API key.
+func (i Info) Fields() []CredentialField {
+	if len(i.CredentialFields) == 0 {
+		return DefaultCredentialFields
+	}
+	return i.CredentialFields
 }
 
 // Supports reports whether the provider serves the media type.

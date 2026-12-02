@@ -1,0 +1,8 @@
+{"id":9001,"publisher":{"id":4,"name":"Image Comics"},"imprint":null,"series":{"id":2078,"name":"Saga","sort_name":"Saga","volume":1,"series_type":{"id":1,"name":"Ongoing Series"},"genres":[]},
+ "number":"1","alt_number":"","title":"","name":["Chapter One","Prologue"],"cover_date":"2012-03-01","store_date":"2012-03-14","foc_date":"2012-02-20",
+ "price":"2.99","rating":{"id":3,"name":"Mature"},"sku":"JAN120520","isbn":"978-1-60706-601-9","upc":"70985301082300111","page":44,
+ "desc":"<p>The first issue.</p>","image":"https://static.metron.cloud/media/issue/2012/saga-1.jpg","cover_hash":"abc",
+ "credits":[{"id":1,"creator":"Brian K. Vaughan","role":[{"id":1,"name":"Writer"}]},
+            {"id":2,"creator":"Fiona Staples","role":[{"id":2,"name":"Artist"},{"id":3,"name":"Colorist"},{"id":4,"name":"Cover"}]},
+            {"id":3,"creator":"Someone","role":[{"id":9,"name":"Other"}]}],
+ "characters":[],"teams":[],"reprints":[],"variants":[],"cv_id":300001,"resource_url":"https://metron.cloud/issue/9001/","modified":"2024-01-01T00:00:00-05:00"}

@@ -57,3 +57,21 @@ func TestInvertName(t *testing.T) {
 		}
 	}
 }
+
+// Numbers of providers and of file names meet in the same float64, so "v01" and "#001" match
+// "1" and "001", and "1.5" stays 1.5.
+func TestParseNumber(t *testing.T) {
+	for in, want := range map[string]float64{"1": 1, "01": 1, "001": 1, " 12 ": 12, "#7": 7, "1.5": 1.5, "0": 0, "100.25": 100.25} {
+		if got, ok := metadata.ParseNumber(in); !ok || got != want {
+			t.Errorf("%q: %v %v, want %v", in, got, ok, want)
+		}
+		if v := metadata.ParseVolume("v" + in); in[0] != '#' && (v == nil || *v != want) {
+			t.Errorf("file name v%s is not %v", in, want)
+		}
+	}
+	for _, in := range []string{"", "1AU", "Annual 1", "½", "-1", "1/2", "abc", "1.2.3", "1,5"} {
+		if got, ok := metadata.ParseNumber(in); ok {
+			t.Errorf("%q: %v must not be a number", in, got)
+		}
+	}
+}

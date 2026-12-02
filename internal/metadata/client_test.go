@@ -136,6 +136,26 @@ func TestClientLongRetryAfterIsReturned(t *testing.T) {
 	}
 }
 
+// ComicVine answers 420 when its hourly quota is used up, without Retry-After.
+func TestClientStatus420IsRateLimited(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(metadata.StatusEnhanceYourCalm)
+	}))
+	defer srv.Close()
+	clock := newClock()
+	c := testClient(clock)
+	_, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+	var rl *metadata.RateLimitedError
+	if !errors.As(err, &rl) || rl.RetryAfter < time.Minute || !metadata.IsTemporary(err) {
+		t.Fatalf("err = %v", err)
+	}
+	if calls.Load() != 1 || len(clock.sleeps) != 0 || c.Cooldown() < time.Minute {
+		t.Errorf("%d requests, sleeps %v, cooldown %v", calls.Load(), clock.sleeps, c.Cooldown())
+	}
+}
+
 func TestClientBackoffWithJitter(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -328,5 +348,78 @@ func TestCacheKeyAndPrune(t *testing.T) {
 	n, err := cache.Prune(t.Context())
 	if err != nil || n != 3 || count(t, conn, `SELECT COUNT(*) FROM metadata_cache`) != 1 {
 		t.Fatalf("pruned %d, err %v", n, err)
+	}
+}
+
+func TestClientClassifyTurnsAnErrorIntoALongPause(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		http.Error(w, "daily quota gone", http.StatusTooManyRequests) // no Retry-After
+	}))
+	defer srv.Close()
+	clock := newClock()
+	c := testClient(clock)
+	c.Classify = func(status int, body []byte, _ time.Time) time.Duration {
+		if status == http.StatusTooManyRequests && strings.Contains(string(body), "daily quota") {
+			return 6 * time.Hour
+		}
+		return 0
+	}
+	var rl *metadata.RateLimitedError
+	_, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+	if !errors.As(err, &rl) || rl.RetryAfter != 6*time.Hour || calls.Load() != 1 || len(clock.sleeps) != 0 {
+		t.Fatalf("%v after %d calls and sleeps %v", err, calls.Load(), clock.sleeps)
+	}
+	// Other requests of the provider fail at once instead of keeping a worker asleep for hours.
+	_, err = c.Do(t.Context(), metadata.Request{URL: srv.URL + "/other"})
+	if !errors.As(err, &rl) || rl.RetryAfter < 5*time.Hour || calls.Load() != 1 || len(clock.sleeps) != 0 {
+		t.Fatalf("%v after %d calls and sleeps %v", err, calls.Load(), clock.sleeps)
+	}
+	if !metadata.IsTemporary(err) {
+		t.Error("a pause is temporary")
+	}
+	clock.Advance(7 * time.Hour)
+	_, _ = c.Do(t.Context(), metadata.Request{URL: srv.URL + "/later"})
+	if calls.Load() != 2 {
+		t.Errorf("the pause is over, the server should be asked again: %d calls", calls.Load())
+	}
+}
+
+func TestClientCheckRejectsAnswerAndDoesNotCacheIt(t *testing.T) {
+	conn, _ := openDB(t)
+	var calls atomic.Int32
+	var blocked atomic.Bool
+	blocked.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if blocked.Load() {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>check</html>"))
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	clock := newClock()
+	c := testClient(clock)
+	c.Cache, c.TTL = &metadata.Cache{DB: conn, Now: clock.Now}, time.Hour
+	errBot := errors.New("bot check")
+	c.Check = func(r *metadata.Response) error {
+		if strings.Contains(r.Header.Get("Content-Type"), "html") {
+			return errBot
+		}
+		return nil
+	}
+	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL}); !errors.Is(err, errBot) || calls.Load() != 1 {
+		t.Fatalf("%v after %d calls (no retries)", err, calls.Load())
+	}
+	if !metadata.IsTemporary(errBot) {
+		t.Error("an error of the check is temporary")
+	}
+	blocked.Store(false)
+	resp, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+	if err != nil || resp.Cached || string(resp.Body) != `{"ok":true}` || resp.URL != srv.URL {
+		t.Fatalf("%v %+v: the refused answer must not have been cached", err, resp)
 	}
 }

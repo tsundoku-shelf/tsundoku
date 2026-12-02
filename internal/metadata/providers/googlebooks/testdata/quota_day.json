@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": 429,
+    "message": "Quota exceeded for quota metric 'Queries' and limit 'Queries per day' of service 'books.googleapis.com' for consumer 'project_number:1234567890'.",
+    "status": "RESOURCE_EXHAUSTED",
+    "details": [
+      {"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "RATE_LIMIT_EXCEEDED", "domain": "googleapis.com",
+       "metadata": {"quota_limit": "defaultPerDayPerProject", "service": "books.googleapis.com", "quota_metric": "books.googleapis.com/default"}}
+    ]
+  }
+}

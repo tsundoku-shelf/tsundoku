@@ -1,0 +1,8 @@
+{"error":"OK","limit":100,"offset":0,"number_of_page_results":6,"number_of_total_results":6,"status_code":1,"version":"1.0","results":[
+ {"id":300001,"issue_number":"1","name":"Chapter One","cover_date":"2012-03-01","store_date":"2012-03-14","image":{"original_url":"https://cv/saga1.jpg","super_url":"https://cv/saga1-l.jpg"}},
+ {"id":300002,"issue_number":"002","name":null,"cover_date":"2012-04-00","store_date":null,"image":{"original_url":"https://cv/saga2.jpg"}},
+ {"id":300003,"issue_number":"2.5","name":"Interlude","cover_date":"2012-05-01","store_date":"","image":null},
+ {"id":300004,"issue_number":"1AU","name":"Age of Ultron tie-in","cover_date":"2013-01-01","store_date":null,"image":{"original_url":"https://cv/au.jpg"}},
+ {"id":300005,"issue_number":"Annual 1","name":"","cover_date":"2013-01-01","store_date":null,"image":null},
+ {"id":300006,"issue_number":"1","name":"Variant duplicate","cover_date":"2012-03-01","store_date":null,"image":{"original_url":"https://cv/dup.jpg"}}
+]}

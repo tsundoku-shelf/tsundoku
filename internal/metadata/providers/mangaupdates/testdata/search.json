@@ -1,0 +1,8 @@
+{"total_hits":2,"page":1,"per_page":10,"results":[
+ {"record":{"series_id":55099335,"title":"Berserk","url":"https://www.mangaupdates.com/series/pb8uwds/berserk",
+  "description":"Guts, a former mercenary &amp; swordsman...<br />Dark fantasy.","image":{"url":{"original":"https://cdn.mangaupdates.com/image/i1.jpg","thumb":"https://cdn.mangaupdates.com/image/thumb/i1.jpg"},"height":500,"width":350},
+  "type":"Manga","year":"1989","bayesian_rating":9.36,"rating_votes":40000,"genres":[{"genre":"Action"}],"latest_chapter":376},
+  "hit_title":"Berserk","metadata":{"user_list":null}},
+ {"record":{"series_id":123,"title":"Berserk of Gluttony","url":"https://www.mangaupdates.com/series/x/berserk-of-gluttony","description":null,"image":{"url":{"original":null,"thumb":null}},"type":"Novel","year":"","genres":[]},"hit_title":"Berserk of Gluttony"},
+ {"record":{"series_id":0,"title":""}}
+]}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.1</version><numberOfRecords>1</numberOfRecords><records><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+<leader>02345nam a2200541 c 4500</leader>
+<controlfield tag="001">1234567890</controlfield>
+<controlfield tag="003">DE-101</controlfield>
+<controlfield tag="008">240601s2024    gw ||||| |||| 00||||ger c</controlfield>
+<datafield tag="020" ind1=" " ind2=" "><subfield code="a">9783551750198</subfield><subfield code="c">kart.: EUR 7.00 (DE)</subfield><subfield code="9">978-3-551-75019-8</subfield></datafield>
+<datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield><subfield code="h">jpn</subfield></datafield>
+<datafield tag="100" ind1="1" ind2=" "><subfield code="a">Oda, Eiichirō</subfield><subfield code="e">Verfasser</subfield><subfield code="4">aut</subfield></datafield>
+<datafield tag="245" ind1="1" ind2="0"><subfield code="a">One Piece - Heroines 1</subfield><subfield code="c">Eiichiro Oda</subfield></datafield>
+<datafield tag="264" ind1=" " ind2="1"><subfield code="b">Carlsen Manga</subfield><subfield code="c">2024</subfield></datafield>
+<datafield tag="264" ind1=" " ind2="1"><subfield code="a">Hamburg</subfield><subfield code="b">Carlsen</subfield><subfield code="c">2024</subfield></datafield>
+<datafield tag="300" ind1=" " ind2=" "><subfield code="a">192 Seiten</subfield></datafield>
+<datafield tag="490" ind1="0" ind2=" "><subfield code="a">Carlsen Manga</subfield></datafield>
+<datafield tag="490" ind1="0" ind2=" "><subfield code="a">One Piece</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Oda, Eiichirō</subfield><subfield code="t">One Piece</subfield><subfield code="g">dt.</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Nakamura, Hideaki</subfield></datafield>
+</record></recordData><recordPosition>1</recordPosition></record></records><echoedSearchRetrieveRequest><version>1.1</version><query>x</query><recordSchema>MARC21-xml</recordSchema></echoedSearchRetrieveRequest></searchRetrieveResponse>

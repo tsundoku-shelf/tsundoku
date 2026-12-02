@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -16,9 +17,11 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/dnb"
 )
 
-// The fixtures are written by hand after the MARC 21 / SRU format of services.dnb.de, not captured
-// live. They contain what the real records are known for: non-sorting marks, ISBD punctuation,
-// relator codes in $4, 264 and 260 variants.
+// record_hp.xml, record_onepiece.xml, search_hp.xml and blurb_hp.html follow real SRU answers and the
+// blurb service of services.dnb.de as captured on 2026-12-02 (IDNs and some values made up): no 520, the
+// blurb behind 856 "Inhaltstext", 700 analytical entries with $t, several 264 and 490, the publisher
+// series "Carlsen" 1693. The Hobbit fixtures are written by hand and have non-sorting marks, ISBD
+// punctuation, relator codes in $4 and 264/260 variants.
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -33,6 +36,23 @@ type server struct {
 	*httptest.Server
 	mu      sync.Mutex
 	queries []string
+	fetched []string // hosts and paths of blurb requests, as the client addressed them
+}
+
+func (s *server) blurbs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.fetched)
+}
+
+// rewriter sends every request to the test server and tells it the host that was meant.
+type rewriter struct{ target *url.URL }
+
+func (rw rewriter) RoundTrip(r *http.Request) (*http.Response, error) {
+	r2 := r.Clone(r.Context())
+	r2.Header.Set("X-Orig-Url", r.URL.String())
+	r2.URL.Scheme, r2.URL.Host = rw.target.Scheme, rw.target.Host
+	return http.DefaultTransport.RoundTrip(r2)
 }
 
 func (s *server) cqls() []string {
@@ -59,6 +79,14 @@ func newServer(t *testing.T) *server {
 			switch {
 			case cql == "num=9783608963762", cql == "idn=1176204537":
 				name = "record_de.xml"
+			case cql == "num=9783551551672", cql == "idn=958577617":
+				name = "record_hp.xml"
+			case cql == "idn=1330000001":
+				name = "record_hp_deluxe.xml"
+			case cql == "idn=1234567890":
+				name = "record_onepiece.xml"
+			case strings.Contains(cql, "Harry Potter"):
+				name = "search_hp.xml"
 			case cql == "idn=1055555555":
 				name = "record_part.xml"
 			case strings.Contains(cql, "Hobbit"):
@@ -67,16 +95,15 @@ func newServer(t *testing.T) *server {
 				name = "diagnostic.xml"
 			}
 			_, _ = w.Write(fixture(t, name))
-		case "/cover":
-			switch r.URL.Query().Get("isbn") {
-			case "9783608963762":
-				w.Header().Set("Content-Type", "image/png")
-				_, _ = w.Write(fixture(t, "cover.png"))
-			case "9780261102217":
-				w.Header().Set("Content-Type", "text/html")
-				_, _ = w.Write(fixture(t, "cover_missing.html"))
-			default:
-				http.NotFound(w, r)
+		case "/plus/idn/958577617/blurb/", "/plus/idn/1176204537/blurb/":
+			s.mu.Lock()
+			s.fetched = append(s.fetched, r.Header.Get("X-Orig-Url"))
+			s.mu.Unlock()
+			w.Header().Set("Content-Type", "text/html")
+			if r.URL.Path == "/plus/idn/958577617/blurb/" {
+				_, _ = w.Write(fixture(t, "blurb_hp.html"))
+			} else {
+				_, _ = w.Write(fixture(t, "blurb_hobbit.html"))
 			}
 		default:
 			http.NotFound(w, r)
@@ -86,9 +113,15 @@ func newServer(t *testing.T) *server {
 	return s
 }
 
-func provider(s *server) *dnb.Provider {
-	return dnb.New(metadatatest.Client("dnb"), s.URL+"/sru", s.URL+"/cover")
+// client sends all requests to the test server (the blurbs live on services.dnb.de).
+func client(s *server) *metadata.Client {
+	c := metadatatest.Client("dnb")
+	u, _ := url.Parse(s.URL)
+	c.HTTP = &http.Client{Transport: rewriter{u}}
+	return c
 }
+
+func provider(s *server) *dnb.Provider { return dnb.New(client(s), s.URL+"/sru") }
 
 func TestInfo(t *testing.T) {
 	i := dnb.Info()
@@ -133,8 +166,11 @@ func TestGetBookMapsMARC(t *testing.T) {
 	if want := "Bilbo Beutlin ist ein Hobbit.\n\nEr liebt Ruhe und Bequemlichkeit."; b.Summary != want {
 		t.Errorf("summary %q", b.Summary)
 	}
-	if len(b.CoverURLs) != 1 || b.CoverURLs[0] != s.URL+"/cover?isbn=9783608963762" {
-		t.Errorf("covers %v", b.CoverURLs)
+	if len(b.CoverURLs) != 0 {
+		t.Errorf("covers %v: the DNB cover service is not usable from a server", b.CoverURLs)
+	}
+	if want := []string{"https://services.dnb.de/plus/idn/1176204537/blurb/"}; !slices.Equal(s.blurbs(), want) {
+		t.Errorf("blurb requests %v", s.blurbs())
 	}
 	if len(b.Links) != 1 || b.Links[0].URL != "https://d-nb.info/1176204537" {
 		t.Errorf("links %v", b.Links)
@@ -151,7 +187,7 @@ func TestGetBookPartTitle(t *testing.T) {
 		t.Errorf("title %q", b.Title)
 	}
 	// Only a 264 with second indicator 3 (manufacture) exists; it is better than nothing.
-	if b.Publisher != "Penhaligon" || b.Year != 2010 || b.ISBN != "" || len(b.CoverURLs) != 0 {
+	if b.Publisher != "Penhaligon" || b.Year != 2010 || b.ISBN != "" || len(b.CoverURLs) != 0 || b.Summary != "" {
 		t.Errorf("%+v", b)
 	}
 	if len(b.Authors) != 1 || b.Authors[0].Name != "George R. R. Martin" {
@@ -176,30 +212,6 @@ func TestGetBookNotFound(t *testing.T) {
 	}
 }
 
-func TestCoverThatIsNotAnImageIsMissing(t *testing.T) {
-	s := newServer(t)
-	// The English record's ISBN: the cover service answers 200 with an HTML page.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/sru" {
-			_, _ = w.Write(fixture(t, "search_hobbit.xml"))
-			return
-		}
-		s.Config.Handler.ServeHTTP(w, r)
-	}))
-	defer srv.Close()
-	p := dnb.New(metadatatest.Client("dnb"), srv.URL+"/sru", srv.URL+"/cover")
-	b, err := p.GetBook(context.Background(), "1002345678")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(b.CoverURLs) != 0 {
-		t.Errorf("covers %v", b.CoverURLs)
-	}
-	if b.Publisher != "HarperCollins" || b.ReleaseDate != "2012" || b.PageCount != 320 || b.Language != "en" || b.Title != "The Hobbit" {
-		t.Errorf("%+v", b)
-	}
-}
-
 func TestSearchByISBN(t *testing.T) {
 	s := newServer(t)
 	got, err := provider(s).SearchBook(context.Background(), metadata.Query{Title: "x", ISBN: "3608963766"})
@@ -208,9 +220,11 @@ func TestSearchByISBN(t *testing.T) {
 	}
 	c := got[0]
 	if c.ExternalID != "1176204537" || c.Title != "Der Hobbit" || c.Year != 2019 || !slices.Equal(c.Authors, []string{"J. R. R. Tolkien"}) ||
-		!slices.Equal(c.ISBNs, []string{"9783608963762"}) || c.CoverURL != s.URL+"/cover?isbn=9783608963762" ||
-		c.URL != "https://d-nb.info/1176204537" || !strings.HasPrefix(c.Summary, "Bilbo") {
+		!slices.Equal(c.ISBNs, []string{"9783608963762"}) || c.CoverURL != "" || c.URL != "https://d-nb.info/1176204537" || c.Summary != "" {
 		t.Errorf("%+v", c)
+	}
+	if len(s.blurbs()) != 0 {
+		t.Errorf("a search must not fetch blurbs: %v", s.blurbs())
 	}
 	if q := s.cqls(); len(q) != 1 || q[0] != "num=9783608963762" {
 		t.Errorf("queries %v (ISBN-10 is converted to ISBN-13)", q)
@@ -247,7 +261,7 @@ func TestSearchWithoutResultRetriesWithoutAuthor(t *testing.T) {
 		s.Config.Handler.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	p := dnb.New(metadatatest.Client("dnb"), srv.URL+"/sru", srv.URL+"/cover")
+	p := dnb.New(metadatatest.Client("dnb"), srv.URL+"/sru")
 	got, err := p.SearchBook(context.Background(), metadata.Query{Title: "Hobbit", Authors: []string{"Nobody"}})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("%v %v", got, err)
@@ -273,17 +287,164 @@ func TestSRUErrorsAndBrokenAnswers(t *testing.T) {
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("<html><body>")) }))
 	defer srv.Close()
-	p := dnb.New(metadatatest.Client("dnb"), srv.URL, srv.URL)
+	p := dnb.New(metadatatest.Client("dnb"), srv.URL)
 	if _, err := p.SearchBook(context.Background(), metadata.Query{Title: "x"}); err == nil {
 		t.Error("broken XML must fail")
 	}
 	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "x", http.StatusBadGateway) }))
 	defer down.Close()
-	p = dnb.New(metadatatest.Client("dnb"), down.URL, down.URL)
+	p = dnb.New(metadatatest.Client("dnb"), down.URL)
 	if _, err := p.GetBook(context.Background(), "1176204537"); !metadata.IsTemporary(err) {
 		t.Errorf("%v", err)
 	}
 	if _, err := p.SearchSeries(context.Background(), metadata.Query{}); !errors.Is(err, metadata.ErrUnsupported) {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestGetBookRealHarryPotter(t *testing.T) {
+	s := newServer(t)
+	b, err := provider(s).GetBook(context.Background(), "958577617")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Title != "Harry Potter und der Stein der Weisen" || b.ISBN != "9783551551672" || b.Publisher != "Carlsen" || b.Year != 2018 ||
+		b.PageCount != 335 || b.Language != "de" {
+		t.Errorf("%+v", b)
+	}
+	// The analytical 700 ($t) is no contributor but the original title of the translation.
+	wantAuthors := []metadata.Person{
+		{Name: "J. K. Rowling", Role: metadata.RoleAuthor},
+		{Name: "Klaus Fritz", Role: metadata.RoleTranslator},
+		{Name: "Mary GrandPré", Role: metadata.RoleArtist}, // no $4, only $e Illustrator
+	}
+	if !slices.Equal(b.Authors, wantAuthors) {
+		t.Errorf("authors %+v", b.Authors)
+	}
+	if b.OriginalTitle != "Harry Potter and the philosopher's stone" {
+		t.Errorf("original title %q", b.OriginalTitle)
+	}
+	// "Carlsen" 1693 (490 and 830) is the publisher's paperback line, not the story series.
+	if b.SeriesName != "" || b.SeriesIndex != nil {
+		t.Errorf("series %q %v", b.SeriesName, b.SeriesIndex)
+	}
+	// The blurb comes from the DNB service only; the link to carlsen.de is ignored. HTML becomes text.
+	want := "Bis zu seinem elften Geburtstag glaubt Harry Potter, er sei ein ganz normaler Junge. Doch dann kommt ein Brief aus Hogwarts.\n\n" +
+		"Dies ist der erste Band der weltberühmten Serie.\n\nAlle Bände der Serie:\n\n" +
+		"Harry Potter und der Stein der Weisen\n\nHarry Potter und die Kammer des Schreckens"
+	if b.Summary != want {
+		t.Errorf("summary %q", b.Summary)
+	}
+	if got := s.blurbs(); !slices.Equal(got, []string{"https://services.dnb.de/plus/idn/958577617/blurb/"}) {
+		t.Errorf("blurb requests %v", got)
+	}
+	if len(b.CoverURLs) != 0 {
+		t.Errorf("covers %v", b.CoverURLs)
+	}
+}
+
+func TestGetBookRealOnePiece(t *testing.T) {
+	s := newServer(t)
+	b, err := provider(s).GetBook(context.Background(), "1234567890")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Title != "One Piece - Heroines 1" || b.ISBN != "9783551750198" || b.PageCount != 192 || b.Year != 2024 {
+		t.Errorf("%+v", b)
+	}
+	// The first 264 $b ("Carlsen Manga", no place) is the publisher.
+	if b.Publisher != "Carlsen Manga" {
+		t.Errorf("publisher %q", b.Publisher)
+	}
+	// 490 ind1=0 without $v is the series name; the publisher's "Carlsen Manga" is not.
+	if b.SeriesName != "One Piece" || b.SeriesIndex != nil {
+		t.Errorf("series %q %v", b.SeriesName, b.SeriesIndex)
+	}
+	// 700 with $t is the original work (no contributor); one without role is not credited.
+	if len(b.Authors) != 1 || b.Authors[0].Name != "Eiichirō Oda" || b.OriginalTitle != "One Piece" {
+		t.Errorf("authors %+v original %q", b.Authors, b.OriginalTitle)
+	}
+	if b.Summary != "" || len(s.blurbs()) != 0 {
+		t.Errorf("no 856: summary %q requests %v", b.Summary, s.blurbs())
+	}
+}
+
+func TestSearchRealRecordsAndPageCounts(t *testing.T) {
+	s := newServer(t)
+	got, err := provider(s).SearchBook(context.Background(), metadata.Query{Title: "Harry Potter und der Stein der Weisen", Authors: []string{"Rowling"}})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if got[0].ExternalID != "1330000001" || got[1].ExternalID != "958577617" || got[1].Year != 2018 {
+		t.Errorf("%+v", got)
+	}
+	if len(s.blurbs()) != 0 {
+		t.Errorf("blurbs fetched during a search: %v", s.blurbs())
+	}
+	b, err := provider(s).GetBook(context.Background(), "1330000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// "4192 Seiten", and 490 ind1=0 as the series.
+	if b.PageCount != 4192 || b.SeriesName != "Harry Potter" || b.Summary != "" {
+		t.Errorf("%+v", b)
+	}
+}
+
+func TestOnlyBlurbsOfTheDNBServiceAreFetched(t *testing.T) {
+	record := func(urls ...string) string {
+		var sb strings.Builder
+		sb.WriteString(`<?xml version="1.0"?><searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim"><controlfield tag="001">958577617</controlfield><datafield tag="245" ind1="1" ind2="0"><subfield code="a">T</subfield></datafield>`)
+		for _, u := range urls {
+			sb.WriteString(`<datafield tag="856" ind1="4" ind2="2"><subfield code="3">Inhaltstext</subfield><subfield code="u">` + u + `</subfield></datafield>`)
+		}
+		sb.WriteString(`<datafield tag="856" ind1="4" ind2="2"><subfield code="3">Inhaltsverzeichnis</subfield><subfield code="u">https://services.dnb.de/plus/idn/958577617/blurb/</subfield></datafield>`)
+		sb.WriteString(`</record></recordData></record></records></searchRetrieveResponse>`)
+		return sb.String()
+	}
+	for _, u := range []string{
+		"http://www.carlsen.de", "https://example.com/plus/idn/958577617/blurb/", "https://services.dnb.de.evil.example/plus/idn/958577617/blurb/",
+		"https://user@services.dnb.de/plus/idn/958577617/blurb/", "https://services.dnb.de/other/958577617", "https://services.dnb.de:8443/plus/idn/958577617/blurb/",
+		"ftp://services.dnb.de/plus/idn/958577617/blurb/", "services.dnb.de/plus/idn/958577617/blurb/", "%zz",
+	} {
+		var hosts []string
+		var mu sync.Mutex
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/sru" {
+				_, _ = w.Write([]byte(record(u)))
+				return
+			}
+			mu.Lock()
+			hosts = append(hosts, r.Header.Get("X-Orig-Url"))
+			mu.Unlock()
+			_, _ = w.Write([]byte("<p>x</p>"))
+		}))
+		c := metadatatest.Client("dnb")
+		tu, _ := url.Parse(srv.URL)
+		c.HTTP = &http.Client{Transport: rewriter{tu}}
+		b, err := dnb.New(c, srv.URL+"/sru").GetBook(context.Background(), "958577617")
+		srv.Close()
+		if err != nil || b.Summary != "" || len(hosts) != 0 {
+			t.Errorf("%q: %v summary %q requests %v", u, err, b.Summary, hosts)
+		}
+	}
+}
+
+func TestBlurbFailureOnlyCostsTheSummary(t *testing.T) {
+	s := newServer(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sru" {
+			s.Config.Handler.ServeHTTP(w, r)
+			return
+		}
+		http.Error(w, "down", http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	c := metadatatest.Client("dnb")
+	tu, _ := url.Parse(srv.URL)
+	c.HTTP = &http.Client{Transport: rewriter{tu}}
+	b, err := dnb.New(c, srv.URL+"/sru").GetBook(context.Background(), "958577617")
+	if err != nil || b.Title == "" || b.Summary != "" {
+		t.Errorf("%v %+v", err, b)
 	}
 }

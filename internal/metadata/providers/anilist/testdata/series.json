@@ -1,0 +1,14 @@
+{"data":{"Media":{"id":30013,"idMal":104,"title":{"romaji":"Yotsuba to!","english":"Yotsuba&!","native":"よつばと!"},
+ "synonyms":["Yotsubato!","Yotsuba&!","よつばと！"],
+ "description":"The daily life of a curious girl.<br><br><i>Her father is a translator.</i><br>Very funny.",
+ "status":"RELEASING","format":"MANGA","startDate":{"year":2003,"month":3,"day":21},"volumes":null,
+ "genres":["Comedy","Slice of Life"],"isAdult":false,"siteUrl":"https://anilist.co/manga/30013",
+ "coverImage":{"extraLarge":"https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30013.jpg","large":"https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx30013.jpg"},
+ "tags":[{"name":"Primarily Child Cast","rank":95,"isMediaSpoiler":false,"isGeneralSpoiler":false},
+         {"name":"Iyashikei","rank":80,"isMediaSpoiler":false,"isGeneralSpoiler":false},
+         {"name":"Twist Ending","rank":90,"isMediaSpoiler":true,"isGeneralSpoiler":false},
+         {"name":"Rare Tag","rank":20,"isMediaSpoiler":false,"isGeneralSpoiler":false}],
+ "staff":{"edges":[
+  {"role":"Story & Art","node":{"name":{"full":"Kiyohiko Azuma"}}},
+  {"role":"Original Creator","node":{"name":{"full":"Some Creator"}}},
+  {"role":"Translator (English)","node":{"name":{"full":"Amy Forsyth"}}}]}}}}

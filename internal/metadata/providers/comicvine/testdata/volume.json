@@ -1,0 +1,6 @@
+{"error":"OK","limit":1,"offset":0,"number_of_page_results":1,"number_of_total_results":1,"status_code":1,"version":"1.0","results":
+ {"id":18057,"name":"Saga","aliases":"Saga (Image)\nSaga\nSaga Comics","start_year":"2012","count_of_issues":66,
+  "deck":"An epic space opera.","description":"<p>Two soldiers from opposite sides of a war fall in love.</p><h4>Collected Editions</h4><ul><li>Volume 1</li><li>Volume 2</li></ul>",
+  "publisher":{"id":513,"name":"Image"},
+  "image":{"original_url":"https://comicvine.gamespot.com/a/uploads/original/1/1/saga.jpg","super_url":"https://comicvine.gamespot.com/a/uploads/scale_large/1/1/saga.jpg"},
+  "site_detail_url":"https://comicvine.gamespot.com/saga/4050-18057/","resource_type":"volume"}}

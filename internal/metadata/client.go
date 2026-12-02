@@ -35,7 +35,17 @@ type HTTPError struct {
 func (e *HTTPError) Error() string { return fmt.Sprintf("%s: HTTP %d", e.URL, e.Status) }
 
 // Temporary reports whether trying again later may help.
-func (e *HTTPError) Temporary() bool { return e.Status >= 500 || e.Status == 408 || e.Status == 429 }
+func (e *HTTPError) Temporary() bool {
+	return e.Status >= 500 || e.Status == 408 || e.Status == 429 || e.Status == StatusEnhanceYourCalm
+}
+
+// StatusEnhanceYourCalm is the non-standard 420 that ComicVine answers when its hourly limit is
+// reached; it is handled like 429.
+const StatusEnhanceYourCalm = 420
+
+// rateLimitPause is how long requests wait after a 420, which comes without Retry-After and means
+// an hourly quota is used up. It is longer than MaxWait, so the job is put back into the queue.
+const rateLimitPause = 10 * time.Minute
 
 // RateLimitedError means the provider asked us to wait longer than the client is willing to block.
 // The job runner puts the job back into the queue for RetryAfter.
@@ -97,6 +107,8 @@ type Response struct {
 	Header http.Header // nil if served from the cache
 	Body   []byte
 	Cached bool
+	// URL is the address that answered after redirects; empty if served from the cache.
+	URL string
 }
 
 // Client is the HTTP client every provider uses. Per provider it enforces a token bucket, backs
@@ -119,6 +131,18 @@ type Client struct {
 	MaxWait time.Duration
 	// MaxBody limits the size of a response (default 16 MiB).
 	MaxBody int64
+	// Classify lets a provider recognise error responses that the status alone does not explain, for
+	// instance a daily quota that is used up (HTTP 429 without Retry-After). It gets the status and
+	// the body and returns how long the provider should be left alone, or 0 for "no special case".
+	// A wait longer than MaxWait is not slept through: the client answers with a RateLimitedError
+	// at once, without retrying, and holds back every further request of the provider that long.
+	// Set it before the client is used (in the provider factory).
+	Classify func(status int, body []byte, now time.Time) time.Duration
+	// Check lets a provider refuse an answer with status 2xx that is not what the API would send, for
+	// instance the HTML page of a bot check. An error from it is returned as it is (so it is
+	// temporary unless it is wrapped in Permanent), the answer is not cached and not retried. Set it
+	// before the client is used.
+	Check func(*Response) error
 	// Sleep and Now can be replaced in tests.
 	Sleep func(context.Context, time.Duration) error
 	Now   func() time.Time
@@ -185,10 +209,15 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 	retries := cmpOr(c.MaxRetries, 3)
 	var lastErr error
 	for attempt := 0; attempt <= retries; attempt++ {
-		if err := c.wait(ctx); err != nil {
+		if err := c.wait(ctx, req); err != nil {
 			return nil, err
 		}
 		resp, retryAfter, err := c.once(ctx, req)
+		if err == nil && c.Check != nil && resp.Status/100 == 2 {
+			if err := c.Check(resp); err != nil {
+				return nil, err
+			}
+		}
 		if err == nil {
 			if key != "" {
 				t := ttl
@@ -226,14 +255,19 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 	return nil, lastErr
 }
 
-// wait blocks until the provider's cooldown is over and a token is available.
-func (c *Client) wait(ctx context.Context) error {
+// wait blocks until the provider's cooldown is over and a token is available. A cooldown longer than
+// MaxWait is not slept through, so that no worker hangs for hours: the request fails with a
+// RateLimitedError and the job is queued again for later.
+func (c *Client) wait(ctx context.Context, req Request) error {
 	for {
 		c.mu.Lock()
 		d := c.blockedUntil.Sub(c.now())
 		c.mu.Unlock()
 		if d <= 0 {
 			break
+		}
+		if d > cmpOr(c.MaxWait, 30*time.Second) {
+			return &RateLimitedError{URL: safeURL(req), RetryAfter: d}
 		}
 		if err := c.sleep(ctx, d); err != nil {
 			return err
@@ -310,12 +344,20 @@ func (c *Client) once(ctx context.Context, req Request) (*Response, time.Duratio
 		return nil, 0, &HTTPError{Status: http.StatusRequestEntityTooLarge, URL: safeURL(req), Body: "response too large"}
 	}
 	if resp.StatusCode/100 == 2 || resp.StatusCode == http.StatusNotFound {
-		return &Response{Status: resp.StatusCode, Header: resp.Header, Body: data}, 0, nil
+		return &Response{Status: resp.StatusCode, Header: resp.Header, Body: data, URL: resp.Request.URL.String()}, 0, nil
 	}
 	he := &HTTPError{Status: resp.StatusCode, URL: safeURL(req), Body: string(data[:min(len(data), 200)])}
 	var ra time.Duration
-	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == StatusEnhanceYourCalm {
 		ra = parseRetryAfter(resp.Header.Get("Retry-After"), c.now())
+		if ra == 0 && resp.StatusCode == StatusEnhanceYourCalm {
+			ra = rateLimitPause
+		}
+	}
+	if c.Classify != nil {
+		if d := c.Classify(resp.StatusCode, data, c.now()); d > ra {
+			ra = d
+		}
 	}
 	return nil, ra, he
 }

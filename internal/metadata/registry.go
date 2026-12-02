@@ -50,6 +50,9 @@ type Active struct {
 	Provider Provider
 	Info     Info
 	Client   *Client
+	// HasCredentials says that credentials are stored and sent. Only then does a 401 or 403 mean
+	// "rejected credentials"; for a provider without any, it means blocked or forbidden.
+	HasCredentials bool
 }
 
 type liveProvider struct {
@@ -473,6 +476,7 @@ func (r *Registry) liveProvider(id string) *liveProvider {
 		return lp
 	}
 	lp.Provider = p
+	lp.HasCredentials = creds != ""
 	return lp
 }
 
