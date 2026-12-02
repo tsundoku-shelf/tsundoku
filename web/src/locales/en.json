@@ -292,7 +292,8 @@
       "curl": "Page curl",
       "slide": "Slide",
       "off": "Off",
-      "autoHint": "Automatic: curl for spreads, slide for single pages."
+      "autoHint": "Automatic: curl for spreads, slide for single pages.",
+      "autoHintBook": "Automatic: curl for two columns, slide for one."
     },
     "scope": {
       "label": "Applies to",
@@ -301,7 +302,132 @@
       "series": "This series",
       "book": "This volume",
       "reset": "Remove this override",
-      "resetType": "Back to the defaults"
+      "resetType": "Back to the defaults",
+      "books": "All books",
+      "bookOnly": "Only this book"
+    },
+    "book": {
+      "paper": {
+        "label": "Paper",
+        "light": "Light",
+        "cream": "Cream",
+        "sepia": "Sepia",
+        "sage": "Sage",
+        "rose": "Rosé",
+        "sky": "Sky",
+        "lavender": "Lavender",
+        "dark": "Dark",
+        "night": "Night blue",
+        "forest": "Forest green",
+        "black": "Black (OLED)",
+        "custom": "Custom colour"
+      },
+      "font": {
+        "label": "Font",
+        "newsreader": "Newsreader",
+        "literata": "Literata",
+        "garamond": "EB Garamond",
+        "crimson": "Crimson Pro",
+        "baskerville": "Libre Baskerville",
+        "source-serif": "Source Serif 4",
+        "lora": "Lora",
+        "merriweather": "Merriweather",
+        "spectral": "Spectral",
+        "atkinson": "Atkinson Hyperlegible",
+        "lexend": "Lexend",
+        "inter": "Inter",
+        "publisher": "As in the book",
+        "kind": {
+          "serif": "Serif",
+          "classic": "Classic",
+          "sans": "Sans",
+          "readable": "Easy to read",
+          "publisher": "Publisher"
+        }
+      },
+      "size": "Size",
+      "smaller": "Smaller text",
+      "larger": "Larger text",
+      "sizeValue": "Text size {{px}} px",
+      "spacing": {
+        "label": "Line spacing",
+        "tight": "Tight",
+        "normal": "Normal",
+        "wide": "Wide"
+      },
+      "margins": {
+        "label": "Margins",
+        "narrow": "Narrow",
+        "normal": "Normal",
+        "wide": "Wide"
+      },
+      "view": {
+        "label": "View",
+        "pages": "Pages",
+        "scroll": "Scroll"
+      },
+      "columns": {
+        "label": "Columns",
+        "auto": "Automatic",
+        "one": "One",
+        "two": "Two",
+        "narrowHint": "Narrow screens always show one column."
+      },
+      "status": {
+        "label": "Status line",
+        "page": "Page",
+        "percent": "Percent",
+        "time": "Time left",
+        "off": "Off"
+      },
+      "justify": "Justified text",
+      "hyphenation": "Hyphenation",
+      "toc": {
+        "title": "Contents",
+        "contents": "Contents",
+        "bookmarks": "Bookmarks",
+        "notes": "Notes",
+        "none": "This book has no table of contents.",
+        "untitled": "Untitled",
+        "noBookmarks": "No bookmarks yet.",
+        "noNotes": "No notes yet."
+      },
+      "search": {
+        "title": "Search in book",
+        "placeholder": "Search in book…",
+        "clear": "Clear search",
+        "searching": "Searching… {{percent}} %",
+        "results_one": "{{count}} result",
+        "results_other": "{{count}} results",
+        "short": "Search"
+      },
+      "close": "Close",
+      "bookmarkSoon": "Bookmarks are not available yet",
+      "fixedLayout": "This book has a fixed page layout, which the reader does not support yet.",
+      "openError": "The book could not be opened.",
+      "pageOne": "{{n}} / {{total}}",
+      "pageTwo": "{{a}}–{{b}} / {{total}}",
+      "lessThanMinute": "under 1 min",
+      "minutes": "{{count}} min",
+      "hoursMinutes": "{{h}} h {{m}} min",
+      "timeLeftShort": "{{time}} left",
+      "timeLeftChapter": "{{time}} left in chapter",
+      "timeLeftBook": "{{time}} left in book",
+      "edge": "Book edge",
+      "display": "Display",
+      "phonePage": "Page {{n}} / {{total}}",
+      "phone": {
+        "allSettings": "All settings",
+        "expand": "Expand settings",
+        "collapse": "Collapse settings",
+        "page": "Page",
+        "pageChange": "Page change",
+        "turnNote": "Automatic: slide on the phone, curl on wide screens.",
+        "text": "Text",
+        "justifyNote": "Even right edge, like in print.",
+        "hyphenNote": "Splits long words at the line end.",
+        "edgeNote": "Draws the spine and page edges of a book."
+      }
     }
   }
 }

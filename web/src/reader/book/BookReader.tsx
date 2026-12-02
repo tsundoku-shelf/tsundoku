@@ -1,0 +1,532 @@
+// Engine for reflowable books (EPUB, MOBI, AZW3) on top of foliate-js. Loaded lazily; foliate-js and
+// the fonts are only fetched when a book is opened / a font is chosen.
+import type { TFunction } from 'i18next'
+import { useReducedMotion } from 'motion/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type WheelEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Chrome } from '../Chrome'
+import { IconBookmark, IconList, IconSearch, IconSliders } from '../icons'
+import type { BookSettings } from '../settings'
+import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
+import type { EngineProps } from '../types'
+import { useSize } from '../useSize'
+import { BookSettingsPanel } from './BookSettingsPanel'
+import { BookController, type Geometry } from './controller'
+import { fontFaceCss } from './fonts'
+import { loadFoliate } from './foliate'
+import { PhoneSettings, Sheet, SettingsHeader } from './PhoneUI'
+import { SearchPanel, TocContent, TocDrawer } from './Panels'
+import { BackFace, SpreadView, type LookProps } from './SpreadView'
+import { bookCss, MARGINS, MEASURE, mix, paperOf, sheetHeights } from './style'
+import './book.css'
+
+/** Handlers the controller calls into; the viewer fills them in. */
+type Hooks = { onKey: (e: KeyboardEvent) => void; onTap: () => void; onLink: (href: string) => void }
+
+type Load = { state: 'loading' } | { state: 'error'; unsupported: boolean } | { state: 'ready'; ctl: BookController }
+
+export default function BookReader(props: EngineProps<BookSettings>) {
+  const { t } = useTranslation()
+  const { book, onExit } = props
+  const [load, setLoad] = useState<Load>({ state: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const hooks = useRef<Hooks>({ onKey: () => {}, onTap: () => {}, onLink: () => {} })
+  const register = useCallback((h: Hooks) => {
+    hooks.current = h
+  }, [])
+  const position = useRef(props.onPosition)
+  useEffect(() => {
+    position.current = props.onPosition
+  })
+
+  useEffect(() => {
+    let dead = false
+    let made: BookController | null = null
+    void (async () => {
+      try {
+        const foliate = await loadFoliate()
+        const res = await fetch(`/api/v1/books/${book.id}/file`, { credentials: 'same-origin' })
+        if (!res.ok) throw new Error(`file ${res.status}`)
+        const blob = await res.blob()
+        if (dead) return
+        const opened = await foliate.openBook(new File([blob], `${book.title}.${book.format}`))
+        const ctl = await BookController.create({
+          foliate,
+          book: opened,
+          onPosition: (cfi, fraction) => position.current(cfi, fraction),
+          onLink: (href) => hooks.current.onLink(href),
+          onKey: (e) => hooks.current.onKey(e),
+          onTap: () => hooks.current.onTap(),
+        })
+        if (dead) return ctl.destroy()
+        made = ctl
+        setLoad({ state: 'ready', ctl })
+      } catch (e) {
+        console.warn('book failed to open', e)
+        if (!dead) setLoad({ state: 'error', unsupported: e instanceof Error && e.message === 'fixed layout' })
+      }
+    })()
+    return () => {
+      dead = true
+      made?.destroy()
+    }
+  }, [book.id, book.title, book.format, attempt])
+
+  if (load.state === 'ready') return <Viewer {...props} ctl={load.ctl} register={register} />
+  if (load.state === 'loading') {
+    return (
+      <div className="reader" data-dark="false" aria-busy="true">
+        <div className="rd-status">{t('reader.loading')}</div>
+      </div>
+    )
+  }
+  return (
+    <div className="reader" data-dark="false">
+      <div className="rd-status">
+        <h1>{book.title}</h1>
+        <p>{t(load.unsupported ? 'reader.book.fixedLayout' : 'reader.book.openError')}</p>
+        <div className="rd-status-actions">
+          {!load.unsupported && (
+            <button
+              onClick={() => {
+                setLoad({ state: 'loading' })
+                setAttempt((n) => n + 1)
+              }}
+            >{t('actions.retry')}
+            </button>
+          )}
+          <a className="button" href={`/api/v1/books/${book.id}/file`} download>
+            {t('reader.download')}
+          </a>
+          <button onClick={onExit}>{t('reader.back')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const MAX_PAGE = 720
+
+function openExternal(href: string) {
+  if (/^(https?:|mailto:)/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
+}
+
+function fmtMinutes(t: TFunction, m: number | null) {
+  if (m === null) return ''
+  const r = Math.round(m)
+  if (r < 1) return t('reader.book.lessThanMinute')
+  if (r < 60) return t('reader.book.minutes', { count: r })
+  return t('reader.book.hoursMinutes', { h: Math.floor(r / 60), m: r % 60 })
+}
+
+function Viewer({ book, settings, initialLocator, onExit, ctl, register }: EngineProps<BookSettings> & { ctl: BookController; register: (h: Hooks) => void }) {
+  const { t, i18n } = useTranslation()
+  const reduce = useReducedMotion() ?? false
+  const box = useRef<HTMLDivElement>(null)
+  const park = useRef<HTMLDivElement>(null)
+  const turner = useRef<TurnerHandle>(null)
+  const { w, h } = useSize(box)
+  // Height of the whole screen (the stage shrinks while a settings sheet is open).
+  const viewH = typeof window === 'undefined' ? h : window.innerHeight
+  const s = settings.values
+  const rtl = ctl.rtl
+  const ink = document.documentElement.dataset.theme === 'tusche'
+  const paper = useMemo(() => paperOf({ paper: s.paper, customPaper: s.customPaper }, ink), [s.paper, s.customPaper, ink])
+
+  const [idx, setIdx] = useState(() => ctl.index)
+  const [chrome, setChrome] = useState(false)
+  const [panel, setPanel] = useState(false)
+  const [panelFull, setPanelFull] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const [search, setSearch] = useState(false)
+  const [styled, setStyled] = useState(false)
+  const [started, setStarted] = useState(false)
+  const [scrub, setScrub] = useState<number | null>(null)
+  useSyncExternalStore(ctl.subscribe, ctl.version)
+
+  // ---- layout ----
+  const paged = s.view === 'pages'
+  // The phone layout: a narrow portrait screen. This is the only place that decides it.
+  const phone = w > 0 && w < 700 && h >= w
+  let cols: 1 | 2 = s.columns === 'two' ? 2 : s.columns === 'one' ? 1 : w >= 900 && w > h ? 2 : 1
+  if (phone || !paged) cols = 1
+  // foliate switches to one column in a portrait box; do not ask for two there.
+  if (cols === 2 && Math.min(Math.floor(w / 2), MAX_PAGE) * 2 <= h + 4) cols = 1
+  const canColumns = !phone
+  const pageW = Math.floor(Math.min(w / cols, cols === 2 ? MAX_PAGE : MAX_PAGE + 40))
+  // On the phone the book edge takes a little room on the left.
+  const padX = Math.round(MARGINS[s.margins] * Math.min(1, pageW / 640)) + (phone && s.gutter && paged ? 6 : 0)
+  const padY = paged ? Math.min(80, Math.max(36, Math.round(h * 0.1))) : 24
+  const geo: Geometry | null = useMemo(
+    () => (w > 0 && h > 0 ? { mode: paged ? 'pages' : 'scroll', cols, pageW, pageH: h, padX, padY, measure: Math.min(MEASURE[s.margins], Math.max(200, w - 2 * 16)) } : null),
+    [w, h, paged, cols, pageW, padX, padY, s.margins],
+  )
+
+  useLayoutEffect(() => {
+    ctl.attach(park.current!)
+  }, [ctl])
+  useLayoutEffect(() => {
+    if (geo) ctl.setGeometry(geo)
+  }, [ctl, geo])
+
+  // Fonts are fetched on demand; until they arrive the previous font stays.
+  const { font, fontSize, lineSpacing, justify, hyphenation } = s
+  useEffect(() => {
+    let dead = false
+    const apply = (face: string) => {
+      if (dead) return
+      ctl.setStyles(bookCss({ font, fontSize, lineSpacing, justify, hyphenation } as BookSettings, paper, face))
+      setStyled(true)
+    }
+    fontFaceCss(font).then(apply, () => apply(''))
+    return () => {
+      dead = true
+    }
+  }, [ctl, font, fontSize, lineSpacing, justify, hyphenation, paper])
+
+  const first = useRef(true)
+  useEffect(() => {
+    if (!geo || !styled || !first.current) return
+    first.current = false
+    void ctl.start(initialLocator).then(() => setStarted(true))
+  }, [ctl, geo, styled, initialLocator])
+
+  // ---- chrome ----
+  const toggleChrome = useCallback(() => {
+    setChrome((c) => !c)
+    setPanel(false)
+  }, [])
+  const closeAll = useCallback(() => {
+    setPanel(false)
+    setDrawer(false)
+    setSearch(false)
+  }, [])
+  const anyOpen = panel || drawer || search
+
+  // 'auto' turns out as slide for one column, so the phone needs no special case.
+  const mode = s.pageTurn
+  const nav = ctl.nav
+  const turn = (d: number) => (paged ? turner.current?.turn(d) : ctl.scrollBy(d > 0 ? 1 : -1))
+
+  // The handlers see the latest state through this; keys from the page and from inside the book's
+  // iframes (scroll mode) end up in the same place.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === 'Escape') {
+      if (anyOpen) closeAll()
+      else if (chrome) setChrome(false)
+      else return
+      e.preventDefault()
+      return
+    }
+    const el = e.target as HTMLElement
+    if (el.closest?.('input, textarea, select, [role="dialog"], button')) return
+    if (e.key === 'm' || e.key === 'M') return toggleChrome()
+    const next = () => turn(1)
+    const prev = () => turn(-1)
+    switch (e.key) {
+      case 'ArrowRight':
+        if (rtl) prev()
+        else next()
+        break
+      case 'ArrowLeft':
+        if (rtl) next()
+        else prev()
+        break
+      case 'ArrowDown':
+      case 'PageDown':
+        next()
+        break
+      case ' ':
+        if (e.shiftKey) prev()
+        else next()
+        break
+      case 'ArrowUp':
+      case 'PageUp':
+        prev()
+        break
+      default:
+        return
+    }
+    e.preventDefault()
+  }
+  const handlers = useRef<Hooks>({ onKey, onTap: toggleChrome, onLink: openExternal })
+  useEffect(() => {
+    handlers.current = { onKey, onTap: toggleChrome, onLink: openExternal }
+    register({ onKey: (e) => handlers.current.onKey(e), onTap: () => handlers.current.onTap(), onLink: (h) => handlers.current.onLink(h) })
+  })
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => handlers.current.onKey(e)
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+
+  // Mouse wheel turns pages (one per gesture burst).
+  const lastWheel = useRef(0)
+  const onWheel = (e: WheelEvent) => {
+    if (!paged || anyOpen || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 8) return
+    const now = performance.now()
+    if (now - lastWheel.current < 450) return
+    lastWheel.current = now
+    turn(e.deltaY + e.deltaX > 0 ? 1 : -1)
+  }
+
+  // ---- derived texts ----
+  const info = ctl.info
+  const pct = useMemo(() => new Intl.NumberFormat(i18n.language, { style: 'percent' }), [i18n.language])
+  const statusText = useCallback(
+    (fraction: number, minutes: number | null) => (s.statusLine === 'percent' ? pct.format(fraction) : t('reader.book.timeLeftShort', { time: fmtMinutes(t, minutes) })),
+    [s.statusLine, pct, t],
+  )
+  const look: LookProps = useMemo(
+    () => ({ phone, cols, rtl, gutter: s.gutter, ink, dark: paper.dark, status: s.statusLine, statusText }),
+    [phone, cols, rtl, s.gutter, ink, paper.dark, s.statusLine, statusText],
+  )
+  const pageLabel =
+    info.totalPages > 0 ? (info.pageEnd > info.page ? t('reader.book.pageTwo', { a: info.page, b: info.pageEnd, total: info.totalPages }) : t('reader.book.pageOne', { n: info.page, total: info.totalPages })) : ''
+
+  const style = {
+    '--rd-bg': paper.bg,
+    '--rd-fg': paper.fg,
+    '--rd-page': paper.bg,
+    '--bar-bg': `color-mix(in srgb, ${paper.bg} 95%, transparent)`,
+    '--bar-fg': paper.fg,
+    '--bar-muted': mix(paper.fg, paper.bg, 0.4),
+  } as CSSProperties
+
+  const fraction = scrub ?? Math.round(info.fraction * 1000)
+  const ticks = ctl.ticks()
+  const commitScrub = () => {
+    if (scrub === null) return
+    const v = scrub
+    setScrub(null)
+    void ctl.jump({ fraction: v / 1000 })
+  }
+
+  return (
+    <div className="reader bk" data-dark={paper.dark} data-chrome={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
+      <div ref={box} className="rd-stage bk-stage" onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
+        <div ref={park} className="bk-park" aria-hidden="true" />
+        {!started && <div className="bk-opening" aria-busy="true" />}
+        {geo &&
+          (paged ? (
+            <PageTurner
+              ref={turner}
+              inplace
+              renderAll
+              count={(nav.next ? idx + 1 : idx) + 1}
+              first={nav.prev ? idx - 1 : idx}
+              index={idx}
+              cellKey={(i) => ctl.slotOf(i)}
+              onIndexChange={(i) => {
+                ctl.turned(i)
+                setIdx(i)
+                if (phone) setChrome(false)
+              }}
+              rtl={rtl}
+              mode={mode}
+              reducedMotion={reduce}
+              slots={() => cols}
+              pageW={pageW}
+              pageH={h}
+              renderSpread={(i) => <SpreadView ctl={ctl} id={ctl.slotOf(i)} look={look} />}
+              renderFace={(i, side) => <BackFace ctl={ctl} to={i} side={side} pageW={pageW} look={look} />}
+              gutter={s.gutter && cols === 2}
+              onTap={(e) => {
+                const l = ctl.linkAt(e.clientX, e.clientY)
+                if (!l) return false
+                ctl.followLink(l.index, l.href)
+                return true
+              }}
+              onMiddleTap={toggleChrome}
+              blocked={anyOpen}
+              onBlockedTap={closeAll}
+              labels={{ prev: t('reader.prevPage'), next: t('reader.nextPage') }}
+            />
+          ) : (
+            <ScrollHost ctl={ctl} />
+          ))}
+        {started && !paged && s.statusLine !== 'off' && <div className="bk-status">{s.statusLine === 'time' ? t('reader.book.timeLeftShort', { time: fmtMinutes(t, info.minutesBook) }) : pct.format(info.fraction)}</div>}
+      </div>
+
+      {phone ? (
+        <Sheet snap={drawer ? 'full' : 'closed'} onSnap={(sn) => setDrawer(sn !== 'closed')} snaps={['closed', 'full']} viewH={viewH} label={t('reader.book.toc.title')} top={null}>
+          <TocContent open={drawer} items={ctl.toc} currentId={info.chapterId} onClose={() => setDrawer(false)} onSelect={(it) => { setDrawer(false); setChrome(false); void ctl.jump(it.href) }} />
+        </Sheet>
+      ) : null}
+      {phone && (
+        <Sheet
+          snap={!panel ? 'closed' : panelFull ? 'full' : 'half'}
+          onSnap={(sn) => {
+            setPanel(sn !== 'closed')
+            setPanelFull(sn === 'full')
+          }}
+          snaps={['closed', 'half', 'full']}
+          viewH={viewH}
+          label={t('reader.settings.title')}
+          top={<SettingsHeader api={settings} />}
+        >
+          <PhoneSettings api={settings} ink={ink} snap={!panel ? 'closed' : panelFull ? 'full' : 'half'} onSnap={(sn) => setPanelFull(sn === 'full')} canGutter />
+        </Sheet>
+      )}
+      <TocDrawer
+        open={drawer && !phone}
+        onClose={() => setDrawer(false)}
+        items={ctl.toc}
+        currentId={info.chapterId}
+        onSelect={(it) => {
+          setDrawer(false)
+          setChrome(false)
+          void ctl.jump(it.href)
+        }}
+      />
+      <SearchPanel
+        open={search && chrome}
+        onClose={() => setSearch(false)}
+        run={(q, onGroup, onProgress) => ctl.search(q, onGroup, onProgress)}
+        onSelect={(cfi) => {
+          setSearch(false)
+          setChrome(false)
+          void ctl.jump(cfi)
+        }}
+        onClear={() => ctl.clearSearch()}
+      />
+
+      <Chrome
+        visible={chrome}
+        hideSettings={phone}
+        title={book.title}
+        subtitle={info.chapter ?? undefined}
+        backText={t('reader.back')}
+        backLabel={t('reader.backLabel')}
+        onBack={onExit}
+        settingsLabel={t('reader.settings.title')}
+        settingsOpen={panel && !phone}
+        onSettings={() => {
+          setPanel((p) => !p)
+          setSearch(false)
+        }}
+        toggleLabel={t('reader.toggleMenu')}
+        onToggle={toggleChrome}
+        leading={phone ? undefined : (
+          <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.toc.title')} aria-haspopup="dialog" aria-expanded={drawer} data-on={drawer} onClick={() => { setDrawer((d) => !d); setPanel(false); setSearch(false) }}>
+            <IconList />
+          </button>
+        )}
+        actions={
+          <>
+            <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
+              <IconSearch />
+            </button>
+            {/* There is no place to store bookmarks yet; the button is a visible stub. */}
+            <button type="button" className="rd-btn rd-ico" disabled aria-label={t('reader.book.bookmarkSoon')} title={t('reader.book.bookmarkSoon')}>
+              <IconBookmark />
+            </button>
+          </>
+        }
+        panel={phone ? null : <BookSettingsPanel api={settings} ink={ink} canColumns={canColumns} canGutter={cols === 2} />}
+        bottom={
+          phone ? (
+            <div className="bk-bottom bk-pbottom">
+              <div className="bk-pmeta">
+                <span>{info.minutesChapter !== null ? t('reader.book.timeLeftChapter', { time: fmtMinutes(t, info.minutesChapter) }) : ''}</span>
+                <span className="bk-strong">{info.totalPages > 0 ? t('reader.book.phonePage', { n: info.page, total: info.totalPages }) : ''}</span>
+              </div>
+              <div className="bk-track">
+                {scrub !== null && (
+                  <div className="bk-bubble" style={{ left: `${Math.min(88, Math.max(12, scrub / 10))}%` }} role="status">
+                    <strong>{info.totalPages > 0 ? t('reader.book.phonePage', { n: Math.max(1, Math.round((scrub / 1000) * info.totalPages)), total: info.totalPages }) : pct.format(scrub / 1000)}</strong>
+                    <span>{[...ctl.toc].reverse().find((c) => c.fraction >= 0 && c.fraction * 1000 <= scrub + 0.5)?.label ?? ''}</span>
+                  </div>
+                )}
+                <input
+                  type="range"
+                  className="rd-range"
+                  dir={rtl ? 'rtl' : 'ltr'}
+                  aria-label={t('reader.position')}
+                  aria-valuetext={pct.format(fraction / 1000)}
+                  min={0}
+                  max={1000}
+                  value={fraction}
+                  style={{ '--fill': `${fraction / 10}%` } as CSSProperties}
+                  onChange={(e) => setScrub(Number(e.target.value))}
+                  onPointerUp={commitScrub}
+                  onKeyUp={commitScrub}
+                  onBlur={commitScrub}
+                />
+                <div className="bk-ticks" aria-hidden="true">
+                  {ticks.map((f) => (
+                    <i key={f} style={{ [rtl ? 'right' : 'left']: `${f * 100}%` }} />
+                  ))}
+                </div>
+              </div>
+              <div className="bk-toolbar">
+                <button type="button" onClick={() => { setDrawer(true); setChrome(false) }}>
+                  <IconList />
+                  <span>{t('reader.book.toc.title')}</span>
+                </button>
+                <button type="button" onClick={() => setSearch((v) => !v)}>
+                  <IconSearch />
+                  <span>{t('reader.book.search.short')}</span>
+                </button>
+                <button type="button" onClick={() => { setPanel(true); setPanelFull(false); setChrome(false) }}>
+                  <IconSliders />
+                  <span>{t('reader.book.display')}</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+          <div className="bk-bottom">
+            <div className="bk-track">
+              <input
+                type="range"
+                className="rd-range"
+                dir={rtl ? 'rtl' : 'ltr'}
+                aria-label={t('reader.position')}
+                aria-valuetext={pct.format(fraction / 1000)}
+                min={0}
+                max={1000}
+                value={fraction}
+                style={{ '--fill': `${fraction / 10}%` } as CSSProperties}
+                onChange={(e) => setScrub(Number(e.target.value))}
+                onPointerUp={commitScrub}
+                onKeyUp={commitScrub}
+                onBlur={commitScrub}
+              />
+              <div className="bk-ticks" aria-hidden="true">
+                {ticks.map((f) => (
+                  <i key={f} style={{ [rtl ? 'right' : 'left']: `${f * 100}%` }} />
+                ))}
+              </div>
+            </div>
+            <div className="bk-cols">
+              <div className="bk-col bk-col-l">
+                <span className="bk-strong">{info.chapter ?? ''}</span>
+                <span>{info.minutesChapter !== null ? t('reader.book.timeLeftChapter', { time: fmtMinutes(t, info.minutesChapter) }) : ''}</span>
+              </div>
+              <div className="bk-col bk-col-m">
+                <span className="bk-strong">{pageLabel}</span>
+              </div>
+              <div className="bk-col bk-col-r">
+                <span className="bk-strong">{pct.format(scrub !== null ? scrub / 1000 : info.fraction)}</span>
+                <span>{info.minutesBook !== null ? t('reader.book.timeLeftBook', { time: fmtMinutes(t, info.minutesBook) }) : ''}</span>
+              </div>
+            </div>
+          </div>
+          )
+        }
+      />
+    </div>
+  )
+}
+
+/** The one paginator in scroll mode. */
+function ScrollHost({ ctl }: { ctl: BookController }) {
+  const host = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const id = ctl.slotOf(ctl.index)
+    ctl.mount(id, host.current!)
+    return () => ctl.unmount(id)
+  }, [ctl])
+  return <div ref={host} className="bk-scroll" />
+}

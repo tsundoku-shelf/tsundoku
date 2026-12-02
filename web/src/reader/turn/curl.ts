@@ -28,6 +28,12 @@ export type CurlFrame = {
   revealClip: string
   /** Clip of the flipped flap (the back of the sheet). */
   backClip: string
+  /**
+   * One clip for the whole old spread when it is turned in place (the spread element itself is
+   * clipped instead of drawing separate faces): the flat part of the sheet plus, with `cover`, the
+   * page on the other side of the spine.
+   */
+  fromClip: string
   /** Single matrix mapping the back face onto the flipped flap. */
   backMatrix: string
   /** Soft shadow the flap casts, and the highlight along the fold: strips rotated onto the fold. */
@@ -55,7 +61,7 @@ export function clampPoint(x: number, y: number, s: Pick<CurlSetup, 'W' | 'H' | 
 
 const EMPTY = 'polygon(0 0, 0 0, 0 0)'
 
-export function curlFrame(s: CurlSetup, px: number, py: number): CurlFrame {
+export function curlFrame(s: CurlSetup, px: number, py: number, cover = false): CurlFrame {
   const { sg, W, H, X0, T, cy } = s
   const S = (q: Pt): Pt => [X0 + sg * q[0], T + q[1]]
   const Sinv = (z: Pt): Pt => [sg * (z[0] - X0), z[1] - T]
@@ -97,6 +103,18 @@ export function curlFrame(s: CurlSetup, px: number, py: number): CurlFrame {
           })
           .join(', ')})`
 
+  const subpath = (pts: Pt[]) =>
+    pts.length < 3
+      ? ''
+      : pts
+          .map((q, i) => {
+            const z = S(q)
+            return `${i ? 'L' : 'M'}${f(z[0])} ${f(z[1])}`
+          })
+          .join('') + 'Z'
+  const otherPage: Pt[] = [[0, 0], [-W, 0], [-W, H], [0, H]]
+  const fromPath = subpath(flat) + (cover ? subpath(otherPage) : '')
+
   // Where the back face's corners land: mirror about the spine, then about the fold.
   const G = (z: Pt): Pt => {
     const q = Sinv(z)
@@ -115,6 +133,7 @@ export function curlFrame(s: CurlSetup, px: number, py: number): CurlFrame {
     frontClip: poly(flat),
     revealClip: poly(flap),
     backClip: poly(flap.map(reflect)),
+    fromClip: fromPath ? `path('${fromPath}')` : EMPTY,
     backMatrix: `matrix(${[g1[0] - g0[0], g1[1] - g0[1], g2[0] - g0[0], g2[1] - g0[1], g0[0], g0[1]].map((x) => x.toFixed(5)).join(', ')})`,
     castTransform: strip(nS),
     sheenTransform: strip([-nS[0], -nS[1]]),

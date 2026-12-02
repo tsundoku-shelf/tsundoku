@@ -292,7 +292,8 @@
       "curl": "Blättern",
       "slide": "Schieben",
       "off": "Aus",
-      "autoHint": "Automatisch: Blättern bei Doppelseiten, Schieben bei Einzelseiten."
+      "autoHint": "Automatisch: Blättern bei Doppelseiten, Schieben bei Einzelseiten.",
+      "autoHintBook": "Automatisch: Blättern bei zwei Spalten, Schieben bei einer."
     },
     "scope": {
       "label": "Gilt für",
@@ -301,7 +302,132 @@
       "series": "Diese Serie",
       "book": "Dieser Band",
       "reset": "Diese Abweichung entfernen",
-      "resetType": "Zurück zu den Standardwerten"
+      "resetType": "Zurück zu den Standardwerten",
+      "books": "Alle Bücher",
+      "bookOnly": "Nur dieses Buch"
+    },
+    "book": {
+      "paper": {
+        "label": "Papier",
+        "light": "Hell",
+        "cream": "Creme",
+        "sepia": "Sepia",
+        "sage": "Salbei",
+        "rose": "Rosé",
+        "sky": "Himmel",
+        "lavender": "Lavendel",
+        "dark": "Dunkel",
+        "night": "Nachtblau",
+        "forest": "Waldgrün",
+        "black": "Schwarz (OLED)",
+        "custom": "Eigene Farbe"
+      },
+      "font": {
+        "label": "Schrift",
+        "newsreader": "Newsreader",
+        "literata": "Literata",
+        "garamond": "EB Garamond",
+        "crimson": "Crimson Pro",
+        "baskerville": "Libre Baskerville",
+        "source-serif": "Source Serif 4",
+        "lora": "Lora",
+        "merriweather": "Merriweather",
+        "spectral": "Spectral",
+        "atkinson": "Atkinson Hyperlegible",
+        "lexend": "Lexend",
+        "inter": "Inter",
+        "publisher": "Wie im Buch",
+        "kind": {
+          "serif": "Serif",
+          "classic": "Klassisch",
+          "sans": "Sans",
+          "readable": "Gut lesbar",
+          "publisher": "Verlag"
+        }
+      },
+      "size": "Größe",
+      "smaller": "Kleinerer Text",
+      "larger": "Größerer Text",
+      "sizeValue": "Schriftgröße {{px}} px",
+      "spacing": {
+        "label": "Zeilenabstand",
+        "tight": "Eng",
+        "normal": "Normal",
+        "wide": "Weit"
+      },
+      "margins": {
+        "label": "Ränder",
+        "narrow": "Schmal",
+        "normal": "Normal",
+        "wide": "Breit"
+      },
+      "view": {
+        "label": "Ansicht",
+        "pages": "Seiten",
+        "scroll": "Scrollen"
+      },
+      "columns": {
+        "label": "Spalten",
+        "auto": "Automatisch",
+        "one": "Eine",
+        "two": "Zwei",
+        "narrowHint": "Schmale Bildschirme zeigen immer eine Spalte."
+      },
+      "status": {
+        "label": "Statuszeile",
+        "page": "Seite",
+        "percent": "Prozent",
+        "time": "Restzeit",
+        "off": "Aus"
+      },
+      "justify": "Blocksatz",
+      "hyphenation": "Silbentrennung",
+      "toc": {
+        "title": "Inhalt",
+        "contents": "Inhalt",
+        "bookmarks": "Lesezeichen",
+        "notes": "Notizen",
+        "none": "Dieses Buch hat kein Inhaltsverzeichnis.",
+        "untitled": "Ohne Titel",
+        "noBookmarks": "Noch keine Lesezeichen.",
+        "noNotes": "Noch keine Notizen."
+      },
+      "search": {
+        "title": "Im Buch suchen",
+        "placeholder": "Im Buch suchen…",
+        "clear": "Suche löschen",
+        "searching": "Suche läuft… {{percent}} %",
+        "results_one": "{{count}} Treffer",
+        "results_other": "{{count}} Treffer",
+        "short": "Suche"
+      },
+      "close": "Schließen",
+      "bookmarkSoon": "Lesezeichen sind noch nicht verfügbar",
+      "fixedLayout": "Dieses Buch hat ein festes Seitenlayout, das der Leser noch nicht unterstützt.",
+      "openError": "Das Buch konnte nicht geöffnet werden.",
+      "pageOne": "{{n}} / {{total}}",
+      "pageTwo": "{{a}}–{{b}} / {{total}}",
+      "lessThanMinute": "unter 1 Min.",
+      "minutes": "{{count}} Min.",
+      "hoursMinutes": "{{h}} Std. {{m}} Min.",
+      "timeLeftShort": "noch {{time}}",
+      "timeLeftChapter": "noch {{time}} im Kapitel",
+      "timeLeftBook": "noch {{time}} im Buch",
+      "edge": "Buchkante",
+      "display": "Darstellung",
+      "phonePage": "Seite {{n}} / {{total}}",
+      "phone": {
+        "allSettings": "Alle Einstellungen",
+        "expand": "Einstellungen aufziehen",
+        "collapse": "Einstellungen verkleinern",
+        "page": "Seite",
+        "pageChange": "Seitenwechsel",
+        "turnNote": "Automatisch: Schieben auf dem Handy, Blättern auf breiten Bildschirmen.",
+        "text": "Text",
+        "justifyNote": "Gleichmäßiger rechter Rand wie im Druck.",
+        "hyphenNote": "Trennt lange Wörter am Zeilenende.",
+        "edgeNote": "Zeichnet Buchrücken und Seitenkanten eines Buches."
+      }
     }
   }
 }

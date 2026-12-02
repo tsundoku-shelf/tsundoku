@@ -21,7 +21,10 @@ export type TurnerHandle = {
 
 export type TurnerProps = {
   ref?: Ref<TurnerHandle>
+  /** One past the last spread index. */
   count: number
+  /** Lowest spread index (default 0); lets a window of an unbounded sequence be shown. */
+  first?: number
   index: number
   onIndexChange: (index: number) => void
   /** Reading direction; reverses taps, swipes and the order of the cells. */
@@ -40,6 +43,19 @@ export type TurnerProps = {
   renderSpread: (index: number) => ReactNode
   /** One page slot of a spread, drawn on the curling sheet. For a single page both sides return the page. */
   renderFace: (index: number, side: Side) => ReactNode
+  /** Always render the cells of index-1..index+1, whatever first/count say (they then only limit turning). */
+  renderAll?: boolean
+  /** Stable React key of a cell; return the same key for a slot that is reused by another index. */
+  cellKey?: (index: number) => string | number
+  /**
+   * Turn the old spread in place: while curling, its cell itself is clipped and the new spread's
+   * cell lies right below it, so content that cannot be drawn twice (live iframes) is not copied.
+   * Only the back of the sheet is drawn with `renderFace(to, side)` (on the side opposite to the
+   * sheet).
+   */
+  inplace?: boolean
+  /** Called first for a tap (before the page zones); return true when it was handled (a link). */
+  onTap?: (e: { clientX: number; clientY: number }) => boolean
   /** Shade near the spine on curl faces (matches the gutter of the resting spread). */
   gutter: boolean
   /** Tap in the middle 40 %. */
@@ -67,7 +83,13 @@ type Drag = {
   dx: number
 }
 
-type CurlState = { setup: CurlSetup; from: number; to: number; tap: boolean }
+/**
+ * `rev`: a single page turned back in place. The previous page is the sheet: it starts fully turned over
+ * on the spine side and is pulled over the current page (the forward curl played in reverse).
+ */
+type CurlState = { setup: CurlSetup; from: number; to: number; tap: boolean; rev: boolean }
+/** The spread whose element is clipped and lies on top. */
+const topOf = (c: CurlState) => (c.rev ? c.to : c.from)
 type Layers = {
   reveal?: HTMLElement | null
   front?: HTMLElement | null
@@ -101,6 +123,7 @@ export function PageTurner(props: TurnerProps) {
   const content = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const layers = useRef<Layers>({})
+  const cellEls = useRef(new Map<number, HTMLElement>())
   const [curl, setCurl] = useState<CurlState | null>(null)
 
   // Latest props for the event handlers, which live outside of React's render cycle.
@@ -127,10 +150,13 @@ export function PageTurner(props: TurnerProps) {
   const apply = (p: Pt) => {
     const c = curlRef.current
     const L = layers.current
-    if (!c || !L.front) return
-    const fr = curlFrame(c.setup, p[0], p[1])
+    if (!c || (!L.front && !P.current.inplace)) return
+    const fr = curlFrame(c.setup, p[0], p[1], P.current.slots(c.from) === 2)
     if (L.reveal) L.reveal.style.clipPath = fr.revealClip
-    L.front.style.clipPath = fr.frontClip
+    if (P.current.inplace) {
+      const el = cellEls.current.get(topOf(c))
+      if (el) el.style.clipPath = fr.fromClip
+    } else if (L.front) L.front.style.clipPath = fr.frontClip
     if (L.back) L.back.style.clipPath = fr.backClip
     if (L.matrix) L.matrix.style.transform = fr.backMatrix
     if (L.cast) {
@@ -150,7 +176,14 @@ export function PageTurner(props: TurnerProps) {
     })
   }
 
+  const unclip = (from: number) => {
+    const el = cellEls.current.get(from)
+    if (el) el.style.clipPath = ''
+  }
+
   const finish = (to: number) => {
+    const c = curlRef.current
+    if (c) unclip(topOf(c))
     cancelAnim.current = null
     sliding.current = false
     busy.current = false
@@ -163,7 +196,10 @@ export function PageTurner(props: TurnerProps) {
   const startCurl = (sg: 1 | -1, delta: number, bottom: boolean, tap: boolean) => {
     const el = content.current
     if (!el) return
-    const { pageW: W, pageH: H, top: topPx, index: from, slots: sl } = P.current
+    const { pageW: W, pageH: H, top: topPx, index: from, slots: sl, rtl } = P.current
+    const rev = !!P.current.inplace && sl(from) === 1 && delta < 0
+    // Turning back is the forward sheet of the previous page, played in reverse.
+    if (rev) sg = rtl ? -1 : 1
     const cw = el.clientWidth
     const setup: CurlSetup = {
       sg,
@@ -173,10 +209,10 @@ export function PageTurner(props: TurnerProps) {
       T: topPx ?? (el.clientHeight - H) / 2,
       cy: bottom ? H : 0,
     }
-    const st: CurlState = { setup, from, to: from + delta, tap }
+    const st: CurlState = { setup, from, to: from + delta, tap, rev }
     curlRef.current = st
     busy.current = true
-    point.current = [W - 0.6, setup.cy]
+    point.current = rev ? [-W + 0.6, setup.cy] : [W - 0.6, setup.cy]
     setCurl(st)
   }
 
@@ -185,7 +221,8 @@ export function PageTurner(props: TurnerProps) {
     if (!c) return
     const { W, cy } = c.setup
     const from = point.current
-    const to: Pt = complete ? [-W, cy] : [W, cy]
+    const rv = c.rev
+    const to: Pt = complete !== rv ? [-W, cy] : [W, cy]
     cancelAnim.current = tween(
       ms,
       ease,
@@ -199,6 +236,7 @@ export function PageTurner(props: TurnerProps) {
           cancelAnim.current = null
           busy.current = false
           drag.current = null
+          unclip(topOf(c))
           curlRef.current = null
           setCurl(null)
         }
@@ -233,9 +271,9 @@ export function PageTurner(props: TurnerProps) {
   }
 
   const turn = (delta: number, tap = true, bottom = true) => {
-    const { index: from, count: n, rtl: r } = P.current
+    const { index: from, count: n, rtl: r, first: lo = 0 } = P.current
     const to = from + delta
-    if (busy.current || to < 0 || to >= n || delta === 0) return
+    if (busy.current || to < lo || to >= n || delta === 0) return
     const how = resolve(from, to)
     if (how === 'off') return finish(to)
     if (how === 'curl') return startCurl((delta > 0) !== r ? 1 : -1, delta, bottom, tap)
@@ -246,7 +284,7 @@ export function PageTurner(props: TurnerProps) {
   useImperativeHandle(props.ref, () => ({
     turn: (d) => turn(d),
     goTo: (i) => {
-      if (busy.current || i === P.current.index || i < 0 || i >= P.current.count) return
+      if (busy.current || i === P.current.index || i < (P.current.first ?? 0) || i >= P.current.count) return
       P.current.onIndexChange(i)
     },
   }))
@@ -258,7 +296,7 @@ export function PageTurner(props: TurnerProps) {
     if (curl) {
       // The resting layer shows the target; the curl layers draw the old page on top of it.
       const w = root.current?.clientWidth ?? 0
-      t.style.transform = tx((rtl ? 1 : -1) * (curl.to - curl.from) * w)
+      t.style.transform = P.current.inplace ? '' : tx((rtl ? 1 : -1) * (curl.to - curl.from) * w)
       apply(point.current)
       if (curl.tap) {
         const bottom = curl.setup.cy > 0
@@ -315,7 +353,7 @@ export function PageTurner(props: TurnerProps) {
       g.sg = dx < 0 ? 1 : -1
       g.delta = (g.sg > 0) !== p.rtl ? 1 : -1
       const to = p.index + g.delta
-      g.edge = to < 0 || to >= p.count
+      g.edge = to < (p.first ?? 0) || to >= p.count
       const how = g.edge ? 'slide' : resolve(p.index, to)
       if (how === 'curl') {
         g.phase = 'curl'
@@ -329,7 +367,7 @@ export function PageTurner(props: TurnerProps) {
     if (g.phase === 'curl') {
       const c = curlRef.current
       if (!c) return
-      point.current = clampPoint(c.setup.W + c.setup.sg * dx * 1.15, c.setup.cy + dy, c.setup)
+      point.current = clampPoint((c.rev ? -c.setup.W : c.setup.W) + c.setup.sg * dx * 1.15, c.setup.cy + dy, c.setup)
       schedule()
     } else if (g.phase === 'slide' && g.follow && !busy.current) {
       sliding.current = true
@@ -352,6 +390,7 @@ export function PageTurner(props: TurnerProps) {
     if (g.phase === 'pending' && !canceled) {
       drag.current = null
       if (p.blocked) return p.onBlockedTap?.()
+      if (p.onTap?.({ clientX: e.clientX, clientY: e.clientY })) return
       const f = (e.clientX - g.rect.left) / g.rect.width
       if (f >= 0.3 && f <= 0.7) return p.onMiddleTap()
       const right = f > 0.7
@@ -367,10 +406,11 @@ export function PageTurner(props: TurnerProps) {
         return
       }
       // Turning moves the pointer towards the spine; velocity in that direction decides a flick.
-      const v = -c.setup.sg * g.vx
+      const v = (c.rev ? 1 : -1) * c.setup.sg * g.vx
       const idle = e.timeStamp - g.lastT > 120
       const flick = idle ? 0 : v
-      const complete = !canceled && (flick > 0.5 || (point.current[0] < c.setup.W * 0.5 && flick > -0.5))
+      const past = c.rev ? point.current[0] > -c.setup.W * 0.5 : point.current[0] < c.setup.W * 0.5
+      const complete = !canceled && (flick > 0.5 || (past && flick > -0.5))
       settleCurl(complete, complete ? 260 : 200, easeOut)
     } else if (g.phase === 'slide') {
       const w = root.current?.clientWidth ?? 1
@@ -393,7 +433,11 @@ export function PageTurner(props: TurnerProps) {
   const n = pageW
   const topCss = top ?? undefined
   const cells: number[] = []
-  for (let i = Math.max(0, index - 1); i <= Math.min(count - 1, index + 1); i++) cells.push(i)
+  const lo = props.renderAll ? index - 1 : Math.max(props.first ?? 0, index - 1)
+  const hi = props.renderAll ? index + 1 : Math.min(count - 1, index + 1)
+  for (let i = lo; i <= hi; i++) cells.push(i)
+  // Keyed cells keep a fixed DOM order: React would otherwise move the nodes around, and a moved iframe reloads.
+  if (props.cellKey) cells.sort((a, b) => String(props.cellKey!(a)).localeCompare(String(props.cellKey!(b))))
   const scrollable = contentH !== undefined
   const style: CSSProperties = { touchAction: scrollable ? 'pan-y' : 'none' }
 
@@ -403,9 +447,22 @@ export function PageTurner(props: TurnerProps) {
         <div ref={track} className="turn-track">
           {cells.map((i) => {
             const w = n * slots(i)
-            const off = (rtl ? -1 : 1) * (i - index) * 100
+            // Turned in place: both spreads of the turn lie on top of each other, the old one above.
+            const stacked = props.inplace && curl && (i === curl.from || i === curl.to)
+            const off = stacked ? 0 : (rtl ? -1 : 1) * (i - index) * 100
+            const cellStyle: CSSProperties | undefined = stacked ? { zIndex: i === topOf(curl) ? 2 : 1 } : off ? { transform: `translate3d(${off}%,0,0)` } : undefined
             return (
-              <div key={i} className="turn-cell" style={off ? { transform: `translate3d(${off}%,0,0)` } : undefined} inert={i !== index} aria-hidden={i !== index}>
+              <div
+                key={props.cellKey ? props.cellKey(i) : i}
+                ref={(el) => {
+                  if (el) cellEls.current.set(i, el)
+                  else cellEls.current.delete(i)
+                }}
+                className="turn-cell"
+                style={cellStyle}
+                inert={i !== index}
+                aria-hidden={i !== index}
+              >
                 <div
                   className="turn-spread"
                   style={{ width: w, height: pageH, left: `calc(50% - ${w / 2}px)`, ...(topCss !== undefined ? { top: topCss } : { top: '50%', marginTop: -pageH / 2 }) }}
@@ -416,7 +473,7 @@ export function PageTurner(props: TurnerProps) {
             )
           })}
         </div>
-        {curl && <CurlLayers curl={curl} layers={layers} renderFace={renderFace} slots={slots} gutter={gutter} />}
+        {curl && <CurlLayers curl={curl} layers={layers} renderFace={renderFace} slots={slots} gutter={gutter} inplace={props.inplace ?? false} />}
       </div>
       <div className="turn-sr">
         <button type="button" onClick={() => turn(rtl ? 1 : -1, false)}>
@@ -431,7 +488,7 @@ export function PageTurner(props: TurnerProps) {
 }
 
 /** The sheet being turned: old page on top of the new spread, flap with the next page on its back. */
-function CurlLayers({ curl, layers, renderFace, slots, gutter }: { curl: CurlState; layers: RefObject<Layers>; renderFace: TurnerProps['renderFace']; slots: TurnerProps['slots']; gutter: boolean }) {
+function CurlLayers({ curl, layers, renderFace, slots, gutter, inplace }: { curl: CurlState; layers: RefObject<Layers>; renderFace: TurnerProps['renderFace']; slots: TurnerProps['slots']; gutter: boolean; inplace: boolean }) {
   const { setup: s, from, to } = curl
   const double = slots(from) === 2
   const sheet: Side = s.sg > 0 ? 'right' : 'left'
@@ -449,16 +506,18 @@ function CurlLayers({ curl, layers, renderFace, slots, gutter }: { curl: CurlSta
   }
   return (
     <div className="curl" aria-hidden="true" data-sg={s.sg}>
-      {double && face(oppX, 'opp', renderFace(from, opp), 'cover')}
+      {double && !inplace && face(oppX, 'opp', renderFace(from, opp), 'cover')}
       <div className="curl-layer" ref={set('reveal')}>
         <div className="curl-cast" ref={set('cast')} />
       </div>
-      <div className="curl-layer" ref={set('front')}>
-        {face(sheetX, 'sheet', renderFace(from, sheet), 'front')}
-      </div>
+      {!inplace && (
+        <div className="curl-layer" ref={set('front')}>
+          {face(sheetX, 'sheet', renderFace(from, sheet), 'front')}
+        </div>
+      )}
       <div className="curl-layer" ref={set('back')}>
         <div className="curl-layer" ref={set('matrix')}>
-          {face(oppX, 'opp', double ? renderFace(to, opp) : null, 'back')}
+          {face(oppX, 'opp', double ? renderFace(to, opp) : inplace ? renderFace(curl.rev ? to : from, opp) : null, 'back')}
         </div>
         <div className="curl-sheen" ref={set('sheen')} />
       </div>

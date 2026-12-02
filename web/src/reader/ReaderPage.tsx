@@ -1,7 +1,7 @@
 // The reader shell, route /read/:bookId (outside of the app layout, full-bleed).
 // It loads the book, its merged settings and the stored position, picks the engine by file format
 // and owns saving of settings and progress. Engines (see types.ts) only draw the content and the
-// shared chrome. New engines (EPUB via foliate-js, PDF via PDF.js) are added in `engineFor`
+// shared chrome. New engines (PDF via PDF.js) are added in `engineFor`
 // (settings.ts) and in the switch below, ideally as lazily loaded chunks.
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect } from 'react'
@@ -9,12 +9,13 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api, ApiError, type Book, type Progress } from '../api'
 import './reader.css'
-import { engineFor, type ComicSettings, type SettingsResponse } from './settings'
+import { engineFor, type BookSettings, type ComicSettings, type SettingsResponse } from './settings'
 import type { ReaderSettingsApi } from './useReaderSettings'
 import { useReaderSettings } from './useReaderSettings'
 import { useProgressSaver } from './useProgress'
 
 const ComicReader = lazy(() => import('./comic/ComicReader'))
+const BookReader = lazy(() => import('./book/BookReader'))
 const ComingSoon = lazy(() => import('./ComingSoon'))
 
 type StoredProgress = Progress & { locator: string; completed: boolean }
@@ -90,8 +91,10 @@ function Session({ book, settingsData, progress, onExit }: { book: Book; setting
     >
       {engine === 'comic' ? (
         <ComicReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
+      ) : engine === 'epub' ? (
+        <BookReader book={book} settings={settings as unknown as ReaderSettingsApi<BookSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
       ) : (
-        // EPUB / PDF engines plug in here.
+        // The PDF engine plugs in here.
         <div className="reader rd-fill" data-dark="false">
           <ComingSoon book={book} onExit={onExit} />
         </div>

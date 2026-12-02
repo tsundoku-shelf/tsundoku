@@ -14,6 +14,10 @@ export type ChromeProps = {
   settingsLabel: string
   settingsOpen: boolean
   onSettings: () => void
+  /** Phone layouts have their own display settings entry in the bottom bar. */
+  hideSettings?: boolean
+  /** Engine specific buttons right after the back button (contents). */
+  leading?: ReactNode
   /** Engine specific buttons (contents, search, bookmark) shown before the settings button. */
   actions?: ReactNode
   /** Content of the bottom bar (page thumbnails, progress track, ...). */
@@ -43,11 +47,13 @@ export function Chrome(p: ChromeProps) {
           <IconBack />
           <span>{p.backText}</span>
         </button>
+        {p.leading}
         <div className="rd-title">
           <span className="rd-title-main">{p.title}</span>
           {p.subtitle && <span className="rd-title-sub">{p.subtitle}</span>}
         </div>
         {p.actions}
+        {!p.hideSettings && (
         <button
           type="button"
           className="rd-btn rd-ico"
@@ -59,6 +65,7 @@ export function Chrome(p: ChromeProps) {
         >
           <IconSliders />
         </button>
+        )}
       </motion.header>
 
       <motion.footer

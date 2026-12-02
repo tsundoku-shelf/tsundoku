@@ -112,3 +112,24 @@ archive, and the extracted page images of CBR and CB7 files (which cannot be rea
 cached under `<data>/cache/pages/<book id>/`, keyed by file size and mtime. The cache is limited to
 2 GiB; the least recently used books are removed first. Page thumbnails are stored in `thumbs/` inside the
 same folder (for CBZ as well) and are deleted with it when the file changes; they count towards the limit.
+
+## Frontend notes: book engine (EPUB, MOBI, AZW3)
+
+`web/src/reader/book/` renders reflowable books with foliate-js (vendored, unmodified, under
+`web/src/vendor/foliate-js`, see its README for the commit). The engine and the fonts are separate lazy
+chunks. A section is a blob: iframe, so the CSP allows `blob:` for `style-src` and `font-src`
+(book stylesheets and embedded fonts); scripts stay limited to `'self'` and the book's own scripts are
+never loaded.
+
+- **Ring of paginators.** A controller keeps three foliate paginators (previous, current, next spread)
+  plus a spare for the back of a curling sheet. A turn only re-points the one that fell out of the
+  window. The page turner (`turn/PageTurner.tsx`) runs with `inplace`: the old spread's element is clipped
+  with one `path()` and the new spread lies underneath, so no page is ever copied. Only the back of the
+  sheet needs a second, live iframe (the spare). Elements are moved with `moveBefore` (Chromium) so the
+  iframes do not reload; other browsers rebuild the moved paginator and restore its position.
+- **Page numbers and times are estimates**: foliate lays out one section at a time, so the number of
+  pages of the whole book is extrapolated from the sections laid out so far (bytes per page), and the
+  reading speed is learned from the time between page turns (stored in `localStorage`).
+- Position is saved as the CFI of the start of the visible range plus the progress at the end of the page.
+- Not done yet: bookmarks, notes and highlights (the buttons and tabs are stubs), footnote popups, fixed
+  layout EPUB (shows a message and the download link), PDF.
