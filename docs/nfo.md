@@ -69,4 +69,6 @@ Metadata for single volumes stays inside the file itself (OPF in EPUB, ComicInfo
 - **Locked fields:** fields listed in `<lockedfield>` are never overwritten by the automatic refresh.
   Correct a summary by hand and lock it to keep it.
 - **Provider IDs:** `<uniqueid>` pins the series to a provider entry, so matching no longer has to guess.
+- **Providers never overwrite NFO values:** what the NFO sets stays, whether locked or not; details in
+  [metadata](metadata.md#which-value-wins-precedence).
 - Unknown elements are ignored when reading.

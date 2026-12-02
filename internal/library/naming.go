@@ -150,3 +150,9 @@ func sortTitle(title string) string {
 	}
 	return title
 }
+
+// SortName turns "Terry Pratchett" into "Pratchett, Terry"; see sortName.
+func SortName(name string) string { return sortName(name) }
+
+// SortTitle drops leading articles so that "The Expanse" sorts under E; see sortTitle.
+func SortTitle(title string) string { return sortTitle(title) }

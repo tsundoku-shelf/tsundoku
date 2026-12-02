@@ -1,0 +1,422 @@
+package metadata
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/media"
+)
+
+// targetInfo is what is known about a series or book when it is looked up.
+type targetInfo struct {
+	Target
+	LibraryID int64
+	Media     MediaType
+	Query     Query
+}
+
+// loadInfo builds the search query for a series or book from the database.
+func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
+	info := &targetInfo{Target: t}
+	var kind string
+	var title string
+	var year, authorID sql.NullInt64
+	var lang, authorName, isbn, seriesTitle sql.NullString
+	var number sql.NullFloat64
+	var err error
+	if t.Type == TargetSeries {
+		err = q.QueryRowContext(ctx, `
+			SELECT s.library_id, l.kind, s.title, s.year, s.language, a.name
+			FROM series s JOIN libraries l ON l.id = s.library_id LEFT JOIN authors a ON a.id = s.author_id
+			WHERE s.id = ?`, t.ID).Scan(&info.LibraryID, &kind, &title, &year, &lang, &authorName)
+	} else {
+		err = q.QueryRowContext(ctx, `
+			SELECT b.library_id, l.kind, b.title, b.year, b.language, b.isbn, b.number, s.title, s.author_id
+			FROM books b JOIN libraries l ON l.id = b.library_id LEFT JOIN series s ON s.id = b.series_id
+			WHERE b.id = ?`, t.ID).Scan(&info.LibraryID, &kind, &title, &year, &lang, &isbn, &number, &seriesTitle, &authorID)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrTargetGone
+	}
+	if err != nil {
+		return nil, err
+	}
+	info.Media = MediaType(kind)
+	parsed := ParseTitle(title)
+	qu := Query{MediaType: info.Media, Title: parsed.Title, Year: int(year.Int64), Language: lang.String,
+		ISBN: NormalizeISBN(isbn.String), SeriesTitle: ParseTitle(seriesTitle.String).Title}
+	if qu.Title == "" {
+		qu.Title = title
+	}
+	if qu.Year == 0 {
+		qu.Year = parsed.Year
+	}
+	switch {
+	case number.Valid:
+		qu.VolumeNumber = &number.Float64
+	case parsed.Volume != nil:
+		qu.VolumeNumber = parsed.Volume
+	}
+
+	// Authors: the entry's own, else its folder author, else those of its volumes.
+	var names []string
+	collect := func(query string, args ...any) error {
+		rows, err := q.QueryContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var n string
+			if err := rows.Scan(&n); err != nil {
+				return err
+			}
+			names = append(names, n)
+		}
+		return rows.Err()
+	}
+	if t.Type == TargetSeries {
+		err = collect(`SELECT a.name FROM series_authors sa JOIN authors a ON a.id = sa.author_id WHERE sa.series_id = ? ORDER BY sa.rowid LIMIT 5`, t.ID)
+		if err == nil && len(names) == 0 && authorName.String != "" {
+			names = append(names, authorName.String)
+		}
+		if err == nil && len(names) == 0 {
+			err = collect(`SELECT DISTINCT a.name FROM books b JOIN book_authors ba ON ba.book_id = b.id
+				JOIN authors a ON a.id = ba.author_id WHERE b.series_id = ? LIMIT 5`, t.ID)
+		}
+		if err == nil {
+			// A series is found by the ISBN of its first volume, where a provider knows it.
+			var first sql.NullString
+			e := q.QueryRowContext(ctx, `SELECT isbn FROM books WHERE series_id = ? AND isbn IS NOT NULL
+				ORDER BY number IS NULL, number LIMIT 1`, t.ID).Scan(&first)
+			if e == nil {
+				qu.ISBN = NormalizeISBN(first.String)
+			}
+		}
+	} else {
+		err = collect(`SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = ? ORDER BY ba.rowid LIMIT 5`, t.ID)
+		if err == nil && len(names) == 0 && authorID.Valid {
+			err = collect(`SELECT name FROM authors WHERE id = ?`, authorID.Int64)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	qu.Authors = names
+	info.Query = qu
+	return info, nil
+}
+
+// authSuspension is how long a provider that rejected our credentials is left alone.
+const authSuspension = 15 * time.Minute
+
+func (s *Service) thresholds() Thresholds {
+	if s.Thresholds.Auto == 0 {
+		return DefaultThresholds
+	}
+	return s.Thresholds
+}
+
+// accepted is a provider entry the target is matched with.
+type accepted struct {
+	Active
+	externalID string
+}
+
+// process runs one job: find the provider entries of the series or book (searching where needed),
+// fetch their metadata, merge it and write the result. Searching and fetching happen without a
+// transaction; everything is written in one short transaction at the end, so the UI never waits on
+// the network.
+func (s *Service) process(ctx context.Context, job *Job) error {
+	t := job.Target
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return err
+	}
+	isSeries := t.Type == TargetSeries
+	all, err := s.Registry.Active(ctx, info.Media)
+	if err != nil {
+		return err
+	}
+	var active []Active
+	for _, a := range all {
+		if (isSeries && a.Info.Capabilities.SeriesSearch) || (!isSeries && a.Info.Capabilities.BookSearch) {
+			active = append(active, a)
+		}
+	}
+	if len(active) == 0 {
+		return nil // nothing to ask; the entry stays "not processed" until a provider is enabled
+	}
+	matches, err := loadMatches(ctx, s.DB, t)
+	if err != nil {
+		return err
+	}
+	pins, err := loadProviderIDs(ctx, s.DB, t)
+	if err != nil {
+		return err
+	}
+
+	var use []accepted
+	var newMatches []MatchState
+	for _, a := range active {
+		id := a.Info.ID
+		st, have := matches[id]
+		pin := pins[id]
+		switch {
+		case pin != "" && !(st.ExternalID == pin && (st.Status == MatchAuto || st.Status == MatchConfirmed)):
+			// An ID from series.nfo or an earlier confirmation: no search needed.
+			newMatches = append(newMatches, MatchState{Provider: id, ExternalID: pin, Score: 1, Status: MatchConfirmed})
+			use = append(use, accepted{a, pin})
+		case st.Status == MatchRejected:
+		case st.Status == MatchAuto || st.Status == MatchConfirmed:
+			use = append(use, accepted{a, st.ExternalID})
+		case have && job.Kind == JobMatch:
+			// Searched before without a result; only a refresh looks again.
+		default:
+			var found []Candidate
+			var err error
+			if isSeries {
+				found, err = a.Provider.SearchSeries(ctx, info.Query)
+			} else {
+				found, err = a.Provider.SearchBook(ctx, info.Query)
+			}
+			if errors.Is(err, ErrUnsupported) {
+				continue
+			}
+			if err != nil {
+				if IsAuthError(err) {
+					s.Registry.Suspend(id, authSuspension)
+				}
+				if ctx.Err() != nil || IsTemporary(err) || IsAuthError(err) {
+					return fmt.Errorf("%s: search: %w", id, err)
+				}
+				s.log().Warn("metadata: search failed", "provider", id, "target", t, "err", err)
+				continue
+			}
+			for i := range found {
+				found[i].Provider = id
+			}
+			d := Decide(info.Query, found, s.thresholds())
+			m := MatchState{Provider: id, Status: d.Status}
+			if d.Best != nil {
+				m.Score = d.Best.Score
+			}
+			switch d.Status {
+			case MatchAuto:
+				m.ExternalID = d.Best.ExternalID
+				use = append(use, accepted{a, m.ExternalID})
+			case MatchPending:
+				m.Candidates = d.Candidates
+			}
+			newMatches = append(newMatches, m)
+		}
+	}
+
+	// Fetch metadata of the matched entries.
+	ent := entry{Target: t, Fields: BookFields}
+	if isSeries {
+		ent.Fields = SeriesFields
+	}
+	type volumes struct {
+		provider string
+		list     []VolumeMetadata
+	}
+	var vols []volumes
+	extIDs := map[string]string{}
+	var fetched []accepted
+	for _, a := range use {
+		var f Fields
+		var common *Common
+		if isSeries {
+			md, err := a.Provider.GetSeries(ctx, a.externalID)
+			if err := s.fetchError(ctx, a, t, err); errors.Is(err, errSkip) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if md == nil {
+				continue
+			}
+			f, common = md.Fields(), &md.Common
+			if len(md.Volumes) > 0 {
+				vols = append(vols, volumes{a.Info.ID, md.Volumes})
+			}
+		} else {
+			md, err := a.Provider.GetBook(ctx, a.externalID)
+			if err := s.fetchError(ctx, a, t, err); errors.Is(err, errSkip) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if md == nil {
+				continue
+			}
+			f, common = md.Fields(), &md.Common
+		}
+		for k, v := range common.ExternalIDs {
+			if k = strings.ToLower(strings.TrimSpace(k)); k != "" && v != "" && extIDs[k] == "" {
+				extIDs[k] = v
+			}
+		}
+		ent.Sources = append(ent.Sources, Source{Provider: a.Info.ID, Fields: f})
+		fetched = append(fetched, a)
+	}
+
+	// Per-volume details from the series metadata (ISBN, release date, page count, cover).
+	var volEntries []entry
+	if isSeries && len(vols) > 0 {
+		rows, err := s.DB.QueryContext(ctx, `SELECT id, number FROM books WHERE series_id = ? AND number IS NOT NULL`, t.ID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			var n float64
+			if err := rows.Scan(&id, &n); err != nil {
+				rows.Close()
+				return err
+			}
+			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldPageCount, FieldCover}}
+			for _, v := range vols {
+				for _, vm := range v.list {
+					if vm.Number != n {
+						continue
+					}
+					f := Fields{ISBN: NormalizeISBN(vm.ISBN), ReleaseDate: vm.ReleaseDate, PageCount: vm.PageCount, Cover: vm.CoverURL}
+					if len(vm.ReleaseDate) >= 4 {
+						f.Year = atoiPrefix(vm.ReleaseDate[:4])
+					}
+					ve.Sources = append(ve.Sources, Source{Provider: v.provider, Fields: f})
+					break
+				}
+			}
+			if len(ve.Sources) > 0 {
+				volEntries = append(volEntries, ve)
+			}
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+	}
+
+	// Covers are downloaded before the transaction starts.
+	entries := append([]entry{ent}, volEntries...)
+	thumbs := make([]map[string][]byte, len(entries))
+	for i := range entries {
+		e := &entries[i]
+		if len(e.Sources) == 0 {
+			continue
+		}
+		th, err := s.fetchCover(ctx, e)
+		if err != nil {
+			return err
+		}
+		thumbs[i] = th
+	}
+
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	table := "series"
+	if !isSeries {
+		table = "books"
+	}
+	// The first statement of a transaction is a write: it takes the write lock at once. A transaction
+	// that reads first and upgrades later fails with SQLITE_BUSY when another writer got in between,
+	// and busy_timeout does not apply to that.
+	if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET metadata_refreshed_at = datetime('now') WHERE id = ?`, t.ID); err != nil {
+		return err
+	}
+	for _, m := range newMatches {
+		if err := saveMatch(ctx, tx, t, info.LibraryID, m); err != nil {
+			return err
+		}
+	}
+	for i := range entries {
+		e := &entries[i]
+		if len(e.Sources) == 0 {
+			continue
+		}
+		_, res, err := e.merge(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := s.write(ctx, tx, e, res, thumbs[i]); err != nil {
+			return err
+		}
+	}
+	for _, a := range fetched {
+		if err := setProviderID(ctx, tx, t, a.Info.ID, a.externalID, false); err != nil {
+			return err
+		}
+	}
+	for k, v := range extIDs {
+		if slices.ContainsFunc(fetched, func(a accepted) bool { return a.Info.ID == k }) {
+			continue
+		}
+		if err := setProviderID(ctx, tx, t, k, v, true); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// fetchError classifies an error of GetSeries/GetBook: nil means "carry on without this provider".
+func (s *Service) fetchError(ctx context.Context, a accepted, t Target, err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrUnsupported):
+		s.log().Warn("metadata: entry not found at provider", "provider", a.Info.ID, "id", a.externalID, "target", t)
+		return errSkip
+	case ctx.Err() != nil || IsTemporary(err) || IsAuthError(err):
+		if IsAuthError(err) {
+			s.Registry.Suspend(a.Info.ID, authSuspension)
+		}
+		return fmt.Errorf("%s: fetch: %w", a.Info.ID, err)
+	}
+	s.log().Warn("metadata: fetch failed", "provider", a.Info.ID, "id", a.externalID, "target", t, "err", err)
+	return errSkip
+}
+
+var errSkip = errors.New("skip provider")
+
+// fetchCover downloads the cover the merge would pick, if it would change the entry. The result is a
+// map from URL to thumbnail; a failed download only costs the cover.
+func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string][]byte, error) {
+	_, res, err := e.merge(ctx, s.DB)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(res.Changed, FieldCover) {
+		return nil, nil
+	}
+	url, provider := res.Values.Cover, res.Owners[FieldCover]
+	client, err := s.Registry.ClientFor(ctx, provider)
+	if err != nil {
+		return nil, nil
+	}
+	resp, err := client.Do(ctx, Request{URL: url, NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
+	if err == nil && resp.Status != 200 {
+		err = fmt.Errorf("HTTP %d", resp.Status)
+	}
+	var thumb []byte
+	if err == nil {
+		thumb, err = media.Thumbnail(resp.Body)
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		s.log().Warn("metadata: cover download failed", "provider", provider, "target", e.Target, "err", err)
+		return nil, nil
+	}
+	return map[string][]byte{url: thumb}, nil
+}

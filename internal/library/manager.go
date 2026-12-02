@@ -26,6 +26,9 @@ type Status struct {
 type Manager struct {
 	Scanner  *Scanner
 	Interval time.Duration // periodic rescan of all libraries; 0 disables it
+	// AfterScan, if set, is called after every successful scan, e.g. to queue metadata lookups for
+	// what the scan added. It runs in the scan's goroutine; Wait waits for it.
+	AfterScan func(ctx context.Context, libID int64)
 
 	mu     sync.Mutex
 	status map[int64]*Status
@@ -80,6 +83,9 @@ func (m *Manager) Start(libID int64, force bool) error {
 		} else {
 			log.Info("scan finished", "added", res.Added, "updated", res.Updated, "moved", res.Moved,
 				"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "took", res.Duration)
+			if m.AfterScan != nil {
+				m.AfterScan(m.ctx, libID)
+			}
 		}
 	}()
 	return nil

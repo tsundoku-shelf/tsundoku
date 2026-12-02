@@ -16,6 +16,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 	"github.com/Jeansy91/tsundoku/internal/server"
 	"github.com/Jeansy91/tsundoku/web"
@@ -57,16 +58,24 @@ func run() error {
 	// files, so this is cheap for libraries that did not change.
 	scanner := &library.Scanner{DB: database, DataDir: cfg.DataDir}
 	scans := library.NewManager(ctx, scanner, cfg.ScanInterval)
-	go scans.Run(ctx)
-	defer func() {
-		stop() // cancel running scans, also when the server failed to start
-		scans.Wait()
-	}()
 
 	box, err := secrets.Load(cfg.DataDir)
 	if err != nil {
 		return err
 	}
+
+	// Metadata lookups run in background jobs once a scan has found something new. No provider is
+	// registered yet, so nothing is fetched until providers are added and enabled.
+	meta := metadata.NewService(database, cfg.DataDir, box)
+	meta.RefreshInterval = cfg.MetadataRefreshInterval
+	scans.AfterScan = meta.AfterScan
+	meta.Start(ctx)
+	go scans.Run(ctx)
+	defer func() {
+		stop() // cancel running scans and metadata jobs, also when the server failed to start
+		scans.Wait()
+		meta.Wait()
+	}()
 	store := &auth.Store{DB: database, Box: box}
 	setup := &auth.SetupToken{}
 	hasUsers, err := store.HasUsers(ctx)
@@ -82,7 +91,7 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: server.New(server.Deps{
-			DB: database, Dist: web.Dist(), Scans: scans, DataDir: cfg.DataDir,
+			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
 			OIDC: cfg.OIDC,
 		}),
