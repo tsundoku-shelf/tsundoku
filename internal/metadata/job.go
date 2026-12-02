@@ -115,6 +115,19 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 // authSuspension is how long a provider that rejected our credentials is left alone.
 const authSuspension = 15 * time.Minute
 
+// suspendFor leaves a provider alone after an error that will hit every other job as well: rejected
+// credentials (a fixed time) or a long wait the provider asked for (a daily quota, a long
+// Retry-After), for as long as that wait is.
+func (s *Service) suspendFor(id string, err error) {
+	var rl *RateLimitedError
+	switch {
+	case errors.As(err, &rl):
+		s.Registry.Suspend(id, rl.RetryAfter)
+	case IsAuthError(err):
+		s.Registry.Suspend(id, authSuspension)
+	}
+}
+
 func (s *Service) thresholds() Thresholds {
 	if s.Thresholds.Auto == 0 {
 		return DefaultThresholds
@@ -189,9 +202,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 				continue
 			}
 			if err != nil {
-				if IsAuthError(err) {
-					s.Registry.Suspend(id, authSuspension)
-				}
+				s.suspendFor(id, err)
 				if ctx.Err() != nil || IsTemporary(err) || IsAuthError(err) {
 					return fmt.Errorf("%s: search: %w", id, err)
 				}
@@ -377,9 +388,7 @@ func (s *Service) fetchError(ctx context.Context, a accepted, t Target, err erro
 		s.log().Warn("metadata: entry not found at provider", "provider", a.Info.ID, "id", a.externalID, "target", t)
 		return errSkip
 	case ctx.Err() != nil || IsTemporary(err) || IsAuthError(err):
-		if IsAuthError(err) {
-			s.Registry.Suspend(a.Info.ID, authSuspension)
-		}
+		s.suspendFor(a.Info.ID, err)
 		return fmt.Errorf("%s: fetch: %w", a.Info.ID, err)
 	}
 	s.log().Warn("metadata: fetch failed", "provider", a.Info.ID, "id", a.externalID, "target", t, "err", err)

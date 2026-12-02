@@ -119,6 +119,13 @@ type Client struct {
 	MaxWait time.Duration
 	// MaxBody limits the size of a response (default 16 MiB).
 	MaxBody int64
+	// Classify lets a provider recognise error responses that the status alone does not explain, for
+	// instance a daily quota that is used up (HTTP 429 without Retry-After). It gets the status and
+	// the body and returns how long the provider should be left alone, or 0 for "no special case".
+	// A wait longer than MaxWait is not slept through: the client answers with a RateLimitedError
+	// at once, without retrying, and holds back every further request of the provider that long.
+	// Set it before the client is used (in the provider factory).
+	Classify func(status int, body []byte, now time.Time) time.Duration
 	// Sleep and Now can be replaced in tests.
 	Sleep func(context.Context, time.Duration) error
 	Now   func() time.Time
@@ -185,7 +192,7 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 	retries := cmpOr(c.MaxRetries, 3)
 	var lastErr error
 	for attempt := 0; attempt <= retries; attempt++ {
-		if err := c.wait(ctx); err != nil {
+		if err := c.wait(ctx, req); err != nil {
 			return nil, err
 		}
 		resp, retryAfter, err := c.once(ctx, req)
@@ -226,14 +233,19 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 	return nil, lastErr
 }
 
-// wait blocks until the provider's cooldown is over and a token is available.
-func (c *Client) wait(ctx context.Context) error {
+// wait blocks until the provider's cooldown is over and a token is available. A cooldown longer than
+// MaxWait is not slept through, so that no worker hangs for hours: the request fails with a
+// RateLimitedError and the job is queued again for later.
+func (c *Client) wait(ctx context.Context, req Request) error {
 	for {
 		c.mu.Lock()
 		d := c.blockedUntil.Sub(c.now())
 		c.mu.Unlock()
 		if d <= 0 {
 			break
+		}
+		if d > cmpOr(c.MaxWait, 30*time.Second) {
+			return &RateLimitedError{URL: safeURL(req), RetryAfter: d}
 		}
 		if err := c.sleep(ctx, d); err != nil {
 			return err
@@ -316,6 +328,11 @@ func (c *Client) once(ctx context.Context, req Request) (*Response, time.Duratio
 	var ra time.Duration
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
 		ra = parseRetryAfter(resp.Header.Get("Retry-After"), c.now())
+	}
+	if c.Classify != nil {
+		if d := c.Classify(resp.StatusCode, data, c.now()); d > ra {
+			ra = d
+		}
 	}
 	return nil, ra, he
 }

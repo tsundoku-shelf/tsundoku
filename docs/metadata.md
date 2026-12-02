@@ -15,8 +15,8 @@ A provider has an ID (`anilist`, `openlibrary`, ...), the media types it serves 
 whether it needs credentials (an API key), and capabilities: series search, book/volume search, lookup
 by ISBN, per-volume covers. Admins configure each provider:
 
-- **enabled**: providers that need no key start enabled (Open Library, Deutsche Nationalbibliothek,
-  Google Books); the others stay off. A provider that needs credentials cannot be enabled before they
+- **enabled**: providers that need no key start enabled (Open Library, Deutsche Nationalbibliothek);
+  the others stay off, including Google Books (see below). A provider that needs credentials cannot be enabled before they
   are set. Once an admin has switched a provider, that choice sticks.
 - **credentials**: stored encrypted with the key in the data folder (`secret.key`, see
   `internal/secrets`), bound to the provider. The API never returns them, only `credentials_set`.
@@ -29,8 +29,8 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Provider | ID | Key | Series | Terms |
 |---|---|---|---|---|
 | Open Library | `openlibrary` | none | series statement of an edition | data CC0; asks for a User-Agent (sent) and about 1 request/s |
-| Deutsche Nationalbibliothek | `dnb` | none | 490/830 with volume | catalogue data CC0; covers via the MVB cover service |
-| Google Books | `googlebooks` | optional (raises the quota) | no | Google APIs / Google Books API terms apply |
+| Deutsche Nationalbibliothek | `dnb` | none | 490 (series name) and 830/490 with volume, see below | catalogue data CC0; no covers |
+| Google Books | `googlebooks` | optional, strongly recommended; off by default | no | Google APIs / Google Books API terms apply |
 | Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
 | ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
 
@@ -42,8 +42,42 @@ refresh per library; librarians find "Refresh metadata" in the library view.
 **Summaries** from every provider are plain text with paragraphs separated by one blank line (HTML is
 converted, list items become `- ` lines); `metadata.PlainText` does this.
 
-The fixtures of the provider tests were written by hand after the documented response formats, not
-captured live.
+**Open Library.** Cover IDs of zero or below (Open Library lists `-1`) are skipped, and descriptions
+are read as a plain string or as `{"type": "/type/text", "value": ...}`. A search hit is a work whose
+`edition_key` list has editions in any language, so the hit is only turned into an edition (with ISBN,
+publisher, page count) if that cannot be wrong: all its editions are in one language, which is the
+library's language if that is known, and, when searching for an ISBN, there is only one edition.
+Otherwise the work is used, which costs no extra request.
+
+**Deutsche Nationalbibliothek.** The records have no summary (no MARC 520). In `GetBook` (not for
+search results) the blurb is fetched from the 856 fields (ind1 4) with `$3` "Inhaltstext" whose `$u`
+is `https://services.dnb.de/plus/idn/<IDN>/blurb/`; links to any other host or path are ignored. It is
+requested through the provider's rate-limited, cached client and converted with `PlainText`; if it
+cannot be fetched the book just has no summary. The cover service of the DNB shows a browser check
+to servers, so the provider has no covers. Mapping details:
+
+- 700 fields with `$t` are analytical entries (the original work), not contributors. If 041 `$h`
+  says the book is a translation, the first `$t` is the original title.
+- Role from the relator code `$4`; without one, from the German role text `$e` (Verfasser,
+  Übersetzer, Illustrator ...); a main entry (100) without either is the author.
+- Publisher is the first `$b` of the 264 fields with second indicator 1 (any 264, then 260, if
+  there is none); page count is read from "335 S." and "4192 Seiten".
+- Series: the name comes from 830, 490 ind1=1 (with volume) or 490 ind1=0 (name only, as printed).
+  Publishers number their paperback lines too ("Carlsen" 1693, "dtv", "Fischer Taschenbuch"), which
+  is not the story's series. A series name is therefore dropped if it equals one of the publishers
+  of the record, or one starts with the other ("Carlsen" and "Carlsen Manga"), or it is a known
+  paperback line (a short list in `dnb.go`). 830 is preferred to 490 and a name with a volume to one
+  without. A real series named like its publisher is lost; other providers may still supply it.
+
+**Google Books.** Without a key all anonymous requests share one daily quota, which is usually used
+up (HTTP 429, "Queries per day"). The provider is therefore off by default and a key is strongly
+recommended. Even with a key the daily quota can run out: such an answer pauses the provider until
+the next day (Pacific midnight, the time the quota is renewed) instead of retrying within seconds,
+see "Requests" below.
+
+The fixtures of the provider tests are partly captured from real responses (Open Library and the DNB
+on 2026-12-02, with shortened strings; the Google quota answer) and partly written by hand after the
+documented formats; the test files say which.
 
 ## Matching
 
@@ -112,7 +146,9 @@ All providers use one HTTP client wrapper:
   admins can override `rate_per_second` and `burst` in the provider's settings.
 - **429 / 503**: `Retry-After` (seconds or date) is honored; all requests of that provider wait. If
   the wait is longer than 30 seconds the job is put back into the queue for that time instead of
-  blocking a worker. Other temporary errors (5xx, network) are retried with exponential backoff and
+  blocking a worker, and the provider is left out of other jobs for that time (the same goes for a
+  provider that was told to wait long by `Client.Classify`, see "For provider authors"). Requests
+  made while such a long pause is on fail at once instead of sleeping. Other temporary errors (5xx, network) are retried with exponential backoff and
   jitter (1 s, 2 s, 4 s, ... up to 30 s, 3 retries). 4xx errors are not retried.
 - **Timeouts**: 30 seconds per request, responses over 16 MiB are refused.
 - **User-Agent**: `Tsundoku/<version> (+https://github.com/Jeansy91/tsundoku)`.
@@ -188,4 +224,6 @@ A provider implements `metadata.Provider` and is registered with a `metadata.Fac
 constructor that receives the shared client, the decrypted credentials and the settings). It must do
 all requests through `Env.Client`, naming API-key query parameters in `Request.SecretParams`, and
 return `metadata.ErrNotFound` / `ErrUnsupported` where fitting. `internal/metadata/metadatatest`
-contains an in-memory provider for tests.
+contains an in-memory provider for tests. A provider can set `Client.Classify` (in its factory) to
+recognise error answers that the status alone does not explain, e.g. an exhausted daily quota
+(429 without `Retry-After`), and return how long the provider should be left alone.

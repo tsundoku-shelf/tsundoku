@@ -1,6 +1,7 @@
 // Package googlebooks is the metadata provider for the Google Books API
-// (https://developers.google.com/books). It works without a key within a small shared quota; an API
-// key (free, from the Google Cloud console) raises it. The data is subject to the Google APIs Terms
+// (https://developers.google.com/books). Without a key all anonymous users share one global daily
+// quota, which is usually used up (HTTP 429, "Queries per day"), so the provider is off by default and
+// a key (free, from the Google Cloud console) is strongly recommended. The data is subject to the Google APIs Terms
 // of Service and the Google Books API terms, which limit what may be stored and displayed.
 package googlebooks
 
@@ -34,10 +35,11 @@ const (
 func Info() metadata.Info {
 	return metadata.Info{
 		ID: ID, Name: "Google Books", MediaTypes: []metadata.MediaType{metadata.MediaBook},
-		Capabilities:   metadata.Capabilities{BookSearch: true, ISBNLookup: true},
-		Description:    "Large catalogue with summaries and covers. A free API key raises the request quota.",
+		Capabilities: metadata.Capabilities{BookSearch: true, ISBNLookup: true},
+		Description: "Large catalogue with summaries and covers. A free API key is strongly recommended: " +
+			"without one the shared anonymous quota is usually exhausted. Off by default.",
 		KeyURL:         "https://developers.google.com/books/docs/v1/using#APIKey",
-		DefaultEnabled: true,
+		DefaultEnabled: false,
 		Rate:           metadata.Rate{PerSecond: 2, Burst: 2},
 		CacheTTL:       30 * 24 * time.Hour,
 	}
@@ -46,8 +48,28 @@ func Info() metadata.Info {
 // Factory registers the provider. The key is optional.
 func Factory() metadata.Factory {
 	return metadata.Factory{Info: Info(), New: func(env metadata.Env) (metadata.Provider, error) {
+		if env.Client != nil {
+			env.Client.Classify = ClassifyError
+		}
 		return New(env.Client, env.Credentials, DefaultBaseURL), nil
 	}}
+}
+
+// ClassifyError recognises the exhausted daily quota (HTTP 429 with "Queries per day" in the
+// message) and asks the client to leave the provider alone until the quota is renewed instead of
+// retrying within seconds. Other 429s (per-minute limits) are left to the usual Retry-After and
+// backoff handling. Use it as metadata.Client.Classify.
+func ClassifyError(status int, body []byte, now time.Time) time.Duration {
+	if status != http.StatusTooManyRequests || !strings.Contains(string(body), "Queries per day") {
+		return 0
+	}
+	// The daily quota is renewed at midnight Pacific time (a fixed UTC-8 is close enough: in summer
+	// it means one hour more of waiting). At least an hour, so that a request just before the reset
+	// does not lead to a pointless retry loop.
+	pt := time.FixedZone("PT", -8*3600)
+	local := now.In(pt)
+	next := time.Date(local.Year(), local.Month(), local.Day()+1, 0, 5, 0, 0, pt)
+	return max(next.Sub(now), time.Hour)
 }
 
 // Provider talks to the Google Books API.

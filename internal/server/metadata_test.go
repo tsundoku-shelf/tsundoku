@@ -333,9 +333,9 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 			t.Errorf("%s: no description", p.ID)
 		}
 	}
-	for id, want := range map[string]bool{"openlibrary": true, "dnb": true, "googlebooks": true, "hardcover": false, "isbndb": false} {
+	for id, want := range map[string]bool{"openlibrary": true, "dnb": true, "googlebooks": false, "hardcover": false, "isbndb": false} {
 		i, ok := byID[id]
-		if !ok || list[i].Enabled != want || list[i].RequiresCredentials == want {
+		if !ok || list[i].Enabled != want || (id != "googlebooks" && list[i].RequiresCredentials == want) {
 			t.Errorf("%s: %+v", id, list[i])
 		}
 	}

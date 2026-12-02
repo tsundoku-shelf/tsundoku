@@ -129,18 +129,58 @@ type work struct {
 	} `json:"authors"`
 }
 
+type searchDoc struct {
+	Key          string   `json:"key"`
+	Title        string   `json:"title"`
+	AuthorName   []string `json:"author_name"`
+	FirstYear    int      `json:"first_publish_year"`
+	CoverID      int      `json:"cover_i"`
+	ISBN         []string `json:"isbn"`
+	CoverEdition string   `json:"cover_edition_key"`
+	EditionKeys  []string `json:"edition_key"`
+	Language     []string `json:"language"`
+}
+
 type searchResult struct {
-	Docs []struct {
-		Key          string   `json:"key"`
-		Title        string   `json:"title"`
-		AuthorName   []string `json:"author_name"`
-		FirstYear    int      `json:"first_publish_year"`
-		CoverID      int      `json:"cover_i"`
-		ISBN         []string `json:"isbn"`
-		CoverEdition string   `json:"cover_edition_key"`
-		EditionKeys  []string `json:"edition_key"`
-		Language     []string `json:"language"`
-	} `json:"docs"`
+	Docs []searchDoc `json:"docs"`
+}
+
+// editionID decides what GetBook should fetch for a search hit: an edition (with ISBN, publisher and
+// page count) or, if no edition can be told to fit, the work. A hit is a work, and the search result
+// only lists its editions and the languages they are in, not which edition has which language or ISBN,
+// so edition_key[0] may well be a Polish edition of a book the library has in German. An edition is
+// therefore only chosen when that cannot go wrong:
+//   - all editions are in one language, and it is the library's language if that is known, and
+//   - if an ISBN is searched for, there is only one edition (else we could not tell which one it is).
+//
+// Otherwise the work is used; its title, summary, authors and covers are language independent. This
+// costs no extra request. (An ISBN itself is looked up directly, before the search.)
+func editionID(d *searchDoc, q metadata.Query) string {
+	work := idOf(d.Key)
+	langs := map[string]bool{}
+	for _, l := range d.Language {
+		if c := metadata.LanguageCode(l); c != "" {
+			langs[c] = true
+		}
+	}
+	want := metadata.LanguageCode(q.Language)
+	if len(langs) > 1 || (want != "" && !langs[want]) {
+		return work
+	}
+	if n := metadata.NormalizeISBN(q.ISBN); n != "" && len(d.EditionKeys) > 1 {
+		for _, i := range d.ISBN {
+			if metadata.NormalizeISBN(i) == n {
+				return work
+			}
+		}
+	}
+	switch {
+	case reID.MatchString(d.CoverEdition):
+		return d.CoverEdition
+	case len(d.EditionKeys) > 0 && reID.MatchString(d.EditionKeys[0]):
+		return d.EditionKeys[0]
+	}
+	return work
 }
 
 var reID = regexp.MustCompile(`^OL\d+[MWA]$`)
@@ -213,21 +253,15 @@ func (p *Provider) search(ctx context.Context, q metadata.Query, author string) 
 		return nil, err
 	}
 	var out []metadata.Candidate
-	for _, d := range r.Docs {
+	for i := range r.Docs {
+		d := r.Docs[i]
 		if d.Key == "" || d.Title == "" {
 			continue
 		}
-		// The edition makes ISBN, publisher and page count available; the work is the fallback.
-		id := idOf(d.Key)
-		switch {
-		case reID.MatchString(d.CoverEdition):
-			id = d.CoverEdition
-		case len(d.EditionKeys) > 0 && reID.MatchString(d.EditionKeys[0]):
-			id = d.EditionKeys[0]
-		}
+		id := editionID(&d, q)
 		c := metadata.Candidate{Provider: ID, ExternalID: id, Title: d.Title, Authors: d.AuthorName, Year: d.FirstYear, URL: p.base + d.Key}
-		for _, i := range d.ISBN {
-			if n := metadata.NormalizeISBN(i); n != "" && len(c.ISBNs) < 5 && !contains(c.ISBNs, n) {
+		for _, isbn := range d.ISBN {
+			if n := metadata.NormalizeISBN(isbn); n != "" && len(c.ISBNs) < 5 && !contains(c.ISBNs, n) {
 				c.ISBNs = append(c.ISBNs, n)
 			}
 		}

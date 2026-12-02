@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.1</version><numberOfRecords>2</numberOfRecords><records><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+<leader>02345nam a2200541 c 4500</leader>
+<controlfield tag="001">1330000001</controlfield>
+<controlfield tag="003">DE-101</controlfield>
+<controlfield tag="008">260213s2026    gw ||||| |||| 00||||ger c</controlfield>
+<datafield tag="020" ind1=" " ind2=" "><subfield code="a">9783551559999</subfield><subfield code="c">Gb.: EUR 38.00 (DE)</subfield><subfield code="9">978-3-551-55999-9</subfield></datafield>
+<datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield><subfield code="h">eng</subfield></datafield>
+<datafield tag="100" ind1="1" ind2=" "><subfield code="a">Rowling, J. K.</subfield><subfield code="e">Verfasser</subfield><subfield code="4">aut</subfield></datafield>
+<datafield tag="245" ind1="1" ind2="0"><subfield code="a">Harry Potter und der Stein der Weisen</subfield><subfield code="b">Schmuckausgabe</subfield><subfield code="c">J. K. Rowling</subfield></datafield>
+<datafield tag="264" ind1=" " ind2="1"><subfield code="a">Hamburg</subfield><subfield code="b">Carlsen</subfield><subfield code="c">2026</subfield></datafield>
+<datafield tag="300" ind1=" " ind2=" "><subfield code="a">4192 Seiten</subfield></datafield>
+<datafield tag="490" ind1="0" ind2=" "><subfield code="a">Harry Potter</subfield></datafield>
+<datafield tag="700" ind1="1" ind2="2"><subfield code="a">Rowling, J. K.</subfield><subfield code="t">Harry Potter and the philosopher's stone</subfield><subfield code="g">dt.</subfield></datafield>
+</record></recordData><recordPosition>1</recordPosition></record><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+<leader>02345nam a2200541 c 4500</leader>
+<controlfield tag="001">958577617</controlfield>
+<controlfield tag="003">DE-101</controlfield>
+<controlfield tag="008">990412s1998    gw ||||| |||| 00||||ger c</controlfield>
+<datafield tag="020" ind1=" " ind2=" "><subfield code="a">9783551551672</subfield><subfield code="c">Pb.: EUR 8.99 (DE), EUR 9.30 (AT)</subfield><subfield code="9">978-3-551-55167-2</subfield></datafield>
+<datafield tag="020" ind1=" " ind2=" "><subfield code="a">3551551677</subfield><subfield code="c">Pb.</subfield><subfield code="9">3-551-55167-7</subfield></datafield>
+<datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield><subfield code="h">eng</subfield></datafield>
+<datafield tag="100" ind1="1" ind2=" "><subfield code="a">Rowling, J. K.</subfield><subfield code="d">1965-</subfield><subfield code="0">(DE-588)118827383</subfield><subfield code="e">Verfasser</subfield><subfield code="4">aut</subfield></datafield>
+<datafield tag="245" ind1="1" ind2="0"><subfield code="a">Harry Potter und der Stein der Weisen</subfield><subfield code="c">J. K. Rowling. Aus dem Englischen von Klaus Fritz</subfield></datafield>
+<datafield tag="264" ind1=" " ind2="1"><subfield code="a">Hamburg</subfield><subfield code="b">Carlsen</subfield><subfield code="c">2018</subfield></datafield>
+<datafield tag="300" ind1=" " ind2=" "><subfield code="a">335 S.</subfield></datafield>
+<datafield tag="490" ind1="1" ind2=" "><subfield code="a">Carlsen</subfield><subfield code="v">1693</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Fritz, Klaus</subfield><subfield code="e">Übersetzer</subfield><subfield code="4">trl</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">GrandPré, Mary</subfield><subfield code="e">Illustrator</subfield></datafield>
+<datafield tag="700" ind1="1" ind2="2"><subfield code="a">Rowling, J. K.</subfield><subfield code="t">Harry Potter and the philosopher's stone</subfield><subfield code="g">dt.</subfield></datafield>
+<datafield tag="830" ind1=" " ind2="0"><subfield code="a">Carlsen</subfield><subfield code="v">1693</subfield></datafield>
+<datafield tag="856" ind1="4" ind2="2"><subfield code="m">X:MVB</subfield><subfield code="q">text/html</subfield><subfield code="u">http://www.carlsen.de</subfield><subfield code="3">Inhaltstext</subfield></datafield>
+<datafield tag="856" ind1="4" ind2="2"><subfield code="m">X:MVB</subfield><subfield code="q">text/html</subfield><subfield code="u">https://services.dnb.de/plus/idn/958577617/blurb/</subfield><subfield code="3">Inhaltstext</subfield></datafield>
+<datafield tag="856" ind1="4" ind2="2"><subfield code="m">B:DE-101</subfield><subfield code="q">application/pdf</subfield><subfield code="u">https://d-nb.info/958577617/04</subfield><subfield code="3">Inhaltsverzeichnis</subfield></datafield>
+</record></recordData><recordPosition>2</recordPosition></record></records><echoedSearchRetrieveRequest><version>1.1</version><query>x</query><recordSchema>MARC21-xml</recordSchema></echoedSearchRetrieveRequest></searchRetrieveResponse>
