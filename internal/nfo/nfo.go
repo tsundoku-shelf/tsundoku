@@ -27,6 +27,15 @@ type ProviderID struct {
 	Value string `xml:",chardata"`
 }
 
+// Element is an element Tsundoku does not know. It is kept when an NFO is read and written again,
+// so what other tools (Kodi, Jellyfin, a person) added to the file survives. Comments and
+// attributes of the root element are not kept.
+type Element struct {
+	XMLName xml.Name
+	Attrs   []xml.Attr `xml:",any,attr"`
+	Inner   string     `xml:",innerxml"`
+}
+
 // Series is the content of series.nfo.
 type Series struct {
 	XMLName          xml.Name     `xml:"series"`
@@ -47,6 +56,7 @@ type Series struct {
 	TotalVolumes     int          `xml:"totalvolumes,omitempty"`
 	IDs              []ProviderID `xml:"uniqueid,omitempty"`
 	Locked           []string     `xml:"lockedfield,omitempty"` // fields the metadata refresh must not overwrite
+	Extra            []Element    `xml:",any"`                  // unknown elements, written back as they were
 }
 
 // Author is the content of author.nfo.
@@ -60,27 +70,78 @@ type Author struct {
 	Website   string       `xml:"website,omitempty"`
 	IDs       []ProviderID `xml:"uniqueid,omitempty"`
 	Locked    []string     `xml:"lockedfield,omitempty"`
+	Extra     []Element    `xml:",any"` // unknown elements, written back as they were
 }
 
 // ReadSeries reads series.nfo from dir. It returns (nil, nil) if the file does not exist.
 func ReadSeries(dir string) (*Series, error) {
+	s, _, err := ReadSeriesRaw(dir)
+	return s, err
+}
+
+// ReadSeriesRaw is ReadSeries that also returns the bytes of the file.
+func ReadSeriesRaw(dir string) (*Series, []byte, error) {
+	p := filepath.Join(dir, SeriesFile)
+	data, err := os.ReadFile(p)
+	if os.IsNotExist(err) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	s, err := ParseSeries(data)
+	if err != nil {
+		return nil, data, fmt.Errorf("parse %s: %w", p, err)
+	}
+	return s, data, nil
+}
+
+// ReadAuthor reads author.nfo from dir. It returns (nil, nil) if the file does not exist.
+func ReadAuthor(dir string) (*Author, error) {
+	a, _, err := ReadAuthorRaw(dir)
+	return a, err
+}
+
+// ReadAuthorRaw is ReadAuthor that also returns the bytes of the file.
+func ReadAuthorRaw(dir string) (*Author, []byte, error) {
+	p := filepath.Join(dir, AuthorFile)
+	data, err := os.ReadFile(p)
+	if os.IsNotExist(err) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	a, err := ParseAuthor(data)
+	if err != nil {
+		return nil, data, fmt.Errorf("parse %s: %w", p, err)
+	}
+	return a, data, nil
+}
+
+// ParseSeries parses the content of a series.nfo.
+func ParseSeries(data []byte) (*Series, error) {
 	var s Series
-	ok, err := read(filepath.Join(dir, SeriesFile), &s)
-	if !ok {
+	if err := xml.Unmarshal(data, &s); err != nil {
 		return nil, err
 	}
 	return &s, nil
 }
 
-// ReadAuthor reads author.nfo from dir. It returns (nil, nil) if the file does not exist.
-func ReadAuthor(dir string) (*Author, error) {
+// ParseAuthor parses the content of an author.nfo.
+func ParseAuthor(data []byte) (*Author, error) {
 	var a Author
-	ok, err := read(filepath.Join(dir, AuthorFile), &a)
-	if !ok {
+	if err := xml.Unmarshal(data, &a); err != nil {
 		return nil, err
 	}
 	return &a, nil
 }
+
+// MarshalSeries returns the bytes of a series.nfo.
+func MarshalSeries(s *Series) ([]byte, error) { return marshal(s) }
+
+// MarshalAuthor returns the bytes of an author.nfo.
+func MarshalAuthor(a *Author) ([]byte, error) { return marshal(a) }
 
 // WriteSeries writes series.nfo into dir atomically.
 func WriteSeries(dir string, s *Series) error { return write(filepath.Join(dir, SeriesFile), s) }
@@ -88,36 +149,47 @@ func WriteSeries(dir string, s *Series) error { return write(filepath.Join(dir, 
 // WriteAuthor writes author.nfo into dir atomically.
 func WriteAuthor(dir string, a *Author) error { return write(filepath.Join(dir, AuthorFile), a) }
 
-func read(path string, v any) (bool, error) {
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if err := xml.Unmarshal(data, v); err != nil {
-		return false, fmt.Errorf("parse %s: %w", path, err)
-	}
-	return true, nil
-}
-
-func write(path string, v any) error {
+func marshal(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(xml.Header)
 	enc := xml.NewEncoder(&buf)
 	enc.Indent("", "  ")
 	if err := enc.Encode(v); err != nil {
-		return err
+		return nil, err
 	}
 	buf.WriteByte('\n')
+	return buf.Bytes(), nil
+}
 
+func write(path string, v any) error {
+	data, err := marshal(v)
+	if err != nil {
+		return err
+	}
+	return WriteAtomic(path, data)
+}
+
+// WriteAtomic writes data to a temporary file next to path, flushes it to disk and renames it into
+// place. The permissions of an existing file are kept.
+func WriteAtomic(path string, data []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".nfo-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(buf.Bytes()); err != nil {
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	mode := os.FileMode(0o644)
+	if st, err := os.Stat(path); err == nil {
+		mode = st.Mode().Perm()
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
 		tmp.Close()
 		return err
 	}
