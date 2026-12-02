@@ -423,3 +423,47 @@ func TestClientCheckRejectsAnswerAndDoesNotCacheIt(t *testing.T) {
 		t.Fatalf("%v %+v: the refused answer must not have been cached", err, resp)
 	}
 }
+
+func TestClientCheckErrorWithPauseBlocksTheProvider(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		_, _ = w.Write([]byte("<html>captcha</html>"))
+	}))
+	defer srv.Close()
+	clock := newClock()
+	c := testClient(clock)
+	c.Check = func(*metadata.Response) error {
+		return &metadata.RateLimitedError{URL: "site", RetryAfter: 6 * time.Hour}
+	}
+	var rl *metadata.RateLimitedError
+	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL}); !errors.As(err, &rl) || rl.RetryAfter != 6*time.Hour {
+		t.Fatal(err)
+	}
+	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL + "/2"}); !errors.As(err, &rl) || calls.Load() != 1 {
+		t.Errorf("the second request must not reach the server: %v after %d calls", err, calls.Load())
+	}
+}
+
+func TestClientClassifyPausesAfterForbidden(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer srv.Close()
+	c := testClient(newClock())
+	var rl *metadata.RateLimitedError
+	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL}); err == nil {
+		t.Fatal("403 is an error")
+	}
+	c.Classify = func(status int, _ []byte, _ time.Time) time.Duration {
+		if status == http.StatusForbidden {
+			return time.Hour
+		}
+		return 0
+	}
+	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL}); !errors.As(err, &rl) || rl.RetryAfter != time.Hour {
+		t.Errorf("%v", err)
+	}
+}

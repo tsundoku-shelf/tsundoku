@@ -47,9 +47,20 @@ func Info() metadata.Info {
 		Capabilities:   metadata.Capabilities{SeriesSearch: true, VolumeCovers: true},
 		Description:    "Manga with localized summaries and a cover for every volume. No key needed; credit MangaDex.",
 		DefaultEnabled: true,
+		SettingFields:  []metadata.SettingField{languageField()},
 		Rate:           metadata.Rate{PerSecond: 2, Burst: 3},
 		CacheTTL:       30 * 24 * time.Hour,
 	}
+}
+
+// languageField is the choice of the description and cover language. Empty keeps the default order
+// (German, then English).
+func languageField() metadata.SettingField {
+	f := metadata.SettingField{Name: SettingLanguage, Options: []metadata.SettingOption{{Value: ""}}}
+	for _, l := range []string{"en", "de", "fr", "es", "it", "pt", "ja", "ko", "zh", "ru", "pl", "nl"} {
+		f.Options = append(f.Options, metadata.SettingOption{Value: l, Label: l})
+	}
+	return f
 }
 
 // Factory registers the provider.

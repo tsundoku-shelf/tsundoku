@@ -182,3 +182,26 @@ func TestRegistryDefaultEnabled(t *testing.T) {
 		t.Errorf("active %v", act)
 	}
 }
+
+func TestRegistryValidatesSettingFields(t *testing.T) {
+	conn, dir := openDB(t)
+	box, _ := secrets.Load(dir)
+	r := metadata.NewRegistry(conn, box)
+	fac := metadatatest.New("shop").Factory()
+	fac.Info.SettingFields = []metadata.SettingField{{Name: "domain", Default: "a.com",
+		Options: []metadata.SettingOption{{Value: "a.com"}, {Value: "b.de"}}}}
+	r.Register(fac)
+	ctx := context.Background()
+	var inv *metadata.InvalidError
+	for _, bad := range []any{"evil.com", 3.0, nil} {
+		if err := r.Update(ctx, "shop", metadata.ConfigUpdate{Settings: map[string]any{"domain": bad}}); !errors.As(err, &inv) {
+			t.Errorf("%v accepted: %v", bad, err)
+		}
+	}
+	if err := r.Update(ctx, "shop", metadata.ConfigUpdate{Settings: map[string]any{"domain": "b.de", "burst": 2.0}}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ := r.Config(ctx, "shop"); cfg.Settings["domain"] != "b.de" {
+		t.Errorf("%v", cfg.Settings)
+	}
+}

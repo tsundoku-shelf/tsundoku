@@ -54,6 +54,8 @@ type providerJSON struct {
 	DefaultEnabled      bool                       `json:"default_enabled"` // state before an admin decides
 	CredentialsSet      bool                       `json:"credentials_set"` // the credentials themselves are never returned
 	CredentialFields    []credentialFieldJSON      `json:"credential_fields"`
+	Scraper             bool                       `json:"scraper"`        // reads web pages, not an API
+	SettingFields       []settingFieldJSON         `json:"setting_fields"` // options rendered as selects
 	Settings            map[string]any             `json:"settings"`
 	DefaultRate         metadata.Rate              `json:"default_rate"`
 	Priority            map[metadata.MediaType]int `json:"priority"` // position per media type, 0 = asked first
@@ -67,6 +69,18 @@ type credentialFieldJSON struct {
 	Secret bool   `json:"secret"`
 }
 
+// settingFieldJSON is an option of a provider with a list of allowed values.
+type settingFieldJSON struct {
+	Name    string              `json:"name"`
+	Default string              `json:"default"`
+	Options []settingOptionJSON `json:"options"`
+}
+
+type settingOptionJSON struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
 func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSON, error) {
 	cfg, err := a.svc.Registry.Config(r.Context(), info.ID)
 	if err != nil {
@@ -78,6 +92,15 @@ func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSO
 		Settings: cfg.Settings, DefaultRate: info.Rate, Priority: map[metadata.MediaType]int{}}
 	for _, f := range info.Fields() {
 		p.CredentialFields = append(p.CredentialFields, credentialFieldJSON{Name: f.Name, Label: f.Label, Secret: f.Secret})
+	}
+	p.Scraper = info.Scraper
+	p.SettingFields = []settingFieldJSON{}
+	for _, f := range info.SettingFields {
+		sf := settingFieldJSON{Name: f.Name, Default: f.Default, Options: []settingOptionJSON{}}
+		for _, o := range f.Options {
+			sf.Options = append(sf.Options, settingOptionJSON{Value: o.Value, Label: o.Label})
+		}
+		p.SettingFields = append(p.SettingFields, sf)
 	}
 	if p.Settings == nil {
 		p.Settings = map[string]any{}
