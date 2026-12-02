@@ -183,6 +183,16 @@ func (r *Registry) load(ctx context.Context) error {
 	return nil
 }
 
+// config returns the stored configuration of a provider, or the default of one nobody touched yet.
+// The caller holds r.mu and has loaded the configuration.
+func (r *Registry) config(id string) storedConfig {
+	if c, ok := r.cfg[id]; ok {
+		return c
+	}
+	f := r.factory(id)
+	return storedConfig{enabled: f != nil && f.Info.DefaultEnabled && !f.Info.RequiresCredentials}
+}
+
 // Config returns the stored configuration of a provider.
 func (r *Registry) Config(ctx context.Context, id string) (ProviderConfig, error) {
 	r.mu.Lock()
@@ -193,7 +203,7 @@ func (r *Registry) Config(ctx context.Context, id string) (ProviderConfig, error
 	if err := r.load(ctx); err != nil {
 		return ProviderConfig{}, err
 	}
-	c := r.cfg[id]
+	c := r.config(id)
 	return ProviderConfig{Enabled: c.enabled, CredentialsSet: len(c.credentials) > 0, Settings: c.settings}, nil
 }
 
@@ -208,7 +218,7 @@ func (r *Registry) Update(ctx context.Context, id string, u ConfigUpdate) error 
 	if err := r.load(ctx); err != nil {
 		return err
 	}
-	c := r.cfg[id]
+	c := r.config(id)
 	if u.Enabled != nil {
 		c.enabled = *u.Enabled
 	}
@@ -364,7 +374,7 @@ func (r *Registry) Active(ctx context.Context, mt MediaType) ([]Active, error) {
 	}
 	var out []Active
 	for _, id := range r.priority(mt) {
-		c := r.cfg[id]
+		c := r.config(id)
 		if !c.enabled || r.now().Before(r.suspended[id]) {
 			continue
 		}
@@ -419,7 +429,7 @@ func (r *Registry) liveProvider(id string) *liveProvider {
 	if f == nil {
 		return nil
 	}
-	c := r.cfg[id]
+	c := r.config(id)
 	lp := &liveProvider{}
 	r.live[id] = lp
 	lp.Info = f.Info

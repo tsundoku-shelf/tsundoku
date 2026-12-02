@@ -368,3 +368,16 @@ func cmpOr[T comparable](v, fallback T) T {
 
 // safeURL is the request URL without its secret parameters, for errors and logs.
 func safeURL(r Request) string { return normalizeURL(r.URL, r.SecretParams) }
+
+// SearchTTL is how long the answers to searches are cached: a quarter of the detail TTL (a week
+// for the usual 30 days), because new editions turn up in search results sooner than details
+// change. Zero while caching is off.
+func (c *Client) SearchTTL() time.Duration { return c.TTL * 7 / 30 }
+
+// Permanent marks an error that retrying cannot fix, e.g. a malformed answer.
+func Permanent(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &permanentError{err}
+}

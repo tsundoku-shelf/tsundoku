@@ -17,6 +17,8 @@ type Fake struct {
 	Caps  metadata.Capabilities
 	// NeedsCredentials makes the registry require credentials before the provider can be enabled.
 	NeedsCredentials bool
+	// EnabledByDefault is Info.DefaultEnabled.
+	EnabledByDefault bool
 
 	mu     sync.Mutex
 	series map[string]*metadata.SeriesMetadata
@@ -88,7 +90,7 @@ func (f *Fake) Factory() metadata.Factory {
 // Info implements metadata.Provider.
 func (f *Fake) Info() metadata.Info {
 	return metadata.Info{ID: f.ID, Name: f.Name, MediaTypes: f.Media, Capabilities: f.Caps,
-		RequiresCredentials: f.NeedsCredentials, Rate: metadata.Rate{PerSecond: 1000, Burst: 1000}}
+		RequiresCredentials: f.NeedsCredentials, DefaultEnabled: f.EnabledByDefault, Rate: metadata.Rate{PerSecond: 1000, Burst: 1000}}
 }
 
 func (f *Fake) enter(method string) error {
