@@ -170,7 +170,8 @@ manga") and is implemented in `web/src/reader/pdf/` on PDF.js.
   (the key sets only overlap in `pageTurn` and `gutter`; saving keeps the keys of the other kind). Defaults
   differ from the comic reader only in a book library: left to right, paper background. Vertical (webtoon)
   does not exist for PDFs and a stored `vertical` is shown as left to right; the phone option
-  "Two-page art in portrait" is not offered, a landscape page is always shown whole.
+  "Two-page art in portrait" is not offered, a landscape page is always shown whole. "Page numbers" (our own
+  number under each page) is off by default for PDFs, since many print their own; comics and manga keep it on.
 - **Rendering.** Canvases are drawn at `devicePixelRatio` times the shown size, capped at 16 million pixels.
   The current spread is rendered first, then its neighbours; requests that are no longer wanted are
   cancelled; at most six rendered pages (and 60 thumbnails) are kept (LRU), a page shown in several places

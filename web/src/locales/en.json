@@ -312,6 +312,7 @@
       }
     },
     "gutter": "Hint at the gutter",
+    "pageNumbers": "Page numbers",
     "fit": {
       "label": "Fit",
       "height": "Height",

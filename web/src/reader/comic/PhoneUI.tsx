@@ -241,6 +241,18 @@ export function ViewSettings({ api, pdf }: { api: ReaderSettingsApi<ComicSetting
           ))}
         </div>
       </Group>
+      {pdf && (
+        <div className="ph-group ph-switches">
+          <button type="button" role="switch" aria-checked={s.pageNumbers} className="ph-switch" onClick={() => set({ pageNumbers: !s.pageNumbers })}>
+            <span className="ph-switch-text">
+              <span>{t('reader.pageNumbers')}</span>
+            </span>
+            <span className="ph-switch-track" aria-hidden="true">
+              <span className="ph-switch-knob" />
+            </span>
+          </button>
+        </div>
+      )}
       {api.overridden[api.scope] && (
         <button type="button" className="rd-link" onClick={api.reset}>
           {t(api.scope === 'type' ? 'reader.scope.resetType' : 'reader.scope.reset')}

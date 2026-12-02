@@ -78,6 +78,11 @@ export function ComicSettingsPanel({ api, type, pdf }: { api: ReaderSettingsApi<
           <Switch label={t('reader.gutter')} checked={s.gutter} onChange={(gutter) => set({ gutter })} />
         </div>
       )}
+      {pdf && (
+        <div className="rd-switches">
+          <Switch label={t('reader.pageNumbers')} checked={s.pageNumbers} onChange={(pageNumbers) => set({ pageNumbers })} />
+        </div>
+      )}
       <div className="rd-scope">
         <Seg label={t('reader.scope.label')} value={api.scope} onChange={api.setScope} options={scopes} />
         {api.overridden[api.scope] && (

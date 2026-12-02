@@ -358,11 +358,11 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
 
   const draw = (i: number) => (p: PageInfo, half?: 'left' | 'right') => {
     const r = real[p.n - 1]
-    return <PdfPage page={p} w={r.width} h={r.height} half={half} current={i === index} zoom={zoomQ} query={hitQuery} focus={hitFocus} select={select} />
+    return <PdfPage page={p} w={r.width} h={r.height} half={half} current={i === index} zoom={zoomQ} query={hitQuery} focus={hitFocus} select={select} numbers={s.pageNumbers} />
   }
   const face = (i: number, side: 'left' | 'right') => {
     const sp = spreads[i]
-    const still = (p: PageInfo, half?: 'left' | 'right') => <PdfPage page={p} w={real[p.n - 1].width} h={real[p.n - 1].height} half={half} current={false} zoom={1} query="" focus={null} select={false} />
+    const still = (p: PageInfo, half?: 'left' | 'right') => <PdfPage page={p} w={real[p.n - 1].width} h={real[p.n - 1].height} half={half} current={false} zoom={1} query="" focus={null} select={false} numbers={s.pageNumbers} />
     if (sp.wide) return still(sp.pages[0], side)
     if (sp.pages.length === 2) {
       const ordered = rtl ? [sp.pages[1], sp.pages[0]] : sp.pages

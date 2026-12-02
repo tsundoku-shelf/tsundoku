@@ -45,6 +45,8 @@ export type ComicSettings = {
   gutter: boolean
   /** Phone portrait: a two-page artwork shown whole, or split into its two halves. */
   twoPage: 'together' | 'separate'
+  /** Own page number under each page (off by default for PDFs, which often print their own). */
+  pageNumbers: boolean
 }
 
 /**
@@ -82,6 +84,7 @@ const COMIC_DEFAULTS: ComicSettings = {
   pageTurn: 'auto',
   gutter: true,
   twoPage: 'together',
+  pageNumbers: true,
 }
 
 export const DEFAULTS: SettingsMap = {
@@ -93,9 +96,9 @@ export const DEFAULTS: SettingsMap = {
 
 /** Defaults of fixed-layout files: a PDF is a document, so on paper and left to right unless the library is manga. */
 export const FIXED_DEFAULTS: { [K in ReaderType]: FixedSettings } = {
-  books: { ...COMIC_DEFAULTS, background: 'paper' },
-  manga: { ...COMIC_DEFAULTS, direction: 'rtl' },
-  comics: COMIC_DEFAULTS,
+  books: { ...COMIC_DEFAULTS, background: 'paper', pageNumbers: false },
+  manga: { ...COMIC_DEFAULTS, direction: 'rtl', pageNumbers: false },
+  comics: { ...COMIC_DEFAULTS, pageNumbers: false },
 }
 
 /** Allowed values per key; used to drop anything unexpected the server hands back. */
@@ -130,6 +133,7 @@ const COMIC_VALID: Validators<ComicSettings> = {
   pageTurn: turn,
   gutter: bool,
   twoPage: oneOf('together', 'separate'),
+  pageNumbers: bool,
 }
 
 const VALID: { [K in ReaderType]: Validators<SettingsMap[K]> } = { books: BOOK_VALID, manga: COMIC_VALID, comics: COMIC_VALID }
