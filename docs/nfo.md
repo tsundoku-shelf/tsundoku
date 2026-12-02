@@ -64,11 +64,17 @@ Metadata for single volumes stays inside the file itself (OPF in EPUB, ComicInfo
 
 - **Reading:** during a scan Tsundoku reads existing NFO files in every library, including read-only
   ones. Values from an NFO take precedence over values from metadata providers.
-- **Writing:** Tsundoku creates and updates NFO files only in *managed* libraries. In *read-only*
-  libraries they are left untouched.
+- **Writing:** Tsundoku creates and updates NFO files only in *managed* libraries (with write-back on),
+  shortly after the series changed; in *read-only* libraries they are left untouched. The file mirrors the
+  database: values from providers and manual edits are written, locked fields as `<lockedfield>`. A new file
+  is only created if there is more to say than the folder name. Details in
+  [metadata](metadata.md#writing-metadata-to-files).
+- **Our own writes are not NFO values:** Tsundoku remembers a hash of what it wrote. Reading that content
+  again (touched file, forced scan) does not turn provider values into NFO values; only a changed file does.
 - **Locked fields:** fields listed in `<lockedfield>` are never overwritten by the automatic refresh.
   Correct a summary by hand and lock it to keep it.
 - **Provider IDs:** `<uniqueid>` pins the series to a provider entry, so matching no longer has to guess.
 - **Providers never overwrite NFO values:** what the NFO sets stays, whether locked or not; details in
   [metadata](metadata.md#which-value-wins-precedence).
-- Unknown elements are ignored when reading.
+- Unknown elements are ignored when reading, and **kept** when Tsundoku writes the file again (comments are not).
+- `author.nfo`: authors have no provider IDs in the database, so existing `<uniqueid>` entries are preserved, not generated.

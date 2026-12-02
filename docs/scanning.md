@@ -1,7 +1,8 @@
 # Library scanning
 
 The scanner keeps the database in sync with the files in each library folder. It never changes
-files, in *managed* or *read-only* libraries alike; renaming and converting are separate steps.
+files, in *managed* or *read-only* libraries alike; renaming, converting and writing metadata back
+([metadata](metadata.md#writing-metadata-to-files)) are separate steps.
 
 ## When scans run
 
@@ -31,6 +32,14 @@ transaction, so the web UI stays responsive during a scan.
 
 Hidden files and folders (starting with `.`) as well as `@eaDir`, `#recycle`, `$RECYCLE.BIN` and
 `__MACOSX` are ignored.
+
+## Files Tsundoku wrote itself
+
+In managed libraries Tsundoku writes metadata into EPUB and CBZ files and NFO files, and records their new
+size, modification time and a fingerprint of the embedded metadata. An ordinary scan therefore sees no change.
+If a file is read again anyway and holds exactly what Tsundoku wrote, the database stays authoritative and
+the origin of every field (provider, manual, NFO) is kept; any other change is read as before and resets the
+origins.
 
 ## Supported formats
 
