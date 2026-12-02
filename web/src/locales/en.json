@@ -8,7 +8,8 @@
     "logout": "Sign out",
     "library": "Library",
     "main": "Main navigation",
-    "account": "Account"
+    "account": "Account",
+    "metadata": "Metadata"
   },
   "fields": {
     "username": "Username",
@@ -476,6 +477,57 @@
       "selectHint": "Select text: page turning is paused until you switch this off",
       "searchPage": "Page {{n}}",
       "dirNote": "Which way the pages turn. Spreads with landscape pages are shown across both sides."
+    }
+  },
+  "metadata": {
+    "title": "Metadata providers",
+    "intro": "Tsundoku fills in summaries, authors, covers and series details from these providers in the background. They are asked from top to bottom, and the first one with a value for a field wins. Values from your files and your own edits are never overwritten.",
+    "jobs": "Background work",
+    "idle": "Nothing to do right now.",
+    "busy": "Working through the queue.",
+    "queued": "Queued",
+    "delayed": "Retrying later",
+    "running": "Running",
+    "failed": "Failed",
+    "orderHint": "Drag the handle or use the arrows to set the order.",
+    "noProviders": "No providers for this media type yet.",
+    "use": "Use {{name}}",
+    "drag": "Drag to reorder {{name}}",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "position": "Position {{n}}",
+    "paid": "Paid",
+    "paidNote": "Needs a paid subscription.",
+    "keyNone": "No key needed",
+    "keySet": "Key stored",
+    "keyMissing": "Key needed",
+    "keyOptional": "No key (optional)",
+    "needsKeyFirst": "Set a key to switch this on.",
+    "setKey": "Set key",
+    "changeKey": "Replace key",
+    "closeKey": "Close",
+    "getKey": "Get a key",
+    "keyLabel": "API key",
+    "keyHintSet": "A key is stored and never shown again. Enter a new one to replace it.",
+    "keyHintRequired": "Stored encrypted on the server and never shown again.",
+    "keyHintOptional": "Optional. A key raises the request limit.",
+    "saveKey": "Save key",
+    "saveKeyEnable": "Save and switch on",
+    "removeKey": "Remove key",
+    "removeKeyConfirm": "Remove the key of {{name}}? The provider is switched off.",
+    "libraries": "Look up libraries again",
+    "librariesHint": "Searches every series and book of a library again. Values from your files and your own edits stay as they are.",
+    "refresh": "Refresh metadata",
+    "refreshQueued_one": "{{count}} entry queued.",
+    "refreshQueued_other": "{{count}} entries queued.",
+    "refreshNothing": "Nothing to queue.",
+    "noProvider": "Switch on a metadata provider first.",
+    "provider": {
+      "openlibrary": "Open, community-edited catalogue of books with covers. No key needed.",
+      "dnb": "Catalogue of the German National Library; exact data on German editions. No key needed.",
+      "googlebooks": "Large catalogue with summaries and covers. A free API key raises the request quota.",
+      "hardcover": "Books, series with volume order, contributors and genres. Needs a free API token.",
+      "isbndb": "Commercial ISBN database with publishers, page counts and covers. Needs a paid API key."
     }
   }
 }

@@ -59,6 +59,31 @@ export type Library = {
   book_count: number
 }
 
+export type MediaKind = Library['kind']
+
+/** An entry of GET /metadata/providers (admin). The key itself is never sent, only whether one is stored. */
+export type MetadataProvider = {
+  id: string
+  name: string
+  description: string
+  key_url: string
+  paid: boolean
+  default_enabled: boolean
+  media_types: MediaKind[]
+  enabled: boolean
+  requires_credentials: boolean
+  credentials_set: boolean
+  /** Position per media type, 0 = asked first. */
+  priority: Partial<Record<MediaKind, number>>
+}
+
+/** GET /metadata/jobs */
+export type MetadataJobs = {
+  queue: { queued: number; delayed: number; running: number; failed: number }
+  idle: boolean
+  refresh_interval_hours: number
+}
+
 export type Author = { id: number; name: string; role: string }
 
 export type Progress = { percent: number; updated_at: string }
