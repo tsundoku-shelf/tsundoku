@@ -8,7 +8,8 @@
     "logout": "Abmelden",
     "library": "Bibliothek",
     "main": "Hauptnavigation",
-    "account": "Konto"
+    "account": "Konto",
+    "metadata": "Metadaten"
   },
   "fields": {
     "username": "Benutzername",
@@ -476,6 +477,57 @@
       "selectHint": "Text auswählen: Das Umblättern ruht, bis du das wieder ausschaltest",
       "searchPage": "Seite {{n}}",
       "dirNote": "In welche Richtung die Seiten umgeblättert werden. Querformatige Seiten werden über beide Seiten gezeigt."
+    }
+  },
+  "metadata": {
+    "title": "Metadaten-Anbieter",
+    "intro": "Tsundoku ergänzt Zusammenfassungen, Autoren, Cover und Reihen-Infos im Hintergrund aus diesen Anbietern. Sie werden von oben nach unten gefragt, und der erste mit einem Wert für ein Feld gewinnt. Werte aus deinen Dateien und eigene Änderungen werden nie überschrieben.",
+    "jobs": "Arbeit im Hintergrund",
+    "idle": "Gerade ist nichts zu tun.",
+    "busy": "Die Warteschlange wird abgearbeitet.",
+    "queued": "Wartend",
+    "delayed": "Neuer Versuch später",
+    "running": "Läuft",
+    "failed": "Fehlgeschlagen",
+    "orderHint": "Zum Sortieren am Griff ziehen oder die Pfeile benutzen.",
+    "noProviders": "Für diesen Medientyp gibt es noch keine Anbieter.",
+    "use": "{{name}} verwenden",
+    "drag": "{{name}} per Ziehen verschieben",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "position": "Position {{n}}",
+    "paid": "Kostenpflichtig",
+    "paidNote": "Braucht ein kostenpflichtiges Abo.",
+    "keyNone": "Kein Schlüssel nötig",
+    "keySet": "Schlüssel gespeichert",
+    "keyMissing": "Schlüssel nötig",
+    "keyOptional": "Kein Schlüssel (optional)",
+    "needsKeyFirst": "Zum Einschalten zuerst einen Schlüssel eintragen.",
+    "setKey": "Schlüssel eintragen",
+    "changeKey": "Schlüssel ersetzen",
+    "closeKey": "Schließen",
+    "getKey": "Schlüssel besorgen",
+    "keyLabel": "API-Schlüssel",
+    "keyHintSet": "Ein Schlüssel ist gespeichert und wird nie wieder angezeigt. Gib einen neuen ein, um ihn zu ersetzen.",
+    "keyHintRequired": "Wird verschlüsselt auf dem Server gespeichert und nie wieder angezeigt.",
+    "keyHintOptional": "Optional. Mit Schlüssel gilt ein höheres Anfragelimit.",
+    "saveKey": "Schlüssel speichern",
+    "saveKeyEnable": "Speichern und einschalten",
+    "removeKey": "Schlüssel entfernen",
+    "removeKeyConfirm": "Den Schlüssel von {{name}} entfernen? Der Anbieter wird ausgeschaltet.",
+    "libraries": "Bibliotheken neu abfragen",
+    "librariesHint": "Sucht für jede Serie und jedes Buch einer Bibliothek erneut. Werte aus deinen Dateien und eigene Änderungen bleiben unverändert.",
+    "refresh": "Metadaten aktualisieren",
+    "refreshQueued_one": "{{count}} Eintrag eingeplant.",
+    "refreshQueued_other": "{{count}} Einträge eingeplant.",
+    "refreshNothing": "Nichts einzuplanen.",
+    "noProvider": "Schalte zuerst einen Metadaten-Anbieter ein.",
+    "provider": {
+      "openlibrary": "Offener, von der Community gepflegter Bücherkatalog mit Covern. Kein Schlüssel nötig.",
+      "dnb": "Katalog der Deutschen Nationalbibliothek mit genauen Daten zu deutschen Ausgaben. Kein Schlüssel nötig.",
+      "googlebooks": "Großer Katalog mit Zusammenfassungen und Covern. Ein kostenloser API-Schlüssel erhöht das Anfragelimit.",
+      "hardcover": "Bücher, Reihen mit Bandreihenfolge, Mitwirkende und Genres. Braucht ein kostenloses API-Token.",
+      "isbndb": "Kommerzielle ISBN-Datenbank mit Verlagen, Seitenzahlen und Covern. Braucht einen kostenpflichtigen API-Schlüssel."
     }
   }
 }

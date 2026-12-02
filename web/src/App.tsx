@@ -8,6 +8,7 @@ import Layout from './pages/Layout'
 import Library from './pages/Library'
 import LibraryView from './pages/LibraryView'
 import Login from './pages/Login'
+import MetadataSettings from './pages/MetadataSettings'
 import SeriesPage from './pages/SeriesPage'
 import Setup from './pages/Setup'
 import { applyTheme } from './themes'
@@ -57,6 +58,7 @@ export default function App() {
         <Route element={<Narrow />}>
           <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
           {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
+          {user.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

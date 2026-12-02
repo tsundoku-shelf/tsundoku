@@ -2,8 +2,8 @@
 
 Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
 This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
-Nationalbibliothek, Google Books, Hardcover, AniList, MangaDex, MangaUpdates, ComicVine, Metron) are
-added one by one; until one is registered and enabled, nothing is fetched. Metadata is only written
+Nationalbibliothek, Google Books, Hardcover, ISBNdb, AniList, MangaDex, MangaUpdates, ComicVine, Metron)
+are added one by one; the book providers are there, see the table below. Metadata is only written
 to the **database**. Writing it back into OPF, ComicInfo.xml and `series.nfo` is a separate step.
 
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
@@ -15,12 +15,35 @@ A provider has an ID (`anilist`, `openlibrary`, ...), the media types it serves 
 whether it needs credentials (an API key), and capabilities: series search, book/volume search, lookup
 by ISBN, per-volume covers. Admins configure each provider:
 
-- **enabled**: off by default. A provider that needs credentials cannot be enabled before they are set.
+- **enabled**: providers that need no key start enabled (Open Library, Deutsche Nationalbibliothek,
+  Google Books); the others stay off. A provider that needs credentials cannot be enabled before they
+  are set. Once an admin has switched a provider, that choice sticks.
 - **credentials**: stored encrypted with the key in the data folder (`secret.key`, see
   `internal/secrets`), bound to the provider. The API never returns them, only `credentials_set`.
 - **settings**: rate limit and cache overrides (below) and options of the provider.
 - **priority per media type**: the order in which providers are consulted. Providers not listed come
   last, in registration order.
+
+### Book providers
+
+| Provider | ID | Key | Series | Terms |
+|---|---|---|---|---|
+| Open Library | `openlibrary` | none | series statement of an edition | data CC0; asks for a User-Agent (sent) and about 1 request/s |
+| Deutsche Nationalbibliothek | `dnb` | none | 490/830 with volume | catalogue data CC0; covers via the MVB cover service |
+| Google Books | `googlebooks` | optional (raises the quota) | no | Google APIs / Google Books API terms apply |
+| Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
+| ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
+
+Defaults: 1 request per second (Google Books 2), responses cached 30 days (searches 7 days). The
+default priority is Hardcover, DNB, Open Library, Google Books, ISBNdb. Admins set key, switch and
+order under **Account menu, Metadata** (`/admin/metadata`), which also shows the queue and can queue a
+refresh per library; librarians find "Refresh metadata" in the library view.
+
+**Summaries** from every provider are plain text with paragraphs separated by one blank line (HTML is
+converted, list items become `- ` lines); `metadata.PlainText` does this.
+
+The fixtures of the provider tests were written by hand after the documented response formats, not
+captured live.
 
 ## Matching
 
@@ -144,7 +167,7 @@ Admin only:
 
 | Request | Description |
 |---|---|
-| `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `credentials_set`, `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
+| `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `description`, `key_url`, `paid`, `default_enabled`, `credentials_set`, `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
 | `PUT /api/v1/metadata/providers/{id}` | `{"enabled"?, "settings"?, "credentials"?}`; omitted fields stay, `"credentials": ""` removes them |
 | `PUT /api/v1/metadata/priority/{book\|manga\|comic}` | `{"providers": ["anilist", "mangadex"]}` |
 

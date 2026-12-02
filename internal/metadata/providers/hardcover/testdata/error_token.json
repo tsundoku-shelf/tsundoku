@@ -1,0 +1,1 @@
+{"errors": [{"message": "Unable to verify token", "extensions": {"path": "$", "code": "invalid-jwt"}}]}

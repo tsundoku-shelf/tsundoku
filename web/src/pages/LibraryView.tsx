@@ -3,7 +3,9 @@ import { motion } from 'motion/react'
 import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
+import { useAuth, atLeast } from '../auth'
 import { api, type Book, type Library, type Paged, type Series } from '../api'
+import { MetadataRefresh } from '../components/MetadataRefresh'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
 import { splitRows, useWidth } from '../components/shelf/rows'
@@ -18,6 +20,7 @@ export default function LibraryView() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const id = Number(useParams().id)
+  const canRefresh = atLeast(useAuth().data?.user?.role, 'librarian')
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const lib = libs.data?.find((l) => l.id === id)
 
@@ -60,6 +63,7 @@ export default function LibraryView() {
             </span>
           )}
         </div>
+        {canRefresh && lib && <MetadataRefresh libraryId={lib.id} />}
       </div>
       {q.isError && <p className="error">{t('errors.network')}</p>}
       {q.isSuccess && items.length === 0 && !hasNextPage && <p className="muted">{t('library.empty')}</p>}

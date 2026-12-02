@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/metadata/providers"
 )
 
 // metadataFixture has two libraries, a series in each, a reader and two librarians
@@ -304,4 +305,50 @@ func TestMetadataReviewHidesWhatTheUserMayNotSee(t *testing.T) {
 	if strings.Contains(admin.mustDo("GET", "/api/v1/libraries/1/metadata/review", "", 200).Body.String(), `"total":0`) {
 		t.Error("admin does not see it")
 	}
+}
+
+func TestMetadataBuiltInProviders(t *testing.T) {
+	ts := newTestServer(t)
+	providers.Register(ts.meta.Registry)
+	admin := ts.admin()
+	rec := admin.mustDo("GET", "/api/v1/metadata/providers", "", http.StatusOK)
+	var list []struct {
+		ID                  string
+		Name                string
+		Description         string
+		KeyURL              string `json:"key_url"`
+		Paid                bool
+		Enabled             bool
+		RequiresCredentials bool `json:"requires_credentials"`
+		CredentialsSet      bool `json:"credentials_set"`
+		Priority            map[string]int
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]int{}
+	for i, p := range list {
+		byID[p.ID] = i
+		if p.ID != "fake" && (p.Description == "" || p.Name == "") {
+			t.Errorf("%s: no description", p.ID)
+		}
+	}
+	for id, want := range map[string]bool{"openlibrary": true, "dnb": true, "googlebooks": true, "hardcover": false, "isbndb": false} {
+		i, ok := byID[id]
+		if !ok || list[i].Enabled != want || list[i].RequiresCredentials == want {
+			t.Errorf("%s: %+v", id, list[i])
+		}
+	}
+	if p := list[byID["isbndb"]]; !p.Paid || p.KeyURL == "" || !p.RequiresCredentials {
+		t.Errorf("isbndb: %+v", p)
+	}
+	if p := list[byID["googlebooks"]]; p.Paid || p.KeyURL == "" || p.RequiresCredentials {
+		t.Errorf("googlebooks has an optional key: %+v", p)
+	}
+	// A keyed provider cannot be switched on without its key; with one it can.
+	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true}`, http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true,"credentials":"Bearer abc"}`, http.StatusOK)
+	// The default priority puts the providers in registration order, per media type.
+	admin.mustDo("PUT", "/api/v1/metadata/priority/book", `{"providers":["dnb","hardcover"]}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["dnb"]}`, http.StatusBadRequest)
 }

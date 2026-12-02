@@ -137,3 +137,48 @@ func TestRegistryPriority(t *testing.T) {
 		t.Errorf("active order: %v", act)
 	}
 }
+
+func TestRegistryDefaultEnabled(t *testing.T) {
+	conn, dir := openDB(t)
+	box, _ := secrets.Load(dir)
+	ctx := context.Background()
+	newRegistry := func() *metadata.Registry {
+		r := metadata.NewRegistry(conn, box)
+		open := metadatatest.New("open")
+		open.EnabledByDefault = true
+		keyed := metadatatest.New("keyed")
+		keyed.NeedsCredentials, keyed.EnabledByDefault = true, true // never on without a key
+		r.Register(open.Factory())
+		r.Register(keyed.Factory())
+		r.Register(metadatatest.New("off").Factory())
+		return r
+	}
+	r := newRegistry()
+	for id, want := range map[string]bool{"open": true, "keyed": false, "off": false} {
+		if cfg, err := r.Config(ctx, id); err != nil || cfg.Enabled != want {
+			t.Errorf("%s: enabled %v, want %v (%v)", id, cfg.Enabled, want, err)
+		}
+	}
+	act, err := r.Active(ctx, metadata.MediaBook)
+	if err != nil || len(act) != 1 || act[0].Info.ID != "open" {
+		t.Fatalf("active %v %v", act, err)
+	}
+
+	// Changing another setting keeps the default; switching it off sticks, also after a restart.
+	if err := r.Update(ctx, "open", metadata.ConfigUpdate{Settings: map[string]any{"burst": 2.0}}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ := r.Config(ctx, "open"); !cfg.Enabled {
+		t.Error("a settings change must not switch the provider off")
+	}
+	off := false
+	if err := r.Update(ctx, "open", metadata.ConfigUpdate{Enabled: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ := newRegistry().Config(ctx, "open"); cfg.Enabled {
+		t.Error("an admin's choice to switch it off was forgotten")
+	}
+	if act, _ := newRegistry().Active(ctx, metadata.MediaBook); len(act) != 0 {
+		t.Errorf("active %v", act)
+	}
+}

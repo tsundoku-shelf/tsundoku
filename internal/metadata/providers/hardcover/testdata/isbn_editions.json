@@ -1,0 +1,21 @@
+{
+  "data": {
+    "editions": [
+      {
+        "isbn_13": "9780261102217",
+        "book": {
+          "id": 328491, "title": "The Hobbit", "slug": "the-hobbit", "release_year": 1937,
+          "image": {"url": "https://assets.hardcover.app/books/328491/hobbit.jpg"},
+          "contributions": [
+            {"contribution": null, "author": {"name": "J.R.R. Tolkien"}},
+            {"contribution": "Illustrator", "author": {"name": "Alan Lee"}}
+          ]
+        }
+      },
+      {
+        "isbn_13": "9780261102217",
+        "book": {"id": 328491, "title": "The Hobbit", "slug": "the-hobbit", "release_year": 1937, "image": null, "contributions": []}
+      }
+    ]
+  }
+}

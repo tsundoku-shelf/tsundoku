@@ -1,0 +1,8 @@
+{
+  "total": 3,
+  "books": [
+    {"title": "The Hobbit", "title_long": "The Hobbit", "isbn": "0261102214", "isbn13": "9780261102217", "authors": ["Tolkien, J. R. R."], "date_published": "1997", "image": "https://images.isbndb.com/covers/72/17/9780261102217.jpg", "overview": "Overview text, long enough to be shortened for the candidate list."},
+    {"title": "The Hobbit Illustrated", "isbn13": "9780618968633", "authors": ["J.R.R. Tolkien"], "date_published": "2012-10-23"},
+    {"title": "", "isbn13": "9780618968633"}
+  ]
+}

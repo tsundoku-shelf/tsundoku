@@ -92,6 +92,7 @@ function AccountMenu({ user }: { user: User }) {
           <span className="menu-name">{name}</span>
           <Link to="/account" onClick={() => setOpen(false)}>{t('nav.account')}</Link>
           {user.role === 'admin' && <Link to="/admin/users" onClick={() => setOpen(false)}>{t('nav.users')}</Link>}
+          {user.role === 'admin' && <Link to="/admin/metadata" onClick={() => setOpen(false)}>{t('nav.metadata')}</Link>}
           <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
             {t('nav.logout')}
           </button>

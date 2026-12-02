@@ -17,6 +17,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/metadata/providers"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 	"github.com/Jeansy91/tsundoku/internal/server"
 	"github.com/Jeansy91/tsundoku/web"
@@ -64,9 +65,10 @@ func run() error {
 		return err
 	}
 
-	// Metadata lookups run in background jobs once a scan has found something new. No provider is
-	// registered yet, so nothing is fetched until providers are added and enabled.
+	// Metadata lookups run in background jobs once a scan has found something new. Providers
+	// without a key start enabled; the others wait for an admin to set their key.
 	meta := metadata.NewService(database, cfg.DataDir, box)
+	providers.Register(meta.Registry)
 	meta.RefreshInterval = cfg.MetadataRefreshInterval
 	scans.AfterScan = meta.AfterScan
 	meta.Start(ctx)

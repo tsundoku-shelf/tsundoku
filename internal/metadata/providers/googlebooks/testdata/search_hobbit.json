@@ -1,0 +1,48 @@
+{
+  "totalItems": 3,
+  "items": [
+    {
+      "id": "pD6arNyKyi8C",
+      "volumeInfo": {
+        "title": "Der Hobbit",
+        "subtitle": "oder Hin und zurück",
+        "authors": ["J. R. R. Tolkien"],
+        "publisher": "Klett-Cotta",
+        "publishedDate": "2012-03-01",
+        "description": "<p>Bilbo Beutlin ist ein <b>Hobbit</b>, der Ruhe und Bequemlichkeit liebt.</p><p>Doch dann klopft Gandalf an seine Tür &amp; alles ändert sich.</p>",
+        "industryIdentifiers": [
+          {"type": "ISBN_10", "identifier": "3608939849"},
+          {"type": "ISBN_13", "identifier": "9783608939842"}
+        ],
+        "pageCount": 336,
+        "categories": ["Fiction / Fantasy / General", "Juvenile Fiction / Fantasy & Magic"],
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=pD6arNyKyi8C&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=pD6arNyKyi8C&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "de",
+        "infoLink": "http://books.google.com/books?id=pD6arNyKyi8C&dq=intitle:hobbit&hl=&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Der_Hobbit.html?hl=&id=pD6arNyKyi8C"
+      }
+    },
+    {
+      "id": "hFfhrCOd3zIC",
+      "volumeInfo": {
+        "title": "The Hobbit",
+        "authors": ["J.R.R. Tolkien"],
+        "publishedDate": "2012",
+        "industryIdentifiers": [{"type": "OTHER", "identifier": "OCLC:12345"}, {"type": "ISBN_13", "identifier": "9780547928227"}],
+        "imageLinks": {
+          "small": "http://books.google.com/books/content?id=hFfhrCOd3zIC&printsec=frontcover&img=1&zoom=2&source=gbs_api",
+          "medium": "http://books.google.com/books/content?id=hFfhrCOd3zIC&printsec=frontcover&img=1&zoom=3&source=gbs_api"
+        },
+        "language": "en",
+        "infoLink": "http://books.google.com/books?id=hFfhrCOd3zIC&dq=intitle:hobbit&source=gbs_api"
+      }
+    },
+    {
+      "id": "notitle",
+      "volumeInfo": {"authors": ["Nobody"]}
+    }
+  ]
+}

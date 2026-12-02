@@ -1,0 +1,18 @@
+{
+  "key": "/books/OL7353617M",
+  "title": "The Hobbit",
+  "subtitle": "or There and Back Again",
+  "authors": [{"key": "/authors/OL26320A"}],
+  "works": [{"key": "/works/OL262758W"}],
+  "publishers": ["HarperCollins Publishers", "Unwin Hyman"],
+  "publish_date": "July 21, 1997",
+  "isbn_13": ["9780261102217"],
+  "isbn_10": ["0261102214"],
+  "number_of_pages": 320,
+  "covers": [-1, 8406786],
+  "languages": [{"key": "/languages/eng"}],
+  "series": ["The Lord of the Rings ; 0"],
+  "description": {"type": "/type/text", "value": "Bilbo Baggins is a hobbit.\r\n\r\nHe goes on an adventure.\r\n\r\n----------\r\nSee also: [Wikipedia](https://example.org)"},
+  "identifiers": {"goodreads": ["5907"], "librarything": ["1"]},
+  "other_titles": ["Der kleine Hobbit"]
+}

@@ -1,0 +1,12 @@
+{
+  "data": {
+    "books": [
+      {
+        "id": 77, "slug": null, "title": "Sparse", "subtitle": null, "description": null, "release_date": null, "release_year": null,
+        "pages": null, "image": null, "contributions": [], "book_series": [], "cached_tags": null,
+        "default_physical_edition": null,
+        "default_ebook_edition": {"isbn_13": null, "isbn_10": "3608939849", "pages": 336, "release_date": "2012", "publisher": null, "language": {"code2": "de"}}
+      }
+    ]
+  }
+}

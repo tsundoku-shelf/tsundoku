@@ -48,6 +48,10 @@ type providerJSON struct {
 	Capabilities        metadata.Capabilities      `json:"capabilities"`
 	Enabled             bool                       `json:"enabled"`
 	RequiresCredentials bool                       `json:"requires_credentials"`
+	Description         string                     `json:"description"`
+	KeyURL              string                     `json:"key_url"`         // where to request a key; empty if there is none
+	Paid                bool                       `json:"paid"`            // the key costs money
+	DefaultEnabled      bool                       `json:"default_enabled"` // state before an admin decides
 	CredentialsSet      bool                       `json:"credentials_set"` // the credentials themselves are never returned
 	Settings            map[string]any             `json:"settings"`
 	DefaultRate         metadata.Rate              `json:"default_rate"`
@@ -61,6 +65,7 @@ func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSO
 	}
 	p := providerJSON{ID: info.ID, Name: info.Name, MediaTypes: info.MediaTypes, Capabilities: info.Capabilities,
 		Enabled: cfg.Enabled, RequiresCredentials: info.RequiresCredentials, CredentialsSet: cfg.CredentialsSet,
+		Description: info.Description, KeyURL: info.KeyURL, Paid: info.Paid, DefaultEnabled: info.DefaultEnabled,
 		Settings: cfg.Settings, DefaultRate: info.Rate, Priority: map[metadata.MediaType]int{}}
 	if p.Settings == nil {
 		p.Settings = map[string]any{}

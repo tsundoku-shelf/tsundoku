@@ -42,6 +42,15 @@ type Info struct {
 	MediaTypes          []MediaType
 	RequiresCredentials bool
 	Capabilities        Capabilities
+	// Description is one sentence for the admin page (the web UI has translations of its own).
+	Description string
+	// KeyURL is the page where an API key or token is requested; empty for providers without one.
+	KeyURL string
+	// Paid says that the key costs money.
+	Paid bool
+	// DefaultEnabled is the state until an admin changes it. Never set it for providers that need
+	// credentials: they stay off until a key is stored.
+	DefaultEnabled bool
 	// Defaults, which the admin can override in the provider's settings.
 	Rate     Rate
 	CacheTTL time.Duration

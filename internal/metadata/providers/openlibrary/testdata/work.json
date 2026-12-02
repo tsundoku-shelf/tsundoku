@@ -1,0 +1,9 @@
+{
+  "key": "/works/OL262758W",
+  "title": "The Hobbit, or There and Back Again",
+  "description": "Work description, not used when the edition has one.",
+  "subjects": ["Fantasy fiction", "Accessible book", "Hobbits", "Middle Earth (Imaginary place)", "nyt:paperback", "In library", "Dragons"],
+  "covers": [-1, 12345],
+  "first_publish_date": "1937",
+  "authors": [{"author": {"key": "/authors/OL26320A"}, "type": {"key": "/type/author_role"}}]
+}
