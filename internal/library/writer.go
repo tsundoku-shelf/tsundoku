@@ -216,7 +216,7 @@ func (w *writer) store(ctx context.Context, it item) error {
 			UPDATE books SET series_id = ?, path = ?, format = ?, title = ?, number = ?, page_count = ?,
 			       size_bytes = ?, file_hash = ?, mtime = ?, summary = ?, year = ?, release_date = ?,
 			       publisher = ?, language = ?, isbn = ?, age_rating = ?, has_cover = ?, scan_error = ?,
-			       updated_at = datetime('now')
+			       cover_url = NULL, metadata_refreshed_at = NULL, updated_at = datetime('now')
 			WHERE id = ?`,
 			series, it.path, format, title, number, pages, it.size,
 			nullStr(it.hash), it.mtime, nullStr(m.Summary), nullInt(year), nullStr(m.ReleaseDate),
@@ -226,6 +226,13 @@ func (w *writer) store(ctx context.Context, it item) error {
 	}
 	if err != nil {
 		return err
+	}
+
+	if it.bookID != 0 {
+		// The file's values replaced everything a metadata provider had written for this volume.
+		if _, err := w.tx.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = 'book' AND target_id = ?`, it.bookID); err != nil {
+			return err
+		}
 	}
 
 	// Creators: embedded metadata first, else the author folder.
@@ -284,7 +291,8 @@ func (w *writer) removeOrphans(ctx context.Context) error {
 	_, err = w.tx.ExecContext(ctx, `
 		DELETE FROM authors
 		WHERE NOT EXISTS (SELECT 1 FROM book_authors ba WHERE ba.author_id = authors.id)
-		  AND NOT EXISTS (SELECT 1 FROM series s WHERE s.author_id = authors.id)`)
+		  AND NOT EXISTS (SELECT 1 FROM series s WHERE s.author_id = authors.id)
+		  AND NOT EXISTS (SELECT 1 FROM series_authors sa WHERE sa.author_id = authors.id)`)
 	return err
 }
 
@@ -358,7 +366,8 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 				stored = cmt
 			}
 		}
-		if stored == nil {
+		if stored == nil && r.coverMtime != 0 {
+			// The folder's cover.jpg is gone. (Without one before, dst may be a provider's cover.)
 			os.Remove(dst)
 		}
 		if _, err := w.tx.ExecContext(ctx, `UPDATE series SET cover_mtime = ? WHERE id = ?`, stored, r.id); err != nil {
@@ -408,13 +417,39 @@ func (w *writer) applySeriesNFO(ctx context.Context, id int64, folder string, mt
 			age_rating        = COALESCE(?, age_rating),
 			total_volumes     = COALESCE(?, total_volumes),
 			author_id         = COALESCE(?, author_id),
+			original_title    = COALESCE(?, original_title),
+			metadata_refreshed_at = NULL,
 			nfo_mtime         = ?
 		WHERE id = ?`,
 		nullStr(title), nullStr(sort), nullStr(s.Summary), nullStr(s.Status), nullInt(s.Year),
 		nullStr(s.Publisher), nullStr(s.Language), nullStr(s.ReadingDirection), nullStr(s.AgeRating),
-		nullInt(s.TotalVolumes), authorID, mtime, id)
+		nullInt(s.TotalVolumes), authorID, nullStr(s.OriginalTitle), mtime, id)
 	if err != nil {
 		return err
+	}
+	// What the NFO sets is no longer a provider's value: metadata providers must not replace it.
+	var owned []any
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{
+		{"title", title != ""}, {"sort_title", sort != ""}, {"summary", strings.TrimSpace(s.Summary) != ""},
+		{"status", strings.TrimSpace(s.Status) != ""}, {"year", s.Year != 0},
+		{"publisher", strings.TrimSpace(s.Publisher) != ""}, {"language", strings.TrimSpace(s.Language) != ""},
+		{"age_rating", strings.TrimSpace(s.AgeRating) != ""}, {"total_volumes", s.TotalVolumes != 0},
+		{"authors", authorID != nil}, {"original_title", strings.TrimSpace(s.OriginalTitle) != ""},
+		{"genres", len(s.Genres) > 0}, {"tags", len(s.Tags) > 0},
+	} {
+		if f.set {
+			owned = append(owned, f.name)
+		}
+	}
+	if len(owned) > 0 {
+		if _, err := w.tx.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = 'series' AND target_id = ?
+			AND field IN (`+strings.TrimSuffix(strings.Repeat("?,", len(owned)), ",")+`)`,
+			append([]any{id}, owned...)...); err != nil {
+			return err
+		}
 	}
 
 	for _, q := range []string{

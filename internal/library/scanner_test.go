@@ -255,3 +255,86 @@ func BenchmarkRescan(b *testing.B) {
 		}
 	}
 }
+
+// Values a metadata provider wrote are replaced by what the files and series.nfo say, and the
+// scanner removes the provider's claim so a later refresh does not take them back.
+func TestScanTakesOverFromMetadataProviders(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	e.write("Berserk/Berserk v01.cbz", mediatest.Zip(mediatest.File{Name: "01.png", Data: mediatest.PNG(20, 30, blue)}, mediatest.ComicInfo("Series", "Berserk", "Number", "1")))
+	e.scan(false)
+	var seriesID, bookID int64
+	e.db.QueryRow(`SELECT id FROM series`).Scan(&seriesID)
+	e.db.QueryRow(`SELECT id FROM books`).Scan(&bookID)
+
+	// A provider filled in the summary, the genres and a volume's summary; a cover came from a provider too.
+	for _, q := range []string{
+		`UPDATE series SET summary = 'from provider', metadata_refreshed_at = datetime('now') WHERE id = ` + fmt.Sprint(seriesID),
+		`INSERT INTO metadata_field_sources VALUES ('series', ` + fmt.Sprint(seriesID) + `, 'summary', 'anilist'),
+			('series', ` + fmt.Sprint(seriesID) + `, 'genres', 'anilist'), ('series', ` + fmt.Sprint(seriesID) + `, 'status', 'anilist'),
+			('book', ` + fmt.Sprint(bookID) + `, 'summary', 'anilist')`,
+		`UPDATE books SET summary = 'from provider', metadata_refreshed_at = datetime('now') WHERE id = ` + fmt.Sprint(bookID),
+	} {
+		if _, err := e.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The provider cover of the series (no cover.jpg in the folder) survives forced scans.
+	cover := library.SeriesCoverPath(e.data, seriesID)
+	if err := os.MkdirAll(filepath.Dir(cover), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(cover, []byte("jpeg"), 0o644)
+
+	nfo := e.write("Berserk/series.nfo", []byte(`<series><title>Berserk</title><summary>by hand</summary>
+		<genre>Dark Fantasy</genre><originaltitle>ベルセルク</originaltitle><lockedfield>summary</lockedfield></series>`))
+	touch(t, nfo)
+	e.scan(true)
+
+	if got := e.str(`SELECT summary FROM series`); got != "by hand" {
+		t.Errorf("series summary %q", got)
+	}
+	if got := e.str(`SELECT original_title FROM series`); got != "ベルセルク" {
+		t.Errorf("original title %q", got)
+	}
+	var fields string
+	e.db.QueryRow(`SELECT group_concat(field) FROM (SELECT field FROM metadata_field_sources WHERE target_type = 'series' ORDER BY field)`).Scan(&fields)
+	if fields != "status" {
+		t.Errorf("series fields still attributed to a provider: %q (only status was not set by the NFO)", fields)
+	}
+	if got := e.str(`SELECT field FROM series_locked_fields`); got != "summary" {
+		t.Errorf("locked fields %q", got)
+	}
+	if got := e.str(`SELECT metadata_refreshed_at IS NULL FROM series`); got != "1" {
+		t.Error("the series was not marked for a new metadata lookup after its NFO changed")
+	}
+	// The file was re-read: its values replace the provider's, and the volume is looked up again.
+	if n := e.count(`SELECT COUNT(*) FROM metadata_field_sources WHERE target_type = 'book'`); n != 0 {
+		t.Errorf("%d volume fields still attributed to a provider", n)
+	}
+	if got := e.str(`SELECT metadata_refreshed_at IS NULL FROM books`); got != "1" {
+		t.Error("volume not marked for a new lookup")
+	}
+	if _, err := os.Stat(cover); err != nil {
+		t.Errorf("the provider's series cover was deleted by a forced scan: %v", err)
+	}
+}
+
+func TestAfterScanHook(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	e.write("Berserk/Berserk v01.cbz", mediatest.Zip(mediatest.File{Name: "01.png", Data: mediatest.PNG(20, 30, blue)}, mediatest.ComicInfo("Series", "Berserk", "Number", "1")))
+	m := library.NewManager(context.Background(), e.s, 0)
+	got := make(chan int64, 1)
+	m.AfterScan = func(_ context.Context, libID int64) { got <- libID }
+	if err := m.Start(e.lib.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	m.Wait()
+	select {
+	case id := <-got:
+		if id != e.lib.ID {
+			t.Errorf("library %d", id)
+		}
+	default:
+		t.Error("AfterScan was not called")
+	}
+}

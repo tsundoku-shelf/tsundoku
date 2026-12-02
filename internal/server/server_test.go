@@ -17,6 +17,8 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
@@ -33,6 +35,7 @@ type testServer struct {
 	now   time.Time // the server's clock
 	box   *secrets.Box
 	guard *auth.Guard
+	meta  *metadata.Service
 }
 
 func (ts *testServer) dist() fstest.MapFS {
@@ -53,13 +56,15 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	if err != nil {
 		t.Fatal(err)
 	}
+	meta := metadata.NewService(conn, data, box)
+	meta.Registry.Register(metadatatest.New("fake").Factory())
 	guard := auth.NewGuard()
 	guard.IPBurst = 1000 // all test requests come from one address; per-address limits are tested in package auth
 	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now(),
-		box: box, guard: guard}
+		box: box, guard: guard, meta: meta}
 	ts.h = New(Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
-		Scans: scans, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
+		Scans: scans, Metadata: meta, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
 		Now:   func() time.Time { return ts.now },
 		Guard: guard,
 	})
@@ -694,3 +699,30 @@ func TestNewVolumes(t *testing.T) {
 		t.Errorf("reader: %s", got)
 	}
 }
+
+func exec(t *testing.T, ts *testServer, q string, args ...any) {
+	t.Helper()
+	if _, err := ts.db.Exec(q, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func countRows(t *testing.T, ts *testServer, q string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := ts.db.QueryRow(q, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func (ts *testServer) queryString(t *testing.T, q string, args ...any) string {
+	t.Helper()
+	var s sql.NullString
+	if err := ts.db.QueryRow(q, args...).Scan(&s); err != nil {
+		t.Fatal(err)
+	}
+	return s.String
+}
+
+func metadataFake(id string) metadata.Factory { return metadatatest.New(id).Factory() }

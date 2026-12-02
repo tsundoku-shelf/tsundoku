@@ -1,0 +1,632 @@
+package metadata_test
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"image"
+	"image/color"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
+	"github.com/Jeansy91/tsundoku/internal/secrets"
+)
+
+type env struct {
+	t    *testing.T
+	db   *sql.DB
+	dir  string
+	svc  *metadata.Service
+	box  *secrets.Box
+	now  atomic.Int64 // unix seconds of the queue's clock
+	stop context.CancelFunc
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	conn, dir := openDB(t)
+	box, err := secrets.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &env{t: t, db: conn, dir: dir, box: box}
+	e.now.Store(time.Now().Unix())
+	e.svc = metadata.NewService(conn, dir, box)
+	e.svc.PollInterval = 10 * time.Millisecond
+	e.svc.MaintenanceInterval = 20 * time.Millisecond
+	e.svc.Workers = 3
+	e.svc.Queue.Now = func() time.Time { return time.Unix(e.now.Load(), 0) }
+	exec(t, conn, `INSERT INTO libraries (id, name, root_path, kind) VALUES (1, 'Manga', '/m', 'manga'), (2, 'Books', '/b', 'book')`)
+	return e
+}
+
+// enable registers the provider and switches it on.
+func (e *env) enable(f *metadatatest.Fake) {
+	e.t.Helper()
+	e.svc.Registry.Register(f.Factory())
+	on := true
+	if err := e.svc.Registry.Update(context.Background(), f.ID, metadata.ConfigUpdate{Enabled: &on}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// start runs the workers until the test ends.
+func (e *env) start() {
+	e.t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	e.stop = cancel
+	e.svc.Start(ctx)
+	e.t.Cleanup(func() { cancel(); e.svc.Wait() })
+}
+
+// idle waits until no job is queued or running (failed ones do not count).
+func (e *env) idle() {
+	e.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		c, err := e.svc.Queue.Counts(context.Background())
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		if c.Queued+c.Running == 0 && c.Delayed == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	e.t.Fatal("jobs did not finish")
+}
+
+func (e *env) str(q string, args ...any) string {
+	e.t.Helper()
+	var s sql.NullString
+	if err := e.db.QueryRow(q, args...).Scan(&s); err != nil {
+		e.t.Fatalf("%s: %v", q, err)
+	}
+	return s.String
+}
+
+func (e *env) series(id int64, title string, lib int) {
+	exec(e.t, e.db, `INSERT INTO series (id, library_id, title, sort_title) VALUES (?, ?, ?, ?)`, id, lib, title, title)
+}
+
+func berserk() metadata.SeriesMetadata {
+	return metadata.SeriesMetadata{
+		Common: metadata.Common{
+			ExternalID: "30002", Title: "Berserk (AniList)", OriginalTitle: "ベルセルク", AltTitles: []string{"Berserk of Gluttony?"},
+			Summary: "Guts, a lone mercenary.", Publisher: "Hakusensha", Year: 1989, Language: "ja",
+			Genres: []string{"Action", "Fantasy"}, Tags: []string{"Dark Fantasy"}, AgeRating: "18",
+			Authors:     []metadata.Person{{Name: "Kentaro Miura", Role: "writer"}, {Name: "Kentaro Miura", Role: "artist"}},
+			ExternalIDs: map[string]string{"mal": "2"},
+		},
+		Status: "ongoing", TotalVolumes: 41,
+	}
+}
+
+func TestEndToEndAutoMatch(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	exec(t, e.db, `UPDATE series SET publisher = 'My Publisher', summary = NULL WHERE id = 1`)
+	exec(t, e.db, `INSERT INTO series_locked_fields VALUES (1, 'status')`) // as written by <lockedfield> in series.nfo
+
+	p := metadatatest.New("anilist").AddSeries(berserk())
+	e.enable(p)
+	e.start()
+	if _, err := e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+
+	if got := e.str(`SELECT title FROM series WHERE id = 1`); got != "Berserk" {
+		t.Errorf("the title from the folder was replaced: %q", got)
+	}
+	if got := e.str(`SELECT summary FROM series WHERE id = 1`); got != "Guts, a lone mercenary." {
+		t.Errorf("summary: %q", got)
+	}
+	if got := e.str(`SELECT publisher FROM series WHERE id = 1`); got != "My Publisher" {
+		t.Errorf("a local value was overwritten: %q", got)
+	}
+	if got := e.str(`SELECT COALESCE(status, 'unset') FROM series WHERE id = 1`); got != "unset" {
+		t.Errorf("locked field was written: %q", got)
+	}
+	for q, want := range map[string]string{
+		`SELECT original_title FROM series WHERE id = 1`:                                                             "ベルセルク",
+		`SELECT total_volumes FROM series WHERE id = 1`:                                                              "41",
+		`SELECT group_concat(value) FROM (SELECT value FROM series_tags WHERE kind = 'genre' ORDER BY value)`:        "Action,Fantasy",
+		`SELECT value FROM series_tags WHERE kind = 'tag'`:                                                           "Dark Fantasy",
+		`SELECT group_concat(a.name || ':' || sa.role) FROM series_authors sa JOIN authors a ON a.id = sa.author_id`: "Kentaro Miura:writer,Kentaro Miura:artist",
+		`SELECT a.name FROM series s JOIN authors a ON a.id = s.author_id WHERE s.id = 1`:                            "Kentaro Miura",
+		`SELECT value FROM series_provider_ids WHERE provider = 'anilist'`:                                           "30002",
+		`SELECT value FROM series_provider_ids WHERE provider = 'mal'`:                                               "2",
+		`SELECT status FROM metadata_matches WHERE provider = 'anilist'`:                                             "auto",
+		`SELECT external_id FROM metadata_matches WHERE provider = 'anilist'`:                                        "30002",
+		`SELECT provider FROM metadata_field_sources WHERE field = 'summary'`:                                        "anilist",
+		`SELECT metadata_refreshed_at IS NOT NULL FROM series WHERE id = 1`:                                          "1",
+	} {
+		if got := e.str(q); got != want {
+			t.Errorf("%s\n got %q, want %q", q, got, want)
+		}
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_field_sources WHERE field IN ('title', 'publisher', 'status')`); n != 0 {
+		t.Errorf("%d fields attributed to a provider that it did not write", n)
+	}
+
+	// A refresh uses the pinned ID: no second search, and the cache is not needed for that.
+	searches := p.Calls("SearchSeries")
+	if err := e.svc.Refresh(context.Background(), metadata.Target{Type: metadata.TargetSeries, ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+	if p.Calls("SearchSeries") != searches || p.Calls("GetSeries") < 2 {
+		t.Errorf("refresh searched again: search %d, get %d", p.Calls("SearchSeries"), p.Calls("GetSeries"))
+	}
+}
+
+func TestPinnedIDSkipsSearch(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Some folder name", 1)
+	exec(t, e.db, `INSERT INTO series_provider_ids VALUES (1, 'anilist', '30002')`) // from <uniqueid> in series.nfo
+	p := metadatatest.New("anilist").AddSeries(berserk())
+	e.enable(p)
+	e.start()
+	e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+	if p.Calls("SearchSeries") != 0 || p.Calls("GetSeries") != 1 {
+		t.Errorf("search %d, get %d", p.Calls("SearchSeries"), p.Calls("GetSeries"))
+	}
+	if got := e.str(`SELECT status FROM metadata_matches`); got != "confirmed" {
+		t.Errorf("status %q", got)
+	}
+	if got := e.str(`SELECT summary FROM series WHERE id = 1`); got == "" {
+		t.Error("metadata not applied")
+	}
+}
+
+func TestPendingReviewAndConfirm(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Naruto", 1)
+	p := metadatatest.New("anilist")
+	p.AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "a", Title: "Naruto", Year: 1999, Summary: "Original series"}})
+	p.AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "b", Title: "Naruto", Year: 1999, Summary: "Other edition"}})
+	e.enable(p)
+	e.start()
+	ctx := context.Background()
+	target := metadata.Target{Type: metadata.TargetSeries, ID: 1}
+	e.svc.Queue.Enqueue(ctx, metadata.JobMatch, 0, false, target)
+	e.idle()
+
+	if got := e.str(`SELECT status FROM metadata_matches`); got != "pending" {
+		t.Fatalf("status %q", got)
+	}
+	if got := e.str(`SELECT COALESCE(summary, '') FROM series WHERE id = 1`); got != "" {
+		t.Errorf("applied without a decision: %q", got)
+	}
+	// Nothing is searched again for pending entries by a plain match job.
+	searches := p.Calls("SearchSeries")
+	e.svc.Queue.Enqueue(ctx, metadata.JobMatch, 0, false, target)
+	e.idle()
+	if p.Calls("SearchSeries") != searches {
+		t.Error("pending match searched again")
+	}
+
+	// The review list is a query on the partial index.
+	rows, err := e.db.Query(`EXPLAIN QUERY PLAN SELECT target_id FROM metadata_matches WHERE library_id = 1 AND status = 'pending' ORDER BY target_type, target_id, provider`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan string
+	for rows.Next() {
+		var a, b, c int
+		var d string
+		rows.Scan(&a, &b, &c, &d)
+		plan += d
+	}
+	rows.Close()
+	if !strings.Contains(plan, "idx_metadata_matches_review") {
+		t.Errorf("review query plan: %s", plan)
+	}
+
+	ms, err := e.svc.Matches(ctx, target)
+	if err != nil || len(ms) != 1 || len(ms[0].Candidates) != 2 {
+		t.Fatalf("matches %+v %v", ms, err)
+	}
+	for _, bad := range []struct{ action, id string }{{"confirm", "zzz"}, {"confirm", ""}, {"nonsense", "a"}} {
+		var inv *metadata.InvalidError
+		if _, err := e.svc.Resolve(ctx, target, "anilist", bad.action, bad.id); !errors.As(err, &inv) {
+			t.Errorf("%v: %v", bad, err)
+		}
+	}
+	if _, err := e.svc.Resolve(ctx, target, "nope", "confirm", "a"); err == nil {
+		t.Error("unknown provider accepted")
+	}
+	m, err := e.svc.Resolve(ctx, target, "anilist", "confirm", "b")
+	if err != nil || m.Status != "confirmed" || m.ExternalID != "b" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	e.idle()
+	if got := e.str(`SELECT summary FROM series WHERE id = 1`); got != "Other edition" {
+		t.Errorf("summary %q", got)
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE status = 'pending'`); n != 0 {
+		t.Errorf("%d pending", n)
+	}
+	if got := e.str(`SELECT value FROM series_provider_ids WHERE provider = 'anilist'`); got != "b" {
+		t.Errorf("provider id %q", got)
+	}
+
+	// Reject: no more automatic matching, and the pinned ID is forgotten.
+	if m, err = e.svc.Resolve(ctx, target, "anilist", "reject", ""); err != nil || m.Status != "rejected" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM series_provider_ids`); n != 0 {
+		t.Errorf("provider id kept after reject")
+	}
+	searches = p.Calls("SearchSeries")
+	e.svc.Refresh(ctx, target)
+	e.idle()
+	if p.Calls("SearchSeries") != searches {
+		t.Error("rejected match searched again")
+	}
+	// Manual ID.
+	if m, err = e.svc.Resolve(ctx, target, "anilist", "set", "a"); err != nil || m.Status != "confirmed" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	e.idle()
+	if got := e.str(`SELECT external_id FROM metadata_matches`); got != "a" {
+		t.Errorf("external id %q", got)
+	}
+}
+
+func TestNoMatchBelowThreshold(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "My Obscure Self-Published Zine", 1)
+	e.enable(metadatatest.New("anilist").AddSeries(berserk()))
+	e.start()
+	e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+	if got := e.str(`SELECT status FROM metadata_matches`); got != "none" {
+		t.Errorf("status %q", got)
+	}
+	if got := e.str(`SELECT metadata_refreshed_at IS NOT NULL FROM series`); got != "1" {
+		t.Errorf("entry not marked as processed")
+	}
+}
+
+func TestPriorityDecidesBetweenProviders(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	a := metadatatest.New("a").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "1", Title: "Berserk", Summary: "from a", Publisher: "Pub A"}})
+	b := metadatatest.New("b").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "9", Title: "Berserk", Summary: "from b", Language: "en"}})
+	e.enable(a)
+	e.enable(b)
+	ctx := context.Background()
+	if err := e.svc.Registry.SetPriority(ctx, metadata.MediaManga, []string{"b", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	e.start()
+	e.svc.Queue.Enqueue(ctx, metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+	if got := e.str(`SELECT summary FROM series`); got != "from b" {
+		t.Errorf("summary %q", got)
+	}
+	// Fields only a has are still filled in.
+	if got := e.str(`SELECT publisher FROM series`); got != "Pub A" {
+		t.Errorf("publisher %q", got)
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE status = 'auto'`); n != 2 {
+		t.Errorf("%d matches", n)
+	}
+
+	// Swapping the priority and refreshing replaces what b wrote.
+	if err := e.svc.Registry.SetPriority(ctx, metadata.MediaManga, []string{"a", "b"}); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Refresh(ctx, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+	if got := e.str(`SELECT summary FROM series`); got != "from a" {
+		t.Errorf("summary after priority change: %q", got)
+	}
+}
+
+func TestRetryOnTemporaryError(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	p := metadatatest.New("anilist").AddSeries(berserk())
+	p.SetErr(&metadata.HTTPError{Status: 503, URL: "https://example.invalid"})
+	e.enable(p)
+	e.start()
+	e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+
+	deadline := time.Now().Add(5 * time.Second)
+	for count(t, e.db, `SELECT COUNT(*) FROM metadata_jobs WHERE attempts = 1 AND state = 'queued'`) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("job was not retried later")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := e.str(`SELECT last_error FROM metadata_jobs`); !strings.Contains(got, "503") {
+		t.Errorf("last_error %q", got)
+	}
+	// The retry is not due yet.
+	time.Sleep(50 * time.Millisecond)
+	if p.Calls("SearchSeries") != 1 {
+		t.Errorf("retried before the backoff passed: %d searches", p.Calls("SearchSeries"))
+	}
+	// The provider recovers, time passes.
+	p.SetErr(nil)
+	e.now.Add(3 * 3600)
+	e.idle()
+	if got := e.str(`SELECT status FROM metadata_matches`); got != "auto" {
+		t.Errorf("status %q", got)
+	}
+
+	// A permanent error (bad credentials) parks the job at once.
+	e.series(2, "Berserk", 1)
+	p.SetErr(&metadata.HTTPError{Status: 401, URL: "https://example.invalid"})
+	e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 2})
+	deadline = time.Now().Add(5 * time.Second)
+	for count(t, e.db, `SELECT COUNT(*) FROM metadata_jobs WHERE state = 'failed'`) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("job did not fail")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestShutdownReleasesRunningJob(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	started := make(chan struct{})
+	p := metadatatest.New("slow")
+	p.SearchSeriesFn = func(ctx context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	e.enable(p)
+	e.start()
+	e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	<-started
+	e.stop()
+	done := make(chan struct{})
+	go func() { e.svc.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("workers did not stop")
+	}
+	var state string
+	var attempts int
+	e.db.QueryRow(`SELECT state, attempts FROM metadata_jobs`).Scan(&state, &attempts)
+	if state != "queued" || attempts != 0 {
+		t.Errorf("job after shutdown: %s, %d attempts", state, attempts)
+	}
+}
+
+func TestAfterScanQueuesOnlyWithProviders(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	e.series(2, "Done", 1)
+	exec(t, e.db, `UPDATE series SET metadata_refreshed_at = datetime('now') WHERE id = 2`)
+	ctx := context.Background()
+
+	e.svc.AfterScan(ctx, 1)
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_jobs`); n != 0 {
+		t.Fatalf("%d jobs without any provider", n)
+	}
+	e.svc.Registry.Register(metadatatest.New("anilist").Factory()) // registered but not enabled
+	e.svc.AfterScan(ctx, 1)
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_jobs`); n != 0 {
+		t.Fatalf("%d jobs with a disabled provider", n)
+	}
+	on := true
+	e.svc.Registry.Update(ctx, "anilist", metadata.ConfigUpdate{Enabled: &on})
+	e.svc.AfterScan(ctx, 1)
+	e.svc.AfterScan(ctx, 1) // a second scan does not queue twice
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_jobs WHERE target_type = 'series' AND target_id = 1`); n != 1 {
+		t.Fatalf("%d jobs", n)
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_jobs`); n != 1 {
+		t.Fatalf("%d jobs: processed series were queued again", n)
+	}
+	// The other library has the same providers but its entries are books.
+	e.svc.AfterScan(ctx, 2)
+}
+
+func TestPeriodicRefreshOfStaleEntries(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	e.series(2, "Fresh", 1)
+	exec(t, e.db, `UPDATE series SET metadata_refreshed_at = datetime('now', '-30 days') WHERE id = 1`)
+	exec(t, e.db, `UPDATE series SET metadata_refreshed_at = datetime('now', '-1 hours') WHERE id = 2`)
+	p := metadatatest.New("anilist").AddSeries(berserk())
+	e.enable(p)
+	e.svc.RefreshInterval = 7 * 24 * time.Hour
+	e.start()
+	deadline := time.Now().Add(5 * time.Second)
+	for count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE target_id = 1`) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("stale series was not refreshed")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	e.idle()
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE target_id = 2`); n != 0 {
+		t.Error("a fresh series was refreshed")
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM series WHERE metadata_refreshed_at > datetime('now', '-1 minutes')`); n != 1 {
+		t.Errorf("refreshed_at not updated")
+	}
+}
+
+func TestCoversAndVolumes(t *testing.T) {
+	var img bytes.Buffer
+	src := image.NewRGBA(image.Rect(0, 0, 40, 60))
+	for x := range 40 {
+		for y := range 60 {
+			src.Set(x, y, color.RGBA{200, 30, 30, 255})
+		}
+	}
+	png.Encode(&img, src)
+	var coverHits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		coverHits.Add(1)
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(img.Bytes())
+	}))
+	defer srv.Close()
+
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	exec(t, e.db, `INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes, has_cover) VALUES
+		(1, 1, 1, '/m/1', 'cbz', 'Berserk v01', 1, 1, 0),
+		(2, 1, 1, '/m/2', 'cbz', 'Berserk v02', 2, 1, 1),
+		(3, 1, 1, '/m/3', 'cbz', 'Berserk v03', 3, 1, 0)`)
+	exec(t, e.db, `UPDATE books SET isbn = '9783551761088' WHERE id = 3`) // from the file
+	md := berserk()
+	md.Volumes = []metadata.VolumeMetadata{
+		{Number: 1, ISBN: "978-3-551-76100-2", ReleaseDate: "1990-01-10", CoverURL: srv.URL + "/v1.png"},
+		{Number: 2, ISBN: "9783551761019", CoverURL: srv.URL + "/v2.png"},
+		{Number: 3, ISBN: "9783551761025", CoverURL: srv.URL + "/v3.png"},
+	}
+	p := metadatatest.New("anilist").AddSeries(md)
+	e.enable(p)
+	e.start()
+	e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+
+	// Volume 1 gets cover, ISBN (normalized) and date; volume 2 keeps its own cover; volume 3 keeps its file ISBN.
+	if got := e.str(`SELECT isbn FROM books WHERE id = 1`); got != "9783551761002" {
+		t.Errorf("isbn of volume 1: %q", got)
+	}
+	if got := e.str(`SELECT release_date FROM books WHERE id = 1`); got != "1990-01-10" {
+		t.Errorf("release date: %q", got)
+	}
+	if got := e.str(`SELECT year FROM books WHERE id = 1`); got != "1990" {
+		t.Errorf("year: %q", got)
+	}
+	if got := e.str(`SELECT isbn FROM books WHERE id = 3`); got != "9783551761088" {
+		t.Errorf("the ISBN from the file was replaced: %q", got)
+	}
+	if got := e.str(`SELECT isbn FROM books WHERE id = 2`); got != "9783551761019" {
+		t.Errorf("isbn of volume 2: %q", got)
+	}
+	for _, id := range []int64{1, 3} {
+		if _, err := os.Stat(library.BookCoverPath(e.dir, id)); err != nil {
+			t.Errorf("cover of volume %d: %v", id, err)
+		}
+	}
+	if _, err := os.Stat(library.BookCoverPath(e.dir, 2)); err == nil {
+		t.Error("the cover of volume 2 comes from the file and must not be replaced")
+	}
+	if got := e.str(`SELECT has_cover FROM books WHERE id = 1`); got != "1" {
+		t.Errorf("has_cover %q", got)
+	}
+	// The series has no cover of its own but its volumes have: no extra series cover.
+	if _, err := os.Stat(library.SeriesCoverPath(e.dir, 1)); err == nil {
+		t.Error("series cover downloaded although volumes have covers")
+	}
+	hits := coverHits.Load()
+	if hits != 2 {
+		t.Errorf("%d cover downloads, want 2", hits)
+	}
+	// A refresh does not download again: the URL is unchanged.
+	e.svc.Refresh(context.Background(), metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+	if coverHits.Load() != hits {
+		t.Errorf("refresh downloaded covers again")
+	}
+	// Provider data is written inside the data folder only: no stray files.
+	var stray []string
+	filepath.WalkDir(e.dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasPrefix(d.Name(), ".tmp-") {
+			stray = append(stray, p)
+		}
+		return nil
+	})
+	if len(stray) > 0 {
+		t.Errorf("temp files left: %v", stray)
+	}
+}
+
+func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
+	var img bytes.Buffer
+	png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 10, 10)))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(img.Bytes()) }))
+	defer srv.Close()
+
+	e := newEnv(t)
+	exec(t, e.db, `INSERT INTO books (id, library_id, path, format, title, size_bytes, isbn, year) VALUES
+		(1, 2, '/b/1.epub', 'epub', 'Working title', 1, '3-16-148410-X', 2001)`)
+	e.series(1, "Cover Series", 2) // a series without any volume cover
+	p := metadatatest.New("ol").AddBook(metadata.BookMetadata{
+		Common: metadata.Common{ExternalID: "OL1", Title: "The Real Title", Summary: "A book.", Publisher: "Pub",
+			Authors: []metadata.Person{{Name: "Jane Doe"}}, CoverURLs: []string{srv.URL + "/c.png"}},
+		ISBN: "9783161484100", PageCount: 321,
+	})
+	// ISBN lookup is certain even if the title is completely different.
+	p.Caps.SeriesSearch = false
+	e.svc.Registry.Register(p.Factory())
+	on := true
+	e.svc.Registry.Update(context.Background(), "ol", metadata.ConfigUpdate{Enabled: &on})
+	e.start()
+	e.svc.AfterScan(context.Background(), 2)
+	e.idle()
+	for q, want := range map[string]string{
+		`SELECT title FROM books WHERE id = 1`:                                     "Working title",
+		`SELECT summary FROM books WHERE id = 1`:                                   "A book.",
+		`SELECT page_count FROM books WHERE id = 1`:                                "321",
+		`SELECT publisher FROM books WHERE id = 1`:                                 "Pub",
+		`SELECT year FROM books WHERE id = 1`:                                      "2001",
+		`SELECT has_cover FROM books WHERE id = 1`:                                 "1",
+		`SELECT status FROM metadata_matches`:                                      "auto",
+		`SELECT value FROM book_provider_ids WHERE provider='ol'`:                  "OL1",
+		`SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id`: "Jane Doe",
+	} {
+		if got := e.str(q); got != want {
+			t.Errorf("%s\n got %q, want %q", q, got, want)
+		}
+	}
+	if _, err := os.Stat(library.BookCoverPath(e.dir, 1)); err != nil {
+		t.Error(err)
+	}
+	// The ISBN of the file was not valid-checked away: it stays as the file said.
+	if got := e.str(`SELECT isbn FROM books WHERE id = 1`); got != "3-16-148410-X" {
+		t.Errorf("isbn %q", got)
+	}
+	// The series of this library was not queued: the provider cannot match series, so only books are.
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE target_type = 'series'`); n != 0 {
+		t.Errorf("%d series matches", n)
+	}
+}
+
+func TestSeriesCoverFromProviderWhenNothingElse(t *testing.T) {
+	var img bytes.Buffer
+	png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 10, 10)))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(img.Bytes()) }))
+	defer srv.Close()
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	md := berserk()
+	md.CoverURLs = []string{srv.URL + "/series.png"}
+	e.enable(metadatatest.New("anilist").AddSeries(md))
+	e.start()
+	e.svc.AfterScan(context.Background(), 1)
+	e.idle()
+	if _, err := os.Stat(library.SeriesCoverPath(e.dir, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.str(`SELECT cover_url FROM series WHERE id = 1`); got != srv.URL+"/series.png" {
+		t.Errorf("cover_url %q", got)
+	}
+}

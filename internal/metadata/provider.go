@@ -1,0 +1,203 @@
+package metadata
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// MediaType is the kind of a library; it decides which providers are asked.
+type MediaType string
+
+const (
+	MediaBook  MediaType = "book"
+	MediaManga MediaType = "manga"
+	MediaComic MediaType = "comic"
+)
+
+// MediaTypes lists all media types.
+var MediaTypes = []MediaType{MediaBook, MediaManga, MediaComic}
+
+// Valid reports whether m is a known media type.
+func (m MediaType) Valid() bool { return m == MediaBook || m == MediaManga || m == MediaComic }
+
+// Capabilities tell the matcher what a provider can do.
+type Capabilities struct {
+	SeriesSearch bool `json:"series_search"` // SearchSeries / GetSeries
+	BookSearch   bool `json:"book_search"`   // SearchBook / GetBook (single volumes or books)
+	ISBNLookup   bool `json:"isbn_lookup"`   // SearchBook honors Query.ISBN
+	VolumeCovers bool `json:"volume_covers"` // series metadata lists volumes with their own cover
+}
+
+// Rate is a token bucket: PerSecond requests on average, bursts up to Burst.
+type Rate struct {
+	PerSecond float64 `json:"per_second"`
+	Burst     int     `json:"burst"`
+}
+
+// Info describes a provider.
+type Info struct {
+	ID                  string
+	Name                string
+	MediaTypes          []MediaType
+	RequiresCredentials bool
+	Capabilities        Capabilities
+	// Defaults, which the admin can override in the provider's settings.
+	Rate     Rate
+	CacheTTL time.Duration
+}
+
+// Supports reports whether the provider serves the media type.
+func (i Info) Supports(m MediaType) bool {
+	for _, t := range i.MediaTypes {
+		if t == m {
+			return true
+		}
+	}
+	return false
+}
+
+// Provider is a source of metadata. Implementations do their requests through the Client they get
+// from Env, which takes care of rate limits, retries and caching, and must be safe for concurrent use.
+//
+// A provider that cannot do something (e.g. a manga database has no book search) returns
+// ErrUnsupported and says so in its Capabilities.
+type Provider interface {
+	Info() Info
+	// SearchSeries finds series; Query.Title is the series title.
+	SearchSeries(ctx context.Context, q Query) ([]Candidate, error)
+	GetSeries(ctx context.Context, externalID string) (*SeriesMetadata, error)
+	// SearchBook finds single volumes or books. Query.ISBN, if set and supported, is exact.
+	SearchBook(ctx context.Context, q Query) ([]Candidate, error)
+	GetBook(ctx context.Context, externalID string) (*BookMetadata, error)
+}
+
+// Errors providers may return.
+var (
+	ErrUnsupported = errors.New("metadata: not supported by this provider")
+	ErrNotFound    = errors.New("metadata: not found at the provider")
+)
+
+// Env is what a provider factory gets.
+type Env struct {
+	Client      *Client
+	Credentials string         // decrypted API key or token; empty if none is set
+	Settings    map[string]any // provider options from the admin
+}
+
+// Factory creates a provider from its configuration.
+type Factory struct {
+	Info Info
+	New  func(Env) (Provider, error)
+}
+
+// Query is what we know about the thing we look for.
+type Query struct {
+	MediaType    MediaType
+	Title        string // series title for SearchSeries, volume title for SearchBook
+	SeriesTitle  string // SearchBook: the series the volume belongs to, if any
+	Authors      []string
+	Year         int
+	ISBN         string // normalized ISBN-13 if known
+	Language     string // ISO 639-1, e.g. "de"
+	VolumeNumber *float64
+}
+
+// Candidate is a search result.
+type Candidate struct {
+	Provider   string   `json:"provider"`
+	ExternalID string   `json:"external_id"`
+	Title      string   `json:"title"`
+	AltTitles  []string `json:"alt_titles,omitempty"`
+	Authors    []string `json:"authors,omitempty"`
+	Year       int      `json:"year,omitempty"`
+	ISBNs      []string `json:"isbns,omitempty"`
+	CoverURL   string   `json:"cover_url,omitempty"`
+	Summary    string   `json:"summary,omitempty"` // a short excerpt is enough
+	URL        string   `json:"url,omitempty"`     // page of the entry at the provider
+	// Score is set by the matcher, 0..1.
+	Score float64 `json:"score"`
+}
+
+// Roles of a Person.
+const (
+	RoleAuthor      = "author"
+	RoleWriter      = "writer"
+	RoleArtist      = "artist"
+	RolePenciller   = "penciller"
+	RoleInker       = "inker"
+	RoleColorist    = "colorist"
+	RoleLetterer    = "letterer"
+	RoleCoverArtist = "cover_artist"
+	RoleEditor      = "editor"
+	RoleTranslator  = "translator"
+)
+
+// Person is an author with a role.
+type Person struct {
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
+// Link points to the entry on another site.
+type Link struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// Series status values.
+const (
+	StatusOngoing   = "ongoing"
+	StatusEnded     = "ended"
+	StatusHiatus    = "hiatus"
+	StatusCancelled = "cancelled"
+)
+
+// Common is what series and single volumes share. Empty means unknown.
+type Common struct {
+	ExternalID    string
+	Title         string
+	SortTitle     string
+	OriginalTitle string // title in the original language and script
+	AltTitles     []string
+	Summary       string
+	Publisher     string
+	ReleaseDate   string // YYYY, YYYY-MM or YYYY-MM-DD
+	Year          int
+	Language      string // ISO 639-1
+	Genres        []string
+	Tags          []string
+	AgeRating     string
+	Authors       []Person
+	CoverURLs     []string // best first
+	Links         []Link
+	// ExternalIDs are IDs of the same work at other services, e.g. {"mal": "13"}; stored as provider IDs.
+	ExternalIDs map[string]string
+}
+
+// SeriesMetadata describes a series (manga, comic series, book series).
+type SeriesMetadata struct {
+	Common
+	Status       string // ongoing, ended, hiatus, cancelled
+	TotalVolumes int
+	Volumes      []VolumeMetadata // per-volume details where the provider has them
+}
+
+// VolumeMetadata is a volume listed inside SeriesMetadata.
+type VolumeMetadata struct {
+	Number      float64
+	Title       string
+	ISBN        string
+	ReleaseDate string
+	PageCount   int
+	CoverURL    string
+}
+
+// BookMetadata describes a single book or volume.
+type BookMetadata struct {
+	Common
+	ISBN        string
+	PageCount   int
+	SeriesName  string
+	SeriesIndex *float64 // volume number within the series
+}

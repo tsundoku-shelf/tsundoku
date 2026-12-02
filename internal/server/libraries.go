@@ -256,7 +256,8 @@ func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 	_, _ = a.db.ExecContext(r.Context(), `
 		DELETE FROM authors
 		WHERE NOT EXISTS (SELECT 1 FROM book_authors ba WHERE ba.author_id = authors.id)
-		  AND NOT EXISTS (SELECT 1 FROM series s WHERE s.author_id = authors.id)`)
+		  AND NOT EXISTS (SELECT 1 FROM series s WHERE s.author_id = authors.id)
+		  AND NOT EXISTS (SELECT 1 FROM series_authors sa WHERE sa.author_id = authors.id)`)
 	w.WriteHeader(http.StatusNoContent)
 }
 

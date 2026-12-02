@@ -17,6 +17,10 @@ type Config struct {
 	Addr         string        // TSUNDOKU_ADDR, default ":8080"
 	DataDir      string        // TSUNDOKU_DATA_DIR, default "./data"
 	ScanInterval time.Duration // TSUNDOKU_SCAN_INTERVAL, default "1h"; "0" disables periodic scans
+	// MetadataRefreshInterval is how old automatically fetched metadata gets before it is refreshed
+	// (TSUNDOKU_METADATA_REFRESH_INTERVAL, default "168h" = 7 days; "0" disables the periodic refresh).
+	// Accepts Go durations and whole days ("7d").
+	MetadataRefreshInterval time.Duration
 	// TSUNDOKU_TRUSTED_PROXIES: comma-separated addresses or CIDR ranges of reverse proxies whose
 	// X-Forwarded-For header is believed. Empty by default: the client address is the TCP peer.
 	TrustedProxies []netip.Prefix
@@ -83,6 +87,15 @@ func FromEnv() (Config, error) {
 		cfg.OIDC = o
 	}
 
+	cfg.MetadataRefreshInterval = 168 * time.Hour
+	if v := os.Getenv("TSUNDOKU_METADATA_REFRESH_INTERVAL"); v != "" {
+		d, err := ParseDuration(v)
+		if err != nil || d < 0 {
+			return cfg, fmt.Errorf("TSUNDOKU_METADATA_REFRESH_INTERVAL: invalid duration %q (e.g. 168h, 7d, 0)", v)
+		}
+		cfg.MetadataRefreshInterval = d
+	}
+
 	iv := getenv("TSUNDOKU_SCAN_INTERVAL", "1h")
 	if iv == "0" {
 		return cfg, nil
@@ -93,6 +106,18 @@ func FromEnv() (Config, error) {
 	}
 	cfg.ScanInterval = d
 	return cfg, nil
+}
+
+// ParseDuration is time.ParseDuration that also accepts whole days like "7d".
+func ParseDuration(s string) (time.Duration, error) {
+	if n, ok := strings.CutSuffix(s, "d"); ok {
+		days, err := strconv.Atoi(n)
+		if err != nil {
+			return 0, err
+		}
+		return time.Duration(days) * 24 * time.Hour, nil
+	}
+	return time.ParseDuration(s)
 }
 
 // ParsePrefixes parses a comma-separated list of IP addresses and CIDR ranges.

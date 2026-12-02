@@ -1,0 +1,361 @@
+package server
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+)
+
+// metadataAPI configures metadata providers (admins) and starts and reviews automatic matching
+// (librarians and admins). Network access happens in background jobs, never in a request.
+// Like everything else it only reaches what the signed-in user may see.
+type metadataAPI struct {
+	db   *sql.DB
+	svc  *metadata.Service
+	libs *libraryAPI
+}
+
+func (a *metadataAPI) routes(r chi.Router) {
+	admin := r.With(requireRole(auth.RoleAdmin))
+	admin.Get("/metadata/providers", a.listProviders)
+	admin.Put("/metadata/providers/{provider}", a.updateProvider)
+	admin.Put("/metadata/priority/{mediaType}", a.setPriority)
+
+	lib := r.With(requireRole(auth.RoleLibrarian))
+	lib.Get("/metadata/jobs", a.jobs)
+	lib.Post("/libraries/{id}/metadata/refresh", a.refreshLibrary)
+	lib.Get("/libraries/{id}/metadata/review", a.review)
+	lib.Post("/series/{id}/metadata/refresh", a.refreshTarget(metadata.TargetSeries))
+	lib.Get("/series/{id}/metadata/matches", a.matches(metadata.TargetSeries))
+	lib.Post("/series/{id}/metadata/match", a.match(metadata.TargetSeries))
+	lib.Post("/books/{id}/metadata/refresh", a.refreshTarget(metadata.TargetBook))
+	lib.Get("/books/{id}/metadata/matches", a.matches(metadata.TargetBook))
+	lib.Post("/books/{id}/metadata/match", a.match(metadata.TargetBook))
+}
+
+type providerJSON struct {
+	ID                  string                     `json:"id"`
+	Name                string                     `json:"name"`
+	MediaTypes          []metadata.MediaType       `json:"media_types"`
+	Capabilities        metadata.Capabilities      `json:"capabilities"`
+	Enabled             bool                       `json:"enabled"`
+	RequiresCredentials bool                       `json:"requires_credentials"`
+	CredentialsSet      bool                       `json:"credentials_set"` // the credentials themselves are never returned
+	Settings            map[string]any             `json:"settings"`
+	DefaultRate         metadata.Rate              `json:"default_rate"`
+	Priority            map[metadata.MediaType]int `json:"priority"` // position per media type, 0 = asked first
+}
+
+func (a *metadataAPI) provider(r *http.Request, info metadata.Info) (providerJSON, error) {
+	cfg, err := a.svc.Registry.Config(r.Context(), info.ID)
+	if err != nil {
+		return providerJSON{}, err
+	}
+	p := providerJSON{ID: info.ID, Name: info.Name, MediaTypes: info.MediaTypes, Capabilities: info.Capabilities,
+		Enabled: cfg.Enabled, RequiresCredentials: info.RequiresCredentials, CredentialsSet: cfg.CredentialsSet,
+		Settings: cfg.Settings, DefaultRate: info.Rate, Priority: map[metadata.MediaType]int{}}
+	if p.Settings == nil {
+		p.Settings = map[string]any{}
+	}
+	for _, mt := range info.MediaTypes {
+		order, err := a.svc.Registry.Priority(r.Context(), mt)
+		if err != nil {
+			return p, err
+		}
+		for i, id := range order {
+			if id == info.ID {
+				p.Priority[mt] = i
+			}
+		}
+	}
+	return p, nil
+}
+
+func (a *metadataAPI) listProviders(w http.ResponseWriter, r *http.Request) {
+	out := []providerJSON{}
+	for _, info := range a.svc.Registry.Infos() {
+		p, err := a.provider(r, info)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		out = append(out, p)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// metadataError answers errors of the metadata package.
+func metadataError(w http.ResponseWriter, err error) {
+	var inv *metadata.InvalidError
+	switch {
+	case errors.As(err, &inv):
+		writeError(w, http.StatusBadRequest, inv.Msg)
+	case errors.Is(err, metadata.ErrUnknownProvider):
+		writeError(w, http.StatusNotFound, "unknown provider")
+	case errors.Is(err, metadata.ErrTargetGone), errors.Is(err, sql.ErrNoRows):
+		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, metadata.ErrNoProviders):
+		writeError(w, http.StatusConflict, err.Error())
+	default:
+		serverError(w, err)
+	}
+}
+
+func (a *metadataAPI) updateProvider(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "provider")
+	info, ok := a.svc.Registry.Info(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "unknown provider")
+		return
+	}
+	var in struct {
+		Enabled     *bool          `json:"enabled"`
+		Settings    map[string]any `json:"settings"`
+		Credentials *string        `json:"credentials"` // "" removes the stored credentials
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Credentials != nil {
+		c := strings.TrimSpace(*in.Credentials)
+		if len(c) > 4096 {
+			writeError(w, http.StatusBadRequest, "credentials are too long")
+			return
+		}
+		in.Credentials = &c
+	}
+	if err := a.svc.Registry.Update(r.Context(), id, metadata.ConfigUpdate{
+		Enabled: in.Enabled, Settings: in.Settings, Credentials: in.Credentials}); err != nil {
+		metadataError(w, err)
+		return
+	}
+	p, err := a.provider(r, info)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (a *metadataAPI) setPriority(w http.ResponseWriter, r *http.Request) {
+	mt := metadata.MediaType(chi.URLParam(r, "mediaType"))
+	if !mt.Valid() {
+		writeError(w, http.StatusNotFound, "media type must be book, manga or comic")
+		return
+	}
+	var in struct {
+		Providers []string `json:"providers"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := a.svc.Registry.SetPriority(r.Context(), mt, in.Providers); err != nil {
+		metadataError(w, err)
+		return
+	}
+	order, err := a.svc.Registry.Priority(r.Context(), mt)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"media_type": mt, "providers": order})
+}
+
+func (a *metadataAPI) jobs(w http.ResponseWriter, r *http.Request) {
+	c, err := a.svc.Queue.Counts(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"queue":                  c,
+		"idle":                   c.Queued+c.Delayed+c.Running == 0,
+		"refresh_interval_hours": a.svc.RefreshInterval.Hours(),
+	})
+}
+
+// canSeeTarget answers 404 and returns false if the series or book does not exist for the user.
+func (a *metadataAPI) canSeeTarget(w http.ResponseWriter, r *http.Request, t metadata.Target) bool {
+	var cond, table string
+	var args []any
+	if t.Type == metadata.TargetSeries {
+		cond, args = seriesVisible(currentUser(r))
+		table = "series s"
+	} else {
+		cond, args = bookVisible(currentUser(r))
+		table = "books b"
+	}
+	alias := table[len(table)-1:]
+	var n int
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM `+table+` WHERE `+alias+`.id = ? AND `+cond,
+		append([]any{t.ID}, args...)...).Scan(&n); err != nil {
+		serverError(w, err)
+		return false
+	}
+	if n == 0 {
+		writeError(w, http.StatusNotFound, string(t.Type)+" not found")
+		return false
+	}
+	return true
+}
+
+func (a *metadataAPI) refreshTarget(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		if err := a.svc.Refresh(r.Context(), t); err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"queued": 1})
+	}
+}
+
+func (a *metadataAPI) refreshLibrary(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.libs.canSeeLibrary(w, r, id) {
+		return
+	}
+	n, err := a.svc.RefreshLibrary(r.Context(), id)
+	if err != nil {
+		metadataError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"queued": n})
+}
+
+func (a *metadataAPI) matches(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		m, err := a.svc.Matches(r.Context(), t)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, m)
+	}
+}
+
+// match confirms a candidate, sets an external ID by hand, or rejects the candidates.
+func (a *metadataAPI) match(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		var in struct {
+			Provider   string `json:"provider"`
+			Action     string `json:"action"` // confirm, set or reject
+			ExternalID string `json:"external_id"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		m, err := a.svc.Resolve(r.Context(), t, in.Provider, in.Action, in.ExternalID)
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, m)
+	}
+}
+
+type reviewItem struct {
+	TargetType string               `json:"target_type"` // series or book
+	TargetID   int64                `json:"target_id"`
+	Title      string               `json:"title"`
+	CoverURL   string               `json:"cover_url"`
+	Provider   string               `json:"provider"`
+	Score      float64              `json:"score"`
+	Candidates []metadata.Candidate `json:"candidates"`
+}
+
+// review lists the matches of a library that wait for a decision. Pending matches have their own
+// partial index, so this is a range scan however large the library is.
+func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.libs.canSeeLibrary(w, r, id) {
+		return
+	}
+	u := currentUser(r)
+	sv, sargs := seriesVisible(u)
+	bv, bargs := bookVisible(u)
+	const from = `
+		FROM metadata_matches m
+		LEFT JOIN series s ON m.target_type = 'series' AND s.id = m.target_id
+		LEFT JOIN books b ON m.target_type = 'book' AND b.id = m.target_id
+		WHERE m.library_id = ? AND m.status = 'pending' AND `
+	cond := `((m.target_type = 'series' AND ` + sv + `) OR (m.target_type = 'book' AND ` + bv + `))`
+	args := append(append([]any{id}, sargs...), bargs...)
+
+	limit, offset := paging(r)
+	rows, err := a.db.QueryContext(r.Context(), `
+		SELECT m.target_type, m.target_id, COALESCE(s.title, b.title), m.provider, m.score, m.candidates`+from+cond+`
+		ORDER BY m.target_type, m.target_id, m.provider LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer rows.Close()
+	items := []reviewItem{}
+	for rows.Next() {
+		var it reviewItem
+		var title, cands sql.NullString
+		var score sql.NullFloat64
+		if err := rows.Scan(&it.TargetType, &it.TargetID, &title, &it.Provider, &score, &cands); err != nil {
+			serverError(w, err)
+			return
+		}
+		it.Title, it.Score = title.String, score.Float64
+		it.Candidates = []metadata.Candidate{}
+		if cands.String != "" {
+			_ = json.Unmarshal([]byte(cands.String), &it.Candidates)
+		}
+		it.CoverURL = "/api/v1/series/" + strconv.FormatInt(it.TargetID, 10) + "/cover"
+		if it.TargetType == "book" {
+			it.CoverURL = "/api/v1/books/" + strconv.FormatInt(it.TargetID, 10) + "/cover"
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
+	var total int
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*)`+from+cond, args...).Scan(&total); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"total": total, "items": items})
+}

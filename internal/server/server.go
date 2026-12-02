@@ -17,6 +17,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
@@ -32,6 +33,8 @@ type Deps struct {
 	Setup *auth.SetupToken
 	// Guard throttles login attempts; nil uses the defaults.
 	Guard *auth.Guard
+	// Metadata runs automatic metadata lookups; nil creates a service without providers.
+	Metadata *metadata.Service
 	// Box encrypts passkeys and TOTP secrets at rest.
 	Box *secrets.Box
 	// PublicURL, if set, fixes the address passkeys are bound to.
@@ -63,6 +66,10 @@ func New(d Deps) http.Handler {
 	users := &usersAPI{store: store}
 	reader := newReaderAPI(d.DB, d.DataDir)
 	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
+	if d.Metadata == nil {
+		d.Metadata = metadata.NewService(d.DB, d.DataDir, d.Box)
+	}
+	meta := &metadataAPI{db: d.DB, svc: d.Metadata, libs: libs}
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), middleware.Logger, middleware.Recoverer, securityHeaders)
@@ -91,6 +98,7 @@ func New(d Deps) http.Handler {
 				sso.userRoutes(r)
 			}
 			libs.routes(r)
+			meta.routes(r)
 			reader.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
 		})
