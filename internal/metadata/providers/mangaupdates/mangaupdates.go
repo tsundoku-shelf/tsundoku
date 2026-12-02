@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -102,6 +103,21 @@ type record struct {
 	} `json:"publishers"`
 }
 
+// ErrBlocked is the error for HTTP 401/403. MangaUpdates needs no credentials, so these are not
+// "wrong credentials" (which would pause the provider until an admin acts) but bot protection or a
+// block of our address, which may pass: temporary.
+var ErrBlocked = errors.New("mangaupdates: access denied by the server (probably bot protection or a block of this address); will try again later")
+
+// blocked turns a 401/403 into ErrBlocked. The HTTPError itself is not wrapped: it would make the
+// error look like rejected credentials.
+func blocked(err error) error {
+	var he *metadata.HTTPError
+	if errors.As(err, &he) && (he.Status == http.StatusForbidden || he.Status == http.StatusUnauthorized) {
+		return fmt.Errorf("%w (HTTP %d)", ErrBlocked, he.Status)
+	}
+	return err
+}
+
 func clean(s string) string { return strings.TrimSpace(html.UnescapeString(s)) }
 
 // SearchSeries implements metadata.Provider.
@@ -116,7 +132,7 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 	resp, err := p.c.Do(ctx, metadata.Request{Method: http.MethodPost, URL: p.base + "/series/search", Body: body,
 		Header: http.Header{"Content-Type": {"application/json"}}, TTL: p.c.SearchTTL()})
 	if err != nil {
-		return nil, err
+		return nil, blocked(err)
 	}
 	if resp.Status == http.StatusNotFound {
 		return nil, nil
@@ -176,7 +192,7 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 	}
 	var r record
 	if err := p.c.GetJSON(ctx, metadata.Request{URL: p.base + "/series/" + id}, &r); err != nil {
-		return nil, err
+		return nil, blocked(err)
 	}
 	if r.SeriesID == 0 {
 		return nil, metadata.ErrNotFound

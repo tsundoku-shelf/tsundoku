@@ -130,7 +130,7 @@ type media struct {
 	StartDate   struct {
 		Year, Month, Day int
 	} `json:"startDate"`
-	Volumes   int      `json:"volumes"`
+	Volumes   *int     `json:"volumes"` // null while a series is releasing
 	Genres    []string `json:"genres"`
 	IsAdult   bool     `json:"isAdult"`
 	SiteURL   string   `json:"siteUrl"`
@@ -225,6 +225,9 @@ func people(edges []staffEdge) []metadata.Person {
 	for _, e := range edges {
 		name := strings.TrimSpace(e.Node.Name.Full)
 		role := e.Role
+		if strings.Contains(strings.ToLower(role), "assistant") {
+			continue // "Art (assistant)": helpers are not credited
+		}
 		if i := strings.IndexByte(role, '('); i >= 0 {
 			role = role[:i]
 		}
@@ -296,7 +299,9 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 		}
 	}
 	m.Status = status(md.Status)
-	m.TotalVolumes = md.Volumes
+	if md.Volumes != nil && *md.Volumes > 0 {
+		m.TotalVolumes = *md.Volumes // null (or 0) says nothing: the series is not finished
+	}
 	m.Genres = md.Genres
 	for _, t := range md.Tags {
 		if t.Spoiler || t.General || t.Rank < minTagRank || t.Name == "" || len(m.Tags) >= maxTags {

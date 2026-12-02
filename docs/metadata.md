@@ -53,6 +53,14 @@ MangaDex also tells the AniList and MyAnimeList IDs of a series, which are store
 Age ratings use the ComicInfo words ("Teen", "Mature 17+", "Adults Only 18+"); a "safe" content rating
 leaves the field empty.
 
+Notes from live checks (2026-12-02): AniList answers `"volumes": null` for series that are still
+releasing; that sets no `total_volumes` (not 0). Staff roles are "Story", "Art" and "Story & Art"
+(both writer and artist); roles with "assistant" ("Art (assistant)") are not credited. MangaDex and
+MangaUpdates are protected against browsers, and servers may meet the same: an HTML page ("Browser
+verification") or a redirect to mangadex.org from MangaDex, and HTTP 403 from MangaUpdates. These are
+**temporary** errors with a clear message (the job is retried later; nothing is cached), never
+parse failures or "credentials rejected".
+
 ### Comic providers
 
 | Provider | ID | Key | Series | Terms |
@@ -217,7 +225,8 @@ result of a job is written in one short transaction, so the UI is never blocked.
 
 A failed job is retried after 30 s, 1 min, 2 min, ... (up to 1 h, with jitter). After 5 attempts, or
 at once for errors that retrying cannot fix (for example a provider that rejects the credentials: it
-is also paused for 15 minutes), the job is parked as `failed` with its error and deleted after a week.
+is also paused for 15 minutes; only providers that have credentials stored can reject them, so a 401 or 403
+from one without, such as MangaUpdates, is just an error), the job is parked as `failed` with its error and deleted after a week.
 Requesting a refresh revives it. When the server shuts down, running jobs are put back without
 counting an attempt.
 

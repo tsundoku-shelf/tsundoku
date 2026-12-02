@@ -181,3 +181,27 @@ func TestNotFoundAndErrors(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A real browser got "403 with an empty body" from POST /v1/series/search on 2026-12-02. There are
+// no credentials to reject: this is a block, which is temporary and never pauses the provider.
+func TestForbiddenIsTemporaryNotAnAuthError(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusUnauthorized} {
+		var hits int
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits++
+			w.WriteHeader(status) // empty body
+		}))
+		p := mangaupdates.New(metadatatest.Client("mangaupdates"), srv.URL)
+		_, err1 := p.SearchSeries(context.Background(), metadata.Query{Title: "Berserk"})
+		_, err2 := p.GetSeries(context.Background(), "55099335")
+		srv.Close()
+		for _, err := range []error{err1, err2} {
+			if err == nil || !metadata.IsTemporary(err) || metadata.IsAuthError(err) || !errors.Is(err, mangaupdates.ErrBlocked) {
+				t.Errorf("HTTP %d: %v (temporary %v, auth %v)", status, err, metadata.IsTemporary(err), metadata.IsAuthError(err))
+			}
+		}
+		if hits != 2 {
+			t.Errorf("HTTP %d: %d requests; a block is not retried within the call", status, hits)
+		}
+	}
+}

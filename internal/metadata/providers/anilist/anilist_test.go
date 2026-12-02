@@ -18,8 +18,9 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/anilist"
 )
 
-// The fixtures are written by hand after the GraphQL schema of AniList's documentation, not captured
-// live: field names and the shape of errors are the part to double-check against the real API.
+// The *_frieren.json fixtures have the shape of a real answer captured on 2026-12-02 (shortened
+// strings, the staff list extended by assistants). The others are written by hand after the GraphQL
+// schema of AniList's documentation; the shape of errors is the part to double-check.
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -198,5 +199,34 @@ func TestNoVolumes(t *testing.T) {
 	}
 	if _, err := p.GetBook(context.Background(), "1"); !errors.Is(err, metadata.ErrUnsupported) {
 		t.Error(err)
+	}
+}
+
+func TestGetSeriesRealShapeReleasing(t *testing.T) {
+	s := newServer(t, 200, "series_frieren.json")
+	m, err := provider(s).GetSeries(context.Background(), "118586")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// "volumes": null for a series that is still releasing is no volume count (not 0 either).
+	if m.TotalVolumes != 0 || m.Status != metadata.StatusOngoing || m.Title != "Frieren: Beyond Journey’s End" ||
+		m.OriginalTitle != "葬送のフリーレン" || m.ReleaseDate != "2020-04-28" || m.ExternalIDs["mal"] != "126287" {
+		t.Errorf("%+v", m)
+	}
+	// Story and Art are credited; "Art (assistant)" and "Assistant" are not.
+	want := []metadata.Person{{Name: "Kanehito Yamada", Role: "writer"}, {Name: "Tsukasa Abe", Role: "artist"}}
+	if !slices.Equal(m.Authors, want) {
+		t.Errorf("authors %v", m.Authors)
+	}
+}
+
+func TestSearchSeriesRealShape(t *testing.T) {
+	s := newServer(t, 200, "search_frieren.json")
+	got, err := provider(s).SearchSeries(context.Background(), metadata.Query{Title: "Frieren"})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if c := got[0]; c.ExternalID != "118586" || c.Year != 2020 || !slices.Equal(c.Authors, []string{"Kanehito Yamada"}) {
+		t.Errorf("%+v", c)
 	}
 }

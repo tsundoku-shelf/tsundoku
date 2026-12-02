@@ -107,6 +107,8 @@ type Response struct {
 	Header http.Header // nil if served from the cache
 	Body   []byte
 	Cached bool
+	// URL is the address that answered after redirects; empty if served from the cache.
+	URL string
 }
 
 // Client is the HTTP client every provider uses. Per provider it enforces a token bucket, backs
@@ -136,6 +138,11 @@ type Client struct {
 	// at once, without retrying, and holds back every further request of the provider that long.
 	// Set it before the client is used (in the provider factory).
 	Classify func(status int, body []byte, now time.Time) time.Duration
+	// Check lets a provider refuse an answer with status 2xx that is not what the API would send, for
+	// instance the HTML page of a bot check. An error from it is returned as it is (so it is
+	// temporary unless it is wrapped in Permanent), the answer is not cached and not retried. Set it
+	// before the client is used.
+	Check func(*Response) error
 	// Sleep and Now can be replaced in tests.
 	Sleep func(context.Context, time.Duration) error
 	Now   func() time.Time
@@ -206,6 +213,11 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 			return nil, err
 		}
 		resp, retryAfter, err := c.once(ctx, req)
+		if err == nil && c.Check != nil && resp.Status/100 == 2 {
+			if err := c.Check(resp); err != nil {
+				return nil, err
+			}
+		}
 		if err == nil {
 			if key != "" {
 				t := ttl
@@ -332,7 +344,7 @@ func (c *Client) once(ctx context.Context, req Request) (*Response, time.Duratio
 		return nil, 0, &HTTPError{Status: http.StatusRequestEntityTooLarge, URL: safeURL(req), Body: "response too large"}
 	}
 	if resp.StatusCode/100 == 2 || resp.StatusCode == http.StatusNotFound {
-		return &Response{Status: resp.StatusCode, Header: resp.Header, Body: data}, 0, nil
+		return &Response{Status: resp.StatusCode, Header: resp.Header, Body: data, URL: resp.Request.URL.String()}, 0, nil
 	}
 	he := &HTTPError{Status: resp.StatusCode, URL: safeURL(req), Body: string(data[:min(len(data), 200)])}
 	var ra time.Duration

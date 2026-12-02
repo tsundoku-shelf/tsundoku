@@ -370,7 +370,12 @@ func TestRetryOnTemporaryError(t *testing.T) {
 		t.Errorf("status %q", got)
 	}
 
-	// A permanent error (bad credentials) parks the job at once.
+	// A permanent error (bad credentials) parks the job at once. It is one only for a provider
+	// that has credentials.
+	key := "secret"
+	if err := e.svc.Registry.Update(context.Background(), p.ID, metadata.ConfigUpdate{Credentials: &key}); err != nil {
+		t.Fatal(err)
+	}
 	e.series(2, "Berserk", 1)
 	p.SetErr(&metadata.HTTPError{Status: 401, URL: "https://example.invalid"})
 	e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 2})
@@ -380,6 +385,41 @@ func TestRetryOnTemporaryError(t *testing.T) {
 			t.Fatal("job did not fail")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A provider without credentials has none that could be rejected: 401 and 403 are a block, they must
+// not pause the provider "until the admin fixes the credentials". With credentials they do.
+func TestAuthErrorsPauseOnlyProvidersWithCredentials(t *testing.T) {
+	for _, withKey := range []bool{false, true} {
+		e := newEnv(t)
+		e.series(1, "Berserk", 1)
+		p := metadatatest.New("anilist").AddSeries(berserk())
+		p.SetErr(&metadata.HTTPError{Status: 403, URL: "https://example.invalid"})
+		e.enable(p)
+		if withKey {
+			key := "secret"
+			if err := e.svc.Registry.Update(context.Background(), p.ID, metadata.ConfigUpdate{Credentials: &key}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.start()
+		e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+		deadline := time.Now().Add(5 * time.Second)
+		for p.Calls("SearchSeries") == 0 && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		time.Sleep(100 * time.Millisecond)
+		act, err := e.svc.Registry.Active(context.Background(), metadata.MediaManga)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if paused := len(act) == 0; paused != withKey {
+			t.Errorf("credentials %v: provider paused = %v", withKey, paused)
+		}
+		if failed := count(t, e.db, `SELECT COUNT(*) FROM metadata_jobs WHERE state = 'failed'`); (failed == 1) != withKey {
+			t.Errorf("credentials %v: %d failed jobs", withKey, failed)
+		}
 	}
 }
 

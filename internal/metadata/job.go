@@ -118,15 +118,20 @@ const authSuspension = 15 * time.Minute
 // suspendFor leaves a provider alone after an error that will hit every other job as well: rejected
 // credentials (a fixed time) or a long wait the provider asked for (a daily quota, a long
 // Retry-After), for as long as that wait is.
-func (s *Service) suspendFor(id string, err error) {
+func (s *Service) suspendFor(a Active, err error) {
 	var rl *RateLimitedError
 	switch {
 	case errors.As(err, &rl):
-		s.Registry.Suspend(id, rl.RetryAfter)
-	case IsAuthError(err):
-		s.Registry.Suspend(id, authSuspension)
+		s.Registry.Suspend(a.Info.ID, rl.RetryAfter)
+	case authRejected(a, err):
+		s.Registry.Suspend(a.Info.ID, authSuspension)
 	}
 }
+
+// authRejected reports whether the provider turned our credentials down. A provider without stored
+// credentials (AniList, MangaDex, MangaUpdates, Open Library ...) has none to reject: its 401 or 403
+// is a block or a bad request, which never pauses the provider and is not the admin's to fix.
+func authRejected(a Active, err error) bool { return a.HasCredentials && IsAuthError(err) }
 
 func (s *Service) thresholds() Thresholds {
 	if s.Thresholds.Auto == 0 {
@@ -202,8 +207,8 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 				continue
 			}
 			if err != nil {
-				s.suspendFor(id, err)
-				if ctx.Err() != nil || IsTemporary(err) || IsAuthError(err) {
+				s.suspendFor(a, err)
+				if ctx.Err() != nil || IsTemporary(err) || authRejected(a, err) {
 					return fmt.Errorf("%s: search: %w", id, err)
 				}
 				s.log().Warn("metadata: search failed", "provider", id, "target", t, "err", err)
@@ -387,8 +392,8 @@ func (s *Service) fetchError(ctx context.Context, a accepted, t Target, err erro
 	case errors.Is(err, ErrNotFound), errors.Is(err, ErrUnsupported):
 		s.log().Warn("metadata: entry not found at provider", "provider", a.Info.ID, "id", a.externalID, "target", t)
 		return errSkip
-	case ctx.Err() != nil || IsTemporary(err) || IsAuthError(err):
-		s.suspendFor(a.Info.ID, err)
+	case ctx.Err() != nil || IsTemporary(err) || authRejected(a.Active, err):
+		s.suspendFor(a.Active, err)
 		return fmt.Errorf("%s: fetch: %w", a.Info.ID, err)
 	}
 	s.log().Warn("metadata: fetch failed", "provider", a.Info.ID, "id", a.externalID, "target", t, "err", err)

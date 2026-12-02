@@ -8,6 +8,7 @@
 package mangadex
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/url"
@@ -73,7 +74,29 @@ type Provider struct {
 
 // New creates the provider; the URL can point to a test server.
 func New(c *metadata.Client, baseURL string) *Provider {
+	c.Check = checkResponse
 	return &Provider{c: c, base: baseURL, covers: CoverBaseURL}
+}
+
+// ErrBlocked is the error for an answer that is a bot check, not data. It is temporary: the check
+// may pass later, or for another address.
+var ErrBlocked = errors.New("mangadex: the API answered with a browser verification page instead of data " +
+	"(MangaDex bot protection, e.g. Cloudflare); will try again later")
+
+// checkResponse recognises the "Browser verification" page. In a browser api.mangadex.org redirects
+// to mangadex.org, and a protected request is answered with HTML; both would otherwise show up as an
+// unreadable JSON answer, which is a permanent failure. It is not cached either.
+func checkResponse(r *metadata.Response) error {
+	if u, err := url.Parse(r.URL); err == nil && (u.Hostname() == "mangadex.org" || u.Hostname() == "www.mangadex.org") {
+		return ErrBlocked
+	}
+	if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "text/html") {
+		return ErrBlocked
+	}
+	if b := bytes.TrimLeft(r.Body[:min(len(r.Body), 512)], " \t\r\n\xef\xbb\xbf"); len(b) > 0 && b[0] == '<' {
+		return ErrBlocked
+	}
+	return nil
 }
 
 // WithCoverBase changes the host of cover images (for tests).

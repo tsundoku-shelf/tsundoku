@@ -385,3 +385,41 @@ func TestClientClassifyTurnsAnErrorIntoALongPause(t *testing.T) {
 		t.Errorf("the pause is over, the server should be asked again: %d calls", calls.Load())
 	}
 }
+
+func TestClientCheckRejectsAnswerAndDoesNotCacheIt(t *testing.T) {
+	conn, _ := openDB(t)
+	var calls atomic.Int32
+	var blocked atomic.Bool
+	blocked.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if blocked.Load() {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>check</html>"))
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	clock := newClock()
+	c := testClient(clock)
+	c.Cache, c.TTL = &metadata.Cache{DB: conn, Now: clock.Now}, time.Hour
+	errBot := errors.New("bot check")
+	c.Check = func(r *metadata.Response) error {
+		if strings.Contains(r.Header.Get("Content-Type"), "html") {
+			return errBot
+		}
+		return nil
+	}
+	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL}); !errors.Is(err, errBot) || calls.Load() != 1 {
+		t.Fatalf("%v after %d calls (no retries)", err, calls.Load())
+	}
+	if !metadata.IsTemporary(errBot) {
+		t.Error("an error of the check is temporary")
+	}
+	blocked.Store(false)
+	resp, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+	if err != nil || resp.Cached || string(resp.Body) != `{"ok":true}` || resp.URL != srv.URL {
+		t.Fatalf("%v %+v: the refused answer must not have been cached", err, resp)
+	}
+}

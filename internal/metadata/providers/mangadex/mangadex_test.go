@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,6 +22,7 @@ import (
 
 // The fixtures are written by hand after the API documentation of MangaDex (api.mangadex.org/docs),
 // not captured live: attribute names and the relationship expansion are the part to double-check.
+// (A real browser only got MangaDex's "Browser verification" page on 2026-12-02, no API answer.)
 
 const (
 	komi    = "a96676e5-8ae2-425e-b549-7f15dd34a6d8"
@@ -240,5 +242,65 @@ func TestServerErrors(t *testing.T) {
 	}
 	if _, err := mangadex.New(metadatatest.Client("mangadex"), "http://127.0.0.1:1").SearchBook(context.Background(), metadata.Query{}); !errors.Is(err, metadata.ErrUnsupported) {
 		t.Error(err)
+	}
+}
+
+// roundTripper lets a test answer requests for any host.
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func response(r *http.Request, status int, contentType, body string, header ...string) *http.Response {
+	h := http.Header{}
+	if contentType != "" {
+		h.Set("Content-Type", contentType)
+	}
+	for i := 0; i+1 < len(header); i += 2 {
+		h.Set(header[i], header[i+1])
+	}
+	return &http.Response{StatusCode: status, Header: h, Body: io.NopCloser(strings.NewReader(body)), Request: r}
+}
+
+const verificationPage = `<!DOCTYPE html><html><head><title>MangaDex - Browser verification...</title></head><body>Checking your browser</body></html>`
+
+// MangaDex protects its API against browsers and some clients: the answer is an HTML page, or a
+// redirect to the page on mangadex.org. That is a temporary failure with a clear message, not an
+// "invalid JSON" parse failure, and it must not end up in the cache.
+func TestBrowserVerificationIsTemporary(t *testing.T) {
+	for name, rt := range map[string]roundTripper{
+		"html content type": func(r *http.Request) (*http.Response, error) {
+			return response(r, 200, "text/html; charset=utf-8", verificationPage), nil
+		},
+		"html without content type": func(r *http.Request) (*http.Response, error) {
+			return response(r, 200, "", "  \n"+verificationPage), nil
+		},
+		"redirect to mangadex.org": func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host == "api.mangadex.org" {
+				return response(r, 302, "", "", "Location", "https://mangadex.org/verify?next=%2Fmanga"), nil
+			}
+			return response(r, 200, "application/json", `{"result":"ok","data":[]}`), nil // even if it looked like data
+		},
+	} {
+		var hits int
+		c := metadatatest.Client("mangadex")
+		c.HTTP = &http.Client{Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+			hits++
+			return rt(r)
+		})}
+		p := mangadex.New(c, "https://api.mangadex.org")
+		check := func(err error) {
+			t.Helper()
+			if err == nil || !metadata.IsTemporary(err) || !errors.Is(err, mangadex.ErrBlocked) ||
+				!strings.Contains(err.Error(), "browser verification") || strings.Contains(err.Error(), "JSON") {
+				t.Errorf("%s: %v (temporary %v)", name, err, metadata.IsTemporary(err))
+			}
+		}
+		_, err := p.SearchSeries(context.Background(), metadata.Query{Title: "Komi"})
+		check(err)
+		_, err = p.GetSeries(context.Background(), komi)
+		check(err)
+		if hits < 2 {
+			t.Errorf("%s: %d requests", name, hits)
+		}
 	}
 }
