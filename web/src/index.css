@@ -622,6 +622,53 @@ a.spot:hover .spot-title { text-decoration: underline; }
   .icon-btn { width: 44px; height: 44px; }
 }
 
+/* Requests settings: download clients, connection tests */
+.clients-intro { margin: 0 0 12px; }
+.empty { margin: 0 0 12px; }
+.dl-main { display: flex; align-items: center; gap: 12px; }
+.dl-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dl-text h3 { font-family: var(--font-display); font-size: 1.1rem; font-weight: var(--title-weight); display: flex; align-items: center; flex-wrap: wrap; gap: 0 0.1rem; }
+.dl-text .badge { margin-left: 0.5rem; }
+.dl-url { margin: 0; overflow-wrap: anywhere; }
+.dl-ctl { flex: none; display: flex; align-items: center; gap: 14px; }
+.kind-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: var(--btn-border);
+  border-radius: var(--input-radius);
+}
+.kind-icon.usenet { background: var(--accent); color: var(--on-accent); }
+.cat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.cat-grid label { display: grid; gap: 0.35rem; font-size: 0.9rem; }
+.form-buttons { justify-content: flex-start; align-items: center; }
+.form-buttons > .confirm, .form-buttons > button.danger:first-child { margin-right: auto; }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.test-row { display: grid; gap: 8px; justify-items: start; }
+.test-fail { display: grid; gap: 2px; }
+.test-fail p { margin: 0; overflow-wrap: anywhere; }
+.danger-zone { display: grid; gap: 8px; padding-top: 14px; border-top: var(--row-line); }
+.kind-picker .chip[aria-checked='true'] { background: var(--chip-active-bg); color: var(--chip-active-fg); }
+.advanced { border: var(--row-line); border-radius: var(--input-radius); padding: 0.6rem 0.75rem; }
+.advanced summary { cursor: pointer; font-size: 0.9rem; font-weight: 600; }
+.advanced[open] summary { margin-bottom: 0.75rem; }
+.advanced-body { margin: 0; }
+@media (max-width: 560px) {
+  .cat-grid { grid-template-columns: 1fr; }
+  .dl-main { flex-wrap: wrap; row-gap: 10px; }
+  .dl-text { flex-basis: calc(100% - 44px - 12px); }
+  .dl-ctl { flex: 1 0 100%; justify-content: space-between; }
+  .form-buttons > button, .form-buttons > .confirm { flex: 1 1 auto; }
+}
+
 /* Metadata: edit sheet, identify dialog, review queue */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; background: var(--backdrop); }
 .sheet-backdrop.stacked { z-index: 60; }

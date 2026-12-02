@@ -9,7 +9,8 @@
     "library": "Library",
     "main": "Main navigation",
     "account": "Account",
-    "metadata": "Metadata"
+    "metadata": "Metadata",
+    "downloads": "Downloads"
   },
   "fields": {
     "username": "Username",
@@ -478,6 +479,80 @@
       "selectHint": "Select text: page turning is paused until you switch this off",
       "searchPage": "Page {{n}}",
       "dirNote": "Which way the pages turn. Spreads with landscape pages are shown across both sides."
+    }
+  },
+  "requests": {
+    "title": "Downloads",
+    "intro": "Requests need two things: Prowlarr to search your indexers, and a download client that fetches what you pick. Tsundoku stores the connections here; keys and passwords are encrypted and never shown again.",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "testOk": "Connected.",
+    "testOkVersion": "Connected, version {{version}}.",
+    "testError": {
+      "unreachable": "Cannot reach the server. Check the address and that the service is running.",
+      "unauthorized": "The service rejected the login. Check the key, user name and password.",
+      "not_found": "Nothing answered at this address. Check the URL and the port.",
+      "bad_response": "The answer is not what was expected. This is probably the wrong address.",
+      "failed": "The test failed."
+    },
+    "keepSecret": "Leave empty to keep the stored value.",
+    "optionalHint": "Only needed if the client asks for a login.",
+    "delugeHint": "The password of the Deluge web UI.",
+    "sabHint": "Find it in SABnzbd under Config, General, API Key.",
+    "categoryHint": "Tsundoku adds its downloads under this name, and only looks at downloads under it. Leave empty for none.",
+    "advanced": "Advanced",
+    "priorityHint": "Lower numbers are used first.",
+    "mappingHint": "If the client runs in another container or on another machine, it reports its own folder names. Tell Tsundoku how that folder looks from here, so it can find finished downloads.",
+    "prowlarr": {
+      "intro": "Prowlarr bundles your indexers. Tsundoku asks it to search for books, manga and comics.",
+      "enable": "Use Prowlarr",
+      "keyHint": "In Prowlarr under Settings, General, API Key.",
+      "categories": "Search categories",
+      "categoriesHint": "Newznab category IDs, separated by commas. 7020 is e-books, 7030 is comics. Leave empty to search everywhere.",
+      "remove": "Remove Prowlarr",
+      "removeConfirm": "Remove the connection?"
+    },
+    "fields": {
+      "url": "Address",
+      "apiKey": "API key",
+      "name": "Name",
+      "kind": "Type",
+      "username": "User name",
+      "password": "Password",
+      "category": "Category",
+      "label": "Label",
+      "enabled": "Use this client",
+      "priority": "Priority",
+      "remotePath": "Path in the client",
+      "localPath": "Same folder in Tsundoku"
+    },
+    "kind": {
+      "qbittorrent": "qBittorrent",
+      "transmission": "Transmission",
+      "deluge": "Deluge",
+      "sabnzbd": "SABnzbd",
+      "nzbget": "NZBGet"
+    },
+    "kindHint": {
+      "qbittorrent": "Torrents. Use the address of the web UI, with qBittorrent 4.1 or newer.",
+      "transmission": "Torrents. The address of the web interface; /transmission/rpc is added for you.",
+      "deluge": "Torrents. The address of the Deluge web UI. Labels need Deluge's Label plugin.",
+      "sabnzbd": "Usenet. Needs the API key of SABnzbd.",
+      "nzbget": "Usenet. The user name and password are those of the NZBGet web interface."
+    },
+    "protocol": {
+      "torrent": "Torrent",
+      "usenet": "Usenet"
+    },
+    "clients": {
+      "title": "Download clients",
+      "intro": "Tsundoku hands releases to these clients. If several are enabled for a protocol, the one with the lowest priority number is used.",
+      "add": "Add client",
+      "empty": "No download client yet.",
+      "use": "Use {{name}}",
+      "editNamed": "Edit {{name}}",
+      "delete": "Delete client",
+      "deleteConfirm": "Delete {{name}}?"
     }
   },
   "metadata": {

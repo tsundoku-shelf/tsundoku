@@ -17,7 +17,7 @@ that runs in the browser as an **installable PWA**.
   right-to-left, double page, webtoon scroll)
 - **Conversion** into one target format per library (e.g. everything to EPUB or CBZ)
 - **Metadata** from several providers, merged and stored next to your files ([how](docs/metadata.md))
-- **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import
+- **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import ([plan and settings](docs/requests.md))
 - **Multiple users** with roles, their own reading progress and reader settings
 - **Multiple languages** in the UI
 - **PWA**: installable, read offline
