@@ -6,13 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tsundoku</title>
     <meta name="theme-color" content="#f7f5f0" />
-    <script>
-      // Apply the last used theme before the first paint (see src/themes).
-      try {
-        var t = localStorage.getItem('tsundoku.theme')
-        if (t && /^[a-z0-9-]+$/.test(t)) document.documentElement.dataset.theme = t
-      } catch (e) {}
-    </script>
+    <!-- Applies the last used theme before the first paint; external so the CSP needs no 'unsafe-inline'. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

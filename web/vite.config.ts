@@ -38,7 +38,7 @@ export default defineConfig({
     pdfjsData(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'theme-init.js'],
       manifest: {
         name: 'Tsundoku',
         short_name: 'Tsundoku',
