@@ -53,7 +53,9 @@
 .ph-bubble { position: absolute; bottom: 36px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; background: var(--pop-bg); color: var(--pop-fg); border: var(--pop-border); border-radius: var(--btn-radius); box-shadow: var(--pop-shadow); font-size: 12px; font-weight: 600; text-transform: var(--caps); letter-spacing: var(--btn-track); white-space: nowrap; pointer-events: none; }
 .ph-bubble-thumb { display: block; width: 70px; height: 100px; overflow: hidden; background: #fbfbf8; }
 .ph-bubble-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.ph-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ph-toolbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.ph-ticks { position: absolute; left: 0; right: 0; top: 50%; height: var(--ph-track-h); transform: translateY(-50%); pointer-events: none; }
+.ph-ticks i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--bar-bg); }
 .reader .ph-toolbar button { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 52px; border: 0; background: transparent; color: var(--bar-fg); font: inherit; font-size: 11px; font-weight: var(--nav-weight); text-transform: var(--caps); letter-spacing: var(--btn-track); cursor: pointer; border-radius: var(--btn-radius); }
 .ph-toolbar svg { width: 22px; height: 22px; }
 [data-theme='tusche'] .reader .ph-toolbar button { border: 2px solid transparent; }

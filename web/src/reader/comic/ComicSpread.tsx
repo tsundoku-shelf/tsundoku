@@ -1,4 +1,5 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
+import type { PageInfo } from '../types'
 import { ComicPage } from './ComicPage'
 import { isArt, type Spread } from './layout'
 
@@ -20,13 +21,16 @@ type Props = {
   done: number
   /** Phone: the page fills the screen; a double-page artwork sits whole on the background. */
   phone?: boolean
+  /** Draws one page (or one half of a wide page); the comic image by default, PDF pages for the PDF engine. */
+  renderPage?: (page: PageInfo, half?: 'left' | 'right') => ReactNode
 }
 
 /**
  * A resting spread. Two pages meet exactly at the spine (no gap, no line); the gutter is only a
  * very light shade over them. Page-edge stacks at the outer edges grow with the reading progress.
  */
-export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done, phone }: Props) {
+export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done, phone, renderPage }: Props) {
+  const draw = renderPage ?? ((p: PageInfo, half?: 'left' | 'right') => <ComicPage bookId={bookId} page={p} half={half} />)
   const two = spread.slots === 2
   const ordered = spread.pages.length === 2 && rtl ? [spread.pages[1], spread.pages[0]] : spread.pages
   const read = Math.round(2 + done * 12)
@@ -36,16 +40,16 @@ export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutt
       <div className="cspread-pages">
         {spread.half ? (
           <div className="cslot">
-            <ComicPage bookId={bookId} page={spread.pages[0]} half={spread.half} />
+            {draw(spread.pages[0], spread.half)}
           </div>
         ) : spread.wide ? (
           <div className="cslot cslot-wide">
-            <ComicPage bookId={bookId} page={spread.pages[0]} />
+            {draw(spread.pages[0])}
           </div>
         ) : (
           ordered.map((p) => (
             <div key={p.n} className="cslot">
-              <ComicPage bookId={bookId} page={p} />
+              {draw(p)}
             </div>
           ))
         )}

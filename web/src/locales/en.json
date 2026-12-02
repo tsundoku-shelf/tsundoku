@@ -465,6 +465,16 @@
         "hyphenNote": "Splits long words at the line end.",
         "edgeNote": "Draws the spine and page edges of a book."
       }
+    },
+    "pdf": {
+      "pageImage": "Page {{n}}",
+      "openLink": "Open {{url}} in a new tab",
+      "openError": "This PDF could not be opened.",
+      "password": "This PDF is password protected. Password protected files cannot be opened here yet.",
+      "select": "Select text",
+      "selectHint": "Select text: page turning is paused until you switch this off",
+      "searchPage": "Page {{n}}",
+      "dirNote": "Which way the pages turn. Spreads with landscape pages are shown across both sides."
     }
   }
 }

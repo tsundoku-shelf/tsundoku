@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { EngineProps } from './types'
 import type { AnySettings } from './settings'
 
-/** Stand-in for the engines that come in later stages (EPUB, PDF). */
+/** Stand-in for formats without an engine. */
 export default function ComingSoon({ book, onExit }: Pick<EngineProps<AnySettings>, 'book' | 'onExit'>) {
   const { t } = useTranslation()
   return (

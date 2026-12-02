@@ -60,6 +60,8 @@ export type TurnerProps = {
   gutter: boolean
   /** Tap in the middle 40 %. */
   onMiddleTap: () => void
+  /** Ignore all pointer input (text selection mode); keys and the hidden buttons still turn. */
+  inputOff?: boolean
   /** A panel is open: the next tap only dismisses it. */
   blocked?: boolean
   onBlockedTap?: () => void
@@ -317,7 +319,7 @@ export function PageTurner(props: TurnerProps) {
 
   // ---- pointer input ----
   const down = (e: ReactPointerEvent) => {
-    if (busy.current || drag.current || (e.pointerType === 'mouse' && e.button !== 0)) return
+    if (busy.current || drag.current || P.current.inputOff || (e.pointerType === 'mouse' && e.button !== 0)) return
     if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return
     const r = root.current
     if (!r) return

@@ -1,8 +1,8 @@
 // The reader shell, route /read/:bookId (outside of the app layout, full-bleed).
 // It loads the book, its merged settings and the stored position, picks the engine by file format
 // and owns saving of settings and progress. Engines (see types.ts) only draw the content and the
-// shared chrome. New engines (PDF via PDF.js) are added in `engineFor`
-// (settings.ts) and in the switch below, ideally as lazily loaded chunks.
+// shared chrome. Engines are added in `engineFor` (settings.ts) and in the switch below, as lazily
+// loaded chunks (comic viewer, foliate-js book engine, PDF.js).
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,6 +16,7 @@ import { useProgressSaver } from './useProgress'
 
 const ComicReader = lazy(() => import('./comic/ComicReader'))
 const BookReader = lazy(() => import('./book/BookReader'))
+const PdfReader = lazy(() => import('./pdf/PdfReader'))
 const ComingSoon = lazy(() => import('./ComingSoon'))
 
 type StoredProgress = Progress & { locator: string; completed: boolean }
@@ -74,12 +75,13 @@ export default function ReaderPage() {
 }
 
 function Session({ book, settingsData, progress, onExit }: { book: Book; settingsData: SettingsResponse; progress: StoredProgress | null; onExit: () => void }) {
-  const settings = useReaderSettings(book, settingsData)
+  const engine = engineFor(book.format)
+  // PDFs use the fixed-layout (page image) settings of the reader type of their library.
+  const settings = useReaderSettings(book, settingsData, engine === 'pdf')
   const report = useProgressSaver(book.id)
   const { t } = useTranslation()
   // A finished book starts again from the beginning.
   const locator = progress && !progress.completed ? progress.locator : null
-  const engine = engineFor(book.format)
 
   return (
     <Suspense
@@ -93,8 +95,9 @@ function Session({ book, settingsData, progress, onExit }: { book: Book; setting
         <ComicReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
       ) : engine === 'epub' ? (
         <BookReader book={book} settings={settings as unknown as ReaderSettingsApi<BookSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
+      ) : engine === 'pdf' ? (
+        <PdfReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
       ) : (
-        // The PDF engine plugs in here.
         <div className="reader rd-fill" data-dark="false">
           <ComingSoon book={book} onExit={onExit} />
         </div>

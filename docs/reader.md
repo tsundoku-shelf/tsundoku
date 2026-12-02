@@ -9,7 +9,7 @@ reference for implementing them.
 | Type | Engine | Layout |
 |---|---|---|
 | Reflowable books (EPUB, …) | foliate-js | text flowed into columns |
-| Fixed-layout (PDF, fixed EPUB) | PDF.js / foliate-js | page images, same chrome as manga |
+| Fixed-layout (PDF, fixed EPUB) | PDF.js / foliate-js | page images, same chrome as manga (PDF: see "PDF" below) |
 | Manga and comics (CBZ, CBR, …) | own page viewer | page images, volumes (not chapters) |
 
 ## Look and feel
@@ -153,9 +153,60 @@ Shares chrome, bottom sheets and gestures with the phone book layout above.
   **View** opens the two-height settings sheet (reading direction, two-page art, page turning
   as 2 × 2 tiles, background as three swatches, "This series / All manga", default all manga).
 
+## PDF
+
+Not drawn on the design canvas; the behaviour below follows the manga and comic layouts ("same chrome as
+manga") and is implemented in `web/src/reader/pdf/` on PDF.js.
+
+- **Pages.** Each page is drawn on a canvas (white paper, never recoloured) inside the page frame of the
+  comic reader: same spreads, gutter and page edges, page numbers, tap zones, page turning (automatic =
+  curl for spreads, slide for single pages) and keys. Pages may differ in size; a page that is clearly
+  landscape in a portrait document (wider than 1.25 times the typical page) is a spread of its own, like a
+  wide comic page, and a document that is landscape throughout (slides) is laid out page by page.
+  "Pages: automatic" shows spreads only for portrait documents on wide screens.
+- **Settings.** A PDF uses the page-image fields (reading direction left to right or right to left, pages
+  single / double / automatic, cover alone, fit, background, page turning, gutter) under the scopes of the
+  reader type of its library, so a PDF in a book library shares `type:books` with the EPUB settings
+  (the key sets only overlap in `pageTurn` and `gutter`; saving keeps the keys of the other kind). Defaults
+  differ from the comic reader only in a book library: left to right, paper background. Vertical (webtoon)
+  does not exist for PDFs and a stored `vertical` is shown as left to right; the phone option
+  "Two-page art in portrait" is not offered, a landscape page is always shown whole.
+- **Rendering.** Canvases are drawn at `devicePixelRatio` times the shown size, capped at 16 million pixels.
+  The current spread is rendered first, then its neighbours; requests that are no longer wanted are
+  cancelled; at most six rendered pages (and 60 thumbnails) are kept (LRU), a page shown in several places
+  (resting spread, curl faces) is copied from that cache. On the phone, when a pinch or double tap has
+  settled (after 180 ms) the page under it is rendered again at the zoom (up to 4 times, within the pixel
+  cap), so it stays sharp. Page sizes are measured lazily; until measured a page counts as the size of page 1.
+- **Big files.** The file is read with range requests (64 KiB chunks, no auto fetch, no streaming; with
+  streaming on, PDF.js keeps reading the whole file after the first page). Files up to 48 MiB and 600 pages
+  are read ahead completely in the background (all page sizes, all outline destinations); for bigger ones
+  sizes are measured around the current page and outline entries are resolved when picked (finding the page
+  of a destination means reading objects spread over the file), so there are no chapter ticks before that.
+- **Text layer.** The current spread has a transparent text layer (screen readers, search highlights).
+  Page turning owns the pointer, so text is selected in a mode: the "select text" button in the top bar
+  pauses dragging, tap zones and zoom, lets the pointer select text (copy as usual) and keeps the bars
+  visible; Escape or the button ends it. Keys still turn pages.
+- **Links.** Internal links jump to the page of their destination (instantly), web links (http, https,
+  mailto) open in a new tab with `rel="noopener noreferrer"`; other links are ignored.
+- **Contents and search.** The outline is the contents (drawer on wide screens, full-height sheet on
+  phones, with page numbers) and gives the chapter ticks on the progress track (top level entries, or two
+  levels when there are fewer than two). The title bar shows the current chapter. Search runs over the text of
+  all pages, four at a time, cancellable, results grouped by page (at most 500); a picked result opens the
+  page and marks the occurrences, the picked one stronger. Matches are found across line ends but not
+  across the reading order of columns, and ligatures or hyphenation follow what PDF.js extracts.
+- **Phone.** The manga phone layout with the bottom bar `Contents`, `Search`, `Pages`, `View`; the pages
+  grid and the scrub bubble show thumbnails rendered by PDF.js (small, only when no page is waiting).
+- **Progress.** The locator is the first page of the spread as a string, the percent is the last page of
+  the spread divided by the number of pages, as in the comic reader.
+- **CSP.** The worker is a bundled asset (`worker-src 'self'`), PDF.js data (CMaps, standard fonts, the
+  JavaScript fallbacks of the JBIG2 and JPEG 2000 decoders) is served from `/pdfjs/`. The CSP stays as it is,
+  so PDF.js runs with `isEvalSupported: false` and `useWasm: false` (WebAssembly would need
+  `'wasm-unsafe-eval'`): images use the slower JavaScript decoders, ICC based colours fall back to their
+  alternate colour space. PDF scripts and forms are not run. Password protected files are not supported.
+
 ## Open
 
-- Phone landscape and PDF specifics are not drawn yet.
+- Phone landscape is not drawn yet.
 - Highlights, notes and dictionary lookup are out of scope for the first version.
 
 ## Server API
@@ -203,4 +254,4 @@ never loaded.
   reading speed is learned from the time between page turns (stored in `localStorage`).
 - Position is saved as the CFI of the start of the visible range plus the progress at the end of the page.
 - Not done yet: bookmarks, notes and highlights (the buttons and tabs are stubs), footnote popups, fixed
-  layout EPUB (shows a message and the download link), PDF.
+  layout EPUB (shows a message and the download link).

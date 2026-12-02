@@ -40,6 +40,8 @@ type Props = {
   /** A second tap is following: drop the pending single tap. */
   onCancelTap: () => void
   onZoomed: (zoomed: boolean) => void
+  /** The scale after a gesture has settled (not during a pinch); engines that draw vectors re-render sharper. */
+  onScale?: (scale: number) => void
   children: ReactNode
 }
 
@@ -97,6 +99,7 @@ export function ZoomLayer(props: Props) {
       } else lay.style.transition = ''
       write()
       notify()
+      P.current.onScale?.(s)
     }
     reset.current = () => {
       ptr.clear()

@@ -62,3 +62,10 @@ export const IconClose = (p: SVGProps<SVGSVGElement>) => (
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 )
+
+/** Text cursor: select text on the page. */
+export const IconText = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M9 4h6M9 20h6M12 4v16" />
+  </svg>
+)

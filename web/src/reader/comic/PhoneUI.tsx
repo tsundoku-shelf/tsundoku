@@ -38,6 +38,12 @@ type BarProps = {
   onView: () => void
   pagesOpen: boolean
   viewOpen: boolean
+  /** Thumbnail in the scrub bubble; the page image thumbnail of the book by default. */
+  thumb?: (n: number) => ReactNode
+  /** Chapter ticks on the track, 0..1 in reading progress. */
+  ticks?: number[]
+  /** More toolbar buttons before Pages and View (contents, search). */
+  extra?: ReactNode
 }
 
 /** Content of the bottom bar: direction and page, the progress track with its thumbnail bubble, the toolbar. */
@@ -62,7 +68,7 @@ export function PhoneBar(p: BarProps) {
         {p.scrub !== null && (
           <div className="ph-bubble" style={{ left: `clamp(46px, ${at}%, calc(100% - 46px))` }} role="status">
             <span className="ph-bubble-thumb">
-              <img src={thumbUrl(p.bookId, p.scrub)} alt="" decoding="async" draggable={false} />
+              {p.thumb ? p.thumb(p.scrub) : <img src={thumbUrl(p.bookId, p.scrub)} alt="" decoding="async" draggable={false} />}
             </span>
             <span>{t('reader.cp.pageN', { n: p.scrub })}</span>
           </div>
@@ -83,8 +89,16 @@ export function PhoneBar(p: BarProps) {
           onKeyUp={p.onCommit}
           onBlur={p.onCommit}
         />
+        {p.ticks && p.ticks.length > 0 && (
+          <div className="ph-ticks" aria-hidden="true">
+            {p.ticks.map((f) => (
+              <i key={f} style={{ [rtl ? 'right' : 'left']: `${f * 100}%` }} />
+            ))}
+          </div>
+        )}
       </div>
       <div className="ph-toolbar">
+        {p.extra}
         <button type="button" className="ph-btn" aria-haspopup="dialog" aria-expanded={p.pagesOpen} onClick={p.onPages}>
           <IconGrid />
           <span>{t('reader.cp.pages')}</span>
@@ -148,13 +162,13 @@ function Tiles<T extends string>({ label, value, options, onChange }: { label: s
 }
 
 /** Title and the "applies to" switch at the top of the view sheet. */
-export function ViewHeader({ api, manga }: { api: ReaderSettingsApi<ComicSettings>; manga: boolean }) {
+export function ViewHeader({ api, manga, typeLabel, bookLabel }: { api: ReaderSettingsApi<ComicSettings>; manga: boolean; typeLabel?: string; bookLabel?: string }) {
   const { t } = useTranslation()
   const scopes: { value: Scope; label: string }[] = [
     ...(api.hasSeries ? [{ value: 'series' as Scope, label: t('reader.scope.series') }] : []),
-    { value: 'type', label: t(manga ? 'reader.scope.manga' : 'reader.scope.comics') },
+    { value: 'type', label: typeLabel ?? t(manga ? 'reader.scope.manga' : 'reader.scope.comics') },
     // A volume that already has its own settings keeps showing where they are stored.
-    ...(api.scope === 'book' || api.overridden.book ? [{ value: 'book' as Scope, label: t('reader.scope.book') }] : []),
+    ...(api.scope === 'book' || api.overridden.book ? [{ value: 'book' as Scope, label: bookLabel ?? t('reader.scope.book') }] : []),
   ]
   return (
     <div className="ph-head">
@@ -165,11 +179,11 @@ export function ViewHeader({ api, manga }: { api: ReaderSettingsApi<ComicSetting
 }
 
 /** Body of the view sheet: everything that changes how pages look and turn. */
-export function ViewSettings({ api }: { api: ReaderSettingsApi<ComicSettings> }) {
+export function ViewSettings({ api, pdf }: { api: ReaderSettingsApi<ComicSettings>; pdf?: boolean }) {
   const { t } = useTranslation()
   const s = api.values
   const set = api.update
-  const vertical = s.direction === 'vertical'
+  const vertical = s.direction === 'vertical' && !pdf
   const swatches = [
     { value: 'black' as const, label: t('reader.background.black'), bg: '#0f0f0f', fg: '#e8e4da' },
     { value: 'grey' as const, label: t('reader.background.grey'), bg: '#3a3936', fg: '#ece8de' },
@@ -177,30 +191,32 @@ export function ViewSettings({ api }: { api: ReaderSettingsApi<ComicSettings> })
   ]
   return (
     <div className="ph-body">
-      <Group title={t('reader.direction.label')} note={t('reader.cp.dirNote')}>
-        <div className="ph-dirs" role="group" aria-label={t('reader.direction.label')}>
-          {(['rtl', 'ltr', 'vertical'] as const).map((d) => (
-            <button className="ph-btn" key={d} type="button" aria-pressed={s.direction === d} aria-label={t(`reader.cp.dirAria.${d}`)} onClick={() => set({ direction: d })}>
+      <Group title={t('reader.direction.label')} note={pdf ? t('reader.pdf.dirNote') : t('reader.cp.dirNote')}>
+        <div className="ph-dirs" role="group" aria-label={t('reader.direction.label')} style={pdf ? { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } : undefined}>
+          {(pdf ? (['ltr', 'rtl'] as const) : (['rtl', 'ltr', 'vertical'] as const)).map((d) => (
+            <button className="ph-btn" key={d} type="button" aria-pressed={s.direction === d} aria-label={pdf ? t(`reader.direction.${d}`) : t(`reader.cp.dirAria.${d}`)} onClick={() => set({ direction: d })}>
               <DirDrawing dir={d} />
-              <span className="ph-dir-name">{t(`reader.cp.dir.${d}`)}</span>
-              <span className="ph-dir-sub">{t(`reader.cp.dirSub.${d}`)}</span>
+              <span className="ph-dir-name">{pdf ? t(`reader.direction.${d}`) : t(`reader.cp.dir.${d}`)}</span>
+              {!pdf && <span className="ph-dir-sub">{t(`reader.cp.dirSub.${d}`)}</span>}
             </button>
           ))}
         </div>
       </Group>
       {!vertical && (
         <>
-          <Group title={t('reader.cp.twoPage.label')} note={t('reader.cp.twoPage.note')}>
-            <PSeg
-              label={t('reader.cp.twoPage.label')}
-              value={s.twoPage}
-              onChange={(twoPage) => set({ twoPage })}
-              options={[
-                { value: 'together', label: t('reader.cp.twoPage.together') },
-                { value: 'separate', label: t('reader.cp.twoPage.separate') },
-              ]}
-            />
-          </Group>
+          {!pdf && (
+            <Group title={t('reader.cp.twoPage.label')} note={t('reader.cp.twoPage.note')}>
+              <PSeg
+                label={t('reader.cp.twoPage.label')}
+                value={s.twoPage}
+                onChange={(twoPage) => set({ twoPage })}
+                options={[
+                  { value: 'together', label: t('reader.cp.twoPage.together') },
+                  { value: 'separate', label: t('reader.cp.twoPage.separate') },
+                ]}
+              />
+            </Group>
+          )}
           <Group title={t('reader.turn.label')} note={t('reader.cp.turnNote')}>
             <Tiles
               label={t('reader.turn.label')}
@@ -244,7 +260,7 @@ const ROW_H = THUMB_H + 6 + LABEL_H + ROW_GAP
  * Three-column thumbnail grid in reading order (page 1 at the far right for right to left). Only
  * the rows near the viewport exist, so books with hundreds of pages stay light.
  */
-export function PagesGrid({ bookId, pages, current, rtl, open, onPick }: { bookId: number; pages: PageInfo[]; current: number; rtl: boolean; open: boolean; onPick: (n: number) => void }) {
+export function PagesGrid({ bookId, pages, current, rtl, open, onPick, thumb }: { bookId: number; pages: PageInfo[]; current: number; rtl: boolean; open: boolean; onPick: (n: number) => void; thumb?: (n: number) => ReactNode }) {
   const { t } = useTranslation()
   const box = useRef<HTMLDivElement>(null)
   const { w, h } = useSize(box)
@@ -282,7 +298,7 @@ export function PagesGrid({ bookId, pages, current, rtl, open, onPick }: { bookI
           {pages.slice(r * 3, r * 3 + 3).map((p) => (
             <button key={p.n} type="button" className="ph-cell" aria-label={t('reader.goToPage', { n: p.n })} aria-current={p.n === current ? 'page' : undefined} onClick={() => onPick(p.n)}>
               <span className="ph-cell-img">
-                <img src={thumbUrl(bookId, p.n)} alt="" loading="lazy" decoding="async" draggable={false} />
+                {thumb ? thumb(p.n) : <img src={thumbUrl(bookId, p.n)} alt="" loading="lazy" decoding="async" draggable={false} />}
               </span>
               <span>{p.n}</span>
             </button>

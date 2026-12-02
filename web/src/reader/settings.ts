@@ -34,7 +34,7 @@ export type BookSettings = {
   gutter: boolean
 }
 
-/** Fields for page-image readers (manga, comics; PDF later). */
+/** Fields for page-image readers: manga, comics, and fixed-layout files (PDF). */
 export type ComicSettings = {
   direction: 'rtl' | 'ltr' | 'vertical'
   pages: 'single' | 'double' | 'auto'
@@ -46,6 +46,13 @@ export type ComicSettings = {
   /** Phone portrait: a two-page artwork shown whole, or split into its two halves. */
   twoPage: 'together' | 'separate'
 }
+
+/**
+ * Fixed-layout fields (PDF): the page-image fields, stored under the same scopes as the reader type
+ * of the book's library (so a PDF in a book library shares `type:books` with the EPUB settings; the
+ * key sets only overlap in `pageTurn` and `gutter`, which mean the same in both).
+ */
+export type FixedSettings = ComicSettings
 
 export type SettingsMap = { books: BookSettings; manga: ComicSettings; comics: ComicSettings }
 export type AnySettings = SettingsMap[ReaderType]
@@ -80,6 +87,13 @@ const COMIC_DEFAULTS: ComicSettings = {
 export const DEFAULTS: SettingsMap = {
   books: BOOK_DEFAULTS,
   // Manga reads right to left, comics left to right.
+  manga: { ...COMIC_DEFAULTS, direction: 'rtl' },
+  comics: COMIC_DEFAULTS,
+}
+
+/** Defaults of fixed-layout files: a PDF is a document, so on paper and left to right unless the library is manga. */
+export const FIXED_DEFAULTS: { [K in ReaderType]: FixedSettings } = {
+  books: { ...COMIC_DEFAULTS, background: 'paper' },
   manga: { ...COMIC_DEFAULTS, direction: 'rtl' },
   comics: COMIC_DEFAULTS,
 }
@@ -120,11 +134,14 @@ const COMIC_VALID: Validators<ComicSettings> = {
 
 const VALID: { [K in ReaderType]: Validators<SettingsMap[K]> } = { books: BOOK_VALID, manga: COMIC_VALID, comics: COMIC_VALID }
 
-/** Keeps only known keys with valid values. */
-export function sanitize<K extends ReaderType>(type: K, raw: unknown): Partial<SettingsMap[K]> {
+/**
+ * Keeps only known keys with valid values. With `fixed` (PDF) the keys of both groups survive, so
+ * saving a PDF's settings never drops the text settings stored in the same scope, and the other way round.
+ */
+export function sanitize<K extends ReaderType>(type: K, raw: unknown, fixed = false): Partial<SettingsMap[K]> {
   const out: Record<string, unknown> = {}
   if (raw && typeof raw === 'object') {
-    const valid = VALID[type] as Record<string, (x: unknown) => boolean>
+    const valid = (fixed ? { ...VALID[type], ...COMIC_VALID } : VALID[type]) as Record<string, (x: unknown) => boolean>
     for (const [k, v] of Object.entries(raw)) if (valid[k]?.(v)) out[k] = v
   }
   return out as Partial<SettingsMap[K]>
@@ -134,8 +151,8 @@ export type Scope = 'type' | 'series' | 'book'
 export type Overrides<K extends ReaderType> = Record<Scope, Partial<SettingsMap[K]>>
 
 /** built-in < type < series < book */
-export function merge<K extends ReaderType>(type: K, o: Overrides<K>): SettingsMap[K] {
-  return { ...DEFAULTS[type], ...o.type, ...o.series, ...o.book }
+export function merge<K extends ReaderType>(type: K, o: Overrides<K>, fixed = false): SettingsMap[K] {
+  return { ...(fixed ? FIXED_DEFAULTS[type] : DEFAULTS[type]), ...o.type, ...o.series, ...o.book } as SettingsMap[K]
 }
 
 /** Server scope string for a scope of a book. */

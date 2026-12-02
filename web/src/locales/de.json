@@ -465,6 +465,16 @@
         "hyphenNote": "Trennt lange Wörter am Zeilenende.",
         "edgeNote": "Zeichnet Buchrücken und Seitenkanten eines Buches."
       }
+    },
+    "pdf": {
+      "pageImage": "Seite {{n}}",
+      "openLink": "{{url}} in einem neuen Tab öffnen",
+      "openError": "Dieses PDF konnte nicht geöffnet werden.",
+      "password": "Dieses PDF ist passwortgeschützt. Passwortgeschützte Dateien lassen sich hier noch nicht öffnen.",
+      "select": "Text auswählen",
+      "selectHint": "Text auswählen: Das Umblättern ruht, bis du das wieder ausschaltest",
+      "searchPage": "Seite {{n}}",
+      "dirNote": "In welche Richtung die Seiten umgeblättert werden. Querformatige Seiten werden über beide Seiten gezeigt."
     }
   }
 }

@@ -40,14 +40,15 @@ function send(method: 'PUT' | 'DELETE', key: string, body: object | undefined, k
 /**
  * Merged reader settings of one book with optimistic updates. Changes apply immediately and are
  * saved debounced to the selected scope; saving also happens when the page is hidden or closed.
+ * `fixed` is for fixed-layout files (PDF): the page-image fields apply whatever the reader type is.
  */
-export function useReaderSettings<K extends ReaderType>(book: Book, data: SettingsResponse & { type: K }): ReaderSettingsApi<SettingsMap[K]> {
+export function useReaderSettings<K extends ReaderType>(book: Book, data: SettingsResponse & { type: K }, fixed = false): ReaderSettingsApi<SettingsMap[K]> {
   const type = data.type
   // Seeded once from the server answer; afterwards the local state is the truth.
   const [initial] = useState<Overrides<K>>(() => ({
-    type: sanitize(type, data.type_settings),
-    series: sanitize(type, data.series_settings),
-    book: sanitize(type, data.book_settings),
+    type: sanitize(type, data.type_settings, fixed),
+    series: sanitize(type, data.series_settings, fixed),
+    book: sanitize(type, data.book_settings, fixed),
   }))
   const [ov, setOv] = useState<Overrides<K>>(initial)
   const ovRef = useRef(ov)
@@ -119,7 +120,7 @@ export function useReaderSettings<K extends ReaderType>(book: Book, data: Settin
   }
 
   return {
-    values: merge(type, ov),
+    values: merge(type, ov, fixed),
     scope,
     setScope,
     hasSeries,

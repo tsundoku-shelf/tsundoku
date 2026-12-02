@@ -4,15 +4,15 @@ import { Seg, Swatches, Switch } from '../ui'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 
 /** Display settings of manga and comics, with the choice where a change applies. */
-export function ComicSettingsPanel({ api, type }: { api: ReaderSettingsApi<ComicSettings>; type: ReaderType }) {
+export function ComicSettingsPanel({ api, type, pdf }: { api: ReaderSettingsApi<ComicSettings>; type: ReaderType; pdf?: boolean }) {
   const { t } = useTranslation()
   const s = api.values
   const set = api.update
-  const vertical = s.direction === 'vertical'
+  const vertical = s.direction === 'vertical' && !pdf
   const scopes: { value: Scope; label: string }[] = [
-    { value: 'type', label: t(type === 'manga' ? 'reader.scope.manga' : 'reader.scope.comics') },
+    { value: 'type', label: t(`reader.scope.${type}`) },
     ...(api.hasSeries ? [{ value: 'series' as Scope, label: t('reader.scope.series') }] : []),
-    { value: 'book', label: t('reader.scope.book') },
+    { value: 'book', label: t(pdf ? 'reader.scope.bookOnly' : 'reader.scope.book') },
   ]
   return (
     <div className="rd-panel">
@@ -23,9 +23,9 @@ export function ComicSettingsPanel({ api, type }: { api: ReaderSettingsApi<Comic
         options={[
           { value: 'rtl', label: t('reader.direction.rtl') },
           { value: 'ltr', label: t('reader.direction.ltr') },
-          { value: 'vertical', label: t('reader.direction.vertical') },
+          ...(pdf ? [] : [{ value: 'vertical' as const, label: t('reader.direction.vertical') }]),
         ]}
-        hint={type === 'manga' ? t('reader.direction.hintManga') : undefined}
+        hint={type === 'manga' && !pdf ? t('reader.direction.hintManga') : undefined}
       />
       {!vertical && (
         <>
