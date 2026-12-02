@@ -8,7 +8,7 @@ you choose for each library, handles requests through **Prowlarr**, and ships a 
 that runs in the browser as an **installable PWA**.
 
 > **Status:** early development. Libraries can be scanned ([how](docs/scanning.md)), users can sign in
-> ([how](docs/authentication.md)); there is no library UI or reader yet.
+> ([how](docs/authentication.md)); the library can be browsed as bookshelves in two themes (Paper and Ink); there is no reader yet.
 
 ## Planned features
 

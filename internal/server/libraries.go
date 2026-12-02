@@ -35,6 +35,9 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/libraries/{id}/series", a.listSeries)
 	r.Get("/series/{id}", a.getSeries)
 	r.Get("/series/{id}/cover", a.seriesCover)
+	r.Get("/libraries/{id}/books", a.listBooks)
+	r.Get("/books/recent", a.recentBooks)
+	r.Get("/books/continue", a.continueBooks)
 	r.Get("/books/{id}", a.getBook)
 	r.Get("/books/{id}/cover", a.bookCover)
 }
@@ -391,6 +394,16 @@ type bookJSON struct {
 	ScanError   *string      `json:"scan_error,omitempty"`
 	CoverURL    string       `json:"cover_url"`
 	Authors     []authorJSON `json:"authors"`
+	SeriesTitle *string      `json:"series_title"` // null for standalone books
+	LibraryKind string       `json:"library_kind"` // book, manga or comic
+	// Progress is only set by /books/continue.
+	Progress *progressJSON `json:"progress,omitempty"`
+}
+
+// progressJSON is the current user's reading progress in a book.
+type progressJSON struct {
+	Percent   float64 `json:"percent"` // 0..1, as stored in read_progress.percent
+	UpdatedAt string  `json:"updated_at"`
 }
 
 type authorJSON struct {
@@ -401,14 +414,17 @@ type authorJSON struct {
 
 const bookSelect = `
 	SELECT b.id, b.library_id, b.series_id, b.title, b.number, b.format, b.page_count, b.size_bytes, b.year,
-	       b.release_date, b.publisher, b.language, b.isbn, b.summary, b.path, b.scan_error
-	FROM books b`
+	       b.release_date, b.publisher, b.language, b.isbn, b.summary, b.path, b.scan_error,
+	       sr.title, lb.kind
+	FROM books b
+	LEFT JOIN series sr ON sr.id = b.series_id
+	JOIN libraries lb ON lb.id = b.library_id`
 
 func scanBook(u *auth.User, row interface{ Scan(...any) error }) (bookJSON, error) {
 	var b bookJSON
 	err := row.Scan(&b.ID, &b.LibraryID, &b.SeriesID, &b.Title, &b.Number, &b.Format, &b.PageCount,
 		&b.SizeBytes, &b.Year, &b.ReleaseDate, &b.Publisher, &b.Language, &b.ISBN, &b.Summary, &b.Path,
-		&b.ScanError)
+		&b.ScanError, &b.SeriesTitle, &b.LibraryKind)
 	b.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", b.ID)
 	if !u.Role.AtLeast(auth.RoleLibrarian) {
 		b.Path = ""
@@ -504,6 +520,127 @@ func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"series": s, "books": books})
+}
+
+// queryBooks runs bookSelect with extra joins/conditions and returns the books with authors.
+// tail follows the select (joins, WHERE, ORDER BY, LIMIT).
+func (a *libraryAPI) queryBooks(r *http.Request, tail string, args []any) ([]bookJSON, error) {
+	u := currentUser(r)
+	rows, err := a.db.QueryContext(r.Context(), bookSelect+tail, args...)
+	if err != nil {
+		return nil, err
+	}
+	books := []bookJSON{}
+	for rows.Next() {
+		b, err := scanBook(u, rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		b.Summary = nil
+		books = append(books, b)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return books, a.authorsOf(r, books)
+}
+
+// listBooks lists the books of a library; standalone=1 limits it to books outside any series.
+func (a *libraryAPI) listBooks(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.canSeeLibrary(w, r, id) {
+		return
+	}
+	limit, offset := paging(r)
+	bv, bargs := bookVisible(currentUser(r))
+	cond := ` WHERE b.library_id = ? AND ` + bv
+	if r.URL.Query().Get("standalone") == "1" {
+		cond += ` AND b.series_id IS NULL`
+	}
+	args := append([]any{id}, bargs...)
+	books, err := a.queryBooks(r, cond+` ORDER BY b.title COLLATE NOCASE, b.id LIMIT ? OFFSET ?`,
+		append(append([]any{}, args...), limit, offset))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	var total int
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM books b`+cond, args...).Scan(&total); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"total": total, "items": books})
+}
+
+// limitParam reads ?limit= with a default and a maximum of 50.
+func limitParam(r *http.Request, def int) int {
+	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if n <= 0 {
+		return def
+	}
+	return min(n, 50)
+}
+
+// recentBooks lists the newest books across all libraries the user may see.
+func (a *libraryAPI) recentBooks(w http.ResponseWriter, r *http.Request) {
+	bv, bargs := bookVisible(currentUser(r))
+	books, err := a.queryBooks(r, ` WHERE `+bv+` ORDER BY b.created_at DESC, b.id DESC LIMIT ?`,
+		append(bargs, limitParam(r, 12)))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, books)
+}
+
+// continueBooks lists the books the user has started but not finished, most recently read first.
+// read_progress.percent is a fraction from 0 to 1.
+func (a *libraryAPI) continueBooks(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	bv, bargs := bookVisible(u)
+	books, err := a.queryBooks(r, ` JOIN read_progress rp ON rp.book_id = b.id AND rp.user_id = ?
+		WHERE rp.completed = 0 AND `+bv+` ORDER BY rp.updated_at DESC, b.id DESC LIMIT ?`,
+		append(append([]any{u.ID}, bargs...), limitParam(r, 6)))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if len(books) > 0 {
+		idx := map[int64]*bookJSON{}
+		ph := make([]string, len(books))
+		args := []any{u.ID}
+		for i := range books {
+			idx[books[i].ID] = &books[i]
+			ph[i] = "?"
+			args = append(args, books[i].ID)
+		}
+		rows, err := a.db.QueryContext(r.Context(), `SELECT book_id, percent, updated_at FROM read_progress
+			WHERE user_id = ? AND book_id IN (`+strings.Join(ph, ",")+`)`, args...)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			var p progressJSON
+			if err := rows.Scan(&id, &p.Percent, &p.UpdatedAt); err != nil {
+				serverError(w, err)
+				return
+			}
+			idx[id].Progress = &p
+		}
+		if err := rows.Err(); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, books)
 }
 
 func (a *libraryAPI) getBook(w http.ResponseWriter, r *http.Request) {

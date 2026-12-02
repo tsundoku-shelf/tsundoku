@@ -18,6 +18,7 @@ export type User = {
   mfa_enabled: boolean
   has_password: boolean
   sso: boolean
+  theme: string
 }
 
 export type Identity = { id: number; issuer: string; email: string | null; created_at: string; last_login_at: string | null }
@@ -57,6 +58,41 @@ export type Library = {
   series_count: number
   book_count: number
 }
+
+export type Author = { id: number; name: string; role: string }
+
+export type Progress = { percent: number; updated_at: string }
+
+export type Series = {
+  id: number
+  library_id: number
+  title: string
+  author: string | null
+  year: number | null
+  status: string | null
+  total_volumes: number | null
+  summary?: string | null
+  book_count: number
+  cover_url: string
+}
+
+export type Book = {
+  id: number
+  library_id: number
+  series_id: number | null
+  title: string
+  number: number | null
+  format: string
+  page_count: number | null
+  year: number | null
+  cover_url: string
+  authors: Author[]
+  series_title: string | null
+  library_kind: Library['kind']
+  progress?: Progress
+}
+
+export type Paged<T> = { total: number; items: T[] }
 
 export class ApiError extends Error {
   status: number

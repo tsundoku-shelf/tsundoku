@@ -1,6 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { api, setUnauthorizedHandler, type AuthStatus, type Role } from './api'
+import { api, setUnauthorizedHandler, type AuthStatus, type Role, type User } from './api'
+import { applyTheme } from './themes'
 
 const rank: Record<Role, number> = { reader: 1, librarian: 2, admin: 3 }
 
@@ -28,4 +29,28 @@ export function useResetSession() {
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' })
     await qc.invalidateQueries({ queryKey: ['auth'] })
   }
+}
+
+/** Changes the signed-in user's theme: applied at once, saved on the server, rolled back on failure. */
+export function useSetTheme() {
+  const qc = useQueryClient()
+  const patch = (fn: (u: User) => User) =>
+    qc.setQueryData<AuthStatus>(['auth'], (s) => (s?.user ? { ...s, user: fn(s.user) } : s))
+  return useMutation({
+    mutationFn: (theme: string) => api<{ user: User }>('PATCH', '/auth/me', { theme }),
+    onMutate: async (theme) => {
+      await qc.cancelQueries({ queryKey: ['auth'] })
+      const previous = qc.getQueryData<AuthStatus>(['auth'])?.user?.theme
+      applyTheme(theme)
+      patch((u) => ({ ...u, theme }))
+      return { previous }
+    },
+    onError: (_err, _theme, ctx) => {
+      if (ctx?.previous) {
+        applyTheme(ctx.previous)
+        patch((u) => ({ ...u, theme: ctx.previous! }))
+      }
+    },
+    onSuccess: ({ user }) => patch(() => user),
+  })
 }

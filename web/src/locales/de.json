@@ -3,9 +3,12 @@
     "tagline": "Bücher, Manga und Comics an einem Ort."
   },
   "nav": {
-    "home": "Bibliothek",
+    "home": "Start",
     "users": "Benutzer",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "library": "Bibliothek",
+    "main": "Hauptnavigation",
+    "account": "Konto"
   },
   "fields": {
     "username": "Benutzername",
@@ -23,7 +26,8 @@
     "signingIn": "Anmelden…",
     "or": "oder",
     "withPasskey": "Mit Passkey anmelden",
-    "withSso": "Mit {{provider}} anmelden"
+    "withSso": "Mit {{provider}} anmelden",
+    "title": "Anmelden"
   },
   "setup": {
     "title": "Willkommen bei Tsundoku",
@@ -33,10 +37,20 @@
     "create": "Admin-Konto anlegen"
   },
   "home": {
-    "greeting": "Hallo, {{name}}",
+    "greeting": {
+      "morning": "Guten Morgen, {{name}}.",
+      "day": "Guten Tag, {{name}}.",
+      "evening": "Guten Abend, {{name}}."
+    },
     "noLibraries": "Für dich wurden noch keine Bibliotheken freigegeben. Frag einen Admin.",
     "noLibrariesAdmin": "Es gibt noch keine Bibliotheken.",
-    "counts": "{{series}} Serien, {{books}} Bände"
+    "counts": "{{series}} Serien, {{books}} Bände",
+    "summary_one": "{{count}} Band im Regal.",
+    "summary_other": "{{count}} Bände im Regal.",
+    "continue": "Weiterlesen",
+    "new": "Neu im Regal",
+    "toLibrary": "Zur Bibliothek",
+    "nothingNew": "Noch nichts Neues."
   },
   "kinds": {
     "book": "Bücher",
@@ -66,7 +80,8 @@
     "revoke": "Abmelden",
     "revokeOthers": "Alle anderen Geräte abmelden",
     "noPassword": "Dein Konto meldet sich über Single Sign-on an und hat kein Passwort. Du kannst eins festlegen, z. B. für den Fall, dass der Anmeldedienst ausfällt.",
-    "setPassword": "Passwort festlegen"
+    "setPassword": "Passwort festlegen",
+    "appearance": "Darstellung"
   },
   "users": {
     "title": "Benutzer",
@@ -188,5 +203,36 @@
       "setup": "Tsundoku ist noch nicht eingerichtet. Lege zuerst das Admin-Konto an.",
       "server": "Die Anmeldung ist fehlgeschlagen."
     }
+  },
+  "themes": {
+    "papier": "Papier",
+    "tusche": "Tusche"
+  },
+  "library": {
+    "title": "Bibliothek",
+    "filter": "Medientyp",
+    "all": "Alle",
+    "volumes_one": "{{count}} Band",
+    "volumes_other": "{{count}} Bände",
+    "series_one": "{{count}} Serie",
+    "series_other": "{{count}} Serien",
+    "openSeries_one": "Serie {{title}} öffnen, {{count}} Band",
+    "openSeries_other": "Serie {{title}} öffnen, {{count}} Bände",
+    "empty": "In diesem Regal steht noch nichts.",
+    "loading": "Lädt …",
+    "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
+    "range": "Bände {{from}}–{{to}}"
+  },
+  "reader": {
+    "heading": "So sieht der Reader aus",
+    "chapter": "Erstes Kapitel",
+    "smaller": "Schrift kleiner",
+    "larger": "Schrift größer",
+    "light": "Hell",
+    "sepia": "Sepia",
+    "dark": "Dunkel",
+    "progress": "Seite 34 von 212 · noch 18 Min. im Kapitel",
+    "text1": "Jemand mußte Josef K. verleumdet haben, denn ohne daß er etwas Böses getan hätte, wurde er eines Morgens verhaftet. Die Köchin der Frau Grubach, seiner Zimmervermieterin, die ihm jeden Tag gegen acht Uhr früh das Frühstück brachte, kam diesmal nicht.",
+    "text2": "Das war noch niemals geschehen. K. wartete noch ein Weilchen, sah von seinem Kopfkissen aus die alte Frau, die ihm gegenüber wohnte …"
   }
 }

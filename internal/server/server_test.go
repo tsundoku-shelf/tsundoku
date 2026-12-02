@@ -408,3 +408,134 @@ func TestLibraryAccess(t *testing.T) {
 	reader.mustDo("POST", "/api/v1/libraries/1/scan", "", http.StatusAccepted)
 	ts.scans.Wait()
 }
+
+func TestThemePreference(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.admin()
+	c.mustDo("PATCH", "/api/v1/auth/me", `{"display_name":"Boss"}`, 200)
+	rec := c.mustDo("PATCH", "/api/v1/auth/me", `{"theme":"nacht-2"}`, 200)
+	var out struct {
+		User struct {
+			DisplayName *string `json:"display_name"`
+			Theme       string  `json:"theme"`
+		} `json:"user"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.User.Theme != "nacht-2" ||
+		out.User.DisplayName == nil || *out.User.DisplayName != "Boss" {
+		t.Fatalf("theme only: %s", rec.Body)
+	}
+	for _, bad := range []string{"", "Dark", "1abc", "a b", strings.Repeat("a", 33)} {
+		c.mustDo("PATCH", "/api/v1/auth/me", `{"theme":`+strconv.Quote(bad)+`}`, http.StatusBadRequest)
+	}
+	for _, path := range []string{"/api/v1/auth/me", "/api/v1/auth/status"} {
+		if rec := c.mustDo("GET", path, "", 200); !strings.Contains(rec.Body.String(), `"theme":"nacht-2"`) {
+			t.Errorf("%s: %s", path, rec.Body)
+		}
+	}
+	// New accounts start with the default theme.
+	c.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password long","role":"reader"}`, http.StatusCreated)
+	if rec := ts.login("kid", "kid password long").mustDo("GET", "/api/v1/auth/me", "", 200); !strings.Contains(rec.Body.String(), `"theme":"papier"`) {
+		t.Errorf("default theme: %s", rec.Body)
+	}
+}
+
+func TestBookLists(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	for i, kind := range []string{"manga", "book"} {
+		if _, err := ts.db.Exec(`INSERT INTO libraries (name, root_path, kind) VALUES (?, ?, ?)`,
+			kind, "/lib/"+kind, kind); err != nil {
+			t.Fatal(err)
+		}
+		_ = i
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := ts.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO series (id, library_id, title) VALUES (1, 1, 'Saga')`)
+	book := func(id, lib int, series any, title, created string) {
+		exec(`INSERT INTO books (id, series_id, library_id, path, format, title, size_bytes, created_at)
+			VALUES (?, ?, ?, ?, 'cbz', ?, 1, ?)`, id, series, lib, "/lib/"+title, title, created)
+	}
+	book(1, 1, 1, "Saga 1", "2024-01-01 10:00:00")
+	book(2, 1, nil, "beta", "2024-01-03 10:00:00")
+	book(3, 1, nil, "Alpha", "2024-01-02 10:00:00")
+	book(4, 2, nil, "Novel", "2024-01-04 10:00:00")
+
+	type list struct {
+		Total int `json:"total"`
+		Items []struct {
+			ID          int64   `json:"id"`
+			SeriesTitle *string `json:"series_title"`
+			LibraryKind string  `json:"library_kind"`
+			Title       string  `json:"title"`
+		} `json:"items"`
+	}
+	var l list
+	rec := admin.mustDo("GET", "/api/v1/libraries/1/books?standalone=1", "", 200)
+	if err := json.Unmarshal(rec.Body.Bytes(), &l); err != nil || l.Total != 2 || len(l.Items) != 2 ||
+		l.Items[0].Title != "Alpha" || l.Items[1].Title != "beta" || l.Items[0].SeriesTitle != nil || l.Items[0].LibraryKind != "manga" {
+		t.Fatalf("standalone: %s", rec.Body)
+	}
+	l = list{}
+	rec = admin.mustDo("GET", "/api/v1/libraries/1/books?limit=1&offset=1", "", 200)
+	if err := json.Unmarshal(rec.Body.Bytes(), &l); err != nil || l.Total != 3 || len(l.Items) != 1 || l.Items[0].Title != "beta" {
+		t.Fatalf("all books paged: %s", rec.Body)
+	}
+	if rec := admin.mustDo("GET", "/api/v1/books/1", "", 200); !strings.Contains(rec.Body.String(), `"series_title":"Saga"`) ||
+		!strings.Contains(rec.Body.String(), `"library_kind":"manga"`) {
+		t.Errorf("book detail: %s", rec.Body)
+	}
+
+	ids := func(c *client, path string) string {
+		var items []struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.Unmarshal(c.mustDo("GET", path, "", 200).Body.Bytes(), &items); err != nil {
+			t.Fatal(err)
+		}
+		var s []string
+		for _, it := range items {
+			s = append(s, strconv.FormatInt(it.ID, 10))
+		}
+		return strings.Join(s, ",")
+	}
+	if got := ids(admin, "/api/v1/books/recent"); got != "4,2,3,1" {
+		t.Errorf("recent: %s", got)
+	}
+	if got := ids(admin, "/api/v1/books/recent?limit=2"); got != "4,2" {
+		t.Errorf("recent limit: %s", got)
+	}
+
+	// A reader sees only books of libraries they may access.
+	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	reader := ts.login("reader", "reader password")
+	if got := ids(reader, "/api/v1/books/recent"); got != "2,3,1" {
+		t.Errorf("recent for reader: %s", got)
+	}
+	reader.mustDo("GET", "/api/v1/libraries/2/books", "", http.StatusNotFound)
+
+	// Continue reading: only unfinished books with progress of the current user, visible ones only.
+	if got := ids(reader, "/api/v1/books/continue"); got != "" {
+		t.Errorf("continue without progress: %q", got)
+	}
+	exec(`INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at) VALUES
+		(2, 1, '3', 0.25, 0, '2024-02-01 10:00:00'),
+		(2, 3, '5', 0.5, 0, '2024-02-02 10:00:00'),
+		(2, 2, '9', 1, 1, '2024-02-03 10:00:00'),
+		(2, 4, '1', 0.1, 0, '2024-02-04 10:00:00'),
+		(1, 2, '1', 0.9, 0, '2024-02-05 10:00:00')`)
+	if got := ids(reader, "/api/v1/books/continue"); got != "3,1" {
+		t.Errorf("continue: %s", got)
+	}
+	rec = reader.mustDo("GET", "/api/v1/books/continue?limit=1", "", 200)
+	if !strings.Contains(rec.Body.String(), `"progress":{"percent":0.5,"updated_at":"2024-02-02 10:00:00"}`) {
+		t.Errorf("continue progress: %s", rec.Body)
+	}
+	if got := ids(admin, "/api/v1/books/continue"); got != "2" {
+		t.Errorf("continue for admin: %s", got)
+	}
+}

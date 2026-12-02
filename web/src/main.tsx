@@ -3,10 +3,18 @@ import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/newsreader'
+import '@fontsource-variable/space-grotesk'
+import './logo-font.css'
 import { ApiError } from './api'
 import App from './App.tsx'
 import './i18n'
 import './index.css'
+import { applyTheme, cachedTheme } from './themes'
+
+// Before the first render, so the login page already wears the last used theme.
+applyTheme(cachedTheme())
 
 const queryClient = new QueryClient({
   defaultOptions: {

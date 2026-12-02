@@ -1,16 +1,26 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useAuth } from './auth'
 import Account from './pages/Account'
 import Home from './pages/Home'
 import Layout from './pages/Layout'
+import Library from './pages/Library'
+import LibraryView from './pages/LibraryView'
 import Login from './pages/Login'
+import SeriesPage from './pages/SeriesPage'
 import Setup from './pages/Setup'
+import { applyTheme } from './themes'
 import Users from './pages/Users'
 
 export default function App() {
   const { t } = useTranslation()
   const auth = useAuth()
+  // The signed-in user's theme wins over the one cached on this device.
+  const theme = auth.data?.user?.theme
+  useEffect(() => {
+    if (theme) applyTheme(theme)
+  }, [theme])
 
   if (auth.isPending) return <main className="auth-page" aria-busy />
   if (auth.isError) {
@@ -29,10 +39,24 @@ export default function App() {
     <Routes>
       <Route element={<Layout user={user} />}>
         <Route index element={<Home user={user} />} />
-        <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
-        {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
+        <Route path="library" element={<Library />} />
+        <Route path="library/:id" element={<LibraryView />} />
+        <Route path="series/:id" element={<SeriesPage />} />
+        <Route element={<Narrow />}>
+          <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
+          {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+  )
+}
+
+/** Settings-like pages use a narrow centred column. */
+function Narrow() {
+  return (
+    <div className="content">
+      <Outlet />
+    </div>
   )
 }

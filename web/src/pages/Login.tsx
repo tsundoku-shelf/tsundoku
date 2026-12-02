@@ -75,7 +75,7 @@ export default function Login({ sso, passwordLogin }: { sso: string | null; pass
   )
 
   return (
-    <AuthCard title="Tsundoku" subtitle={t('login.subtitle')}>
+    <AuthCard title={t('login.title')} subtitle={t('login.subtitle')}>
       <form className="form" onSubmit={submit}>
         {ssoError && (
           <p className="error" role="alert">

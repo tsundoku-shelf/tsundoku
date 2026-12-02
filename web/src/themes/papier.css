@@ -1,0 +1,169 @@
+/* Theme "papier": light, serif, wooden shelf.
+   A theme is only a set of design tokens. The same selector also matches nested elements
+   (theme picker previews) and serves as the fallback while no theme has been applied yet. */
+:root:not([data-theme]),
+[data-theme='papier'] {
+  color-scheme: light;
+
+  /* Colours */
+  --bg: #f7f5f0;
+  --fg: #22211f;
+  --muted: #5f5b53;
+  --accent: #2d4a8a;
+  --on-accent: #ffffff;
+  --link: #2d4a8a;
+  --surface: #ffffff;
+  --surface-2: #ece8df;
+  --border: #e3dfd6;
+  --danger: #a63232;
+  --ok: #2d7a4b;
+  --focus: #2d4a8a;
+  --backdrop: rgb(34 33 31 / 0.45);
+  --pattern: linear-gradient(180deg, #f7f5f0 0%, #f1ece2 100%);
+  --pattern-size: auto;
+
+  /* Typography */
+  --font: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-display: 'Newsreader Variable', Newsreader, Georgia, serif;
+  --font-logo: 'Newsreader Variable', Newsreader, Georgia, serif;
+  --font-reader: 'Newsreader Variable', Newsreader, Georgia, serif;
+  --logo-size: 26px;
+  --logo-weight: 600;
+  --logo-track: -0.01em;
+  --caps: none;
+  --nav-weight: 500;
+  --nav-track: 0;
+  --greet-weight: 500;
+  --greet-size: 44px;
+  --title-weight: 500;
+  --chip-weight: 500;
+
+  /* Radii */
+  --r: 0;
+  --r-pill: 99px;
+  --card-radius: 8px;
+  --input-radius: 6px;
+
+  /* Cards, inputs, buttons */
+  --card-border: 1px solid #e3dfd6;
+  --card-shadow: 0 1px 2px rgb(34 33 31 / 0.06), 0 8px 24px rgb(34 33 31 / 0.06);
+  --row-line: 1px solid #e3dfd6;
+  --input-bg: #ffffff;
+  --input-border: 1px solid #8a8478;
+  --btn-bg: #ffffff;
+  --btn-fg: #22211f;
+  --btn-border: 1px solid #cfc9bb;
+  --btn-radius: 6px;
+  --btn-shadow: none;
+  --btn-hover-bg: #f1ece2;
+  --btn-weight: 500;
+  --btn-caps: none;
+  --btn-track: 0;
+  --pill-bg: #e6ebf6;
+  --pill-fg: #243c72;
+  --pill-border: 0;
+
+  /* Header */
+  --header-bg: #f7f5f0;
+  --header-fg: #22211f;
+  --header-border: 1px solid #e3dfd6;
+  --header-ctrl-border: 1px solid #e3dfd6;
+  --header-accent: #2d4a8a;
+  --avatar-border: 0;
+  --header-focus: #2d4a8a;
+  --menu-bg: #ffffff;
+  --menu-fg: #22211f;
+  --menu-border: 1px solid #e3dfd6;
+  --menu-shadow: 0 12px 32px rgb(34 33 31 / 0.16);
+  --menu-hover-bg: #f1ece2;
+
+  /* Navigation */
+  --nav-fg: #5f5b53;
+  --nav-active-bg: transparent;
+  --nav-active-fg: #22211f;
+  --nav-active-line: 2px solid #22211f;
+  --nav-idle-line: 2px solid transparent;
+
+  /* Chips and segmented control */
+  --chip-border: 1px solid #cfc9bb;
+  --chip-bg: #ffffff;
+  --chip-fg: #3c3a35;
+  --chip-active-bg: #22211f;
+  --chip-active-fg: #f7f5f0;
+  --seg-bg: #ece8df;
+  --seg-pad: 4px;
+  --seg-fg: #5f5b53;
+  --seg-active-bg: #ffffff;
+  --seg-active-fg: #22211f;
+  --seg-shadow: 0 1px 3px rgb(34 33 31 / 0.14);
+
+  /* Section labels */
+  --label-pad: 0;
+  --label-bg: transparent;
+  --label-fg: #5f5b53;
+
+  /* Covers */
+  --cover-bg: #d9d4c7;
+  --cover-fg: #3c3a35;
+  --cover-border: 0;
+  --cover-radius: 2px 4px 4px 2px;
+  --cover-shadow: 0 10px 18px rgb(60 45 25 / 0.28);
+  --cover-fold: inset 3px 0 0 rgb(255 255 255 / 0.22), inset 7px 0 9px rgb(0 0 0 / 0.22);
+  --thumb-border: 0;
+  --thumb-shadow: 0 2px 6px rgb(34 33 31 / 0.18);
+
+  /* Spines (series bundles). Eight colour pairs; picked by series id modulo 8. */
+  --spine-gap: 1px;
+  --spine-border: 0;
+  --spine-radius: 2px;
+  --spine-shadow: inset -4px 0 6px rgb(0 0 0 / 0.18), 0 2px 4px rgb(0 0 0 / 0.15);
+  --spine-1-bg: #7a2e2a; --spine-1-fg: #f4ece4;
+  --spine-2-bg: #2d4a8a; --spine-2-fg: #eef2fb;
+  --spine-3-bg: #3d6b4f; --spine-3-fg: #eef6f0;
+  --spine-4-bg: #b98d33; --spine-4-fg: #1f1a10;
+  --spine-5-bg: #4a3f7a; --spine-5-fg: #f2efff;
+  --spine-6-bg: #1f5866; --spine-6-fg: #e6f4f6;
+  --spine-7-bg: #8e6a2e; --spine-7-fg: #fbf3e4;
+  --spine-8-bg: #2b2a27; --spine-8-fg: #f4f1ea;
+  /* 1 = alternate neighbouring spines of one bundle between two colour pairs, 0 = all alike. */
+  --spine-alt: 0;
+
+  /* Shelf board */
+  --board-h: 14px;
+  --board: linear-gradient(180deg, #e8d9bf 0%, #dcc8a6 55%, #c9b08a 100%);
+  --board-shadow: 0 10px 16px -6px rgb(90 65 30 / 0.35);
+  --board-radius: 2px;
+
+  /* Tags under shelf items */
+  --tag-align: stretch;
+  --tag-gap: 8px;
+  --tag-pad: 0;
+  --tag-border: 0;
+  --tag-bg: transparent;
+  --tag-fg: #5f5b53;
+  --tag-new-bg: transparent;
+  --tag-new-fg: #2d4a8a;
+
+  /* Badges (volume numbers) */
+  --badge-bg: rgb(247 245 240 / 0.92);
+  --badge-fg: #22211f;
+  --badge-border: 0;
+
+  /* Progress bar */
+  --track: rgb(34 33 31 / 0.12);
+  --bar-h: 2px;
+  --bar-border: 0;
+
+  /* Reader preview */
+  --page: #fbfaf7;
+  --page-fg: #2a2925;
+  --page-muted: #6b665c;
+  --panel-border: 0;
+  --panel-radius: 6px;
+  --panel-shadow: 0 1px 2px rgb(34 33 31 / 0.08), 0 12px 32px rgb(34 33 31 / 0.1);
+  --tool-bg: #ffffff;
+  --tool-fg: #22211f;
+  --tool-line: #d9d3c4;
+  --tool-border: 1px solid #e3dfd6;
+  --tool-shadow: none;
+}

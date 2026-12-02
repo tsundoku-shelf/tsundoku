@@ -1,9 +1,15 @@
 import { motion } from 'motion/react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { Logo } from '../components/Logo'
 
-const spines = ['#41b3a3', '#c38d9e', '#e8a87c']
+const spines = [
+  { n: 1, h: 46 },
+  { n: 2, h: 38 },
+  { n: 3, h: 50 },
+  { n: 4, h: 42 },
+]
 
-/** Centered card with the animated book-stack logo, used for login and setup. */
+/** Centered card with the wordmark and a few animated spines, used for login and setup. */
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <main className="auth-page">
@@ -13,23 +19,27 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: 'spring', stiffness: 260, damping: 24 }}
       >
+        <div className="auth-logo">
+          <Logo />
+        </div>
         <motion.div
-          className="stack"
+          className="auth-spines"
           aria-hidden
           initial="hidden"
           animate="shown"
           variants={{ shown: { transition: { staggerChildren: 0.1, delayChildren: 0.1 } } }}
         >
-          {spines.map((color) => (
+          {spines.map((s) => (
             <motion.span
-              key={color}
-              className="spine"
-              style={{ background: color }}
+              key={s.n}
+              className="auth-spine"
+              style={{ '--h': `${s.h}px`, background: `var(--spine-${s.n}-bg)` } as CSSProperties}
               variants={{ hidden: { y: -30, opacity: 0 }, shown: { y: 0, opacity: 1 } }}
               transition={{ type: 'spring', stiffness: 260, damping: 20 }}
             />
           ))}
         </motion.div>
+        <div className="auth-board" aria-hidden="true" />
         <h1>{title}</h1>
         {subtitle && <p className="muted">{subtitle}</p>}
         {children}

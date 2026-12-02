@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -272,21 +273,38 @@ func (a *authAPI) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"user": currentUser(r)})
 }
 
+// themePattern is the shape of a theme id; the server does not know which themes exist.
+var themePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// updateMe changes the fields of the signed-in user's profile that are present in the body.
 func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		DisplayName string `json:"display_name"`
+		DisplayName *string `json:"display_name"`
+		Theme       *string `json:"theme"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if len(in.DisplayName) > 128 {
+	if in.DisplayName != nil && len(*in.DisplayName) > 128 {
 		writeError(w, http.StatusBadRequest, "display name is too long")
 		return
 	}
-	u := currentUser(r)
-	if err := a.store.SetDisplayName(r.Context(), u.ID, optString(in.DisplayName)); err != nil {
-		serverError(w, err)
+	if in.Theme != nil && !themePattern.MatchString(*in.Theme) {
+		writeError(w, http.StatusBadRequest, "invalid theme")
 		return
+	}
+	u := currentUser(r)
+	if in.DisplayName != nil {
+		if err := a.store.SetDisplayName(r.Context(), u.ID, optString(*in.DisplayName)); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	if in.Theme != nil {
+		if err := a.store.SetTheme(r.Context(), u.ID, *in.Theme); err != nil {
+			serverError(w, err)
+			return
+		}
 	}
 	u, err := a.store.User(r.Context(), u.ID)
 	if err != nil {
