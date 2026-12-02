@@ -63,7 +63,8 @@
     "tagAfter": "die noch auf dich warten.",
     "caption": "tsundoku: Lesestoff anschaffen und ungelesen stapeln.",
     "showPassword": "Passwort anzeigen",
-    "hidePassword": "Passwort verbergen"
+    "hidePassword": "Passwort verbergen",
+    "language": "Sprache"
   },
   "home": {
     "greeting": {
@@ -134,7 +135,10 @@
     "passwordHint": "Nach dem Ändern bleibst du nur auf diesem Gerät angemeldet.",
     "sessionsHint": "Hier bist du gerade angemeldet. Unbekannt? Melde das Gerät ab und ändere dein Passwort.",
     "revokeOthersHint": "Alle anderen Sitzungen auf einmal beenden.",
-    "activeNow": "gerade aktiv"
+    "activeNow": "gerade aktiv",
+    "language": "Sprache",
+    "languageHint": "Die Sprache der Oberfläche auf diesem Gerät.",
+    "languageAuto": "Automatisch (Browser)"
   },
   "users": {
     "title": "Benutzer",

@@ -7,6 +7,7 @@ import { api, ApiError, type Session, type User } from '../api'
 import { Avatar } from '../components/Avatar'
 import { AvatarPicker } from '../components/AvatarPicker'
 import { DevicesIcon, LaptopIcon, LogoutIcon, PasswordIcon, PencilIcon, PhoneIcon, ShieldIcon, TickIcon, UserIcon } from '../components/icons'
+import { LanguagePicker } from '../components/LanguagePicker'
 import { ThemePicker } from '../components/ThemePicker'
 import { PasswordInput, StrengthMeter } from './AuthLayout'
 import { MiniShelf } from './AuthScene'
@@ -71,6 +72,7 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
             <>
               <Profile user={user} onPick={() => setPicking(true)} />
               <ThemePicker user={user} />
+              <LanguagePicker />
             </>
           )}
           {section === 'password' && <Password minLength={minLength} hasPassword={user.has_password} />}

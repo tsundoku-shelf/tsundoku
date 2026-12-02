@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LanguagePicker } from '../components/LanguagePicker'
 import { Logo } from '../components/Logo'
 import './auth.css'
 import { AuthShelf } from './AuthScene'
@@ -40,7 +41,10 @@ export function AuthLayout({ added = false, take = 0, children }: { added?: bool
           </p>
         </div>
       </section>
-      <main className="au-main">{children}</main>
+      <main className="au-main">
+        <LanguagePicker compact />
+        {children}
+      </main>
     </div>
   )
 }
