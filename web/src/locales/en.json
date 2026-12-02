@@ -3,9 +3,12 @@
     "tagline": "Books, manga and comics in one place."
   },
   "nav": {
-    "home": "Library",
+    "home": "Start",
     "users": "Users",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "library": "Library",
+    "main": "Main navigation",
+    "account": "Account"
   },
   "fields": {
     "username": "Username",
@@ -23,7 +26,8 @@
     "signingIn": "Signing in…",
     "or": "or",
     "withPasskey": "Sign in with a passkey",
-    "withSso": "Sign in with {{provider}}"
+    "withSso": "Sign in with {{provider}}",
+    "title": "Sign in"
   },
   "setup": {
     "title": "Welcome to Tsundoku",
@@ -33,10 +37,30 @@
     "create": "Create admin account"
   },
   "home": {
-    "greeting": "Hello, {{name}}",
+    "greeting": {
+      "morning": "Good morning, {{name}}.",
+      "day": "Hello, {{name}}.",
+      "evening": "Good evening, {{name}}."
+    },
     "noLibraries": "No libraries have been shared with you yet. Ask an admin.",
     "noLibrariesAdmin": "There are no libraries yet.",
-    "counts": "{{series}} series, {{books}} volumes"
+    "counts": "{{series}} series, {{books}} volumes",
+    "summary_one": "{{count}} volume on your shelves.",
+    "summary_other": "{{count}} volumes on your shelves.",
+    "continue": "Continue reading",
+    "new": "New on the shelf",
+    "toLibrary": "Go to library",
+    "nothingNew": "Nothing new yet.",
+    "spotlight": {
+      "title": "Pulled from the pile",
+      "draw": "Draw another",
+      "volumes_one": "{{count}} volume",
+      "volumes_other": "{{count}} volumes"
+    },
+    "newVolumes": {
+      "title": "New in your series",
+      "volume": "{{series}}, volume {{number}}"
+    }
   },
   "kinds": {
     "book": "Books",
@@ -66,7 +90,8 @@
     "revoke": "Sign out",
     "revokeOthers": "Sign out all other devices",
     "noPassword": "Your account signs in through single sign-on and has no password. You can set one, e.g. for when the sign-on provider is down.",
-    "setPassword": "Set password"
+    "setPassword": "Set password",
+    "appearance": "Appearance"
   },
   "users": {
     "title": "Users",
@@ -188,5 +213,24 @@
       "setup": "Tsundoku is not set up yet. Create the admin account first.",
       "server": "The sign-in failed."
     }
+  },
+  "themes": {
+    "papier": "Paper",
+    "tusche": "Ink"
+  },
+  "library": {
+    "title": "Library",
+    "filter": "Media type",
+    "all": "All",
+    "volumes_one": "{{count}} volume",
+    "volumes_other": "{{count}} volumes",
+    "series_one": "{{count}} series",
+    "series_other": "{{count}} series",
+    "openSeries_one": "Open series {{title}}, {{count}} volume",
+    "openSeries_other": "Open series {{title}}, {{count}} volumes",
+    "empty": "Nothing on this shelf yet.",
+    "loading": "Loading…",
+    "notFound": "This series does not exist or is not shared with you.",
+    "range": "Volumes {{from}}–{{to}}"
   }
 }

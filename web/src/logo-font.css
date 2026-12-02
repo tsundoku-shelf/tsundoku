@@ -1,0 +1,27 @@
+/* Zen Kaku Gothic New 700, only for the wordmark 積ん読. The package ships ~110 unicode-range subsets
+   (about 3.5 MB with woff fallbacks); the logo needs just the three subsets that hold its glyphs.
+   If the logo text changes, pick the subsets from @fontsource/zen-kaku-gothic-new/700.css. */
+@font-face {
+  font-family: 'Zen Kaku Gothic New';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-103-700-normal.woff2') format('woff2');
+  unicode-range: U+7a4d;
+}
+@font-face {
+  font-family: 'Zen Kaku Gothic New';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-119-700-normal.woff2') format('woff2');
+  unicode-range: U+3093;
+}
+@font-face {
+  font-family: 'Zen Kaku Gothic New';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-113-700-normal.woff2') format('woff2');
+  unicode-range: U+8aad;
+}

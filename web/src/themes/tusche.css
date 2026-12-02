@@ -1,0 +1,153 @@
+/* Theme "tusche": black and white ink with an orange signal colour, comic-shop shelf. */
+[data-theme='tusche'] {
+  color-scheme: light;
+
+  /* Colours */
+  --bg: #f4f1ea;
+  --fg: #111111;
+  --muted: #111111;
+  --accent: #ff6a2b;
+  --on-accent: #111111;
+  --link: #111111;
+  --surface: #ffffff;
+  --surface-2: #d9d4c7;
+  --border: #111111;
+  --danger: #b3001b;
+  --ok: #0a6b32;
+  --focus: #111111;
+  --backdrop: rgb(17 17 17 / 0.6);
+  --pattern: radial-gradient(#d9d3c4 1.2px, transparent 1.4px);
+  --pattern-size: 10px 10px;
+
+  /* Typography */
+  --font: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --font-logo: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --font-reader: 'Newsreader Variable', Newsreader, Georgia, serif;
+  --logo-size: 22px;
+  --logo-weight: 700;
+  --logo-track: 0.04em;
+  --caps: uppercase;
+  --nav-weight: 700;
+  --nav-track: 0.08em;
+  --greet-weight: 700;
+  --greet-size: 40px;
+  --title-weight: 700;
+  --chip-weight: 700;
+
+  /* Radii */
+  --r: 0;
+  --r-pill: 0;
+  --card-radius: 0;
+  --input-radius: 0;
+
+  /* Cards, inputs, buttons */
+  --card-border: 3px solid #111111;
+  --card-shadow: 6px 6px 0 #111111;
+  --row-line: 2px solid #111111;
+  --input-bg: #ffffff;
+  --input-border: 2px solid #111111;
+  --btn-bg: #ffffff;
+  --btn-fg: #111111;
+  --btn-border: 2px solid #111111;
+  --btn-radius: 0;
+  --btn-shadow: 3px 3px 0 #111111;
+  --btn-hover-bg: #d9d4c7;
+  --btn-weight: 700;
+  --btn-caps: uppercase;
+  --btn-track: 0.06em;
+  --pill-bg: #ff6a2b;
+  --pill-fg: #111111;
+  --pill-border: 2px solid #111111;
+
+  /* Header */
+  --header-bg: #111111;
+  --header-fg: #f4f1ea;
+  --header-border: 0;
+  --header-ctrl-border: 2px solid #f4f1ea;
+  --header-accent: #ff6a2b;
+  --avatar-border: 2px solid #f4f1ea;
+  --header-focus: #ff6a2b;
+  --menu-bg: #ffffff;
+  --menu-fg: #111111;
+  --menu-border: 3px solid #111111;
+  --menu-shadow: 5px 5px 0 #111111;
+  --menu-hover-bg: #ff6a2b;
+
+  /* Navigation */
+  --nav-fg: #f4f1ea;
+  --nav-active-bg: #f4f1ea;
+  --nav-active-fg: #111111;
+  --nav-active-line: 0;
+  --nav-idle-line: 0;
+
+  /* Chips and segmented control */
+  --chip-border: 2px solid #111111;
+  --chip-bg: #ffffff;
+  --chip-fg: #111111;
+  --chip-active-bg: #111111;
+  --chip-active-fg: #f4f1ea;
+  --seg-bg: #ffffff;
+  --seg-pad: 0;
+  --seg-fg: #111111;
+  --seg-active-bg: #111111;
+  --seg-active-fg: #f4f1ea;
+  --seg-shadow: none;
+
+  /* Section labels */
+  --label-pad: 4px 10px;
+  --label-bg: #111111;
+  --label-fg: #f4f1ea;
+
+  /* Covers */
+  --cover-bg: #d9d4c7;
+  --cover-fg: #111111;
+  --cover-border: 3px solid #111111;
+  --cover-radius: 0;
+  --cover-shadow: 5px 5px 0 #111111;
+  --cover-fold: none;
+  --thumb-border: 2px solid #111111;
+  --thumb-shadow: 3px 3px 0 #111111;
+
+  /* Spines (series bundles). Four colour pairs, repeated to fill the eight slots. */
+  --spine-gap: 3px;
+  --spine-border: 3px solid #111111;
+  --spine-radius: 0;
+  --spine-shadow: 3px 3px 0 #111111;
+  --spine-1-bg: #111111; --spine-1-fg: #f4f1ea;
+  --spine-2-bg: #ffffff; --spine-2-fg: #111111;
+  --spine-3-bg: #ff6a2b; --spine-3-fg: #111111;
+  --spine-4-bg: #d9d4c7; --spine-4-fg: #111111;
+  --spine-5-bg: #111111; --spine-5-fg: #f4f1ea;
+  --spine-6-bg: #ffffff; --spine-6-fg: #111111;
+  --spine-7-bg: #ff6a2b; --spine-7-fg: #111111;
+  --spine-8-bg: #d9d4c7; --spine-8-fg: #111111;
+  /* Alternate neighbouring spines of one bundle between two pairs (1 = yes, 0 = no). */
+  --spine-alt: 1;
+
+  /* Shelf board */
+  --board-h: 12px;
+  --board: #111111;
+  --board-shadow: 0 6px 0 rgb(17 17 17 / 0.18);
+  --board-radius: 0;
+
+  /* Tags under shelf items */
+  --tag-align: center;
+  --tag-gap: 0;
+  --tag-pad: 3px 7px;
+  --tag-border: 2px solid #111111;
+  --tag-bg: #ffffff;
+  --tag-fg: #111111;
+  --tag-new-bg: #ff6a2b;
+  --tag-new-fg: #111111;
+
+  /* Badges (volume numbers) */
+  --badge-bg: #111111;
+  --badge-fg: #f4f1ea;
+  --badge-border: 2px solid #f4f1ea;
+
+  /* Progress bar */
+  --track: #d9d3c4;
+  --bar-h: 8px;
+  --bar-border: 2px solid #111111;
+}
