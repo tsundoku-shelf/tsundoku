@@ -8,7 +8,7 @@ you choose for each library, handles requests through **Prowlarr**, and ships a 
 that runs in the browser as an **installable PWA**.
 
 > **Status:** early development. Libraries can be scanned ([how](docs/scanning.md)), users can sign in
-> ([how](docs/authentication.md)); the library can be browsed as bookshelves in two themes (Paper and Ink); there is no reader yet.
+> ([how](docs/authentication.md)), the groundwork for automatic metadata is in place ([how](docs/metadata.md)); the library can be browsed as bookshelves in two themes (Paper and Ink); there is no reader yet.
 
 ## Planned features
 
@@ -16,7 +16,7 @@ that runs in the browser as an **installable PWA**.
 - **Reader** in the browser: EPUB, PDF, CBZ/CBR, customizable (fonts, margins, themes, page mode,
   right-to-left, double page, webtoon scroll)
 - **Conversion** into one target format per library (e.g. everything to EPUB or CBZ)
-- **Metadata** from several providers, merged and stored next to your files
+- **Metadata** from several providers, merged and stored next to your files ([how](docs/metadata.md))
 - **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import
 - **Multiple users** with roles, their own reading progress and reader settings
 - **Multiple languages** in the UI
@@ -88,7 +88,7 @@ internal/server/   HTTP API and serving the PWA
 internal/library/  scanning library folders into the database
 internal/media/    formats, comic archives, embedded metadata, covers
 internal/convert/  format conversion
-internal/metadata/ metadata providers
+internal/metadata/ metadata providers: matching, merging, rate-limited client, background jobs
 internal/nfo/      reading/writing series.nfo and author.nfo
 internal/requests/ Prowlarr and download clients
 web/               PWA (React + Vite), embedded into the binary
@@ -114,6 +114,7 @@ Configuration via environment variables:
 | `TSUNDOKU_ADDR` | `:8080` | HTTP listen address |
 | `TSUNDOKU_DATA_DIR` | `./data` | database, covers and cache |
 | `TSUNDOKU_SCAN_INTERVAL` | `1h` | how often all libraries are rescanned (`30m`, `6h`, `0` = only at startup and on request) |
+| `TSUNDOKU_METADATA_REFRESH_INTERVAL` | `168h` | how old fetched metadata gets before it is refreshed (`24h`, `7d`, `0` = never; [details](docs/metadata.md)) |
 | `TSUNDOKU_PUBLIC_URL` | (none) | address users open, e.g. `https://books.example.com`; passkeys are bound to its host name |
 | `TSUNDOKU_OIDC_*` | (none) | single sign-on, see [authentication](docs/authentication.md#single-sign-on-openid-connect) |
 | `TSUNDOKU_TRUSTED_PROXIES` | (none) | reverse proxies allowed to set `X-Forwarded-For`, e.g. `172.16.0.0/12` ([why](docs/authentication.md#behind-a-reverse-proxy)) |

@@ -1,0 +1,168 @@
+# Automatic metadata
+
+Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
+This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
+Nationalbibliothek, Google Books, Hardcover, AniList, MangaDex, MangaUpdates, ComicVine, Metron) are
+added one by one; until one is registered and enabled, nothing is fetched. Metadata is only written
+to the **database**. Writing it back into OPF, ComicInfo.xml and `series.nfo` is a separate step.
+
+Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
+provider, so the web UI stays fast however large the library is.
+
+## Providers
+
+A provider has an ID (`anilist`, `openlibrary`, ...), the media types it serves (book, manga, comic),
+whether it needs credentials (an API key), and capabilities: series search, book/volume search, lookup
+by ISBN, per-volume covers. Admins configure each provider:
+
+- **enabled**: off by default. A provider that needs credentials cannot be enabled before they are set.
+- **credentials**: stored encrypted with the key in the data folder (`secret.key`, see
+  `internal/secrets`), bound to the provider. The API never returns them, only `credentials_set`.
+- **settings**: rate limit and cache overrides (below) and options of the provider.
+- **priority per media type**: the order in which providers are consulted. Providers not listed come
+  last, in registration order.
+
+## Matching
+
+For every series (and for volumes that are not part of a series) Tsundoku looks for the entry at each
+enabled provider that serves the library's media type. The search query is built from what the library
+knows: title (without volume suffix and bracketed parts), authors, year, language, and the ISBN of the
+first volume or of the book itself.
+
+**Existing IDs skip the search.** An ID in `series_provider_ids` (from `<uniqueid type="anilist">` in
+`series.nfo`) or `book_provider_ids`, or one confirmed by a person, is used directly.
+
+**Normalization.** Titles are compared in a normalized form: case-insensitive, without diacritics
+(`ä ö ü ß` become `ae oe ue ss`, so "Müller" equals "Mueller"; macrons are dropped), without
+punctuation, leading/trailing articles (`The Hobbit` = `Hobbit, The`; `der die das ein eine le la ...`),
+volume suffixes (`v01`, `Vol. 1`, `Volume 1`, `Band 1`, `Tome 1`, `#1`) and bracketed parts
+(`(2019)`, `[Digital]`). Romanized Japanese is compared with the usual long-vowel variants folded
+(`Yūsha` = `Yuusha` = `Yusha`). Similarity is the better of Jaro-Winkler and an order-independent word
+score (which tolerates typos per word and subtitles). All of this is implemented in Go without
+dependencies.
+
+**Score** (0 to 1): weighted title similarity (70 %), author overlap (20 %), year proximity (10 %).
+Signals that are unknown on either side are left out and the rest scaled up. An equal ISBN is certain
+(1.0). A poor title is never rescued by author and year.
+
+| Result | Condition | Status |
+|---|---|---|
+| applied automatically | best score at least **0.90** and at least **0.05** ahead of the runner-up, or the only ISBN match | `auto` |
+| needs review | best score at least **0.60** but not clearly ahead; the best 5 candidates are stored | `pending` |
+| nothing found | best score below **0.60** | `none` |
+
+Further statuses: `confirmed` (a person chose a candidate or entered an ID, or an ID was pinned) and
+`rejected` ("none of these"; never searched automatically again, a manual `set` overrides it).
+A match is stored per entry **and provider**, so several providers can contribute to one series.
+
+## Which value wins (precedence)
+
+Per field, highest first:
+
+1. **Locked fields** are never changed. `<lockedfield>` in `series.nfo` ends up in
+   `series_locked_fields` (`book_locked_fields` for volumes).
+2. **Values from files, `series.nfo` or manual edits.** A non-empty value that a provider did not
+   write is never overwritten. This includes the title the folder name gave a series.
+3. **Providers**, in the configured priority for the media type: the first non-empty value wins per
+   field. Lists (genres, tags, alternative titles, authors) are taken whole from that provider.
+
+Who wrote a value is recorded in `metadata_field_sources` (entry, field, provider). A field with a
+value and **no row there is treated as local**. Only fields with a row can be replaced on refresh,
+which is how a provider that moves up in the priority list takes over. When the scanner reads a
+changed file or `series.nfo`, it deletes the rows of the fields it sets, so those values become local
+again, and marks the entry for a new lookup. Fields: `title`, `sort_title`, `original_title`,
+`alt_titles`, `summary`, `publisher`, `release_date`, `year`, `language`, `genres`, `tags`,
+`age_rating`, `status`, `total_volumes`, `authors`, `cover`, `isbn`, `page_count`, `number`.
+
+Series metadata can list volumes. Volumes of the series are matched by number and get ISBN, release
+date, page count and cover under the same rules.
+
+**Covers** are downloaded through the provider's rate-limited client, scaled to the usual thumbnail
+size and stored next to the others in `covers/`. A cover is only fetched if the entry has none (a
+series counts as having one if a volume has a cover), and not again while the URL is unchanged.
+
+## Requests: rate limits, retries, cache
+
+All providers use one HTTP client wrapper:
+
+- **Rate limit**: a token bucket per provider, shared by all workers. Defaults come from the provider;
+  admins can override `rate_per_second` and `burst` in the provider's settings.
+- **429 / 503**: `Retry-After` (seconds or date) is honored; all requests of that provider wait. If
+  the wait is longer than 30 seconds the job is put back into the queue for that time instead of
+  blocking a worker. Other temporary errors (5xx, network) are retried with exponential backoff and
+  jitter (1 s, 2 s, 4 s, ... up to 30 s, 3 retries). 4xx errors are not retried.
+- **Timeouts**: 30 seconds per request, responses over 16 MiB are refused.
+- **User-Agent**: `Tsundoku/<version> (+https://github.com/Jeansy91/tsundoku)`.
+- **Cache**: responses are stored in `metadata_cache` for 24 hours by default (`cache_ttl_hours`
+  setting; `0` disables caching; "not found" is kept 1/8 of that, at least a minute). The key is a
+  SHA-256 of method, normalized URL and body. Headers are never part of it, and providers name the
+  query parameters that carry API keys so they are left out as well. Expired rows are pruned hourly.
+  Retrying a failed job or refreshing twice therefore costs no requests.
+- Credentials and API keys do not appear in error messages and logs.
+
+## Jobs
+
+Jobs live in the table `metadata_jobs` and survive restarts: jobs that were running when the server
+stopped are queued again at startup. There is at most one job per series or book; enqueueing one that
+is already queued upgrades it (a refresh replaces a match, the higher priority wins).
+
+| Kind | Does |
+|---|---|
+| `match` | searches providers that have no match for the entry yet, then fetches and applies metadata |
+| `refresh` | additionally searches again where nothing was found or decided (`none`, `pending`), and re-reads matched entries |
+
+A small pool of workers (4) takes jobs by priority: requests from people (10) before new entries (0)
+before periodic refreshes (-1). Searching and downloading happen without a database transaction; the
+result of a job is written in one short transaction, so the UI is never blocked.
+
+A failed job is retried after 30 s, 1 min, 2 min, ... (up to 1 h, with jitter). After 5 attempts, or
+at once for errors that retrying cannot fix (for example a provider that rejects the credentials: it
+is also paused for 15 minutes), the job is parked as `failed` with its error and deleted after a week.
+Requesting a refresh revives it. When the server shuts down, running jobs are put back without
+counting an attempt.
+
+Jobs are created:
+
+- **after a scan**, for series and volumes that were never looked up (`metadata_refreshed_at IS NULL`),
+  if a provider is enabled for the library's media type; one SQL statement, regardless of library size
+- **on request** (API below)
+- **periodically** for entries older than `TSUNDOKU_METADATA_REFRESH_INTERVAL`, oldest first, at most
+  2,000 per library and hour
+
+Enabling a provider later does not queue anything by itself; use the library refresh, or wait for the
+periodic refresh.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TSUNDOKU_METADATA_REFRESH_INTERVAL` | `168h` | age after which fetched metadata is refreshed (`24h`, `7d`; `0` disables the periodic refresh) |
+
+## API
+
+Admin only:
+
+| Request | Description |
+|---|---|
+| `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `credentials_set`, `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
+| `PUT /api/v1/metadata/providers/{id}` | `{"enabled"?, "settings"?, "credentials"?}`; omitted fields stay, `"credentials": ""` removes them |
+| `PUT /api/v1/metadata/priority/{book\|manga\|comic}` | `{"providers": ["anilist", "mangadex"]}` |
+
+Admin and librarian (only for libraries they may see; others answer 404):
+
+| Request | Description |
+|---|---|
+| `POST /api/v1/series/{id}/metadata/refresh`, `POST /api/v1/books/{id}/metadata/refresh` | queue a refresh; `202`, or `409` if no provider is enabled |
+| `POST /api/v1/libraries/{id}/metadata/refresh` | queue a refresh of the whole library |
+| `GET /api/v1/libraries/{id}/metadata/review?limit=&offset=` | matches waiting for a decision, with candidates; served from a partial index |
+| `GET /api/v1/series/{id}/metadata/matches`, `GET /api/v1/books/{id}/metadata/matches` | stored matches of one entry |
+| `POST /api/v1/series/{id}/metadata/match`, `POST /api/v1/books/{id}/metadata/match` | `{"provider", "action": "confirm" \| "set" \| "reject", "external_id"}`: `confirm` accepts a stored candidate, `set` any ID entered by hand, `reject` says none fits. Confirming and setting queue a refresh that applies the metadata |
+| `GET /api/v1/metadata/jobs` | queue counts: `queued`, `delayed`, `running`, `failed` |
+
+## For provider authors
+
+A provider implements `metadata.Provider` and is registered with a `metadata.Factory` (info and a
+constructor that receives the shared client, the decrypted credentials and the settings). It must do
+all requests through `Env.Client`, naming API-key query parameters in `Request.SecretParams`, and
+return `metadata.ErrNotFound` / `ErrUnsupported` where fitting. `internal/metadata/metadatatest`
+contains an in-memory provider for tests.
