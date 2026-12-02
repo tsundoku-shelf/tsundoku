@@ -344,13 +344,13 @@ func (a *metadataAPI) match(typ metadata.TargetType) http.HandlerFunc {
 }
 
 type reviewItem struct {
-	TargetType string               `json:"target_type"` // series or book
-	TargetID   int64                `json:"target_id"`
-	Title      string               `json:"title"`
-	CoverURL   string               `json:"cover_url"`
-	Provider   string               `json:"provider"`
-	Score      float64              `json:"score"`
-	Candidates []metadata.Candidate `json:"candidates"`
+	TargetType string          `json:"target_type"` // series or book
+	TargetID   int64           `json:"target_id"`
+	Title      string          `json:"title"`
+	CoverURL   string          `json:"cover_url"`
+	Provider   string          `json:"provider"`
+	Score      float64         `json:"score"`
+	Candidates []candidateJSON `json:"candidates"`
 }
 
 // review lists the matches of a library that wait for a decision. Pending matches have their own
@@ -393,10 +393,11 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		it.Title, it.Score = title.String, score.Float64
-		it.Candidates = []metadata.Candidate{}
+		var found []metadata.Candidate
 		if cands.String != "" {
-			_ = json.Unmarshal([]byte(cands.String), &it.Candidates)
+			_ = json.Unmarshal([]byte(cands.String), &found)
 		}
+		it.Candidates = withCoverProxy(metadata.Target{Type: metadata.TargetType(it.TargetType), ID: it.TargetID}, found)
 		it.CoverURL = "/api/v1/series/" + strconv.FormatInt(it.TargetID, 10) + "/cover"
 		if it.TargetType == "book" {
 			it.CoverURL = "/api/v1/books/" + strconv.FormatInt(it.TargetID, 10) + "/cover"

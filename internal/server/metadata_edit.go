@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -29,6 +30,7 @@ func (a *metadataAPI) editRoutes(lib chi.Router) {
 		lib.Get(p+"/search", a.search(typ))
 		cover := strings.TrimSuffix(p, "/metadata") + "/cover"
 		lib.Put(cover, a.putCover(typ))
+		lib.Get(p+"/candidate-cover", a.candidateCover(typ))
 	}
 }
 
@@ -43,6 +45,8 @@ type entryJSON struct {
 	CoverURL   string            `json:"cover_url"`
 	Roles      []string          `json:"roles"`
 	Fields     []metadata.Field  `json:"fields"` // fields that apply to this kind of entry
+	// SearchProviders can be asked for candidates (enabled, right media type and capability).
+	SearchProviders []metadata.ProviderRef `json:"search_providers"`
 }
 
 func people(ps []metadata.Person) []metadata.Person {
@@ -93,6 +97,9 @@ func (a *metadataAPI) entryView(r *http.Request, t metadata.Target) (*entryJSON,
 		}
 	}
 	sortStrings(e.Locked)
+	if e.SearchProviders, err = a.svc.SearchProviders(r.Context(), t); err != nil {
+		return nil, err
+	}
 	return e, nil
 }
 
@@ -189,7 +196,7 @@ func (a *metadataAPI) search(typ metadata.TargetType) http.HandlerFunc {
 			metadataError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "items": found})
+		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "items": withCoverProxy(t, found)})
 	}
 }
 
@@ -281,4 +288,54 @@ func writeInvalid(w http.ResponseWriter, inv *metadata.InvalidError) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
 	w.Write(b)
+}
+
+// candidateJSON is a candidate with the address its cover can be shown from: the page's CSP only
+// allows images from our own origin, and the browser should not contact the providers itself.
+type candidateJSON struct {
+	metadata.Candidate
+	CoverProxy string `json:"cover_proxy,omitempty"`
+}
+
+func coverProxy(t metadata.Target, c metadata.Candidate) string {
+	if c.CoverURL == "" {
+		return ""
+	}
+	kind := "series"
+	if t.Type == metadata.TargetBook {
+		kind = "books"
+	}
+	return fmt.Sprintf("/api/v1/%s/%d/metadata/candidate-cover?provider=%s&url=%s", kind, t.ID,
+		url.QueryEscape(c.Provider), url.QueryEscape(c.CoverURL))
+}
+
+func withCoverProxy(t metadata.Target, cs []metadata.Candidate) []candidateJSON {
+	out := make([]candidateJSON, len(cs))
+	for i, c := range cs {
+		out[i] = candidateJSON{Candidate: c, CoverProxy: coverProxy(t, c)}
+	}
+	return out
+}
+
+// candidateCover shows the cover of a candidate through the provider's rate limited client.
+func (a *metadataAPI) candidateCover(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		q := r.URL.Query()
+		data, err := a.svc.FetchImage(r.Context(), t, q.Get("provider"), q.Get("url"))
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", metadata.ImageType(data))
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+		w.Write(data)
+	}
 }

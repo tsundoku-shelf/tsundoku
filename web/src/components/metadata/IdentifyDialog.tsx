@@ -1,0 +1,157 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { motion } from 'motion/react'
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { api, ApiError } from '../../api'
+import { candidateMeta, base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
+import { errorText } from '../../pages/errors'
+import { SearchIcon } from '../icons'
+import { Sheet } from '../Sheet'
+import { Cover } from '../shelf/Cover'
+
+/** A score as a subtle bar with the percentage for screen readers. */
+export function Score({ value }: { value: number }) {
+  const { t } = useTranslation()
+  const pct = Math.round(value * 100)
+  return (
+    <span className="score" role="img" aria-label={t('metadata.identify.score', { percent: pct })} title={`${pct} %`}>
+      <span style={{ width: `${pct}%` }} />
+    </span>
+  )
+}
+
+/**
+ * Manual search at one provider. A candidate can be taken as the match (the metadata is fetched in
+ * the background and fills what files and your own edits left empty) or only for its cover.
+ */
+export function IdentifyDialog({
+  type,
+  id,
+  title,
+  providers,
+  onClose,
+  onCover,
+}: {
+  type: TargetType
+  id: number
+  title: string
+  providers: SearchProviderRef[]
+  onClose: () => void
+  /** Called after the cover of a candidate was stored. */
+  onCover?: (entry: MetadataEntry) => void
+}) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const [provider, setProvider] = useState(providers[0]?.id ?? '')
+  const [text, setText] = useState(title)
+  const [submitted, setSubmitted] = useState<{ provider: string; q: string } | null>(null)
+  const names = new Map(providers.map((p) => [p.id, p.name]))
+
+  const search = useQuery({
+    queryKey: ['metadata', 'search', type, id, submitted?.provider, submitted?.q],
+    queryFn: () => api<{ items: Candidate[] }>('GET', `${base(type, id)}/metadata/search?provider=${encodeURIComponent(submitted!.provider)}&q=${encodeURIComponent(submitted!.q)}`),
+    enabled: !!submitted,
+    staleTime: 60_000,
+    retry: false,
+  })
+
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: reviewKey(0).slice(0, 2) })
+    void qc.invalidateQueries({ queryKey: entryKey(type, id) })
+    // The metadata arrives with the background job.
+    for (const ms of [2500, 7000]) setTimeout(() => {
+      void qc.invalidateQueries({ queryKey: entryKey(type, id) })
+      void qc.invalidateQueries({ queryKey: ['series'] })
+    }, ms)
+  }
+  const choose = useMutation({
+    mutationFn: (c: Candidate) => api('POST', `${base(type, id)}/metadata/match`, { provider: c.provider, action: 'set', external_id: c.external_id }),
+    onSuccess: () => {
+      done()
+      onClose()
+    },
+  })
+  const cover = useMutation({
+    mutationFn: (c: Candidate) => api<MetadataEntry>('PUT', `${base(type, id)}/cover`, { provider: c.provider, url: c.cover_url }),
+    onSuccess: (entry) => {
+      bustCover(entry.cover_url)
+      qc.setQueryData(entryKey(type, id), entry)
+      void qc.invalidateQueries({ queryKey: ['series'] })
+      onCover?.(entry)
+      onClose()
+    },
+  })
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (provider && text.trim()) setSubmitted({ provider, q: text.trim() })
+  }
+  const items = search.data?.items
+  const failure = choose.error ?? cover.error ?? search.error
+
+  return (
+    <Sheet open title={t('metadata.identify.title')} subtitle={title} onClose={onClose} stacked className="identify">
+      {providers.length === 0 ? (
+        <p className="muted">{t('metadata.identify.noProvider')}</p>
+      ) : (
+        <>
+          <p className="muted small">{t('metadata.identify.intro')}</p>
+          <form className="identify-form" onSubmit={submit}>
+            <div className="chips" role="group" aria-label={t('metadata.identify.provider')}>
+              {providers.map((p) => (
+                <button key={p.id} type="button" className="chip" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <div className="identify-search">
+              <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.identify.query')} placeholder={t('metadata.identify.placeholder')} enterKeyHint="search" />
+              <button type="submit" className="primary" disabled={!text.trim() || search.isFetching}>
+                <SearchIcon />
+                <span>{t('metadata.identify.search')}</span>
+              </button>
+            </div>
+            {providers.find((p) => p.id === provider)?.scraper && <p className="muted small">{t('metadata.identify.scraper')}</p>}
+          </form>
+        </>
+      )}
+      <p role="status" className="small">
+        {search.isFetching && <span className="muted">{t('metadata.identify.searching')}</span>}
+        {items && items.length === 0 && !search.isFetching && <span className="muted">{t('metadata.identify.none')}</span>}
+        {failure && <span className="error">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</span>}
+      </p>
+      {items && items.length > 0 && (
+        <ul className="candidates">
+          {items.map((c, i) => (
+            <motion.li key={`${c.provider}-${c.external_id}`} className="candidate" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, delay: Math.min(i, 8) * 0.035 }}>
+              <div className="cand-cover">
+                <Cover src={c.cover_proxy} title={c.title} />
+              </div>
+              <div className="cand-body">
+                <strong className="cand-title">{c.title}</strong>
+                <span className="meta">{candidateMeta(c, names.get(c.provider) ?? c.provider)}</span>
+                <Score value={c.score} />
+                {c.summary && <p className="cand-summary">{c.summary}</p>}
+                <div className="cand-actions">
+                  <button type="button" className="primary" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
+                    {t('metadata.identify.use')}
+                  </button>
+                  {c.cover_url && (
+                    <button type="button" disabled={cover.isPending} onClick={() => cover.mutate(c)}>
+                      {t('metadata.identify.useCover')}
+                    </button>
+                  )}
+                  {c.url && /^https?:\/\//.test(c.url) && (
+                    <a href={c.url} target="_blank" rel="noreferrer noopener" className="small">
+                      {t('metadata.identify.open')}
+                    </a>
+                  )}
+                </div>
+              </div>
+            </motion.li>
+          ))}
+        </ul>
+      )}
+    </Sheet>
+  )
+}

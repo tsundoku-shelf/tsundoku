@@ -126,7 +126,8 @@
     "continue": "Weiter",
     "copy": "Kopieren",
     "copied": "Kopiert",
-    "download": "Herunterladen"
+    "download": "Herunterladen",
+    "close": "Schließen"
   },
   "errors": {
     "invalidCredentials": "Benutzername oder Passwort ist falsch.",
@@ -564,6 +565,143 @@
       "domainHint": "Der Amazon-Shop, der gelesen wird, z. B. amazon.de für deutsche Bibliotheken. Produktdetails werden auf Englisch und Deutsch gelesen.",
       "storeHint": "Der Kobo-Shop als Land/Sprache, z. B. de/de für deutsche Bibliotheken.",
       "languageHint": "Sprache von Zusammenfassungen und Covern; leer heißt Deutsch, dann Englisch."
+    },
+    "about": "Über diese Reihe",
+    "origin": {
+      "title": "Woher dieser Wert stammt",
+      "file": "Datei",
+      "nfo": "NFO",
+      "manual": "Manuell"
+    },
+    "edit": {
+      "titleSeries": "Metadaten bearbeiten",
+      "titleBook": "Metadaten des Bandes bearbeiten",
+      "open": "Metadaten bearbeiten",
+      "editVolume": "Metadaten von {{title}} bearbeiten",
+      "identify": "Identifizieren",
+      "cover": "Cover",
+      "upload": "Bild hochladen",
+      "coverFromCandidates": "Aus Suchergebnissen wählen",
+      "resetCover": "Cover entfernen",
+      "uploadHint": "JPEG, PNG oder WebP, bis 10 MB. Anbieter ersetzen ein Cover, das du gesetzt hast, nicht.",
+      "locked": "Gesperrt",
+      "lock": "{{field}} sperren",
+      "unlock": "{{field}} entsperren",
+      "lockHint": "Gesperrte Felder ändern Anbieter nie, auch wenn sie leer sind.",
+      "unlockHint": "Anbieter dürfen dieses Feld wieder ändern",
+      "reset": "{{field}} auf Anbieter zurücksetzen",
+      "resetHint": "Wert entfernen, damit Anbieter ihn wieder eintragen können",
+      "resetConfirm": "Dieser Wert stammt aus deinen Dateien. Entfernen, damit Anbieter ihn eintragen können?",
+      "resetDone": "Zurückgesetzt. Ein Anbieter kann das Feld gleich wieder füllen.",
+      "refreshQueued": "Eingeplant. Neue Werte erscheinen gleich.",
+      "discard": "Änderungen verwerfen?",
+      "saving": "Speichern …",
+      "unset": "Nicht gesetzt",
+      "addEntry": "Eintippen und Enter drücken",
+      "removeEntry": "{{name}} entfernen",
+      "authorName": "Name",
+      "authorRole": "Rolle",
+      "removeAuthor": "{{name}} entfernen",
+      "addAuthor": "Person hinzufügen",
+      "group": {
+        "titles": "Titel",
+        "about": "Angaben",
+        "tags": "Genres und Schlagwörter",
+        "edition": "Ausgabe"
+      },
+      "field": {
+        "title": "Titel",
+        "sort_title": "Sortiertitel",
+        "original_title": "Originaltitel",
+        "alt_titles": "Alternative Titel",
+        "summary": "Zusammenfassung",
+        "authors": "Personen",
+        "publisher": "Verlag",
+        "year": "Jahr",
+        "language": "Sprachcode (z. B. de)",
+        "status": "Status",
+        "total_volumes": "Bände insgesamt",
+        "age_rating": "Altersfreigabe",
+        "reading_direction": "Leserichtung",
+        "genres": "Genres",
+        "tags": "Schlagwörter",
+        "number": "Bandnummer",
+        "release_date": "Erscheinungsdatum (JJJJ-MM-TT)",
+        "isbn": "ISBN",
+        "page_count": "Seiten"
+      },
+      "option": {
+        "status": {
+          "ongoing": "Laufend",
+          "ended": "Abgeschlossen",
+          "hiatus": "Pausiert",
+          "cancelled": "Abgebrochen"
+        },
+        "reading_direction": {
+          "ltr": "Von links nach rechts",
+          "rtl": "Von rechts nach links (Manga)",
+          "vertical": "Vertikal"
+        }
+      },
+      "role": {
+        "author": "Autor",
+        "writer": "Texter",
+        "artist": "Zeichner",
+        "penciller": "Bleistiftzeichner",
+        "inker": "Tuschezeichner",
+        "colorist": "Kolorist",
+        "letterer": "Letterer",
+        "cover_artist": "Covergestalter",
+        "editor": "Herausgeber",
+        "translator": "Übersetzer"
+      },
+      "error": {
+        "required": "Dieses Feld darf nicht leer sein.",
+        "integer": "Gib eine ganze Zahl ein.",
+        "number": "Gib eine Zahl ein.",
+        "range": "Gib einen Wert zwischen {{min}} und {{max}} ein.",
+        "language": "Nimm einen Sprachcode wie de oder en.",
+        "date": "Nimm die Form 2019, 2019-05 oder 2019-05-17.",
+        "isbn": "Das sieht nicht wie eine ISBN aus.",
+        "long": "Das ist zu lang (höchstens {{max}} Zeichen)."
+      }
+    },
+    "identify": {
+      "title": "Identifizieren",
+      "intro": "Durchsuche einen Anbieter von Hand. Die gewählte Zuordnung wird gemerkt; ihre Metadaten füllen, was deine Dateien und Änderungen leer ließen.",
+      "provider": "Anbieter",
+      "query": "Suchtext",
+      "placeholder": "Titel oder ISBN",
+      "search": "Suchen",
+      "searching": "Suche läuft …",
+      "none": "Nichts gefunden. Versuche einen anderen Titel oder Anbieter.",
+      "use": "Diesen Treffer nehmen",
+      "useCover": "Nur das Cover nehmen",
+      "open": "Beim Anbieter öffnen",
+      "scraper": "Dieser Anbieter liest eine Webseite aus. Die Suche kann dauern.",
+      "noProvider": "Für diese Art von Bibliothek ist kein Anbieter eingeschaltet. Ein Admin kann unter Metadaten einen einschalten.",
+      "score": "Übereinstimmung {{percent}} %"
+    },
+    "review": {
+      "title": "Zur Prüfung",
+      "short": "Zur Prüfung",
+      "link": "Prüfliste, {{count}} offen",
+      "count_one": "{{count}} Eintrag wartet auf eine Entscheidung",
+      "count_other": "{{count}} Einträge warten auf eine Entscheidung",
+      "intro": "Bei diesen Einträgen gibt es mehrere mögliche Treffer. Bestätige den richtigen, wähle einen anderen, suche von Hand oder sag, dass keiner passt.",
+      "empty": "Nichts zu prüfen. Jeder Eintrag hat einen Treffer oder es wurde nichts gefunden.",
+      "series": "Reihe",
+      "book": "Band",
+      "best": "Bester Treffer {{percent}} %",
+      "search": "Von Hand suchen",
+      "edit": "Bearbeiten",
+      "reject": "Nicht dieser",
+      "candidates": "Kandidaten",
+      "confirm": "Bestätigen",
+      "pick": "Diesen nehmen",
+      "confirmFor": "{{title}} nehmen",
+      "more_one": "{{count}} weiteren zeigen",
+      "more_other": "{{count}} weitere zeigen"
     }
   }
 }

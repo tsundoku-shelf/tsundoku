@@ -299,6 +299,7 @@ func TestManualCover(t *testing.T) {
 	if err := e.svc.Reset(ctx, book(1), metadata.FieldCover); err != nil {
 		t.Fatal(err)
 	}
+	e.idle() // the refresh of the volume must be done before the next write
 	if err := e.svc.Reset(ctx, series(1), metadata.FieldCover); err != nil {
 		t.Fatal(err)
 	}

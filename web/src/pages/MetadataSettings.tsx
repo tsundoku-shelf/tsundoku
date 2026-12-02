@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider, type SettingField } from '../api'
 import { MetadataRefresh } from '../components/MetadataRefresh'
+import { ReviewLink } from '../components/ReviewLink'
 import { errorText } from './errors'
 
 const KINDS: MediaKind[] = ['book', 'manga', 'comic']
@@ -48,7 +49,10 @@ export default function MetadataSettings() {
                   <strong>{l.name}</strong>
                   <span className="badge">{t(`kinds.${l.kind}`)}</span>
                 </span>
-                <MetadataRefresh libraryId={l.id} />
+                <span className="lib-actions">
+                  <ReviewLink libraryId={l.id} always />
+                  <MetadataRefresh libraryId={l.id} />
+                </span>
               </li>
             ))}
           </ul>

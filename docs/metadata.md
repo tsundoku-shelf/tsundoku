@@ -240,6 +240,51 @@ Further statuses: `confirmed` (a person chose a candidate or entered an ID, or a
 `rejected` ("none of these"; never searched automatically again, a manual `set` overrides it).
 A match is stored per entry **and provider**, so several providers can contribute to one series.
 
+## Editing by hand
+
+Librarians and admins can correct metadata in the web UI: **Edit metadata** on a series page, and the
+pencil on a volume. Readers see none of it and the server answers 403 to them. Everything below
+respects library access and age limits (404 for entries a user may not see).
+
+**Origin of a value.** `metadata_field_sources` has a `kind` column (migration 0009):
+
+| Origin shown | Stored as | Meaning |
+|---|---|---|
+| a provider name | row, kind `provider` | written by that provider; may be replaced on refresh |
+| NFO | row, kind `nfo` | read from `series.nfo` (the scanner records it, per field) |
+| Manual | row, kind `manual` | edited in the UI |
+| File | no row (or provider `''`) | read by the scanner from the file, folder or file name |
+
+Only `provider` rows count as "owned by a provider" in the merge; `nfo`, `manual` and no row are all
+local, so the precedence rules above are unchanged. The scanner does not record "file" per field
+(too costly for books): a non-empty value without a row is shown as File. When a file is read again
+it clears the volume's rows; when `series.nfo` is read again it sets the rows of its fields to `nfo`
+and replaces the locks with its `<lockedfield>` entries.
+
+**Edit.** Only fields whose value differs from the current one are written, so a form can send
+everything. They become `manual` and providers never overwrite them. Clearing a field to empty
+makes it replaceable again (use a lock to keep it empty). **Locks** can be set per field (`locked`),
+also while empty; a reset keeps the lock. **Reset** removes the value so providers may fill it again
+and queues a refresh; a title goes back to the folder or file name and becomes replaceable. Resetting
+a cover removes it (a series gets `cover.jpg` of its folder back at the next scan).
+
+**Cover.** An uploaded image (JPEG, PNG or WebP, 10 MiB at most, checked by content) or a candidate's
+cover is stored like provider covers and becomes a manual value. A candidate's cover is fetched
+through the provider's rate limited client, only from http(s) hosts that do not resolve to private
+addresses. Candidate covers shown in the UI are loaded through our server too (`candidate-cover`),
+because the page's CSP allows images from our own origin only.
+
+**Identify.** A live search at one enabled provider (the query defaults to what the matcher uses).
+Choosing a candidate stores the match (`set`) and queues a high priority refresh. That fills fields
+that are empty or provider-owned; values from files, the NFO or manual edits stay, so reset a field
+first if the provider should replace it. A provider without series search (Open Library) cannot be
+used to identify a series.
+
+**Review queue.** `/library/{id}/review` lists the pending matches with the entry's cover next to its
+candidates (cover, title, year, people, provider, score as a bar). Actions: confirm the best one,
+use another candidate, search manually, edit, or "Not this one" (reject). The list loads on demand;
+the library header and the metadata settings page link to it with the number waiting.
+
 ## Which value wins (precedence)
 
 Per field, highest first:
@@ -345,6 +390,12 @@ Admin and librarian (only for libraries they may see; others answer 404):
 | `GET /api/v1/libraries/{id}/metadata/review?limit=&offset=` | matches waiting for a decision, with candidates; served from a partial index |
 | `GET /api/v1/series/{id}/metadata/matches`, `GET /api/v1/books/{id}/metadata/matches` | stored matches of one entry |
 | `POST /api/v1/series/{id}/metadata/match`, `POST /api/v1/books/{id}/metadata/match` | `{"provider", "action": "confirm" \| "set" \| "reject", "external_id"}`: `confirm` accepts a stored candidate, `set` any ID entered by hand, `reject` says none fits. Confirming and setting queue a refresh that applies the metadata |
+| `GET /api/v1/series/{id}/metadata`, `GET /api/v1/books/{id}/metadata` | `values`, `origins` (`file`, `nfo`, `manual` or provider ID, only for fields with a value), `locked`, `fields`, `roles`, `search_providers`, `cover_url` |
+| `PATCH` the same | edit fields (`title`, `sort_title`, `original_title`, `alt_titles`, `summary`, `publisher`, `year`, `language`, `status`, `total_volumes`, `age_rating`, `reading_direction`, `genres`, `tags`, `authors` [`{name, role}`] for series; `title`, `number` (null clears), `isbn`, `release_date`, `page_count`, ... for books) and `"locked": {"field": true\|false}`; 400 with `error` and `field` if invalid; answers like GET |
+| `POST .../metadata/reset/{field}` | drop the value (see above), queue a refresh; answers like GET |
+| `GET .../metadata/search?provider=&q=` | live search; `{"items": [candidates with score, cover_url, cover_proxy, year, authors, summary]}`; 503 if the provider is busy, 502 if it failed |
+| `GET .../metadata/candidate-cover?provider=&url=` | the image of a candidate through the provider's client |
+| `PUT /api/v1/series/{id}/cover`, `PUT /api/v1/books/{id}/cover` | image as body (`image/*`) or multipart field `file`, or JSON `{"provider", "url"}` |
 | `GET /api/v1/metadata/jobs` | queue counts: `queued`, `delayed`, `running`, `failed` |
 
 ## For provider authors

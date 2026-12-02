@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Jeansy91/tsundoku/internal/library"
@@ -330,6 +331,30 @@ func dropSource(ctx context.Context, q queryer, t Target, field Field) error {
 	return err
 }
 
+// inTx runs fn in a transaction. SQLite answers a write that races with another writer's commit with
+// SQLITE_BUSY at once (busy_timeout does not apply), so the whole transaction is tried again.
+func (s *Service) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	for attempt := 0; ; attempt++ {
+		tx, err := s.DB.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		if err = fn(tx); err == nil {
+			err = tx.Commit()
+		} else {
+			tx.Rollback()
+		}
+		if err == nil || attempt >= 6 || !strings.Contains(err.Error(), "SQLITE_BUSY") {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 40 * time.Millisecond):
+		}
+	}
+}
+
 // Edit applies a manual edit. Every field whose value differs from the current one becomes a manual
 // value (kind "manual" in metadata_field_sources), which providers never overwrite. Locks are set
 // and removed as asked. Nothing is written if the patch is invalid.
@@ -337,11 +362,10 @@ func (s *Service) Edit(ctx context.Context, t Target, p Patch) error {
 	if err := p.clean(t.Type); err != nil {
 		return err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+	return s.inTx(ctx, func(tx *sql.Tx) error { return s.edit(ctx, tx, t, &p) })
+}
+
+func (s *Service) edit(ctx context.Context, tx *sql.Tx, t Target, p *Patch) error {
 	// The first statement of a transaction is a write, see process.
 	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET id = id WHERE id = ?`, t.ID)
 	if err != nil {
@@ -401,7 +425,7 @@ func (s *Service) Edit(ctx context.Context, t Target, p Patch) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 // View is an entry with the origin of each value.
@@ -467,11 +491,21 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 		return bad("field", "unknown field %q", field)
 	}
 	var coverPath string
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
+	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath) }); err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	if coverPath != "" {
+		if err := os.Remove(coverPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			s.log().Warn("metadata: remove cover", "target", t, "err", err)
+		}
+	}
+	if err := s.Refresh(ctx, t); err != nil && !errors.Is(err, ErrNoProviders) {
+		return err
+	}
+	return nil
+}
+
+func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, coverPath *string) error {
 	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET id = id WHERE id = ?`, t.ID)
 	if err != nil {
 		return err
@@ -483,9 +517,9 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 	case FieldReadingDirection:
 		_, err = tx.ExecContext(ctx, `UPDATE series SET reading_direction = NULL WHERE id = ?`, t.ID)
 	case FieldCover:
-		coverPath = library.BookCoverPath(s.DataDir, t.ID)
+		*coverPath = library.BookCoverPath(s.DataDir, t.ID)
 		if t.Type == TargetSeries {
-			coverPath = library.SeriesCoverPath(s.DataDir, t.ID)
+			*coverPath = library.SeriesCoverPath(s.DataDir, t.ID)
 			_, err = tx.ExecContext(ctx, `UPDATE series SET cover_url = NULL, cover_mtime = NULL WHERE id = ?`, t.ID)
 		} else {
 			_, err = tx.ExecContext(ctx, `UPDATE books SET cover_url = NULL, has_cover = 0 WHERE id = ?`, t.ID)
@@ -514,17 +548,6 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 		err = dropSource(ctx, tx, t, field)
 	}
 	if err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	if coverPath != "" {
-		if err := os.Remove(coverPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			s.log().Warn("metadata: remove cover", "target", t, "err", err)
-		}
-	}
-	if err := s.Refresh(ctx, t); err != nil && !errors.Is(err, ErrNoProviders) {
 		return err
 	}
 	return nil
@@ -562,9 +585,7 @@ func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) erro
 	if len(data) > MaxCoverBytes {
 		return bad("cover", "the image is too large (at most %d MiB)", MaxCoverBytes>>20)
 	}
-	switch http.DetectContentType(data) {
-	case "image/jpeg", "image/png", "image/webp":
-	default:
+	if !IsImage(data) {
 		return bad("cover", "the cover must be a JPEG, PNG or WebP image")
 	}
 	thumb, err := media.Thumbnail(data)
@@ -575,59 +596,103 @@ func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) erro
 	if t.Type == TargetSeries {
 		dst = library.SeriesCoverPath(s.DataDir, t.ID)
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
 	set := `cover_url = NULL`
 	if t.Type == TargetBook {
 		set += `, has_cover = 1, updated_at = datetime('now')`
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, t.ID)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrTargetGone
-	}
-	if err := markSource(ctx, tx, t, FieldCover, "", KindManual); err != nil {
-		return err
-	}
-	if err := media.WriteFileAtomic(dst, thumb); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, t.ID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrTargetGone
+		}
+		if err := markSource(ctx, tx, t, FieldCover, "", KindManual); err != nil {
+			return err
+		}
+		return media.WriteFileAtomic(dst, thumb)
+	})
 }
 
-// SetCoverURL downloads a candidate's cover through the (rate limited) client of the provider it
-// came from and stores it like an upload. Only http(s) URLs of public hosts are fetched.
+// SetCoverURL downloads a candidate's cover (see FetchImage) and stores it like an upload.
 func (s *Service) SetCoverURL(ctx context.Context, t Target, provider, rawURL string) error {
-	info, err := loadInfo(ctx, s.DB, t)
+	data, err := s.FetchImage(ctx, t, provider, rawURL)
 	if err != nil {
 		return err
+	}
+	return s.SetCoverImage(ctx, t, data)
+}
+
+// FetchImage downloads an image through the (rate limited) client of the provider it came from.
+// Only http(s) URLs of public hosts are fetched, and only if the answer is an image.
+func (s *Service) FetchImage(ctx context.Context, t Target, provider, rawURL string) ([]byte, error) {
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return nil, err
 	}
 	a, err := s.activeProvider(ctx, info, provider)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return bad("url", "the cover URL must be an http or https address")
+		return nil, bad("url", "the cover URL must be an http or https address")
 	}
 	if !s.AllowPrivateHosts {
 		if err := publicHost(ctx, u.Hostname()); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	resp, err := a.Client.Do(ctx, Request{URL: u.String(), NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
 	if err != nil {
-		return fmt.Errorf("download cover: %w", err)
+		return nil, fmt.Errorf("download cover: %w", err)
 	}
 	if resp.Status != http.StatusOK {
-		return bad("url", "the cover could not be downloaded (HTTP %d)", resp.Status)
+		return nil, bad("url", "the cover could not be downloaded (HTTP %d)", resp.Status)
 	}
-	return s.SetCoverImage(ctx, t, resp.Body)
+	if !IsImage(resp.Body) {
+		return nil, bad("url", "the address does not deliver a JPEG, PNG or WebP image")
+	}
+	return resp.Body, nil
+}
+
+// IsImage reports whether data is a JPEG, PNG or WebP image.
+func IsImage(data []byte) bool { return ImageType(data) != "" }
+
+// ImageType returns the content type of a JPEG, PNG or WebP image, else "".
+func ImageType(data []byte) string {
+	switch ct := http.DetectContentType(data); ct {
+	case "image/jpeg", "image/png", "image/webp":
+		return ct
+	}
+	return ""
+}
+
+// ProviderRef names a provider that can search for an entry.
+type ProviderRef struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Scraper bool   `json:"scraper"`
+}
+
+// SearchProviders lists the enabled providers that can search for this series or book, in priority order.
+func (s *Service) SearchProviders(ctx context.Context, t Target) ([]ProviderRef, error) {
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return nil, err
+	}
+	active, err := s.Registry.Active(ctx, info.Media)
+	if err != nil {
+		return nil, err
+	}
+	out := []ProviderRef{}
+	for _, a := range active {
+		if (t.Type == TargetSeries && a.Info.Capabilities.SeriesSearch) || (t.Type == TargetBook && a.Info.Capabilities.BookSearch) {
+			out = append(out, ProviderRef{ID: a.Info.ID, Name: a.Info.Name, Scraper: a.Info.Scraper})
+		}
+	}
+	return out, nil
 }
 
 func publicHost(ctx context.Context, host string) error {

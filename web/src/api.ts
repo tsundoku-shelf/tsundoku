@@ -110,6 +110,10 @@ export type Series = {
   status: string | null
   total_volumes: number | null
   summary?: string | null
+  publisher?: string | null
+  language?: string | null
+  genres?: string[]
+  tags?: string[]
   book_count: number
   cover_url: string
 }
@@ -141,11 +145,14 @@ export class ApiError extends Error {
   status: number
   code?: string
   retryAfter?: number
-  constructor(status: number, message: string, code?: string, retryAfter?: number) {
+  /** The input the server found wrong (metadata edits), e.g. "year". */
+  field?: string
+  constructor(status: number, message: string, code?: string, retryAfter?: number, field?: string) {
     super(message)
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
+    this.field = field
   }
 }
 
@@ -156,25 +163,31 @@ export function setUnauthorizedHandler(fn: () => void) {
 }
 
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  return request<T>(method, path, body === undefined ? undefined : { 'Content-Type': 'application/json' }, body === undefined ? undefined : JSON.stringify(body))
+}
+
+/** Sends a file as the raw request body (cover upload); the server reads the image type from the bytes. */
+export async function apiUpload<T = void>(method: string, path: string, file: File): Promise<T> {
+  return request<T>(method, path, { 'Content-Type': file.type || 'application/octet-stream' }, file)
+}
+
+async function request<T>(method: string, path: string, headers: Record<string, string> | undefined, body: BodyInit | undefined): Promise<T> {
+  const res = await fetch(`/api/v1${path}`, { method, credentials: 'same-origin', headers, body })
   if (!res.ok) {
     let message = `HTTP ${res.status}`
     let code: string | undefined
+    let field: string | undefined
     try {
       const body = await res.json()
       message = body.error ?? message
       code = body.code
+      field = body.field
     } catch {
       // not JSON
     }
     if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized()
     const retry = Number(res.headers.get('Retry-After')) || undefined
-    throw new ApiError(res.status, message, code, retry)
+    throw new ApiError(res.status, message, code, retry, field)
   }
   if (res.status === 204) return undefined as T
   return res.json()

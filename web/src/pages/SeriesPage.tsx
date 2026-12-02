@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
+import { atLeast, useAuth } from '../auth'
+import { EditSheet } from '../components/metadata/EditSheet'
 import { volumeEntry } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
 import { splitRows, useWidth } from '../components/shelf/rows'
@@ -25,6 +27,8 @@ function nextToRead(books: Book[]): { book: Book; resume: boolean } | null {
 export default function SeriesPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
+  const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
+  const [editing, setEditing] = useState<{ type: 'series' | 'book'; id: number; title: string } | null>(null)
   const q = useQuery({ queryKey: ['series', id], queryFn: () => api<{ series: Series; books: Book[] }>('GET', `/series/${id}`) })
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
@@ -46,12 +50,31 @@ export default function SeriesPage() {
             </span>
           )}
         </div>
-        {next && (
-          <Link to={`/read/${next.book.id}`} className="button primary read-action">
-            {t(next.resume ? 'library.continueReading' : 'library.startReading')}
-          </Link>
-        )}
+        <div className="head-actions">
+          {series && canEdit && (
+            <button type="button" onClick={() => setEditing({ type: 'series', id: series.id, title: series.title })}>
+              {t('metadata.edit.open')}
+            </button>
+          )}
+          {next && (
+            <Link to={`/read/${next.book.id}`} className="button primary read-action">
+              {t(next.resume ? 'library.continueReading' : 'library.startReading')}
+            </Link>
+          )}
+        </div>
       </div>
+      {series && (series.summary || series.genres?.length || series.year || series.publisher) && (
+        <section className="series-about" aria-label={t('metadata.about')}>
+          {series.summary && <p className="series-summary">{series.summary}</p>}
+          <ul className="chips about-chips">
+            {[series.year, series.publisher, series.status && t(`metadata.edit.option.status.${series.status}`), ...(series.genres ?? [])]
+              .filter(Boolean)
+              .map((c) => (
+                <li key={String(c)} className="chip static">{c}</li>
+              ))}
+          </ul>
+        </section>
+      )}
       {q.isError && (
         <p className="error">{q.error instanceof ApiError && q.error.status === 404 ? t('library.notFound') : t('errors.network')}</p>
       )}
@@ -69,11 +92,12 @@ export default function SeriesPage() {
               <div className="section-head">
                 <h2 className="label">{t('library.range', { from: start, to: start + row.length - 1 })}</h2>
               </div>
-              <Shelf entries={row.map((b) => volumeEntry(b, t))} />
+              <Shelf entries={row.map((b) => volumeEntry(b, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined))} />
             </motion.section>
           )
         })}
       </div>
+      {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
     </motion.div>
   )
 }

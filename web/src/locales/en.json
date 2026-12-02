@@ -126,7 +126,8 @@
     "continue": "Continue",
     "copy": "Copy",
     "copied": "Copied",
-    "download": "Download"
+    "download": "Download",
+    "close": "Close"
   },
   "errors": {
     "invalidCredentials": "Wrong username or password.",
@@ -564,6 +565,143 @@
       "domainHint": "The Amazon store that is read, e.g. amazon.de for German libraries. Product details are read in English and German.",
       "storeHint": "The Kobo store as country/language, e.g. de/de for German libraries.",
       "languageHint": "Language of summaries and covers; empty means German, then English."
+    },
+    "about": "About this series",
+    "origin": {
+      "title": "Where this value comes from",
+      "file": "File",
+      "nfo": "NFO",
+      "manual": "Manual"
+    },
+    "edit": {
+      "titleSeries": "Edit metadata",
+      "titleBook": "Edit volume metadata",
+      "open": "Edit metadata",
+      "editVolume": "Edit metadata of {{title}}",
+      "identify": "Identify",
+      "cover": "Cover",
+      "upload": "Upload image",
+      "coverFromCandidates": "Pick from search results",
+      "resetCover": "Remove cover",
+      "uploadHint": "JPEG, PNG or WebP, up to 10 MB. Providers will not replace a cover you set.",
+      "locked": "Locked",
+      "lock": "Lock {{field}}",
+      "unlock": "Unlock {{field}}",
+      "lockHint": "Locked fields are never changed by providers, not even while empty.",
+      "unlockHint": "Allow providers to change this field again",
+      "reset": "Reset {{field}} to provider",
+      "resetHint": "Remove this value so providers can fill it in again",
+      "resetConfirm": "This value comes from your files. Remove it so providers can fill it in?",
+      "resetDone": "Reset. A provider may fill it in again in a moment.",
+      "refreshQueued": "Queued. New values show up in a moment.",
+      "discard": "Discard your changes?",
+      "saving": "Saving…",
+      "unset": "Not set",
+      "addEntry": "Type and press Enter",
+      "removeEntry": "Remove {{name}}",
+      "authorName": "Name",
+      "authorRole": "Role",
+      "removeAuthor": "Remove {{name}}",
+      "addAuthor": "Add person",
+      "group": {
+        "titles": "Titles",
+        "about": "Details",
+        "tags": "Genres and tags",
+        "edition": "Edition"
+      },
+      "field": {
+        "title": "Title",
+        "sort_title": "Sort title",
+        "original_title": "Original title",
+        "alt_titles": "Alternative titles",
+        "summary": "Summary",
+        "authors": "People",
+        "publisher": "Publisher",
+        "year": "Year",
+        "language": "Language code (e.g. en)",
+        "status": "Status",
+        "total_volumes": "Total volumes",
+        "age_rating": "Age rating",
+        "reading_direction": "Reading direction",
+        "genres": "Genres",
+        "tags": "Tags",
+        "number": "Volume number",
+        "release_date": "Release date (YYYY-MM-DD)",
+        "isbn": "ISBN",
+        "page_count": "Pages"
+      },
+      "option": {
+        "status": {
+          "ongoing": "Ongoing",
+          "ended": "Completed",
+          "hiatus": "On hiatus",
+          "cancelled": "Cancelled"
+        },
+        "reading_direction": {
+          "ltr": "Left to right",
+          "rtl": "Right to left (manga)",
+          "vertical": "Vertical"
+        }
+      },
+      "role": {
+        "author": "Author",
+        "writer": "Writer",
+        "artist": "Artist",
+        "penciller": "Penciller",
+        "inker": "Inker",
+        "colorist": "Colorist",
+        "letterer": "Letterer",
+        "cover_artist": "Cover artist",
+        "editor": "Editor",
+        "translator": "Translator"
+      },
+      "error": {
+        "required": "This field must not be empty.",
+        "integer": "Enter a whole number.",
+        "number": "Enter a number.",
+        "range": "Enter a value between {{min}} and {{max}}.",
+        "language": "Use a language code such as en or de.",
+        "date": "Use the form 2019, 2019-05 or 2019-05-17.",
+        "isbn": "This does not look like an ISBN.",
+        "long": "This is too long (at most {{max}} characters)."
+      }
+    },
+    "identify": {
+      "title": "Identify",
+      "intro": "Search a provider by hand. The match you choose is remembered; its metadata fills in what your files and edits left empty.",
+      "provider": "Provider",
+      "query": "Search text",
+      "placeholder": "Title or ISBN",
+      "search": "Search",
+      "searching": "Searching…",
+      "none": "Nothing found. Try another title or provider.",
+      "use": "Use this match",
+      "useCover": "Use cover only",
+      "open": "Open at provider",
+      "scraper": "This provider reads a web page. Searching can be slow.",
+      "noProvider": "No provider is switched on for this kind of library. An admin can switch one on under Metadata.",
+      "score": "Match {{percent}} %"
+    },
+    "review": {
+      "title": "To review",
+      "short": "To review",
+      "link": "Review queue, {{count}} waiting",
+      "count_one": "{{count}} entry waits for a decision",
+      "count_other": "{{count}} entries wait for a decision",
+      "intro": "These entries have several plausible matches. Confirm the right one, pick another, search by hand, or say that none fits.",
+      "empty": "Nothing to review. Every entry has a match or none was found.",
+      "series": "Series",
+      "book": "Volume",
+      "best": "Best match {{percent}} %",
+      "search": "Search manually",
+      "edit": "Edit",
+      "reject": "Not this one",
+      "candidates": "Candidates",
+      "confirm": "Confirm",
+      "pick": "Use this",
+      "confirmFor": "Use {{title}}",
+      "more_one": "Show {{count}} more",
+      "more_other": "Show {{count}} more"
     }
   }
 }
