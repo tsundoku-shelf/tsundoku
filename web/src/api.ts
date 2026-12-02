@@ -16,7 +16,11 @@ export type User = {
   created_at: string
   last_login_at: string | null
   mfa_enabled: boolean
+  has_password: boolean
+  sso: boolean
 }
+
+export type Identity = { id: number; issuer: string; email: string | null; created_at: string; last_login_at: string | null }
 
 export type MFAStatus = { totp: boolean; passkeys: number; recovery_codes_left: number }
 
@@ -31,6 +35,8 @@ export type AuthStatus = {
   setup_required: boolean
   user: User | null
   password_min_length: number
+  password_login: boolean
+  sso: { name: string } | null
 }
 
 export type Session = {

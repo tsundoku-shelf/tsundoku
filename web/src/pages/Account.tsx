@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError, type Session, type User } from '../api'
+import { api, ApiError, type Identity, type Session, type User } from '../api'
 import { errorText } from './errors'
-import Security from './Security'
+import Security, { PasswordDialog } from './Security'
 
-export default function Account({ user, minLength }: { user: User; minLength: number }) {
+export default function Account({ user, minLength, sso }: { user: User; minLength: number; sso: string | null }) {
   const { t } = useTranslation()
   return (
     <>
@@ -15,8 +15,9 @@ export default function Account({ user, minLength }: { user: User; minLength: nu
         {user.username} · {t(`roles.${user.role}`)}
       </p>
       <Profile user={user} />
-      <Password minLength={minLength} />
+      <Password minLength={minLength} hasPassword={user.has_password} />
       <Security />
+      {sso && <LinkedAccounts provider={sso} />}
       <Sessions />
     </>
   )
@@ -51,7 +52,7 @@ function Profile({ user }: { user: User }) {
   )
 }
 
-function Password({ minLength }: { minLength: number }) {
+function Password({ minLength, hasPassword }: { minLength: number; hasPassword: boolean }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const empty = { current: '', next: '', confirm: '' }
@@ -62,6 +63,7 @@ function Password({ minLength }: { minLength: number }) {
     onSuccess: () => {
       setF(empty)
       qc.invalidateQueries({ queryKey: ['sessions'] })
+      qc.invalidateQueries({ queryKey: ['auth'] })
     },
   })
   const submit = (e: FormEvent) => {
@@ -72,13 +74,16 @@ function Password({ minLength }: { minLength: number }) {
   return (
     <section className="card">
       <h2>{t('account.password')}</h2>
+      {!hasPassword && <p className="muted small">{t('account.noPassword')}</p>}
       <form className="form" onSubmit={submit}>
         {/* Lets password managers attach the new password to the right account. */}
         <input type="text" name="username" autoComplete="username" hidden readOnly />
-        <label>
-          {t('account.currentPassword')}
-          <input type="password" autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-        </label>
+        {hasPassword && (
+          <label>
+            {t('account.currentPassword')}
+            <input type="password" autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
+          </label>
+        )}
         <label>
           {t('account.newPassword')}
           <input type="password" autoComplete="new-password" required minLength={minLength} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
@@ -91,12 +96,16 @@ function Password({ minLength }: { minLength: number }) {
         {mismatch && <p className="error">{t('errors.passwordMismatch')}</p>}
         {change.isError && (
           <p className="error">
-            {change.error instanceof ApiError && change.error.status === 403 ? t('errors.currentPasswordWrong') : errorText(t, change.error)}
+            {change.error instanceof ApiError && change.error.code === 'reauth_required'
+              ? t('errors.reauthRequired')
+              : change.error instanceof ApiError && change.error.status === 403
+                ? t('errors.currentPasswordWrong')
+                : errorText(t, change.error)}
           </p>
         )}
         {change.isSuccess && <p className="ok">{t('account.passwordChanged')}</p>}
         <button className="primary" disabled={change.isPending}>
-          {t('account.changePassword')}
+          {hasPassword ? t('account.changePassword') : t('account.setPassword')}
         </button>
       </form>
     </section>
@@ -151,4 +160,70 @@ function describeAgent(ua: string): string {
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''
   if (browser && os) return `${browser} · ${os}`
   return browser || os || ua.slice(0, 60)
+}
+
+/** Accounts at the single sign-on provider linked to this user. */
+function LinkedAccounts({ provider }: { provider: string }) {
+  const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
+  const list = useQuery({ queryKey: ['identities'], queryFn: () => api<Identity[]>('GET', '/auth/identities') })
+  const [dialog, setDialog] = useState<'link' | Identity | null>(null)
+  const params = new URLSearchParams(window.location.search)
+  const linked = params.get('sso') === 'linked'
+  const ssoError = params.get('sso_error')
+  const fmt = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString(i18n.language)
+
+  return (
+    <section className="card">
+      <div className="title-row">
+        <h2>{t('sso.linked', { provider })}</h2>
+        <button onClick={() => setDialog('link')}>{t('sso.link', { provider })}</button>
+      </div>
+      <p className="muted small">{t('sso.linkedHint', { provider })}</p>
+      {linked && <p className="ok">{t('sso.linkedOk')}</p>}
+      {ssoError && <p className="error">{t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.server'), provider })}</p>}
+      <ul className="list">
+        {list.data?.map((i) => (
+          <li key={i.id}>
+            <div>
+              <strong>{i.email ?? provider}</strong>
+              <div className="muted small">
+                {t('security.added', { when: fmt(i.created_at) })}
+                {i.last_login_at && ` · ${t('security.lastUsed', { when: fmt(i.last_login_at) })}`}
+              </div>
+            </div>
+            <button className="danger" onClick={() => setDialog(i)}>
+              {t('sso.unlink')}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <AnimatePresence>
+        {dialog === 'link' && (
+          <PasswordDialog
+            title={t('sso.link', { provider })}
+            text={t('sso.linkText', { provider })}
+            action={t('actions.continue')}
+            run={(pw) => api<{ url: string }>('POST', '/auth/oidc/link', { current_password: pw })}
+            onClose={() => setDialog(null)}
+            onDone={(res) => window.location.assign(res.url)}
+          />
+        )}
+        {dialog && dialog !== 'link' && (
+          <PasswordDialog
+            title={t('sso.unlinkTitle', { provider })}
+            action={t('sso.unlink')}
+            danger
+            run={(pw) => api('DELETE', `/auth/identities/${dialog.id}`, { current_password: pw })}
+            onClose={() => setDialog(null)}
+            onDone={() => {
+              setDialog(null)
+              qc.invalidateQueries({ queryKey: ['identities'] })
+              qc.invalidateQueries({ queryKey: ['auth'] })
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </section>
+  )
 }

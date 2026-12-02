@@ -18,6 +18,8 @@ const (
 	CeremonyPasskeyLogin
 	// CeremonyPasskeyRegister: a signed-in user adds a passkey.
 	CeremonyPasskeyRegister
+	// CeremonyOIDC: the browser was sent to the single sign-on provider and will come back.
+	CeremonyOIDC
 )
 
 // CeremonyTTL is how long a pending step may take.
@@ -34,8 +36,12 @@ type Ceremony struct {
 	Persistent bool  // "stay signed in", carried from the first step
 	WebAuthn   *webauthn.SessionData
 	Name       string // name for a passkey being registered
-	expires    time.Time
-	attempts   int
+	// OIDC: state and nonce sent to the provider, and the PKCE code verifier.
+	State, Nonce, Verifier string
+	// TTL overrides CeremonyTTL.
+	TTL      time.Duration
+	expires  time.Time
+	attempts int
 }
 
 // Ceremonies holds pending ceremonies in memory; a restart just means starting over.
@@ -66,7 +72,11 @@ func (cs *Ceremonies) Start(c *Ceremony) string {
 		}
 	}
 	id := rand.Text()
-	c.expires = now.Add(CeremonyTTL)
+	ttl := CeremonyTTL
+	if c.TTL > 0 {
+		ttl = c.TTL
+	}
+	c.expires = now.Add(ttl)
 	cs.m[id] = c
 	return id
 }

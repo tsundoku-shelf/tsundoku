@@ -58,7 +58,8 @@ Metadata is also kept on disk, so the library stays complete without Tsundoku:
 Per user: visible libraries, requests without approval, and an optional age rating limit
 (e.g. for children's accounts). On first start, the admin account is created with a setup token
 from the server log. Users can sign in with passkeys and protect their account with a second
-factor (passkey or authenticator app, plus recovery codes). Passwords are hashed with Argon2id,
+factor (passkey or authenticator app, plus recovery codes). Single sign-on works with OpenID Connect
+providers such as Authelia, Authentik and Keycloak. Passwords are hashed with Argon2id,
 sessions are server-side, and logins are throttled; see [authentication](docs/authentication.md).
 
 ## Tech stack
@@ -114,6 +115,7 @@ Configuration via environment variables:
 | `TSUNDOKU_DATA_DIR` | `./data` | database, covers and cache |
 | `TSUNDOKU_SCAN_INTERVAL` | `1h` | how often all libraries are rescanned (`30m`, `6h`, `0` = only at startup and on request) |
 | `TSUNDOKU_PUBLIC_URL` | (none) | address users open, e.g. `https://books.example.com`; passkeys are bound to its host name |
+| `TSUNDOKU_OIDC_*` | (none) | single sign-on, see [authentication](docs/authentication.md#single-sign-on-openid-connect) |
 | `TSUNDOKU_TRUSTED_PROXIES` | (none) | reverse proxies allowed to set `X-Forwarded-For`, e.g. `172.16.0.0/12` ([why](docs/authentication.md#behind-a-reverse-proxy)) |
 
 ### Adding a language

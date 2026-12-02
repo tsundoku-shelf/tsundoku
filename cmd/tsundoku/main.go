@@ -84,6 +84,7 @@ func run() error {
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
+			OIDC: cfg.OIDC,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

@@ -14,4 +14,9 @@ services:
     #   TSUNDOKU_PUBLIC_URL: https://books.example.com
     #   # Behind a reverse proxy (Traefik, Caddy, nginx ...): its address or network.
     #   TSUNDOKU_TRUSTED_PROXIES: 172.16.0.0/12
+    #   # Single sign-on (see docs/authentication.md):
+    #   TSUNDOKU_OIDC_ISSUER: https://auth.example.com
+    #   TSUNDOKU_OIDC_CLIENT_ID: tsundoku
+    #   TSUNDOKU_OIDC_CLIENT_SECRET: change-me
+    #   TSUNDOKU_OIDC_NAME: Authelia
     restart: unless-stopped

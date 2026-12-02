@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -363,10 +364,24 @@ func (a *authAPI) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 
 // ---- Managing second factors (signed in) ----
 
+// reauthWindow is how recent a sign-in must be to stand in for the password of an SSO account.
+const reauthWindow = 10 * time.Minute
+
 // requirePassword checks the current password before changes to sign-in methods, so that someone
 // who only got hold of a session (an unlocked device, a stolen cookie) cannot add their own
 // passkey or switch off the user's.
+//
+// Accounts created through single sign-on have no password. For them, the sign-in itself must be
+// recent instead: within reauthWindow, else they are asked to sign in again (code
+// "reauth_required").
 func (a *authAPI) requirePassword(w http.ResponseWriter, r *http.Request, password string) bool {
+	if u := currentUser(r); !u.HasPassword {
+		if time.Since(currentSession(r).CreatedAt) < reauthWindow {
+			return true
+		}
+		writeErrorCode(w, http.StatusForbidden, "reauth_required", "please sign in again to confirm it's you")
+		return false
+	}
 	err := a.store.CheckCurrentPassword(r.Context(), a.guard, currentUser(r).ID, password, remoteIP(r))
 	var te *auth.ThrottledError
 	switch {

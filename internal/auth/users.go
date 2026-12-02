@@ -51,7 +51,9 @@ type User struct {
 	LibraryIDs   []int64 `json:"library_ids"` // libraries the user may see; ignored for admins
 	CreatedAt    string  `json:"created_at"`
 	LastLoginAt  *string `json:"last_login_at"`
-	MFAEnabled   bool    `json:"mfa_enabled"` // has a passkey or TOTP
+	MFAEnabled   bool    `json:"mfa_enabled"`  // has a passkey or TOTP
+	HasPassword  bool    `json:"has_password"` // false for accounts created through SSO
+	SSO          bool    `json:"sso"`          // linked to a single sign-on account
 
 	passwordHash string
 }
@@ -70,13 +72,15 @@ const userSelect = `
 	SELECT id, username, display_name, role, disabled, auto_approve_requests, max_age_rating,
 	       allow_unrated, created_at, last_login_at, password_hash,
 	       EXISTS (SELECT 1 FROM totp t WHERE t.user_id = users.id AND t.confirmed = 1)
-	         OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = users.id)
+	         OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = users.id),
+	       EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = users.id)
 	FROM users`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Disabled, &u.AutoApprove,
-		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.MFAEnabled)
+		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.MFAEnabled, &u.SSO)
+	u.HasPassword = u.passwordHash != ""
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
 	}

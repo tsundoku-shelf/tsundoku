@@ -33,6 +33,9 @@ type authAPI struct {
 	ceremonies *auth.Ceremonies
 	publicURL  *url.URL
 	rps        sync.Map // origin -> *webauthn.WebAuthn
+	// passwordLogin is false when single sign-on replaces password sign-in.
+	passwordLogin bool
+	ssoName       string // label of the single sign-on button; empty without SSO
 }
 
 func (a *authAPI) publicRoutes(r chi.Router) {
@@ -120,6 +123,12 @@ type statusJSON struct {
 	SetupRequired     bool       `json:"setup_required"`
 	User              *auth.User `json:"user"`
 	PasswordMinLength int        `json:"password_min_length"`
+	PasswordLogin     bool       `json:"password_login"`
+	SSO               *ssoJSON   `json:"sso"`
+}
+
+type ssoJSON struct {
+	Name string `json:"name"`
 }
 
 func (a *authAPI) status(w http.ResponseWriter, r *http.Request) {
@@ -128,8 +137,13 @@ func (a *authAPI) status(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	var sso *ssoJSON
+	if a.ssoName != "" {
+		sso = &ssoJSON{Name: a.ssoName}
+	}
 	writeJSON(w, http.StatusOK, statusJSON{
 		SetupRequired: !has, User: currentUser(r), PasswordMinLength: auth.MinPasswordLength,
+		PasswordLogin: a.passwordLogin || !has, SSO: sso,
 	})
 }
 
@@ -188,6 +202,10 @@ func (a *authAPI) login(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	if !a.passwordLogin {
+		writeErrorCode(w, http.StatusForbidden, "password_disabled", "sign-in with a password is turned off; use single sign-on")
+		return
+	}
 	u, err := a.store.Login(r.Context(), a.guard, in.Username, in.Password, remoteIP(r))
 	var te *auth.ThrottledError
 	switch {
@@ -219,16 +237,24 @@ func (a *authAPI) login(w http.ResponseWriter, r *http.Request) {
 // startSession signs the user in. Any session the browser had before is ended, so a token planted
 // before login (session fixation) is useless.
 func (a *authAPI) startSession(w http.ResponseWriter, r *http.Request, u *auth.User, persistent bool, status int) {
+	if err := a.newSession(w, r, u, persistent); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, status, map[string]any{"user": u})
+}
+
+// newSession ends the browser's previous session, if any, and sets the cookie for a new one.
+func (a *authAPI) newSession(w http.ResponseWriter, r *http.Request, u *auth.User, persistent bool) error {
 	if s := currentSession(r); s != nil {
 		_, _ = a.store.DeleteSession(r.Context(), s.UserID, s.ID)
 	}
 	token, sess, err := a.store.CreateSession(r.Context(), u.ID, persistent, r.UserAgent(), remoteIP(r))
 	if err != nil {
-		serverError(w, err)
-		return
+		return err
 	}
 	setSessionCookie(w, r, token, sess)
-	writeJSON(w, status, map[string]any{"user": u})
+	return nil
 }
 
 func (a *authAPI) logout(w http.ResponseWriter, r *http.Request) {
@@ -280,17 +306,7 @@ func (a *authAPI) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	err := a.store.CheckCurrentPassword(r.Context(), a.guard, u.ID, in.Current, remoteIP(r))
-	var te *auth.ThrottledError
-	switch {
-	case errors.As(err, &te):
-		throttled(w, te.RetryAfter)
-		return
-	case errors.Is(err, auth.ErrInvalidCredentials):
-		writeError(w, http.StatusForbidden, "current password is wrong")
-		return
-	case err != nil:
-		serverError(w, err)
+	if !a.requirePassword(w, r, in.Current) {
 		return
 	}
 	if err := auth.CheckPassword(in.New, u.Username); err != nil {
