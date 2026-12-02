@@ -82,7 +82,50 @@ series** ("applies to: all books / only this one", "this series / all manga").
 - Background: black, grey, paper.
 - Page turning (see above), gutter on/off.
 
+## Phone layout (books)
+
+Drawn on the design canvas, page "Reader": `HandyBuch` (Paper) and `HandyBuchTusche` (Ink),
+390 × 844 portrait. Same look, tokens and settings as on wide screens; only the layout changes.
+
+- **One page, full screen.** Text in a single column; pages sit side by side and the view moves
+  by whole screen widths. The page number (or percent / time left, per status line setting) is
+  part of the page, centred at the bottom, and moves with it.
+- **Book edge instead of the gutter.** The single page is drawn as a right-hand page: a light
+  spine shadow along the left edge (Ink: a narrow strip of halftone dots, dense at the spine,
+  light enough not to disturb the text) and a thin page-edge stack on the right that gets
+  narrower as reading progresses. The text gets a small extra left inset while the edge is
+  shown. Setting: "Book edge" on/off (replaces "gutter" on phones).
+- **Page turning.**
+  - *Slide* (default for "Automatic" in portrait): the page follows the finger 1:1; release
+    past ~22 % of the width or a flick (> 0.4 px/ms) completes the turn
+    (`340 ms cubic-bezier(.22,.8,.24,1)`), otherwise it snaps back. At the first and last page
+    the drag is damped (rubber band). During the drag only the `transform` of the page strip is
+    written, no re-render.
+  - *Page curl* (selectable): one sheet turning around the spine on the left. The corner you grab
+    (top or bottom half) folds and follows the finger; the back of the sheet shows the same page
+    mirrored at ~10 % opacity (see-through paper). Turning back pulls the previous page in from
+    the left. Same release rules as on wide screens; a tap turns in a short arc (~0.6 s).
+    The book edge and the page stack stay on the flat page; only the lifted sheet covers them.
+  - Two-page spreads with curl apply in landscape (not drawn yet).
+  - Tap zones as on wide screens (30 / 40 / 30 %); a page turn hides the chrome.
+- **Chrome.** Top bar: back, title and chapter (truncated), bookmark. Bottom bar: time left in
+  chapter and `Page 34 / 212`, the progress track with chapter ticks, then a toolbar with
+  Contents, Search and Display (icon + label, 52 px). Dragging the progress track shows a bubble
+  with page and chapter. Both bars respect the safe areas (notch, home indicator).
+- **Bottom sheet for display settings.** Opens at half height (~440 px) so the text above
+  reflows live as settings change; drag the handle (or the header) between half, full and
+  closed with velocity-based snapping, or tap the handle / "All settings" to expand.
+  - Header: title and the scope switch ("All books / Only this one").
+  - Half height: size (A− / value / A+) and line spacing side by side (both 44 px), paper
+    swatches and fonts as horizontally scrolling rows.
+  - Full height adds groups with headings and generous spacing: *Page* (margins, view),
+    *Page turning* (page change and status line as 2 × 2 tiles, with a short note on what
+    "Automatic" does) and *Text* (switches with a one-line explanation).
+  - Rows never shrink to fit; the sheet content scrolls instead.
+- **Contents** opens as a full-height sheet with tabs for contents, bookmarks and notes; drag
+  down to close.
+
 ## Open
 
-- Phone layout (bottom sheet for quick settings) and PDF specifics are not drawn yet.
+- Phone layout for manga and comics, phone landscape, and PDF specifics are not drawn yet.
 - Highlights, notes and dictionary lookup are out of scope for the first version.
