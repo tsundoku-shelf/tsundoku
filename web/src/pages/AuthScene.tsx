@@ -84,6 +84,42 @@ function Book({ s, delay, lean, isNew, take }: { s: Spine; delay: number; lean?:
   )
 }
 
+/** One row of books, piles and spacers. */
+function Row({ items, added, takeIdx, takeCls }: { items: Item[]; added: boolean; takeIdx?: number; takeCls?: string }) {
+  return (
+    <div className="au-row">
+      {items.map((it, x) => {
+        switch (it.kind) {
+          case 'book':
+            return <Book key={x} s={it.spine} delay={it.delay} lean={it.lean} take={it.i === takeIdx ? takeCls : undefined} />
+          case 'slot':
+            // The slot is reserved from the start, so adding the book remounts nothing. It stays
+            // empty (zero width) until then, so a leaning neighbour still rests on its book.
+            return (
+              <span key={x} className="au-slot" style={{ width: added ? it.spine.w : 0 }}>
+                {added && <Book s={it.spine} delay={0} isNew />}
+              </span>
+            )
+          case 'spacer':
+            return <span key={x} className="au-spacer" style={{ width: it.w }} />
+          case 'gap':
+            return <span key={x} className="au-gap" />
+          case 'pile':
+            return (
+              <span key={x} className="au-pile">
+                {it.books.map((b, j) => (
+                  <span key={j} className="au-in" style={{ animationDelay: `${b.delay}ms`, marginLeft: b.off }}>
+                    <SpineEl s={b.spine} />
+                  </span>
+                ))}
+              </span>
+            )
+        }
+      })}
+    </div>
+  )
+}
+
 function Shelf({ variant, added, take }: { variant: 'desk' | 'phone'; added: boolean; take: number }) {
   // Alternating between two identical animations restarts it without any state or timer.
   const takeCls = take ? (take % 2 ? 'au-take au-take-a' : 'au-take au-take-b') : ''
@@ -92,42 +128,43 @@ function Shelf({ variant, added, take }: { variant: 'desk' | 'phone'; added: boo
     <div className={`au-shelf au-shelf-${variant}`}>
       {rows.map((row, r) => (
         <div key={r}>
-          <div className="au-row">
-            {row.map((it, x) => {
-              switch (it.kind) {
-                case 'book':
-                  return <Book key={x} s={it.spine} delay={it.delay} lean={it.lean} take={it.i === takeIdx ? takeCls : undefined} />
-                case 'slot':
-                  // The slot is reserved from the start, so adding the book remounts nothing. It stays
-                  // empty (zero width) until then, so a leaning neighbour still rests on its book.
-                  return (
-                    <span key={x} className="au-slot" style={{ width: added ? it.spine.w : 0 }}>
-                      {added && <Book s={it.spine} delay={0} isNew />}
-                    </span>
-                  )
-                case 'spacer':
-                  return <span key={x} className="au-spacer" style={{ width: it.w }} />
-                case 'gap':
-                  return <span key={x} className="au-gap" />
-                case 'pile':
-                  return (
-                    <span key={x} className="au-pile">
-                      {it.books.map((b, j) => (
-                        <span key={j} className="au-in" style={{ animationDelay: `${b.delay}ms`, marginLeft: b.off }}>
-                          <SpineEl s={b.spine} />
-                        </span>
-                      ))}
-                    </span>
-                  )
-              }
-            })}
-          </div>
+          <Row items={row} added={added} takeIdx={takeIdx} takeCls={takeCls} />
           <div className="au-board" />
         </div>
       ))}
     </div>
   )
 }
+
+/** A single short row for the account page: eight books and one leaning, scaled by `k`. */
+function buildMini(k: number): Item[] {
+  let n = 0
+  const book = (w: number, h: number, c: number, lean?: number): Item => {
+    const i = n++
+    return { kind: 'book', i, delay: 200 + i * 110, lean, spine: sp(w, h, c, k) }
+  }
+  return [
+    { kind: 'gap' }, book(26, 150, 0), book(22, 132, 1), book(30, 158, 2), book(24, 140, 3), book(28, 152, 4),
+    book(24, 138, 5), book(32, 160, 6), book(22, 128, 7),
+    { kind: 'spacer', w: Math.round(140 * k * Math.sin((12 * Math.PI) / 180)) },
+    book(24, 140, 1, -12), { kind: 'gap' },
+  ]
+}
+const mini = { desk: buildMini(0.72), phone: buildMini(0.48) }
+
+/** The small shelf in the hero of the account page. CSS shows the matching size. */
+export const MiniShelf = memo(function MiniShelf() {
+  return (
+    <>
+      {(['desk', 'phone'] as const).map((v) => (
+        <div key={v} className={`au-mini au-mini-${v}`}>
+          <Row items={mini[v]} added={false} />
+          <div className="au-board" />
+        </div>
+      ))}
+    </>
+  )
+})
 
 /** Both shelf layouts are rendered; CSS shows the two-row one on wide screens and the one-row one on phones. */
 export const AuthShelf = memo(function AuthShelf({ added, take }: { added: boolean; take: number }) {

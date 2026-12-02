@@ -13,7 +13,8 @@ import (
 
 // usersAPI lets admins manage accounts.
 type usersAPI struct {
-	store *auth.Store
+	store   *auth.Store
+	dataDir string
 }
 
 func (a *usersAPI) routes(r chi.Router) {
@@ -168,6 +169,7 @@ func (a *usersAPI) delete(w http.ResponseWriter, r *http.Request) {
 		userError(w, err)
 		return
 	}
+	removeAvatarFile(a.dataDir, id)
 	w.WriteHeader(http.StatusNoContent)
 }
 

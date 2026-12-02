@@ -43,7 +43,9 @@ type User struct {
 	ID           int64   `json:"id"`
 	Username     string  `json:"username"`
 	DisplayName  *string `json:"display_name"`
-	Theme        string  `json:"theme"` // theme id of the web UI
+	Theme        string  `json:"theme"`          // theme id of the web UI
+	Avatar       string  `json:"avatar"`         // "" initials, "m1".."m11" motif, "upload" own image
+	AvatarVer    int64   `json:"avatar_version"` // changes with every avatar update (cache busting)
 	Role         Role    `json:"role"`
 	Disabled     bool    `json:"disabled"`
 	AutoApprove  bool    `json:"auto_approve_requests"`
@@ -71,7 +73,7 @@ var (
 
 const userSelect = `
 	SELECT id, username, display_name, role, disabled, auto_approve_requests, max_age_rating,
-	       allow_unrated, created_at, last_login_at, password_hash, theme,
+	       allow_unrated, created_at, last_login_at, password_hash, theme, avatar, avatar_version,
 	       EXISTS (SELECT 1 FROM totp t WHERE t.user_id = users.id AND t.confirmed = 1)
 	         OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = users.id),
 	       EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = users.id)
@@ -80,7 +82,7 @@ const userSelect = `
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Disabled, &u.AutoApprove,
-		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.MFAEnabled, &u.SSO)
+		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.Avatar, &u.AvatarVer, &u.MFAEnabled, &u.SSO)
 	u.HasPassword = u.passwordHash != ""
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
@@ -286,6 +288,18 @@ func (s *Store) SetDisplayName(ctx context.Context, id int64, name *string) erro
 func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE users SET theme = ? WHERE id = ?`, theme, id)
 	return err
+}
+
+// SetAvatar sets the avatar to initials ("") or a built-in motif and bumps the version.
+// The caller validates the id and removes an uploaded file.
+func (s *Store) SetAvatar(ctx context.Context, id int64, avatar string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE users SET avatar = ?, avatar_version = avatar_version + 1 WHERE id = ?`, avatar, id)
+	return err
+}
+
+// SetUploadedAvatar marks the user's avatar as the stored image and bumps the version.
+func (s *Store) SetUploadedAvatar(ctx context.Context, id int64) error {
+	return s.SetAvatar(ctx, id, "upload")
 }
 
 // DeleteUser removes an account with its sessions, progress and settings.

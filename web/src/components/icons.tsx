@@ -37,3 +37,100 @@ export const SearchIcon = () => (
     <path d="M16 16l4.5 4.5" />
   </Icon>
 )
+
+// Account page and avatar menu. Every icon takes an optional size.
+type S = { size?: number }
+export const UserIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+    <circle cx="12" cy="8" r="4" />
+  </Icon>
+)
+export const PasswordIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <rect x="4" y="10" width="16" height="11" rx="2" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+  </Icon>
+)
+export const ShieldIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+    <path d="M9 12l2 2 4-4" />
+  </Icon>
+)
+export const ShieldAlertIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+    <path d="M12 8.5v4M12 15.5h.01" />
+  </Icon>
+)
+export const DevicesIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <rect x="3" y="5" width="13" height="10" rx="1.5" />
+    <path d="M1.5 18h16" />
+    <rect x="18" y="9" width="4.5" height="10" rx="1" />
+  </Icon>
+)
+export const KeyIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2" />
+  </Icon>
+)
+export const PhoneIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <rect x="7" y="2.5" width="10" height="19" rx="2" />
+    <path d="M11 18.5h2" />
+  </Icon>
+)
+export const LaptopIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <rect x="4" y="5" width="16" height="11" rx="1.5" />
+    <path d="M2 19h20" />
+  </Icon>
+)
+export const ListIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+  </Icon>
+)
+export const LinkIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </Icon>
+)
+export const UsersIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5" />
+    <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.5 3.8 5" />
+  </Icon>
+)
+export const TagIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M3 12V4h8l10 10-8 8z" />
+    <circle cx="7.5" cy="8.5" r="1.2" />
+  </Icon>
+)
+export const DownloadIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M12 3v12M7 10l5 5 5-5M4 20h16" />
+  </Icon>
+)
+export const UploadIcon = ({ size = 22 }: S) => (
+  <Icon size={size}>
+    <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+  </Icon>
+)
+export const LogoutIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+    <path d="M10 16l-4-4 4-4M6 12h10" />
+  </Icon>
+)
+export const TickIcon = ({ size = 15 }: S) => (
+  <Icon size={size}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Icon>
+)

@@ -1,31 +1,101 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
+import { api, ApiError, type Session, type User } from '../api'
+import { Avatar } from '../components/Avatar'
+import { AvatarPicker } from '../components/AvatarPicker'
+import { DevicesIcon, LaptopIcon, LogoutIcon, PasswordIcon, PencilIcon, PhoneIcon, ShieldIcon, TickIcon, UserIcon } from '../components/icons'
 import { ThemePicker } from '../components/ThemePicker'
-import { api, ApiError, type Identity, type Session, type User } from '../api'
+import { PasswordInput, StrengthMeter } from './AuthLayout'
+import { MiniShelf } from './AuthScene'
 import { errorText } from './errors'
-import Security, { PasswordDialog } from './Security'
+import Security from './Security'
+import './auth.css'
+import './account.css'
+
+const SECTIONS = [
+  { id: 'profile', icon: <UserIcon /> },
+  { id: 'password', icon: <PasswordIcon /> },
+  { id: 'security', icon: <ShieldIcon /> },
+  { id: 'devices', icon: <DevicesIcon /> },
+] as const
+type Section = (typeof SECTIONS)[number]['id']
 
 export default function Account({ user, minLength, sso }: { user: User; minLength: number; sso: string | null }) {
   const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const [picking, setPicking] = useState(false)
+  // The section lives in the URL (?section=), so a reload or the back button keeps it. Returning
+  // from single sign-on linking (?sso=...) lands on the security section.
+  const asked = params.get('section')
+  const section: Section = SECTIONS.find((s) => s.id === asked)?.id ?? (params.has('sso') || params.has('sso_error') ? 'security' : 'profile')
+  const go = (id: Section) => setParams({ section: id })
+  const name = user.display_name || user.username
+
   return (
-    <>
-      <h1>{t('account.title')}</h1>
-      <p className="muted">
-        {user.username} · {t(`roles.${user.role}`)}
-      </p>
-      <Profile user={user} />
-      <ThemePicker user={user} />
-      <Password minLength={minLength} hasPassword={user.has_password} />
-      <Security />
-      {sso && <LinkedAccounts provider={sso} />}
-      <Sessions />
-    </>
+    <div className="ac ac-page">
+      <section className="ac-hero">
+        <div className="ac-id">
+          <div className="ac-avwrap">
+            <Avatar user={user} size={76} className="ac-hero-av" />
+            <button type="button" className="ac-avedit" aria-label={t('avatar.change')} onClick={() => setPicking(true)}>
+              <PencilIcon />
+            </button>
+          </div>
+          <div className="ac-idtext">
+            <h1 className="ac-name">{name}</h1>
+            <div className="ac-meta">
+              <span>@{user.username}</span>
+              <span className="ac-pill">{t(`roles.${user.role}`)}</span>
+            </div>
+          </div>
+        </div>
+        <div className="ac-hshelf" aria-hidden="true">
+          <MiniShelf />
+        </div>
+      </section>
+
+      <div className="ac-grid">
+        <nav className="ac-side" aria-label={t('account.sections')}>
+          {SECTIONS.map((s) => (
+            <button key={s.id} type="button" className={`ac-tab${section === s.id ? ' on' : ''}`} aria-current={section === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
+              {s.icon}
+              {t(`account.section.${s.id}`)}
+            </button>
+          ))}
+        </nav>
+        <div className="ac-pane" key={section}>
+          {section === 'profile' && (
+            <>
+              <Profile user={user} onPick={() => setPicking(true)} />
+              <ThemePicker user={user} />
+            </>
+          )}
+          {section === 'password' && <Password minLength={minLength} hasPassword={user.has_password} />}
+          {section === 'security' && <Security sso={sso} />}
+          {section === 'devices' && <Sessions />}
+        </div>
+      </div>
+      <AnimatePresence>{picking && <AvatarPicker user={user} onClose={() => setPicking(false)} />}</AnimatePresence>
+    </div>
   )
 }
 
-function Profile({ user }: { user: User }) {
+function Card({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="ac-card">
+      <div className="ac-card-head">
+        <h2>{title}</h2>
+        {hint && <p>{hint}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Profile({ user, onPick }: { user: User; onPick: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [name, setName] = useState(user.display_name ?? '')
@@ -34,23 +104,61 @@ function Profile({ user }: { user: User }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['auth'] }),
   })
   return (
-    <section className="card">
-      <h2>{t('account.profile')}</h2>
+    <Card title={t('account.profile')} hint={t('account.profileHint')}>
+      <div className="ac-row ic">
+        <Avatar user={user} size={44} />
+        <div className="ac-row-text">
+          <span className="ac-row-title">{t('avatar.label')}</span>
+          <span className="ac-row-hint">{t('avatar.hint')}</span>
+        </div>
+        <div className="ac-actions">
+          <button type="button" className="ac-btn" onClick={onPick}>
+            {t('avatar.change')}
+          </button>
+        </div>
+      </div>
       <form
-        className="form row"
+        className="ac-row"
         onSubmit={(e) => {
           e.preventDefault()
           save.mutate()
         }}
       >
-        <label>
-          {t('fields.displayName')}
-          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-        </label>
-        <button disabled={save.isPending}>{t('actions.save')}</button>
-        {save.isSuccess && <span className="ok">{t('actions.saved')}</span>}
+        <div className="au-field ac-wide">
+          <label htmlFor="ac-display-name">{t('fields.displayName')}</label>
+          <span className="ac-inline">
+            <input
+              id="ac-display-name"
+              className="au-input"
+              value={name}
+              autoComplete="name"
+              maxLength={128}
+              onChange={(e) => {
+                setName(e.target.value)
+                save.reset()
+              }}
+            />
+            <button className="ac-btn primary tall" disabled={save.isPending}>
+              {t('actions.save')}
+            </button>
+          </span>
+          {save.isSuccess && (
+            <span className="ac-saved" role="status">
+              <TickIcon />
+              {t('actions.saved')}
+            </span>
+          )}
+          {save.isError && <span className="error">{errorText(t, save.error)}</span>}
+        </div>
       </form>
-    </section>
+      <div className="ac-row">
+        <div className="ac-row-text">
+          <span className="ac-row-title">{t('fields.username')}</span>
+          <span className="ac-row-hint">{t('account.usernameHint', { username: user.username })}</span>
+        </div>
+        <span className="ac-pill">{t(`roles.${user.role}`)}</span>
+      </div>
+    </Card>
   )
 }
 
@@ -60,6 +168,7 @@ function Password({ minLength, hasPassword }: { minLength: number; hasPassword: 
   const empty = { current: '', next: '', confirm: '' }
   const [f, setF] = useState(empty)
   const [mismatch, setMismatch] = useState(false)
+  const [shown, setShown] = useState(false)
   const change = useMutation({
     mutationFn: () => api('POST', '/auth/password', { current_password: f.current, new_password: f.next }),
     onSuccess: () => {
@@ -74,26 +183,32 @@ function Password({ minLength, hasPassword }: { minLength: number; hasPassword: 
     if (f.next === f.confirm) change.mutate()
   }
   return (
-    <section className="card">
-      <h2>{t('account.password')}</h2>
-      {!hasPassword && <p className="muted small">{t('account.noPassword')}</p>}
-      <form className="form" onSubmit={submit}>
+    <Card title={t('account.password')} hint={t('account.passwordHint')}>
+      {!hasPassword && <p className="ac-note">{t('account.noPassword')}</p>}
+      <form className="ac-form" onSubmit={submit}>
         {/* Lets password managers attach the new password to the right account. */}
         <input type="text" name="username" autoComplete="username" hidden readOnly />
         {hasPassword && (
-          <label>
+          <label className="au-field">
             {t('account.currentPassword')}
-            <input type="password" autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
+            <PasswordInput shown={shown} onToggle={() => setShown(!shown)} autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
           </label>
         )}
-        <label>
+        <label className="au-field">
           {t('account.newPassword')}
-          <input type="password" autoComplete="new-password" required minLength={minLength} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
-          <small className="muted">{t('fields.passwordHint', { count: minLength })}</small>
+          <PasswordInput shown={shown} onToggle={() => setShown(!shown)} autoComplete="new-password" required minLength={minLength} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
+          <StrengthMeter password={f.next} minLength={minLength} />
+          <span className="au-hint">{t('fields.passwordHint', { count: minLength })}</span>
         </label>
-        <label>
+        <label className="au-field">
           {t('fields.confirmPassword')}
-          <input type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
+          <input className="au-input" type={shown ? 'text' : 'password'} autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
+          {f.confirm && f.confirm === f.next && (
+            <span className="au-match">
+              <TickIcon />
+              {t('setup.matches')}
+            </span>
+          )}
         </label>
         {mismatch && <p className="error">{t('errors.passwordMismatch')}</p>}
         {change.isError && (
@@ -106,11 +221,13 @@ function Password({ minLength, hasPassword }: { minLength: number; hasPassword: 
           </p>
         )}
         {change.isSuccess && <p className="ok">{t('account.passwordChanged')}</p>}
-        <button className="primary" disabled={change.isPending}>
-          {hasPassword ? t('account.changePassword') : t('account.setPassword')}
-        </button>
+        <div className="ac-form-foot">
+          <button className="ac-btn primary" disabled={change.isPending}>
+            {hasPassword ? t('account.changePassword') : t('account.setPassword')}
+          </button>
+        </div>
       </form>
-    </section>
+    </Card>
   )
 }
 
@@ -125,36 +242,44 @@ function Sessions() {
   const others = sessions.data?.filter((s) => !s.current).length ?? 0
 
   return (
-    <section className="card">
-      <h2>{t('account.sessions')}</h2>
-      <ul className="list">
-        <AnimatePresence initial={false}>
-          {sessions.data?.map((s) => (
-            <motion.li key={s.id} layout exit={{ opacity: 0, height: 0 }}>
-              <div>
-                <strong>{describeAgent(s.user_agent) || t('account.unknownDevice')}</strong>
-                {s.current && <span className="badge">{t('account.thisDevice')}</span>}
-                <div className="muted small">
-                  {s.ip} · {t('account.lastSeen', { when: fmt(s.last_seen_at) })}
-                </div>
-              </div>
+    <Card title={t('account.sessions')} hint={t('account.sessionsHint')}>
+      <AnimatePresence initial={false}>
+        {sessions.data?.map((s) => (
+          <motion.div key={s.id} className="ac-row ic" layout exit={{ opacity: 0, height: 0 }}>
+            <span className="ac-ic">{isPhone(s.user_agent) ? <PhoneIcon size={20} /> : <LaptopIcon size={20} />}</span>
+            <div className="ac-row-text">
+              <span className="ac-row-title">
+                {describeAgent(s.user_agent) || t('account.unknownDevice')}
+                {s.current && <span className="ac-status here">{t('account.thisDevice')}</span>}
+              </span>
+              <span className="ac-row-hint">{s.current ? `${s.ip} · ${t('account.activeNow')}` : `${s.ip} · ${t('account.lastSeen', { when: fmt(s.last_seen_at) })}`}</span>
+            </div>
+            <div className="ac-actions">
               {!s.current && (
-                <button onClick={() => revoke.mutate(s.id)} disabled={revoke.isPending}>
+                <button type="button" className="ac-link" onClick={() => revoke.mutate(s.id)} disabled={revoke.isPending}>
                   {t('account.revoke')}
                 </button>
               )}
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
       {others > 0 && (
-        <button onClick={() => revokeOthers.mutate()} disabled={revokeOthers.isPending}>
-          {t('account.revokeOthers')}
-        </button>
+        <div className="ac-row">
+          <span className="ac-row-hint">{t('account.revokeOthersHint')}</span>
+          <div className="ac-actions">
+            <button type="button" className="ac-btn" onClick={() => revokeOthers.mutate()} disabled={revokeOthers.isPending}>
+              <LogoutIcon size={16} />
+              {t('account.revokeOthers')}
+            </button>
+          </div>
+        </div>
       )}
-    </section>
+    </Card>
   )
 }
+
+const isPhone = (ua: string) => /Mobi|Android|iPhone|iPad/.test(ua)
 
 /** A short "Browser on OS" label from a user agent string. */
 function describeAgent(ua: string): string {
@@ -162,70 +287,4 @@ function describeAgent(ua: string): string {
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''
   if (browser && os) return `${browser} · ${os}`
   return browser || os || ua.slice(0, 60)
-}
-
-/** Accounts at the single sign-on provider linked to this user. */
-function LinkedAccounts({ provider }: { provider: string }) {
-  const { t, i18n } = useTranslation()
-  const qc = useQueryClient()
-  const list = useQuery({ queryKey: ['identities'], queryFn: () => api<Identity[]>('GET', '/auth/identities') })
-  const [dialog, setDialog] = useState<'link' | Identity | null>(null)
-  const params = new URLSearchParams(window.location.search)
-  const linked = params.get('sso') === 'linked'
-  const ssoError = params.get('sso_error')
-  const fmt = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString(i18n.language)
-
-  return (
-    <section className="card">
-      <div className="title-row">
-        <h2>{t('sso.linked', { provider })}</h2>
-        <button onClick={() => setDialog('link')}>{t('sso.link', { provider })}</button>
-      </div>
-      <p className="muted small">{t('sso.linkedHint', { provider })}</p>
-      {linked && <p className="ok">{t('sso.linkedOk')}</p>}
-      {ssoError && <p className="error">{t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.server'), provider })}</p>}
-      <ul className="list">
-        {list.data?.map((i) => (
-          <li key={i.id}>
-            <div>
-              <strong>{i.email ?? provider}</strong>
-              <div className="muted small">
-                {t('security.added', { when: fmt(i.created_at) })}
-                {i.last_login_at && ` · ${t('security.lastUsed', { when: fmt(i.last_login_at) })}`}
-              </div>
-            </div>
-            <button className="danger" onClick={() => setDialog(i)}>
-              {t('sso.unlink')}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <AnimatePresence>
-        {dialog === 'link' && (
-          <PasswordDialog
-            title={t('sso.link', { provider })}
-            text={t('sso.linkText', { provider })}
-            action={t('actions.continue')}
-            run={(pw) => api<{ url: string }>('POST', '/auth/oidc/link', { current_password: pw })}
-            onClose={() => setDialog(null)}
-            onDone={(res) => window.location.assign(res.url)}
-          />
-        )}
-        {dialog && dialog !== 'link' && (
-          <PasswordDialog
-            title={t('sso.unlinkTitle', { provider })}
-            action={t('sso.unlink')}
-            danger
-            run={(pw) => api('DELETE', `/auth/identities/${dialog.id}`, { current_password: pw })}
-            onClose={() => setDialog(null)}
-            onDone={() => {
-              setDialog(null)
-              qc.invalidateQueries({ queryKey: ['identities'] })
-              qc.invalidateQueries({ queryKey: ['auth'] })
-            }}
-          />
-        )}
-      </AnimatePresence>
-    </section>
-  )
 }

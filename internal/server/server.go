@@ -57,14 +57,14 @@ func New(d Deps) http.Handler {
 	if d.Setup == nil {
 		d.Setup = &auth.SetupToken{}
 	}
-	authn := &authAPI{store: store, guard: d.Guard, setup: d.Setup, ceremonies: &auth.Ceremonies{}, publicURL: d.PublicURL}
+	authn := &authAPI{store: store, guard: d.Guard, setup: d.Setup, ceremonies: &auth.Ceremonies{}, publicURL: d.PublicURL, dataDir: d.DataDir}
 	authn.passwordLogin = d.OIDC == nil || d.OIDC.PasswordLogin
 	var sso *ssoAPI
 	if d.OIDC != nil {
 		sso = &ssoAPI{cfg: d.OIDC, authn: authn, httpClient: d.OIDCClient}
 		authn.ssoName = d.OIDC.Name
 	}
-	users := &usersAPI{store: store}
+	users := &usersAPI{store: store, dataDir: d.DataDir}
 	reader := newReaderAPI(d.DB, d.DataDir)
 	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
 	if d.Metadata == nil {
