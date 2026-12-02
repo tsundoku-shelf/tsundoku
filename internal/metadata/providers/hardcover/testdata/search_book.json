@@ -1,0 +1,35 @@
+{
+  "data": {
+    "search": {
+      "results": {
+        "found": 2,
+        "hits": [
+          {
+            "document": {
+              "id": "328491",
+              "title": "The Hobbit",
+              "slug": "the-hobbit",
+              "author_names": ["J.R.R. Tolkien"],
+              "release_year": 1937,
+              "image": {"url": "https://assets.hardcover.app/books/328491/hobbit.jpg", "color": "#aabbcc"},
+              "isbns": ["9780261102217", "0261102214", "9780261102217", "bogus"],
+              "description": "<p>Bilbo Baggins is a <i>hobbit</i>.</p><p>A long journey follows.</p>",
+              "series_names": ["The Lord of the Rings"]
+            }
+          },
+          {
+            "document": {
+              "id": 12,
+              "title": "Der Hobbit",
+              "author_names": ["J.R.R. Tolkien"],
+              "release_year": null,
+              "image": null
+            }
+          },
+          {"document": {"id": "", "title": "No id"}},
+          {"document": "not an object"}
+        ]
+      }
+    }
+  }
+}

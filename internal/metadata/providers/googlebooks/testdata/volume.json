@@ -1,0 +1,26 @@
+{
+  "id": "pD6arNyKyi8C",
+  "volumeInfo": {
+    "title": "Der Hobbit",
+    "subtitle": "oder Hin und zurück",
+    "authors": ["J. R. R. Tolkien", "  "],
+    "publisher": "Klett-Cotta",
+    "publishedDate": "2012-03",
+    "description": "Bilbo Beutlin ist ein Hobbit.<br><br>Er liebt Ruhe.<ul><li>Karte</li><li>Nachwort</li></ul>",
+    "industryIdentifiers": [
+      {"type": "ISBN_10", "identifier": "3608939849"},
+      {"type": "ISBN_13", "identifier": "9783608939842"}
+    ],
+    "pageCount": 336,
+    "categories": ["Fiction / Fantasy / General", "Fiction / Fantasy / Epic"],
+    "imageLinks": {
+      "smallThumbnail": "http://books.google.com/books/content?id=pD6arNyKyi8C&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+      "thumbnail": "http://books.google.com/books/content?id=pD6arNyKyi8C&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api",
+      "small": "http://books.google.com/books/content?id=pD6arNyKyi8C&printsec=frontcover&img=1&zoom=2&edge=curl&source=gbs_api",
+      "medium": "http://books.google.com/books/content?id=pD6arNyKyi8C&printsec=frontcover&img=1&zoom=3&edge=curl&source=gbs_api",
+      "large": "http://books.google.com/books/content?id=pD6arNyKyi8C&printsec=frontcover&img=1&zoom=4&edge=curl&source=gbs_api"
+    },
+    "language": "de",
+    "infoLink": "http://books.google.com/books?id=pD6arNyKyi8C&source=gbs_api"
+  }
+}

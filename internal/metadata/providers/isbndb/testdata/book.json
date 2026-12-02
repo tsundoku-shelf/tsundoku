@@ -1,0 +1,20 @@
+{
+  "book": {
+    "publisher": "HarperCollins Publishers",
+    "synopsis": "<p>Bilbo Baggins is a <b>hobbit</b>.</p><p>He goes on an adventure.</p>",
+    "language": "en",
+    "image": "https://images.isbndb.com/covers/72/17/9780261102217.jpg",
+    "title_long": "The Hobbit: or There and Back Again",
+    "dimensions": "Height: 7.8 Inches, Length: 5.1 Inches",
+    "pages": 320,
+    "date_published": "1997-07-21T00:00:00Z",
+    "authors": ["Tolkien, J. R. R.", "Alan Lee"],
+    "title": "The Hobbit",
+    "isbn13": "9780261102217",
+    "msrp": "9.99",
+    "binding": "Paperback",
+    "isbn": "0261102214",
+    "subjects": ["Fantasy", "Fiction", "Fantasy", " ", "Juvenile"],
+    "image_original": "https://images.isbndb.com/covers/72/17/9780261102217_original.jpg"
+  }
+}

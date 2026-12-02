@@ -1,0 +1,41 @@
+{
+  "data": {
+    "books": [
+      {
+        "id": 328491,
+        "slug": "the-hobbit",
+        "title": "The Hobbit",
+        "subtitle": "or There and Back Again",
+        "description": "Bilbo Baggins is a hobbit.\n\nHe is swept into an adventure.<br>Dragons!",
+        "release_date": "1937-09-21",
+        "release_year": 1937,
+        "pages": 310,
+        "image": {"url": "https://assets.hardcover.app/books/328491/hobbit.jpg"},
+        "contributions": [
+          {"contribution": null, "author": {"name": "J.R.R. Tolkien"}},
+          {"contribution": "Illustrator", "author": {"name": "Alan Lee"}},
+          {"contribution": "Translator", "author": {"name": "Wolfgang Krege"}},
+          {"contribution": "Cover Artist", "author": {"name": "Jane Doe"}},
+          {"contribution": "Narrator", "author": {"name": "Rob Inglis"}},
+          {"contribution": "Foreword", "author": {"name": "Peter Beagle"}},
+          {"contribution": null, "author": {"name": "J.R.R. Tolkien"}}
+        ],
+        "book_series": [
+          {"position": null, "series": null},
+          {"position": 0, "series": {"id": 1001, "name": "The Lord of the Rings"}}
+        ],
+        "cached_tags": {
+          "Genre": [{"tag": "Fantasy", "tagSlug": "fantasy", "count": 900}, {"tag": "Fiction", "count": 800}, {"tag": "Adventure"},
+                    {"tag": "Classics"}, {"tag": "Young Adult"}, {"tag": "Children"}, {"tag": "Epic"}],
+          "Mood": [{"tag": "Adventurous"}],
+          "Content Warning": [{"tag": "War"}]
+        },
+        "default_physical_edition": {
+          "isbn_13": "9780261102217", "isbn_10": "0261102214", "pages": 320, "release_date": "1997-07-21",
+          "publisher": {"name": "HarperCollins"}, "language": {"code2": "en"}
+        },
+        "default_ebook_edition": null
+      }
+    ]
+  }
+}

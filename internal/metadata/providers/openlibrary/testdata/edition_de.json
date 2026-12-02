@@ -1,0 +1,10 @@
+{
+  "key": "/books/OL26331930M",
+  "title": "Der Hobbit",
+  "works": [{"key": "/works/OL262758W"}],
+  "publishers": ["Klett-Cotta"],
+  "publish_date": "2012",
+  "isbn_10": ["3608939849"],
+  "languages": [{"key": "/languages/ger"}],
+  "series": ["Fahrenheit 451"]
+}

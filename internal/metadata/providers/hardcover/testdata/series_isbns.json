@@ -1,0 +1,9 @@
+{
+  "data": {
+    "books": [
+      {"id": 11, "default_physical_edition": {"isbn_13": "9780261103573", "isbn_10": null}},
+      {"id": 12, "default_physical_edition": {"isbn_13": null, "isbn_10": "0261102362"}},
+      {"id": 13, "default_physical_edition": null}
+    ]
+  }
+}

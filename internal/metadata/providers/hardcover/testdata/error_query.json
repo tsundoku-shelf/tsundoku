@@ -1,0 +1,1 @@
+{"errors": [{"message": "field 'nope' not found in type: 'query_root'", "extensions": {"path": "$.selectionSet.nope", "code": "validation-failed"}}]}
