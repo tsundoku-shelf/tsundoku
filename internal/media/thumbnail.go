@@ -29,7 +29,10 @@ func WriteThumbnail(cover []byte, dst string) error {
 }
 
 // Thumbnail decodes a cover image and returns it scaled down to ThumbnailWidth as JPEG.
-func Thumbnail(cover []byte) ([]byte, error) {
+func Thumbnail(cover []byte) ([]byte, error) { return ThumbnailAt(cover, ThumbnailWidth) }
+
+// ThumbnailAt is like Thumbnail with a custom maximum width; smaller images are not enlarged.
+func ThumbnailAt(cover []byte, width int) ([]byte, error) {
 	src, _, err := image.Decode(bytes.NewReader(cover))
 	if err != nil {
 		return nil, fmt.Errorf("decode cover: %w", err)
@@ -39,9 +42,9 @@ func Thumbnail(cover []byte) ([]byte, error) {
 		return nil, fmt.Errorf("empty cover image")
 	}
 	w, h := b.Dx(), b.Dy()
-	if w > ThumbnailWidth {
-		h = h * ThumbnailWidth / w
-		w = ThumbnailWidth
+	if w > width {
+		h = h * width / w
+		w = width
 	}
 	dstImg := image.NewRGBA(image.Rect(0, 0, w, max(h, 1)))
 	// CatmullRom is slower than bilinear but noticeably sharper for text on covers;

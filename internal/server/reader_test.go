@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"image"
 	"encoding/json"
 	"image/color"
 	"net/http"
@@ -111,6 +113,40 @@ func TestReaderPages(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(admin.ts.data, "cache", "pages", "2", "0001.img")); err != nil {
 		t.Errorf("extracted page missing: %v", err)
 	}
+}
+
+func TestReaderThumb(t *testing.T) {
+	_, _, reader, _ := readerFixture(t)
+	for _, id := range []string{"1", "2"} {
+		url := "/api/v1/books/" + id + "/pages/3/thumb"
+		rec := reader.mustDo("GET", url, "", 200)
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil || format != "jpeg" || cfg.Width > 160 || cfg.Width == 0 {
+			t.Fatalf("book %s thumb: %v %q %+v", id, err, format, cfg)
+		}
+		etag := rec.Header().Get("ETag")
+		if !strings.Contains(etag, "thumb") || !strings.Contains(rec.Header().Get("Cache-Control"), "max-age=86400") ||
+			!strings.Contains(rec.Header().Get("Cache-Control"), "private") {
+			t.Errorf("thumb headers: %v", rec.Header())
+		}
+		file := filepath.Join(reader.ts.data, "cache", "pages", id, "thumbs", "0003.jpg")
+		if _, err := os.Stat(file); err != nil {
+			t.Fatalf("thumb not cached: %v", err)
+		}
+		// Second request comes from disk: replace the cached file and see it served.
+		if err := os.WriteFile(file, []byte("cached"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := reader.mustDo("GET", url, "", 200).Body.String(); got != "cached" {
+			t.Errorf("book %s: second thumb not from cache", id)
+		}
+		reader.header.Set("If-None-Match", etag)
+		reader.mustDo("GET", url, "", http.StatusNotModified)
+		reader.header.Del("If-None-Match")
+		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/4/thumb", "", http.StatusNotFound)
+		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/0/thumb", "", http.StatusNotFound)
+	}
+	reader.mustDo("GET", "/api/v1/books/4/pages/1/thumb", "", http.StatusNotFound)
 }
 
 func TestReaderCacheTrim(t *testing.T) {

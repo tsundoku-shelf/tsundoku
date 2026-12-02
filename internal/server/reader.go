@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -39,6 +40,8 @@ const (
 	openArchives = 8
 	// extractBatch is how many pages of a RAR/7z are held in memory at once while extracting.
 	extractBatch = 48
+	// pageThumbWidth is the width of the thumbnails for the reader's page strip.
+	pageThumbWidth = 160
 )
 
 // readerAPI serves book files, comic pages, reading progress and reader settings.
@@ -49,6 +52,7 @@ type readerAPI struct {
 	zips       *archiveLRU
 	locks      sync.Map   // book id -> *sync.Mutex, serialises building one book's page cache
 	trimMu     sync.Mutex // one cache cleanup at a time
+	thumbsMade atomic.Int64
 }
 
 func newReaderAPI(db *sql.DB, dataDir string) *readerAPI {
@@ -60,6 +64,7 @@ func (a *readerAPI) routes(r chi.Router) {
 	r.Get("/books/{id}/file", a.file)
 	r.Get("/books/{id}/pages", a.pages)
 	r.Get("/books/{id}/pages/{n}", a.page)
+	r.Get("/books/{id}/pages/{n}/thumb", a.thumb)
 	r.Get("/books/{id}/progress", a.getProgress)
 	r.Put("/books/{id}/progress", a.putProgress)
 	r.Delete("/books/{id}/progress", a.deleteProgress)
@@ -477,6 +482,94 @@ func (a *readerAPI) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("ETag", etag)
 	http.ServeContent(w, r, "", st.ModTime(), content)
+}
+
+func thumbFile(n int) string { return fmt.Sprintf("%04d.jpg", n) }
+
+// thumb serves a small JPEG of page n (1-based). Thumbnails are created on first use and kept in
+// <book cache folder>/thumbs, so they vanish together with the folder when the file changes.
+func (a *readerAPI) thumb(w http.ResponseWriter, r *http.Request) {
+	b, st, ok := a.comicBook(w, r)
+	if !ok {
+		return
+	}
+	n, err := strconv.Atoi(chi.URLParam(r, "n"))
+	if err != nil || n < 1 {
+		writeError(w, http.StatusNotFound, "page not found")
+		return
+	}
+	etag := fmt.Sprintf(`"%x-%x-%d-thumb"`, st.Size(), st.ModTime().UnixNano(), n)
+	if r.Header.Get("If-None-Match") == etag {
+		w.Header().Set("ETag", etag)
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	m, err := a.ensureMeta(b, st)
+	if err != nil {
+		slog.Error("reading comic pages", "book", b.id, "err", err)
+		writeError(w, http.StatusUnprocessableEntity, "cannot read the archive")
+		return
+	}
+	if n > len(m.Pages) {
+		writeError(w, http.StatusNotFound, "page not found")
+		return
+	}
+	dir := a.bookDir(b.id)
+	tp := filepath.Join(dir, "thumbs", thumbFile(n))
+	data, err := os.ReadFile(tp)
+	if err != nil {
+		data, err = a.makeThumb(b, st, m, n)
+		if err != nil {
+			slog.Warn("creating page thumbnail", "book", b.id, "page", n, "err", err)
+			writeError(w, http.StatusNotFound, "page not found")
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("ETag", etag)
+	http.ServeContent(w, r, "", st.ModTime(), bytes.NewReader(data))
+}
+
+// makeThumb renders thumbnail n and stores it, unless the cache folder was rebuilt meanwhile.
+func (a *readerAPI) makeThumb(b readerBook, st os.FileInfo, m *pageMeta, n int) ([]byte, error) {
+	var src []byte
+	if m.Extracted {
+		var err error
+		if src, err = os.ReadFile(filepath.Join(a.bookDir(b.id), pageFile(n))); err != nil {
+			return nil, err
+		}
+	} else {
+		e, err := a.zips.get(b, st)
+		if err != nil {
+			return nil, err
+		}
+		defer e.release()
+		if n > len(e.pages) {
+			return nil, errors.New("page out of range")
+		}
+		name := e.pages[n-1]
+		files, err := e.arch.ReadFiles([]string{name}, maxPageBytes)
+		if err != nil || files[name] == nil {
+			return nil, fmt.Errorf("reading page: %v", err)
+		}
+		src = files[name]
+	}
+	data, err := media.ThumbnailAt(src, pageThumbWidth)
+	if err != nil {
+		return nil, err
+	}
+	// Store only if the folder still belongs to this version of the file; a rebuild holds the same lock.
+	l := a.bookLock(b.id)
+	l.Lock()
+	if readMeta(a.bookDir(b.id)).matches(st) {
+		_ = media.WriteFileAtomic(filepath.Join(a.bookDir(b.id), "thumbs", thumbFile(n)), data)
+	}
+	l.Unlock()
+	if a.thumbsMade.Add(1)%64 == 0 {
+		a.trim(b.id)
+	}
+	return data, nil
 }
 
 var extTypes = map[string]string{

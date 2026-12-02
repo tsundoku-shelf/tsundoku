@@ -98,6 +98,7 @@ All endpoints live under `/api/v1`, need a signed-in user and only see books the
 | `GET /books/{id}/file` | The raw book file with Range support and a content type by format. |
 | `GET /books/{id}/pages` | CBZ/CBR/CB7 only: `{"pages": [{"n", "width", "height"}]}` in natural page order; width/height are 0 for undecodable pages. |
 | `GET /books/{id}/pages/{n}` | Page image `n` (1-based), cacheable for a day, with ETag. |
+| `GET /books/{id}/pages/{n}/thumb` | JPEG thumbnail of page `n`, 160 px wide, created on first request; same caching headers as the page (ETag contains `thumb`). |
 | `GET /books/{id}/progress` | `{"locator", "percent", "completed", "updated_at"}` or `null`. |
 | `PUT /books/{id}/progress` | Body `{"locator", "percent", "completed"?}`; locator at most 2 KB, percent 0..1, `completed` defaults to percent >= 0.999. |
 | `DELETE /books/{id}/progress` | Marks the book unread. |
@@ -109,4 +110,5 @@ All endpoints live under `/api/v1`, need a signed-in user and only see books the
 Caching: open CBZ files are kept in a small LRU (8 archives). Page dimensions of every comic
 archive, and the extracted page images of CBR and CB7 files (which cannot be read page by page), are
 cached under `<data>/cache/pages/<book id>/`, keyed by file size and mtime. The cache is limited to
-2 GiB; the least recently used books are removed first.
+2 GiB; the least recently used books are removed first. Page thumbnails are stored in `thumbs/` inside the
+same folder (for CBZ as well) and are deleted with it when the file changes; they count towards the limit.

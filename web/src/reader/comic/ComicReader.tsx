@@ -14,7 +14,7 @@ import { ComicPage } from './ComicPage'
 import { ComicSettingsPanel } from './ComicSettingsPanel'
 import { ComicSpread } from './ComicSpread'
 import { buildSpreads, pageDimensions, pageRatio, spreadIndexOf } from './layout'
-import { pageUrl, preload } from './preload'
+import { pageUrl, preload, thumbUrl } from './preload'
 import { Webtoon } from './Webtoon'
 
 /** Manga and comic viewer: loads the page list, then hands over to the viewer. */
@@ -237,7 +237,6 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
                 <ul className="rd-thumbs" aria-label={t('reader.thumbnails')}>
                   {spreads.slice(Math.max(0, index - 5), index + 6).map((sp, k) => {
                     const i = Math.max(0, index - 5) + k
-                    const near = Math.abs(i - index) <= 3
                     return (
                       <li key={sp.first}>
                         <button
@@ -248,7 +247,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
                         >
                           {sp.pages.map((p) => (
                             <span key={p.n} className="rd-thumb">
-                              {near && <img src={pageUrl(book.id, p.n)} alt="" loading="lazy" decoding="async" draggable={false} />}
+                              <img src={thumbUrl(book.id, p.n)} alt="" loading="lazy" decoding="async" draggable={false} />
                             </span>
                           ))}
                         </button>
