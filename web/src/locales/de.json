@@ -9,7 +9,8 @@
     "library": "Bibliothek",
     "main": "Hauptnavigation",
     "account": "Konto",
-    "metadata": "Metadaten"
+    "metadata": "Metadaten",
+    "downloads": "Downloads"
   },
   "fields": {
     "username": "Benutzername",
@@ -478,6 +479,80 @@
       "selectHint": "Text auswählen: Das Umblättern ruht, bis du das wieder ausschaltest",
       "searchPage": "Seite {{n}}",
       "dirNote": "In welche Richtung die Seiten umgeblättert werden. Querformatige Seiten werden über beide Seiten gezeigt."
+    }
+  },
+  "requests": {
+    "title": "Downloads",
+    "intro": "Für Anfragen braucht Tsundoku zwei Dinge: Prowlarr, das deine Indexer durchsucht, und einen Download-Client, der holt, was du auswählst. Hier legst du die Verbindungen fest. Schlüssel und Passwörter werden verschlüsselt gespeichert und nie wieder angezeigt.",
+    "test": "Verbindung testen",
+    "testing": "Teste …",
+    "testOk": "Verbunden.",
+    "testOkVersion": "Verbunden, Version {{version}}.",
+    "testError": {
+      "unreachable": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Dienst läuft.",
+      "unauthorized": "Der Dienst hat die Anmeldung abgelehnt. Prüfe Schlüssel, Benutzername und Passwort.",
+      "not_found": "Unter dieser Adresse antwortet nichts. Prüfe die URL und den Port.",
+      "bad_response": "Die Antwort sieht anders aus als erwartet. Vermutlich ist die Adresse falsch.",
+      "failed": "Der Test ist fehlgeschlagen."
+    },
+    "keepSecret": "Leer lassen, um den gespeicherten Wert zu behalten.",
+    "optionalHint": "Nur nötig, wenn der Client eine Anmeldung verlangt.",
+    "delugeHint": "Das Passwort der Deluge-Weboberfläche.",
+    "sabHint": "Du findest ihn in SABnzbd unter Config, General, API Key.",
+    "categoryHint": "Unter diesem Namen legt Tsundoku seine Downloads an und sieht auch nur diese. Leer lassen für keinen.",
+    "advanced": "Erweitert",
+    "priorityHint": "Kleinere Zahlen kommen zuerst dran.",
+    "mappingHint": "Läuft der Client in einem anderen Container oder auf einem anderen Rechner, meldet er seine eigenen Ordnernamen. Gib an, wie dieser Ordner von hier aus heißt, damit Tsundoku fertige Downloads findet.",
+    "prowlarr": {
+      "intro": "Prowlarr bündelt deine Indexer. Tsundoku lässt dort nach Büchern, Manga und Comics suchen.",
+      "enable": "Prowlarr verwenden",
+      "keyHint": "In Prowlarr unter Settings, General, API Key.",
+      "categories": "Suchkategorien",
+      "categoriesHint": "Newznab-Kategorie-IDs, durch Kommas getrennt. 7020 steht für E-Books, 7030 für Comics. Leer lassen, um überall zu suchen.",
+      "remove": "Prowlarr entfernen",
+      "removeConfirm": "Verbindung entfernen?"
+    },
+    "fields": {
+      "url": "Adresse",
+      "apiKey": "API-Schlüssel",
+      "name": "Name",
+      "kind": "Typ",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "category": "Kategorie",
+      "label": "Label",
+      "enabled": "Diesen Client verwenden",
+      "priority": "Priorität",
+      "remotePath": "Pfad im Client",
+      "localPath": "Derselbe Ordner in Tsundoku"
+    },
+    "kind": {
+      "qbittorrent": "qBittorrent",
+      "transmission": "Transmission",
+      "deluge": "Deluge",
+      "sabnzbd": "SABnzbd",
+      "nzbget": "NZBGet"
+    },
+    "kindHint": {
+      "qbittorrent": "Torrents. Nimm die Adresse der Weboberfläche, ab qBittorrent 4.1.",
+      "transmission": "Torrents. Die Adresse der Weboberfläche; /transmission/rpc wird automatisch ergänzt.",
+      "deluge": "Torrents. Die Adresse der Deluge-Weboberfläche. Labels brauchen das Label-Plugin von Deluge.",
+      "sabnzbd": "Usenet. Braucht den API-Schlüssel von SABnzbd.",
+      "nzbget": "Usenet. Benutzername und Passwort sind die der NZBGet-Weboberfläche."
+    },
+    "protocol": {
+      "torrent": "Torrent",
+      "usenet": "Usenet"
+    },
+    "clients": {
+      "title": "Download-Clients",
+      "intro": "Tsundoku übergibt Releases an diese Clients. Sind für ein Protokoll mehrere aktiv, kommt der mit der kleinsten Prioritätszahl zum Zug.",
+      "add": "Client hinzufügen",
+      "empty": "Noch kein Download-Client.",
+      "use": "{{name}} verwenden",
+      "editNamed": "{{name}} bearbeiten",
+      "delete": "Client löschen",
+      "deleteConfirm": "{{name}} löschen?"
     }
   },
   "metadata": {

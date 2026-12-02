@@ -18,6 +18,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/requests"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
@@ -70,6 +71,7 @@ func New(d Deps) http.Handler {
 		d.Metadata = metadata.NewService(d.DB, d.DataDir, d.Box)
 	}
 	meta := &metadataAPI{db: d.DB, svc: d.Metadata, libs: libs}
+	reqs := &requestsAPI{store: &requests.Store{DB: d.DB, Box: d.Box}}
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), middleware.Logger, middleware.Recoverer, securityHeaders)
@@ -99,6 +101,7 @@ func New(d Deps) http.Handler {
 			}
 			libs.routes(r)
 			meta.routes(r)
+			reqs.routes(r)
 			reader.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
 		})
