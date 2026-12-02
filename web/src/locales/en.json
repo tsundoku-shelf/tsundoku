@@ -532,7 +532,10 @@
       "mangadex": "Manga with localized summaries and a cover for every volume. No key needed.",
       "mangaupdates": "Manga, manhwa and manhua with summaries, genres, voted tags, authors and volume counts. No key needed.",
       "comicvine": "Western comics: series, issues with covers and dates, creators. Needs a free API key; non-commercial use.",
-      "metron": "Community comic database with series, issues, credits, covers, ISBN and page counts. Needs a free account."
+      "metron": "Community comic database with series, issues, credits, covers, ISBN and page counts. Needs a free account.",
+      "goodreads": "Reads goodreads.com: very good plot summaries, series and genres.",
+      "amazon": "Reads the Amazon book store: covers, summaries, publisher and series. Amazon often shows a captcha to servers; the provider then pauses for hours.",
+      "kobo": "Reads the Kobo store: summaries, categories, series and covers of e-books. Never sets the ISBN, as the e-book has its own."
     },
     "keyMissingMulti": "Credentials needed",
     "keySetMulti": "Credentials stored",
@@ -550,6 +553,17 @@
       "api_key": "API key",
       "username": "Username",
       "password": "Password"
+    },
+    "scraperBadge": "Web page",
+    "scraperNote": "Reads the website. Off by default; can break when the site changes and may be against the site's terms.",
+    "setting": {
+      "domain": "Store",
+      "default": "Default",
+      "language": "Summary language",
+      "store": "Store (country/language)",
+      "domainHint": "The Amazon store that is read, e.g. amazon.de for German libraries. Product details are read in English and German.",
+      "storeHint": "The Kobo store as country/language, e.g. de/de for German libraries.",
+      "languageHint": "Language of summaries and covers; empty means German, then English."
     }
   }
 }

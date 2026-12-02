@@ -574,6 +574,10 @@ a.spot:hover .spot-title { text-decoration: underline; }
 .prov-text p { margin: 0; }
 .prov-key.keySet { color: var(--ok); font-weight: 500; }
 .prov-key.keyMissing { color: var(--danger); font-weight: 500; }
+.prov-warn { color: var(--muted); font-style: italic; }
+.prov-settings { display: flex; flex-wrap: wrap; gap: 10px 20px; padding-top: 10px; border-top: var(--row-line); }
+.prov-setting { display: grid; gap: 4px; min-width: min(100%, 220px); flex: 1 1 220px; }
+.prov-setting select { width: 100%; }
 .prov-ctl { flex: none; display: flex; align-items: center; gap: 14px; }
 .moves { display: flex; gap: 4px; }
 .prov-keys { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding-top: 10px; border-top: var(--row-line); }

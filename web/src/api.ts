@@ -64,6 +64,9 @@ export type MediaKind = Library['kind']
 /** One input of a provider's credentials form. With several fields the credentials are sent as a JSON object keyed by name. */
 export type CredentialField = { name: string; label: string; secret: boolean }
 
+/** A choice of a provider (a store, a language), rendered as a select. An empty value means "default". */
+export type SettingField = { name: string; default: string; options: { value: string; label: string }[] }
+
 /** An entry of GET /metadata/providers (admin). The key itself is never sent, only whether one is stored. */
 export type MetadataProvider = {
   id: string
@@ -78,6 +81,11 @@ export type MetadataProvider = {
   credentials_set: boolean
   /** The inputs of the credentials form; one API key unless the provider needs more (Metron: username and password). */
   credential_fields: CredentialField[]
+  /** Reads web pages instead of an API: off by default, may break, may be against the site's terms. */
+  scraper: boolean
+  /** Options the provider declares; the chosen values are in settings. */
+  setting_fields: SettingField[]
+  settings: Record<string, unknown>
   /** Position per media type, 0 = asked first. */
   priority: Partial<Record<MediaKind, number>>
 }
