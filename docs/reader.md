@@ -170,7 +170,8 @@ manga") and is implemented in `web/src/reader/pdf/` on PDF.js.
   (the key sets only overlap in `pageTurn` and `gutter`; saving keeps the keys of the other kind). Defaults
   differ from the comic reader only in a book library: left to right, paper background. Vertical (webtoon)
   does not exist for PDFs and a stored `vertical` is shown as left to right; the phone option
-  "Two-page art in portrait" is not offered, a landscape page is always shown whole.
+  "Two-page art in portrait" is not offered, a landscape page is always shown whole. "Page numbers" (our own
+  number under each page) is off by default for PDFs, since many print their own; comics and manga keep it on.
 - **Rendering.** Canvases are drawn at `devicePixelRatio` times the shown size, capped at 16 million pixels.
   The current spread is rendered first, then its neighbours; requests that are no longer wanted are
   cancelled; at most six rendered pages (and 60 thumbnails) are kept (LRU), a page shown in several places
@@ -186,6 +187,9 @@ manga") and is implemented in `web/src/reader/pdf/` on PDF.js.
   Page turning owns the pointer, so text is selected in a mode: the "select text" button in the top bar
   pauses dragging, tap zones and zoom, lets the pointer select text (copy as usual) and keeps the bars
   visible; Escape or the button ends it. Keys still turn pages.
+  On touch screens a long press (about 450 ms, finger within 10 px, one finger, not zoomed) on text enters the
+  same mode with the word under the finger selected, without turning or toggling the bars; the mode ends
+  when the selection is cleared.
 - **Links.** Internal links jump to the page of their destination (instantly), web links (http, https,
   mailto) open in a new tab with `rel="noopener noreferrer"`; other links are ignored.
 - **Contents and search.** The outline is the contents (drawer on wide screens, full-height sheet on

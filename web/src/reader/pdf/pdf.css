@@ -55,3 +55,8 @@
 .ph-sheet .bk-toc-t { flex: 1; min-width: 0; }
 .ph-sheet .bk-toc-p { flex: none; color: var(--pop-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .ph-bubble-thumb canvas, .ph-cell-img canvas { display: block; width: 100%; height: 100%; object-fit: contain; background: #ffffff; }
+
+/* Long-press selection on touch: the page itself offers no callout (image/link menu) or accidental
+   selection; the text layer is selectable once the selection mode is on (long press or button). */
+.pdf .turn-root { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pdf .pdf-text[data-select='true'], .pdf .pdf-text[data-select='true'] :is(span, br) { -webkit-touch-callout: default; }

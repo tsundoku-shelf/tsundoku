@@ -25,9 +25,11 @@ type Props = {
   focus: number | null
   /** Text selection mode: the text layer takes the pointer. */
   select: boolean
+  /** Own page number under the page; without it the page gets the whole height. */
+  numbers: boolean
 }
 
-export const PdfPage = memo(function PdfPage({ page, w, h, half, current, zoom, query, focus, select }: Props) {
+export const PdfPage = memo(function PdfPage({ page, w, h, half, current, zoom, query, focus, select, numbers }: Props) {
   const n = page.n
   const area = useRef<HTMLDivElement>(null)
   const { w: aw, h: ah } = useSize(area)
@@ -43,10 +45,10 @@ export const PdfPage = memo(function PdfPage({ page, w, h, half, current, zoom, 
   )
   const inner = (
     <>
-      <div className="cpage-img" ref={area}>
+      <div className={numbers ? 'cpage-img' : 'cpage-img cpage-img-full'} ref={area}>
         {sheet}
       </div>
-      <span className="cpage-num">{n}</span>
+      {numbers && <span className="cpage-num">{n}</span>}
     </>
   )
   if (!half) return <div className="cpage">{inner}</div>
