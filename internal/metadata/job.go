@@ -322,7 +322,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 
 	// Covers are downloaded before the transaction starts.
 	entries := append([]entry{ent}, volEntries...)
-	thumbs := make([]map[string][]byte, len(entries))
+	thumbs := make([]map[string]coverImages, len(entries))
 	for i := range entries {
 		e := &entries[i]
 		if len(e.Sources) == 0 {
@@ -412,7 +412,7 @@ var errSkip = errors.New("skip provider")
 
 // fetchCover downloads the cover the merge would pick, if it would change the entry. The result is a
 // map from URL to thumbnail; a failed download only costs the cover.
-func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string][]byte, error) {
+func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string]coverImages, error) {
 	_, res, err := e.merge(ctx, s.DB)
 	if err != nil {
 		return nil, err
@@ -440,5 +440,5 @@ func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string][]byte, 
 		s.log().Warn("metadata: cover download failed", "provider", provider, "target", e.Target, "err", err)
 		return nil, nil
 	}
-	return map[string][]byte{url: thumb}, nil
+	return map[string]coverImages{url: {Thumb: thumb, Orig: resp.Body}}, nil
 }

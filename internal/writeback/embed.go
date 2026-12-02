@@ -104,8 +104,9 @@ func (w *Writer) bookEmbed(ctx context.Context, b *bookRow) (*media.Embed, error
 		}
 	}
 
+	// Only the original image goes into a file, never the thumbnail: without one the cover stays.
 	if b.hasCover && b.coverOwned && media.Format(b.format) == media.EPUB {
-		if data, err := os.ReadFile(library.BookCoverPath(w.DataDir, b.id)); err == nil && len(data) > 0 {
+		if data, err := os.ReadFile(library.BookOriginalCoverPath(w.DataDir, b.id)); err == nil && len(data) > 0 {
 			e.Cover = data
 		}
 	}

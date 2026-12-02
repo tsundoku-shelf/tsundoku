@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"image/color"
 	"log/slog"
-	"strings"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -245,10 +247,9 @@ func TestManualEditsAreWrittenDebounced(t *testing.T) {
 			t.Errorf("library %d was written: %q", lib, m.Title)
 		}
 	}
-	// the cover image of the file counts as a change too
-	var png bytes.Buffer
-	png.Write(pngBytes())
-	if err := w.svc.SetCoverImage(ctx, w.bookIn(3), png.Bytes()); err != nil {
+	// A manual cover goes into the EPUB in its original resolution, not as thumbnail.
+	big := mediatest.PNG(900, 1350, color.RGBA{10, 120, 40, 255})
+	if err := w.svc.SetCoverImage(ctx, w.bookIn(3), big); err != nil {
 		t.Fatal(err)
 	}
 	deadline = time.Now().Add(10 * time.Second)
@@ -258,7 +259,42 @@ func TestManualEditsAreWrittenDebounced(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if m, _ := media.Read(p, media.EPUB); len(m.Cover) == 0 || !strings.HasPrefix(string(m.Cover[:3]), "\xff\xd8\xff") {
-		t.Errorf("manual cover not written into the EPUB")
+	if m, _ := media.Read(p, media.EPUB); !bytes.Equal(m.Cover, big) {
+		t.Errorf("the original cover (%d bytes) is not in the EPUB (%d bytes)", len(big), len(m.Cover))
+	}
+	orig := library.BookOriginalCoverPath(w.dir, w.bookIn(3).ID)
+	if _, err := os.Stat(orig); err != nil {
+		t.Fatalf("original not kept: %v", err)
+	}
+	// Resetting the cover removes the original with the thumbnail.
+	if err := w.svc.Reset(ctx, w.bookIn(3), metadata.FieldCover); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(orig); err == nil {
+		t.Error("original cover not cleaned up on reset")
+	}
+}
+
+// A cover that only exists as thumbnail (stored before originals were kept) is never written.
+func TestWritebackWithoutOriginalLeavesCover(t *testing.T) {
+	w := newWBEnv(t)
+	b := w.bookIn(3)
+	p := w.str(`SELECT path FROM books WHERE id = ?`, b.ID)
+	exec(t, w.db, `UPDATE books SET has_cover = 1 WHERE id = ?`, b.ID)
+	exec(t, w.db, `INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES ('book', ?, 'cover', '', 'manual')`, b.ID)
+	thumb, _ := media.Thumbnail(mediatest.PNG(300, 450, color.RGBA{200, 0, 0, 255}))
+	if err := os.MkdirAll(filepath.Dir(library.BookCoverPath(w.dir, b.ID)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(library.BookCoverPath(w.dir, b.ID), thumb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, w.db, `UPDATE books SET title = 'Other' WHERE id = ?`, b.ID)
+	if _, err := w.svc.Writeback.WriteBook(context.Background(), b.ID); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := media.Read(p, media.EPUB)
+	if m.Title != "Other" || len(m.Cover) != 0 {
+		t.Errorf("title %q, cover %d bytes: the thumbnail must not be written", m.Title, len(m.Cover))
 	}
 }

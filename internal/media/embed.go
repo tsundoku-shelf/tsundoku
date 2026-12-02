@@ -43,7 +43,7 @@ type Embed struct {
 	IDs       map[string]string
 	Web       string // ComicInfo <Web>, written only if the file has none
 	PageCount int
-	// Cover is a JPEG that replaces the cover of the file if it differs (EPUB only).
+	// Cover is the original image (JPEG, PNG, WebP or GIF) that replaces the cover of the file if it differs (EPUB only).
 	Cover []byte
 }
 

@@ -287,6 +287,7 @@ func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 	// Only Tsundoku's own data goes; the files in the library folder are never touched here.
 	for _, b := range bookIDs {
 		os.Remove(library.BookCoverPath(a.dataDir, b))
+		os.Remove(library.BookOriginalCoverPath(a.dataDir, b))
 	}
 	for _, s := range seriesIDs {
 		os.Remove(library.SeriesCoverPath(a.dataDir, s))

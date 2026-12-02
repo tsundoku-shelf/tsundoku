@@ -2,6 +2,7 @@ package media
 
 import (
 	"archive/zip"
+	"bytes"
 	"crypto/sha1"
 	"encoding/xml"
 	"fmt"
@@ -647,6 +648,10 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 		return nil, err
 	}
 	want := sha1.Sum(o.e.Cover)
+	ext, mime := coverType(o.e.Cover)
+	if ext == "" {
+		return nil, nil // not an image we can describe; leave the cover alone
+	}
 	if href := opfCoverHref(&pkg); href != "" {
 		raw := href
 		if u, err := url.PathUnescape(href); err == nil {
@@ -666,8 +671,8 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 					mt = it.MediaType
 				}
 			}
-			ext := strings.ToLower(path.Ext(name))
-			if mt == "image/jpeg" || (mt == "" && (ext == ".jpg" || ext == ".jpeg")) {
+			cur := strings.ToLower(path.Ext(name))
+			if mt == mime || (mt == "" && cur == ext) || (mime == "image/jpeg" && mt == "" && cur == ".jpeg") {
 				return &zipEntry{Name: name, Data: o.e.Cover, Store: true}, nil
 			}
 		}
@@ -677,13 +682,13 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 	}
 	// A new entry next to the OPF.
 	base := "tsundoku-cover"
-	name := path.Join(opfDir, base+".jpg")
-	href := base + ".jpg"
+	name := path.Join(opfDir, base+ext)
+	href := base + ext
 	for i := 2; ; i++ {
 		if _, taken := a.files[name]; !taken {
 			break
 		}
-		href = fmt.Sprintf("%s-%d.jpg", base, i)
+		href = fmt.Sprintf("%s-%d%s", base, i, ext)
 		name = path.Join(opfDir, href)
 	}
 	id := base
@@ -694,7 +699,7 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 	for i := 2; ids[id]; i++ {
 		id = fmt.Sprintf("%s-%d", base, i)
 	}
-	attrs := [][2]string{{"id", id}, {"href", href}, {"media-type", "image/jpeg"}}
+	attrs := [][2]string{{"id", id}, {"href", href}, {"media-type", mime}}
 	if o.v3 {
 		attrs = append(attrs, [2]string{"properties", "cover-image"})
 	}
@@ -733,4 +738,19 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 		o.add(elem(o.meta(), [][2]string{{"name", "cover"}, {"content", id}}, nil))
 	}
 	return &zipEntry{Name: name, Data: o.e.Cover, Store: true}, nil
+}
+
+// coverType names the image type of a cover by its content: file extension and media type.
+func coverType(data []byte) (ext, mime string) {
+	switch {
+	case bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
+		return ".jpg", "image/jpeg"
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		return ".png", "image/png"
+	case len(data) > 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		return ".webp", "image/webp"
+	case bytes.HasPrefix(data, []byte("GIF8")):
+		return ".gif", "image/gif"
+	}
+	return "", ""
 }

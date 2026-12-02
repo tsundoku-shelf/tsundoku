@@ -508,9 +508,12 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 	if !slices.Contains(EditableFields(t.Type), field) {
 		return bad("field", "unknown field %q", field)
 	}
-	var coverPath string
-	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath) }); err != nil {
+	var coverPath, origPath string
+	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath, &origPath) }); err != nil {
 		return err
+	}
+	if origPath != "" {
+		_ = os.Remove(origPath)
 	}
 	if coverPath != "" {
 		if err := os.Remove(coverPath); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -523,7 +526,7 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 	return nil
 }
 
-func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, coverPath *string) error {
+func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, coverPath, origPath *string) error {
 	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET id = id WHERE id = ?`, t.ID)
 	if err != nil {
 		return err
@@ -541,6 +544,7 @@ func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, 
 			_, err = tx.ExecContext(ctx, `UPDATE series SET cover_url = NULL, cover_mtime = NULL WHERE id = ?`, t.ID)
 		} else {
 			_, err = tx.ExecContext(ctx, `UPDATE books SET cover_url = NULL, has_cover = 0 WHERE id = ?`, t.ID)
+			*origPath = library.BookOriginalCoverPath(s.DataDir, t.ID)
 		}
 	case FieldTitle:
 		err = s.resetTitle(ctx, tx, t)
@@ -629,7 +633,13 @@ func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) erro
 		if err := markSource(ctx, tx, t, FieldCover, "", KindManual); err != nil {
 			return err
 		}
-		return media.WriteFileAtomic(dst, thumb)
+		if err := media.WriteFileAtomic(dst, thumb); err != nil {
+			return err
+		}
+		if t.Type == TargetBook {
+			return storeOriginalCover(s.DataDir, t.ID, data)
+		}
+		return nil
 	})
 	if err == nil && t.Type == TargetBook { // the series cover is not part of any file
 		s.queueWriteback(ctx, t)

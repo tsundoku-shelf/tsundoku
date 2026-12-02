@@ -116,6 +116,12 @@ func BookCoverPath(dataDir string, bookID int64) string {
 	return filepath.Join(dataDir, "covers", "books", fmt.Sprintf("%d.jpg", bookID))
 }
 
+// BookOriginalCoverPath is where the cover of a book is kept in its original resolution when it came
+// from a provider or an upload (the thumbnail is for the UI). It is what gets written into EPUB files.
+func BookOriginalCoverPath(dataDir string, bookID int64) string {
+	return filepath.Join(dataDir, "covers", "original", "books", fmt.Sprintf("%d", bookID))
+}
+
 // SeriesCoverPath is where the thumbnail of a series' own cover image (cover.jpg in its folder) is stored.
 func SeriesCoverPath(dataDir string, seriesID int64) string {
 	return filepath.Join(dataDir, "covers", "series", fmt.Sprintf("%d.jpg", seriesID))
@@ -297,6 +303,7 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			return res, err
 		}
 		os.Remove(BookCoverPath(s.DataDir, e.id))
+		os.Remove(BookOriginalCoverPath(s.DataDir, e.id))
 		res.Removed++
 	}
 	if err := w.removeOrphans(ctx); err != nil {

@@ -305,9 +305,11 @@ metadata to files**.
 **Not written, and why.** CBR (RAR) and CB7 (7z) cannot be rewritten in pure Go; MOBI/AZW and PDF are out of
 scope. Their metadata stays in the database (and the series NFO). DRM protected EPUBs (encrypted content,
 `rights.xml`) and signed ones (`signatures.xml`) are skipped and logged, as is anything unreadable. Series
-and book covers beyond the EPUB cover are not written into CBZ files or `cover.jpg`. Covers are kept as
-400 px thumbnails, so that is what an EPUB gets; a cover is only written where the file had none or the
-cover is a manual choice.
+and book covers are not written into CBZ files or `cover.jpg`. The EPUB cover is
+written in its **original resolution**, never as the 400 px thumbnail: manual uploads and provider
+downloads are also kept as received under `covers/original/books/<id>` (the thumbnail stays for the UI);
+the original goes away when the cover is reset or replaced, and with the book. A cover without an original
+(stored before this existed, or read from the file) is not written; the file keeps its own.
 
 **Additive.** Empty values never remove something from a file, and genres, tags and provider IDs are only
 added to. The series NFO is the exception: it mirrors the database (a cleared genre disappears).

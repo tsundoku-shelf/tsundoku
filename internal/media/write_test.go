@@ -330,6 +330,21 @@ func TestWriteEPUBCover(t *testing.T) {
 	}
 }
 
+func TestWriteEPUBPNGCover(t *testing.T) {
+	big := mediatest.PNG(600, 900, red)
+	p := epubFile(t, t.TempDir(), true, `<item id="cover-img" href="images/c.png" media-type="image/png" properties="cover-image"/>`,
+		mediatest.File{Name: "OEBPS/images/c.png", Data: mediatest.PNG(30, 45, blue)})
+	if !commit(t, p, media.EPUB, &media.Embed{Cover: big}) {
+		t.Fatal("not written")
+	}
+	if got := readEntry(t, p, "OEBPS/images/c.png"); got != string(big) {
+		t.Error("PNG cover not replaced in place with the original")
+	}
+	if commit(t, p, media.EPUB, &media.Embed{Cover: big}) {
+		t.Error("written twice")
+	}
+}
+
 func TestWriteEPUBSkipsDRM(t *testing.T) {
 	enc := func(alg string) string {
 		return `<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><EncryptedData xmlns="http://www.w3.org/2001/04/xmlenc#"><EncryptionMethod Algorithm="` + alg + `"/></EncryptedData></encryption>`

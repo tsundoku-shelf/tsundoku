@@ -267,6 +267,7 @@ func (w *writer) store(ctx context.Context, it item) error {
 	}
 
 	cover := BookCoverPath(w.s.DataDir, it.bookID)
+	os.Remove(BookOriginalCoverPath(w.s.DataDir, it.bookID)) // the file's cover replaces any other
 	if it.thumb != nil {
 		if err := media.WriteFileAtomic(cover, it.thumb); err != nil {
 			return fmt.Errorf("write thumbnail: %w", err)
