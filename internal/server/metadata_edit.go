@@ -1,0 +1,284 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+)
+
+// Manual correction of metadata: edit, origins, locks, reset, live search and cover. Admins and
+// librarians only, for what they may see.
+
+func (a *metadataAPI) editRoutes(lib chi.Router) {
+	for _, typ := range []metadata.TargetType{metadata.TargetSeries, metadata.TargetBook} {
+		p := "/" + string(typ) + "s/{id}/metadata"
+		if typ == metadata.TargetSeries {
+			p = "/series/{id}/metadata"
+		}
+		lib.Get(p, a.getEntry(typ))
+		lib.Patch(p, a.patchEntry(typ))
+		lib.Post(p+"/reset/{field}", a.resetField(typ))
+		lib.Get(p+"/search", a.search(typ))
+		cover := strings.TrimSuffix(p, "/metadata") + "/cover"
+		lib.Put(cover, a.putCover(typ))
+	}
+}
+
+// entryJSON is a series or book with the origin and lock of each value.
+type entryJSON struct {
+	TargetType string            `json:"target_type"`
+	ID         int64             `json:"id"`
+	LibraryID  int64             `json:"library_id"`
+	Values     map[string]any    `json:"values"`
+	Origins    map[string]string `json:"origins"` // "file", "nfo", "manual" or a provider ID; only fields with a value
+	Locked     []string          `json:"locked"`
+	CoverURL   string            `json:"cover_url"`
+	Roles      []string          `json:"roles"`
+	Fields     []metadata.Field  `json:"fields"` // fields that apply to this kind of entry
+}
+
+func people(ps []metadata.Person) []metadata.Person {
+	if ps == nil {
+		return []metadata.Person{}
+	}
+	return ps
+}
+
+func strs(l []string) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
+}
+
+func (a *metadataAPI) entryView(r *http.Request, t metadata.Target) (*entryJSON, error) {
+	v, err := a.svc.View(r.Context(), t)
+	if err != nil {
+		return nil, err
+	}
+	f := v.Values
+	e := &entryJSON{TargetType: string(t.Type), ID: t.ID, LibraryID: v.LibraryID, Origins: map[string]string{},
+		Locked: []string{}, Roles: metadata.Roles(), Fields: metadata.EditableFields(t.Type)}
+	if t.Type == metadata.TargetSeries {
+		e.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", t.ID)
+		e.Values = map[string]any{
+			"title": f.Title, "sort_title": f.SortTitle, "original_title": f.OriginalTitle, "alt_titles": strs(f.AltTitles),
+			"summary": f.Summary, "publisher": f.Publisher, "year": f.Year, "language": f.Language, "status": f.Status,
+			"total_volumes": f.TotalVolumes, "age_rating": f.AgeRating, "reading_direction": v.ReadingDirection,
+			"genres": strs(f.Genres), "tags": strs(f.Tags), "authors": people(f.Authors),
+		}
+	} else {
+		e.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", t.ID)
+		e.Values = map[string]any{
+			"title": f.Title, "summary": f.Summary, "publisher": f.Publisher, "release_date": f.ReleaseDate,
+			"year": f.Year, "language": f.Language, "age_rating": f.AgeRating, "authors": people(f.Authors),
+			"isbn": f.ISBN, "page_count": f.PageCount, "number": f.Number,
+		}
+	}
+	e.Values["cover"] = f.Cover != ""
+	for field, o := range v.Origins {
+		e.Origins[string(field)] = o
+	}
+	for field, on := range v.Locked {
+		if on {
+			e.Locked = append(e.Locked, string(field))
+		}
+	}
+	sortStrings(e.Locked)
+	return e, nil
+}
+
+func sortStrings(s []string) {
+	for i := 1; i < len(s); i++ {
+		for j := i; j > 0 && s[j] < s[j-1]; j-- {
+			s[j], s[j-1] = s[j-1], s[j]
+		}
+	}
+}
+
+func (a *metadataAPI) getEntry(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		e, err := a.entryView(r, t)
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, e)
+	}
+}
+
+func (a *metadataAPI) patchEntry(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		var p metadata.Patch
+		if !decode(w, r, &p) {
+			return
+		}
+		if err := a.svc.Edit(r.Context(), t, p); err != nil {
+			metadataError(w, err)
+			return
+		}
+		e, err := a.entryView(r, t)
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, e)
+	}
+}
+
+func (a *metadataAPI) resetField(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		if err := a.svc.Reset(r.Context(), t, metadata.Field(chi.URLParam(r, "field"))); err != nil {
+			metadataError(w, err)
+			return
+		}
+		e, err := a.entryView(r, t)
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, e)
+	}
+}
+
+func (a *metadataAPI) search(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		q := r.URL.Query()
+		found, err := a.svc.Search(r.Context(), t, q.Get("provider"), q.Get("q"))
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "items": found})
+	}
+}
+
+// putCover takes an image (multipart field "file", or the raw body with an image content type) or
+// {"provider": "...", "url": "..."} naming the cover of a candidate.
+func (a *metadataAPI) putCover(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		var err error
+		switch mt {
+		case "application/json":
+			var in struct {
+				Provider string `json:"provider"`
+				URL      string `json:"url"`
+			}
+			if !decode(w, r, &in) {
+				return
+			}
+			err = a.svc.SetCoverURL(r.Context(), t, in.Provider, in.URL)
+		default:
+			var data []byte
+			data, err = readUpload(w, r, mt)
+			if err == nil {
+				err = a.svc.SetCoverImage(r.Context(), t, data)
+			}
+		}
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		e, err := a.entryView(r, t)
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, e)
+	}
+}
+
+func readUpload(w http.ResponseWriter, r *http.Request, mt string) ([]byte, error) {
+	r.Body = http.MaxBytesReader(w, r.Body, metadata.MaxCoverBytes+(1<<20))
+	var src io.Reader = r.Body
+	if mt == "multipart/form-data" {
+		mr, err := r.MultipartReader()
+		if err != nil {
+			return nil, &metadata.InvalidError{Msg: "invalid upload", Field: "cover"}
+		}
+		src = nil
+		for {
+			part, err := mr.NextPart()
+			if err != nil {
+				break
+			}
+			if part.FormName() == "file" {
+				src = part
+				break
+			}
+		}
+		if src == nil {
+			return nil, &metadata.InvalidError{Msg: `the upload needs a "file" part`, Field: "cover"}
+		}
+	}
+	data, err := io.ReadAll(io.LimitReader(src, metadata.MaxCoverBytes+1))
+	if err != nil {
+		var mb *http.MaxBytesError
+		if errors.As(err, &mb) {
+			return nil, &metadata.InvalidError{Msg: "the image is too large", Field: "cover"}
+		}
+		return nil, &metadata.InvalidError{Msg: "invalid upload", Field: "cover"}
+	}
+	return data, nil
+}
+
+// writeInvalid answers 400 with the name of the wrong input, so the form can show the message there.
+func writeInvalid(w http.ResponseWriter, inv *metadata.InvalidError) {
+	body := map[string]string{"error": inv.Msg}
+	if inv.Field != "" {
+		body["field"] = inv.Field
+	}
+	b, _ := json.Marshal(body)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	w.Write(b)
+}

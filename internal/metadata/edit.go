@@ -1,0 +1,757 @@
+package metadata
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/media"
+)
+
+// Kinds of metadata_field_sources rows.
+const (
+	KindProvider = "provider"
+	KindNFO      = "nfo"
+	KindManual   = "manual"
+	// OriginFile is the origin shown for a value without a row: the scanner wrote it (embedded
+	// metadata, folder or file name).
+	OriginFile = "file"
+)
+
+// FieldReadingDirection is edited and locked like the other fields, but providers never deliver it.
+const FieldReadingDirection Field = "reading_direction"
+
+// OptFloat is an optional number that can be set to null: Set tells whether the key was present.
+type OptFloat struct {
+	Set   bool
+	Value *float64
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (o *OptFloat) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.Value = nil
+		return nil
+	}
+	var v float64
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+	return nil
+}
+
+// Patch is an edit of a series or book. Fields that are nil are not touched; fields whose value is
+// the current one are not touched either, so a form can send everything. Empty values clear a field.
+type Patch struct {
+	Title            *string   `json:"title"`
+	SortTitle        *string   `json:"sort_title"`
+	OriginalTitle    *string   `json:"original_title"`
+	AltTitles        *[]string `json:"alt_titles"`
+	Summary          *string   `json:"summary"`
+	Publisher        *string   `json:"publisher"`
+	ReleaseDate      *string   `json:"release_date"` // books
+	Year             *int      `json:"year"`
+	Language         *string   `json:"language"`
+	Status           *string   `json:"status"` // series
+	TotalVolumes     *int      `json:"total_volumes"`
+	AgeRating        *string   `json:"age_rating"`
+	ReadingDirection *string   `json:"reading_direction"` // series
+	Genres           *[]string `json:"genres"`
+	Tags             *[]string `json:"tags"`
+	Authors          *[]Person `json:"authors"`
+	Number           OptFloat  `json:"number"` // books
+	ISBN             *string   `json:"isbn"`   // books
+	PageCount        *int      `json:"page_count"`
+	// Locked sets (true) or removes (false) the lock of fields; locked fields are never changed by providers.
+	Locked map[string]bool `json:"locked"`
+}
+
+var (
+	dateRe     = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
+	languageRe = regexp.MustCompile(`^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$`)
+	roles      = []string{RoleAuthor, RoleWriter, RoleArtist, RolePenciller, RoleInker, RoleColorist, RoleLetterer,
+		RoleCoverArtist, RoleEditor, RoleTranslator}
+	statuses   = []string{StatusOngoing, StatusEnded, StatusHiatus, StatusCancelled}
+	directions = []string{"ltr", "rtl", "vertical"}
+)
+
+// Roles returns the roles an author may have.
+func Roles() []string { return slices.Clone(roles) }
+
+func bad(field, format string, args ...any) error {
+	return &InvalidError{Field: field, Msg: fmt.Sprintf(format, args...)}
+}
+
+// EditableFields lists the fields of series or books that can be edited and locked.
+func EditableFields(t TargetType) []Field {
+	if t == TargetSeries {
+		return append(slices.Clone(SeriesFields), FieldReadingDirection)
+	}
+	return slices.Clone(BookFields)
+}
+
+// clean trims, validates and normalizes the patch for a target type; the result is what is stored.
+func (p *Patch) clean(typ TargetType) error {
+	series := typ == TargetSeries
+	only := func(field string, present, ok bool) error {
+		if present && !ok {
+			if series {
+				return bad(field, "%s does not apply to series", field)
+			}
+			return bad(field, "%s does not apply to books", field)
+		}
+		return nil
+	}
+	for _, c := range []struct {
+		name    string
+		present bool
+		ok      bool
+	}{
+		{"sort_title", p.SortTitle != nil, series}, {"original_title", p.OriginalTitle != nil, series},
+		{"alt_titles", p.AltTitles != nil, series}, {"status", p.Status != nil, series},
+		{"total_volumes", p.TotalVolumes != nil, series}, {"reading_direction", p.ReadingDirection != nil, series},
+		{"genres", p.Genres != nil, series}, {"tags", p.Tags != nil, series},
+		{"release_date", p.ReleaseDate != nil, !series}, {"number", p.Number.Set, !series},
+		{"isbn", p.ISBN != nil, !series}, {"page_count", p.PageCount != nil, !series},
+	} {
+		if err := only(c.name, c.present, c.ok); err != nil {
+			return err
+		}
+	}
+	text := func(name string, v *string, max int) error {
+		if v == nil {
+			return nil
+		}
+		*v = strings.TrimSpace(strings.ReplaceAll(*v, "\r\n", "\n"))
+		if !utf8.ValidString(*v) || utf8.RuneCountInString(*v) > max {
+			return bad(name, "%s is too long (at most %d characters)", name, max)
+		}
+		return nil
+	}
+	for _, c := range []struct {
+		name string
+		v    *string
+		max  int
+	}{
+		{"title", p.Title, 500}, {"sort_title", p.SortTitle, 500}, {"original_title", p.OriginalTitle, 500},
+		{"summary", p.Summary, 20000}, {"publisher", p.Publisher, 200}, {"age_rating", p.AgeRating, 40},
+	} {
+		if err := text(c.name, c.v, c.max); err != nil {
+			return err
+		}
+	}
+	if p.Title != nil && *p.Title == "" {
+		return bad("title", "title must not be empty")
+	}
+	if p.Year != nil && *p.Year != 0 && (*p.Year < 1000 || *p.Year > 2200) {
+		return bad("year", "year must be between 1000 and 2200")
+	}
+	if p.TotalVolumes != nil && (*p.TotalVolumes < 0 || *p.TotalVolumes > 10000) {
+		return bad("total_volumes", "total volumes must be between 0 and 10000")
+	}
+	if p.PageCount != nil && (*p.PageCount < 0 || *p.PageCount > 100000) {
+		return bad("page_count", "page count must be between 0 and 100000")
+	}
+	if p.Number.Set && p.Number.Value != nil && (*p.Number.Value < 0 || *p.Number.Value > 100000) {
+		return bad("number", "number must be between 0 and 100000")
+	}
+	if p.ReleaseDate != nil {
+		*p.ReleaseDate = strings.TrimSpace(*p.ReleaseDate)
+		if d := *p.ReleaseDate; d != "" && !dateRe.MatchString(d) {
+			return bad("release_date", "release date must look like 2019, 2019-05 or 2019-05-17")
+		}
+	}
+	if p.Language != nil {
+		*p.Language = strings.ToLower(strings.TrimSpace(*p.Language))
+		if l := *p.Language; l != "" && !languageRe.MatchString(l) {
+			return bad("language", "language must be a code such as en or de")
+		}
+	}
+	if p.Status != nil {
+		*p.Status = strings.ToLower(strings.TrimSpace(*p.Status))
+		if v := *p.Status; v != "" && !slices.Contains(statuses, v) {
+			return bad("status", "status must be one of %s", strings.Join(statuses, ", "))
+		}
+	}
+	if p.ReadingDirection != nil {
+		*p.ReadingDirection = strings.ToLower(strings.TrimSpace(*p.ReadingDirection))
+		if v := *p.ReadingDirection; v != "" && !slices.Contains(directions, v) {
+			return bad("reading_direction", "reading direction must be one of %s", strings.Join(directions, ", "))
+		}
+	}
+	if p.ISBN != nil {
+		raw := strings.TrimSpace(*p.ISBN)
+		*p.ISBN = ""
+		if raw != "" {
+			if *p.ISBN = NormalizeISBN(raw); *p.ISBN == "" {
+				return bad("isbn", "this is not a valid ISBN")
+			}
+		}
+	}
+	for _, l := range []struct {
+		name string
+		v    *[]string
+	}{{"alt_titles", p.AltTitles}, {"genres", p.Genres}, {"tags", p.Tags}} {
+		if l.v == nil {
+			continue
+		}
+		*l.v = cleanList(*l.v)
+		if len(*l.v) > 100 {
+			return bad(l.name, "%s has too many entries (at most 100)", l.name)
+		}
+		for _, e := range *l.v {
+			if utf8.RuneCountInString(e) > 200 {
+				return bad(l.name, "an entry of %s is too long", l.name)
+			}
+		}
+	}
+	if p.Authors != nil {
+		var out []Person
+		for _, a := range *p.Authors {
+			a.Name, a.Role = strings.TrimSpace(a.Name), strings.ToLower(strings.TrimSpace(a.Role))
+			if a.Name == "" {
+				continue
+			}
+			if a.Role == "" {
+				a.Role = RoleAuthor
+			}
+			if !slices.Contains(roles, a.Role) {
+				return bad("authors", "unknown role %q", a.Role)
+			}
+			if utf8.RuneCountInString(a.Name) > 200 {
+				return bad("authors", "a name is too long")
+			}
+			if !slices.Contains(out, a) {
+				out = append(out, a)
+			}
+		}
+		if len(out) > 50 {
+			return bad("authors", "too many authors (at most 50)")
+		}
+		*p.Authors = out
+	}
+	allowed := EditableFields(typ)
+	for name := range p.Locked {
+		if !slices.Contains(allowed, NormalizeField(name)) {
+			return bad("locked", "%q cannot be locked", name)
+		}
+	}
+	return nil
+}
+
+// values returns the patch as Fields and the list of fields it sets.
+func (p *Patch) values() (Fields, []Field) {
+	var f Fields
+	var set []Field
+	str := func(field Field, dst *string, v *string) {
+		if v != nil {
+			*dst = *v
+			set = append(set, field)
+		}
+	}
+	num := func(field Field, dst *int, v *int) {
+		if v != nil {
+			*dst = *v
+			set = append(set, field)
+		}
+	}
+	list := func(field Field, dst *[]string, v *[]string) {
+		if v != nil {
+			*dst = *v
+			set = append(set, field)
+		}
+	}
+	str(FieldTitle, &f.Title, p.Title)
+	str(FieldSortTitle, &f.SortTitle, p.SortTitle)
+	str(FieldOriginalTitle, &f.OriginalTitle, p.OriginalTitle)
+	list(FieldAltTitles, &f.AltTitles, p.AltTitles)
+	str(FieldSummary, &f.Summary, p.Summary)
+	str(FieldPublisher, &f.Publisher, p.Publisher)
+	str(FieldReleaseDate, &f.ReleaseDate, p.ReleaseDate)
+	num(FieldYear, &f.Year, p.Year)
+	str(FieldLanguage, &f.Language, p.Language)
+	str(FieldStatus, &f.Status, p.Status)
+	num(FieldTotalVolumes, &f.TotalVolumes, p.TotalVolumes)
+	str(FieldAgeRating, &f.AgeRating, p.AgeRating)
+	list(FieldGenres, &f.Genres, p.Genres)
+	list(FieldTags, &f.Tags, p.Tags)
+	if p.Authors != nil {
+		f.Authors = *p.Authors
+		set = append(set, FieldAuthors)
+	}
+	if p.Number.Set {
+		f.Number = p.Number.Value
+		set = append(set, FieldNumber)
+	}
+	str(FieldISBN, &f.ISBN, p.ISBN)
+	num(FieldPageCount, &f.PageCount, p.PageCount)
+	return f, set
+}
+
+func lockTable(t TargetType) (table, col string) {
+	if t == TargetBook {
+		return "book_locked_fields", "book_id"
+	}
+	return "series_locked_fields", "series_id"
+}
+
+func tableOf(t TargetType) string {
+	if t == TargetBook {
+		return "books"
+	}
+	return "series"
+}
+
+func markSource(ctx context.Context, q queryer, t Target, field Field, provider, kind string) error {
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (target_type, target_id, field) DO UPDATE SET provider = excluded.provider, kind = excluded.kind`,
+		string(t.Type), t.ID, string(field), provider, kind)
+	return err
+}
+
+func dropSource(ctx context.Context, q queryer, t Target, field Field) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = ? AND target_id = ? AND field = ?`,
+		string(t.Type), t.ID, string(field))
+	return err
+}
+
+// Edit applies a manual edit. Every field whose value differs from the current one becomes a manual
+// value (kind "manual" in metadata_field_sources), which providers never overwrite. Locks are set
+// and removed as asked. Nothing is written if the patch is invalid.
+func (s *Service) Edit(ctx context.Context, t Target, p Patch) error {
+	if err := p.clean(t.Type); err != nil {
+		return err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// The first statement of a transaction is a write, see process.
+	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET id = id WHERE id = ?`, t.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTargetGone
+	}
+	st, err := loadState(ctx, tx, t)
+	if err != nil {
+		return err
+	}
+	vals, set := p.values()
+	merged := st.Current
+	var changed []Field
+	for _, f := range set {
+		if !st.Current.Equal(&vals, f) {
+			merged.set(f, &vals)
+			changed = append(changed, f)
+		}
+	}
+	if len(changed) > 0 {
+		if err := s.write(ctx, tx, &entry{Target: t}, MergeResult{Values: merged, Changed: changed}, nil); err != nil {
+			return err
+		}
+		if t.Type == TargetSeries && slices.Contains(changed, FieldAuthors) && len(merged.Authors) == 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE series SET author_id = NULL WHERE id = ?`, t.ID); err != nil {
+				return err
+			}
+		}
+	}
+	if p.ReadingDirection != nil {
+		var cur sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT reading_direction FROM series WHERE id = ?`, t.ID).Scan(&cur); err != nil {
+			return err
+		}
+		if cur.String != *p.ReadingDirection {
+			if _, err := tx.ExecContext(ctx, `UPDATE series SET reading_direction = ? WHERE id = ?`, nullStr(*p.ReadingDirection), t.ID); err != nil {
+				return err
+			}
+			changed = append(changed, FieldReadingDirection)
+		}
+	}
+	for _, f := range changed {
+		if err := markSource(ctx, tx, t, f, "", KindManual); err != nil {
+			return err
+		}
+	}
+	table, col := lockTable(t.Type)
+	for name, on := range p.Locked {
+		field := string(NormalizeField(name))
+		q := `DELETE FROM ` + table + ` WHERE ` + col + ` = ? AND field = ?`
+		if on {
+			q = `INSERT OR IGNORE INTO ` + table + ` (` + col + `, field) VALUES (?, ?)`
+		}
+		if _, err := tx.ExecContext(ctx, q, t.ID, field); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// View is an entry with the origin of each value.
+type View struct {
+	LibraryID        int64
+	Values           Fields
+	ReadingDirection string
+	// Origins: "file", "nfo", "manual" or a provider ID for every field with a value.
+	Origins map[Field]string
+	Locked  map[Field]bool
+}
+
+// View loads the metadata of a series or book with the origin and lock of every field.
+func (s *Service) View(ctx context.Context, t Target) (*View, error) {
+	st, err := loadState(ctx, s.DB, t)
+	if err != nil {
+		return nil, err
+	}
+	v := &View{Values: st.Current, Origins: map[Field]string{}, Locked: st.Locked}
+	if t.Type == TargetSeries {
+		var dir sql.NullString
+		if err := s.DB.QueryRowContext(ctx, `SELECT library_id, reading_direction FROM series WHERE id = ?`, t.ID).Scan(&v.LibraryID, &dir); err != nil {
+			return nil, err
+		}
+		v.ReadingDirection = dir.String
+		if dir.String != "" {
+			v.Origins[FieldReadingDirection] = originOf(&st, FieldReadingDirection, true)
+		}
+	} else if err := s.DB.QueryRowContext(ctx, `SELECT library_id FROM books WHERE id = ?`, t.ID).Scan(&v.LibraryID); err != nil {
+		return nil, err
+	}
+	for _, f := range EditableFields(t.Type) {
+		if f != FieldReadingDirection && !st.Current.IsEmpty(f) {
+			v.Origins[f] = originOf(&st, f, true)
+		}
+	}
+	return v, nil
+}
+
+func originOf(st *entryState, f Field, hasValue bool) string {
+	if !hasValue {
+		return ""
+	}
+	if p, ok := st.Owners[f]; ok {
+		if p == "" {
+			return OriginFile
+		}
+		return p
+	}
+	if k := st.Kinds[f]; k != "" {
+		return k
+	}
+	return OriginFile
+}
+
+// Reset takes a field back to "not set" so providers may fill it again, and queues a refresh. A
+// title cannot be empty: it goes back to the folder or file name and may be replaced by providers.
+// A reset cover is removed (a series falls back to cover.jpg of its folder at the next scan, a
+// volume to the cover of its file when the file is read again).
+func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
+	field = NormalizeField(string(field))
+	if !slices.Contains(EditableFields(t.Type), field) {
+		return bad("field", "unknown field %q", field)
+	}
+	var coverPath string
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET id = id WHERE id = ?`, t.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTargetGone
+	}
+	switch field {
+	case FieldReadingDirection:
+		_, err = tx.ExecContext(ctx, `UPDATE series SET reading_direction = NULL WHERE id = ?`, t.ID)
+	case FieldCover:
+		coverPath = library.BookCoverPath(s.DataDir, t.ID)
+		if t.Type == TargetSeries {
+			coverPath = library.SeriesCoverPath(s.DataDir, t.ID)
+			_, err = tx.ExecContext(ctx, `UPDATE series SET cover_url = NULL, cover_mtime = NULL WHERE id = ?`, t.ID)
+		} else {
+			_, err = tx.ExecContext(ctx, `UPDATE books SET cover_url = NULL, has_cover = 0 WHERE id = ?`, t.ID)
+		}
+	case FieldTitle:
+		err = s.resetTitle(ctx, tx, t)
+	default:
+		st, lerr := loadState(ctx, tx, t)
+		if lerr != nil {
+			return lerr
+		}
+		var empty Fields
+		merged := st.Current
+		merged.set(field, &empty)
+		err = s.write(ctx, tx, &entry{Target: t}, MergeResult{Values: merged, Changed: []Field{field}}, nil)
+		if err == nil && t.Type == TargetSeries && field == FieldAuthors {
+			_, err = tx.ExecContext(ctx, `UPDATE series SET author_id = NULL WHERE id = ?`, t.ID)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if field == FieldTitle {
+		err = markSource(ctx, tx, t, field, "", KindProvider)
+	} else {
+		err = dropSource(ctx, tx, t, field)
+	}
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if coverPath != "" {
+		if err := os.Remove(coverPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			s.log().Warn("metadata: remove cover", "target", t, "err", err)
+		}
+	}
+	if err := s.Refresh(ctx, t); err != nil && !errors.Is(err, ErrNoProviders) {
+		return err
+	}
+	return nil
+}
+
+func (s *Service) resetTitle(ctx context.Context, tx queryer, t Target) error {
+	var title string
+	if t.Type == TargetSeries {
+		var folder sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT folder FROM series WHERE id = ?`, t.ID).Scan(&folder); err != nil {
+			return err
+		}
+		title = filepath.Base(folder.String)
+		if folder.String == "" {
+			return nil // nothing to go back to; the title stays and may be replaced by a provider
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE series SET title = ? WHERE id = ?`, title, t.ID)
+		return err
+	}
+	var path string
+	if err := tx.QueryRowContext(ctx, `SELECT path FROM books WHERE id = ?`, t.ID).Scan(&path); err != nil {
+		return err
+	}
+	title = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	_, err := tx.ExecContext(ctx, `UPDATE books SET title = ?, updated_at = datetime('now') WHERE id = ?`, title, t.ID)
+	return err
+}
+
+// MaxCoverBytes is the largest cover upload.
+const MaxCoverBytes = 10 << 20
+
+// SetCoverImage stores an uploaded image (JPEG, PNG or WebP) as the cover. The cover becomes a
+// manual value that providers do not replace.
+func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) error {
+	if len(data) > MaxCoverBytes {
+		return bad("cover", "the image is too large (at most %d MiB)", MaxCoverBytes>>20)
+	}
+	switch http.DetectContentType(data) {
+	case "image/jpeg", "image/png", "image/webp":
+	default:
+		return bad("cover", "the cover must be a JPEG, PNG or WebP image")
+	}
+	thumb, err := media.Thumbnail(data)
+	if err != nil {
+		return bad("cover", "the image cannot be read")
+	}
+	dst := library.BookCoverPath(s.DataDir, t.ID)
+	if t.Type == TargetSeries {
+		dst = library.SeriesCoverPath(s.DataDir, t.ID)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	set := `cover_url = NULL`
+	if t.Type == TargetBook {
+		set += `, has_cover = 1, updated_at = datetime('now')`
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, t.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTargetGone
+	}
+	if err := markSource(ctx, tx, t, FieldCover, "", KindManual); err != nil {
+		return err
+	}
+	if err := media.WriteFileAtomic(dst, thumb); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SetCoverURL downloads a candidate's cover through the (rate limited) client of the provider it
+// came from and stores it like an upload. Only http(s) URLs of public hosts are fetched.
+func (s *Service) SetCoverURL(ctx context.Context, t Target, provider, rawURL string) error {
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return err
+	}
+	a, err := s.activeProvider(ctx, info, provider)
+	if err != nil {
+		return err
+	}
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return bad("url", "the cover URL must be an http or https address")
+	}
+	if !s.AllowPrivateHosts {
+		if err := publicHost(ctx, u.Hostname()); err != nil {
+			return err
+		}
+	}
+	resp, err := a.Client.Do(ctx, Request{URL: u.String(), NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
+	if err != nil {
+		return fmt.Errorf("download cover: %w", err)
+	}
+	if resp.Status != http.StatusOK {
+		return bad("url", "the cover could not be downloaded (HTTP %d)", resp.Status)
+	}
+	return s.SetCoverImage(ctx, t, resp.Body)
+}
+
+func publicHost(ctx context.Context, host string) error {
+	var ips []net.IP
+	if ip := net.ParseIP(host); ip != nil {
+		ips = []net.IP{ip}
+	} else {
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil || len(addrs) == 0 {
+			return bad("url", "the host of the cover URL cannot be found")
+		}
+		for _, a := range addrs {
+			ips = append(ips, a.IP)
+		}
+	}
+	for _, ip := range ips {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+			ip.IsUnspecified() || ip.IsMulticast() {
+			return bad("url", "the cover URL points to a private address")
+		}
+	}
+	return nil
+}
+
+// activeProvider returns the enabled provider with the given ID if it serves the entry's media type.
+func (s *Service) activeProvider(ctx context.Context, info *targetInfo, id string) (Active, error) {
+	pi, ok := s.Registry.Info(id)
+	switch {
+	case !ok:
+		return Active{}, bad("provider", "unknown provider")
+	case !pi.Supports(info.Media):
+		return Active{}, bad("provider", "%s does not support %s libraries", pi.Name, info.Media)
+	}
+	active, err := s.Registry.Active(ctx, info.Media)
+	if err != nil {
+		return Active{}, err
+	}
+	i := slices.IndexFunc(active, func(a Active) bool { return a.Info.ID == id })
+	if i < 0 {
+		return Active{}, bad("provider", "%s is not enabled", pi.Name)
+	}
+	return active[i], nil
+}
+
+// MaxSearchResults is how many candidates a manual search returns.
+const MaxSearchResults = 20
+
+// Search is a live search at one provider for the manual "Identify" dialog. q is what the person
+// typed (a title, or an ISBN); empty means the query the matcher would use. It runs in the request,
+// through the provider's rate-limited client. Candidates are scored against the query and sorted.
+func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]Candidate, error) {
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.activeProvider(ctx, info, provider)
+	if err != nil {
+		return nil, err
+	}
+	query := info.Query
+	if q = strings.TrimSpace(q); q != "" {
+		if utf8.RuneCountInString(q) > 200 {
+			return nil, bad("q", "the search text is too long")
+		}
+		query = Query{MediaType: info.Media, Title: q, Language: info.Query.Language, ISBN: NormalizeISBN(q)}
+		if t.Type == TargetBook {
+			query.SeriesTitle = info.Query.SeriesTitle
+		}
+	}
+	caps := a.Info.Capabilities
+	var found []Candidate
+	if t.Type == TargetSeries {
+		if !caps.SeriesSearch {
+			return nil, bad("provider", "%s cannot search for series", a.Info.Name)
+		}
+		found, err = a.Provider.SearchSeries(ctx, query)
+	} else {
+		if !caps.BookSearch {
+			return nil, bad("provider", "%s cannot search for books", a.Info.Name)
+		}
+		found, err = a.Provider.SearchBook(ctx, query)
+	}
+	if errors.Is(err, ErrUnsupported) || errors.Is(err, ErrNotFound) {
+		return []Candidate{}, nil
+	}
+	if err != nil {
+		var rl *RateLimitedError
+		if errors.As(err, &rl) {
+			s.suspendFor(a, err)
+		}
+		return nil, &SearchError{Provider: a.Info.Name, Err: err}
+	}
+	out := make([]Candidate, 0, len(found))
+	for _, c := range found {
+		c.Provider = provider
+		c.Score = Score(query, c)
+		if r := []rune(c.Summary); len(r) > 300 {
+			c.Summary = strings.TrimSpace(string(r[:300])) + "…"
+		}
+		out = append(out, c)
+	}
+	slices.SortStableFunc(out, func(x, y Candidate) int {
+		switch {
+		case x.Score > y.Score:
+			return -1
+		case x.Score < y.Score:
+			return 1
+		}
+		return 0
+	})
+	if len(out) > MaxSearchResults {
+		out = out[:MaxSearchResults]
+	}
+	return out, nil
+}
+
+// SearchError is a failed live search; Temporary tells whether trying again later may help.
+type SearchError struct {
+	Provider string
+	Err      error
+}
+
+func (e *SearchError) Error() string { return e.Provider + ": " + e.Err.Error() }
+func (e *SearchError) Unwrap() error { return e.Err }
+
+// Temporary reports whether the provider is just busy or unreachable.
+func (e *SearchError) Temporary() bool { return IsTemporary(e.Err) }

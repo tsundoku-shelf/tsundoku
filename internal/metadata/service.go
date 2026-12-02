@@ -36,8 +36,10 @@ type Service struct {
 	PollInterval time.Duration
 	// Thresholds for matching; the zero value means DefaultThresholds.
 	Thresholds Thresholds
-	Log        *slog.Logger
-	Now        func() time.Time
+	// AllowPrivateHosts lets a cover be fetched from loopback and private addresses; only tests need it.
+	AllowPrivateHosts bool
+	Log               *slog.Logger
+	Now               func() time.Time
 
 	wg sync.WaitGroup
 }

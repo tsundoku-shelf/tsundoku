@@ -427,8 +427,8 @@ func (w *writer) applySeriesNFO(ctx context.Context, id int64, folder string, mt
 	if err != nil {
 		return err
 	}
-	// What the NFO sets is no longer a provider's value: metadata providers must not replace it.
-	var owned []any
+	// What the NFO sets is no longer a provider's value: metadata providers must not replace it. The
+	// rows stay, with kind "nfo", so the UI can tell the NFO from the files and from manual edits.
 	for _, f := range []struct {
 		name string
 		set  bool
@@ -440,14 +440,12 @@ func (w *writer) applySeriesNFO(ctx context.Context, id int64, folder string, mt
 		{"authors", authorID != nil}, {"original_title", strings.TrimSpace(s.OriginalTitle) != ""},
 		{"genres", len(s.Genres) > 0}, {"tags", len(s.Tags) > 0},
 	} {
-		if f.set {
-			owned = append(owned, f.name)
+		if !f.set {
+			continue
 		}
-	}
-	if len(owned) > 0 {
-		if _, err := w.tx.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = 'series' AND target_id = ?
-			AND field IN (`+strings.TrimSuffix(strings.Repeat("?,", len(owned)), ",")+`)`,
-			append([]any{id}, owned...)...); err != nil {
+		if _, err := w.tx.ExecContext(ctx, `
+			INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES ('series', ?, ?, '', 'nfo')
+			ON CONFLICT (target_type, target_id, field) DO UPDATE SET provider = '', kind = 'nfo'`, id, f.name); err != nil {
 			return err
 		}
 	}

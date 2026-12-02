@@ -19,7 +19,10 @@ import (
 var ErrUnknownProvider = errors.New("unknown metadata provider")
 
 // InvalidError is a configuration the admin has to fix (answered with 400).
-type InvalidError struct{ Msg string }
+type InvalidError struct {
+	Msg   string
+	Field string // the input that is wrong, if there is one
+}
 
 func (e *InvalidError) Error() string { return e.Msg }
 

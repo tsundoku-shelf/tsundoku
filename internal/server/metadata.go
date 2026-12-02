@@ -39,6 +39,7 @@ func (a *metadataAPI) routes(r chi.Router) {
 	lib.Post("/books/{id}/metadata/refresh", a.refreshTarget(metadata.TargetBook))
 	lib.Get("/books/{id}/metadata/matches", a.matches(metadata.TargetBook))
 	lib.Post("/books/{id}/metadata/match", a.match(metadata.TargetBook))
+	a.editRoutes(lib)
 }
 
 type providerJSON struct {
@@ -135,9 +136,17 @@ func (a *metadataAPI) listProviders(w http.ResponseWriter, r *http.Request) {
 // metadataError answers errors of the metadata package.
 func metadataError(w http.ResponseWriter, err error) {
 	var inv *metadata.InvalidError
+	var se *metadata.SearchError
 	switch {
 	case errors.As(err, &inv):
-		writeError(w, http.StatusBadRequest, inv.Msg)
+		writeInvalid(w, inv)
+	case errors.As(err, &se):
+		// The provider's answer, not ours: 503 if it is only busy, 502 if it failed.
+		if se.Temporary() {
+			writeError(w, http.StatusServiceUnavailable, "the provider is busy or unreachable, try again later: "+se.Error())
+		} else {
+			writeError(w, http.StatusBadGateway, "the provider failed: "+se.Error())
+		}
 	case errors.Is(err, metadata.ErrUnknownProvider):
 		writeError(w, http.StatusNotFound, "unknown provider")
 	case errors.Is(err, metadata.ErrTargetGone), errors.Is(err, sql.ErrNoRows):
