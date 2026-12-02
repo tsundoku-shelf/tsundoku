@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LanguagePicker } from '../components/LanguagePicker'
 import { ThemePicker } from '../components/ThemePicker'
 import { api, ApiError, type Identity, type Session, type User } from '../api'
 import { errorText } from './errors'
@@ -17,6 +18,7 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
       </p>
       <Profile user={user} />
       <ThemePicker user={user} />
+      <LanguagePicker />
       <Password minLength={minLength} hasPassword={user.has_password} />
       <Security />
       {sso && <LinkedAccounts provider={sso} />}

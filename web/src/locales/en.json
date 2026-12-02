@@ -3,7 +3,7 @@
     "tagline": "Books, manga and comics in one place."
   },
   "nav": {
-    "home": "Start",
+    "home": "Home",
     "users": "Users",
     "logout": "Sign out",
     "library": "Library",
@@ -60,7 +60,8 @@
     "tagAfter": "still waiting for you.",
     "caption": "tsundoku: buying reading material and letting it pile up unread.",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "language": "Language"
   },
   "home": {
     "greeting": {
@@ -117,7 +118,10 @@
     "revokeOthers": "Sign out all other devices",
     "noPassword": "Your account signs in through single sign-on and has no password. You can set one, e.g. for when the sign-on provider is down.",
     "setPassword": "Set password",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "language": "Language",
+    "languageHint": "The language of the interface on this device.",
+    "languageAuto": "Automatic (browser)"
   },
   "users": {
     "title": "Users",
@@ -461,7 +465,7 @@
         "title": "Search in book",
         "placeholder": "Search in book…",
         "clear": "Clear search",
-        "searching": "Searching… {{percent}} %",
+        "searching": "Searching… {{percent}}%",
         "results_one": "{{count}} result",
         "results_other": "{{count}} results",
         "short": "Search"
@@ -514,7 +518,7 @@
     "testOkVersion": "Connected, version {{version}}.",
     "testError": {
       "unreachable": "Cannot reach the server. Check the address and that the service is running.",
-      "unauthorized": "The service rejected the login. Check the key, user name and password.",
+      "unauthorized": "The service rejected the login. Check the key, username and password.",
       "not_found": "Nothing answered at this address. Check the URL and the port.",
       "bad_response": "The answer is not what was expected. This is probably the wrong address.",
       "failed": "The test failed."
@@ -541,7 +545,7 @@
       "apiKey": "API key",
       "name": "Name",
       "kind": "Type",
-      "username": "User name",
+      "username": "Username",
       "password": "Password",
       "category": "Category",
       "label": "Label",
@@ -562,7 +566,7 @@
       "transmission": "Torrents. The address of the web interface; /transmission/rpc is added for you.",
       "deluge": "Torrents. The address of the Deluge web UI. Labels need Deluge's Label plugin.",
       "sabnzbd": "Usenet. Needs the API key of SABnzbd.",
-      "nzbget": "Usenet. The user name and password are those of the NZBGet web interface."
+      "nzbget": "Usenet. The username and password are those of the NZBGet web interface."
     },
     "protocol": {
       "torrent": "Torrent",
@@ -790,7 +794,7 @@
       "open": "Open at provider",
       "scraper": "This provider reads a web page. Searching can be slow.",
       "noProvider": "No provider is switched on for this kind of library. An admin can switch one on under Metadata.",
-      "score": "Match {{percent}} %"
+      "score": "Match {{percent}}%"
     },
     "review": {
       "title": "To review",
@@ -802,7 +806,7 @@
       "empty": "Nothing to review. Every entry has a match or none was found.",
       "series": "Series",
       "book": "Volume",
-      "best": "Best match {{percent}} %",
+      "best": "Best match {{percent}}%",
       "search": "Search manually",
       "edit": "Edit",
       "reject": "Not this one",

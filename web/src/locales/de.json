@@ -60,7 +60,8 @@
     "tagAfter": "die noch auf dich warten.",
     "caption": "tsundoku: Lesestoff anschaffen und ungelesen stapeln.",
     "showPassword": "Passwort anzeigen",
-    "hidePassword": "Passwort verbergen"
+    "hidePassword": "Passwort verbergen",
+    "language": "Sprache"
   },
   "home": {
     "greeting": {
@@ -117,7 +118,10 @@
     "revokeOthers": "Alle anderen Geräte abmelden",
     "noPassword": "Dein Konto meldet sich über Single Sign-on an und hat kein Passwort. Du kannst eins festlegen, z. B. für den Fall, dass der Anmeldedienst ausfällt.",
     "setPassword": "Passwort festlegen",
-    "appearance": "Darstellung"
+    "appearance": "Darstellung",
+    "language": "Sprache",
+    "languageHint": "Die Sprache der Oberfläche auf diesem Gerät.",
+    "languageAuto": "Automatisch (Browser)"
   },
   "users": {
     "title": "Benutzer",
