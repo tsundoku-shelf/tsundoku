@@ -28,11 +28,19 @@ func TestFactories(t *testing.T) {
 		if len(i.Fields()) == 0 {
 			t.Errorf("%s: no credential fields", i.ID)
 		}
+		if i.Scraper && (i.DefaultEnabled || i.RequiresCredentials) {
+			t.Errorf("%s: a web page provider is off by default and needs no key", i.ID)
+		}
+		for _, f := range i.SettingFields {
+			if f.Name == "" || len(f.Options) == 0 || (f.Default != "" && !f.Valid(f.Default)) {
+				t.Errorf("%s: bad setting field %+v", i.ID, f)
+			}
+		}
 		if len(i.CredentialFields) > 1 && !i.RequiresCredentials {
 			t.Errorf("%s: several credential fields without required credentials", i.ID)
 		}
 	}
-	for _, id := range []string{"openlibrary", "dnb", "googlebooks", "hardcover", "isbndb", "anilist", "mangadex", "mangaupdates", "comicvine", "metron"} {
+	for _, id := range []string{"openlibrary", "dnb", "googlebooks", "hardcover", "isbndb", "goodreads", "amazon", "kobo", "anilist", "mangadex", "mangaupdates", "comicvine", "metron"} {
 		if !seen[id] {
 			t.Errorf("%s missing", id)
 		}
@@ -48,7 +56,7 @@ func TestDefaultPriority(t *testing.T) {
 		}
 	}
 	want := map[metadata.MediaType][]string{
-		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "googlebooks", "isbndb"},
+		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "googlebooks", "isbndb", "goodreads", "amazon", "kobo"},
 		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates"},
 		metadata.MediaComic: {"metron", "comicvine"},
 	}
