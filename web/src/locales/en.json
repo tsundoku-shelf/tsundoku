@@ -2,7 +2,11 @@
   "app": {
     "tagline": "Books, manga and comics in one place."
   },
-  "nav": { "home": "Library", "users": "Users", "logout": "Sign out" },
+  "nav": {
+    "home": "Library",
+    "users": "Users",
+    "logout": "Sign out"
+  },
   "fields": {
     "username": "Username",
     "displayName": "Display name",
@@ -16,7 +20,9 @@
     "subtitle": "Sign in to your library",
     "remember": "Stay signed in on this device",
     "signIn": "Sign in",
-    "signingIn": "Signing in…"
+    "signingIn": "Signing in…",
+    "or": "or",
+    "withPasskey": "Sign in with a passkey"
   },
   "setup": {
     "title": "Welcome to Tsundoku",
@@ -31,7 +37,11 @@
     "noLibrariesAdmin": "There are no libraries yet.",
     "counts": "{{series}} series, {{books}} volumes"
   },
-  "kinds": { "book": "Books", "manga": "Manga", "comic": "Comics" },
+  "kinds": {
+    "book": "Books",
+    "manga": "Manga",
+    "comic": "Comics"
+  },
   "roles": {
     "admin": "Admin",
     "librarian": "Librarian",
@@ -72,9 +82,23 @@
     "setPassword": "Set password",
     "passwordSet": "Password set. The user was signed out everywhere.",
     "delete": "Delete user",
-    "deleteConfirm": "Delete {{name}} with reading progress and settings? This cannot be undone."
+    "deleteConfirm": "Delete {{name}} with reading progress and settings? This cannot be undone.",
+    "mfa": "2FA",
+    "resetMfa": "Reset two-step sign-in",
+    "resetMfaConfirm": "Remove all passkeys, the authenticator app and recovery codes of {{name}}? They can then sign in with their password alone."
   },
-  "actions": { "save": "Save", "saved": "Saved", "cancel": "Cancel", "edit": "Edit", "retry": "Try again" },
+  "actions": {
+    "save": "Save",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "retry": "Try again",
+    "remove": "Remove",
+    "continue": "Continue",
+    "copy": "Copy",
+    "copied": "Copied",
+    "download": "Download"
+  },
   "errors": {
     "invalidCredentials": "Wrong username or password.",
     "throttled_one": "Too many attempts. Please wait {{minutes}} minute.",
@@ -83,6 +107,60 @@
     "currentPasswordWrong": "Your current password is wrong.",
     "setupToken": "Wrong setup token. Copy it from the server log.",
     "server": "Something went wrong on the server.",
-    "network": "The server cannot be reached."
+    "network": "The server cannot be reached.",
+    "invalidCode": "The code is not valid. Check that your device's clock is right.",
+    "invalidPasskey": "This passkey could not be verified.",
+    "passkeyRegister": "The passkey could not be created."
+  },
+  "mfa": {
+    "title": "Confirm it's you",
+    "totpHint": "Enter the 6-digit code from your authenticator app.",
+    "passkeyHint": "Confirm with your passkey.",
+    "recoveryHint": "Enter one of your recovery codes. Each code works once.",
+    "code": "Code",
+    "recoveryCode": "Recovery code",
+    "verify": "Confirm",
+    "usePasskey": "Use passkey",
+    "switch": {
+      "totp": "Use authenticator app",
+      "passkey": "Use passkey",
+      "recovery": "Use a recovery code"
+    },
+    "back": "Back"
+  },
+  "security": {
+    "title": "Sign-in and security",
+    "on": "Two-step sign-in is on: a password alone is not enough to sign in.",
+    "off": "Add a passkey or an authenticator app so that a password alone is not enough to sign in.",
+    "passkeys": "Passkeys",
+    "passkeysHint": "Sign in with your fingerprint, face or device PIN, without typing a password. Passkeys cannot be phished.",
+    "passkeysUnavailable": "Passkeys need HTTPS (or localhost) and a browser that supports them.",
+    "addPasskey": "Add passkey",
+    "createPasskey": "Create passkey",
+    "passkeyName": "Name",
+    "passkeyNameHint": "To tell your passkeys apart, e.g. \"iPhone\" or \"YubiKey\".",
+    "synced": "synced",
+    "added": "added {{when}}",
+    "lastUsed": "last used {{when}}",
+    "removePasskey": "Remove passkey \"{{name}}\"?",
+    "totp": "Authenticator app",
+    "totpHint": "Codes from an app such as Aegis, 2FAS, Google Authenticator or your password manager.",
+    "totpOn": "On. Sign-ins with a password ask for a code from the app.",
+    "setUp": "Set up",
+    "setUpTotp": "Set up authenticator app",
+    "disable": "Turn off",
+    "disableTotp": "Turn off the authenticator app?",
+    "scan": "Scan the QR code with your app, or enter the key by hand. Then enter the code the app shows.",
+    "qrAlt": "QR code for the authenticator app",
+    "activate": "Activate",
+    "recovery": "Recovery codes",
+    "codesLeft_one": "{{count}} unused code left.",
+    "codesLeft_other": "{{count}} unused codes left.",
+    "newCodes": "New recovery codes",
+    "newCodesHint": "Your old recovery codes stop working.",
+    "createCodes": "Create codes",
+    "codesTitle": "Save your recovery codes",
+    "codesText": "If you lose your passkeys and authenticator app, each of these codes lets you sign in once. Keep them somewhere safe, e.g. in your password manager. They are shown only now.",
+    "codesSaved": "I saved them"
   }
 }

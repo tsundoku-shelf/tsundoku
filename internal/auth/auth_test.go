@@ -138,3 +138,29 @@ func TestSetupToken(t *testing.T) {
 		t.Error("token accepted after Clear")
 	}
 }
+
+func TestTOTP(t *testing.T) {
+	// RFC 6238 appendix B, SHA-1, truncated to 6 digits.
+	secret := []byte("12345678901234567890")
+	for ts, want := range map[int64]string{59: "287082", 1111111109: "081804", 1234567890: "005924", 2000000000: "279037"} {
+		if got := totpCode(secret, uint64(ts)/30); got != want {
+			t.Errorf("t=%d: got %s, want %s", ts, got, want)
+		}
+	}
+	now := time.Unix(1234567890, 0)
+	if step, ok := totpMatch(secret, "005924", now, 0); !ok || step != 1234567890/30 {
+		t.Error("current code rejected")
+	}
+	if _, ok := totpMatch(secret, totpCode(secret, 1234567890/30-1), now, 0); !ok {
+		t.Error("previous step rejected")
+	}
+	if _, ok := totpMatch(secret, totpCode(secret, 1234567890/30-2), now, 0); ok {
+		t.Error("code two steps old accepted")
+	}
+	if _, ok := totpMatch(secret, "005924", now, 1234567890/30); ok {
+		t.Error("replayed code accepted")
+	}
+	if uri := totpURI(secret, "jens"); !strings.HasPrefix(uri, "otpauth://totp/Tsundoku:jens?") || !strings.Contains(uri, "issuer=Tsundoku") {
+		t.Errorf("uri %s", uri)
+	}
+}

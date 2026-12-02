@@ -7,13 +7,16 @@ import (
 	"io/fs"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
 // Deps are what the HTTP handlers need.
@@ -28,18 +31,24 @@ type Deps struct {
 	Setup *auth.SetupToken
 	// Guard throttles login attempts; nil uses the defaults.
 	Guard *auth.Guard
+	// Box encrypts passkeys and TOTP secrets at rest.
+	Box *secrets.Box
+	// PublicURL, if set, fixes the address passkeys are bound to.
+	PublicURL *url.URL
+	// Now replaces the clock in tests.
+	Now func() time.Time
 }
 
 // New returns the root HTTP handler.
 func New(d Deps) http.Handler {
-	store := &auth.Store{DB: d.DB}
+	store := &auth.Store{DB: d.DB, Box: d.Box, Now: d.Now}
 	if d.Guard == nil {
 		d.Guard = auth.NewGuard()
 	}
 	if d.Setup == nil {
 		d.Setup = &auth.SetupToken{}
 	}
-	authn := &authAPI{store: store, guard: d.Guard, setup: d.Setup}
+	authn := &authAPI{store: store, guard: d.Guard, setup: d.Setup, ceremonies: &auth.Ceremonies{}, publicURL: d.PublicURL}
 	users := &usersAPI{store: store}
 	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
 

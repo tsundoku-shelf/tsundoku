@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,10 +26,13 @@ const (
 
 // authAPI serves login, logout, first-time setup and the signed-in user's own account.
 type authAPI struct {
-	store   *auth.Store
-	guard   *auth.Guard
-	setup   *auth.SetupToken
-	setupMu sync.Mutex
+	store      *auth.Store
+	guard      *auth.Guard
+	setup      *auth.SetupToken
+	setupMu    sync.Mutex
+	ceremonies *auth.Ceremonies
+	publicURL  *url.URL
+	rps        sync.Map // origin -> *webauthn.WebAuthn
 }
 
 func (a *authAPI) publicRoutes(r chi.Router) {
@@ -36,6 +40,7 @@ func (a *authAPI) publicRoutes(r chi.Router) {
 	r.Post("/auth/setup", a.doSetup)
 	r.Post("/auth/login", a.login)
 	r.Post("/auth/logout", a.logout)
+	a.mfaPublicRoutes(r)
 }
 
 func (a *authAPI) userRoutes(r chi.Router) {
@@ -45,6 +50,7 @@ func (a *authAPI) userRoutes(r chi.Router) {
 	r.Get("/auth/sessions", a.listSessions)
 	r.Delete("/auth/sessions", a.deleteOtherSessions)
 	r.Delete("/auth/sessions/{id}", a.deleteSession)
+	a.mfaUserRoutes(r)
 }
 
 // session resolves the session cookie, if any, and puts the user into the request context.
@@ -197,14 +203,25 @@ func (a *authAPI) login(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	// A new token on every login, so a token planted before login (session fixation) is useless.
+	persistent := in.Remember == nil || *in.Remember
+	m, err := a.store.MFA(r.Context(), u.ID)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if m.Enabled() {
+		a.startMFA(w, r, u, m, persistent)
+		return
+	}
+	a.startSession(w, r, u, persistent, http.StatusOK)
+}
+
+// startSession signs the user in. Any session the browser had before is ended, so a token planted
+// before login (session fixation) is useless.
+func (a *authAPI) startSession(w http.ResponseWriter, r *http.Request, u *auth.User, persistent bool, status int) {
 	if s := currentSession(r); s != nil {
 		_, _ = a.store.DeleteSession(r.Context(), s.UserID, s.ID)
 	}
-	a.startSession(w, r, u, in.Remember == nil || *in.Remember, http.StatusOK)
-}
-
-func (a *authAPI) startSession(w http.ResponseWriter, r *http.Request, u *auth.User, persistent bool, status int) {
 	token, sess, err := a.store.CreateSession(r.Context(), u.ID, persistent, r.UserAgent(), remoteIP(r))
 	if err != nil {
 		serverError(w, err)

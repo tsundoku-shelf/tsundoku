@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -22,6 +23,26 @@ func (a *usersAPI) routes(r chi.Router) {
 	r.Put("/users/{id}", a.update)
 	r.Delete("/users/{id}", a.delete)
 	r.Post("/users/{id}/password", a.resetPassword)
+	r.Delete("/users/{id}/mfa", a.resetMFA)
+}
+
+// resetMFA removes all passkeys, the authenticator app and recovery codes of a user who lost them.
+func (a *usersAPI) resetMFA(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	u, err := a.store.User(r.Context(), id)
+	if err != nil {
+		userError(w, err)
+		return
+	}
+	if err := a.store.ResetMFA(r.Context(), id); err != nil {
+		serverError(w, err)
+		return
+	}
+	slog.Warn("second factors reset by admin", "user", u.Username, "admin", currentUser(r).Username)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type userInput struct {

@@ -16,6 +16,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/secrets"
 	"github.com/Jeansy91/tsundoku/internal/server"
 	"github.com/Jeansy91/tsundoku/web"
 )
@@ -62,7 +63,11 @@ func run() error {
 		scans.Wait()
 	}()
 
-	store := &auth.Store{DB: database}
+	box, err := secrets.Load(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	store := &auth.Store{DB: database, Box: box}
 	setup := &auth.SetupToken{}
 	hasUsers, err := store.HasUsers(ctx)
 	if err != nil {
@@ -78,7 +83,7 @@ func run() error {
 		Addr: cfg.Addr,
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, DataDir: cfg.DataDir,
-			TrustedProxies: cfg.TrustedProxies, Setup: setup,
+			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -121,10 +126,16 @@ func command(args []string) error {
 			return errors.New("usage: tsundoku reset-password <username>")
 		}
 		return resetPassword(args[1])
+	case "reset-mfa":
+		if len(args) != 2 {
+			return errors.New("usage: tsundoku reset-mfa <username>")
+		}
+		return resetMFA(args[1])
 	case "help", "-h", "--help":
 		fmt.Println(`Usage:
   tsundoku                           start the server
-  tsundoku reset-password <username> set a new random password and sign the user out everywhere`)
+  tsundoku reset-password <username> set a new random password and sign the user out everywhere
+  tsundoku reset-mfa <username>      remove the user's passkeys, authenticator app and recovery codes`)
 		return nil
 	}
 	return fmt.Errorf("unknown command %q (try: tsundoku help)", args[0])
@@ -152,5 +163,29 @@ func resetPassword(username string) error {
 		return err
 	}
 	fmt.Printf("New password for %s: %s\nAll sessions of this user were ended. Change the password after signing in.\n", u.Username, pw)
+	return nil
+}
+
+// resetMFA removes all second factors of a user who lost them.
+func resetMFA(username string) error {
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return err
+	}
+	database, err := db.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	store := &auth.Store{DB: database}
+	ctx := context.Background()
+	u, err := store.UserByName(ctx, username)
+	if err != nil {
+		return err
+	}
+	if err := store.ResetMFA(ctx, u.ID); err != nil {
+		return err
+	}
+	fmt.Printf("Removed all passkeys, the authenticator app and recovery codes of %s.\n", u.Username)
 	return nil
 }

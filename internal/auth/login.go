@@ -27,7 +27,7 @@ func (e *ThrottledError) Unwrap() error { return ErrThrottled }
 // usernames that do not exist, so the throttle does not reveal which accounts exist) and per
 // client address. A hash is computed on every attempt, so timing does not reveal it either.
 func (s *Store) Login(ctx context.Context, g *Guard, username, password, ip string) (*User, error) {
-	key := strings.ToLower(strings.TrimSpace(username))
+	key := userKey(username)
 	if wait := g.check(key, ip); wait > 0 {
 		return nil, &ThrottledError{RetryAfter: wait}
 	}
@@ -60,7 +60,7 @@ func (s *Store) CheckCurrentPassword(ctx context.Context, g *Guard, userID int64
 	if err != nil {
 		return err
 	}
-	key := strings.ToLower(u.Username)
+	key := userKey(u.Username)
 	if wait := g.check(key, ip); wait > 0 {
 		return &ThrottledError{RetryAfter: wait}
 	}
@@ -121,6 +121,18 @@ func (g *Guard) now() time.Time {
 	}
 	return time.Now()
 }
+
+// Check returns how long a user must wait before the next attempt (0 if none), and takes one
+// attempt from the address' bucket.
+func (g *Guard) Check(username, ip string) time.Duration { return g.check(userKey(username), ip) }
+
+// Fail counts a failed attempt for a user, e.g. a wrong second factor.
+func (g *Guard) Fail(username string) { g.fail(userKey(username)) }
+
+// Succeed clears a user's failures.
+func (g *Guard) Succeed(username string) { g.succeed(userKey(username)) }
+
+func userKey(username string) string { return strings.ToLower(strings.TrimSpace(username)) }
 
 // Allow takes one attempt from the address' bucket, for endpoints that are not tied to a username
 // (such as first-time setup). It returns how long to wait if the bucket is empty.

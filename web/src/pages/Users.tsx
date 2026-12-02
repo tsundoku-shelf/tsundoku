@@ -64,6 +64,7 @@ export default function Users({ me, minLength }: { me: User; minLength: number }
                 <td>
                   {t(`roles.${u.role}`)}
                   {u.disabled && <span className="badge">{t('users.disabled')}</span>}
+                  {u.mfa_enabled && <span className="badge">{t('users.mfa')}</span>}
                 </td>
                 <td className="muted small">{u.last_login_at ? new Date(u.last_login_at.replace(' ', 'T') + 'Z').toLocaleString() : '–'}</td>
                 <td className="actions">
@@ -119,6 +120,7 @@ function UserDialog(props: {
     onSuccess: () => setNewPassword(''),
   })
   const remove = useMutation({ mutationFn: () => api('DELETE', `/users/${user!.id}`), onSuccess: done })
+  const resetMFA = useMutation({ mutationFn: () => api('DELETE', `/users/${user!.id}/mfa`), onSuccess: done })
   const self = user?.id === me.id
 
   const toggleLib = (id: number) =>
@@ -260,6 +262,19 @@ function UserDialog(props: {
             {reset.isSuccess && <span className="ok">{t('users.passwordSet')}</span>}
             {reset.isError && <span className="error">{errorText(t, reset.error)}</span>}
           </form>
+        )}
+        {user?.mfa_enabled && !self && (
+          <div className="danger">
+            <button
+              disabled={resetMFA.isPending}
+              onClick={() => {
+                if (window.confirm(t('users.resetMfaConfirm', { name: user.username }))) resetMFA.mutate()
+              }}
+            >
+              {t('users.resetMfa')}
+            </button>
+            {resetMFA.isError && <span className="error">{errorText(t, resetMFA.error)}</span>}
+          </div>
         )}
         {user && !self && (
           <div className="danger">
