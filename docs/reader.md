@@ -86,3 +86,27 @@ series** ("applies to: all books / only this one", "this series / all manga").
 
 - Phone layout (bottom sheet for quick settings) and PDF specifics are not drawn yet.
 - Highlights, notes and dictionary lookup are out of scope for the first version.
+
+## Server API
+
+All endpoints live under `/api/v1`, need a signed-in user and only see books the user may see
+(anything else answers 404). The reader type of a book follows its library kind: `book` -> `books`,
+`manga` -> `manga`, `comic` -> `comics`.
+
+| Endpoint | Description |
+|---|---|
+| `GET /books/{id}/file` | The raw book file with Range support and a content type by format. |
+| `GET /books/{id}/pages` | CBZ/CBR/CB7 only: `{"pages": [{"n", "width", "height"}]}` in natural page order; width/height are 0 for undecodable pages. |
+| `GET /books/{id}/pages/{n}` | Page image `n` (1-based), cacheable for a day, with ETag. |
+| `GET /books/{id}/progress` | `{"locator", "percent", "completed", "updated_at"}` or `null`. |
+| `PUT /books/{id}/progress` | Body `{"locator", "percent", "completed"?}`; locator at most 2 KB, percent 0..1, `completed` defaults to percent >= 0.999. |
+| `DELETE /books/{id}/progress` | Marks the book unread. |
+| `GET /reader/settings?book={id}` | `{"type", "series_id", "type_settings", "series_settings", "book_settings"}`; the client merges defaults < type < series < book. |
+| `GET /reader/settings` | `{"books", "manga", "comics"}` type settings. |
+| `PUT /reader/settings/{scope}` | Body is a JSON object of at most 16 KB. Scopes: `type:books`, `type:manga`, `type:comics`, `series:<id>`, `book:<id>`. |
+| `DELETE /reader/settings/{scope}` | Removes an override. |
+
+Caching: open CBZ files are kept in a small LRU (8 archives). Page dimensions of every comic
+archive, and the extracted page images of CBR and CB7 files (which cannot be read page by page), are
+cached under `<data>/cache/pages/<book id>/`, keyed by file size and mtime. The cache is limited to
+2 GiB; the least recently used books are removed first.
