@@ -2,10 +2,12 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -21,6 +23,22 @@ type Config struct {
 	// TSUNDOKU_PUBLIC_URL: the address users open, e.g. "https://books.example.com". Passkeys are
 	// bound to its host name. If empty, the host of each request is used.
 	PublicURL *url.URL
+	// OIDC configures single sign-on; nil if TSUNDOKU_OIDC_ISSUER is not set.
+	OIDC *OIDC
+}
+
+// OIDC is a single sign-on provider (Authelia, Authentik, Keycloak, ...).
+type OIDC struct {
+	Issuer         string   // TSUNDOKU_OIDC_ISSUER, e.g. https://auth.example.com
+	ClientID       string   // TSUNDOKU_OIDC_CLIENT_ID
+	ClientSecret   string   // TSUNDOKU_OIDC_CLIENT_SECRET (empty for public clients; PKCE is always used)
+	Name           string   // TSUNDOKU_OIDC_NAME: button label, default "SSO"
+	Scopes         []string // TSUNDOKU_OIDC_SCOPES, default "openid profile email groups"
+	AutoRegister   bool     // TSUNDOKU_OIDC_AUTO_REGISTER: create accounts on first sign-in, default true
+	GroupsClaim    string   // TSUNDOKU_OIDC_GROUPS_CLAIM, default "groups"
+	AdminGroup     string   // TSUNDOKU_OIDC_ADMIN_GROUP: members become admins
+	LibrarianGroup string   // TSUNDOKU_OIDC_LIBRARIAN_GROUP: members become librarians
+	PasswordLogin  bool     // TSUNDOKU_OIDC_PASSWORD_LOGIN: keep password sign-in, default true
 }
 
 // FromEnv builds a Config from the environment, applying defaults.
@@ -40,6 +58,29 @@ func FromEnv() (Config, error) {
 			return cfg, fmt.Errorf("TSUNDOKU_PUBLIC_URL: want an http(s) URL like https://books.example.com, got %q", v)
 		}
 		cfg.PublicURL = u
+	}
+
+	if iss := os.Getenv("TSUNDOKU_OIDC_ISSUER"); iss != "" {
+		o := &OIDC{
+			Issuer:         strings.TrimRight(iss, "/"),
+			ClientID:       os.Getenv("TSUNDOKU_OIDC_CLIENT_ID"),
+			ClientSecret:   os.Getenv("TSUNDOKU_OIDC_CLIENT_SECRET"),
+			Name:           getenv("TSUNDOKU_OIDC_NAME", "SSO"),
+			Scopes:         strings.Fields(strings.ReplaceAll(getenv("TSUNDOKU_OIDC_SCOPES", "openid profile email groups"), ",", " ")),
+			GroupsClaim:    getenv("TSUNDOKU_OIDC_GROUPS_CLAIM", "groups"),
+			AdminGroup:     os.Getenv("TSUNDOKU_OIDC_ADMIN_GROUP"),
+			LibrarianGroup: os.Getenv("TSUNDOKU_OIDC_LIBRARIAN_GROUP"),
+		}
+		if o.ClientID == "" {
+			return cfg, errors.New("TSUNDOKU_OIDC_CLIENT_ID is required with TSUNDOKU_OIDC_ISSUER")
+		}
+		if o.AutoRegister, err = getbool("TSUNDOKU_OIDC_AUTO_REGISTER", true); err != nil {
+			return cfg, err
+		}
+		if o.PasswordLogin, err = getbool("TSUNDOKU_OIDC_PASSWORD_LOGIN", true); err != nil {
+			return cfg, err
+		}
+		cfg.OIDC = o
 	}
 
 	iv := getenv("TSUNDOKU_SCAN_INTERVAL", "1h")
@@ -77,6 +118,18 @@ func ParsePrefixes(s string) ([]netip.Prefix, error) {
 		out = append(out, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
 	}
 	return out, nil
+}
+
+func getbool(key string, fallback bool) (bool, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback, nil
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, fmt.Errorf("%s: want true or false, got %q", key, v)
+	}
+	return b, nil
 }
 
 func getenv(key, fallback string) string {

@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
@@ -35,6 +36,10 @@ type Deps struct {
 	Box *secrets.Box
 	// PublicURL, if set, fixes the address passkeys are bound to.
 	PublicURL *url.URL
+	// OIDC enables single sign-on.
+	OIDC *config.OIDC
+	// OIDCClient replaces the HTTP client for talking to the provider (tests).
+	OIDCClient *http.Client
 	// Now replaces the clock in tests.
 	Now func() time.Time
 }
@@ -49,6 +54,12 @@ func New(d Deps) http.Handler {
 		d.Setup = &auth.SetupToken{}
 	}
 	authn := &authAPI{store: store, guard: d.Guard, setup: d.Setup, ceremonies: &auth.Ceremonies{}, publicURL: d.PublicURL}
+	authn.passwordLogin = d.OIDC == nil || d.OIDC.PasswordLogin
+	var sso *ssoAPI
+	if d.OIDC != nil {
+		sso = &ssoAPI{cfg: d.OIDC, authn: authn, httpClient: d.OIDCClient}
+		authn.ssoName = d.OIDC.Name
+	}
 	users := &usersAPI{store: store}
 	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
 
@@ -67,11 +78,17 @@ func New(d Deps) http.Handler {
 			writeJSON(w, http.StatusOK, map[string]string{"status": status})
 		})
 		authn.publicRoutes(r)
+		if sso != nil {
+			sso.publicRoutes(r)
+		}
 
 		// Everything else needs a signed-in user; handlers check roles and visibility further.
 		r.Group(func(r chi.Router) {
 			r.Use(requireUser)
 			authn.userRoutes(r)
+			if sso != nil {
+				sso.userRoutes(r)
+			}
 			libs.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
 		})

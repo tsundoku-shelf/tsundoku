@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type MFAStatus, type Passkey } from '../api'
+import { useAuth } from '../auth'
 import { isCancelled, passkeysAvailable, registerPasskey } from '../passkeys'
 import { errorText } from './errors'
 
@@ -318,8 +319,11 @@ function Dialog({ title, children, onClose }: { title: string; children: ReactNo
   )
 }
 
-/** Asks for the current password before a change to sign-in methods, then runs it. */
-function PasswordDialog<T>(props: {
+/**
+ * Asks for the current password before a change to sign-in methods, then runs it. Accounts from
+ * single sign-on have no password; for them a recent sign-in counts instead.
+ */
+export function PasswordDialog<T>(props: {
   title: string
   text?: string
   action: string
@@ -330,6 +334,7 @@ function PasswordDialog<T>(props: {
   onDone: (result: T) => void
 }) {
   const { t } = useTranslation()
+  const hasPassword = useAuth().data?.user?.has_password ?? true
   const [pw, setPw] = useState('')
   const m = useMutation({ mutationFn: () => props.run(pw), onSuccess: props.onDone })
   const err = m.error
@@ -344,15 +349,21 @@ function PasswordDialog<T>(props: {
       >
         {props.text && <p className="small">{props.text}</p>}
         {props.extra}
-        <input type="text" name="username" autoComplete="username" hidden readOnly />
-        <label>
-          {t('account.currentPassword')}
-          <input type="password" autoComplete="current-password" required autoFocus value={pw} onChange={(e) => setPw(e.target.value)} />
-        </label>
+        {hasPassword && (
+          <>
+            <input type="text" name="username" autoComplete="username" hidden readOnly />
+            <label>
+              {t('account.currentPassword')}
+              <input type="password" autoComplete="current-password" required autoFocus value={pw} onChange={(e) => setPw(e.target.value)} />
+            </label>
+          </>
+        )}
         {err != null && !isCancelled(err) && (
           <p className="error">
             {err instanceof ApiError && err.code === 'wrong_password'
               ? t('errors.currentPasswordWrong')
+              : err instanceof ApiError && err.code === 'reauth_required'
+                ? t('errors.reauthRequired')
               : err instanceof ApiError && err.code === 'invalid_passkey'
                 ? t('errors.passkeyRegister')
                 : errorText(t, err)}

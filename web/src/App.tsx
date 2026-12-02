@@ -21,15 +21,15 @@ export default function App() {
       </main>
     )
   }
-  const { setup_required, user, password_min_length: minLength } = auth.data
+  const { setup_required, user, password_min_length: minLength, sso, password_login: passwordLogin } = auth.data
   if (setup_required) return <Setup minLength={minLength} />
-  if (!user) return <Login />
+  if (!user) return <Login sso={sso?.name ?? null} passwordLogin={passwordLogin} />
 
   return (
     <Routes>
       <Route element={<Layout user={user} />}>
         <Route index element={<Home user={user} />} />
-        <Route path="account" element={<Account user={user} minLength={minLength} />} />
+        <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
         {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

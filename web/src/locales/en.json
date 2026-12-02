@@ -22,7 +22,8 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "or": "or",
-    "withPasskey": "Sign in with a passkey"
+    "withPasskey": "Sign in with a passkey",
+    "withSso": "Sign in with {{provider}}"
   },
   "setup": {
     "title": "Welcome to Tsundoku",
@@ -63,7 +64,9 @@
     "unknownDevice": "Unknown device",
     "lastSeen": "last active {{when}}",
     "revoke": "Sign out",
-    "revokeOthers": "Sign out all other devices"
+    "revokeOthers": "Sign out all other devices",
+    "noPassword": "Your account signs in through single sign-on and has no password. You can set one, e.g. for when the sign-on provider is down.",
+    "setPassword": "Set password"
   },
   "users": {
     "title": "Users",
@@ -110,7 +113,8 @@
     "network": "The server cannot be reached.",
     "invalidCode": "The code is not valid. Check that your device's clock is right.",
     "invalidPasskey": "This passkey could not be verified.",
-    "passkeyRegister": "The passkey could not be created."
+    "passkeyRegister": "The passkey could not be created.",
+    "reauthRequired": "For this change, please sign out and sign in again first."
   },
   "mfa": {
     "title": "Confirm it's you",
@@ -162,5 +166,27 @@
     "codesTitle": "Save your recovery codes",
     "codesText": "If you lose your passkeys and authenticator app, each of these codes lets you sign in once. Keep them somewhere safe, e.g. in your password manager. They are shown only now.",
     "codesSaved": "I saved them"
+  },
+  "sso": {
+    "linked": "{{provider}} accounts",
+    "link": "Link {{provider}} account",
+    "linkedHint": "Sign in with your {{provider}} account instead of a password.",
+    "linkText": "You will be sent to {{provider}} to sign in there. Afterwards, that account can sign in here.",
+    "linkedOk": "The account is linked.",
+    "unlink": "Unlink",
+    "unlinkTitle": "Unlink this {{provider}} account?",
+    "errors": {
+      "expired": "The sign-in took too long or was started in another browser. Please try again.",
+      "state": "The sign-in could not be verified. Please try again.",
+      "denied": "{{provider}} did not allow the sign-in.",
+      "unavailable": "{{provider}} cannot be reached right now.",
+      "exchange": "The sign-in could not be completed with {{provider}}.",
+      "token": "The answer from {{provider}} could not be verified.",
+      "no_account": "There is no Tsundoku account for this {{provider}} account. Ask an admin to create one, or sign in and link it under Account.",
+      "taken": "This {{provider}} account is already linked to another user.",
+      "disabled": "This account is disabled.",
+      "setup": "Tsundoku is not set up yet. Create the admin account first.",
+      "server": "The sign-in failed."
+    }
   }
 }

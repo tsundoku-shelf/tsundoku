@@ -22,7 +22,8 @@
     "signIn": "Anmelden",
     "signingIn": "Anmelden…",
     "or": "oder",
-    "withPasskey": "Mit Passkey anmelden"
+    "withPasskey": "Mit Passkey anmelden",
+    "withSso": "Mit {{provider}} anmelden"
   },
   "setup": {
     "title": "Willkommen bei Tsundoku",
@@ -63,7 +64,9 @@
     "unknownDevice": "Unbekanntes Gerät",
     "lastSeen": "zuletzt aktiv {{when}}",
     "revoke": "Abmelden",
-    "revokeOthers": "Alle anderen Geräte abmelden"
+    "revokeOthers": "Alle anderen Geräte abmelden",
+    "noPassword": "Dein Konto meldet sich über Single Sign-on an und hat kein Passwort. Du kannst eins festlegen, z. B. für den Fall, dass der Anmeldedienst ausfällt.",
+    "setPassword": "Passwort festlegen"
   },
   "users": {
     "title": "Benutzer",
@@ -110,7 +113,8 @@
     "network": "Der Server ist nicht erreichbar.",
     "invalidCode": "Der Code ist ungültig. Prüfe, ob die Uhrzeit deines Geräts stimmt.",
     "invalidPasskey": "Dieser Passkey konnte nicht geprüft werden.",
-    "passkeyRegister": "Der Passkey konnte nicht erstellt werden."
+    "passkeyRegister": "Der Passkey konnte nicht erstellt werden.",
+    "reauthRequired": "Melde dich für diese Änderung bitte zuerst ab und wieder an."
   },
   "mfa": {
     "title": "Bestätige, dass du es bist",
@@ -162,5 +166,27 @@
     "codesTitle": "Speichere deine Wiederherstellungscodes",
     "codesText": "Wenn du deine Passkeys und die Authenticator-App verlierst, kannst du dich mit jedem dieser Codes einmal anmelden. Bewahre sie sicher auf, z. B. in deinem Passwortmanager. Sie werden nur jetzt angezeigt.",
     "codesSaved": "Ich habe sie gespeichert"
+  },
+  "sso": {
+    "linked": "{{provider}}-Konten",
+    "link": "{{provider}}-Konto verknüpfen",
+    "linkedHint": "Melde dich mit deinem {{provider}}-Konto statt mit einem Passwort an.",
+    "linkText": "Du wirst zu {{provider}} weitergeleitet und meldest dich dort an. Danach kann sich dieses Konto hier anmelden.",
+    "linkedOk": "Das Konto ist verknüpft.",
+    "unlink": "Trennen",
+    "unlinkTitle": "Dieses {{provider}}-Konto trennen?",
+    "errors": {
+      "expired": "Die Anmeldung hat zu lange gedauert oder wurde in einem anderen Browser begonnen. Bitte versuch es noch einmal.",
+      "state": "Die Anmeldung konnte nicht geprüft werden. Bitte versuch es noch einmal.",
+      "denied": "{{provider}} hat die Anmeldung nicht erlaubt.",
+      "unavailable": "{{provider}} ist gerade nicht erreichbar.",
+      "exchange": "Die Anmeldung bei {{provider}} konnte nicht abgeschlossen werden.",
+      "token": "Die Antwort von {{provider}} konnte nicht geprüft werden.",
+      "no_account": "Zu diesem {{provider}}-Konto gibt es kein Tsundoku-Konto. Bitte einen Admin, eins anzulegen, oder melde dich an und verknüpfe es unter Konto.",
+      "taken": "Dieses {{provider}}-Konto ist schon mit einem anderen Benutzer verknüpft.",
+      "disabled": "Dieses Konto ist deaktiviert.",
+      "setup": "Tsundoku ist noch nicht eingerichtet. Lege zuerst das Admin-Konto an.",
+      "server": "Die Anmeldung ist fehlgeschlagen."
+    }
   }
 }

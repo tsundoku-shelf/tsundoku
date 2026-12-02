@@ -65,6 +65,7 @@ export default function Users({ me, minLength }: { me: User; minLength: number }
                   {t(`roles.${u.role}`)}
                   {u.disabled && <span className="badge">{t('users.disabled')}</span>}
                   {u.mfa_enabled && <span className="badge">{t('users.mfa')}</span>}
+                  {u.sso && <span className="badge">SSO</span>}
                 </td>
                 <td className="muted small">{u.last_login_at ? new Date(u.last_login_at.replace(' ', 'T') + 'Z').toLocaleString() : '–'}</td>
                 <td className="actions">

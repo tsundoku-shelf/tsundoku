@@ -165,3 +165,16 @@ ol.codes { columns: 2; gap: 1.5rem; margin: 0; padding-left: 1.5rem; font-family
 ol.codes li { padding: 0.2rem 0; }
 .buttons { flex-wrap: wrap; }
 .dialog p { margin: 0; }
+a.button {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  transition: transform 0.1s, background 0.15s;
+}
+a.button:active { transform: scale(0.97); }
+a.button.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }

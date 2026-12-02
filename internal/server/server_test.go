@@ -31,6 +31,12 @@ type testServer struct {
 	setup *auth.SetupToken
 	token string
 	now   time.Time // the server's clock
+	box   *secrets.Box
+	guard *auth.Guard
+}
+
+func (ts *testServer) dist() fstest.MapFS {
+	return fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}}
 }
 
 func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
@@ -47,22 +53,25 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now()}
+	guard := auth.NewGuard()
+	guard.IPBurst = 1000 // all test requests come from one address; per-address limits are tested in package auth
+	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now(),
+		box: box, guard: guard}
 	ts.h = New(Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
 		Scans: scans, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
-		Now: func() time.Time { return ts.now },
-		// All test requests come from one address; per-address limits are tested in package auth.
-		Guard: func() *auth.Guard { g := auth.NewGuard(); g.IPBurst = 1000; return g }(),
+		Now:   func() time.Time { return ts.now },
+		Guard: guard,
 	})
 	return ts
 }
 
 // client keeps cookies between requests, like a browser.
 type client struct {
-	ts      *testServer
-	cookies map[string]*http.Cookie
-	header  http.Header
+	ts       *testServer
+	cookies  map[string]*http.Cookie
+	header   http.Header
+	password string // set by login, for steps that ask for the current password
 }
 
 func (ts *testServer) client() *client {
@@ -108,6 +117,7 @@ func (ts *testServer) admin() *client {
 func (ts *testServer) login(user, password string) *client {
 	c := ts.client()
 	c.mustDo("POST", "/api/v1/auth/login", `{"username":"`+user+`","password":"`+password+`"}`, http.StatusOK)
+	c.password = password
 	return c
 }
 

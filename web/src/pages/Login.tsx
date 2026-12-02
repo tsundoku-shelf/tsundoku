@@ -10,8 +10,15 @@ import { errorText } from './errors'
 
 type Methods = Extract<LoginResult, { mfa_required: true }>['methods']
 
-export default function Login() {
+export default function Login({ sso, passwordLogin }: { sso: string | null; passwordLogin: boolean }) {
   const { t } = useTranslation()
+  // The single sign-on callback reports failures as ?sso_error=<code>; show it once.
+  const [ssoError] = useState(() => {
+    const p = new URLSearchParams(window.location.search)
+    const e = p.get('sso_error')
+    if (e) window.history.replaceState(null, '', window.location.pathname)
+    return e
+  })
   const reset = useResetSession()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -36,7 +43,7 @@ export default function Login() {
 
   // Offer passkeys right in the username field (conditional mediation), where the browser can.
   useEffect(() => {
-    if (methods) return
+    if (methods || !passwordLogin) return
     let active = true
     autofillSupported().then((ok) => {
       if (!ok || !active) return
@@ -61,48 +68,66 @@ export default function Login() {
   }
   const error = login.error ?? (withPasskey.error && !isCancelled(withPasskey.error) ? withPasskey.error : null)
 
+  const ssoButton = sso && (
+    <a className={passwordLogin ? 'button' : 'button primary'} href={`/api/v1/auth/oidc/login?remember=${remember ? 1 : 0}`}>
+      {t('login.withSso', { provider: sso })}
+    </a>
+  )
+
   return (
     <AuthCard title="Tsundoku" subtitle={t('login.subtitle')}>
       <form className="form" onSubmit={submit}>
-        <label>
-          {t('fields.username')}
-          <input
-            name="username"
-            autoComplete="username webauthn"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            autoFocus
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </label>
-        <label>
-          {t('fields.password')}
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+        {ssoError && (
+          <p className="error" role="alert">
+            {t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.server'), provider: sso })}
+          </p>
+        )}
+        {passwordLogin && (
+          <>
+            <label>
+              {t('fields.username')}
+              <input
+                name="username"
+                autoComplete="username webauthn"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                autoFocus
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('fields.password')}
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+          </>
+        )}
         <label className="check">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           {t('login.remember')}
         </label>
         <ErrorLine error={error} />
-        <button className="primary" disabled={login.isPending}>
-          {login.isPending ? t('login.signingIn') : t('login.signIn')}
-        </button>
+        {passwordLogin ? (
+          <button className="primary" disabled={login.isPending}>
+            {login.isPending ? t('login.signingIn') : t('login.signIn')}
+          </button>
+        ) : (
+          ssoButton
+        )}
+        {(passkeysAvailable() || (sso && passwordLogin)) && <div className="divider">{t('login.or')}</div>}
+        {passwordLogin && ssoButton}
         {passkeysAvailable() && (
-          <>
-            <div className="divider">{t('login.or')}</div>
-            <button type="button" onClick={() => withPasskey.mutate()} disabled={withPasskey.isPending}>
-              {t('login.withPasskey')}
-            </button>
-          </>
+          <button type="button" onClick={() => withPasskey.mutate()} disabled={withPasskey.isPending}>
+            {t('login.withPasskey')}
+          </button>
         )}
       </form>
     </AuthCard>

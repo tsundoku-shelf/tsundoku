@@ -41,6 +41,85 @@ server:
 docker exec tsundoku tsundoku reset-mfa <username>
 ```
 
+## Single sign-on (OpenID Connect)
+
+Tsundoku can sign users in through an OpenID Connect provider such as Authelia, Authentik,
+Keycloak, Pocket ID, Zitadel or Kanidm. The login page then shows a "Sign in with …" button.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TSUNDOKU_OIDC_ISSUER` | | issuer URL; setting it turns SSO on |
+| `TSUNDOKU_OIDC_CLIENT_ID` | | client ID registered at the provider |
+| `TSUNDOKU_OIDC_CLIENT_SECRET` | | client secret (leave empty for a public client; PKCE is always used) |
+| `TSUNDOKU_OIDC_NAME` | `SSO` | name on the button, e.g. `Authelia` |
+| `TSUNDOKU_OIDC_SCOPES` | `openid profile email groups` | requested scopes |
+| `TSUNDOKU_OIDC_AUTO_REGISTER` | `true` | create a Tsundoku account on a user's first sign-in |
+| `TSUNDOKU_OIDC_GROUPS_CLAIM` | `groups` | claim with the user's groups (ID token or userinfo) |
+| `TSUNDOKU_OIDC_ADMIN_GROUP` | | members become admins |
+| `TSUNDOKU_OIDC_LIBRARIAN_GROUP` | | members become librarians |
+| `TSUNDOKU_OIDC_PASSWORD_LOGIN` | `true` | `false` hides and refuses password sign-in (SSO and passkeys only) |
+
+Register Tsundoku at the provider as a confidential client using the authorization code flow, with
+the redirect URI `https://<your Tsundoku>/api/v1/auth/oidc/callback` and PKCE (S256). Set
+`TSUNDOKU_PUBLIC_URL` so the redirect URI does not depend on the request's host.
+
+How accounts are matched:
+
+- A provider account is identified by issuer and `sub`. E-mail addresses and usernames are never
+  used to match, so nobody can take over an account by choosing a matching name or address at
+  the provider.
+- New users get an account without password (their username comes from `preferred_username`,
+  with a suffix if it is taken) and, unless groups say otherwise, the reader role. Admins still
+  assign libraries. With `TSUNDOKU_OIDC_AUTO_REGISTER=false`, an admin creates the account and the
+  user links it under *Account* after signing in.
+- Existing users link a provider account under *Account* (current password needed).
+- If an admin or librarian group is set, the role follows the groups on every sign-in (the last
+  admin is never demoted). Without groups, roles are managed in Tsundoku.
+- Sign-ins through SSO skip Tsundoku's own second factor; the provider is responsible for it.
+- Accounts without a password confirm sensitive changes with a recent sign-in (10 minutes) instead
+  of the password, and can set a password under *Account*.
+- Single sign-on cannot create the first account; that still needs the setup token.
+
+Technically: authorization code flow with PKCE, `state` bound to an HttpOnly cookie of the
+browser that started the sign-in (10 minutes), `nonce` checked in the ID token, ID token signature,
+issuer, audience and expiry verified against the provider's published keys. Groups and profile
+claims missing from the ID token are read from the userinfo endpoint.
+
+If password sign-in is turned off and the provider is down, set
+`TSUNDOKU_OIDC_PASSWORD_LOGIN=true` for the time being.
+
+### Authelia
+
+```yaml
+identity_providers:
+  oidc:
+    clients:
+      - client_id: tsundoku
+        client_name: Tsundoku
+        client_secret: '$pbkdf2-sha512$...'   # hash of TSUNDOKU_OIDC_CLIENT_SECRET
+        authorization_policy: two_factor
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris: [https://books.example.com/api/v1/auth/oidc/callback]
+        scopes: [openid, profile, email, groups]
+        token_endpoint_auth_method: client_secret_basic
+```
+
+`TSUNDOKU_OIDC_ISSUER=https://auth.example.com`, `TSUNDOKU_OIDC_NAME=Authelia`.
+
+### Authentik
+
+Create an *OAuth2/OpenID Provider* (confidential, redirect URI as above, signing key set) and an
+application with the slug `tsundoku`. Add the scope mapping for groups if you use group roles.
+`TSUNDOKU_OIDC_ISSUER=https://authentik.example.com/application/o/tsundoku`.
+
+### Keycloak
+
+Create an OpenID Connect client `tsundoku` with *Client authentication* on, *Standard flow* only,
+the redirect URI as above, and *PKCE method* S256 under advanced settings. For group roles, add a
+*Group Membership* mapper with the token claim name `groups` and *Full group path* off.
+`TSUNDOKU_OIDC_ISSUER=https://keycloak.example.com/realms/<realm>`.
+
 ## Lost admin password
 
 ```sh
@@ -110,6 +189,8 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 | `GET /api/v1/auth/mfa`, `GET /api/v1/auth/passkeys`, `PATCH /api/v1/auth/passkeys/{id}` | signed in |
 | `POST /api/v1/auth/passkeys/{begin,finish}`, `DELETE /api/v1/auth/passkeys/{id}`, `POST/DELETE /api/v1/auth/totp`, `POST /api/v1/auth/totp/confirm`, `POST /api/v1/auth/recovery-codes` | signed in, with `current_password` where it changes sign-in methods |
 | `DELETE /api/v1/users/{id}/mfa` | admin |
+| `GET /api/v1/auth/oidc/login`, `GET /api/v1/auth/oidc/callback` | anyone, with SSO configured |
+| `POST /api/v1/auth/oidc/link`, `GET /api/v1/auth/identities`, `DELETE /api/v1/auth/identities/{id}` | signed in |
 | `GET /api/v1/libraries…`, `/series/…`, `/books/…` | signed in, filtered by library access and age limit |
 | `POST /api/v1/libraries/{id}/scan` | librarian |
 | `POST /api/v1/libraries`, `DELETE /api/v1/libraries/{id}` | admin |
@@ -117,5 +198,4 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 
 ## Planned
 
-1. Single sign-on via OpenID Connect (Authelia, Authentik, Keycloak, …)
-2. App passwords per device for OPDS readers, Kobo sync and scripts
+1. App passwords per device for OPDS readers, Kobo sync and scripts
