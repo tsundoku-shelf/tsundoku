@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
 // Role is a user's role. Each role can do everything the roles below it can.
@@ -49,6 +51,7 @@ type User struct {
 	LibraryIDs   []int64 `json:"library_ids"` // libraries the user may see; ignored for admins
 	CreatedAt    string  `json:"created_at"`
 	LastLoginAt  *string `json:"last_login_at"`
+	MFAEnabled   bool    `json:"mfa_enabled"` // has a passkey or TOTP
 
 	passwordHash string
 }
@@ -65,13 +68,15 @@ var (
 
 const userSelect = `
 	SELECT id, username, display_name, role, disabled, auto_approve_requests, max_age_rating,
-	       allow_unrated, created_at, last_login_at, password_hash
+	       allow_unrated, created_at, last_login_at, password_hash,
+	       EXISTS (SELECT 1 FROM totp t WHERE t.user_id = users.id AND t.confirmed = 1)
+	         OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = users.id)
 	FROM users`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Disabled, &u.AutoApprove,
-		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash)
+		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.MFAEnabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
 	}
@@ -81,6 +86,7 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 // Store reads and writes users and sessions.
 type Store struct {
 	DB  *sql.DB
+	Box *secrets.Box     // encrypts passkey records and TOTP secrets
 	Now func() time.Time // for tests; defaults to time.Now
 }
 

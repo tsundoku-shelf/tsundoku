@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type Session, type User } from '../api'
 import { errorText } from './errors'
+import Security from './Security'
 
 export default function Account({ user, minLength }: { user: User; minLength: number }) {
   const { t } = useTranslation()
@@ -15,6 +16,7 @@ export default function Account({ user, minLength }: { user: User; minLength: nu
       </p>
       <Profile user={user} />
       <Password minLength={minLength} />
+      <Security />
       <Sessions />
     </>
   )

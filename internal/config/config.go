@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -17,6 +18,9 @@ type Config struct {
 	// TSUNDOKU_TRUSTED_PROXIES: comma-separated addresses or CIDR ranges of reverse proxies whose
 	// X-Forwarded-For header is believed. Empty by default: the client address is the TCP peer.
 	TrustedProxies []netip.Prefix
+	// TSUNDOKU_PUBLIC_URL: the address users open, e.g. "https://books.example.com". Passkeys are
+	// bound to its host name. If empty, the host of each request is used.
+	PublicURL *url.URL
 }
 
 // FromEnv builds a Config from the environment, applying defaults.
@@ -30,6 +34,13 @@ func FromEnv() (Config, error) {
 		return cfg, fmt.Errorf("TSUNDOKU_TRUSTED_PROXIES: %w", err)
 	}
 	cfg.TrustedProxies = proxies
+	if v := os.Getenv("TSUNDOKU_PUBLIC_URL"); v != "" {
+		u, err := url.Parse(strings.TrimRight(v, "/"))
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return cfg, fmt.Errorf("TSUNDOKU_PUBLIC_URL: want an http(s) URL like https://books.example.com, got %q", v)
+		}
+		cfg.PublicURL = u
+	}
 
 	iv := getenv("TSUNDOKU_SCAN_INTERVAL", "1h")
 	if iv == "0" {

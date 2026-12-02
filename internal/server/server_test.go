@@ -11,11 +11,13 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
 const adminPassword = "correct horse battery"
@@ -28,6 +30,7 @@ type testServer struct {
 	scans *library.Manager
 	setup *auth.SetupToken
 	token string
+	now   time.Time // the server's clock
 }
 
 func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
@@ -40,10 +43,17 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	t.Cleanup(func() { conn.Close() })
 	scans := library.NewManager(t.Context(), &library.Scanner{DB: conn, DataDir: data}, 0)
 	setup := &auth.SetupToken{}
-	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate()}
+	box, err := secrets.Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now()}
 	ts.h = New(Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
-		Scans: scans, DataDir: data, Setup: setup, TrustedProxies: proxies,
+		Scans: scans, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
+		Now: func() time.Time { return ts.now },
+		// All test requests come from one address; per-address limits are tested in package auth.
+		Guard: func() *auth.Guard { g := auth.NewGuard(); g.IPBurst = 1000; return g }(),
 	})
 	return ts
 }

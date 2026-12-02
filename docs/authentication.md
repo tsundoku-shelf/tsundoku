@@ -13,6 +13,34 @@ Open Tsundoku in the browser and enter the token together with the admin's usern
 claim the admin account, even if the server is reachable before setup is done. A new token is
 generated on every start until setup is complete.
 
+## Two-step sign-in
+
+Under *Account → Sign-in and security*, everyone can add:
+
+- **Passkeys** (WebAuthn): sign in with fingerprint, face, device PIN or a security key. A passkey
+  works on its own (the login page offers it in the username field and as a button), or as the
+  second step after a password. Passkeys are bound to the server's host name and cannot be phished.
+- **An authenticator app** (TOTP, RFC 6238: SHA-1, 6 digits, 30 s), set up by scanning a QR code.
+- **Recovery codes**: 10 single-use codes, created with the first second factor and shown once.
+
+Once a user has a passkey or an authenticator app, a password alone no longer signs them in: after
+the password, Tsundoku asks for a code, a passkey or a recovery code. Adding or removing a factor
+and creating new recovery codes need the current password, so a borrowed unlocked device or a
+stolen session cannot change them.
+
+Passkeys need a secure context: **HTTPS**, or `http://localhost`. Set `TSUNDOKU_PUBLIC_URL`
+(e.g. `https://books.example.com`) so passkeys are always bound to that address; otherwise the host
+of each request is used. Passkeys created under one host name do not work under another.
+
+### Lost second factor
+
+An admin can reset a user's second factors (*Users → Edit → Reset two-step sign-in*), or on the
+server:
+
+```sh
+docker exec tsundoku tsundoku reset-mfa <username>
+```
+
 ## Lost admin password
 
 ```sh
@@ -54,6 +82,9 @@ own takes the highest rating of its volumes; a volume without one takes its seri
 | Session changes | A new session on every login. Changing or resetting a password, and disabling a user, ends the user's other sessions. |
 | Headers | Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, COOP/CORP, HSTS over HTTPS. API responses are `no-store`. |
 | Errors | Internal errors are logged, clients only get "internal server error". |
+| Second factor | After a correct password, the pending login lives on the server for 5 minutes (HttpOnly, SameSite=Strict cookie with its id); 5 wrong codes end it. Wrong codes count towards the username's backoff. TOTP codes are accepted ±1 step and only once (the last used step is stored). |
+| Passkeys | go-webauthn. Discoverable credentials (resident keys); user verification required for passwordless sign-in, preferred as second factor. Credential records are updated after each use (sign counter, backup state); a counter going backwards is rejected. Random 64-byte user handle, not the user id. |
+| Secrets at rest | Passkey records and TOTP secrets are encrypted with AES-256-GCM using `secret.key` in the data folder (created on first start, mode 0600). A database copy alone reveals neither. Keep `secret.key` in your backups together with the database. Recovery codes (80 bits each) are stored as SHA-256. |
 
 ## Behind a reverse proxy
 
@@ -74,6 +105,11 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 | `POST /api/v1/auth/logout` | anyone |
 | `GET/PATCH /api/v1/auth/me`, `POST /api/v1/auth/password` `{current_password, new_password}` | signed in |
 | `GET/DELETE /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}` | signed in (own sessions) |
+| `POST /api/v1/auth/login/mfa` `{method: totp\|recovery, code}`, `POST /api/v1/auth/login/mfa/passkey/{begin,finish}` | after a correct password |
+| `POST /api/v1/auth/passkey/{begin,finish}` | anyone: sign-in with a passkey alone |
+| `GET /api/v1/auth/mfa`, `GET /api/v1/auth/passkeys`, `PATCH /api/v1/auth/passkeys/{id}` | signed in |
+| `POST /api/v1/auth/passkeys/{begin,finish}`, `DELETE /api/v1/auth/passkeys/{id}`, `POST/DELETE /api/v1/auth/totp`, `POST /api/v1/auth/totp/confirm`, `POST /api/v1/auth/recovery-codes` | signed in, with `current_password` where it changes sign-in methods |
+| `DELETE /api/v1/users/{id}/mfa` | admin |
 | `GET /api/v1/libraries…`, `/series/…`, `/books/…` | signed in, filtered by library access and age limit |
 | `POST /api/v1/libraries/{id}/scan` | librarian |
 | `POST /api/v1/libraries`, `DELETE /api/v1/libraries/{id}` | admin |
@@ -81,6 +117,5 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 
 ## Planned
 
-1. Passkeys (WebAuthn) and TOTP as a second factor, with recovery codes
-2. Single sign-on via OpenID Connect (Authelia, Authentik, Keycloak, …)
-3. App passwords per device for OPDS readers, Kobo sync and scripts
+1. Single sign-on via OpenID Connect (Authelia, Authentik, Keycloak, …)
+2. App passwords per device for OPDS readers, Kobo sync and scripts

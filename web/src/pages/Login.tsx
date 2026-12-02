@@ -1,11 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../api'
+import { api, ApiError, type LoginResult } from '../api'
 import { useResetSession } from '../auth'
+import { autofillSupported, isCancelled, passkeyLogin, passkeysAvailable, passkeySecondFactor } from '../passkeys'
 import { AuthCard } from './AuthCard'
 import { errorText } from './errors'
+
+type Methods = Extract<LoginResult, { mfa_required: true }>['methods']
 
 export default function Login() {
   const { t } = useTranslation()
@@ -13,16 +16,50 @@ export default function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
+  const [methods, setMethods] = useState<Methods | null>(null)
+
+  const done = (res: LoginResult) => {
+    if (res.mfa_required) {
+      setMethods(res.methods)
+      setPassword('')
+    } else {
+      reset()
+    }
+  }
+
   const login = useMutation({
-    mutationFn: () => api('POST', '/auth/login', { username, password, remember }),
-    onSuccess: reset,
+    mutationFn: () => api<LoginResult>('POST', '/auth/login', { username, password, remember }),
+    onSuccess: done,
     onError: () => setPassword(''),
   })
+  const withPasskey = useMutation({ mutationFn: () => passkeyLogin(remember), onSuccess: done })
+
+  // Offer passkeys right in the username field (conditional mediation), where the browser can.
+  useEffect(() => {
+    if (methods) return
+    let active = true
+    autofillSupported().then((ok) => {
+      if (!ok || !active) return
+      passkeyLogin(remember, true).then(
+        (res) => active && done(res),
+        () => {}, // cancelled or replaced by another ceremony
+      )
+    })
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [methods])
+
+  if (methods) {
+    return <SecondFactor methods={methods} onDone={done} onRestart={() => setMethods(null)} />
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     login.mutate()
   }
+  const error = login.error ?? (withPasskey.error && !isCancelled(withPasskey.error) ? withPasskey.error : null)
 
   return (
     <AuthCard title="Tsundoku" subtitle={t('login.subtitle')}>
@@ -31,7 +68,7 @@ export default function Login() {
           {t('fields.username')}
           <input
             name="username"
-            autoComplete="username"
+            autoComplete="username webauthn"
             autoCapitalize="none"
             spellCheck={false}
             required
@@ -55,23 +92,131 @@ export default function Login() {
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           {t('login.remember')}
         </label>
-        <AnimatePresence>
-          {login.isError && (
-            <motion.p
-              className="error"
-              role="alert"
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: [0, -6, 6, -3, 3, 0] }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.35 }}
-            >
-              {errorText(t, login.error)}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        <ErrorLine error={error} />
         <button className="primary" disabled={login.isPending}>
           {login.isPending ? t('login.signingIn') : t('login.signIn')}
         </button>
+        {passkeysAvailable() && (
+          <>
+            <div className="divider">{t('login.or')}</div>
+            <button type="button" onClick={() => withPasskey.mutate()} disabled={withPasskey.isPending}>
+              {t('login.withPasskey')}
+            </button>
+          </>
+        )}
+      </form>
+    </AuthCard>
+  )
+}
+
+function ErrorLine({ error }: { error: unknown }) {
+  const { t } = useTranslation()
+  return (
+    <AnimatePresence>
+      {error != null && (
+        <motion.p
+          className="error"
+          role="alert"
+          initial={{ opacity: 0, x: -8 }}
+          animate={{ opacity: 1, x: [0, -6, 6, -3, 3, 0] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35 }}
+        >
+          {error instanceof ApiError && error.code === 'invalid_code'
+            ? t('errors.invalidCode')
+            : error instanceof ApiError && error.code === 'invalid_passkey'
+              ? t('errors.invalidPasskey')
+              : errorText(t, error)}
+        </motion.p>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Step two of a password sign-in: authenticator app, passkey or recovery code. */
+function SecondFactor({ methods, onDone, onRestart }: { methods: Methods; onDone: (r: LoginResult) => void; onRestart: () => void }) {
+  const { t } = useTranslation()
+  const canPasskey = methods.passkey && passkeysAvailable()
+  type Mode = 'totp' | 'passkey' | 'recovery'
+  const [mode, setMode] = useState<Mode>(methods.totp ? 'totp' : canPasskey ? 'passkey' : 'recovery')
+  const [code, setCode] = useState('')
+
+  const expired = (err: unknown) => err instanceof ApiError && err.code === 'mfa_expired'
+  const verify = useMutation({
+    mutationFn: () => api<LoginResult>('POST', '/auth/login/mfa', { method: mode, code }),
+    onSuccess: onDone,
+    onError: (err) => (expired(err) ? onRestart() : setCode('')),
+  })
+  const passkey = useMutation({
+    mutationFn: passkeySecondFactor,
+    onSuccess: onDone,
+    onError: (err) => expired(err) && onRestart(),
+  })
+
+  // With a passkey as the only second factor, ask for it right away.
+  useEffect(() => {
+    if (mode === 'passkey') passkey.mutate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const switchTo = (m: Mode) => {
+    setMode(m)
+    setCode('')
+    verify.reset()
+    passkey.reset()
+    if (m === 'passkey') passkey.mutate()
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    verify.mutate()
+  }
+  const error = verify.error ?? (passkey.error && !isCancelled(passkey.error) ? passkey.error : null)
+  const hint = { totp: t('mfa.totpHint'), passkey: t('mfa.passkeyHint'), recovery: t('mfa.recoveryHint') }[mode]
+  const others = (['totp', 'passkey', 'recovery'] as const).filter(
+    (m) => m !== mode && (m === 'totp' ? methods.totp : m === 'passkey' ? canPasskey : methods.recovery),
+  )
+
+  return (
+    <AuthCard title={t('mfa.title')} subtitle={hint}>
+      <form className="form" onSubmit={submit}>
+        {mode !== 'passkey' && (
+          <motion.label key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            {mode === 'totp' ? t('mfa.code') : t('mfa.recoveryCode')}
+            <input
+              name="code"
+              className="code"
+              autoComplete="one-time-code"
+              inputMode={mode === 'totp' ? 'numeric' : 'text'}
+              maxLength={mode === 'totp' ? 7 : 24}
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+              autoFocus
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </motion.label>
+        )}
+        <ErrorLine error={error} />
+        {mode === 'passkey' ? (
+          <button type="button" className="primary" onClick={() => passkey.mutate()} disabled={passkey.isPending}>
+            {t('mfa.usePasskey')}
+          </button>
+        ) : (
+          <button className="primary" disabled={verify.isPending}>
+            {t('mfa.verify')}
+          </button>
+        )}
+        <div className="links">
+          {others.map((m) => (
+            <button key={m} type="button" className="link" onClick={() => switchTo(m)}>
+              {t(`mfa.switch.${m}`)}
+            </button>
+          ))}
+          <button type="button" className="link" onClick={onRestart}>
+            {t('mfa.back')}
+          </button>
+        </div>
       </form>
     </AuthCard>
   )

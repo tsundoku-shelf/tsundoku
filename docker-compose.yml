@@ -6,10 +6,12 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ./data:/data          # database, covers, cache
+      - ./data:/data          # database, secret.key, covers, cache (back up together)
       - /path/to/library:/library
       - /path/to/downloads:/downloads
     # environment:
+    #   # The address you open Tsundoku at; passkeys are bound to it (needs HTTPS).
+    #   TSUNDOKU_PUBLIC_URL: https://books.example.com
     #   # Behind a reverse proxy (Traefik, Caddy, nginx ...): its address or network.
     #   TSUNDOKU_TRUSTED_PROXIES: 172.16.0.0/12
     restart: unless-stopped

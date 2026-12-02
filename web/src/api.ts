@@ -15,7 +15,17 @@ export type User = {
   library_ids: number[]
   created_at: string
   last_login_at: string | null
+  mfa_enabled: boolean
 }
+
+export type MFAStatus = { totp: boolean; passkeys: number; recovery_codes_left: number }
+
+export type Passkey = { id: number; name: string; created_at: string; last_used_at: string | null; synced: boolean }
+
+/** Answer to POST /auth/login: either signed in, or a second factor is needed. */
+export type LoginResult =
+  | { user: User; mfa_required?: undefined }
+  | { mfa_required: true; methods: { totp: boolean; passkey: boolean; recovery: boolean } }
 
 export type AuthStatus = {
   setup_required: boolean
@@ -44,10 +54,12 @@ export type Library = {
 
 export class ApiError extends Error {
   status: number
+  code?: string
   retryAfter?: number
-  constructor(status: number, message: string, retryAfter?: number) {
+  constructor(status: number, message: string, code?: string, retryAfter?: number) {
     super(message)
     this.status = status
+    this.code = code
     this.retryAfter = retryAfter
   }
 }
@@ -67,14 +79,17 @@ export async function api<T = void>(method: string, path: string, body?: unknown
   })
   if (!res.ok) {
     let message = `HTTP ${res.status}`
+    let code: string | undefined
     try {
-      message = (await res.json()).error ?? message
+      const body = await res.json()
+      message = body.error ?? message
+      code = body.code
     } catch {
       // not JSON
     }
     if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized()
     const retry = Number(res.headers.get('Retry-After')) || undefined
-    throw new ApiError(res.status, message, retry)
+    throw new ApiError(res.status, message, code, retry)
   }
   if (res.status === 204) return undefined as T
   return res.json()

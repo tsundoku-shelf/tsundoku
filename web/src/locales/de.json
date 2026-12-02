@@ -2,7 +2,11 @@
   "app": {
     "tagline": "Bücher, Manga und Comics an einem Ort."
   },
-  "nav": { "home": "Bibliothek", "users": "Benutzer", "logout": "Abmelden" },
+  "nav": {
+    "home": "Bibliothek",
+    "users": "Benutzer",
+    "logout": "Abmelden"
+  },
   "fields": {
     "username": "Benutzername",
     "displayName": "Anzeigename",
@@ -16,7 +20,9 @@
     "subtitle": "Melde dich bei deiner Bibliothek an",
     "remember": "Auf diesem Gerät angemeldet bleiben",
     "signIn": "Anmelden",
-    "signingIn": "Anmelden…"
+    "signingIn": "Anmelden…",
+    "or": "oder",
+    "withPasskey": "Mit Passkey anmelden"
   },
   "setup": {
     "title": "Willkommen bei Tsundoku",
@@ -31,7 +37,11 @@
     "noLibrariesAdmin": "Es gibt noch keine Bibliotheken.",
     "counts": "{{series}} Serien, {{books}} Bände"
   },
-  "kinds": { "book": "Bücher", "manga": "Manga", "comic": "Comics" },
+  "kinds": {
+    "book": "Bücher",
+    "manga": "Manga",
+    "comic": "Comics"
+  },
   "roles": {
     "admin": "Admin",
     "librarian": "Bibliothekar",
@@ -72,9 +82,23 @@
     "setPassword": "Passwort setzen",
     "passwordSet": "Passwort gesetzt. Der Benutzer wurde überall abgemeldet.",
     "delete": "Benutzer löschen",
-    "deleteConfirm": "{{name}} mit Lesefortschritt und Einstellungen löschen? Das lässt sich nicht rückgängig machen."
+    "deleteConfirm": "{{name}} mit Lesefortschritt und Einstellungen löschen? Das lässt sich nicht rückgängig machen.",
+    "mfa": "2FA",
+    "resetMfa": "Zwei-Schritt-Anmeldung zurücksetzen",
+    "resetMfaConfirm": "Alle Passkeys, die Authenticator-App und die Wiederherstellungscodes von {{name}} entfernen? Danach reicht wieder das Passwort zum Anmelden."
   },
-  "actions": { "save": "Speichern", "saved": "Gespeichert", "cancel": "Abbrechen", "edit": "Bearbeiten", "retry": "Erneut versuchen" },
+  "actions": {
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "cancel": "Abbrechen",
+    "edit": "Bearbeiten",
+    "retry": "Erneut versuchen",
+    "remove": "Entfernen",
+    "continue": "Weiter",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "download": "Herunterladen"
+  },
   "errors": {
     "invalidCredentials": "Benutzername oder Passwort ist falsch.",
     "throttled_one": "Zu viele Versuche. Bitte warte {{minutes}} Minute.",
@@ -83,6 +107,60 @@
     "currentPasswordWrong": "Dein aktuelles Passwort ist falsch.",
     "setupToken": "Falsches Einrichtungs-Token. Kopiere es aus dem Server-Log.",
     "server": "Auf dem Server ist etwas schiefgegangen.",
-    "network": "Der Server ist nicht erreichbar."
+    "network": "Der Server ist nicht erreichbar.",
+    "invalidCode": "Der Code ist ungültig. Prüfe, ob die Uhrzeit deines Geräts stimmt.",
+    "invalidPasskey": "Dieser Passkey konnte nicht geprüft werden.",
+    "passkeyRegister": "Der Passkey konnte nicht erstellt werden."
+  },
+  "mfa": {
+    "title": "Bestätige, dass du es bist",
+    "totpHint": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+    "passkeyHint": "Bestätige mit deinem Passkey.",
+    "recoveryHint": "Gib einen deiner Wiederherstellungscodes ein. Jeder Code funktioniert einmal.",
+    "code": "Code",
+    "recoveryCode": "Wiederherstellungscode",
+    "verify": "Bestätigen",
+    "usePasskey": "Passkey verwenden",
+    "switch": {
+      "totp": "Authenticator-App verwenden",
+      "passkey": "Passkey verwenden",
+      "recovery": "Wiederherstellungscode verwenden"
+    },
+    "back": "Zurück"
+  },
+  "security": {
+    "title": "Anmeldung und Sicherheit",
+    "on": "Die Anmeldung in zwei Schritten ist aktiv: Ein Passwort allein reicht nicht zum Anmelden.",
+    "off": "Füge einen Passkey oder eine Authenticator-App hinzu, damit ein Passwort allein nicht zum Anmelden reicht.",
+    "passkeys": "Passkeys",
+    "passkeysHint": "Melde dich mit Fingerabdruck, Gesicht oder Geräte-PIN an, ohne Passwort. Passkeys lassen sich nicht abfischen.",
+    "passkeysUnavailable": "Passkeys brauchen HTTPS (oder localhost) und einen Browser, der sie unterstützt.",
+    "addPasskey": "Passkey hinzufügen",
+    "createPasskey": "Passkey erstellen",
+    "passkeyName": "Name",
+    "passkeyNameHint": "Damit du deine Passkeys auseinanderhältst, z. B. \"iPhone\" oder \"YubiKey\".",
+    "synced": "synchronisiert",
+    "added": "hinzugefügt am {{when}}",
+    "lastUsed": "zuletzt benutzt am {{when}}",
+    "removePasskey": "Passkey \"{{name}}\" entfernen?",
+    "totp": "Authenticator-App",
+    "totpHint": "Codes aus einer App wie Aegis, 2FAS, Google Authenticator oder deinem Passwortmanager.",
+    "totpOn": "Aktiv. Bei der Anmeldung mit Passwort wird nach einem Code aus der App gefragt.",
+    "setUp": "Einrichten",
+    "setUpTotp": "Authenticator-App einrichten",
+    "disable": "Ausschalten",
+    "disableTotp": "Authenticator-App ausschalten?",
+    "scan": "Scanne den QR-Code mit deiner App oder gib den Schlüssel von Hand ein. Gib dann den Code ein, den die App anzeigt.",
+    "qrAlt": "QR-Code für die Authenticator-App",
+    "activate": "Aktivieren",
+    "recovery": "Wiederherstellungscodes",
+    "codesLeft_one": "Noch {{count}} unbenutzter Code.",
+    "codesLeft_other": "Noch {{count}} unbenutzte Codes.",
+    "newCodes": "Neue Wiederherstellungscodes",
+    "newCodesHint": "Deine alten Wiederherstellungscodes funktionieren dann nicht mehr.",
+    "createCodes": "Codes erstellen",
+    "codesTitle": "Speichere deine Wiederherstellungscodes",
+    "codesText": "Wenn du deine Passkeys und die Authenticator-App verlierst, kannst du dich mit jedem dieser Codes einmal anmelden. Bewahre sie sicher auf, z. B. in deinem Passwortmanager. Sie werden nur jetzt angezeigt.",
+    "codesSaved": "Ich habe sie gespeichert"
   }
 }

@@ -148,3 +148,20 @@ div.danger { border-top: 1px solid var(--border); padding-top: 1rem; display: fl
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Second factor and security settings */
+.divider { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 0.85rem; }
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; }
+input.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.25rem; letter-spacing: 0.2em; text-align: center; }
+h3 { margin: 0; font-size: 1rem; }
+.subsection { display: grid; gap: 0.5rem; padding-top: 1rem; margin-top: 1rem; border-top: 1px solid var(--border); }
+.subsection .list { margin: 0; }
+.totp-setup { grid-template-columns: auto 1fr; align-items: start; gap: 1.25rem; overflow: hidden; }
+.totp-setup img { border-radius: 8px; background: #fff; padding: 8px; image-rendering: pixelated; }
+@media (max-width: 560px) { .totp-setup { grid-template-columns: 1fr; justify-items: center; } }
+code.secret { font-size: 0.95rem; word-break: break-all; padding: 0.4rem 0.6rem; border-radius: 6px; background: var(--bg); }
+ol.codes { columns: 2; gap: 1.5rem; margin: 0; padding-left: 1.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+ol.codes li { padding: 0.2rem 0; }
+.buttons { flex-wrap: wrap; }
+.dialog p { margin: 0; }
