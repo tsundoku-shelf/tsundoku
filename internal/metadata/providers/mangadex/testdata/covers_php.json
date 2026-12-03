@@ -1,0 +1,5 @@
+{"result":"ok","response":"collection","total":3,"limit":100,"offset":0,"data":[
+ {"id":"1","type":"cover_art","attributes":{"volume":"1","fileName":"v1.jpg","locale":"ja","description":[]},"relationships":[{"id":"x","type":"manga"}]},
+ {"id":"2","type":"cover_art","attributes":{"volume":null,"fileName":"nov.jpg","locale":"ja"}},
+ {"id":"3","type":"cover_art","attributes":{"volume":2,"fileName":"v2.jpg","locale":"en"}}
+]}

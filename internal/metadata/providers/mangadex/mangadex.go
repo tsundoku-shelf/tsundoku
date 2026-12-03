@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
@@ -117,77 +118,251 @@ func (p *Provider) WithCoverBase(u string) *Provider { p.covers = u; return p }
 // Info implements metadata.Provider.
 func (p *Provider) Info() metadata.Info { return Info() }
 
-// localized is a map from language code to text.
+// localized is a map from language code to text. MangaDex is written in PHP and serializes an
+// empty map as the JSON array [], so decoding accepts an object, [], null and an array of objects
+// (merged); it never fails, and values that are not strings are ignored.
 type localized map[string]string
 
-// UnmarshalJSON is tolerant: MangaDex sends objects (language -> text), but some fields (for
-// example the description of a related resource) may be a plain string, an array or null.
+// UnmarshalJSON implements json.Unmarshaler.
 func (l *localized) UnmarshalJSON(b []byte) error {
-	b = bytes.TrimSpace(b)
 	*l = nil
+	m := stringMap(b)
+	if len(m) > 0 {
+		*l = m
+	}
+	return nil
+}
+
+// stringMap reads the string values of a JSON object, or of every object in a JSON array (the first
+// value of a key wins). Everything else gives nil.
+func stringMap(b []byte) map[string]string {
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	switch b[0] {
+	case '{':
+		var raw map[string]json.RawMessage
+		if json.Unmarshal(b, &raw) != nil {
+			return nil
+		}
+		for k, v := range raw {
+			var s string
+			if json.Unmarshal(v, &s) == nil {
+				out[k] = s
+			}
+		}
+	case '[':
+		var items []json.RawMessage
+		if json.Unmarshal(b, &items) != nil {
+			return nil
+		}
+		for _, it := range items {
+			for k, v := range stringMap(it) {
+				if _, ok := out[k]; !ok {
+					out[k] = v
+				}
+			}
+		}
+	}
+	return out
+}
+
+// links is the map of external link names to IDs or URLs (object, [] or null; other values are
+// ignored).
+type links map[string]string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (l *links) UnmarshalJSON(b []byte) error {
+	*l = stringMap(b)
+	return nil
+}
+
+// localizedList is the list of alternative titles; a single object is accepted as a list of one.
+type localizedList []localized
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (l *localizedList) UnmarshalJSON(b []byte) error {
+	*l = nil
+	b = bytes.TrimSpace(b)
 	if len(b) == 0 {
 		return nil
 	}
 	switch b[0] {
-	case '{':
-		m := map[string]json.RawMessage{}
-		if err := json.Unmarshal(b, &m); err != nil {
-			return err
+	case '[':
+		var items []json.RawMessage
+		if json.Unmarshal(b, &items) != nil {
+			return nil
 		}
-		out := make(localized, len(m))
-		for k, raw := range m {
-			var v string
-			if json.Unmarshal(raw, &v) == nil {
-				out[k] = v
+		for _, it := range items {
+			var x localized
+			_ = x.UnmarshalJSON(it)
+			if len(x) > 0 {
+				*l = append(*l, x)
 			}
 		}
-		*l = out
-	case '"':
-		var v string
-		if err := json.Unmarshal(b, &v); err != nil {
-			return err
-		}
-		if strings.TrimSpace(v) != "" {
-			*l = localized{"en": v}
+	case '{':
+		var x localized
+		_ = x.UnmarshalJSON(b)
+		if len(x) > 0 {
+			*l = append(*l, x)
 		}
 	}
 	return nil
 }
 
-type resource struct {
-	ID         string `json:"id"`
-	Type       string `json:"type"`
-	Attributes struct {
-		// manga
-		Title            localized         `json:"title"`
-		AltTitles        []localized       `json:"altTitles"`
-		Description      localized         `json:"description"`
-		OriginalLanguage string            `json:"originalLanguage"`
-		Status           string            `json:"status"`
-		Year             *int              `json:"year"`
-		ContentRating    string            `json:"contentRating"`
-		LastVolume       string            `json:"lastVolume"`
-		Links            map[string]string `json:"links"`
-		Tags             []struct {
-			Attributes struct {
-				Name  localized `json:"name"`
-				Group string    `json:"group"`
-			} `json:"attributes"`
-		} `json:"tags"`
-		// author, artist
-		Name string `json:"name"`
-		// cover_art
-		FileName string `json:"fileName"`
-		Volume   string `json:"volume"`
-		Locale   string `json:"locale"`
-	} `json:"attributes"`
-	Relationships []resource `json:"relationships"`
+// flexString reads a string, a number (as its text) or null (empty).
+type flexString string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (f *flexString) UnmarshalJSON(b []byte) error {
+	*f = ""
+	var s string
+	if json.Unmarshal(b, &s) == nil {
+		*f = flexString(s)
+		return nil
+	}
+	var n json.Number
+	if json.Unmarshal(b, &n) == nil {
+		*f = flexString(n.String())
+	}
+	return nil
 }
 
+// flexInt reads a number, a numeric string or null (0).
+type flexInt int
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (f *flexInt) UnmarshalJSON(b []byte) error {
+	*f = 0
+	var n float64
+	if json.Unmarshal(b, &n) == nil {
+		*f = flexInt(n)
+		return nil
+	}
+	var s string
+	if json.Unmarshal(b, &s) == nil {
+		if v, err := strconv.Atoi(strings.TrimSpace(s)); err == nil {
+			*f = flexInt(v)
+		}
+	}
+	return nil
+}
+
+type tag struct {
+	Attributes struct {
+		Name  localized `json:"name"`
+		Group string    `json:"group"`
+	} `json:"attributes"`
+}
+
+// tagList skips tags it cannot read.
+type tagList []tag
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (l *tagList) UnmarshalJSON(b []byte) error {
+	*l = nil
+	var items []json.RawMessage
+	if json.Unmarshal(b, &items) != nil {
+		return nil
+	}
+	for _, it := range items {
+		var t tag
+		if json.Unmarshal(it, &t) == nil {
+			*l = append(*l, t)
+		}
+	}
+	return nil
+}
+
+// relationList skips relationships it cannot read.
+type relationList []resource
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (l *relationList) UnmarshalJSON(b []byte) error {
+	*l = nil
+	var items []json.RawMessage
+	if json.Unmarshal(b, &items) != nil {
+		return nil
+	}
+	for _, it := range items {
+		var r resource
+		if json.Unmarshal(it, &r) == nil {
+			*l = append(*l, r)
+		}
+	}
+	return nil
+}
+
+type attributes struct {
+	// manga
+	Title            localized     `json:"title"`
+	AltTitles        localizedList `json:"altTitles"`
+	Description      localized     `json:"description"`
+	OriginalLanguage string        `json:"originalLanguage"`
+	Status           string        `json:"status"`
+	Year             flexInt       `json:"year"`
+	ContentRating    string        `json:"contentRating"`
+	LastVolume       flexString    `json:"lastVolume"`
+	Links            links         `json:"links"`
+	Tags             tagList       `json:"tags"`
+	// author, artist
+	Name string `json:"name"`
+	// cover_art
+	FileName string     `json:"fileName"`
+	Volume   flexString `json:"volume"`
+	Locale   string     `json:"locale"`
+}
+
+// UnmarshalJSON accepts only an object; a missing, null or [] attributes is empty, which is what
+// MangaDex sends for a relationship that was not expanded.
+func (a *attributes) UnmarshalJSON(b []byte) error {
+	*a = attributes{}
+	if b = bytes.TrimSpace(b); len(b) == 0 || b[0] != '{' {
+		return nil
+	}
+	type plain attributes
+	var p plain
+	if json.Unmarshal(b, &p) == nil {
+		*a = attributes(p)
+	}
+	return nil
+}
+
+type resource struct {
+	ID            string       `json:"id"`
+	Type          string       `json:"type"`
+	Attributes    attributes   `json:"attributes"`
+	Relationships relationList `json:"relationships"`
+}
+
+// list is a page of results. Items that cannot be read are skipped, one odd item must not fail the
+// whole answer.
 type list struct {
-	Result string     `json:"result"`
-	Data   []resource `json:"data"`
-	Total  int        `json:"total"`
+	Data  []resource
+	Total int
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (l *list) UnmarshalJSON(b []byte) error {
+	var raw struct {
+		Data  json.RawMessage `json:"data"`
+		Total flexInt         `json:"total"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	l.Total = int(raw.Total)
+	var items []json.RawMessage
+	_ = json.Unmarshal(raw.Data, &items)
+	for _, it := range items {
+		var r resource
+		if json.Unmarshal(it, &r) == nil {
+			l.Data = append(l.Data, r)
+		}
+	}
+	return nil
 }
 
 var reUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -245,6 +420,39 @@ func title(a *resource, langs []string) string {
 	return t
 }
 
+// get fetches JSON. An error status is returned with the reason MangaDex gives in its body
+// ({"result":"error","errors":[{"title":"...","detail":"..."}]}), so a rejected parameter shows up in
+// the log. The error is still an *metadata.HTTPError for errors.As.
+func (p *Provider) get(ctx context.Context, req metadata.Request, v any) error {
+	err := p.c.GetJSON(ctx, req, v)
+	var he *metadata.HTTPError
+	if errors.As(err, &he) && he.Body != "" {
+		if d := errorDetail(he.Body); d != "" {
+			return fmt.Errorf("%w: %s", err, d)
+		}
+	}
+	return err
+}
+
+// errorDetail extracts "title: detail" of the errors in an error body; if the body is not JSON (or
+// was cut off), it returns the body as it is, on one line.
+func errorDetail(body string) string {
+	var e struct {
+		Errors []struct {
+			Title  flexString `json:"title"`
+			Detail flexString `json:"detail"`
+		} `json:"errors"`
+	}
+	if json.Unmarshal([]byte(body), &e) == nil && len(e.Errors) > 0 {
+		var parts []string
+		for _, x := range e.Errors {
+			parts = append(parts, strings.TrimSpace(strings.Join([]string{string(x.Title), string(x.Detail)}, ": ")))
+		}
+		return strings.Join(parts, "; ")
+	}
+	return strings.Join(strings.Fields(body), " ")
+}
+
 // SearchSeries implements metadata.Provider.
 func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metadata.Candidate, error) {
 	if strings.TrimSpace(q.Title) == "" {
@@ -253,7 +461,7 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 	u := p.base + "/manga?title=" + url.QueryEscape(strings.TrimSpace(q.Title)) + "&limit=" + strconv.Itoa(maxResults) +
 		"&order%5Brelevance%5D=desc&" + includes + allRatings
 	var r list
-	if err := p.c.GetJSON(ctx, metadata.Request{URL: u, TTL: p.c.SearchTTL()}, &r); err != nil {
+	if err := p.get(ctx, metadata.Request{URL: u, TTL: p.c.SearchTTL()}, &r); err != nil {
 		if errors.Is(err, metadata.ErrNotFound) {
 			return nil, nil
 		}
@@ -270,10 +478,8 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		c := metadata.Candidate{Provider: ID, ExternalID: m.ID, Title: t, URL: siteURL + m.ID,
 			Summary: metadata.Excerpt(summary(m.Attributes.Description, langs), 300)}
 		_, c.AltTitles = allTitles(m, t)
-		if m.Attributes.Year != nil {
-			c.Year = *m.Attributes.Year
-		}
-		c.SeriesCount, _ = strconv.Atoi(strings.TrimSpace(m.Attributes.LastVolume))
+		c.Year = int(m.Attributes.Year)
+		c.SeriesCount, _ = strconv.Atoi(strings.TrimSpace(string(m.Attributes.LastVolume)))
 		c.Format = "Manga"
 		for _, pp := range people(m) {
 			if pp.Role == metadata.RoleWriter {
@@ -376,7 +582,7 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 	var r struct {
 		Data resource `json:"data"`
 	}
-	if err := p.c.GetJSON(ctx, metadata.Request{URL: p.base + "/manga/" + id + "?" + includes}, &r); err != nil {
+	if err := p.get(ctx, metadata.Request{URL: p.base + "/manga/" + id + "?" + includes}, &r); err != nil {
 		return nil, err
 	}
 	a := &r.Data
@@ -389,12 +595,10 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 	m.Title = title(a, langs)
 	m.OriginalTitle, m.AltTitles = allTitles(a, m.Title)
 	m.Summary = summary(a.Attributes.Description, langs)
-	if a.Attributes.Year != nil {
-		m.Year = *a.Attributes.Year
-	}
+	m.Year = int(a.Attributes.Year)
 	m.Status = status(a.Attributes.Status)
 	if m.Status == metadata.StatusEnded {
-		if n, ok := metadata.ParseNumber(a.Attributes.LastVolume); ok && n > 0 {
+		if n, ok := metadata.ParseNumber(string(a.Attributes.LastVolume)); ok && n > 0 {
 			m.TotalVolumes = int(n)
 		}
 	}
@@ -437,7 +641,7 @@ func (p *Provider) listCovers(ctx context.Context, id string) ([]resource, error
 		u := p.base + "/cover?manga%5B%5D=" + id + "&limit=" + strconv.Itoa(pageSize) + "&offset=" + strconv.Itoa(page*pageSize) +
 			"&order%5Bvolume%5D=asc"
 		var r list
-		if err := p.c.GetJSON(ctx, metadata.Request{URL: u}, &r); err != nil {
+		if err := p.get(ctx, metadata.Request{URL: u}, &r); err != nil {
 			if errors.Is(err, metadata.ErrNotFound) {
 				break
 			}
@@ -467,7 +671,7 @@ func (p *Provider) volumeCovers(a *resource, covers []resource) ([]metadata.Volu
 	}
 	best := map[float64]resource{}
 	for _, c := range covers {
-		n, ok := metadata.ParseNumber(c.Attributes.Volume)
+		n, ok := metadata.ParseNumber(string(c.Attributes.Volume))
 		if !ok || c.Attributes.FileName == "" {
 			continue
 		}

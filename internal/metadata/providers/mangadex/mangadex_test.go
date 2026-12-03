@@ -305,6 +305,77 @@ func TestBrowserVerificationIsTemporary(t *testing.T) {
 	}
 }
 
+// MangaDex is written in PHP: empty maps come as [], and optional fields as null.
+func phpServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/manga":
+			_, _ = w.Write(fixture(t, "search_php.json"))
+		case r.URL.Path == "/manga/"+komi:
+			_, _ = w.Write(fixture(t, "manga_php.json"))
+		case r.URL.Path == "/cover":
+			_, _ = w.Write(fixture(t, "covers_php.json"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestPHPStyleSearch(t *testing.T) {
+	srv := phpServer(t)
+	p := mangadex.New(metadatatest.Client("mangadex"), srv.URL).WithCoverBase(coverDL)
+	got, err := p.SearchSeries(context.Background(), metadata.Query{Title: "Komi", Language: "de"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("%d candidates: %+v", len(got), got)
+	}
+	if c := got[0]; c.ExternalID != komi || c.Year != 0 || c.Summary != "" || c.SeriesCount != 0 ||
+		c.CoverURL != coverDL+"/"+komi+"/main.jpg.256.jpg" || !slices.Contains(c.AltTitles, "古見さんは、コミュ症です。") {
+		t.Errorf("%+v", c)
+	}
+	if c := got[1]; c.Title != "Nur Romaji" || c.Year != 2001 || c.SeriesCount != 12 || c.Summary != "Text" {
+		t.Errorf("%+v", c)
+	}
+}
+
+func TestPHPStyleGetSeries(t *testing.T) {
+	srv := phpServer(t)
+	p := mangadex.New(metadatatest.Client("mangadex"), srv.URL).WithCoverBase(coverDL)
+	m, err := p.GetSeries(context.Background(), komi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Title != "Komi Can't Communicate" || m.Year != 0 || m.Summary != "" || m.TotalVolumes != 3 ||
+		m.ExternalIDs["anilist"] != "97852" || m.ExternalIDs["mal"] != "https://x" || !slices.Equal(m.Genres, []string{"Comedy"}) {
+		t.Errorf("%+v", m)
+	}
+	if len(m.Volumes) != 2 || m.Volumes[0].Number != 1 || m.Volumes[1].Number != 2 || m.Volumes[1].CoverURL != coverDL+"/"+komi+"/v2.jpg" {
+		t.Errorf("volumes %+v", m.Volumes)
+	}
+	if len(m.Authors) != 0 {
+		t.Errorf("authors without attributes: %+v", m.Authors)
+	}
+}
+
+func TestErrorBodyIsInTheError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"result":"error","errors":[{"id":"1","status":400,"title":"validation_exception","detail":"Error validating limit"}]}`))
+	}))
+	t.Cleanup(srv.Close)
+	p := mangadex.New(metadatatest.Client("mangadex"), srv.URL)
+	_, err := p.SearchSeries(context.Background(), metadata.Query{Title: "x"})
+	var he *metadata.HTTPError
+	if err == nil || !errors.As(err, &he) || he.Status != 400 || !strings.Contains(err.Error(), "validation_exception: Error validating limit") {
+		t.Fatalf("%v", err)
+	}
+}
 func TestToleratesNonLocalizedDescriptions(t *testing.T) {
 	// A related resource (author, cover_art) may carry a plain string, an empty array or null where
 	// a language map is expected.

@@ -1,0 +1,8 @@
+{"result":"ok","response":"entity","data":{"id":"a96676e5-8ae2-425e-b549-7f15dd34a6d8","type":"manga","attributes":{
+   "title":{"en":"Komi Can't Communicate"},
+   "altTitles":[{"ja":"古見さんは、コミュ症です。"}],
+   "description":[],
+   "links":{"al":"97852","mal":"https://x","raw":["a"],"n":5},
+   "originalLanguage":"ja","status":"completed","year":null,"lastVolume":"3","contentRating":"safe",
+   "tags":[{"attributes":{"name":{"en":"Comedy"},"group":"genre"}},{"attributes":{"name":[],"group":"theme"}}]},
+  "relationships":[{"id":"1","type":"author"},{"id":"3","type":"cover_art","attributes":{"fileName":"main.jpg"}}]}}
