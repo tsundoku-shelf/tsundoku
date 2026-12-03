@@ -18,6 +18,7 @@ that runs in the browser as an **installable PWA**.
 - **Conversion** into one target format per library (e.g. everything to EPUB or CBZ; [how](docs/conversion.md))
 - **Metadata** from several providers, merged and stored next to your files ([how](docs/metadata.md))
 - **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import ([plan and settings](docs/requests.md))
+- **Kobo sync**: EPUB books as KEPUB, covers and reading progress, both ways ([how](docs/kobo.md))
 - **Multiple users** with roles, their own reading progress and reader settings
 - **Multiple languages** in the UI
 - **PWA**: installable, read offline

@@ -516,12 +516,16 @@ export class BookController {
   }
 
   // ---- navigation ----
-  /** Shows the first position: stored CFI, or the start of the text. */
+  /** Shows the first position: stored CFI (or "fraction:<0..1>"), or the start of the text. */
   async start(locator: string | null) {
     let target: { index: number; anchor?: unknown } | null = null
-    if (locator) target = this.resolve(locator)
+    if (locator?.startsWith('fraction:')) {
+      // Not a CFI (e.g. set by a Kobo e-reader): jump to the stored share of the book.
+      const f = Number.parseFloat(locator.slice('fraction:'.length))
+      if (f > 0 && f <= 1) target = this.resolve({ fraction: f })
+    } else if (locator) target = this.resolve(locator)
     // A book that was never opened starts at its cover page.
-    if (!target && !locator && this.book.coverIndex !== undefined) target = { index: this.book.coverIndex }
+    if (!target && (!locator || locator.startsWith('fraction:')) && this.book.coverIndex !== undefined) target = { index: this.book.coverIndex }
     if (!target) {
       const b = this.book
       const land = b.landmarks?.find((m) => m.type.includes('bodymatter') || m.type.includes('text'))
