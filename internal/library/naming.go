@@ -55,7 +55,7 @@ func parsePath(kind Kind, rel string) pathInfo {
 	if dir != "" {
 		dirs = strings.Split(dir, "/")
 	}
-	stem := strings.TrimSuffix(file, path.Ext(file))
+	stem := Stem(file)
 	var pi pathInfo
 
 	switch kind {
@@ -156,3 +156,12 @@ func SortName(name string) string { return sortName(name) }
 
 // SortTitle drops leading articles so that "The Expanse" sorts under E; see sortTitle.
 func SortTitle(title string) string { return sortTitle(title) }
+
+// Stem returns a file name without its extension. A Kobo EPUB ("Title.kepub.epub") loses both parts.
+func Stem(name string) string {
+	stem := strings.TrimSuffix(name, path.Ext(name))
+	if strings.EqualFold(path.Ext(stem), ".kepub") {
+		stem = strings.TrimSuffix(stem, path.Ext(stem))
+	}
+	return stem
+}

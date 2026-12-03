@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/Jeansy91/tsundoku/internal/convert"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
@@ -424,5 +425,77 @@ func TestImportPinsTheProviderIDOfTheRequest(t *testing.T) {
 	}
 	if err := e.store.DB.QueryRow(`SELECT value FROM book_provider_ids WHERE book_id = ? AND provider = 'openlibrary'`, *b.BookID).Scan(&v); err != nil || v != "OL1W" {
 		t.Fatalf("book id: %q %v", v, err)
+	}
+}
+
+// fakeConverter records what the importer asks to be converted.
+type fakeConverter struct{ ids []int64 }
+
+func (f *fakeConverter) EnqueueBooks(_ context.Context, ids []int64) (int, error) {
+	f.ids = append(f.ids, ids...)
+	return len(ids), nil
+}
+
+func TestImportQueuesConversionOfPlacedBooksOnly(t *testing.T) {
+	e := newImportEnv(t)
+	libID, _ := e.lib("Books", "book", "managed")
+	fc := &fakeConverter{}
+	e.svc.Convert = fc
+	src := mediatest.Write(t, e.dl, "release.epub", epub("Dune"))
+	r := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, src, "torrent")
+
+	e.svc.ImportDue(ctx(t))
+
+	r = e.get(r.ID)
+	if r.Status != StatusAvailable || r.BookID == nil {
+		t.Fatalf("after import: %+v", r)
+	}
+	if len(fc.ids) != 1 || fc.ids[0] != *r.BookID {
+		t.Fatalf("queued %v, want the imported book %d", fc.ids, *r.BookID)
+	}
+	_ = libID
+
+	// A book that was already in the library is not queued again by a second request.
+	fc.ids = nil
+	r2 := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, src, "torrent")
+	e.svc.ImportDue(ctx(t))
+	if r2 = e.get(r2.ID); r2.StatusDetail != DetailAlreadyInLib || len(fc.ids) != 0 {
+		t.Errorf("already in library: %q, queued %v", r2.StatusDetail, fc.ids)
+	}
+}
+
+func TestImportQueuesRealConversionJobs(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, mode, target string
+		queued                   int
+	}{
+		{"kepub library", "book", "managed", "kepub", 1},
+		{"epub library, nothing to do", "book", "managed", "epub", 0},
+		{"no target format", "book", "managed", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newImportEnv(t)
+			libID, _ := e.lib("Books", tc.kind, tc.mode)
+			if tc.target != "" {
+				if _, err := e.store.DB.Exec(`UPDATE libraries SET target_format = ? WHERE id = ?`, tc.target, libID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.svc.Convert = &convert.Service{DB: e.store.DB, DataDir: t.TempDir()}
+			src := mediatest.Write(t, e.dl, "release.epub", epub("Dune"))
+			r := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, src, "torrent")
+
+			e.svc.ImportDue(ctx(t))
+
+			if r = e.get(r.ID); r.Status != StatusAvailable {
+				t.Fatalf("%+v", r)
+			}
+			var n int
+			var bookID int64
+			e.store.DB.QueryRow(`SELECT COUNT(*), COALESCE(MAX(book_id), 0) FROM conversions WHERE status = 'queued'`).Scan(&n, &bookID)
+			if n != tc.queued || (n == 1 && bookID != *r.BookID) {
+				t.Errorf("queued jobs %d (book %d), want %d for book %d", n, bookID, tc.queued, *r.BookID)
+			}
+		})
 	}
 }

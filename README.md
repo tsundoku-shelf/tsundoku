@@ -15,7 +15,7 @@ that runs in the browser as an **installable PWA**.
 - **Libraries** for books, manga and comics with series, volumes and reading progress
 - **Reader** in the browser: EPUB, PDF, CBZ/CBR, customizable (fonts, margins, themes, page mode,
   right-to-left, double page, webtoon scroll)
-- **Conversion** into one target format per library (e.g. everything to EPUB or CBZ)
+- **Conversion** into one target format per library (e.g. everything to EPUB or CBZ; [how](docs/conversion.md))
 - **Metadata** from several providers, merged and stored next to your files ([how](docs/metadata.md))
 - **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import ([plan and settings](docs/requests.md))
 - **Multiple users** with roles, their own reading progress and reader settings
@@ -72,7 +72,7 @@ sessions are server-side, and logins are throttled; see [authentication](docs/au
 | i18n | i18next / react-i18next | UI translations, language detection |
 | PWA | vite-plugin-pwa (Workbox) | Installable, offline cache |
 | Reader | foliate-js (EPUB/MOBI/FB2), PDF.js, custom image reader for manga/comics | |
-| Conversion | Calibre `ebook-convert`, 7z / unar / MuPDF | Proven tools, included in the Docker image |
+| Conversion | Calibre `ebook-convert`, kepubify, MuPDF `mutool`, in-process CBR/CB7 repacking ([details](docs/conversion.md)) | Proven tools, included in the Docker image |
 | Metadata | Open Library, Deutsche Nationalbibliothek, Google Books, Hardcover, ISBNdb (books); AniList, MangaDex, MangaUpdates (manga); Metron, ComicVine (comics) | |
 | Deployment | Docker (amd64/arm64) via GHCR | |
 
@@ -115,6 +115,8 @@ Configuration via environment variables:
 | `TSUNDOKU_DATA_DIR` | `./data` | database, covers and cache |
 | `TSUNDOKU_SCAN_INTERVAL` | `1h` | how often all libraries are rescanned (`30m`, `6h`, `0` = only at startup and on request) |
 | `TSUNDOKU_METADATA_REFRESH_INTERVAL` | `168h` | how old fetched metadata gets before it is refreshed (`24h`, `7d`, `0` = never; [details](docs/metadata.md)) |
+| `TSUNDOKU_CONVERT_WORKERS` | `1` | format conversions that run at the same time (1 to 32; [details](docs/conversion.md)) |
+| `TSUNDOKU_CONVERT_TIMEOUT` | `10m` | longest run of one external conversion tool (`30m`, `1h`) |
 | `TSUNDOKU_PUBLIC_URL` | (none) | address users open, e.g. `https://books.example.com`; passkeys are bound to its host name |
 | `TSUNDOKU_OIDC_*` | (none) | single sign-on, see [authentication](docs/authentication.md#single-sign-on-openid-connect) |
 | `TSUNDOKU_TRUSTED_PROXIES` | (none) | reverse proxies allowed to set `X-Forwarded-For`, e.g. `172.16.0.0/12` ([why](docs/authentication.md#behind-a-reverse-proxy)) |

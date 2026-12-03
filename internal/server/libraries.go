@@ -57,12 +57,16 @@ type libraryJSON struct {
 	Kind  string   `json:"kind"`
 	Mode  string   `json:"mode"`
 	// Writeback: metadata is written into the files (managed libraries only; read-only ones never are).
-	Writeback    bool           `json:"writeback"`
-	TargetFormat *string        `json:"target_format"`
-	LastScanAt   *string        `json:"last_scan_at"`
-	SeriesCount  int            `json:"series_count"`
-	BookCount    int            `json:"book_count"`
-	Scan         library.Status `json:"scan"`
+	Writeback    bool    `json:"writeback"`
+	TargetFormat *string `json:"target_format"`
+	// ConvertPDF: PDFs are converted into the target format too (managed libraries with a target format).
+	ConvertPDF bool `json:"convert_pdf"`
+	// OriginalsKeepDays: days the original of a converted file is kept; 0 deletes it at once, -1 keeps it.
+	OriginalsKeepDays int            `json:"originals_keep_days"`
+	LastScanAt        *string        `json:"last_scan_at"`
+	SeriesCount       int            `json:"series_count"`
+	BookCount         int            `json:"book_count"`
+	Scan              library.Status `json:"scan"`
 }
 
 // librarySelect returns the query for the libraries u may see, with counts of what u may see in
@@ -73,6 +77,7 @@ func librarySelect(u *auth.User) (string, []any) {
 	lv, largs := libraryVisible(u, "l.id")
 	q := `
 	SELECT l.id, l.name, l.root_path, l.kind, l.mode, l.target_format, l.last_scan_at, l.writeback,
+	       l.convert_pdf, l.originals_keep_days,
 	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id AND ` + sv + `),
 	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `)
 	FROM libraries l WHERE ` + lv
@@ -82,7 +87,7 @@ func librarySelect(u *auth.User) (string, []any) {
 func (a *libraryAPI) scanLibrary(u *auth.User, row interface{ Scan(...any) error }) (libraryJSON, error) {
 	var l libraryJSON
 	err := row.Scan(&l.ID, &l.Name, &l.RootPath, &l.Kind, &l.Mode, &l.TargetFormat, &l.LastScanAt, &l.Writeback,
-		&l.SeriesCount, &l.BookCount)
+		&l.ConvertPDF, &l.OriginalsKeepDays, &l.SeriesCount, &l.BookCount)
 	if err == nil {
 		l.Scan = a.scans.Status(l.ID)
 	}
@@ -198,6 +203,17 @@ func (a *libraryAPI) getLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, l)
 }
 
+// maxKeepDays caps originals_keep_days (ten years).
+const maxKeepDays = 3650
+
+// validateKeepDays checks originals_keep_days: -1 (keep for ever), 0 (delete at once) or a number of days.
+func validateKeepDays(n int) string {
+	if n < -1 || n > maxKeepDays {
+		return fmt.Sprintf("originals_keep_days must be -1 (keep for ever), 0 (delete at once) or up to %d days", maxKeepDays)
+	}
+	return ""
+}
+
 // validateTargetFormat checks the conversion target against the kind of the library ("" is fine).
 func validateTargetFormat(kind, format string) string {
 	switch {
@@ -286,7 +302,9 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		Kind         string   `json:"kind"`
 		Mode         string   `json:"mode"`
 		TargetFormat string   `json:"target_format"`
-		Writeback    *bool    `json:"writeback"` // default true; only used by managed libraries
+		Writeback    *bool    `json:"writeback"`           // default true; only used by managed libraries
+		ConvertPDF   *bool    `json:"convert_pdf"`         // default false
+		KeepDays     *int     `json:"originals_keep_days"` // default 30
 	}
 	if !decode(w, r, &in) {
 		return
@@ -314,6 +332,14 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	keepDays := 30
+	if in.KeepDays != nil {
+		if msg := validateKeepDays(*in.KeepDays); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+		keepDays = *in.KeepDays
+	}
 	paths, status, msg := a.checkPaths(r.Context(), in.Paths, 0)
 	if status != 0 {
 		writeError(w, status, msg)
@@ -333,8 +359,9 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	writeback := in.Writeback == nil || *in.Writeback
 	var id int64
 	err = tx.QueryRowContext(r.Context(),
-		`INSERT INTO libraries (name, root_path, kind, mode, target_format, writeback) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-		in.Name, paths[0], in.Kind, in.Mode, target, writeback).Scan(&id)
+		`INSERT INTO libraries (name, root_path, kind, mode, target_format, writeback, convert_pdf, originals_keep_days)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		in.Name, paths[0], in.Kind, in.Mode, target, writeback, in.ConvertPDF != nil && *in.ConvertPDF, keepDays).Scan(&id)
 	if err == nil {
 		err = setPaths(r.Context(), tx, id, paths)
 	}
@@ -371,9 +398,17 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		Paths        *[]string `json:"paths"`
 		TargetFormat *string   `json:"target_format"`
 		Writeback    *bool     `json:"writeback"`
+		ConvertPDF   *bool     `json:"convert_pdf"`
+		KeepDays     *int      `json:"originals_keep_days"`
 	}
 	if !decode(w, r, &in) {
 		return
+	}
+	if in.KeepDays != nil {
+		if msg := validateKeepDays(*in.KeepDays); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
 	ctx := r.Context()
 	var kind, mode string
@@ -459,6 +494,12 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Writeback != nil {
 		exec(`UPDATE libraries SET writeback = ? WHERE id = ?`, *in.Writeback, id)
+	}
+	if in.ConvertPDF != nil {
+		exec(`UPDATE libraries SET convert_pdf = ? WHERE id = ?`, *in.ConvertPDF, id)
+	}
+	if in.KeepDays != nil {
+		exec(`UPDATE libraries SET originals_keep_days = ? WHERE id = ?`, *in.KeepDays, id)
 	}
 	if pathsChanged && err == nil {
 		err = setPaths(ctx, tx, id, paths)

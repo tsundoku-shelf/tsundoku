@@ -161,18 +161,18 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 }
 
 // store inserts or updates the book row of a scanned file.
-func (w *writer) store(ctx context.Context, it item) error {
+func (w *writer) store(ctx context.Context, it item) (int64, error) {
 	if it.ownWrite && it.bookID != 0 {
 		// The file holds what Tsundoku wrote into it: values, origins, people and cover in the database
 		// are the truth (and may be newer than the file). Only the file's own data is taken over.
 		_, err := w.tx.ExecContext(ctx, `
 			UPDATE books SET size_bytes = ?, mtime = ?, file_hash = COALESCE(?, file_hash), scan_error = NULL
 			WHERE id = ?`, it.size, it.mtime, nullStr(it.hash), it.bookID)
-		return err
+		return it.bookID, err
 	}
 	seriesID, err := w.seriesFor(ctx, &it)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var series any
 	if seriesID != 0 {
@@ -185,7 +185,7 @@ func (w *writer) store(ctx context.Context, it item) error {
 		title = it.pi.Title
 	}
 	if title == "" {
-		title = strings.TrimSuffix(filepath.Base(it.path), filepath.Ext(it.path))
+		title = Stem(filepath.Base(it.path))
 	}
 	number := m.Number
 	if number == nil {
@@ -236,13 +236,13 @@ func (w *writer) store(ctx context.Context, it item) error {
 		)
 	}
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	if it.bookID != 0 {
 		// The file's values replaced everything a metadata provider had written for this volume.
 		if _, err := w.tx.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = 'book' AND target_id = ?`, it.bookID); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -252,17 +252,17 @@ func (w *writer) store(ctx context.Context, it item) error {
 		people = []media.Person{{Name: it.pi.Author, Role: "author"}}
 	}
 	if _, err := w.tx.ExecContext(ctx, `DELETE FROM book_authors WHERE book_id = ?`, it.bookID); err != nil {
-		return err
+		return 0, err
 	}
 	for _, p := range people {
 		aid, err := w.authorID(ctx, p.Name)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if _, err := w.tx.ExecContext(ctx,
 			`INSERT OR IGNORE INTO book_authors (book_id, author_id, role) VALUES (?, ?, ?)`,
 			it.bookID, aid, p.Role); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -270,12 +270,12 @@ func (w *writer) store(ctx context.Context, it item) error {
 	os.Remove(BookOriginalCoverPath(w.s.DataDir, it.bookID)) // the file's cover replaces any other
 	if it.thumb != nil {
 		if err := media.WriteFileAtomic(cover, it.thumb); err != nil {
-			return fmt.Errorf("write thumbnail: %w", err)
+			return 0, fmt.Errorf("write thumbnail: %w", err)
 		}
 	} else {
 		os.Remove(cover)
 	}
-	return nil
+	return it.bookID, nil
 }
 
 // removeOrphans deletes series without books in this library and authors nobody references.

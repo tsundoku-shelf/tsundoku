@@ -1,8 +1,9 @@
 # Library scanning
 
 The scanner keeps the database in sync with the files in each library folder. It never changes
-files, in *managed* or *read-only* libraries alike; renaming, converting and writing metadata back
-([metadata](metadata.md#writing-metadata-to-files)) are separate steps.
+files, in *managed* or *read-only* libraries alike; renaming, converting ([conversion](conversion.md)) and
+writing metadata back ([metadata](metadata.md#writing-metadata-to-files)) are separate steps. Folders whose
+name starts with a dot are skipped, which includes the `.tsundoku-tmp` folder conversions work in.
 
 ## When scans run
 
@@ -91,9 +92,9 @@ removed.
 | Request | Description |
 |---|---|
 | `GET /api/v1/libraries` | libraries with counts and scan status |
-| `POST /api/v1/libraries` | create (admin): `{"name", "paths": ["/abs/folder", ...], "kind": "book"\|"manga"\|"comic", "mode": "readonly"\|"managed", "target_format"}`; the legacy `"root_path"` (one folder) still works; starts a scan |
+| `POST /api/v1/libraries` | create (admin): `{"name", "paths": ["/abs/folder", ...], "kind": "book"\|"manga"\|"comic", "mode": "readonly"\|"managed", "target_format", "convert_pdf", "originals_keep_days"}`; the legacy `"root_path"` (one folder) still works; starts a scan |
 | `GET /api/v1/libraries/{id}` | one library; admins also get `"paths"` and `"root_path"` (the first folder) |
-| `PATCH /api/v1/libraries/{id}` | change (admin), all fields optional: `name`, `mode`, `paths`, `target_format` (`""` clears; book: `epub`, `kepub`; manga/comic: `cbz`), `writeback`. `kind` may only be sent unchanged (else 400). Changing `paths` starts a scan (409 if one is running) |
+| `PATCH /api/v1/libraries/{id}` | change (admin), all fields optional: `name`, `mode`, `paths`, `target_format` (`""` clears; book: `epub`, `kepub`; manga/comic: `cbz`), `writeback`, `convert_pdf` and `originals_keep_days` ([conversion](conversion.md)). `kind` may only be sent unchanged (else 400). Changing `paths` starts a scan (409 if one is running) |
 | `GET /api/v1/fs/dirs?path=/abs/folder` | list subfolders for the folder picker (admin): `{"path", "parent", "dirs": [{"name", "path", "library", "inside_library"}], "truncated"?}` |
 | `DELETE /api/v1/libraries/{id}` | remove the library from Tsundoku (files stay on disk) |
 | `POST /api/v1/libraries/{id}/scan[?force=1]` | start a scan |

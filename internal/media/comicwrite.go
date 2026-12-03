@@ -370,3 +370,13 @@ func newComicInfo(e *Embed) ([]byte, bool, error) {
 	b.WriteString("</ComicInfo>\n")
 	return []byte(b.String()), true, nil
 }
+
+// NewComicInfoXML builds a ComicInfo.xml from e for an archive that has none. It returns nil if e
+// holds nothing worth writing.
+func NewComicInfoXML(e *Embed) ([]byte, error) {
+	data, ok, err := newComicInfo(e)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return data, nil
+}

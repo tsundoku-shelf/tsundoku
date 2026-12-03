@@ -431,3 +431,93 @@ func TestConcurrentScans(t *testing.T) {
 		}
 	}
 }
+
+func TestScanReportsAddedBooksAndFirstScan(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	e.write("A/One (2000).epub", mediatest.EPUB(mediatest.EPUBOptions{Title: "One"}))
+	res := e.scan(false)
+	if !res.Initial || len(res.AddedIDs) != 1 {
+		t.Fatalf("first scan: %+v", res)
+	}
+	e.write("A/Two (2001).epub", mediatest.EPUB(mediatest.EPUBOptions{Title: "Two"}))
+	res = e.scan(false)
+	if res.Initial || res.Added != 1 || len(res.AddedIDs) != 1 {
+		t.Fatalf("second scan: %+v", res)
+	}
+	var title string
+	if err := e.db.QueryRow(`SELECT title FROM books WHERE id = ?`, res.AddedIDs[0]).Scan(&title); err != nil || title != "Two" {
+		t.Errorf("added book: %q %v", title, err)
+	}
+	// A moved file is not new.
+	if err := os.Rename(filepath.Join(e.root, "A", "Two (2001).epub"), filepath.Join(e.root, "A", "Two b (2001).epub")); err != nil {
+		t.Fatal(err)
+	}
+	if res = e.scan(false); res.Moved != 1 || len(res.AddedIDs) != 0 {
+		t.Errorf("moved: %+v", res)
+	}
+}
+
+func TestManagerOnAddedSkipsTheFirstScan(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	e.write("A/One (2000).epub", mediatest.EPUB(mediatest.EPUBOptions{Title: "One"}))
+	m := library.NewManager(context.Background(), e.s, 0)
+	var got [][]int64
+	m.OnAdded = func(_ context.Context, _ int64, ids []int64) { got = append(got, ids) }
+	scan := func() error {
+		err := m.ScanNow(context.Background(), e.lib.ID)
+		m.Wait() // the hooks run after the status says the scan is over
+		return err
+	}
+	if err := scan(); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("the first scan reported its existing files as new: %v", got)
+	}
+	e.write("A/Two (2001).epub", mediatest.EPUB(mediatest.EPUBOptions{Title: "Two"}))
+	if err := scan(); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(got[0]) != 1 {
+		t.Fatalf("OnAdded calls: %v", got)
+	}
+	if err := scan(); err != nil || len(got) != 1 {
+		t.Errorf("an unchanged scan called OnAdded: %v %v", got, err)
+	}
+}
+
+func TestKepubFilesAreNamedWithoutTheExtension(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	e.write("Frank Herbert/Dune (1965).kepub.epub", mediatest.EPUB(mediatest.EPUBOptions{}))
+	e.write("Frank Herbert/Dune Messiah.kepub", mediatest.EPUB(mediatest.EPUBOptions{}))
+	e.scan(false)
+	rows, err := e.db.Query(`SELECT title, format, COALESCE(year, 0) FROM books ORDER BY title`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var title, format string
+		var year int
+		rows.Scan(&title, &format, &year)
+		got = append(got, fmt.Sprintf("%s|%s|%d", title, format, year))
+	}
+	want := []string{"Dune|epub|1965", "Dune Messiah|epub|0"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("books %v, want %v", got, want)
+	}
+	if library.Stem("a/Title.KEPUB.epub") != "a/Title" || library.Stem("Title.epub") != "Title" {
+		t.Error("Stem")
+	}
+}
+
+func TestScanIgnoresTheConversionWorkingFolder(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	e.write("S/S v01.cbz", mediatest.Zip(mediatest.File{Name: "1.png", Data: mediatest.PNG(8, 8, blue)}))
+	e.write(".tsundoku-tmp/job-1-x/out.cbz", mediatest.Zip(mediatest.File{Name: "1.png", Data: mediatest.PNG(8, 8, blue)}))
+	res := e.scan(false)
+	if res.Added != 1 {
+		t.Errorf("scan: %+v", res)
+	}
+}

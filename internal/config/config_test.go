@@ -28,3 +28,29 @@ func TestMetadataRefreshInterval(t *testing.T) {
 		t.Errorf("%+v", cfg)
 	}
 }
+
+func TestConvertSettings(t *testing.T) {
+	cfg, err := FromEnv()
+	if err != nil || cfg.ConvertWorkers != 1 || cfg.ConvertTimeout != 10*time.Minute {
+		t.Errorf("defaults: %+v %v", cfg, err)
+	}
+	t.Setenv("TSUNDOKU_CONVERT_WORKERS", "3")
+	t.Setenv("TSUNDOKU_CONVERT_TIMEOUT", "45m")
+	t.Setenv("TSUNDOKU_SCAN_INTERVAL", "0")
+	if cfg, err = FromEnv(); err != nil || cfg.ConvertWorkers != 3 || cfg.ConvertTimeout != 45*time.Minute {
+		t.Errorf("set: %+v %v", cfg, err)
+	}
+	for _, bad := range []string{"0", "-1", "x", "99"} {
+		t.Setenv("TSUNDOKU_CONVERT_WORKERS", bad)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("workers %q accepted", bad)
+		}
+	}
+	t.Setenv("TSUNDOKU_CONVERT_WORKERS", "1")
+	for _, bad := range []string{"0", "-5m", "soon"} {
+		t.Setenv("TSUNDOKU_CONVERT_TIMEOUT", bad)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("timeout %q accepted", bad)
+		}
+	}
+}

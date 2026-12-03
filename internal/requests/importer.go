@@ -332,6 +332,7 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 
 	// Link the request to what is in the library now.
 	var seriesID, bookID *int64
+	var placedIDs []int64
 	for _, p := range all {
 		x, ok := rows[p]
 		if !ok {
@@ -350,6 +351,14 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		}
 		if slices.Contains(placed, p) {
 			s.pinMetadata(ctx, r, x.id, x.series)
+			placedIDs = append(placedIDs, x.id)
+		}
+	}
+	// Convert what was placed into the library's target format, in the background: the import is done
+	// now and does not wait for it. The book keeps its ID, so the request stays linked to it.
+	if s.Convert != nil && len(placedIDs) > 0 {
+		if _, err := s.Convert.EnqueueBooks(ctx, placedIDs); err != nil && ctx.Err() == nil {
+			slog.Warn("requests: queueing the conversion of imported books failed", "request", r.ID, "err", err)
 		}
 	}
 	res := &importResult{seriesID: seriesID, bookID: bookID}

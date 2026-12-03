@@ -1,0 +1,338 @@
+package convert
+
+import (
+	"archive/zip"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/media"
+)
+
+const (
+	// readBatch is how many pages are read from an archive at once. RAR archives are read sequentially,
+	// so a batch is much cheaper than single files, but a batch is held in memory.
+	readBatch = 48
+	// maxPage is the largest page taken out of an archive.
+	maxPage = 512 << 20
+
+	// PDF pages are rendered at 200 dpi, at most 2000 pixels high.
+	pdfDPI    = "200"
+	pdfHeight = "2000"
+)
+
+// convertComic repacks a CBR or CB7 into a CBZ, or renders a PDF into one.
+func (s *Service) convertComic(ctx context.Context, t *task) (string, error) {
+	out := filepath.Join(t.tmp, "out.cbz")
+	switch t.srcFmt {
+	case string(media.CBR), string(media.CB7):
+		extra, err := s.comicInfoFor(ctx, t)
+		if err != nil {
+			return "", err
+		}
+		pages, err := repackComic(ctx, t.src, media.Format(t.srcFmt), out, extra)
+		if err != nil {
+			return "", err
+		}
+		t.expectPages = pages
+		return out, nil
+	case string(media.PDF):
+		return out, s.renderPDF(ctx, t, out)
+	}
+	return "", fmt.Errorf("cannot convert %s files into %s", t.srcFmt, t.lib.target)
+}
+
+// repackComic copies the pages of the CBR or CB7 at src into a CBZ at dst: images stored (they are
+// compressed already), natural page order, ComicInfo.xml kept. Everything else in the archive (thumbnail
+// caches, __MACOSX, text files) is left out. If the archive has no ComicInfo.xml, fallback (may be nil)
+// is written instead. It returns the number of pages.
+func repackComic(ctx context.Context, src string, f media.Format, dst string, fallback []byte) (int, error) {
+	a, err := media.OpenArchive(src, f)
+	if err != nil {
+		return 0, fmt.Errorf("opening the archive: %w", err)
+	}
+	defer a.Close()
+	pages := media.PageNames(a)
+	if len(pages) == 0 {
+		return 0, errors.New("the archive contains no images")
+	}
+
+	var info []byte
+	if name := comicInfoName(a.Names()); name != "" {
+		files, err := a.ReadFiles([]string{name}, 4<<20)
+		if err != nil {
+			return 0, fmt.Errorf("reading ComicInfo.xml: %w", err)
+		}
+		info = files[name]
+	}
+	if len(info) == 0 {
+		info = fallback
+	}
+
+	out, err := os.Create(dst)
+	if err != nil {
+		return 0, err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			out.Close()
+			os.Remove(dst)
+		}
+	}()
+	zw := zip.NewWriter(out)
+	now := time.Now()
+	put := func(name string, data []byte, method uint16) error {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: now})
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(data)
+		return err
+	}
+	if len(info) > 0 {
+		if err := put("ComicInfo.xml", info, zip.Deflate); err != nil {
+			return 0, err
+		}
+	}
+	seen := map[string]bool{"comicinfo.xml": true}
+	for start := 0; start < len(pages); start += readBatch {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		batch := pages[start:min(start+readBatch, len(pages))]
+		files, err := a.ReadFiles(batch, maxPage)
+		if err != nil {
+			return 0, fmt.Errorf("reading pages: %w", err)
+		}
+		for _, n := range batch {
+			data, ok := files[n]
+			if !ok {
+				return 0, fmt.Errorf("page %q could not be read (larger than %d MiB?)", n, maxPage>>20)
+			}
+			name := cleanEntry(n)
+			if name == "" || seen[strings.ToLower(name)] {
+				return 0, fmt.Errorf("page %q has an unusable or duplicate name", n)
+			}
+			seen[strings.ToLower(name)] = true
+			if err := put(name, data, zip.Store); err != nil {
+				return 0, err
+			}
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return 0, err
+	}
+	if err := out.Sync(); err != nil {
+		return 0, err
+	}
+	if err := out.Close(); err != nil {
+		return 0, err
+	}
+	ok = true
+	return len(pages), nil
+}
+
+// comicInfoName finds ComicInfo.xml in an archive, the one closest to the root first.
+func comicInfoName(names []string) string {
+	best := ""
+	for _, n := range names {
+		if strings.EqualFold(path.Base(n), "ComicInfo.xml") && (best == "" || len(n) < len(best)) {
+			best = n
+		}
+	}
+	return best
+}
+
+// cleanEntry makes an archive member name safe and uniform for the ZIP: forward slashes, relative,
+// without "." and ".." parts. "" if nothing is left.
+func cleanEntry(n string) string {
+	n = strings.ReplaceAll(n, "\\", "/")
+	var parts []string
+	for _, p := range strings.Split(n, "/") {
+		if p != "" && p != "." && p != ".." {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, "/")
+}
+
+// renderPDF renders every page of a PDF with mutool and packs the images into a CBZ.
+func (s *Service) renderPDF(ctx context.Context, t *task, dst string) error {
+	extra, err := s.comicInfoFor(ctx, t)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(t.tmp, "pages")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	exts := []string{".png"}
+	if s.mutoolJPEG(ctx) {
+		exts = []string{".jpg", ".png"} // JPEG is far smaller; PNG is the fallback if the build rejects it
+	}
+	var pages []string
+	var lastErr error
+	for _, ext := range exts {
+		_ = os.RemoveAll(dir)
+		_ = os.MkdirAll(dir, 0o755)
+		_, lastErr = s.runTool(ctx, toolMutool, "draw", "-q", "-r", pdfDPI, "-h", pdfHeight,
+			"-o", filepath.Join(dir, "page-%04d"+ext), t.src)
+		if lastErr != nil && !errors.Is(lastErr, ErrToolMissing) && ctx.Err() == nil {
+			continue
+		}
+		if lastErr != nil {
+			return lastErr
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		pages = pages[:0]
+		for _, e := range entries {
+			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ext) {
+				pages = append(pages, e.Name())
+			}
+		}
+		if len(pages) > 0 {
+			break
+		}
+		lastErr = errors.New("mutool rendered no pages")
+	}
+	if len(pages) == 0 {
+		return lastErr
+	}
+	sort.Slice(pages, func(i, j int) bool { return media.NaturalLess(pages[i], pages[j]) })
+
+	// Expect at least as many pages as the scan counted.
+	var want sql.NullInt64
+	_ = s.DB.QueryRowContext(ctx, `SELECT page_count FROM books WHERE id = ?`, t.bookID).Scan(&want)
+	if want.Valid && int64(len(pages)) < want.Int64 {
+		return fmt.Errorf("mutool rendered %d of %d pages", len(pages), want.Int64)
+	}
+	t.expectPages = len(pages)
+
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			out.Close()
+			os.Remove(dst)
+		}
+	}()
+	zw := zip.NewWriter(out)
+	now := time.Now()
+	if len(extra) > 0 {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: "ComicInfo.xml", Method: zip.Deflate, Modified: now})
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(extra); err != nil {
+			return err
+		}
+	}
+	for _, name := range pages {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: now})
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(data); err != nil {
+			return err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	if err := out.Sync(); err != nil {
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	ok = true
+	return os.RemoveAll(dir)
+}
+
+// mutoolJPEG reports whether the installed mutool can write JPEG files. Detected once from its usage
+// text; a mutool that is not installed (or does not list JPEG) answers false.
+func (s *Service) mutoolJPEG(ctx context.Context) bool {
+	s.jpegOnce.Do(func() {
+		out, _ := s.runTool(ctx, toolMutool, "draw")
+		usage := strings.ToLower(out.Stdout + out.Stderr)
+		s.jpeg = strings.Contains(usage, "jpeg") || strings.Contains(usage, "jpg")
+	})
+	return s.jpeg
+}
+
+// comicInfoFor builds a ComicInfo.xml from what the database knows about the book. It is used when
+// the source has none (PDFs never do). nil if there is nothing to say.
+func (s *Service) comicInfoFor(ctx context.Context, t *task) ([]byte, error) {
+	e, err := s.embedFor(ctx, t.bookID, t.lib.kind)
+	if err != nil {
+		return nil, err
+	}
+	return media.NewComicInfoXML(e)
+}
+
+func (s *Service) embedFor(ctx context.Context, bookID int64, kind library.Kind) (*media.Embed, error) {
+	var (
+		title                                               string
+		number                                              sql.NullFloat64
+		summary, release, publisher, lang, age, sTitle, dir sql.NullString
+		year                                                sql.NullInt64
+		total                                               sql.NullInt64
+	)
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT b.title, b.number, b.summary, b.release_date, b.publisher, b.language, b.age_rating, b.year,
+		       s.title, s.reading_direction, s.total_volumes
+		FROM books b LEFT JOIN series s ON s.id = b.series_id WHERE b.id = ?`, bookID).
+		Scan(&title, &number, &summary, &release, &publisher, &lang, &age, &year, &sTitle, &dir, &total)
+	if err != nil {
+		return nil, err
+	}
+	e := &media.Embed{
+		Title: title, Series: sTitle.String, Summary: summary.String, Publisher: publisher.String,
+		ReleaseDate: release.String, Language: lang.String, AgeRating: age.String,
+		ReadingDirection: dir.String, MangaVolume: kind == library.KindManga,
+	}
+	if number.Valid {
+		n := number.Float64
+		e.Number = &n
+	}
+	if year.Valid {
+		e.Year = int(year.Int64)
+	}
+	if total.Valid {
+		e.Count = int(total.Int64)
+	}
+	rows, err := s.DB.QueryContext(ctx, `
+		SELECT a.name, ba.role FROM book_authors ba JOIN authors a ON a.id = ba.author_id
+		WHERE ba.book_id = ? ORDER BY a.name`, bookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p media.EmbedPerson
+		if err := rows.Scan(&p.Name, &p.Role); err != nil {
+			return nil, err
+		}
+		e.Authors = append(e.Authors, p)
+	}
+	return e, rows.Err()
+}
