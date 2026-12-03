@@ -16,12 +16,12 @@ import { IdentifyDialog } from './IdentifyDialog'
  * Edits the metadata of a series or a volume. Edited values become manual and are never replaced by
  * providers; a lock keeps a field fixed even while it is empty. Only librarians and admins get here.
  */
-export function EditSheet({ type, id, title, onClose }: { type: TargetType; id: number; title: string; onClose: () => void }) {
+export function EditSheet({ type, id, title, onClose, stacked = false }: { type: TargetType; id: number; title: string; onClose: () => void; stacked?: boolean }) {
   const { t } = useTranslation()
   const entry = useEntry(type, id)
   const guard = useRef<() => boolean>(() => true)
   return (
-    <Sheet open title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} onClose={() => guard.current() && onClose()}>
+    <Sheet open title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} stacked={stacked} onClose={() => guard.current() && onClose()}>
       {entry.isPending && <p className="muted" aria-busy>{t('library.loading')}</p>}
       {entry.isError && <p className="error">{errorText(t, entry.error)}</p>}
       {entry.data && <EditForm type={type} id={id} title={title} initial={entry.data} onClose={onClose} guardRef={guard} />}
@@ -52,6 +52,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ['series'] })
+    void qc.invalidateQueries({ queryKey: ['book'] })
     void qc.invalidateQueries({ queryKey: ['library'] })
     void qc.invalidateQueries({ queryKey: ['libraries'] })
   }

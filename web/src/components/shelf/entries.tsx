@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Link } from 'react-router'
+import { Link, type To } from 'react-router'
 import { PencilIcon } from '../icons'
 import type { Book, Series } from '../../api'
 import { formatRelease, type RequestStatus } from '../../requests'
@@ -13,10 +13,10 @@ export type LibraryItem = { type: 'series'; series: Series } | { type: 'book'; b
 
 const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
 
-/** A cover that opens the detail page of the volume; reading starts from there. */
-function readCover(book: Book, t: TFunction) {
+/** A cover that opens the detail of the volume (the page, or `to`); reading starts from there. */
+function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`) {
   return (
-    <Link to={`/book/${book.id}`} className="cover-link" aria-label={t('library.openVolume', { title: book.title })}>
+    <Link to={to} className="cover-link" aria-label={t('library.openVolume', { title: book.title })}>
       <Cover src={book.cover_url} title={book.title} />
     </Link>
   )
@@ -59,20 +59,21 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
   }
 }
 
-/** A volume on a shelf; librarians get a small button that opens the metadata editor. */
-export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void): ShelfEntry {
+/** A volume on a shelf; `detailTo` is where its cover leads (default: the detail page), and librarians get a small
+ * button that opens the metadata editor. */
+export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To): ShelfEntry {
   return {
     key: book.id,
     width: COVER_WIDTH,
     node: onEdit ? (
       <>
-        {readCover(book, t)}
+        {readCover(book, t, detailTo)}
         <button type="button" className="vol-edit" onClick={() => onEdit(book)} aria-label={t('metadata.edit.editVolume', { title: book.title })}>
           <PencilIcon />
         </button>
       </>
     ) : (
-      readCover(book, t)
+      readCover(book, t, detailTo)
     ),
     tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent },
   }

@@ -69,6 +69,20 @@
 .book-progress { display: grid; gap: 4px; max-width: 360px; }
 .book-progress .bar { height: max(var(--bar-h), 6px); }
 .book-nav { grid-column: 2; grid-row: 3; display: flex; justify-content: flex-end; gap: 12px; }
+
+/* The same detail inside a sheet (series page): cover and actions side by side, then summary and facts. */
+.book-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; padding-top: 12px; }
+.book-next { margin-left: auto; }
+.book-top { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 20px; align-items: start; }
+.book-sheet .book-cover { --shelf-h: 210px; grid-row: auto; width: 140px; }
+.book-top-text { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.book-top-meta { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.book-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.book-actions .btn.primary { min-height: 46px; padding-inline: 24px; font-size: 15px; }
+.book-sheet .book-progress { max-width: none; }
+.book-sheet .series-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.book-sheet .book-about, .book-sheet .book-nav { grid-column: auto; grid-row: auto; }
+.book-sheet .book-nav { padding-top: 4px; }
 .book-card .series-facts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-width: 840px; }
 @media (max-width: 720px) {
   .book-card { grid-template-columns: 120px minmax(0, 1fr); grid-template-rows: auto; gap: 16px; padding: 16px; }
@@ -84,4 +98,12 @@
 @media (max-width: 720px) {
   .section-head:has(.hint) { flex-wrap: wrap; row-gap: 8px; margin-bottom: 10px; }
   .section-head .hint { flex-basis: 100%; }
+}
+
+@media (max-width: 720px) {
+  .book-top { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; }
+  .book-sheet .book-cover { --shelf-h: 168px; width: 112px; }
+  .book-actions { min-width: 0; }
+  .book-actions .btn { flex: 1 1 100%; min-width: 0; justify-content: center; text-align: center; white-space: normal; padding-inline: 12px; }
+  .book-sheet .book-nav .btn { flex: 1; }
 }

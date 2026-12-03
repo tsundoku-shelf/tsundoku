@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
+import { BookDetail } from '../components/BookDetail'
+import { Sheet } from '../components/Sheet'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { Cover } from '../components/shelf/Cover'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
@@ -55,6 +57,16 @@ export default function SeriesPage() {
   const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
   const [editing, setEditing] = useState<{ type: 'series' | 'book'; id: number; title: string } | null>(null)
   const qc = useQueryClient()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const bandParam = Number(params.get('band'))
+  const band = Number.isInteger(bandParam) && bandParam > 0 ? bandParam : null
+  // Whether the sheet was opened from the shelf (then Back closes it) or the page was opened with it (then it is
+  // closed by replacing the address, so Back does not leave the site).
+  const sawClosed = useRef(band === null)
+  useEffect(() => {
+    if (band === null) sawClosed.current = true
+  }, [band])
   // Gaps, requested and announced volumes. While one is being fetched the page asks again every few seconds
   // (react-query pauses this in a hidden tab), and the shelf with it, since the volume turns up there once imported.
   const volumes = useQuery({
@@ -88,6 +100,22 @@ export default function SeriesPage() {
     },
   })
   const lang = i18n.language
+  const detail = useMemo(() => (band === null ? undefined : books?.find((b) => b.id === band)), [books, band])
+  // The sheet keeps showing the last volume while it slides out.
+  const [shown, setShown] = useState<Book>()
+  if (detail && detail !== shown) setShown(detail)
+  // The list leaves out summary and genres; the full volume comes from its own request (same key as the book page).
+  const full = useQuery({
+    queryKey: ['book', shown?.id],
+    queryFn: () => api<Book>('GET', `/books/${shown!.id}`),
+    enabled: shown !== undefined,
+    placeholderData: shown,
+  })
+  const volumeTo = (b: Book) => ({ search: `?band=${b.id}` })
+  const closeDetail = () => {
+    if (sawClosed.current) navigate(-1)
+    else setParams((p) => { p.delete('band'); return p }, { replace: true })
+  }
   const series = q.data?.series
   const next = useMemo(() => (books ? nextToRead(books) : null), [books])
   const read = books?.filter((b) => (b.progress?.percent ?? 0) >= 0.999).length ?? 0
@@ -197,7 +225,7 @@ export default function SeriesPage() {
                 gap={gap}
                 entries={row.map((it) =>
                   it.type === 'book'
-                    ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined)
+                    ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book))
                     : slotEntry(it.slot, t, lang, (n) => request.mutate([n])),
                 )}
               />
@@ -205,7 +233,25 @@ export default function SeriesPage() {
           )
         })}
       </div>
-      {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
+      {shown && (
+        <Sheet
+          open={!!detail}
+          title={shown.title}
+          subtitle={[volumeNumber(shown.number) && t('book.volume', { n: volumeNumber(shown.number) }), shown.series_title].filter(Boolean).join(' · ')}
+          onClose={closeDetail}
+          className="book-detail"
+        >
+          <BookDetail
+            book={full.data ?? shown}
+            siblings={books ?? []}
+            variant="sheet"
+            volumeTo={volumeTo}
+            replace
+            onEdit={canEdit ? () => setEditing({ type: 'book', id: shown!.id, title: shown!.title }) : undefined}
+          />
+        </Sheet>
+      )}
+      {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} stacked={!!detail} onClose={() => setEditing(null)} />}
     </div>
   )
 }
