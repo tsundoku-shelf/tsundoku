@@ -1,4 +1,5 @@
 /* Users and Metadata settings (admin pages). Loaded after index.css and ui.css (see main.tsx). */
+.admin-page.wide { max-width: none; margin: 0; }
 .admin-page { width: 100%; max-width: 1140px; margin: 0 auto; padding: 28px 40px 56px; display: grid; gap: 28px; min-width: 0; box-sizing: border-box; align-content: start; }
 .admin-page .card { margin-right: 0; }
 
@@ -70,6 +71,12 @@
 .lib-write-text p { margin: 0; font-size: 13.5px; color: var(--muted); max-width: 60ch; }
 .lib-write-ctl { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; }
 .lib-write-ctl [role='status'] { flex: 1 0 100%; text-align: right; font-size: 13px; }
+
+/* Metadata settings: providers beside the library lookup on very wide screens */
+.meta-cards { display: grid; gap: 28px; min-width: 0; align-items: start; }
+@media (min-width: 1800px) {
+  .meta-cards.two { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}
 
 @media (max-width: 720px) {
   .admin-page { padding: 16px 16px 40px; gap: 18px; }

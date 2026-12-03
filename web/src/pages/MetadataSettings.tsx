@@ -24,7 +24,7 @@ export default function MetadataSettings() {
   const [kind, setKind] = useState<MediaKind>('book')
 
   return (
-    <div className="admin-page">
+    <div className="admin-page wide">
       <div className="page-head">
         <div className="page-head-text">
           <h1 className="page-title">{t('metadata.title')}</h1>
@@ -33,6 +33,7 @@ export default function MetadataSettings() {
       </div>
       <Jobs />
       {providers.isError && <p className="error">{t('errors.network')}</p>}
+      <div className={`meta-cards${providers.data && libs.data && libs.data.length > 0 ? ' two' : ''}`}>
       {providers.data && (
         <section className="card" aria-labelledby="meta-providers">
           <div className="card-head split">
@@ -74,6 +75,7 @@ export default function MetadataSettings() {
           ))}
         </section>
       )}
+      </div>
     </div>
   )
 }
