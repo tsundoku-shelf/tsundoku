@@ -63,9 +63,9 @@ export default function App() {
         <Route path="library/:id/review" element={<ReviewQueue />} />
         <Route path="series/:id" element={<SeriesPage />} />
         <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
+        {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
+        {user.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
         <Route element={<Narrow />}>
-          {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
-          {user.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
           {user.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -72,7 +72,7 @@ function Panel({ title, subtitle, onClose, children, footer, stacked, className 
 
   return (
     <motion.div
-      className={`sheet-backdrop${stacked ? ' stacked' : ''}`}
+      className={`sheet-scrim motion${stacked ? ' stacked' : ''}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -85,7 +85,7 @@ function Panel({ title, subtitle, onClose, children, footer, stacked, className 
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`sheet ${className}`}
+        className={`sheet motion ${className}`}
         onKeyDown={onKey}
         initial={phone ? { y: '100%' } : { x: 56, opacity: 0 }}
         animate={phone ? { y: 0 } : { x: 0, opacity: 1 }}
@@ -97,7 +97,7 @@ function Panel({ title, subtitle, onClose, children, footer, stacked, className 
             <h2>{title}</h2>
             {subtitle && <span className="meta">{subtitle}</span>}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('actions.close')}>
+          <button type="button" className="btn icon" onClick={onClose} aria-label={t('actions.close')}>
             <CloseIcon />
           </button>
         </header>

@@ -16,6 +16,12 @@
 .page-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .page-actions { display: flex; align-items: center; gap: 10px; flex: none; }
 .page-actions .btn.primary { order: 99; }
+.page-head-text { align-self: center; }
+.page-head > .page-actions { margin-left: auto; }
+/* A wrapper such as the metadata refresh keeps its button in the group; its status text goes left of the buttons */
+.refresh { display: contents; }
+.page-actions [role='status'] { order: -1; font-size: 13px; text-align: right; }
+.row-actions [role='status'] { order: 2; flex: 1 0 100%; font-size: 13px; text-align: right; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -32,6 +38,11 @@
 .btn.primary { color: var(--on-accent); background: var(--accent); border: var(--ui-primary-border); box-shadow: var(--ui-primary-shadow); }
 .btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); box-shadow: var(--ui-primary-shadow-hover); }
 .btn.icon { width: 42px; padding: 0; }
+.btn.icon.sm { width: 36px; height: 36px; }
+.btn .count {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; font-size: 12px; font-weight: 700;
+  color: var(--on-accent); background: var(--accent); border: var(--ui-chip-border); border-radius: var(--ui-chip-radius);
+}
 .btn.danger { color: var(--danger); border-color: var(--danger); }
 .btn.primary.danger { color: var(--bg); background: var(--danger); border-color: var(--danger); }
 .btn.wide { min-width: 132px; }
@@ -67,6 +78,17 @@
 button.chip { cursor: pointer; }
 .chip.on, .chip[aria-pressed='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Checkbox: <input type="checkbox" class="chk">. Checked is a filled box with a check mark, never a coloured ring. ---------- */
+.chk {
+  appearance: none; position: relative; flex: none; width: 22px; height: 22px; margin: 0; padding: 0; cursor: pointer;
+  background: var(--surface); border: var(--ui-border); border-radius: var(--ui-chip-radius); transition: background 0.15s;
+}
+.chk:checked { background: var(--accent); }
+.chk:checked::after { content: ''; position: absolute; left: 5px; top: 5px; width: 9px; height: 5px; border: solid var(--on-accent); border-width: 0 0 2.5px 2.5px; rotate: -45deg; }
+.chk:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.chk:disabled { opacity: 0.45; cursor: default; }
+.check-row, .form label.check-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 14.5px; cursor: pointer; }
 
 /* ---------- Switch: <button class="switch" role="switch" aria-checked="true"> ---------- */
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; cursor: pointer; }
@@ -108,10 +130,17 @@ button.chip { cursor: pointer; }
   animation: uiSlide 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .sheet-head { display: flex; align-items: center; gap: 14px; padding: 22px 24px 16px; border-bottom: var(--ui-line); }
+.sheet-scrim.stacked { z-index: 70; }
+.sheet-scrim.motion, .sheet.motion { animation: none; }
+.sheet.motion .sheet-body { gap: 16px; min-height: 0; }
+.sheet-title { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sheet-title h2 { flex: none; }
+.sheet-title .meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: var(--title-weight); text-transform: var(--caps); }
 .sheet-body { flex: 1; display: grid; align-content: start; gap: 4px; padding: 8px 24px 24px; overflow-y: auto; }
 .sheet-sec { display: grid; gap: 12px; padding: 18px 0; border-top: var(--ui-line); }
 .sheet-sec:first-child { border-top: 0; }
+.sheet-foot-slot { position: sticky; bottom: 0; margin: auto -24px 0; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; gap: 10px; background: var(--surface); border-top: var(--ui-line); }
 .sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 20px; border-top: var(--ui-line); }
 
 /* ---------- Icon tiles (a choice with an icon and a label) ---------- */
@@ -163,7 +192,8 @@ button.chip { cursor: pointer; }
   .sheet { width: 100%; height: 88dvh; border-left: 0; border-top: var(--ui-sheet-border); border-radius: var(--ui-sheet-radius) var(--ui-sheet-radius) 0 0; box-shadow: var(--ui-sheet-shadow-bottom); animation-name: uiRise; }
   .sheet::before { content: ''; display: var(--ui-sheet-grip-display); flex: none; width: 40px; height: 4px; margin: 10px auto 0; border-radius: 4px; background: var(--border); }
   .sheet-foot { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-  .sheet-foot .btn { flex: 1; height: 48px; }
+  .sheet-foot .btn, .sheet-foot-slot .btn { flex: 1; height: 48px; }
+  .sheet-foot-slot { margin: auto -16px 0; padding-left: 16px; padding-right: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
