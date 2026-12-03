@@ -12,6 +12,9 @@ import App from './App.tsx'
 import './i18n'
 import './index.css'
 import './styles/ui.css'
+import './components/shelf/shelf.css'
+import './pages/library.css'
+import './pages/home.css'
 import { applyColorMode, applyTheme, cachedColorMode, cachedTheme } from './themes'
 
 // Before the first render, so the login page already wears the last used theme.

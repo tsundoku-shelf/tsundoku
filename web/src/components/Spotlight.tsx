@@ -47,46 +47,38 @@ export function Spotlight() {
   )
 
   return (
-    <section aria-labelledby="h-spot" className="aside-card">
+    <section aria-labelledby="h-spot" className="card side-card">
       <div className="card-head">
-        <h2 id="h-spot" className="label">
-          {t('home.spotlight.title')}
-        </h2>
-        <button type="button" className="dice" aria-label={t('home.spotlight.draw')} title={t('home.spotlight.draw')} onClick={() => setSeed((s) => s + 1)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
-            <circle cx="8.5" cy="8.5" r="1" />
-            <circle cx="15.5" cy="8.5" r="1" />
-            <circle cx="12" cy="12" r="1" />
-            <circle cx="8.5" cy="15.5" r="1" />
-            <circle cx="15.5" cy="15.5" r="1" />
-          </svg>
-        </button>
+        <h2 id="h-spot">{t('home.spotlight.title')}</h2>
+        <p>{t('home.spotlight.hint')}</p>
       </div>
-      <div className="card">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={book.id}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            transition={{ duration: reduce ? 0 : 0.2 }}
-          >
-            {series ? (
-              <Link to={`/series/${series.id}`} className="spot">
-                {body}
-              </Link>
-            ) : (
-              <Link to={`/read/${book.id}`} className="spot">
-                {body}
-              </Link>
-            )}
-            <Link to={`/read/${book.id}`} className="button primary spot-read">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={book.id}
+          className="spot-body-wrap"
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
+          transition={{ duration: reduce ? 0 : 0.2 }}
+        >
+          <Link to={series ? `/series/${series.id}` : `/read/${book.id}`} className="spot">
+            {body}
+          </Link>
+          <div className="spot-actions">
+            <Link to={`/read/${book.id}`} className="btn primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v12" />
+              </svg>
               {t(book.progress && book.progress.percent > 0 ? 'library.continueReading' : 'library.startReading')}
             </Link>
-          </motion.div>
-        </AnimatePresence>
-      </div>
+            <button type="button" className="btn icon" aria-label={t('home.spotlight.draw')} title={t('home.spotlight.draw')} onClick={() => setSeed((s) => s + 1)}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+              </svg>
+            </button>
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </section>
   )
 }

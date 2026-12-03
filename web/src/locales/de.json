@@ -82,6 +82,7 @@
     "toLibrary": "Zur Bibliothek",
     "nothingNew": "Noch nichts Neues.",
     "spotlight": {
+      "hint": "Ein Buch aus deinem Regal, das noch wartet.",
       "title": "Vom Stapel gezogen",
       "draw": "Anderen ziehen",
       "volumes_one": "{{count}} Band",
@@ -302,6 +303,9 @@
     "loading": "Lädt …",
     "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
     "range": "Bände {{from}}–{{to}}",
+    "readCount_one": "{{count}} gelesen",
+    "readCount_other": "{{count}} gelesen",
+    "readHint": "Gelesene Bände sind markiert.",
     "read": "Lesen",
     "readVolume": "{{title}} lesen",
     "continueReading": "Weiterlesen",

@@ -82,6 +82,7 @@
     "toLibrary": "Go to library",
     "nothingNew": "Nothing new yet.",
     "spotlight": {
+      "hint": "A book from your shelves that is still waiting.",
       "title": "Pulled from the pile",
       "draw": "Draw another",
       "volumes_one": "{{count}} volume",
@@ -302,6 +303,9 @@
     "loading": "Loading…",
     "notFound": "This series does not exist or is not shared with you.",
     "range": "Volumes {{from}}–{{to}}",
+    "readCount_one": "{{count}} read",
+    "readCount_other": "{{count}} read",
+    "readHint": "Finished volumes are marked.",
     "read": "Read",
     "readVolume": "Read {{title}}",
     "continueReading": "Continue reading",

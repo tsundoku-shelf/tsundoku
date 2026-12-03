@@ -18,6 +18,8 @@ export default function Layout({ user }: { user: User }) {
 
   // A series belongs to the library, so keep that entry highlighted there too.
   const inLibrary = pathname.startsWith('/library') || pathname.startsWith('/series')
+  // Shelves and series pages appear without any fly-in.
+  const still = pathname.startsWith('/library') || pathname.startsWith('/series')
 
   return (
     <div className="layout">
@@ -35,7 +37,7 @@ export default function Layout({ user }: { user: User }) {
         </nav>
         <AccountMenu user={user} />
       </header>
-      <motion.div key={pathname} className="page" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+      <motion.div key={pathname} className="page" initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
         <main>
           <Outlet />
         </main>

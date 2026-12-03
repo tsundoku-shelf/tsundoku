@@ -1,0 +1,72 @@
+/* Home: hero scene, continue-reading cards, new books on a shelf, aside cards.
+   Loaded after index.css and ui.css (see main.tsx). */
+.home { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 40px 48px; min-width: 0; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
+.home-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.home-main section > .label { display: inline-block; margin-bottom: 12px; }
+.home-main .section-head .label { margin-bottom: 0; }
+.home-aside { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 88px; min-width: 0; }
+
+/* Hero: the greeting beside a small shelf that places its books (the one place that may animate) */
+.hero {
+  --hk: 0.62; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 28px 32px 0; overflow: hidden;
+  background: var(--auth-scene-bg) var(--auth-scene-pattern) 0 0 / var(--auth-scene-pattern-size); border: var(--auth-scene-border);
+  border-radius: var(--auth-scene-radius); box-shadow: var(--auth-scene-shadow);
+}
+.hero-text { padding-bottom: 34px; min-width: 0; }
+.greeting { margin: 0; font-weight: var(--greet-weight); font-size: var(--greet-size); line-height: 1.05; overflow-wrap: anywhere; }
+.hero .sub { margin: 10px 0 0; }
+.hero-shelf { flex: none; width: 300px; }
+.hero .au-row { height: calc(160px * var(--hk)); padding: 0 12px; gap: 2px; }
+
+/* Continue reading: cards */
+.reading-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.reading-row {
+  display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 16px; height: 100%; padding: 14px; color: inherit; text-decoration: none; box-sizing: border-box;
+  background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); transition: translate 0.2s;
+}
+.reading-row:hover { translate: 0 -2px; }
+.reading-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.reading-row:hover .reading-title { text-decoration: none; }
+.reading-row .thumb { width: 74px; height: 108px; }
+.reading-row .reading-text { display: grid; align-content: space-between; gap: 8px; }
+.reading-row .reading-title { font-size: 17px; line-height: 1.25; }
+.reading-progress { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.reading-progress .bar { flex: 1; height: max(var(--bar-h), 6px); }
+.reading-progress .small { flex: none; }
+
+/* New on the shelf: only as many books as fit, so the row never runs under the aside */
+.new-row { display: flex; align-items: flex-end; gap: 14px; height: var(--shelf-h); margin: 0; padding: 0 12px; list-style: none; }
+.new-row li { flex: none; width: calc(var(--shelf-h) * 2 / 3); height: 100%; }
+.new-shelf .shelf-scroll { overflow-x: clip; }
+
+/* Aside cards (ui.css .card) */
+.home-aside .side-card { display: block; padding: 4px 22px 6px; }
+.side-card .card-head { justify-content: stretch; align-items: stretch; }
+.spot { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: end; color: inherit; text-decoration: none; }
+.spot-cover { width: 96px; }
+.spot-cover .cover { height: 144px; }
+.spot-body { display: grid; gap: 4px; min-width: 0; align-content: end; }
+.spot-title { font-family: var(--font-display); font-size: 20px; line-height: 1.2; font-weight: var(--title-weight); overflow-wrap: anywhere; }
+.spot-summary { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+a.spot:hover .spot-title { text-decoration: underline; }
+.spot-actions { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 8px; margin: 16px 0 16px; }
+.newvol-list { padding-bottom: 8px; }
+.newvol-list .thumb { width: 38px; height: 56px; }
+
+@media (max-width: 1000px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .home-aside { position: static; }
+}
+@media (max-width: 720px) {
+  .home { --hk: 0.44; gap: 18px; padding: 16px 16px 32px; }
+  .hero { flex-direction: column; align-items: stretch; gap: 4px; padding: 18px 18px 0; }
+  .hero-text { padding-bottom: 0; }
+  .hero-shelf { width: 100%; }
+  .greeting { font-size: calc(var(--greet-size) * 0.75); }
+  .reading-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .reading-row { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 10px; }
+  .reading-row .thumb { width: 56px; height: 82px; }
+  .new-row { gap: 10px; }
+  .home-aside { gap: 16px; }
+}
