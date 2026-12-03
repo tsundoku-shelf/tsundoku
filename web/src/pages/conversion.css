@@ -13,10 +13,10 @@ input.cv-mono { height: 42px; padding: 0 12px; font-size: 13.5px; background: va
 .cv-token::before { content: '+'; font-weight: 700; opacity: 0.7; }
 .cv-preview { display: grid; gap: 0; background: var(--surface-2); border: var(--ui-line); border-radius: var(--ui-radius); overflow: hidden; }
 .cv-preview-head { padding: 8px 12px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border-bottom: var(--ui-line); }
-.cv-pv { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: var(--ui-line); }
+.cv-pv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 9px 12px; border-top: var(--ui-line); }
 .cv-pv:first-of-type { border-top: 0; }
-.cv-pv-path { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
-.cv-pv .chip { flex: none; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.cv-pv-path { flex: 1 1 14ch; min-width: 0; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.cv-pv-tag { flex: none; margin-left: auto; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .cv-dim { color: var(--muted); }
 
 /* Organise sheet */
@@ -50,8 +50,6 @@ input.cv-mono { height: 42px; padding: 0 12px; font-size: 13.5px; background: va
 @media (max-width: 720px) {
   .cv-sheet .sheet-foot .btn { flex: 1; }
   .cv-foot-hint { flex-basis: 100%; margin-right: 0; }
-  .cv-pv { flex-wrap: wrap; }
-  .cv-pv-path { flex: 1 0 100%; }
 }
 .cv-sheet .sheet-body { grid-auto-rows: max-content; }
 .cv-filter-sel { display: none; }

@@ -128,7 +128,7 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
                     {cut >= 0 && <span className="cv-dim">{e.path.slice(0, cut + 1)}</span>}
                     {e.path.slice(cut + 1)}
                   </span>
-                  <span className="chip">{t(e.with_series ? 'libraries.naming.withSeriesChip' : 'libraries.naming.noSeriesChip')}</span>
+                  <span className="cv-pv-tag">{t(e.with_series ? 'libraries.naming.withSeriesChip' : 'libraries.naming.noSeriesChip')}</span>
                 </div>
               )
             })}
