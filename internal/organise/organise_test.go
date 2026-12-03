@@ -575,3 +575,19 @@ func TestPlanScales(t *testing.T) {
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }
+
+// Volume numbers are REAL; a fractional one (10.5) must not break the plan's change token, and
+// changing it must invalidate the cached plan.
+func TestPlanWithFractionalVolumeNumbers(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.books()
+	e.exec(`UPDATE books SET number = 10.5 WHERE library_id = ?`, e.libID)
+	p1 := e.plan()
+	if e.plan() != p1 {
+		t.Error("a plan is cached")
+	}
+	e.exec(`UPDATE books SET number = 10.25 WHERE library_id = ?`, e.libID)
+	if e.plan() == p1 {
+		t.Error("a changed fractional number must give a new plan")
+	}
+}
