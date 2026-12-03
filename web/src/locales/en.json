@@ -1265,6 +1265,7 @@
       "error": "This folder cannot be read.",
       "truncated": "Only the first folders are listed.",
       "belongsTo": "belongs to {{name}}",
+      "contains": "contains {{name}}",
       "chosen": "already chosen",
       "choose": "Choose this folder",
       "errRoot": "Choose a folder below the root.",

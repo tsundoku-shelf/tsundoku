@@ -94,8 +94,8 @@ export type ScanStatus = {
   error?: string
 }
 
-/** One entry of GET /fs/dirs. `library` is set when the folder is a library root, `inside_library` when it lies below one. */
-export type FsDir = { name: string; path: string; library: { id: number; name: string } | null; inside_library: { id: number; name: string } | null }
+/** One entry of GET /fs/dirs. `library` is set when the folder is a library root, `inside_library` when it lies strictly below one (locked), `contains_library` when a library folder lies strictly below it (browsable, not choosable). */
+export type FsDir = { name: string; path: string; library: { id: number; name: string } | null; inside_library: { id: number; name: string } | null; contains_library: { id: number; name: string } | null }
 export type FsListing = { path: string; parent: string | null; dirs: FsDir[]; truncated?: boolean }
 
 export type MediaKind = Library['kind']

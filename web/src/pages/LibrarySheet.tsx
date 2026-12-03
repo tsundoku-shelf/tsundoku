@@ -331,12 +331,20 @@ function FolderBrowser(props: {
           const owner = x.library ?? x.inside_library
           const other = owner && owner.id !== ownId ? owner : null
           const mine = chosen.some((f) => inside(x.path, f))
+          const parentOf = x.contains_library && x.contains_library.id !== ownId ? x.contains_library : null
           const note = other ? t('libraries.browse.belongsTo', { name: other.name }) : mine ? t('libraries.browse.chosen') : ''
           return (
             <button key={x.path} type="button" className="lb-dir" disabled={!!note} onClick={() => setPath(x.path)}>
               <FolderIcon />
               <span className="lb-grow">{x.name}</span>
-              {note ? <small>{note}</small> : <ChevronIcon />}
+              {note ? (
+                <small>{note}</small>
+              ) : (
+                <>
+                  {parentOf && <small>{t('libraries.browse.contains', { name: parentOf.name })}</small>}
+                  <ChevronIcon />
+                </>
+              )}
             </button>
           )
         })}
