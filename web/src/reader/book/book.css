@@ -38,14 +38,14 @@
 /* Paper: a soft shadow over the spine; on dark paper a light crease so the gutter stays visible. */
 .bk-gutter { position: absolute; z-index: 2; top: 0; bottom: 0; left: calc(50% - 80px); width: 160px; display: flex; pointer-events: none;
   background: linear-gradient(90deg, transparent 0%, rgb(60 45 25 / 0.03) 26%, rgb(60 45 25 / 0.12) 45%, rgb(60 45 25 / 0.26) 50%, rgb(60 45 25 / 0.12) 55%, rgb(60 45 25 / 0.03) 74%, transparent 100%); }
-.bk[data-dark='true'] .bk-gutter { background: none; }
+.bk[data-dark='true'] .bk-gutter { background: none; left: calc(50% - 110px); width: 220px; }
 /* Dark paper: a deep shadow in the fold (multiply) and, on both sides of it, a faint light band where the page curves up and
    catches the light (screen), so the fold still reads on paper that cannot get much darker. */
 .bk[data-dark='true'] .bk-gutter::before, .bk[data-dark='true'] .bk-gutter::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 .bk[data-dark='true'] .bk-gutter::before { mix-blend-mode: multiply;
-  background: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.18) 28%, rgb(0 0 0 / 0.55) 43%, rgb(0 0 0 / 0.92) 49.4%, #000 50%, rgb(0 0 0 / 0.92) 50.6%, rgb(0 0 0 / 0.55) 57%, rgb(0 0 0 / 0.18) 72%, transparent 100%); }
+  background: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.06) 14%, rgb(0 0 0 / 0.2) 26%, rgb(0 0 0 / 0.38) 36%, rgb(0 0 0 / 0.54) 44%, rgb(0 0 0 / 0.64) 50%, rgb(0 0 0 / 0.54) 56%, rgb(0 0 0 / 0.38) 64%, rgb(0 0 0 / 0.2) 74%, rgb(0 0 0 / 0.06) 86%, transparent 100%); }
 .bk[data-dark='true'] .bk-gutter::after { mix-blend-mode: screen;
-  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.035) 14%, rgb(255 255 255 / 0.1) 24%, rgb(255 255 255 / 0.035) 36%, transparent 41%, transparent 59%, rgb(255 255 255 / 0.035) 64%, rgb(255 255 255 / 0.1) 76%, rgb(255 255 255 / 0.035) 86%, transparent 100%); }
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.03) 6%, rgb(255 255 255 / 0.075) 16%, rgb(255 255 255 / 0.03) 28%, transparent 34%, transparent 66%, rgb(255 255 255 / 0.03) 72%, rgb(255 255 255 / 0.075) 84%, rgb(255 255 255 / 0.03) 94%, transparent 100%); }
 .bk-dot { display: block; height: 100%; }
 .bk-crease { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; background: rgb(17 17 17 / 0.35); }
 .bk[data-dark='true'] .bk-crease { background: rgb(244 241 234 / 0.35); }
