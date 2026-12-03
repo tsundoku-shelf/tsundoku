@@ -8,8 +8,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Jeansy91/tsundoku/internal/convert"
 	"github.com/Jeansy91/tsundoku/internal/library"
@@ -66,7 +68,7 @@ type dirMove struct {
 type Plan struct {
 	LibraryID int64
 	Counts    Counts
-	Items     []Item // by book id, without the unchanged ones
+	Items     []Item // by current path (natural order), without the unchanged ones
 	token     string
 	made      time.Time
 	dirMoves  []dirMove
@@ -164,6 +166,9 @@ type bookRec struct {
 	series    string
 	hasSeries bool
 	serYear   int
+	siblings  int // books in the series
+	status    string
+	total     int
 	author    string
 	authSort  string
 }
@@ -171,7 +176,8 @@ type bookRec struct {
 func (b bookRec) volume() library.Volume {
 	return library.Volume{
 		Title: b.title, Author: b.author, AuthorSort: b.authSort, Series: b.series, Number: b.number, Year: b.year,
-		SeriesYear: b.serYear, Publisher: b.publisher, Language: b.language, ISBN: b.isbn,
+		SeriesYear: b.serYear, SeriesBooks: b.siblings,
+		SeriesStatus: b.status, SeriesTotal: b.total, FileStem: library.Stem(path.Base(filepath.ToSlash(b.path))), Publisher: b.publisher, Language: b.language, ISBN: b.isbn,
 	}
 }
 
@@ -180,7 +186,8 @@ func (b bookRec) volume() library.Volume {
 const recSelect = `
 	SELECT b.id, b.path, b.title, b.number, COALESCE(b.year, 0),
 	       COALESCE(b.publisher, s.publisher, ''), COALESCE(b.language, s.language, ''), COALESCE(b.isbn, ''),
-	       s.id IS NOT NULL, COALESCE(s.title, ''), COALESCE(s.year, 0),
+	       s.id IS NOT NULL, COALESCE(s.title, ''), COALESCE(s.year, 0), COALESCE(s.status, ''), COALESCE(s.total_volumes, 0),
+	       CASE WHEN s.id IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM books b2 WHERE b2.series_id = s.id) END,
 	       COALESCE((SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id
 	                 ORDER BY CASE ba.role WHEN 'author' THEN 0 WHEN 'writer' THEN 1 ELSE 2 END, a.id LIMIT 1), sa.name, ''),
 	       COALESCE((SELECT a.sort_name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id
@@ -193,7 +200,7 @@ func scanRec(row interface{ Scan(...any) error }) (bookRec, error) {
 	var b bookRec
 	var num sql.NullFloat64
 	err := row.Scan(&b.id, &b.path, &b.title, &num, &b.year, &b.publisher, &b.language, &b.isbn,
-		&b.hasSeries, &b.series, &b.serYear, &b.author, &b.authSort)
+		&b.hasSeries, &b.series, &b.serYear, &b.status, &b.total, &b.siblings, &b.author, &b.authSort)
 	if num.Valid {
 		n := num.Float64
 		b.number = &n
@@ -418,6 +425,8 @@ func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
 			p.Counts.Conflict++
 		}
 	}
+	// Shown to the user: alphabetical by current path, not in the order of the book ids.
+	sort.SliceStable(p.Items, func(i, j int) bool { return naturalLess(p.Items[i].From, p.Items[j].From) })
 	for k, a := range dirs {
 		if a.mixed || a.to == "" {
 			continue
@@ -473,4 +482,36 @@ func addDir(dirs map[string]*agg, root, from, to string) {
 			a.mixed = true
 		}
 	}
+}
+
+// naturalLess compares case-insensitively, with runs of digits by their value ("- 9 -" before "- 10 -").
+func naturalLess(a, b string) bool {
+	ra, rb := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
+	i, j := 0, 0
+	for i < len(ra) && j < len(rb) {
+		if unicode.IsDigit(ra[i]) && unicode.IsDigit(rb[j]) {
+			si, sj := i, j
+			for i < len(ra) && unicode.IsDigit(ra[i]) {
+				i++
+			}
+			for j < len(rb) && unicode.IsDigit(rb[j]) {
+				j++
+			}
+			na := strings.TrimLeft(string(ra[si:i]), "0")
+			nb := strings.TrimLeft(string(rb[sj:j]), "0")
+			if len(na) != len(nb) {
+				return len(na) < len(nb)
+			}
+			if na != nb {
+				return na < nb
+			}
+			continue
+		}
+		if ra[i] != rb[j] {
+			return ra[i] < rb[j]
+		}
+		i++
+		j++
+	}
+	return len(ra)-i < len(rb)-j
 }

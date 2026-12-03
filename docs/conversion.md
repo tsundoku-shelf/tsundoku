@@ -158,8 +158,9 @@ comic folder); books and manga never do.
 - A bracket group containing tokens, `(...)` or `[...]`, disappears with its brackets when all its tokens
   are empty: `{title} ({year})` without a year is `{title}`.
 - A folder that comes out empty is left out. An empty file name makes the book unplaceable (it is skipped).
-- Every piece goes through `SafeName` (no separators or reserved characters, no leading or trailing dots,
-  120 characters per value), so values never add folders.
+- Every piece goes through `SafeName`, so values never add folders and names are valid on Windows:
+  `/ \ : * ? " < > |` become their fullwidth look-alikes (`／ ＼ ： ＊ ？ ＂ ＜ ＞ ｜`), reserved device names
+  (CON, NUL, COM1, …) get a trailing `_`, no leading or trailing dots, 120 characters per value.
 
 **Validation** (on save and in the preview): only known tokens, `{title}` or `{series}` with `{number}`
 present, no `..`, no absolute path or backslash, no empty folder name, balanced braces. Errors carry a

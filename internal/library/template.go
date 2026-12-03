@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 )
 
 // A naming template says where a file of a managed library goes, relative to the library folder, and
@@ -318,13 +317,19 @@ func (t *Template) Render(v Volume) (p Placement, ok bool) {
 	return Placement{Dir: strings.Join(parts[:len(parts)-1], "/"), Name: parts[len(parts)-1]}, true
 }
 
-const maxSegmentRunes = 200
+const (
+	maxSegmentRunes = 200
+	maxSegmentBytes = 230 // file systems allow 255 bytes per name, and the extension comes on top
+)
 
 // cleanSegment makes a rendered segment usable as a file or folder name.
 func cleanSegment(s string) string {
-	s = SafeName(strings.NewReplacer("/", " ").Replace(s))
-	if utf8.RuneCountInString(s) > maxSegmentRunes {
-		s = strings.Trim(string([]rune(s)[:maxSegmentRunes]), ". ")
+	// Not SafeName's 120 characters: the values are already limited to that one by one, and a long
+	// series name must not push the number and the title out of the file name.
+	s = safeName(s, maxSegmentRunes)
+	for len(s) > maxSegmentBytes {
+		r := []rune(s)
+		s = strings.Trim(string(r[:len(r)-1]), ". ")
 	}
 	return s
 }
@@ -452,6 +457,26 @@ func NewNamer(kind Kind, with, without, authorOrder string) (Namer, error) {
 // Place names a volume: with the library's template if it has one for this case, else like Place.
 // It returns Name == "" if the volume cannot be named.
 func (n Namer) Place(v Volume) Placement {
+	if n.Kind != KindBook && strings.TrimSpace(v.Series) != "" {
+		// "One Piece 108: Title" is "Title" in a file of the series One Piece; a title that is the
+		// series name is no title.
+		orig := v.Title
+		if v.oneShot() {
+			v.Number = nil // the only book of a finished series: a one-shot, it has no volume number
+		}
+		v.Title = CleanVolumeTitle(v.Series, v.Title, v.Number)
+		p := n.place(v)
+		if p.Name == "" && v.Title != orig {
+			// A template that only has {title} would leave the book without a name.
+			v.Title = orig
+			p = n.place(v)
+		}
+		return p
+	}
+	return n.place(v)
+}
+
+func (n Namer) place(v Volume) Placement {
 	noSeries := false
 	if strings.TrimSpace(v.Series) == "" {
 		v.Number = nil // without a series there is no volume number, whatever a stored template says

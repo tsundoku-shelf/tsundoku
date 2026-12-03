@@ -119,6 +119,7 @@ type existingBook struct {
 	// fp is the fingerprint of the metadata Tsundoku wrote into the file last (see writeback).
 	fp     string
 	number sql.NullFloat64
+	title  string
 }
 
 type job struct {
@@ -274,10 +275,18 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 				if !opt.Force && e.size == j.size && e.mtime == j.mtime {
 					res.Unchanged++
 					if lib.Kind != KindBook {
-						// Cheap correction of numbers stored from a wrong embedded value.
-						if pi := parsePath(lib.Kind, rel); pi.NumberExplicit && pi.Number != nil &&
-							(!e.number.Valid || e.number.Float64 != *pi.Number) {
-							numberFixes = append(numberFixes, numberFix{id: e.id, path: p, old: e.number, number: *pi.Number})
+						// Cheap correction of numbers stored from a wrong embedded value, and of titles
+						// that lost their punctuation (" - ") in an earlier scan.
+						pi := parsePath(lib.Kind, rel)
+						fix := numberFix{id: e.id, path: p, old: e.number}
+						if pi.NumberExplicit && pi.Number != nil && (!e.number.Valid || e.number.Float64 != *pi.Number) {
+							fix.number, fix.setNumber = *pi.Number, true
+						}
+						if pi.Title != "" && pi.Title != e.title && nameKey(pi.Title) == nameKey(e.title) {
+							fix.title, fix.setTitle = pi.Title, true
+						}
+						if fix.setNumber || fix.setTitle {
+							numberFixes = append(numberFixes, fix)
 						}
 					}
 					return nil
@@ -410,28 +419,45 @@ func ignoredName(name string) bool {
 }
 
 type numberFix struct {
-	id     int64
-	path   string
-	old    sql.NullFloat64
-	number float64
+	id        int64
+	path      string
+	old       sql.NullFloat64
+	number    float64
+	setNumber bool
+	title     string
+	setTitle  bool
 }
 
 // applyNumberFixes sets the number of unchanged files whose file name holds a clear number that
-// differs from the stored one (a wrong embedded number was taken over by an earlier scan). Numbers
-// that were edited by hand, locked, or written by a provider are left alone.
+// differs from the stored one (a wrong embedded number was taken over by an earlier scan), and the
+// title where the stored one only differs from the file name's in punctuation. Values that were
+// edited by hand, locked, or written by a provider are left alone.
 func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error {
+	const free = `
+		  AND NOT EXISTS (SELECT 1 FROM book_locked_fields WHERE book_id = books.id AND field = ?)
+		  AND NOT EXISTS (SELECT 1 FROM metadata_field_sources WHERE target_type = 'book' AND target_id = books.id AND field = ?)`
 	for _, f := range fixes {
-		res, err := s.DB.ExecContext(ctx, `
-			UPDATE books SET number = ?, updated_at = datetime('now'), writeback_fp = NULL, writeback_spec = NULL
-			WHERE id = ?
-			  AND NOT EXISTS (SELECT 1 FROM book_locked_fields WHERE book_id = books.id AND field = 'number')
-			  AND NOT EXISTS (SELECT 1 FROM metadata_field_sources WHERE target_type = 'book' AND target_id = books.id AND field = 'number')`,
-			f.number, f.id)
-		if err != nil {
-			return err
+		if f.setNumber {
+			res, err := s.DB.ExecContext(ctx, `
+				UPDATE books SET number = ?, updated_at = datetime('now'), writeback_fp = NULL, writeback_spec = NULL
+				WHERE id = ?`+free, f.number, f.id, "number", "number")
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				s.log().Info("scan: corrected number from the file name", "path", f.path, "stored", f.old.Float64, "file_name", f.number)
+			}
 		}
-		if n, _ := res.RowsAffected(); n > 0 {
-			s.log().Info("scan: corrected number from the file name", "path", f.path, "stored", f.old.Float64, "file_name", f.number)
+		if f.setTitle {
+			res, err := s.DB.ExecContext(ctx, `
+				UPDATE books SET title = ?, updated_at = datetime('now'), writeback_fp = NULL, writeback_spec = NULL
+				WHERE id = ?`+free, f.title, f.id, "title", "title")
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				s.log().Info("scan: corrected title from the file name", "path", f.path, "title", f.title)
+			}
 		}
 	}
 	return nil
@@ -439,7 +465,7 @@ func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error
 
 func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*existingBook, error) {
 	rows, err := s.DB.QueryContext(ctx,
-		`SELECT id, path, size_bytes, COALESCE(mtime, 0), COALESCE(file_hash, ''), COALESCE(writeback_fp, ''), number
+		`SELECT id, path, size_bytes, COALESCE(mtime, 0), COALESCE(file_hash, ''), COALESCE(writeback_fp, ''), number, title
 		 FROM books WHERE library_id = ?`, libID)
 	if err != nil {
 		return nil, err
@@ -448,7 +474,7 @@ func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*exist
 	out := map[string]*existingBook{}
 	for rows.Next() {
 		e := &existingBook{}
-		if err := rows.Scan(&e.id, &e.path, &e.size, &e.mtime, &e.hash, &e.fp, &e.number); err != nil {
+		if err := rows.Scan(&e.id, &e.path, &e.size, &e.mtime, &e.hash, &e.fp, &e.number, &e.title); err != nil {
 			return nil, err
 		}
 		out[e.path] = e
