@@ -150,10 +150,10 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
   return (
     <>
       <div className="sheet-actions">
-        <button type="button" onClick={() => setIdentify(true)}>
+        <button type="button" className="btn" onClick={() => setIdentify(true)}>
           {t('metadata.edit.identify')}
         </button>
-        <button type="button" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+        <button type="button" className="btn" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
           {t('metadata.refresh')}
         </button>
         {note && <span role="status" className="ok small">{note}</span>}
@@ -174,7 +174,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
             <button type="button" disabled={upload.isPending} onClick={() => file.current?.click()}>
               {t('metadata.edit.upload')}
             </button>
-            <button type="button" onClick={() => setIdentify(true)}>
+            <button type="button" className="btn" onClick={() => setIdentify(true)}>
               {t('metadata.edit.coverFromCandidates')}
             </button>
             {entry.origins.cover && entry.origins.cover !== 'file' && (
@@ -224,10 +224,10 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
       {showFailure && <p className="error" role="alert">{failure instanceof ApiError && failure.status < 500 && failure.status !== 429 ? failure.message : errorText(t, failure)}</p>}
       {/* The footer is part of the sheet, rendered in place to share the form's state. */}
       <div className="sheet-foot-slot">
-        <button type="button" onClick={() => guardRef.current() && onClose()}>
+        <button type="button" className="btn" onClick={() => guardRef.current() && onClose()}>
           {t('actions.cancel')}
         </button>
-        <button type="button" className="primary" onClick={submit} disabled={!dirty || save.isPending}>
+        <button type="button" className="btn primary" onClick={submit} disabled={!dirty || save.isPending}>
           {save.isPending ? t('metadata.edit.saving') : t('actions.save')}
         </button>
       </div>

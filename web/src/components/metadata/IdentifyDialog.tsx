@@ -97,16 +97,16 @@ export function IdentifyDialog({
         <>
           <p className="muted small">{t('metadata.identify.intro')}</p>
           <form className="identify-form" onSubmit={submit}>
-            <div className="chips" role="group" aria-label={t('metadata.identify.provider')}>
+            <div className="seg" role="group" aria-label={t('metadata.identify.provider')}>
               {providers.map((p) => (
-                <button key={p.id} type="button" className="chip" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
+                <button key={p.id} type="button" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
                   {p.name}
                 </button>
               ))}
             </div>
             <div className="identify-search">
               <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.identify.query')} placeholder={t('metadata.identify.placeholder')} enterKeyHint="search" />
-              <button type="submit" className="primary" disabled={!text.trim() || search.isFetching}>
+              <button type="submit" className="btn primary" disabled={!text.trim() || search.isFetching}>
                 <SearchIcon />
                 <span>{t('metadata.identify.search')}</span>
               </button>
@@ -123,7 +123,7 @@ export function IdentifyDialog({
       {items && items.length > 0 && (
         <ul className="candidates">
           {items.map((c, i) => (
-            <motion.li key={`${c.provider}-${c.external_id}`} className="candidate" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, delay: Math.min(i, 8) * 0.035 }}>
+            <motion.li key={`${c.provider}-${c.external_id}`} className="candidate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: Math.min(i, 8) * 0.03 }}>
               <div className="cand-cover">
                 <Cover src={c.cover_proxy} title={c.title} />
               </div>
@@ -133,11 +133,11 @@ export function IdentifyDialog({
                 <Score value={c.score} />
                 {c.summary && <p className="cand-summary">{c.summary}</p>}
                 <div className="cand-actions">
-                  <button type="button" className="primary" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
+                  <button type="button" className="btn primary" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
                     {t('metadata.identify.use')}
                   </button>
                   {c.cover_url && (
-                    <button type="button" disabled={cover.isPending} onClick={() => cover.mutate(c)}>
+                    <button type="button" className="btn" disabled={cover.isPending} onClick={() => cover.mutate(c)}>
                       {t('metadata.identify.useCover')}
                     </button>
                   )}

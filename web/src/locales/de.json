@@ -142,6 +142,9 @@
     "languageAuto": "Automatisch (Browser)"
   },
   "users": {
+    "summary_one": "{{count}} Konto · {{disabled}} deaktiviert",
+    "summary_other": "{{count}} Konten · {{disabled}} deaktiviert",
+    "action": "Aktion",
     "title": "Benutzer",
     "add": "Benutzer anlegen",
     "lastLogin": "Letzte Anmeldung",
@@ -627,6 +630,8 @@
     }
   },
   "metadata": {
+    "providersHeading": "Anbieter",
+    "mediaType": "Medientyp",
     "title": "Metadaten-Anbieter",
     "intro": "Tsundoku ergänzt Zusammenfassungen, Autoren, Cover und Reihen-Infos im Hintergrund aus diesen Anbietern. Sie werden von oben nach unten gefragt, und der erste mit einem Wert für ein Feld gewinnt. Werte aus deinen Dateien und eigene Änderungen werden nie überschrieben.",
     "jobs": "Arbeit im Hintergrund",

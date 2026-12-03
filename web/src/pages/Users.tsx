@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Library, type Role, type User } from '../api'
 import { Avatar } from '../components/Avatar'
+import { PencilIcon } from '../components/icons'
+import { Sheet } from '../components/Sheet'
 import { errorText } from './errors'
 
 type Draft = {
@@ -36,69 +37,72 @@ export default function Users({ me, minLength }: { me: User; minLength: number }
   const users = useQuery({ queryKey: ['users'], queryFn: () => api<User[]>('GET', '/users') })
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const [editing, setEditing] = useState<User | 'new' | null>(null)
+  const disabled = users.data?.filter((u) => u.disabled).length ?? 0
 
   return (
-    <>
-      <div className="title-row">
-        <h1>{t('users.title')}</h1>
-        <button className="primary" onClick={() => setEditing('new')}>
-          {t('users.add')}
-        </button>
+    <div className="admin-page">
+      <div className="page-head">
+        <div className="page-head-text">
+          <h1 className="page-title">{t('users.title')}</h1>
+          {users.data && <span className="page-meta">{t('users.summary', { count: users.data.length, disabled })}</span>}
+        </div>
+        <div className="page-actions">
+          <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            {t('users.add')}
+          </button>
+        </div>
       </div>
-      <div className="card table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{t('fields.username')}</th>
-              <th>{t('fields.role')}</th>
-              <th>{t('users.lastLogin')}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {users.data?.map((u) => (
-              <tr key={u.id} className={u.disabled ? 'disabled' : undefined}>
-                <td>
-                  <div className="user-cell">
-                    <Avatar user={u} size={36} />
-                    <div>
-                      <strong>{u.username}</strong>
-                      {u.display_name && <div className="muted small">{u.display_name}</div>}
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  {t(`roles.${u.role}`)}
-                  {u.disabled && <span className="badge">{t('users.disabled')}</span>}
-                  {u.mfa_enabled && <span className="badge">{t('users.mfa')}</span>}
-                  {u.sso && <span className="badge">SSO</span>}
-                </td>
-                <td className="muted small">{u.last_login_at ? new Date(u.last_login_at.replace(' ', 'T') + 'Z').toLocaleString() : '–'}</td>
-                <td className="actions">
-                  <button onClick={() => setEditing(u)}>{t('actions.edit')}</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <AnimatePresence>
-        {editing && (
-          <UserDialog
-            key={editing === 'new' ? 'new' : editing.id}
-            user={editing === 'new' ? null : editing}
-            me={me}
-            libraries={libs.data ?? []}
-            minLength={minLength}
-            onClose={() => setEditing(null)}
-          />
-        )}
-      </AnimatePresence>
-    </>
+      {users.isError && <p className="error">{t('errors.network')}</p>}
+      <section className="card" aria-label={t('users.title')}>
+        <div className="user-head" aria-hidden="true">
+          <span>{t('fields.username')}</span>
+          <span>{t('fields.role')}</span>
+          <span>{t('users.lastLogin')}</span>
+          <span>{t('users.action')}</span>
+        </div>
+        {users.data?.map((u) => (
+          <div key={u.id} className="row user">
+            <Avatar user={u} size={44} className={u.disabled ? 'dim' : ''} />
+            <div className={`row-text${u.disabled ? ' dim' : ''}`}>
+              <span className="row-title">
+                {u.display_name || u.username}
+                {u.disabled && <span className="chip warn">{t('users.disabled')}</span>}
+                {u.mfa_enabled && <span className="chip">{t('users.mfa')}</span>}
+                {u.sso && <span className="chip">SSO</span>}
+              </span>
+              <span className="row-hint">@{u.username}</span>
+            </div>
+            <span className="user-role">
+              <span className={`chip${u.role === 'admin' ? ' accent' : ''}`}>{t(`roles.${u.role}`)}</span>
+            </span>
+            <span className="row-hint user-last">{u.last_login_at ? new Date(u.last_login_at.replace(' ', 'T') + 'Z').toLocaleString() : '–'}</span>
+            <div className="row-actions">
+              <button type="button" className="btn wide" onClick={() => setEditing(u)} aria-label={`${t('actions.edit')}: ${u.username}`}>
+                <PencilIcon />
+                {t('actions.edit')}
+              </button>
+            </div>
+          </div>
+        ))}
+      </section>
+      {editing && (
+        <UserSheet
+          key={editing === 'new' ? 'new' : editing.id}
+          user={editing === 'new' ? null : editing}
+          me={me}
+          libraries={libs.data ?? []}
+          minLength={minLength}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
   )
 }
 
-function UserDialog(props: {
+function UserSheet(props: {
   user: User | null
   me: User
   libraries: Library[]
@@ -139,19 +143,24 @@ function UserDialog(props: {
   }
 
   return (
-    <motion.div className="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div
-        className="card dialog"
-        role="dialog"
-        aria-modal
-        initial={{ opacity: 0, y: 30, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 20, scale: 0.97 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2>{user ? user.username : t('users.add')}</h2>
-        <form className="form" onSubmit={submit}>
+    <Sheet
+      open
+      title={user ? user.username : t('users.add')}
+      subtitle={user?.display_name ?? undefined}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            {t('actions.cancel')}
+          </button>
+          <button type="submit" form="user-form" className="btn primary" disabled={save.isPending}>
+            {t('actions.save')}
+          </button>
+        </>
+      }
+    >
+      <form id="user-form" className="form user-form" onSubmit={submit}>
+        <section className="sheet-sec">
           <label>
             {t('fields.username')}
             <input required autoCapitalize="none" autoComplete="off" value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} />
@@ -174,88 +183,79 @@ function UserDialog(props: {
               <small className="muted">{t('fields.passwordHint', { count: minLength })}</small>
             </label>
           )}
-          <label>
+        </section>
+        <section className="sheet-sec">
+          <span className="sheet-label" id="user-role">
             {t('fields.role')}
-            <select value={d.role} onChange={(e) => setD({ ...d, role: e.target.value as Role })}>
-              {(['reader', 'librarian', 'admin'] as const).map((r) => (
-                <option key={r} value={r}>
-                  {t(`roles.${r}`)}
-                </option>
-              ))}
-            </select>
-            <small className="muted">{t(`roles.${d.role}Hint`)}</small>
-          </label>
-          {d.role !== 'admin' && (
-            <fieldset>
-              <legend>{t('users.libraries')}</legend>
-              {libraries.length === 0 && <p className="muted small">{t('users.noLibraries')}</p>}
-              {libraries.map((l) => (
-                <label key={l.id} className="check">
-                  <input type="checkbox" checked={d.library_ids.includes(l.id)} onChange={() => toggleLib(l.id)} />
-                  {l.name}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {d.role !== 'admin' && (
-            <fieldset>
-              <legend>{t('users.ageLimit')}</legend>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={d.max_age_rating !== null}
-                  onChange={(e) => setD({ ...d, max_age_rating: e.target.checked ? 12 : null })}
-                />
-                {t('users.limitAge')}
-              </label>
-              {d.max_age_rating !== null && (
-                <>
-                  <label>
-                    {t('users.maxAge')}
-                    <input
-                      type="number"
-                      min={0}
-                      max={21}
-                      value={d.max_age_rating}
-                      onChange={(e) => setD({ ...d, max_age_rating: Number(e.target.value) })}
-                    />
-                  </label>
-                  <label className="check">
-                    <input type="checkbox" checked={d.allow_unrated} onChange={(e) => setD({ ...d, allow_unrated: e.target.checked })} />
-                    {t('users.allowUnrated')}
-                  </label>
-                </>
-              )}
-            </fieldset>
-          )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={d.auto_approve_requests}
-              onChange={(e) => setD({ ...d, auto_approve_requests: e.target.checked })}
-            />
-            {t('users.autoApprove')}
-          </label>
-          {!self && (
-            <label className="check">
-              <input type="checkbox" checked={d.disabled} onChange={(e) => setD({ ...d, disabled: e.target.checked })} />
-              {t('users.disable')}
-            </label>
-          )}
-          {save.isError && <p className="error">{errorText(t, save.error)}</p>}
-          <div className="buttons">
-            <button type="button" onClick={onClose}>
-              {t('actions.cancel')}
-            </button>
-            <button className="primary" disabled={save.isPending}>
-              {t('actions.save')}
-            </button>
+          </span>
+          <div className="seg stretch" role="group" aria-labelledby="user-role">
+            {(['reader', 'librarian', 'admin'] as const).map((r) => (
+              <button key={r} type="button" aria-pressed={d.role === r} onClick={() => setD({ ...d, role: r })}>
+                {t(`roles.${r}`)}
+              </button>
+            ))}
           </div>
-        </form>
+          <small className="muted">{t(`roles.${d.role}Hint`)}</small>
+        </section>
+        {d.role !== 'admin' && (
+          <section className="sheet-sec">
+            <span className="sheet-label">{t('users.libraries')}</span>
+            {libraries.length === 0 && <p className="muted small">{t('users.noLibraries')}</p>}
+            {libraries.map((l) => (
+              <label key={l.id} className="check-row">
+                <input type="checkbox" className="chk" checked={d.library_ids.includes(l.id)} onChange={() => toggleLib(l.id)} />
+                {l.name}
+              </label>
+            ))}
+          </section>
+        )}
+        {d.role !== 'admin' && (
+          <section className="sheet-sec">
+            <span className="sheet-label">{t('users.ageLimit')}</span>
+            <label className="check-row">
+              <input type="checkbox" className="chk" checked={d.max_age_rating !== null} onChange={(e) => setD({ ...d, max_age_rating: e.target.checked ? 12 : null })} />
+              {t('users.limitAge')}
+            </label>
+            {d.max_age_rating !== null && (
+              <>
+                <label>
+                  {t('users.maxAge')}
+                  <input type="number" min={0} max={21} value={d.max_age_rating} onChange={(e) => setD({ ...d, max_age_rating: Number(e.target.value) })} />
+                </label>
+                <label className="check-row">
+                  <input type="checkbox" className="chk" checked={d.allow_unrated} onChange={(e) => setD({ ...d, allow_unrated: e.target.checked })} />
+                  {t('users.allowUnrated')}
+                </label>
+              </>
+            )}
+          </section>
+        )}
+        <section className="sheet-sec">
+          <div className="toggle">
+            <span id="user-auto">{t('users.autoApprove')}</span>
+            <button
+              type="button"
+              className="switch"
+              role="switch"
+              aria-checked={d.auto_approve_requests}
+              aria-labelledby="user-auto"
+              onClick={() => setD({ ...d, auto_approve_requests: !d.auto_approve_requests })}
+            />
+          </div>
+          {!self && (
+            <div className="toggle">
+              <span id="user-off">{t('users.disable')}</span>
+              <button type="button" className="switch" role="switch" aria-checked={d.disabled} aria-labelledby="user-off" onClick={() => setD({ ...d, disabled: !d.disabled })} />
+            </div>
+          )}
+        </section>
+        {save.isError && <p className="error">{errorText(t, save.error)}</p>}
+      </form>
 
-        {user && (
+      {user && (
+        <section className="sheet-sec">
           <form
-            className="form row"
+            className="form user-reset"
             onSubmit={(e) => {
               e.preventDefault()
               reset.mutate()
@@ -265,14 +265,20 @@ function UserDialog(props: {
               {t('users.resetPassword')}
               <input type="password" autoComplete="new-password" minLength={minLength} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </label>
-            <button disabled={reset.isPending}>{t('users.setPassword')}</button>
-            {reset.isSuccess && <span className="ok">{t('users.passwordSet')}</span>}
-            {reset.isError && <span className="error">{errorText(t, reset.error)}</span>}
+            <button className="btn" disabled={reset.isPending}>
+              {t('users.setPassword')}
+            </button>
           </form>
-        )}
-        {user?.mfa_enabled && !self && (
-          <div className="danger">
+          {reset.isSuccess && <span className="ok">{t('users.passwordSet')}</span>}
+          {reset.isError && <span className="error">{errorText(t, reset.error)}</span>}
+        </section>
+      )}
+      {user && !self && (
+        <section className="sheet-sec user-danger">
+          {user.mfa_enabled && (
             <button
+              type="button"
+              className="btn danger"
               disabled={resetMFA.isPending}
               onClick={() => {
                 if (window.confirm(t('users.resetMfaConfirm', { name: user.username }))) resetMFA.mutate()
@@ -280,24 +286,21 @@ function UserDialog(props: {
             >
               {t('users.resetMfa')}
             </button>
-            {resetMFA.isError && <span className="error">{errorText(t, resetMFA.error)}</span>}
-          </div>
-        )}
-        {user && !self && (
-          <div className="danger">
-            <button
-              className="danger"
-              disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm(t('users.deleteConfirm', { name: user.username }))) remove.mutate()
-              }}
-            >
-              {t('users.delete')}
-            </button>
-            {remove.isError && <span className="error">{errorText(t, remove.error)}</span>}
-          </div>
-        )}
-      </motion.div>
-    </motion.div>
+          )}
+          <button
+            type="button"
+            className="btn danger"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm(t('users.deleteConfirm', { name: user.username }))) remove.mutate()
+            }}
+          >
+            {t('users.delete')}
+          </button>
+          {resetMFA.isError && <span className="error">{errorText(t, resetMFA.error)}</span>}
+          {remove.isError && <span className="error">{errorText(t, remove.error)}</span>}
+        </section>
+      )}
+    </Sheet>
   )
 }
