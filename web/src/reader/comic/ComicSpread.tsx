@@ -31,14 +31,21 @@ type Props = {
  */
 export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done, phone, renderPage }: Props) {
   const draw = renderPage ?? ((p: PageInfo, half?: 'left' | 'right') => <ComicPage bookId={bookId} page={p} half={half} />)
-  const two = spread.slots === 2
+  const two = spread.slots === 2 && !spread.blank
   const ordered = spread.pages.length === 2 && rtl ? [spread.pages[1], spread.pages[0]] : spread.pages
   const read = Math.round(2 + done * 12)
   const rest = Math.round(2 + (1 - done) * 12)
   return (
-    <div className={phone ? (isArt(spread) ? 'cspread cspread-phone cspread-art' : 'cspread cspread-phone') : 'cspread'}>
+    <div className={spread.blank ? 'cspread cspread-closed' : phone ? (isArt(spread) ? 'cspread cspread-phone cspread-art' : 'cspread cspread-phone') : 'cspread'}>
       <div className="cspread-pages">
-        {spread.half ? (
+        {spread.blank ? (
+          // A lone page of a two-page layout: the other side is bare desk.
+          <>
+            {spread.blank === 'left' && <div className="cslot cslot-empty" />}
+            <div className="cslot cslot-solo">{draw(spread.pages[0])}</div>
+            {spread.blank === 'right' && <div className="cslot cslot-empty" />}
+          </>
+        ) : spread.half ? (
           <div className="cslot">
             {draw(spread.pages[0], spread.half)}
           </div>

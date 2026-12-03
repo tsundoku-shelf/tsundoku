@@ -11,6 +11,11 @@ export type Spread = {
   last: number
   /** Phone, "separate": one half of a double-page artwork (the file is shown twice, half each). */
   half?: 'left' | 'right'
+  /**
+   * Double mode, a lone page: the screen side that stays empty (the desk shows there), so the spread keeps two
+   * slots and turns like any other. A closed book: the cover on the front side, a lone last page on the back side.
+   */
+  blank?: 'left' | 'right'
 }
 
 export const isWide = (p: PageInfo) => p.width > p.height && p.height > 0
@@ -19,12 +24,14 @@ export const isArt = (s: Spread) => !s.half && s.pages.length === 1 && isWide(s.
 
 /**
  * Groups pages into spreads. Wide pages stand alone as a spread in double mode. With `split`
- * (phone, one page per screen) a wide page becomes two screens, in reading order.
+ * (phone, one page per screen) a wide page becomes two screens, in reading order. In double mode a lone page
+ * keeps two slots with one side empty (`blank`): the cover lies on the front side of a closed book (right for
+ * left to right, left for right to left), any other lone page on the side where it falls in a pair.
  */
-export function buildSpreads(pages: PageInfo[], double: boolean, coverAlone: boolean, split?: { rtl: boolean }): Spread[] {
+export function buildSpreads(pages: PageInfo[], double: boolean, coverAlone: boolean, split?: { rtl: boolean }, rtl = false): Spread[] {
   const out: Spread[] = []
-  const push = (ps: PageInfo[], wide = false, half?: 'left' | 'right') =>
-    out.push({ pages: ps, slots: wide || ps.length === 2 ? 2 : 1, wide, first: ps[0].n, last: ps[ps.length - 1].n, ...(half ? { half } : {}) })
+  const push = (ps: PageInfo[], wide = false, half?: 'left' | 'right', blank?: 'left' | 'right') =>
+    out.push({ pages: ps, slots: wide || blank || ps.length === 2 ? 2 : 1, wide, first: ps[0].n, last: ps[ps.length - 1].n, ...(half ? { half } : {}), ...(blank ? { blank } : {}) })
   if (!double) {
     for (const p of pages) {
       if (split && isWide(p)) {
@@ -36,7 +43,7 @@ export function buildSpreads(pages: PageInfo[], double: boolean, coverAlone: boo
   }
   let i = 0
   if (coverAlone && pages.length > 0 && !isWide(pages[0])) {
-    push([pages[0]])
+    push([pages[0]], false, undefined, rtl ? 'right' : 'left')
     i = 1
   }
   while (i < pages.length) {
@@ -49,7 +56,7 @@ export function buildSpreads(pages: PageInfo[], double: boolean, coverAlone: boo
       push([p, next])
       i += 2
     } else {
-      push([p])
+      push([p], false, undefined, rtl ? 'left' : 'right')
       i += 1
     }
   }

@@ -35,21 +35,14 @@
 .bk-back-cover .bk-host { visibility: hidden; }
 .bk-back-cover .bk-book { box-shadow: none; }
 
-/* Paper: a soft shadow over the spine; on dark paper a light crease so the gutter stays visible. */
+/* Paper: a soft shadow over the spine, deeper and wider on dark paper so the fold stays visible. */
 .bk-gutter { position: absolute; z-index: 2; top: 0; bottom: 0; left: calc(50% - 80px); width: 160px; display: flex; pointer-events: none;
   background: linear-gradient(90deg, transparent 0%, rgb(60 45 25 / 0.03) 26%, rgb(60 45 25 / 0.12) 45%, rgb(60 45 25 / 0.26) 50%, rgb(60 45 25 / 0.12) 55%, rgb(60 45 25 / 0.03) 74%, transparent 100%); }
-.bk[data-dark='true'] .bk-gutter { background: none; left: calc(50% - 110px); width: 220px; }
-/* Dark paper: a deep shadow in the fold (multiply) and, on both sides of it, a faint light band where the page curves up and
-   catches the light (screen), so the fold still reads on paper that cannot get much darker. */
-.bk[data-dark='true'] .bk-gutter::before, .bk[data-dark='true'] .bk-gutter::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
-.bk[data-dark='true'] .bk-gutter::before { mix-blend-mode: multiply;
-  background: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.06) 14%, rgb(0 0 0 / 0.2) 26%, rgb(0 0 0 / 0.38) 36%, rgb(0 0 0 / 0.54) 44%, rgb(0 0 0 / 0.64) 50%, rgb(0 0 0 / 0.54) 56%, rgb(0 0 0 / 0.38) 64%, rgb(0 0 0 / 0.2) 74%, rgb(0 0 0 / 0.06) 86%, transparent 100%); }
-.bk[data-dark='true'] .bk-gutter::after { mix-blend-mode: screen;
-  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.03) 6%, rgb(255 255 255 / 0.075) 16%, rgb(255 255 255 / 0.03) 28%, transparent 34%, transparent 66%, rgb(255 255 255 / 0.03) 72%, rgb(255 255 255 / 0.075) 84%, rgb(255 255 255 / 0.03) 94%, transparent 100%); }
+.bk[data-dark='true'] .bk-gutter { left: calc(50% - 100px); width: 200px;
+  background: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.024) 10%, rgb(0 0 0 / 0.085) 20%, rgb(0 0 0 / 0.195) 30%, rgb(0 0 0 / 0.366) 40%, rgb(0 0 0 / 0.525) 47%, rgb(0 0 0 / 0.61) 50%, rgb(0 0 0 / 0.525) 53%, rgb(0 0 0 / 0.366) 60%, rgb(0 0 0 / 0.195) 70%, rgb(0 0 0 / 0.085) 80%, rgb(0 0 0 / 0.024) 90%, transparent 100%); }
 .bk-dot { display: block; height: 100%; }
 .bk-crease { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; background: rgb(17 17 17 / 0.35); }
 .bk[data-dark='true'] .bk-crease { background: rgb(244 241 234 / 0.35); }
-[data-theme='tusche'] .bk[data-dark='true'] .bk-gutter::before, [data-theme='tusche'] .bk[data-dark='true'] .bk-gutter::after { display: none; }
 [data-theme='tusche'] .bk-gutter, [data-theme='tusche'] .bk[data-dark='true'] .bk-gutter { left: calc(50% - 92.5px); width: 185px; background: transparent; }
 
 .bk-edge { position: absolute; z-index: 2; top: 3px; bottom: 3px; background: var(--edge); pointer-events: none; transition: width 0.4s ease; }
@@ -65,8 +58,8 @@
 .bk[data-chrome='true'] .bk-spread .bk-num { opacity: 0; }
 
 .bk-back { position: absolute; inset: 0; overflow: hidden; background: var(--rd-page); }
-.bk[data-dark='true'] .curl-spine.left { background: linear-gradient(90deg, rgb(255 255 255 / 0.08), transparent); }
-.bk[data-dark='true'] .curl-spine.right { background: linear-gradient(270deg, rgb(255 255 255 / 0.08), transparent); }
+.bk[data-dark='true'] .curl-spine.left { background: linear-gradient(90deg, rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.08) 45%, transparent); }
+.bk[data-dark='true'] .curl-spine.right { background: linear-gradient(270deg, rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.08) 45%, transparent); }
 
 /* ---- bottom bar ---- */
 .reader.bk .rd-bottom { align-items: stretch; }
@@ -121,7 +114,7 @@
 .bk-stage { transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* Book edge: a light shadow along the spine (Ink: a strip of halftone dots) and a page-edge stack on the right. */
 .bk-spine { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 34px; display: flex; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.06) 40%, transparent); }
-.bk[data-dark='true'] .bk-spine { background: linear-gradient(90deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03) 55%, transparent); }
+.bk[data-dark='true'] .bk-spine { background: linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.1) 45%, transparent); }
 [data-theme='tusche'] .bk-spine, [data-theme='tusche'] .bk[data-dark='true'] .bk-spine { width: 92px; background: transparent; }
 /* The back of a single sheet shows the page through the paper, mirrored. */
 .bk-see-through .bk-host { opacity: 0.1; transform: scaleX(-1); }

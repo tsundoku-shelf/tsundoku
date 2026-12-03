@@ -18,6 +18,7 @@ import type { ComicSettings } from '../settings'
 import { readerType } from '../settings'
 import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
 import type { EngineProps, PageInfo } from '../types'
+import { ThumbStrip } from '../ThumbStrip'
 import { useSize } from '../useSize'
 import { PdfContext, type PdfCtx } from './context'
 import { PdfDoc } from './document'
@@ -158,7 +159,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     [real, ratio],
   )
   const double = !narrow && (s.pages === 'double' || (s.pages === 'auto' && ratio <= 1 && w > h && w >= 900))
-  const spreads = useMemo(() => buildSpreads(layout, double, s.coverAlone), [layout, double, s.coverAlone])
+  const spreads = useMemo(() => buildSpreads(layout, double, s.coverAlone, undefined, rtl), [layout, double, s.coverAlone, rtl])
   const index = spreadIndexOf(spreads, page)
   const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit)
   // Spreads (whole double-page artworks) always slide.
@@ -388,6 +389,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     const sp = spreads[i]
     const still = (p: PageInfo, half?: 'left' | 'right') => <PdfPage page={p} w={real[p.n - 1].width} h={real[p.n - 1].height} half={half} current={false} zoom={1} query="" focus={null} select={false} numbers={s.pageNumbers} />
     if (sp.wide) return still(sp.pages[0], side)
+    if (sp.blank) return side === sp.blank ? <span className="curl-void" /> : still(sp.pages[0])
     if (sp.pages.length === 2) {
       const ordered = rtl ? [sp.pages[1], sp.pages[0]] : sp.pages
       return still(ordered[side === 'left' ? 0 : 1])
@@ -582,22 +584,14 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
                   {t(`reader.direction.${rtl ? 'rtl' : 'ltr'}`)}
                 </span>
                 <div className="rd-mid">
-                  <ul className="rd-thumbs" aria-label={t('reader.thumbnails')}>
-                    {spreads.slice(Math.max(0, index - 5), index + 6).map((sp, k) => {
-                      const i = Math.max(0, index - 5) + k
-                      return (
-                        <li key={sp.first}>
-                          <button type="button" aria-label={t('reader.goToPage', { n: sp.first })} aria-current={i === index ? 'page' : undefined} onClick={() => turner.current?.goTo(i)}>
-                            {sp.pages.map((p) => (
-                              <span key={p.n} className="rd-thumb">
-                                <PdfThumb n={p.n} />
-                              </span>
-                            ))}
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <ThumbStrip
+                    spreads={spreads}
+                    index={index}
+                    label={t('reader.thumbnails')}
+                    goToLabel={(n) => t('reader.goToPage', { n })}
+                    onGo={(i) => turner.current?.goTo(i)}
+                    renderThumb={(n) => <PdfThumb n={n} />}
+                  />
                   <div className="pdf-track">
                     <input
                       type="range"

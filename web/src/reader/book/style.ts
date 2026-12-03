@@ -26,7 +26,7 @@ export const PAPER_DARK: Record<Exclude<Paper, 'custom'>, PaperDef> = {
   lavender: { bg: '#221e2c', fg: '#dcd6e8', dark: true },
 }
 
-/** Text colours that can be chosen instead of the one that comes with the paper. */
+/** Text colours that can be chosen instead of the one that comes with the paper (on light paper). */
 export const INK_DEFS: Record<Exclude<Ink, 'auto' | 'custom'>, string> = {
   black: '#111111',
   graphite: '#43413c',
@@ -34,6 +34,16 @@ export const INK_DEFS: Record<Exclude<Ink, 'auto' | 'custom'>, string> = {
   navy: '#1d2f5a',
   forest: '#1f4030',
   wine: '#5a1f2b',
+  chalk: '#2f2c26',
+}
+/** The same inks on dark paper: same hue, light enough to read. */
+export const INK_DARK: Record<Exclude<Ink, 'auto' | 'custom'>, string> = {
+  black: '#f4f1ea',
+  graphite: '#c4c0b6',
+  brown: '#e2c6a2',
+  navy: '#aec2f0',
+  forest: '#a8d6ba',
+  wine: '#eab0ba',
   chalk: '#f1ede3',
 }
 
@@ -99,10 +109,19 @@ export function darken(hex: string, lightness: number, chroma: number): string {
   return L <= 0.45 ? hex : fromOklch(lightness, Math.min(C * chroma, 0.05), h)
 }
 
+/** The text colour an ink has on light or dark paper (null for "auto"). A custom colour that is too dark/light for the paper gets a counterpart of the same hue. */
+export function inkOf(s: Pick<BookSettings, 'ink' | 'customInk'>, dark: boolean): string | null {
+  if (s.ink === 'auto') return null
+  if (s.ink !== 'custom') return (dark ? INK_DARK : INK_DEFS)[s.ink]
+  const [L, C, h] = toOklch(s.customInk)
+  if (dark) return L >= 0.7 ? s.customInk : fromOklch(0.82, Math.min(C, 0.12), h)
+  return L <= 0.55 ? s.customInk : fromOklch(0.35, Math.min(C, 0.1), h)
+}
+
 /** The paper with the text colour of the settings applied ("auto" keeps the paper's own). */
 export function withInk(paper: PaperDef, s: Pick<BookSettings, 'ink' | 'customInk'>): PaperDef {
-  if (s.ink === 'auto') return paper
-  const fg = s.ink === 'custom' ? s.customInk : INK_DEFS[s.ink]
+  const fg = inkOf(s, paper.dark)
+  if (fg === null) return paper
   // A text colour that would vanish on this paper is ignored.
   const [hi, lo] = [luminance(fg), luminance(paper.bg)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05) < 3 ? paper : { ...paper, fg }

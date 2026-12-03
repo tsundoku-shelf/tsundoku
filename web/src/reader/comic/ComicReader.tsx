@@ -11,6 +11,7 @@ import type { ComicSettings } from '../settings'
 import { readerType } from '../settings'
 import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
 import type { EngineProps, PageInfo } from '../types'
+import { ThumbStrip } from '../ThumbStrip'
 import { useSize } from '../useSize'
 import { ComicPage } from './ComicPage'
 import { ComicSettingsPanel } from './ComicSettingsPanel'
@@ -85,7 +86,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
   const narrow = screen.w > 0 && screen.w < 700 && screen.h >= screen.w
   const double = !vertical && !narrow && (s.pages === 'double' || (s.pages === 'auto' && w > h && w >= 900))
   const split = narrow && !vertical && s.twoPage === 'separate'
-  const spreads = useMemo(() => buildSpreads(pages, double, s.coverAlone, split ? { rtl } : undefined), [pages, double, s.coverAlone, split, rtl])
+  const spreads = useMemo(() => buildSpreads(pages, double, s.coverAlone, split ? { rtl } : undefined, rtl), [pages, double, s.coverAlone, split, rtl])
   const index = spreadIndexOf(spreads, page, split ? sub : 0)
   const ratio = useMemo(() => pageRatio(pages), [pages])
   const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit)
@@ -244,6 +245,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
                 const sp = spreads[i]
                 if (sp.half) return <ComicPage bookId={book.id} page={sp.pages[0]} half={sp.half} />
                 if (sp.wide) return <ComicPage bookId={book.id} page={sp.pages[0]} half={side} />
+                if (sp.blank) return side === sp.blank ? <span className="curl-void" /> : <ComicPage bookId={book.id} page={sp.pages[0]} />
                 if (sp.pages.length === 2) {
                   const screen = rtl ? [sp.pages[1], sp.pages[0]] : sp.pages
                   return <ComicPage bookId={book.id} page={screen[side === 'left' ? 0 : 1]} />
@@ -364,27 +366,14 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
             </span>
             <div className="rd-mid">
               {!vertical && (
-                <ul className="rd-thumbs" aria-label={t('reader.thumbnails')}>
-                  {spreads.slice(Math.max(0, index - 5), index + 6).map((sp, k) => {
-                    const i = Math.max(0, index - 5) + k
-                    return (
-                      <li key={sp.first}>
-                        <button
-                          type="button"
-                          aria-label={t('reader.goToPage', { n: sp.first })}
-                          aria-current={i === index ? 'page' : undefined}
-                          onClick={() => turner.current?.goTo(i)}
-                        >
-                          {sp.pages.map((p) => (
-                            <span key={p.n} className="rd-thumb">
-                              <img src={thumbUrl(book.id, p.n)} alt="" loading="lazy" decoding="async" draggable={false} />
-                            </span>
-                          ))}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <ThumbStrip
+                  spreads={spreads}
+                  index={index}
+                  label={t('reader.thumbnails')}
+                  goToLabel={(n) => t('reader.goToPage', { n })}
+                  onGo={(i) => turner.current?.goTo(i)}
+                  renderThumb={(n) => <img src={thumbUrl(book.id, n)} alt="" loading="lazy" decoding="async" draggable={false} />}
+                />
               )}
               <input
                 type="range"

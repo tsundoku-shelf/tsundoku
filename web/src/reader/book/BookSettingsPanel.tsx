@@ -5,7 +5,7 @@ import { FONTS, type BookSettings, type Desk, type Ink, type Paper, type Scope }
 import { ScopeSeg, Section, Seg, Slider, Switch, Tiles } from '../ui'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 import { FONT_DEFS } from './fonts'
-import { FONT_SIZES, DESK_DARK, DESK_DEFS, deskOf, INK_DEFS, isDark, paperOf, PAPER_DEFS } from './style'
+import { FONT_SIZES, DESK_DARK, DESK_DEFS, deskOf, INK_DARK, INK_DEFS, inkOf, isDark, luminance, paperOf, PAPER_DEFS } from './style'
 
 const ICON = {
   pages: 'M4 5h7v14H4zM13 5h7v14h-7z',
@@ -37,6 +37,7 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
   const dark = isDark(s)
   const custom = paperOf({ paper: 'custom', customPaper: s.customPaper }, ink, dark)
   const current = paperOf(s, ink, dark)
+  const customInk = inkOf({ ink: 'custom', customInk: s.customInk }, current.dark) ?? s.customInk
   const inkNames = Object.keys(INK_DEFS) as Exclude<Ink, 'auto' | 'custom'>[]
   const deskNames = Object.keys(DESK_DEFS) as Exclude<Desk, 'auto' | 'custom'>[]
   const paperName = t(`reader.book.paper.${s.paper}`)
@@ -141,7 +142,7 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
             <span aria-hidden="true">A</span>
           </button>
           {inkNames.map((k) => (
-            <button key={k} type="button" className="rd-paper rd-inkdot" aria-pressed={s.ink === k} title={t(`reader.book.ink.${k}`)} aria-label={t(`reader.book.ink.${k}`)} style={{ background: INK_DEFS[k], color: k === 'chalk' ? '#111111' : '#ffffff' }} onClick={() => set({ ink: k })} />
+            <button key={k} type="button" className="rd-paper rd-inkdot" aria-pressed={s.ink === k} title={t(`reader.book.ink.${k}`)} aria-label={t(`reader.book.ink.${k}`)} style={{ background: (current.dark ? INK_DARK : INK_DEFS)[k], color: luminance((current.dark ? INK_DARK : INK_DEFS)[k]) > 0.4 ? '#111111' : '#ffffff' }} onClick={() => set({ ink: k })} />
           ))}
           <button
             type="button"
@@ -150,7 +151,7 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
             aria-expanded={picking === 'ink'}
             title={t('reader.book.ink.custom')}
             aria-label={t('reader.book.ink.custom')}
-            style={s.ink === 'custom' ? { background: s.customInk, color: '#ffffff', mixBlendMode: 'normal' } : undefined}
+            style={s.ink === 'custom' ? { background: customInk, color: luminance(customInk) > 0.4 ? '#111111' : '#ffffff', mixBlendMode: 'normal' } : undefined}
             onClick={() => {
               if (s.ink !== 'custom') set({ ink: 'custom' })
               toggle('ink')
