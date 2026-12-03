@@ -113,3 +113,8 @@
   .bundle:hover .bundle-hopper { transform: none; }
   .bundle:hover .fan-c { translate: calc(var(--off) * var(--spread)) 0; }
 }
+
+/* Tags never leave their item: border-box, ellipsis, the cell clips what is left */
+.shelf-tag-cell { min-width: 0; overflow: hidden; box-sizing: border-box; }
+.shelf-tag-cell .tag { box-sizing: border-box; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-tag-cell .mini-bar { box-sizing: border-box; }
