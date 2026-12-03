@@ -223,20 +223,22 @@ func (s *Store) DeleteIndexer(ctx context.Context) error {
 
 // ClientRecord is a stored download client, with secrets in clear text.
 type ClientRecord struct {
-	ID        int64
-	Name      string
-	Kind      Kind
-	Protocol  Protocol
-	BaseURL   string
-	Username  string
-	Password  string
-	APIKey    string
-	Category  string
-	Enabled   bool
-	Priority  int
-	Mapping   PathMapping
-	CreatedAt string
-	UpdatedAt string
+	ID       int64
+	Name     string
+	Kind     Kind
+	Protocol Protocol
+	BaseURL  string
+	Username string
+	Password string
+	APIKey   string
+	Category string
+	Enabled  bool
+	Priority int
+	Mapping  PathMapping
+	// RemoveAfterImport takes the download out of the client once it is imported.
+	RemoveAfterImport bool
+	CreatedAt         string
+	UpdatedAt         string
 }
 
 // Config returns what NewClient needs.
@@ -256,6 +258,8 @@ type ClientInput struct {
 	Enabled  bool
 	Priority int
 	Mapping  PathMapping
+	// RemoveAfterImport nil: keep the stored value; a new client gets true for usenet, false for torrents.
+	RemoveAfterImport *bool
 }
 
 // Normalize validates the input and cleans it up. needSecret requires the API key of SABnzbd.
@@ -315,14 +319,14 @@ func (in *ClientInput) Normalize(needSecret bool) error {
 	return nil
 }
 
-const clientCols = `id, name, kind, protocol, base_url, username, password, api_key, category, enabled, priority, remote_path, local_path, created_at, updated_at`
+const clientCols = `id, name, kind, protocol, base_url, username, password, api_key, category, enabled, priority, remote_path, local_path, remove_after_import, created_at, updated_at`
 
 func (s *Store) scanClient(row interface{ Scan(...any) error }) (*ClientRecord, error) {
 	var c ClientRecord
 	var pw, key []byte
 	var kind, proto string
 	if err := row.Scan(&c.ID, &c.Name, &kind, &proto, &c.BaseURL, &c.Username, &pw, &key, &c.Category, &c.Enabled, &c.Priority,
-		&c.Mapping.Remote, &c.Mapping.Local, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		&c.Mapping.Remote, &c.Mapping.Local, &c.RemoveAfterImport, &c.CreatedAt, &c.UpdatedAt); err != nil {
 		return nil, err
 	}
 	c.Kind, c.Protocol = Kind(kind), Protocol(proto)
@@ -368,14 +372,18 @@ func (s *Store) CreateClient(ctx context.Context, in ClientInput) (*ClientRecord
 	if err := in.Normalize(true); err != nil {
 		return nil, err
 	}
+	remove := in.Kind.Protocol() == Usenet
+	if in.RemoveAfterImport != nil {
+		remove = *in.RemoveAfterImport
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO download_clients (name, kind, protocol, base_url, username, category, enabled, priority, remote_path, local_path)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.Name, in.Kind, in.Kind.Protocol(), in.BaseURL, in.Username, in.Category,
-		in.Enabled, in.Priority, in.Mapping.Remote, in.Mapping.Local)
+	res, err := tx.ExecContext(ctx, `INSERT INTO download_clients (name, kind, protocol, base_url, username, category, enabled, priority, remote_path, local_path, remove_after_import)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.Name, in.Kind, in.Kind.Protocol(), in.BaseURL, in.Username, in.Category,
+		in.Enabled, in.Priority, in.Mapping.Remote, in.Mapping.Local, remove)
 	if err != nil {
 		return nil, err
 	}
@@ -422,15 +430,19 @@ func (s *Store) UpdateClient(ctx context.Context, id int64, in ClientInput) (*Cl
 	if err := in.Normalize(need); err != nil {
 		return nil, err
 	}
+	remove := cur.RemoveAfterImport
+	if in.RemoveAfterImport != nil {
+		remove = *in.RemoveAfterImport
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `UPDATE download_clients SET name = ?, kind = ?, protocol = ?, base_url = ?, username = ?, category = ?,
-		enabled = ?, priority = ?, remote_path = ?, local_path = ?, updated_at = datetime('now') WHERE id = ?`,
+		enabled = ?, priority = ?, remote_path = ?, local_path = ?, remove_after_import = ?, updated_at = datetime('now') WHERE id = ?`,
 		in.Name, in.Kind, in.Kind.Protocol(), in.BaseURL, in.Username, in.Category, in.Enabled, in.Priority,
-		in.Mapping.Remote, in.Mapping.Local, id); err != nil {
+		in.Mapping.Remote, in.Mapping.Local, remove, id); err != nil {
 		return nil, err
 	}
 	if in.Kind.UsesAPIKey() {

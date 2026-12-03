@@ -134,7 +134,7 @@ enabled) and `failed` (names of providers that did not answer).
 | `approved` | queued for the search; stage 3 picks these up |
 | `searching` | the worker looked and found nothing suitable (or could not search); it tries again later |
 | `downloading` | a download client works on it |
-| `importing` | the download is complete, its path is stored; stage 4 imports it |
+| `importing` | the download is complete, its path is stored; the import worker places the files in the library |
 | `available` | in the library |
 | `failed` | nothing found or the download failed; `status_detail` says why |
 | `denied` | a librarian or admin said no; `status_detail` may hold the reason |
@@ -248,3 +248,63 @@ for librarians and admins), `next_search_at` and the flags `can_pick`, `can_cont
 downloading request as staff also removes it from the client. Migration `0015_request_downloads.sql`.
 The Requests page polls every 5 s while a request is on the move and the Downloads card every 5 s; both
 stop in a hidden tab.
+
+## Stage 4: import into the library
+
+When a download is complete (`importing`) the import worker (`requests.Service.ImportDue`, every 30 s and
+right after the poller completed a download) places its files into a managed library.
+
+### Target library
+
+One library per media type receives imports. An admin chooses it in Settings, Downloads, "Import into"
+(`GET/PUT /requests/import-targets`, admin only; `{"manga": 3}` sets, `null` means automatic). Automatic is
+the only managed library of that type, if there is exactly one. Read-only libraries are never targets.
+Without a target the request fails with `No library to import into for manga...`. Table
+`request_import_targets`, migration `0016_request_import.sql`.
+
+### Picking the files
+
+The download path (a file or a folder, searched recursively) is looked at for the formats a release of
+the media type is scored for (books: EPUB, AZW3, MOBI, PDF; manga and comics: CBZ, CBR, CB7, PDF, EPUB).
+Samples, hidden files, nfo, txt and images are ignored. Nothing is unpacked, except when no such file exists
+and the download holds a single ZIP, RAR or 7z that contains exactly one book or comic file; that file is
+extracted. Several archives, or one with several files, fail with a clear message.
+
+- Book: one file, by the format preference of `score.go`, then by how well the file name fits the title, then size.
+- Manga and comic with a requested volume: the files whose volume number (read from the name like the scanner
+  does) is that volume, best format wins; a single file without any number is taken as that volume. None
+  matches: failed, naming what the download holds.
+- Manga and comic without a volume: every volume of the download, the best format of each.
+
+### Placing
+
+The name follows the scanner's layout (`library.Place`): books `Author/Title (Year).ext` or
+`Author/Series/NN - Title.ext`, manga `Series/Series v01.ext`, comics `Series (Year)/Series #001 (Year).ext`.
+If the request belongs to a series of the target library, that series' folder is used.
+
+- Torrents: hard link when both folders are on the same file system, else copy, so the client keeps seeding.
+- Usenet: moved (link and delete the source; copy and delete across file systems).
+- A file never replaces another one. If the same volume (same number, or same title for a single book) is
+  already in the folder, in any format, nothing is added, and the request becomes `available` with
+  `already in library`. A better format is not swapped in; do that by hand.
+
+Then the library is scanned, the request's provider and ID are stored as the provider ID of the new
+series (manga, comics) or volume (books) and a metadata refresh is queued, so the metadata job matches that title.
+`series_id` and `book_id` of the request point at what was imported (the Available row opens the series, or the
+book if it has none); the status is `available` with `Imported into <library>`. Writing metadata into files and NFOs
+is left to the managed-library writeback as for every file.
+
+After the import a client with "remove after import" set (default on for usenet, off for torrents) removes the
+download, with its files, from the client.
+
+### Errors and retry
+
+A download that is not at the stored path (usually a wrong path mapping of the client), permission denied,
+no matching file or no target library: `failed` with a detail that names the path and the path mapping where
+it matters. Problems that may pass (library folder unavailable, scan failed, database) leave the request in
+`importing` with `import postponed, trying again`, retried after a minute, five times in all. Readers see
+`import failed` instead of the details (they name server folders).
+
+`POST /requests/{id}/import` (librarian, admin) puts a `failed` or `importing` request that has a finished download back to
+`importing` for the worker (409 otherwise). Requests carry `book_id` and `can_retry_import`; clients carry
+`remove_after_import`.

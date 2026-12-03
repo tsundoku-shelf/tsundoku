@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 )
 
@@ -38,6 +39,10 @@ type Service struct {
 	Now func() time.Time
 	// HTTP replaces the HTTP client for Prowlarr and the download clients (tests).
 	HTTP *http.Client
+	// Scans scans the library an import went into; Meta queues the metadata lookup of what was imported
+	// (nil: none). Without Scans nothing can be imported.
+	Scans *library.Manager
+	Meta  *metadata.Service
 
 	// Intervals; the zero value means the default.
 	SearchEvery time.Duration // how often the worker looks for requests to search for (default 30 s)
@@ -53,6 +58,7 @@ type Service struct {
 	clients  map[int64]cachedClient
 	rels     map[int64]cachedReleases
 	status   statusCache
+	imp      importState
 }
 
 type cachedClient struct {
@@ -107,7 +113,11 @@ func (s *Service) Kick() {
 // Run searches and polls until ctx is done.
 func (s *Service) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		s.importLoop(ctx)
+	}()
 	go func() {
 		defer wg.Done()
 		s.searchLoop(ctx)
@@ -702,7 +712,9 @@ func (s *Service) apply(ctx context.Context, r *Request, rec *ClientRecord, item
 		_ = s.Store.Fail(ctx, r.ID, DetailClientError+" ("+rec.Name+")")
 	case StateCompleted, StateSeeding:
 		if it.Progress >= 1 || it.State == StateCompleted {
-			_ = s.Store.Complete(ctx, r.ID, rec.Mapping.Map(contentPath(rec.Kind, *it)))
+			if s.Store.Complete(ctx, r.ID, rec.Mapping.Map(contentPath(rec.Kind, *it))) == nil {
+				s.KickImport()
+			}
 			return
 		}
 		fallthrough

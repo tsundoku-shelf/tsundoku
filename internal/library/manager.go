@@ -91,6 +91,48 @@ func (m *Manager) Start(libID int64, force bool) error {
 	return nil
 }
 
+// ScanNow scans a library and returns when the scan, and what AfterScan queued, is done. A scan that
+// is already running is waited for first (it may have walked the folder before the new file arrived),
+// then a new one is started. The scan is incremental, so this costs little on a library that has not
+// changed.
+func (m *Manager) ScanNow(ctx context.Context, libID int64) error {
+	for {
+		err := m.Start(libID, false)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, ErrScanRunning) {
+			return err
+		}
+		if err := m.sleep(ctx); err != nil {
+			return err
+		}
+	}
+	for {
+		st := m.Status(libID)
+		if !st.Running {
+			if st.Error != "" {
+				return errors.New(st.Error)
+			}
+			return nil
+		}
+		if err := m.sleep(ctx); err != nil {
+			return err
+		}
+	}
+}
+
+func (m *Manager) sleep(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-m.ctx.Done():
+		return m.ctx.Err()
+	case <-time.After(40 * time.Millisecond):
+		return nil
+	}
+}
+
 // Status returns a copy of the scan state of a library.
 func (m *Manager) Status(libID int64) Status {
 	m.mu.Lock()

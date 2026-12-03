@@ -623,7 +623,8 @@
       "enabled": "Use this client",
       "priority": "Priority",
       "remotePath": "Path in the client",
-      "localPath": "Same folder in Tsundoku"
+      "localPath": "Same folder in Tsundoku",
+      "removeAfterImport": "Remove after import"
     },
     "kind": {
       "qbittorrent": "qBittorrent",
@@ -652,6 +653,19 @@
       "editNamed": "Edit {{name}}",
       "delete": "Delete client",
       "deleteConfirm": "Delete {{name}}?"
+    },
+    "removeAfterImportHint": {
+      "torrent": "Off by default: the finished torrent stays in the client and keeps seeding, the library gets a hard link or a copy.",
+      "usenet": "On by default: the files are moved into the library, so the finished download can leave the client."
+    },
+    "import": {
+      "title": "Import into",
+      "intro": "Finished downloads are placed into a managed library of the same type and sorted by Tsundoku's naming scheme. Libraries in read-only mode are never touched.",
+      "auto": "Automatic",
+      "autoOne": "Automatic ({{name}})",
+      "none": "No managed library of this type yet. Imports fail until you add one.",
+      "choose": "Several managed libraries: choose one, or imports fail.",
+      "ok": "Finished downloads go here."
     }
   },
   "req": {
@@ -706,7 +720,7 @@
       "approved": "Approved",
       "searching": "Searching",
       "downloading": "Downloading",
-      "importing": "Importing",
+      "importing": "Importing…",
       "available": "On the shelf",
       "failed": "Failed",
       "denied": "Denied",
@@ -718,7 +732,7 @@
       "approved": "Approved. Waits for the search.",
       "searching": "Looking for a release.",
       "downloading": "A download client is fetching it.",
-      "importing": "Download finished. Waits for the import.",
+      "importing": "Download finished. Importing it into the library.",
       "available": "It is in the library now.",
       "failed": "Nothing could be fetched.",
       "denied": "The request was denied.",
@@ -734,7 +748,18 @@
       "clientError": "The download client reports an error.",
       "notListed": "The download client never listed the download.",
       "grabFailed": "The download client did not accept the release. Trying again soon.",
-      "paused": "Paused"
+      "paused": "Paused",
+      "imported": "Imported into {{library}}.",
+      "importedPlain": "It is in the library now.",
+      "alreadyIn": "Already in the library, nothing was added.",
+      "noImportLibrary": "No managed library to import into for {{type}}. Choose one in Settings, Downloads.",
+      "importRetry": "The import hit a problem and will be tried again soon.",
+      "importFailed": "The finished download could not be imported.",
+      "importMissing": "The downloaded files are not at {{path}}. Check the path mapping of the download client.",
+      "importDenied": "No permission to read {{path}}. Check the folder permissions and the path mapping.",
+      "importDeniedWrite": "No permission to write into {{path}}. Check the permissions of the library folder.",
+      "importNoFile": "No book or comic file found in {{path}}.",
+      "importNoVolume": "The download has no file for volume {{volume}}."
     },
     "action": {
       "approve": "Approve",
@@ -750,7 +775,8 @@
       "searchAgain": "Search again",
       "removeDownload": "Remove download",
       "more": "More actions",
-      "cancelRequest": "Cancel request"
+      "cancelRequest": "Cancel request",
+      "retryImport": "Retry import"
     },
     "deny": {
       "title": "Deny request",

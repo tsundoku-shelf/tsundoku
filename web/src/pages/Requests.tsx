@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { ApiError, api, type User } from '../api'
 import { ClientLogo } from '../components/ClientLogo'
 import { Sheet } from '../components/Sheet'
+import { segStyle } from '../components/seg'
 import { Cover } from '../components/shelf/Cover'
 import {
   downloadsStatusKey,
@@ -109,7 +110,7 @@ export default function Requests({ user }: { user: User }) {
             <Svg d={PATH.search} size={18} />
             <input type="search" value={query} placeholder={t('req.search.placeholder')} aria-label={t('req.search.placeholder')} onChange={(e) => setQuery(e.target.value)} enterKeyHint="search" autoComplete="off" />
           </label>
-          <div className="seg" role="group" aria-label={t('req.search.type')}>
+          <div className="seg" style={segStyle(TYPES.length, TYPES.indexOf(type))} role="group" aria-label={t('req.search.type')}>
             {TYPES.map((k) => (
               <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}>
                 {t(k === 'all' ? 'req.type.all' : `kinds.${k}`)}
@@ -219,7 +220,7 @@ function RequestsList({ staff }: { staff: boolean }) {
   const tabs: RequestFilter[] = staff ? ['open', 'pending', 'done'] : ['open', 'done']
   return (
     <section className="req-list" aria-label={t('req.title')}>
-      <div className="seg req-tabs" role="group" aria-label={t('req.filter')}>
+      <div className="seg req-tabs" style={segStyle(tabs.length, tabs.indexOf(filter))} role="group" aria-label={t('req.filter')}>
         {tabs.map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
             {t(`req.tab.${f}`)}
@@ -261,7 +262,9 @@ function detailText(t: TFunction, r: RequestItem, lang: string): string {
     ['the download client did not accept the release', 'grabFailed'],
   ]
   let text = ''
-  if (d.endsWith('download client is not reachable')) text = t('req.detail.clientDown')
+  const imp = importDetail(t, d)
+  if (imp) text = imp
+  else if (d.endsWith('download client is not reachable')) text = t('req.detail.clientDown')
   else {
     const hit = known.find(([p]) => d.startsWith(p))
     if (hit) text = t(`req.detail.${hit[1]}`)
@@ -271,6 +274,28 @@ function detailText(t: TFunction, r: RequestItem, lang: string): string {
   }
   if (r.status === 'searching' && r.next_search_at) text += ' ' + t('req.detail.next', { when: relativeTime(r.next_search_at, lang) })
   return text
+}
+
+/** The details the importer writes (English, with the folder or library in them) in the user's language. */
+function importDetail(t: TFunction, d: string): string {
+  if (d === 'imported') return t('req.detail.importedPlain')
+  if (d === 'already in library') return t('req.detail.alreadyIn')
+  if (d === 'import failed') return t('req.detail.importFailed')
+  if (d.startsWith('import postponed')) return t('req.detail.importRetry')
+  if (d.startsWith('Imported into ')) return t('req.detail.imported', { library: d.slice('Imported into '.length) })
+  const rules: [RegExp, string, (m: RegExpMatchArray) => Record<string, string>][] = [
+    [/^No library to import into for (\w+)/, 'noImportLibrary', (m) => ({ type: t(`req.kind.${m[1]}`, { defaultValue: m[1] }) })],
+    [/^The downloaded files are not at (.+?)\. /, 'importMissing', (m) => ({ path: m[1] })],
+    [/^Permission denied reading (.+?)\. /, 'importDenied', (m) => ({ path: m[1] })],
+    [/^Permission denied writing into (.+?)\. /, 'importDeniedWrite', (m) => ({ path: m[1] })],
+    [/^No importable file found in (.+?) \(/, 'importNoFile', (m) => ({ path: m[1] })],
+    [/^No file for volume (\S+) in the download/, 'importNoVolume', (m) => ({ volume: m[1] })],
+  ]
+  for (const [re, key, args] of rules) {
+    const m = d.match(re)
+    if (m) return t(`req.detail.${key}`, args(m))
+  }
+  return ''
 }
 
 /** An API error with a message in the user's language where the server gave a code. */
@@ -347,7 +372,8 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
   const paused = dl?.state === 'paused'
   const pause = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/${paused ? 'resume' : 'pause'}`), onSuccess: done })
   const search = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/search`), onSuccess: done })
-  const error = approve.error ?? cancel.error ?? again.error ?? pause.error ?? search.error
+  const retryImport = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/import`), onSuccess: done })
+  const error = approve.error ?? cancel.error ?? again.error ?? pause.error ?? search.error ?? retryImport.error
 
   const by = r.mine ? t('req.by.me') : r.requested_by ? t('req.by.name', { name: r.requested_by }) : ''
   const meta = [
@@ -383,7 +409,7 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
   )
   const mainCancel = r.can_cancel && !r.can_approve && !r.can_control && !r.can_pick
   // The more menu of librarians and admins; readers get the details button.
-  const menu = staff && (r.can_pick || r.can_remove || (r.can_cancel && !mainCancel))
+  const menu = staff && (r.can_pick || r.can_remove || r.can_retry_import || (r.can_cancel && !mainCancel))
   const moreBtn = menu ? (
     <RowMenu label={t('req.action.more')}>
       {(close) => (
@@ -444,6 +470,15 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
       </button>
     )
     side = moreBtn
+  } else if (r.status === 'failed' && r.can_retry_import) {
+    // A finished download that could not be imported: fixing the settings and retrying beats searching again.
+    main = (
+      <button type="button" className="btn primary" disabled={retryImport.isPending} onClick={() => retryImport.mutate()}>
+        <Svg d={PATH.redo} />
+        {t('req.action.retryImport')}
+      </button>
+    )
+    side = moreBtn
   } else if (r.can_pick) {
     main = (
       <button type="button" className="btn primary" onClick={() => setPicking(true)}>
@@ -461,10 +496,12 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
     )
     side = moreBtn
   } else if (r.status === 'available') {
+    // The series page if the import found one, else the volume itself.
+    const to = r.series_id ? `/series/${r.series_id}` : r.book_id ? `/read/${r.book_id}` : '/library'
     main = (
-      <Link to={r.series_id ? `/series/${r.series_id}` : '/library'} className="btn">
+      <Link to={to} className="btn">
         <Svg d={PATH.book} />
-        {t(r.series_id ? 'req.action.read' : 'req.action.library')}
+        {t(r.series_id || r.book_id ? 'req.action.read' : 'req.action.library')}
       </Link>
     )
     side = detailsBtn

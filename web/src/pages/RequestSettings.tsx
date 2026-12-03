@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { ClientLogo } from '../components/ClientLogo'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { Select } from '../components/Select'
 import { Sheet } from '../components/Sheet'
 import { TestStatus } from '../components/TestStatus'
 import {
@@ -12,11 +13,13 @@ import {
   clientsKey,
   fieldsOf,
   formatCategories,
+  importTargetsKey,
   parseCategories,
   protocolOf,
   prowlarrKey,
   type ClientKind,
   type DownloadClient,
+  type ImportTargets,
   type ProwlarrSettings,
   type TestResult,
 } from '../requests'
@@ -35,6 +38,7 @@ export default function RequestSettings() {
       </div>
       <ProwlarrCard />
       <Clients />
+      <ImportCard />
     </div>
   )
 }
@@ -179,7 +183,7 @@ function Clients() {
     mutationFn: (c: DownloadClient) =>
       api('PUT', `/requests/download-clients/${c.id}`, {
         name: c.name, kind: c.kind, base_url: c.base_url, username: c.username, category: c.category,
-        priority: c.priority, remote_path: c.remote_path, local_path: c.local_path, enabled: !c.enabled,
+        priority: c.priority, remote_path: c.remote_path, local_path: c.local_path, remove_after_import: c.remove_after_import, enabled: !c.enabled,
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: clientsKey }),
   })
@@ -248,6 +252,7 @@ type Draft = {
   priority: string
   remote_path: string
   local_path: string
+  remove_after_import: boolean
 }
 
 function ClientSheet({ client, onClose }: { client: DownloadClient | null; onClose: () => void }) {
@@ -256,7 +261,7 @@ function ClientSheet({ client, onClose }: { client: DownloadClient | null; onClo
   const [d, setD] = useState<Draft>(
     client
       ? { ...client, password: '', api_key: '', priority: String(client.priority) }
-      : { name: t('requests.kind.qbittorrent'), kind: 'qbittorrent', base_url: '', username: '', password: '', api_key: '', category: 'tsundoku', enabled: true, priority: '0', remote_path: '', local_path: '' },
+      : { name: t('requests.kind.qbittorrent'), kind: 'qbittorrent', base_url: '', username: '', password: '', api_key: '', category: 'tsundoku', enabled: true, priority: '0', remote_path: '', local_path: '', remove_after_import: false },
   )
   const [nameTouched, setNameTouched] = useState(client !== null)
   const f = fieldsOf(d.kind)
@@ -278,6 +283,7 @@ function ClientSheet({ client, onClose }: { client: DownloadClient | null; onClo
     priority: Number.parseInt(d.priority, 10) || 0,
     remote_path: d.remote_path.trim(),
     local_path: d.local_path.trim(),
+    remove_after_import: d.remove_after_import,
   })
   const close = onClose
   const save = useMutation({
@@ -297,7 +303,9 @@ function ClientSheet({ client, onClose }: { client: DownloadClient | null; onClo
   })
   const pickKind = (kind: ClientKind) => {
     const prevName = t(`requests.kind.${d.kind}`)
-    setD({ ...d, kind, name: nameTouched && d.name !== prevName ? d.name : t(`requests.kind.${kind}`) })
+    // Usenet downloads are moved into the library, so they are removed afterwards unless that is changed; torrents keep seeding.
+    const removeAfter = client && client.kind === kind ? d.remove_after_import : protocolOf(kind) === 'usenet'
+    setD({ ...d, kind, remove_after_import: removeAfter, name: nameTouched && d.name !== prevName ? d.name : t(`requests.kind.${kind}`) })
     test.reset()
   }
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v })
@@ -402,6 +410,15 @@ function ClientSheet({ client, onClose }: { client: DownloadClient | null; onClo
           </div>
         </section>
         <section className="sheet-sec">
+          <div className="toggle">
+            <span id="dl-remove">{t('requests.fields.removeAfterImport')}</span>
+            <button type="button" className="switch" role="switch" aria-checked={d.remove_after_import} aria-labelledby="dl-remove" aria-describedby="dl-remove-hint" onClick={() => set('remove_after_import', !d.remove_after_import)} />
+          </div>
+          <small id="dl-remove-hint" className="muted">
+            {t(`requests.removeAfterImportHint.${protocolOf(d.kind)}`)}
+          </small>
+        </section>
+        <section className="sheet-sec">
           <details className="req-adv" open={hasMapping}>
             <summary>{t('requests.advanced')}</summary>
             <div className="req-adv-body">
@@ -442,5 +459,59 @@ function ClientSheet({ client, onClose }: { client: DownloadClient | null; onClo
         </section>
       )}
     </Sheet>
+  )
+}
+
+/** Admin card: which managed library receives the finished downloads of each media type. */
+function ImportCard() {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: importTargetsKey, queryFn: () => api<ImportTargets>('GET', '/requests/import-targets') })
+  const save = useMutation({
+    mutationFn: (v: { kind: string; id: number | null }) => api<ImportTargets>('PUT', '/requests/import-targets', { [v.kind]: v.id }),
+    onSuccess: (data) => qc.setQueryData(importTargetsKey, data),
+    onSettled: () => qc.invalidateQueries({ queryKey: importTargetsKey }),
+  })
+  return (
+    <section className="card" aria-labelledby="req-import">
+      <div className="card-head">
+        <div className="card-title">
+          <h2 id="req-import">{t('requests.import.title')}</h2>
+          <p>{t('requests.import.intro')}</p>
+        </div>
+      </div>
+      {q.isError && <p className="error">{t('errors.network')}</p>}
+      <div className="import-grid">
+        {q.data &&
+          (['book', 'manga', 'comic'] as const).map((k) => {
+            const c = q.data[k]
+            const auto = c.selected === null
+            const only = c.libraries.length === 1
+            const options = [
+              { value: 'auto', label: only ? t('requests.import.autoOne', { name: c.libraries[0].name }) : t('requests.import.auto') },
+              ...c.libraries.map((l) => ({ value: String(l.id), label: l.name })),
+            ]
+            const warn = c.effective === null
+            return (
+              <div key={k} className="import-field">
+                <span id={`imp-${k}`}>{t(`kinds.${k}`)}</span>
+                <Select
+                  size="form"
+                  aria-labelledby={`imp-${k}`}
+                  aria-describedby={`imp-${k}-hint`}
+                  value={auto ? 'auto' : String(c.selected)}
+                  disabled={save.isPending || c.libraries.length === 0}
+                  options={options}
+                  onChange={(v) => save.mutate({ kind: k, id: v === 'auto' ? null : Number(v) })}
+                />
+                <small id={`imp-${k}-hint`} className={warn ? 'import-warn' : 'muted'}>
+                  {c.libraries.length === 0 ? t('requests.import.none') : warn ? t('requests.import.choose') : t('requests.import.ok')}
+                </small>
+              </div>
+            )
+          })}
+      </div>
+      {save.isError && <p className="error">{errorText(t, save.error)}</p>}
+    </section>
   )
 }

@@ -369,16 +369,18 @@ type requestJSON struct {
 	Description  string             `json:"description"`
 	Language     string             `json:"language"`
 	SeriesID     *int64             `json:"series_id"`
+	BookID       *int64             `json:"book_id"` // the volume an import created
 	Status       requests.Status    `json:"status"`
 	StatusDetail string             `json:"status_detail"`
 	Download     *downloadJSON      `json:"download"`       // while downloading or importing
 	NextSearchAt *time.Time         `json:"next_search_at"` // when the worker looks again, while searching
 	LastSearchAt *time.Time         `json:"last_search_at"` // librarians and admins
 	Attempts     int                `json:"search_attempts"`
-	CanPick      bool               `json:"can_pick"`     // choose a release, search again
-	CanControl   bool               `json:"can_control"`  // pause, resume
-	CanRemove    bool               `json:"can_remove"`   // take the download out of the client
-	RequestedBy  string             `json:"requested_by"` // only for librarians and admins
+	CanPick      bool               `json:"can_pick"`         // choose a release, search again
+	CanControl   bool               `json:"can_control"`      // pause, resume
+	CanRemove    bool               `json:"can_remove"`       // take the download out of the client
+	CanRetry     bool               `json:"can_retry_import"` // import the finished download again
+	RequestedBy  string             `json:"requested_by"`     // only for librarians and admins
 	Mine         bool               `json:"mine"`
 	CanApprove   bool               `json:"can_approve"`
 	CanDeny      bool               `json:"can_deny"`
@@ -392,7 +394,7 @@ func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON
 	staff, mine := isStaff(u), r.UserID == u.ID
 	v := requestJSON{ID: r.ID, MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Year: r.Year,
 		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: a.coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL,
-		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, Status: r.Status, StatusDetail: r.StatusDetail,
+		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, BookID: r.BookID, Status: r.Status, StatusDetail: r.StatusDetail,
 		Mine: mine, DecidedAt: r.DecidedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	v.Download = downloadView(r, staff)
 	if r.Status == requests.StatusSearching {
@@ -404,8 +406,12 @@ func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON
 		v.CanPick = canSearch(r)
 		v.CanControl = r.Status == requests.StatusDownloading
 		v.CanRemove = r.Status == requests.StatusDownloading || r.Status == requests.StatusImporting
+		v.CanRetry = (r.Status == requests.StatusFailed || r.Status == requests.StatusImporting) && r.DownloadPath != ""
 	} else {
 		v.StatusDetail = publicDetail(v.StatusDetail)
+		if r.Status == requests.StatusFailed && r.DownloadPath != "" {
+			v.StatusDetail = "import failed" // the real reason names folders of the server
+		}
 	}
 	v.CanApprove = staff && r.Status == requests.StatusPending
 	v.CanDeny = staff && (r.Status == requests.StatusPending || r.Status == requests.StatusApproved)
