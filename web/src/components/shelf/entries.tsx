@@ -5,29 +5,28 @@ import type { Book, Series } from '../../api'
 import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
-import { spineCount } from './spines'
+import { shelfMetrics, spineCount } from './spines'
 
 /** Item of a library shelf: a series bundle or a standalone volume. */
 export type LibraryItem = { type: 'series'; series: Series } | { type: 'book'; book: Book }
 
 const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
-/** Even a one-spine bundle gets this much room, so its tag stays readable. */
-const MIN_WIDTH = 76
 
 /** A cover that opens the reader. */
-function readCover(book: Book, t: TFunction, badge?: string) {
+function readCover(book: Book, t: TFunction) {
   return (
     <Link to={`/read/${book.id}`} className="cover-link" aria-label={t('library.readVolume', { title: book.title })}>
-      <Cover src={book.cover_url} title={book.title} badge={badge} className="cover-lift" />
+      <Cover src={book.cover_url} title={book.title} />
     </Link>
   )
 }
 
 /** Upper bound of the item's width in px at the default shelf height, for packing rows. */
-export function itemSize(item: LibraryItem) {
-  if (item.type === 'book') return 100
+export function itemSize(item: LibraryItem, compact = false) {
+  const m = shelfMetrics(compact)
+  if (item.type === 'book') return m.cover
   const n = spineCount(item.series)
-  return Math.max(MIN_WIDTH, n * 26 + (n - 1) * 3)
+  return Math.max(m.minItem, n * m.spine + (n - 1) * 3)
 }
 
 export function itemKey(item: LibraryItem) {
@@ -45,7 +44,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
     const n = spineCount(s)
     return {
       key: itemKey(item),
-      width: `max(${MIN_WIDTH}px, calc(${n} * 26px + ${n - 1} * var(--spine-gap)))`,
+      width: `max(var(--min-item), calc(${n} * var(--sw) + ${n - 1} * var(--spine-gap)))`,
       node: <SeriesBundle series={s} onOpen={() => open(s.id)} />,
       tag: { text: t('library.volumes', { count: s.book_count }) },
     }
@@ -66,14 +65,14 @@ export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => v
     width: COVER_WIDTH,
     node: onEdit ? (
       <>
-        {readCover(book, t, volumeNumber(book.number))}
+        {readCover(book, t)}
         <button type="button" className="vol-edit" onClick={() => onEdit(book)} aria-label={t('metadata.edit.editVolume', { title: book.title })}>
           <PencilIcon />
         </button>
       </>
     ) : (
-      readCover(book, t, volumeNumber(book.number))
+      readCover(book, t)
     ),
-    tag: book.progress ? { text: `${Math.round(book.progress.percent * 100)}%`, progress: book.progress.percent } : undefined,
+    tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent },
   }
 }

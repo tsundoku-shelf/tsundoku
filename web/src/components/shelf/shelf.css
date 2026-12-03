@@ -1,0 +1,115 @@
+/* Shelves: books standing on a board, series bundles (real 3D books), tags below the board.
+   Loaded after index.css and ui.css (see main.tsx). Colours, radii and shadows are theme tokens. */
+
+/* Sizes. Phones get smaller books. JS packs rows with the same numbers (components/shelf/spines.ts). */
+.shelf { --sw: 26px; --min-item: 76px; --spread: 30px; --step: 9deg; --d: calc(var(--shelf-h) * 2 / 3); }
+@media (max-width: 720px) {
+  .shelf { --shelf-h: 112px; --sw: 20px; --min-item: 64px; --spread: 12px; --step: 5deg; }
+  .shelf-items, .shelf-tags { gap: 10px; padding: 0 8px; }
+  .new-shelf { --shelf-h: 92px; }
+}
+.new-shelf { --shelf-h: 136px; }
+@media (max-width: 720px) { .new-shelf { --shelf-h: 92px; } }
+
+/* A book standing frontal. The link stays put and the cover moves, so the pointer cannot lose it. */
+.cover-link { cursor: pointer; }
+.cover-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.cover-link .cover { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s; }
+.shelf-item { z-index: 0; }
+.shelf-item:hover { z-index: 5; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cover-link:hover .cover { transform: translateY(-12px); }
+}
+
+/* Tags below the board */
+.tag-read { display: inline-flex; align-items: center; gap: 5px; background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+.tag-read::before { content: ''; flex: none; width: 7px; height: 4px; margin: -2px 1px 0 0; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; }
+.shelf-tag-cell .tag:not(.tag-new):not(.tag-read) { background: var(--tag-bg); }
+.tag-read, .shelf-tags .tag { text-align: center; }
+
+/* ---------- Series bundle ---------- */
+.bundle { position: relative; display: block; width: 100%; height: var(--shelf-h); padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.bundle:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+/* The hopper is the part that moves; the button is the static hover target. */
+.bundle-hopper { position: absolute; left: 0; bottom: 0; display: block; width: calc(var(--n) * var(--sw) + (var(--n) - 1) * var(--spine-gap)); height: var(--shelf-h); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.b3 { position: relative; display: block; width: 100%; height: 100%; }
+.v3 { position: absolute; bottom: 0; left: calc(var(--i) * (var(--sw) + var(--spine-gap))); display: block; width: var(--sw); height: var(--h); }
+.spine {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 0 6px; overflow: hidden;
+  background: var(--a-bg); color: var(--a-fg); border: var(--spine-border); border-radius: var(--spine-radius); box-shadow: var(--spine-shadow);
+}
+/* Themes can alternate neighbouring spines between two colour pairs (--spine-alt: 1). */
+.v3:nth-child(even) > .spine {
+  background: color-mix(in srgb, var(--b-bg) calc(var(--spine-alt) * 100%), var(--a-bg));
+  color: color-mix(in srgb, var(--b-fg) calc(var(--spine-alt) * 100%), var(--a-fg));
+}
+.spine-title {
+  writing-mode: vertical-rl; transform: rotate(180deg); max-height: calc(var(--shelf-h) * 0.66); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--font-display); font-size: 12px; font-weight: var(--chip-weight); letter-spacing: var(--nav-track); text-transform: var(--caps);
+}
+.spine-no { font-size: 10px; font-weight: 700; }
+@media (max-width: 720px) { .spine-title { font-size: 11px; } }
+
+/* Without a hovering pointer (touch) or with reduced motion, a bundle is just its spines. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bundle:hover .bundle-hopper { transform: translateY(-12px); }
+}
+
+/* With a pointer, a bundle is a group of real 3D books: spine in front, cover on the left, back cover on the
+   right, page block on top. The group turns a quarter round so the cover of volume 1 faces front, hides, and the
+   covers fan out. Never put an opacity transition on a preserve-3d element: Chrome flattens it while it runs. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bundle-hopper { perspective: 520px; }
+  /* The front face is pulled back to z = 0, so at rest the spines look exactly like flat ones. */
+  .b3 { transform-style: preserve-3d; transform: translateZ(calc(var(--d) / -2)) rotateY(0deg); transition: transform 240ms cubic-bezier(0.3, 0.1, 0.2, 1) 160ms, visibility 0s linear 160ms; }
+  .bundle:hover .b3 { transform: translateZ(calc(var(--d) / -2)) rotateY(90deg); visibility: hidden; transition: transform 240ms cubic-bezier(0.4, 0.1, 0.3, 1) 0ms, visibility 0s linear 240ms; }
+  .v3 { transform-style: preserve-3d; }
+  .v3 > :not(.spine) { position: absolute; display: block; }
+  .v3 > .spine { transform: translateZ(calc(var(--d) / 2)); }
+  /* Side and top faces exist only while the group turns (data-turn is set by SeriesBundle on pointer enter and
+     for the way back); at rest they would show as slivers between the spines, and a visible face of a hidden
+     group would stay on screen behind the fan. */
+  .v3-cv, .v3-bk, .v3-tp { visibility: hidden; }
+  .bundle[data-turn] .v3-cv, .bundle[data-turn] .v3-bk, .bundle[data-turn] .v3-tp { visibility: visible; }
+  .v3-cv, .v3-bk { top: 0; height: 100%; width: var(--d); left: calc((var(--sw) - var(--d)) / 2); }
+  .v3-cv { transform: rotateY(-90deg) translateZ(calc(var(--sw) / 2)); overflow: hidden; }
+  .v3-cv .cover { height: 100%; border-radius: 0; box-shadow: none; transition: none; }
+  .v3-bk { transform: rotateY(90deg) translateZ(calc(var(--sw) / 2)); background: var(--a-bg); border: var(--spine-border); filter: brightness(0.8); }
+  .v3-tp {
+    left: 0; width: var(--sw); height: var(--d); top: calc((100% - var(--d)) / 2); transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+    background: var(--surface-2) repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 14%, transparent) 0 1px, transparent 1px 3px); border: var(--spine-border);
+  }
+  /* Light from the front: the spine darkens as it turns away, the cover brightens as it turns in. */
+  .spine::after, .v3-cv::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #000; pointer-events: none; transition: opacity 240ms cubic-bezier(0.3, 0.1, 0.2, 1) 160ms; }
+  .spine::after { opacity: 0; }
+  .v3-cv::after { opacity: 0.45; }
+  .bundle:hover .spine::after { opacity: 0.5; transition-delay: 0ms; }
+  .bundle:hover .v3-cv::after { opacity: 0; transition-delay: 0ms; }
+
+  /* The fan: it sits where the cover of volume 1 ends up, so the hand-over is seamless. --fx keeps it inside the shelf. */
+  .fan {
+    position: absolute; left: calc(50% + var(--fx, 0px)); bottom: 0; width: 0; height: 100%; pointer-events: none; transform-style: preserve-3d;
+    transform: translateZ(calc((var(--n) * var(--sw) + (var(--n) - 1) * var(--spine-gap) - var(--d)) / 2));
+  }
+  .fan-c {
+    position: absolute; bottom: 0; left: 0; display: block; width: var(--d); height: var(--shelf-h); margin-left: calc(var(--d) / -2); transform-origin: 50% 100%;
+    opacity: 0; rotate: 0deg; translate: 0 0;
+    transition: rotate 160ms cubic-bezier(0.3, 0, 0.2, 1) 0ms, translate 160ms cubic-bezier(0.3, 0, 0.2, 1) 0ms, opacity 0s linear 160ms;
+  }
+  .bundle:hover .fan-c {
+    opacity: 1; rotate: calc(var(--off) * var(--step)); translate: calc(var(--off) * var(--spread)) -4px;
+    transition: opacity 0s linear 230ms,
+      rotate 260ms cubic-bezier(0.25, 1.3, 0.5, 1) calc(240ms + var(--i) * 25ms), translate 260ms cubic-bezier(0.25, 1.3, 0.5, 1) calc(240ms + var(--i) * 25ms);
+  }
+  .fan-c .cover { height: 100%; transition: none; }
+  /* Number badge on the covers: the one place that needs a signal colour */
+  .fan-c .cover-badge, .v3-cv .cover-badge {
+    right: 5px; top: 5px; min-width: 20px; height: 18px; font-size: 10.5px; border-radius: var(--ui-chip-radius);
+    background: var(--ui-chip-accent-bg); color: var(--ui-chip-accent-fg); border: var(--ui-chip-border);
+  }
+}
+/* Phones with a pointer (narrow windows): no lift, so the fan stays inside the shelf */
+@media (hover: hover) and (max-width: 720px) {
+  .bundle:hover .bundle-hopper { transform: none; }
+  .bundle:hover .fan-c { translate: calc(var(--off) * var(--spread)) 0; }
+}
