@@ -73,6 +73,7 @@ func newKoboFixture(t *testing.T) *koboFixture {
 	})
 	f.h = r
 	f.exec(`INSERT INTO users (id, username, password_hash, role) VALUES (1, 'admin', 'x', 'admin'), (2, 'reader', 'x', 'reader'), (3, 'other', 'x', 'reader')`)
+	f.exec(`INSERT INTO app_passwords (id, user_id, kind, name, token_hash) VALUES (7, 2, 'kobo', 'test kobo', x'07'), (8, 2, 'kobo', 'restricted', x'08'), (9, 1, 'kobo', 'admin', x'09')`)
 	f.exec(`INSERT INTO libraries (id, name, root_path, kind) VALUES (1, 'novels', '/n', 'book'), (2, 'private', '/p', 'book'), (3, 'more', '/m', 'book')`)
 	f.exec(`INSERT INTO user_libraries (user_id, library_id) VALUES (2, 1), (2, 3), (3, 2)`)
 	return f

@@ -56,9 +56,10 @@ is kept below 2 GB (least recently used entries go first), and entries of change
 The Kobo asks its store for more than the library: the store front, recommendations, its user
 profile and analytics. Tsundoku passes those requests on to `storeapi.kobo.com` (without your token or
 any cookie) and returns the answer. If the store cannot be reached, refuses the device (usual when
-it never signed in with a Kobo account) or the proxy is switched off, Tsundoku answers with minimal
+it never signed in with a Kobo account) or the proxy is switched off with `TSUNDOKU_KOBO_STORE_PROXY=false` (default `true`; `0` works too), Tsundoku answers with minimal
 stubs so the device does not report errors. Store features then simply do not work. Books you bought
-from Kobo keep working as long as the device may talk to the store.
+from Kobo keep working as long as the device may talk to the store. With the proxy off, Tsundoku
+never contacts Kobo.
 
 ## Network and HTTPS
 

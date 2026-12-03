@@ -179,6 +179,7 @@ func (a *authAPI) koboAuth(next http.Handler) http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(withAppPassword(withUser(r.Context(), u, nil), ap)))
+		ctx := withAppPassword(withUser(r.Context(), u, nil), ap)
+		next.ServeHTTP(w, r.WithContext(withKoboDevice(ctx, koboDevice{ID: ap.ID, Libraries: ap.Libraries})))
 	})
 }
