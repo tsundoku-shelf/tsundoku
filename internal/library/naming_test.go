@@ -130,3 +130,62 @@ func TestAuthorName(t *testing.T) {
 		t.Error("ValidAuthorOrder")
 	}
 }
+
+// Series names with digits must not steal the volume number.
+func TestParsePathSeriesWithNumbers(t *testing.T) {
+	for _, tc := range []struct {
+		kind     Kind
+		rel      string
+		series   string
+		number   *float64 // nil: no number
+		explicit bool
+		title    string // "": not checked
+	}{
+		{KindManga, "Kaiju No. 8 (2021)/Kaiju No. 8 - 001 - Band 1.cbz", "Kaiju No. 8", fp(1), true, "Band 1"},
+		{KindManga, "Kaiju No. 8 (2021)/Kaiju No. 8 - 010 - Band 10.cbz", "Kaiju No. 8", fp(10), true, "Band 10"},
+		{KindManga, "Kaiju No. 8/Kaiju No 8 - 002 - X.cbz", "Kaiju No. 8", fp(2), true, "X"},
+		{KindManga, "Kaiju No. 8/kaiju.no.8.003.cbz", "Kaiju No. 8", fp(3), false, ""},
+		{KindManga, "Kaiju No. 8 - 003 - Band 3.cbz", "Kaiju No. 8", fp(3), true, "Band 3"},
+		{KindManga, "Kaiju No. 8 - 001 - Band 1.cbz", "Kaiju No. 8", fp(1), true, "Band 1"},
+		{KindManga, "Kaiju No. 8 - 010 - Band 10.cbz", "Kaiju No. 8", fp(10), true, "Band 10"},
+		{KindManga, "Kaiju No. 8/Kaiju No. 8.cbz", "Kaiju No. 8", nil, false, ""},
+		{KindManga, "Mob Psycho 100/Mob Psycho 100 - 003 - Titel.cbz", "Mob Psycho 100", fp(3), true, "Titel"},
+		{KindManga, "Mob Psycho 100 - 003 - Titel.cbz", "Mob Psycho 100", fp(3), true, "Titel"},
+		{KindManga, "Mob Psycho 100/Mob Psycho 100 v03.cbz", "Mob Psycho 100", fp(3), true, ""},
+		{KindManga, "Mob Psycho 100 v03.cbz", "Mob Psycho 100", fp(3), true, ""},
+		{KindManga, "7 Seeds/7 Seeds - 012 - Titel.cbz", "7 Seeds", fp(12), true, "Titel"},
+		{KindManga, "7 Seeds - 012 - Titel.cbz", "7 Seeds", fp(12), true, "Titel"},
+		{KindManga, "20th Century Boys/20th Century Boys - 005 - Titel.cbz", "20th Century Boys", fp(5), true, "Titel"},
+		{KindManga, "20th Century Boys - 005 - Titel.cbz", "20th Century Boys", fp(5), true, "Titel"},
+		{KindManga, "20th Century Boys/20th Century Boys 05.cbz", "20th Century Boys", fp(5), false, ""},
+		{KindManga, "20th Century Boys 05.cbz", "20th Century Boys", fp(5), false, ""},
+		{KindManga, "One Piece/One Piece - 042 - Die Piraten vs. CP 9.cbz", "One Piece", fp(42), true, "Die Piraten vs. CP 9"},
+		{KindManga, "One Piece - 042 - Die Piraten vs. CP 9.cbz", "One Piece", fp(42), true, "Die Piraten vs. CP 9"},
+		{KindManga, "One Piece/One Piece - 064 - 100.000 vs. 10.cbz", "One Piece", fp(64), true, "100.000 vs. 10"},
+		{KindManga, "One Piece - 064 - 100.000 vs. 10.cbz", "One Piece", fp(64), true, "100.000 vs. 10"},
+		{KindManga, "One Piece/One Piece - 009 - Tränen.cbz", "One Piece", fp(9), true, "Tränen"},
+		{KindManga, "Akira/Akira 02 - Kay.cbz", "Akira", fp(2), true, "Kay"},
+		{KindManga, "Akira 02 - Kay.cbz", "Akira", fp(2), true, "Kay"},
+		{KindManga, "Akira/Akira #3 - Kay.cbz", "Akira", fp(3), true, "Kay"},
+		{KindManga, "Akira #3 - Kay.cbz", "Akira", fp(3), true, "Kay"},
+		{KindManga, "Berserk/Berserk v03.cbz", "Berserk", fp(3), true, ""},
+		{KindManga, "Berserk v03.cbz", "Berserk", fp(3), true, ""},
+		{KindManga, "Berserk/Berserk Vol. 3.cbz", "Berserk", fp(3), true, ""},
+		{KindManga, "Saga/Saga 001 (2012).cbz", "Saga", fp(1), false, ""},
+		{KindManga, "Saga 001 (2012).cbz", "Saga", fp(1), false, ""},
+		{KindComic, "Saga (2012)/Saga #001 (2012).cbz", "Saga", fp(1), false, ""},
+		{KindManga, "Dr. STONE Reboot/Dr. STONE Reboot - Byakuya.cbz", "Dr. STONE Reboot", nil, false, ""},
+		{KindManga, "Dr. STONE Reboot - Byakuya.cbz", "Dr. STONE Reboot - Byakuya", nil, false, ""},
+		{KindManga, "Gantz:G/Gantz:G - 002 - X.cbz", "Gantz:G", fp(2), true, "X"},
+		{KindManga, "Gantz:G - 002 - X.cbz", "Gantz:G", fp(2), true, "X"},
+	} {
+		got := parsePath(tc.kind, tc.rel)
+		if got.Series != tc.series || num(got.Number) != num(tc.number) || got.NumberExplicit != tc.explicit ||
+			(tc.title != "" && got.Title != tc.title) {
+			t.Errorf("%q: got series %q number %v explicit %v title %q; want series %q number %v explicit %v title %q",
+				tc.rel, got.Series, num(got.Number), got.NumberExplicit, got.Title, tc.series, num(tc.number), tc.explicit, tc.title)
+		}
+	}
+}
+
+func fp(v float64) *float64 { return &v }

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Kind is the type of a library.
@@ -46,9 +48,14 @@ var (
 	reBookNumber   = regexp.MustCompile(`^(\d+(?:\.\d+)?)\s*[-–._]\s*(.+)$`)
 	reVolume       = regexp.MustCompile(`(?i)(?:^|[\s_.-])(?:v|vol\.?|volume|band|bd\.?|tome)\s*\.?\s*(\d+(?:\.\d+)?)(?:\b|$)`)
 	reIssue        = regexp.MustCompile(`#\s*(\d+(?:\.\d+)?)`)
-	// "One Piece - 009 - Title", "One Piece 009 - Title", "One Piece #009 - Title"
-	reSeriesNumTitle = regexp.MustCompile(`^(.*?\S)[\s_.-]+#?(\d{1,4}(?:\.\d+)?)\s+[-–:]\s*(\S.*)$`)
-	reTrailingNum    = regexp.MustCompile(`(?:^|[\s_.-])(\d+(?:\.\d+)?)\s*$`)
+	// A number enclosed by dashes, followed by a title: "One Piece - 009 - Title". The first one wins.
+	reDashNumTitle = regexp.MustCompile(`\s[-–]\s*#?(\d{1,4}(?:\.\d+)?)\s*[-–]\s*(\S.*)$`)
+	// Directly after the series name: separator, "#"?, number, then a title or the end.
+	reAfterSeries = regexp.MustCompile(`^[\s_.-]*#?(\d{1,4}(?:\.\d+)?)(?:\s*[-–:]\s*(\S.*)|\s*)$`)
+	// "Akira 02 - Kay", "Akira #3 - Kay": the head before the first title separator ends in a number.
+	reHeadNum     = regexp.MustCompile(`^(.*\S)[\s_.-]+#?(\d{1,4}(?:\.\d+)?)$`)
+	reTitleSep    = regexp.MustCompile(`\s[-–:]\s*\S`)
+	reTrailingNum = regexp.MustCompile(`(?:^|[\s_.-])(\d+(?:\.\d+)?)\s*$`)
 )
 
 // parsePath derives author, series, title and number from a path relative to the library root
@@ -99,12 +106,9 @@ func parsePath(kind Kind, rel string) pathInfo {
 			loc = reIssue.FindStringSubmatchIndex(noParens)
 		}
 		fileTitle := ""
+		trailFrom := 0 // the bare trailing number is only looked for from here on
 		if loc == nil {
-			if m := reSeriesNumTitle.FindStringSubmatchIndex(noParens); m != nil {
-				loc = []int{m[3], m[5], m[4], m[5]} // series ends where the separator begins
-				fileTitle = strings.TrimSpace(noParens[m[6]:m[7]])
-				pi.NumberExplicit = true
-			}
+			loc, fileTitle, pi.NumberExplicit, trailFrom = findSeriesNumTitle(noParens, pi.Series)
 		}
 		if loc == nil {
 			if loc = reVolume.FindStringSubmatchIndex(noParens); loc != nil {
@@ -112,7 +116,9 @@ func parsePath(kind Kind, rel string) pathInfo {
 			}
 		}
 		if loc == nil {
-			loc = reTrailingNum.FindStringSubmatchIndex(noParens)
+			if m := reTrailingNum.FindStringSubmatchIndex(noParens[trailFrom:]); m != nil {
+				loc = []int{m[0] + trailFrom, m[1] + trailFrom, m[2] + trailFrom, m[3] + trailFrom}
+			}
 		}
 		if loc != nil {
 			if n, err := strconv.ParseFloat(noParens[loc[2]:loc[3]], 64); err == nil {
@@ -132,6 +138,87 @@ func parsePath(kind Kind, rel string) pathInfo {
 		}
 	}
 	return pi
+}
+
+// findSeriesNumTitle looks for the number in a name like "Series - 009 - Title". loc is
+// {series end, number end, number start, number end}-style as used by parsePath (loc[0] = where the
+// series ends, loc[2:4] = the number). explicit is set when the number is unambiguous. trailFrom is
+// the offset from which the caller may look for a bare trailing number: after a recognised series
+// name, so that the digits of "Kaiju No. 8" are not mistaken for a volume number.
+func findSeriesNumTitle(name, series string) (loc []int, title string, explicit bool, trailFrom int) {
+	if series != "" {
+		if pos, ok := seriesPrefixLen(name, series); ok {
+			rest := name[pos:]
+			if m := reAfterSeries.FindStringSubmatchIndex(rest); m != nil {
+				loc = []int{pos, pos + m[3], pos + m[2], pos + m[3]}
+				if m[4] >= 0 {
+					title = strings.TrimSpace(rest[m[4]:m[5]])
+					explicit = true
+				}
+				return loc, title, explicit, 0
+			}
+			return nil, "", false, pos
+		}
+	}
+	if m := reDashNumTitle.FindStringSubmatchIndex(name); m != nil {
+		return []int{m[0], m[3], m[2], m[3]}, strings.TrimSpace(name[m[4]:m[5]]), true, 0
+	}
+	if sep := reTitleSep.FindStringIndex(name); sep != nil {
+		if m := reHeadNum.FindStringSubmatchIndex(name[:sep[0]]); m != nil {
+			return []int{m[3], m[5], m[4], m[5]}, strings.TrimSpace(name[sep[0]:][reTitleSepEnd(name[sep[0]:]):]), true, 0
+		}
+	}
+	return nil, "", false, 0
+}
+
+// reTitleSepEnd returns the offset where the title starts in a string that begins with a separator.
+func reTitleSepEnd(s string) int {
+	i := strings.IndexFunc(s, func(r rune) bool { return r == '-' || r == '–' || r == ':' })
+	if i < 0 {
+		return 0
+	}
+	_, size := utf8.DecodeRuneInString(s[i:])
+	j := i + size
+	for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+		j++
+	}
+	return j
+}
+
+// seriesPrefixLen reports whether name starts with the series name, comparing only letters and
+// digits (case-insensitive, so spaces, ".", "_" and other punctuation do not matter), and returns the
+// byte length of that prefix in name.
+func seriesPrefixLen(name, series string) (int, bool) {
+	var want []rune
+	for _, r := range series {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			want = append(want, unicode.ToLower(r))
+		}
+	}
+	if len(want) == 0 {
+		return 0, false
+	}
+	j, pos := 0, 0
+	for i, r := range name {
+		if j == len(want) {
+			break
+		}
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			continue
+		}
+		if unicode.ToLower(r) != want[j] {
+			return 0, false
+		}
+		j++
+		pos = i + utf8.RuneLen(r)
+	}
+	if j < len(want) {
+		return 0, false
+	}
+	if next, _ := utf8.DecodeRuneInString(name[pos:]); pos < len(name) && (unicode.IsLetter(next) || unicode.IsDigit(next)) {
+		return 0, false
+	}
+	return pos, true
 }
 
 // splitYear turns "Saga (2012)" into ("Saga", 2012).
