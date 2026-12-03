@@ -312,6 +312,18 @@
     "loading": "Lädt …",
     "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
     "range": "Bände {{from}}–{{to}}",
+    "rangeOne": "Band {{n}}",
+    "rangeMore": "Weitere Bände",
+    "noDescription": "Noch keine Beschreibung",
+    "fact": {
+      "author": "Autor",
+      "publisher": "Verlag",
+      "year": "Erstveröffentlicht",
+      "volumes": "Bände im Regal",
+      "read": "Gelesen",
+      "readOf": "{{read}} von {{total}}",
+      "status": "Status"
+    },
     "readCount_one": "{{count}} gelesen",
     "readCount_other": "{{count}} gelesen",
     "readHint": "Gelesene Bände sind markiert.",
@@ -921,7 +933,9 @@
       "requestedDonePending_other": "{{count}} Bände angefragt; sie warten auf Freigabe.",
       "have": "{{have}} von {{total}} Bänden im Regal",
       "next": "Band {{number}} kommt {{date}}",
-      "noInfo": "Lücken siehst du, sobald die Metadaten wissen, wie viele Bände es gibt.",
+      "onShelf_one": "{{count}} Band im Regal",
+      "onShelf_other": "{{count}} Bände im Regal",
+      "noTotal": "Wie viele Bände die Reihe insgesamt hat, ist noch nicht bekannt. Darum zeigt Tsundoku noch keine Lücken.",
       "section": "Fehlende Bände"
     },
     "watch": {
@@ -1104,6 +1118,10 @@
         "tags": "Genres und Schlagwörter",
         "edition": "Ausgabe"
       },
+      "placeholder": {
+        "language": "z. B. de",
+        "release_date": "JJJJ-MM-TT"
+      },
       "field": {
         "title": "Titel",
         "sort_title": "Sortiertitel",
@@ -1113,7 +1131,7 @@
         "authors": "Personen",
         "publisher": "Verlag",
         "year": "Jahr",
-        "language": "Sprachcode (z. B. de)",
+        "language": "Sprache",
         "status": "Status",
         "total_volumes": "Bände insgesamt",
         "age_rating": "Altersfreigabe",
@@ -1121,7 +1139,7 @@
         "genres": "Genres",
         "tags": "Schlagwörter",
         "number": "Bandnummer",
-        "release_date": "Erscheinungsdatum (JJJJ-MM-TT)",
+        "release_date": "Erscheinungsdatum",
         "isbn": "ISBN",
         "page_count": "Seiten"
       },

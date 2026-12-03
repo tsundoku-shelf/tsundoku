@@ -6,7 +6,7 @@ import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { Cover } from '../components/shelf/Cover'
-import { slotEntry, volumeEntry, type VolumeSlot } from '../components/shelf/entries'
+import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
 import { splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
@@ -14,8 +14,6 @@ import { PencilIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
-
-const PER_ROW = 9
 
 /** The volume to read next: the one last read if unfinished, else the first unread, else the first. */
 function nextToRead(books: Book[]): { book: Book; resume: boolean } | null {
@@ -78,7 +76,7 @@ export default function SeriesPage() {
   const items = useMemo(() => shelfItems(books ?? [], vs), [books, vs])
   const rows = useMemo(() => {
     const m = shelfMetrics(compact)
-    return splitRows(items, width, () => m.cover, m.gap, m.pad, PER_ROW)
+    return splitRows(items, width, () => m.cover, m.gap, m.pad)
   }, [items, width, compact])
   const request = useMutation({
     mutationFn: (numbers?: number[]) =>
@@ -93,13 +91,23 @@ export default function SeriesPage() {
   const next = useMemo(() => (books ? nextToRead(books) : null), [books])
   const read = books?.filter((b) => (b.progress?.percent ?? 0) >= 0.999).length ?? 0
 
-  const starts = rows.map((_, i) => rows.slice(0, i).reduce((n, r) => n + r.length, 1))
-  const chips: { text: string; accent?: boolean }[] = []
+  /** Heading of a board: the numbers of its first and last numbered volume, as the tags show them. */
+  const rangeLabel = (row: ShelfItem[]) => {
+    const nums = row.map((it) => (it.type === 'book' ? it.book.number : it.slot.number)).filter((n): n is number => n !== null)
+    if (nums.length === 0) return t('library.rangeMore')
+    const from = volumeNumber(nums[0])
+    const to = volumeNumber(nums[nums.length - 1])
+    return from === to ? t('library.rangeOne', { n: from }) : t('library.range', { from, to })
+  }
+  const chips: string[] = series?.genres ?? []
+  const facts: { label: string; value: string }[] = []
   if (series) {
-    if (series.year) chips.push({ text: String(series.year) })
-    if (series.publisher) chips.push({ text: series.publisher })
-    if (series.status) chips.push({ text: t(`metadata.edit.option.status.${series.status}`), accent: true })
-    for (const g of series.genres ?? []) chips.push({ text: g })
+    if (series.author) facts.push({ label: t('library.fact.author'), value: series.author })
+    if (series.publisher) facts.push({ label: t('library.fact.publisher'), value: series.publisher })
+    if (series.year) facts.push({ label: t('library.fact.year'), value: String(series.year) })
+    facts.push({ label: t('library.fact.volumes'), value: String(series.book_count) })
+    if (books) facts.push({ label: t('library.fact.read'), value: t('library.fact.readOf', { read, total: books.length }) })
+    if (series.status) facts.push({ label: t('library.fact.status'), value: t(`metadata.edit.option.status.${series.status}`) })
   }
   return (
     <div className="page-wide">
@@ -132,22 +140,30 @@ export default function SeriesPage() {
           )}
         </div>
       </div>
-      {series && (series.summary || chips.length > 0) && (
-        <section className="series-card" aria-label={t('metadata.about')}>
+      {series && (
+        <section className={`series-card${series.summary ? '' : ' bare'}`} aria-label={t('metadata.about')}>
           <span className="series-cover">
             <Cover src={series.cover_url} title={series.title} />
           </span>
           <div className="series-text">
-            {series.summary && <p className="series-summary">{series.summary}</p>}
+            {series.summary ? <p className="series-summary">{series.summary}</p> : <p className="series-summary muted small">{t('library.noDescription')}</p>}
             {chips.length > 0 && (
               <ul className="chips series-chips">
                 {chips.map((c) => (
-                  <li key={c.text} className={`chip${c.accent ? ' accent' : ''}`}>
-                    {c.text}
+                  <li key={c} className="chip">
+                    {c}
                   </li>
                 ))}
               </ul>
             )}
+            <dl className="series-facts">
+              {facts.map((f) => (
+                <div key={f.label} className="series-fact">
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
       )}
@@ -157,6 +173,7 @@ export default function SeriesPage() {
       {series && vs && (
         <VolumesBar
           status={vs}
+          onShelf={books?.length ?? series.book_count}
           lang={lang}
           busy={request.isPending}
           done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
@@ -166,11 +183,11 @@ export default function SeriesPage() {
       )}
       <div ref={box} className="shelves">
         {rows.map((row, i) => {
-          const start = starts[i]
+          const range = rangeLabel(row)
           return (
-            <section key={i} aria-label={t('library.range', { from: start, to: start + row.length - 1 })}>
+            <section key={i} aria-label={range}>
               <div className="section-head">
-                <h2 className="label">{t('library.range', { from: start, to: start + row.length - 1 })}</h2>
+                <h2 className="label">{range}</h2>
                 {i === 0 && <span className="meta">{t('library.readHint')}</span>}
               </div>
               <Shelf
@@ -190,7 +207,7 @@ export default function SeriesPage() {
 }
 
 /** Summary of the gaps, the switch for fetching new volumes and the button that requests what is missing. */
-function VolumesBar({ status: vs, lang, busy, done, error, onRequestAll }: { status: VolumesStatus; lang: string; busy: boolean; done: { count: number; pending: boolean } | null; error: unknown; onRequestAll: () => void }) {
+function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll }: { status: VolumesStatus; onShelf: number; lang: string; busy: boolean; done: { count: number; pending: boolean } | null; error: unknown; onRequestAll: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const watch = useMutation({
@@ -209,7 +226,8 @@ function VolumesBar({ status: vs, lang, busy, done, error, onRequestAll }: { sta
   return (
     <section className="vol-bar" aria-label={t('req.vol.section')}>
       <div className="vol-bar-text">
-        {vs.total !== null ? <strong>{t('req.vol.have', { have, total: vs.total })}</strong> : <span className="muted">{t('req.vol.noInfo')}</span>}
+        {vs.total !== null ? <strong>{t('req.vol.have', { have, total: vs.total })}</strong> : <strong>{t('req.vol.onShelf', { count: onShelf })}</strong>}
+        {vs.total === null && <span className="muted small">{t('req.vol.noTotal')}</span>}
         {next && (
           <span className="muted small">
             {nextDate ? t('req.vol.next', { number: next.number, date: nextDate }) : t('req.vol.announced')}

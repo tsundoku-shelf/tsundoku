@@ -391,12 +391,13 @@ ol.codes li { padding: 0.2rem 0; }
 .edit-form { display: flex; flex-direction: column; gap: 14px; }
 .edit-group { padding: 14px; background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); gap: 14px; min-width: 0; }
 .edit-group legend { font-family: var(--font-display); font-weight: var(--title-weight); font-size: 1.05rem; padding: 0 6px; text-transform: var(--caps); }
-.edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 14px; }
+.edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 14px; align-items: start; }
 .fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .fld.wide { grid-column: 1 / -1; }
-.fld-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 32px; }
-.fld-head label, .fld-head h3 { font-size: 0.9rem; font-weight: 600; }
-.fld-tools { margin-left: auto; display: flex; gap: 2px; }
+.fld-head { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; height: 32px; min-width: 0; }
+.fld-head label, .fld-head h3 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; font-weight: 600; }
+.fld-head .origin { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.fld-tools { margin-left: auto; flex: none; display: flex; gap: 2px; }
 .tool { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; background: transparent; color: var(--fg); border: 1px solid transparent; border-radius: var(--btn-radius); cursor: pointer; opacity: 0.7; }
 .tool:hover { opacity: 1; background: var(--btn-hover-bg); }
 .tool[aria-pressed='true'] { opacity: 1; background: var(--accent); color: var(--on-accent); }
@@ -404,7 +405,7 @@ ol.codes li { padding: 0.2rem 0; }
 .origin-provider { background: var(--pill-bg); color: var(--pill-fg); border-color: transparent; }
 .origin-manual { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .origin-file, .origin-nfo { background: transparent; color: var(--fg); }
-.lock-note { font-size: 0.75rem; font-weight: 700; color: var(--fg); }
+.lock-note { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 700; color: var(--fg); }
 .fld [aria-invalid='true'] { border-color: var(--danger); outline: 1px solid var(--danger); }
 
 .tag-input { display: flex; flex-direction: column; gap: 8px; }

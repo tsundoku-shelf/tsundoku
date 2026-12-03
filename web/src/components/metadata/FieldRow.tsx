@@ -50,9 +50,9 @@ export function FieldRow({
   return (
     <div className={`fld${def.kind === 'area' || def.kind === 'authors' || def.kind === 'list' ? ' wide' : ''}`}>
       <div className="fld-head">
-        <label htmlFor={id}>{label}</label>
+        <label htmlFor={id} title={label}>{label}</label>
         <Origin origin={origin} providers={providers} />
-        {locked && <span className="lock-note">{t('metadata.edit.locked')}</span>}
+        {locked && <span className="lock-note" title={t('metadata.edit.locked')}>{t('metadata.edit.locked')}</span>}
         <span className="fld-tools">
           {onReset && (
             <button type="button" className="tool" onClick={onReset} disabled={resetting} aria-label={t('metadata.edit.reset', { field: label })} title={t('metadata.edit.resetHint')}>
@@ -84,6 +84,7 @@ export function FieldRow({
 function Control({ id, def, value, onChange, roles, invalid }: { id: string; def: FieldDef; value: FormValue; onChange: (v: FormValue) => void; roles: string[]; invalid: boolean }) {
   const { t } = useTranslation()
   const aria = { 'aria-invalid': invalid || undefined }
+  const placeholder = def.placeholder ? t(`metadata.edit.placeholder.${def.name}`) : undefined
   switch (def.kind) {
     case 'area':
       return <textarea id={id} rows={6} value={value as string} onChange={(e) => onChange(e.target.value)} {...aria} />
@@ -106,7 +107,7 @@ function Control({ id, def, value, onChange, roles, invalid }: { id: string; def
     case 'number':
       return <input id={id} inputMode={def.kind === 'int' ? 'numeric' : 'decimal'} value={value as string} onChange={(e) => onChange(e.target.value)} {...aria} />
     default:
-      return <input id={id} value={value as string} onChange={(e) => onChange(e.target.value)} lang={def.name === 'language' ? 'en' : undefined} {...aria} />
+      return <input id={id} value={value as string} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} lang={def.name === 'language' ? 'en' : undefined} {...aria} />
   }
 }
 

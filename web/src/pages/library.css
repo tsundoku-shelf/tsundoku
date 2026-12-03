@@ -16,12 +16,24 @@
 .series-card .chips { margin: 0; padding: 0; list-style: none; }
 .series-card .chip { min-height: 0; padding: 0 9px; cursor: default; }
 
+/* Facts: label small and muted above the value; fills the width in a responsive grid. */
+.series-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px 24px; margin: 0; padding: 0; min-width: 0; }
+.series-fact { display: grid; gap: 2px; min-width: 0; }
+.series-fact dt { font-size: 12px; color: var(--muted); }
+.series-fact dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.series-summary.muted { font-size: 14px; }
+/* Without a description the card is compact: smaller cover, less padding. */
+.series-card.bare { grid-template-columns: 110px minmax(0, 1fr); gap: 20px; padding: 16px 20px; }
+.series-card.bare .series-cover { --shelf-h: 165px; width: 110px; }
+.series-card.bare .series-text { gap: 10px; }
+
 @media (max-width: 720px) {
-  .series-card { grid-template-columns: 96px minmax(0, 1fr); gap: 14px 16px; padding: 16px; }
-  .series-cover { --shelf-h: 144px; width: 96px; }
-  .series-text { display: contents; }
-  .series-summary { grid-column: 1 / -1; grid-row: 2; font-size: 14px; }
-  .series-card .chips { grid-column: 2; grid-row: 1; align-self: end; }
+  .series-card, .series-card.bare { grid-template-columns: 96px minmax(0, 1fr); gap: 14px 16px; padding: 16px; }
+  .series-cover, .series-card.bare .series-cover { --shelf-h: 144px; width: 96px; }
+  .series-card.bare .series-cover { --shelf-h: 120px; width: 80px; }
+  .series-card.bare { grid-template-columns: 80px minmax(0, 1fr); }
+  .series-summary { font-size: 14px; }
+  .series-facts { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px 16px; }
 }
 
 /* Missing volumes: summary, the switch for new volumes and the button that requests the gaps (requests, stage 5) */
