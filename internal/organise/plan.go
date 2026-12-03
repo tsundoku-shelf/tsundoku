@@ -43,9 +43,11 @@ type Item struct {
 	Kind           string `json:"kind"`
 	ConflictReason string `json:"conflict_reason,omitempty"`
 
-	root     string // library folder of the book (absolute)
-	oldExt   string
-	renameTo string // target relative path with the old extension (what the rename step moves to)
+	root   string // library folder of the book (absolute)
+	oldExt string
+	// dropSeries: the book's series is named like its author; the move detaches the book from it.
+	dropSeries bool
+	renameTo   string // target relative path with the old extension (what the rename step moves to)
 }
 
 // Counts of a plan.
@@ -155,23 +157,24 @@ func (s *Service) loadLibrary(ctx context.Context, id int64) (libInfo, error) {
 
 // bookRec is a book with what the templates need.
 type bookRec struct {
-	id         int64
-	path       string
-	title      string
-	number     *float64
-	year       int
-	publisher  string
-	language   string
-	isbn       string
-	series     string
-	hasSeries  bool
-	serYear    int
-	siblings   int // books in the series
-	status     string
-	total      int
-	author     string
-	authSort   string
-	allAuthors []string // every creator of the book
+	id            int64
+	path          string
+	title         string
+	number        *float64
+	year          int
+	publisher     string
+	language      string
+	isbn          string
+	series        string
+	hasSeries     bool
+	serYear       int
+	siblings      int // books in the series
+	status        string
+	total         int
+	author        string
+	authSort      string
+	allAuthors    []string // every creator of the book
+	droppedSeries bool     // dropAuthorSeries removed the series
 }
 
 // dropAuthorSeries treats a book whose series is named like one of its authors as having no series, and
@@ -184,6 +187,7 @@ func (b *bookRec) dropAuthorSeries() {
 	if library.IsAnyAuthorName(b.series, names) {
 		b.hasSeries, b.series, b.serYear, b.siblings, b.status, b.total = false, "", 0, 0, "", 0
 		b.number = nil
+		b.droppedSeries = true
 	}
 }
 
@@ -343,7 +347,7 @@ func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
 		owner[strings.ToLower(b.path)] = b.id
 		root, rel := splitRoot(l.Roots, b.path)
 		srcFmt := convert.FormatOf(b.path)
-		it := Item{BookID: b.id, From: rel, To: rel, FromFormat: srcFmt, ToFormat: srcFmt, root: root, oldExt: fileExt(b.path)}
+		it := Item{BookID: b.id, From: rel, To: rel, FromFormat: srcFmt, ToFormat: srcFmt, root: root, oldExt: fileExt(b.path), dropSeries: b.droppedSeries}
 		if root == "" {
 			it.Kind, it.ConflictReason = KindConflict, ReasonOutside
 			p.Items = append(p.Items, it)

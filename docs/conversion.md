@@ -165,7 +165,8 @@ comic folder); books and manga never do.
   cut. A title longer than 80 characters loses its subtitle (everything after `: `, `：` or ` - `).
 - A book whose series is named like one of its authors (an old scan of `_oneshots/Author/Title`) is named as a
   book without a series, without a number. The author of a name is the first creator with the role author, in
-  file order; illustrators and translators come after.
+  file order; illustrators and translators come after. Applying also detaches the moved books from that
+  series in the database and removes series left empty (not watched ones or ones in a collection).
 
 **Validation** (on save and in the preview): only known tokens, `{title}` or `{series}` with `{number}`
 present, no `..`, no absolute path or backslash, no empty folder name, balanced braces. Errors carry a

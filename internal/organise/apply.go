@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Jeansy91/tsundoku/internal/convert"
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media"
 )
 
@@ -234,6 +235,15 @@ func (s *Service) apply(ctx context.Context, r *run, l libInfo) error {
 		s.tidy(ctx, l, plan, sources)
 		mu.Unlock()
 	}
+	// Series that lost their books to the move, and author-named ones whose books did not need to move.
+	if l.Kind == library.KindBook {
+		if _, _, err := library.RepairAuthorSeries(ctx, s.DB, s.DataDir, l.ID); err != nil {
+			log.Warn("organise: author series not cleaned up", "err", err)
+		}
+		if _, err := library.RemoveEmptySeries(ctx, s.DB, s.DataDir, l.ID); err != nil {
+			log.Warn("organise: empty series not removed", "err", err)
+		}
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -303,6 +313,12 @@ func (s *Service) move(ctx context.Context, l libInfo, it *Item) error {
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return errors.New("the book changed meanwhile")
+	}
+	if it.dropSeries {
+		// The series was only the author's folder: the book is a standalone one.
+		if _, err := tx.ExecContext(ctx, `UPDATE books SET series_id = NULL, number = NULL WHERE id = ?`, it.BookID); err != nil {
+			return err
+		}
 	}
 	if err := os.Rename(src, dst); err != nil {
 		return err
