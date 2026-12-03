@@ -9,6 +9,9 @@ export type PageTurn = 'auto' | 'curl' | 'slide' | 'off'
 
 export const PAPERS = ['light', 'cream', 'sepia', 'sage', 'rose', 'sky', 'lavender', 'dark', 'night', 'forest', 'black', 'custom'] as const
 export type Paper = (typeof PAPERS)[number]
+/** Text colour: follows the paper, one of seven fixed colours, or a custom one. */
+export const INKS = ['auto', 'black', 'graphite', 'brown', 'navy', 'forest', 'wine', 'chalk', 'custom'] as const
+export type Ink = (typeof INKS)[number]
 
 export const FONTS = [
   'newsreader', 'literata', 'garamond', 'crimson', 'baskerville', 'source-serif', 'lora',
@@ -20,6 +23,8 @@ export type Font = (typeof FONTS)[number]
 export type BookSettings = {
   paper: Paper
   customPaper: string
+  ink: Ink
+  customInk: string
   font: Font
   /** Index 0..5 into the size steps of the text engine. */
   fontSize: number
@@ -62,6 +67,8 @@ export type AnySettings = SettingsMap[ReaderType]
 export const BOOK_DEFAULTS: BookSettings = {
   paper: 'light',
   customPaper: '#f6f0e1',
+  ink: 'auto',
+  customInk: '#2d4a8a',
   font: 'newsreader',
   fontSize: 2,
   lineSpacing: 'normal',
@@ -111,6 +118,8 @@ type Validators<T> = { [K in keyof T]: (x: unknown) => x is T[K] }
 const BOOK_VALID: Validators<BookSettings> = {
   paper: oneOf(...PAPERS),
   customPaper: (x): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x),
+  ink: oneOf(...INKS),
+  customInk: (x): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x),
   font: oneOf(...FONTS),
   fontSize: (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 5,
   lineSpacing: oneOf('tight', 'normal', 'wide'),

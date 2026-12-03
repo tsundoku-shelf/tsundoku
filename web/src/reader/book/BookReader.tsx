@@ -17,7 +17,7 @@ import { loadFoliate } from './foliate'
 import { PhoneSettings, Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { bookCss, MARGINS, MEASURE, mix, paperOf, sheetHeights } from './style'
+import { bookCss, MARGINS, MEASURE, mix, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -131,7 +131,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const s = settings.values
   const rtl = ctl.rtl
   const ink = document.documentElement.dataset.theme === 'tusche'
-  const paper = useMemo(() => paperOf({ paper: s.paper, customPaper: s.customPaper }, ink), [s.paper, s.customPaper, ink])
+  const paper = useMemo(() => withInk(paperOf({ paper: s.paper, customPaper: s.customPaper }, ink), { ink: s.ink, customInk: s.customInk }), [s.paper, s.customPaper, s.ink, s.customInk, ink])
 
   const [idx, setIdx] = useState(() => ctl.index)
   const [chrome, setChrome] = useState(false)

@@ -59,7 +59,8 @@
   cursor: pointer;
 }
 .am-item:hover { background: var(--menu-hover-bg); }
-.am-panel svg { flex: none; color: var(--muted); }
+/* Only the menu-item icons are muted; the avatar motif and the mode switch keep their own colours. */
+.am-item svg { flex: none; color: var(--muted); }
 .am-danger, .am-danger svg { color: var(--danger); }
 .am-seg {
   display: grid;

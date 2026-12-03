@@ -1,5 +1,5 @@
 // Paper colours and the CSS injected into the book's documents.
-import type { BookSettings, Paper } from '../settings'
+import type { BookSettings, Ink, Paper } from '../settings'
 import { FONT_DEFS } from './fonts'
 
 export type PaperDef = { bg: string; fg: string; dark: boolean }
@@ -17,6 +17,23 @@ export const PAPER_DEFS: Record<Exclude<Paper, 'custom'>, PaperDef> = {
   night: { bg: '#161e2b', fg: '#d3d9e4', dark: true },
   forest: { bg: '#18211b', fg: '#d1dccf', dark: true },
   black: { bg: '#000000', fg: '#c4beb2', dark: true },
+}
+
+/** Text colours that can be chosen instead of the one that comes with the paper. */
+export const INK_DEFS: Record<Exclude<Ink, 'auto' | 'custom'>, string> = {
+  black: '#111111',
+  graphite: '#43413c',
+  brown: '#4a3320',
+  navy: '#1d2f5a',
+  forest: '#1f4030',
+  wine: '#5a1f2b',
+  chalk: '#f1ede3',
+}
+
+/** The paper with the text colour of the settings applied ("auto" keeps the paper's own). */
+export function withInk(paper: PaperDef, s: Pick<BookSettings, 'ink' | 'customInk'>): PaperDef {
+  if (s.ink === 'auto') return paper
+  return { ...paper, fg: s.ink === 'custom' ? s.customInk : INK_DEFS[s.ink] }
 }
 
 const rgb = (hex: string): [number, number, number] => {
