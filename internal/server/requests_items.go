@@ -89,15 +89,29 @@ type hitJSON struct {
 	ProviderID string                 `json:"provider_id"`
 	Title      string                 `json:"title"`
 	Author     string                 `json:"author"`
+	Authors    []string               `json:"authors"`
 	Year       int                    `json:"year"`
 	Volume     *float64               `json:"volume"`
 	ISBN       string                 `json:"isbn"`
 	Summary    string                 `json:"summary"`
 	Cover      string                 `json:"cover"`
 	CoverURL   string                 `json:"cover_url"` // the provider's address, sent back when requesting
+	Series     string                 `json:"series"`    // set when the title names a volume of a series
+	Editions   []editionJSON          `json:"editions"`
 	Sources    []metadata.ProviderRef `json:"sources"`
 	InLibrary  bool                   `json:"in_library"`
 	Requested  bool                   `json:"requested"`
+}
+
+// editionJSON is one provider's entry of a hit that was merged from several.
+type editionJSON struct {
+	Provider     string `json:"provider"`
+	ProviderName string `json:"provider_name"`
+	ProviderID   string `json:"provider_id"`
+	Title        string `json:"title"`
+	Year         int    `json:"year"`
+	ISBN         string `json:"isbn"`
+	Cover        string `json:"cover"`
 }
 
 func (a *requestsAPI) search(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +156,8 @@ func (a *requestsAPI) search(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(types) > 1 {
+		// The same work may be found as a book and as a manga or comic.
+		hits = metadata.MergeHits(hits)
 		slices.SortStableFunc(hits, func(x, y metadata.Hit) int {
 			switch {
 			case x.Score > y.Score:
@@ -171,8 +187,17 @@ func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadat
 			}
 		}
 		out[i] = hitJSON{Key: h.Provider + ":" + h.ExternalID, MediaType: h.MediaType, Provider: h.Provider, ProviderID: h.ExternalID,
-			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Year: h.Year, ISBN: isbn, Summary: h.Summary,
-			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, Sources: h.Sources}
+			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Authors: append([]string{}, firstN(h.Authors, 3)...), Year: h.Year, ISBN: isbn, Summary: h.Summary,
+			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, Sources: h.Sources, Editions: []editionJSON{}}
+		if h.MediaType == metadata.MediaBook {
+			if p := metadata.ParseTitle(h.Title); p.Volume != nil && p.Title != "" {
+				out[i].Series, out[i].Volume = p.Title, p.Volume
+			}
+		}
+		for _, e := range h.Editions {
+			out[i].Editions = append(out[i].Editions, editionJSON{Provider: e.Provider, ProviderName: e.ProviderName, ProviderID: e.ExternalID,
+				Title: e.Title, Year: e.Year, ISBN: e.ISBN, Cover: a.coverURL(h.MediaType, e.Provider, e.CoverURL)})
+		}
 		if _, ok := open[h.MediaType]; !ok {
 			l, err := a.store.Active(ctx, h.MediaType)
 			if err != nil {

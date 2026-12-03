@@ -925,6 +925,25 @@
       "nextNone": "No new volume announced",
       "missing_one": "{{count}} missing",
       "missing_other": "{{count}} missing"
+    },
+    "group": {
+      "filter": "Show",
+      "all": "All",
+      "authors": "Authors",
+      "series": "Series",
+      "books": "Books",
+      "manga": "Manga",
+      "comics": "Comics",
+      "titles_one": "{{count}} title",
+      "titles_other": "{{count}} titles",
+      "seriesName": "Series: {{name}}",
+      "volumes_one": "{{count}} volume",
+      "volumes_other": "{{count}} volumes",
+      "authorChip": "Author: {{name}}",
+      "authorClear": "Remove the author filter",
+      "editions_one": "{{count}} edition",
+      "editions_other": "{{count}} editions",
+      "editionsList": "Editions"
     }
   },
   "metadata": {

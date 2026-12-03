@@ -29,7 +29,7 @@ import { errorText } from './errors'
 export default function RequestSettings() {
   const { t } = useTranslation()
   return (
-    <div className="admin-page">
+    <div className="admin-page req-wide">
       <div className="page-head">
         <div className="page-head-text">
           <h1 className="page-title">{t('requests.title')}</h1>

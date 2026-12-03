@@ -2,7 +2,7 @@
    Colours, radii, borders and shadows are theme tokens; nothing here names a theme. */
 
 /* ---------- Requests page ---------- */
-.req-page { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 40px 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; box-sizing: border-box; }
+.req-page { width: 100%; padding: 28px 40px 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; box-sizing: border-box; }
 .req-page.with-aside { grid-template-columns: minmax(0, 1fr) 320px; }
 .req-main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .req-phone-only { display: none; }
@@ -47,6 +47,32 @@
 .req-hit-act { margin-top: auto; padding-top: 10px; }
 .req-hit .btn { height: 38px; font-size: 13px; }
 .req-hit .chip { height: 28px; }
+
+/* Grouped results: filter row, sections, author and series cards */
+.req-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.req-filter .seg { max-width: 100%; overflow-x: auto; }
+.req-author-chip { cursor: pointer; gap: 6px; }
+.req-groups { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.req-group { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.req-group-head { margin: 0; }
+.req-authors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.req-authors > li { display: flex; min-width: 0; }
+.req-author, .req-series-head {
+  flex: 1; display: flex; align-items: center; gap: 14px; padding: 12px 14px; min-width: 0; min-height: 44px; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+}
+.req-author:hover, .req-series-head:hover, .req-series-head[aria-expanded='true'] { background: var(--ui-sel-bg); }
+.req-author:focus-visible, .req-series-head:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.req-author-text { display: grid; gap: 2px; min-width: 0; }
+.req-minis { display: flex; flex: none; }
+.req-minis .req-mini + .req-mini { margin-left: -10px; }
+.req-mini.thumb { width: 36px; height: 54px; flex: none; }
+.req-mini .cover-fallback { font-size: 7px; padding: 2px; }
+.req-series-list { display: flex; flex-direction: column; gap: 12px; }
+.req-series { display: flex; flex-direction: column; gap: 14px; }
+.req-series-head { width: 100%; max-width: 420px; flex: none; }
+.req-editions-btn { min-height: 28px; font-size: 12.5px; }
+.req-editions { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 
 /* The list: tabs, then rows with a fixed action column */
 .req-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -139,7 +165,7 @@
 /* Details sheet */
 .req-sheet-top { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; align-items: start; }
 .req-sheet-detail { margin: 0; font-size: 14.5px; line-height: 1.5; }
-.req-desc { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.req-desc { margin: 0; max-width: 70ch; font-size: 14px; line-height: 1.55; color: var(--muted); }
 .req-facts { margin: 0; display: grid; gap: 10px; }
 .req-facts > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; font-size: 14px; }
 .req-facts dt { color: var(--muted); }
@@ -151,6 +177,8 @@
 .admin-page .card-title p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 70ch; }
 .set-form { padding-bottom: 20px; }
 .set-form > * + * { margin-top: 14px; }
+.admin-page.req-wide { max-width: none; }
+.req-hit-body .req-meta { max-width: 70ch; }
 .set-fields { display: grid; gap: 16px; max-width: 640px; }
 .set-fields label, .set-group label, .req-adv-body label, .sheet-sec .test-row { font-size: 13.5px; }
 .set-fields label, .set-group label, .req-adv-body label { display: grid; gap: 6px; font-weight: 600; }
@@ -186,7 +214,8 @@
 
 /* ---------- Phones ---------- */
 @media (max-width: 720px) {
-  .req-page { padding: 16px 16px 24px; gap: 18px; }
+  .req-page, .admin-page.req-wide { padding: 16px 16px 24px; }
+  .req-page { gap: 18px; }
   .req-main { gap: 16px; }
   .req-page .page-head { flex-wrap: nowrap; }
   .req-phone-only { width: auto; }

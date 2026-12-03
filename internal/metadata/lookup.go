@@ -20,6 +20,20 @@ type Hit struct {
 	Candidate
 	MediaType MediaType     `json:"media_type"`
 	Sources   []ProviderRef `json:"sources"`
+	// Editions lists every candidate that was merged into the hit (one per provider and external
+	// ID), oldest first. The hit itself is the one with the best score.
+	Editions []Edition `json:"editions"`
+}
+
+// Edition is one provider's entry for a work, kept when entries are merged into a Hit.
+type Edition struct {
+	Provider     string `json:"provider"`
+	ProviderName string `json:"provider_name"`
+	ExternalID   string `json:"external_id"`
+	Title        string `json:"title"`
+	Year         int    `json:"year,omitempty"`
+	ISBN         string `json:"isbn,omitempty"`
+	CoverURL     string `json:"cover_url,omitempty"`
 }
 
 // LookupResult is what Lookup found.
@@ -105,13 +119,10 @@ func (s *Service) Lookup(ctx context.Context, mt MediaType, q string) (*LookupRe
 			if r := []rune(c.Summary); len(r) > 600 {
 				c.Summary = strings.TrimSpace(string(r[:600])) + "…"
 			}
-			if j := slices.IndexFunc(hits, func(h Hit) bool { return sameHit(h.Candidate, c) }); j >= 0 {
-				mergeHit(&hits[j], c, ref)
-				continue
-			}
-			hits = append(hits, Hit{Candidate: c, MediaType: mt, Sources: []ProviderRef{ref}})
+			hits = append(hits, Hit{Candidate: c, MediaType: mt, Sources: []ProviderRef{ref}, Editions: []Edition{editionOf(c, ref)}})
 		}
 	}
+	hits = MergeHits(hits)
 	slices.SortStableFunc(hits, func(x, y Hit) int {
 		switch {
 		case x.Score > y.Score:
@@ -126,47 +137,6 @@ func (s *Service) Lookup(ctx context.Context, mt MediaType, q string) (*LookupRe
 	}
 	res.Hits = hits
 	return res, nil
-}
-
-func sameHit(a, b Candidate) bool {
-	for _, x := range a.ISBNs {
-		x = NormalizeISBN(x)
-		if x != "" && slices.ContainsFunc(b.ISBNs, func(y string) bool { return NormalizeISBN(y) == x }) {
-			return true
-		}
-	}
-	ta, tb := NormalizeTitle(a.Title), NormalizeTitle(b.Title)
-	if ta == "" || ta != tb {
-		return false
-	}
-	if len(a.Authors) == 0 || len(b.Authors) == 0 {
-		return true
-	}
-	return NormalizeTitle(a.Authors[0]) == NormalizeTitle(b.Authors[0]) ||
-		slices.ContainsFunc(b.Authors, func(n string) bool { return NormalizeTitle(n) == NormalizeTitle(a.Authors[0]) })
-}
-
-func mergeHit(h *Hit, c Candidate, ref ProviderRef) {
-	if !slices.ContainsFunc(h.Sources, func(r ProviderRef) bool { return r.ID == ref.ID }) {
-		h.Sources = append(h.Sources, ref)
-	}
-	if h.CoverURL == "" {
-		h.CoverURL = c.CoverURL
-	}
-	if h.Summary == "" {
-		h.Summary = c.Summary
-	}
-	if h.Year == 0 {
-		h.Year = c.Year
-	}
-	if len(h.Authors) == 0 {
-		h.Authors = c.Authors
-	}
-	for _, i := range c.ISBNs {
-		if !slices.Contains(h.ISBNs, i) {
-			h.ISBNs = append(h.ISBNs, i)
-		}
-	}
 }
 
 // FetchLookupImage downloads the cover of a lookup hit through the client of the provider it came
