@@ -21,7 +21,8 @@ that runs in the browser as an **installable PWA**.
 - **Multiple users** with roles, their own reading progress and reader settings
 - **Multiple languages** in the UI
 - **PWA**: installable, read offline
-- later: OPDS feed, Kobo sync
+- **OPDS** catalog for e-reader and comic apps, including page streaming ([how](docs/opds.md))
+- later: Kobo sync
 
 ## Library structure
 

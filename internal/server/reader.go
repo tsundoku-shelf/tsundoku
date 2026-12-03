@@ -138,6 +138,16 @@ func (a *readerAPI) file(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	ct := contentTypes[b.format]
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	a.serveFile(w, r, b, ct, nil)
+}
+
+// serveFile sends the file of a book the caller has already checked access to. extra may add headers
+// (e.g. Content-Disposition) once the file is known to exist.
+func (a *readerAPI) serveFile(w http.ResponseWriter, r *http.Request, b readerBook, ct string, extra func(http.Header)) {
 	f, err := os.Open(b.path)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "file not found")
@@ -149,12 +159,11 @@ func (a *readerAPI) file(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "file not found")
 		return
 	}
-	ct := contentTypes[b.format]
-	if ct == "" {
-		ct = "application/octet-stream"
-	}
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
+	if extra != nil {
+		extra(w.Header())
+	}
 	http.ServeContent(w, r, "", st.ModTime(), f)
 }
 
@@ -418,13 +427,18 @@ func (a *readerAPI) pages(w http.ResponseWriter, r *http.Request) {
 
 // page serves page image n (1-based).
 func (a *readerAPI) page(w http.ResponseWriter, r *http.Request) {
-	b, st, ok := a.comicBook(w, r)
-	if !ok {
-		return
-	}
 	n, err := strconv.Atoi(chi.URLParam(r, "n"))
 	if err != nil || n < 1 {
 		writeError(w, http.StatusNotFound, "page not found")
+		return
+	}
+	a.servePage(w, r, n)
+}
+
+// servePage serves page n (1-based) of the book in the URL; it checks access itself.
+func (a *readerAPI) servePage(w http.ResponseWriter, r *http.Request, n int) {
+	b, st, ok := a.comicBook(w, r)
+	if !ok {
 		return
 	}
 	etag := fmt.Sprintf(`"%x-%x-%d"`, st.Size(), st.ModTime().UnixNano(), n)
