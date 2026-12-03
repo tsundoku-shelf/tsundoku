@@ -19,6 +19,21 @@ type Volume struct {
 	Series string   // series title; manga and comics: defaults to Title
 	Number *float64 // volume or issue
 	Year   int
+
+	// Only used by naming templates (Place ignores them, except SeriesYear for comic folders).
+	AuthorSort string // "Herbert, Frank"; derived from Author when empty
+	SeriesYear int    // year the series started; Year when zero
+	Publisher  string
+	Language   string
+	ISBN       string
+}
+
+// seriesYear is the year of the series folder of a comic: its own, else the volume's.
+func (v Volume) seriesYear() int {
+	if v.SeriesYear > 0 {
+		return v.SeriesYear
+	}
+	return v.Year
 }
 
 // Placement is where a new file goes, relative to the library root, in the naming scheme the
@@ -73,8 +88,10 @@ func Place(kind Kind, v Volume) Placement {
 		if v.Number != nil {
 			name += " #" + FormatNumber(*v.Number, 3)
 		}
+		if y := v.seriesYear(); y > 0 {
+			dir += fmt.Sprintf(" (%d)", y)
+		}
 		if v.Year > 0 {
-			dir += fmt.Sprintf(" (%d)", v.Year)
 			name += fmt.Sprintf(" (%d)", v.Year)
 		}
 		return Placement{Dir: dir, Name: name}
