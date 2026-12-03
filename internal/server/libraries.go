@@ -17,6 +17,7 @@ import (
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/organise"
 )
 
 // libraryAPI serves libraries, series, books and covers. Every handler only returns what the
@@ -25,6 +26,8 @@ type libraryAPI struct {
 	db      *sql.DB
 	scans   *library.Manager
 	dataDir string
+	// organise reports a running organise on the library list; may be nil.
+	organise *organise.Service
 }
 
 func (a *libraryAPI) routes(r chi.Router) {
@@ -62,11 +65,16 @@ type libraryJSON struct {
 	// ConvertPDF: PDFs are converted into the target format too (managed libraries with a target format).
 	ConvertPDF bool `json:"convert_pdf"`
 	// OriginalsKeepDays: days the original of a converted file is kept; 0 deletes it at once, -1 keeps it.
-	OriginalsKeepDays int            `json:"originals_keep_days"`
-	LastScanAt        *string        `json:"last_scan_at"`
-	SeriesCount       int            `json:"series_count"`
-	BookCount         int            `json:"book_count"`
-	Scan              library.Status `json:"scan"`
+	OriginalsKeepDays int `json:"originals_keep_days"`
+	// NamingTemplate and NamingTemplateNoSeries name files of managed libraries (see library.ParseTemplate);
+	// null means standard.
+	NamingTemplate         *string          `json:"naming_template"`
+	NamingTemplateNoSeries *string          `json:"naming_template_noseries"`
+	Organise               *organise.Status `json:"organise,omitempty"` // only while an organise runs
+	LastScanAt             *string          `json:"last_scan_at"`
+	SeriesCount            int              `json:"series_count"`
+	BookCount              int              `json:"book_count"`
+	Scan                   library.Status   `json:"scan"`
 }
 
 // librarySelect returns the query for the libraries u may see, with counts of what u may see in
@@ -77,7 +85,7 @@ func librarySelect(u *auth.User) (string, []any) {
 	lv, largs := libraryVisible(u, "l.id")
 	q := `
 	SELECT l.id, l.name, l.root_path, l.kind, l.mode, l.target_format, l.last_scan_at, l.writeback,
-	       l.convert_pdf, l.originals_keep_days,
+	       l.convert_pdf, l.originals_keep_days, l.naming_template, l.naming_template_noseries,
 	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id AND ` + sv + `),
 	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `)
 	FROM libraries l WHERE ` + lv
@@ -87,9 +95,14 @@ func librarySelect(u *auth.User) (string, []any) {
 func (a *libraryAPI) scanLibrary(u *auth.User, row interface{ Scan(...any) error }) (libraryJSON, error) {
 	var l libraryJSON
 	err := row.Scan(&l.ID, &l.Name, &l.RootPath, &l.Kind, &l.Mode, &l.TargetFormat, &l.LastScanAt, &l.Writeback,
-		&l.ConvertPDF, &l.OriginalsKeepDays, &l.SeriesCount, &l.BookCount)
+		&l.ConvertPDF, &l.OriginalsKeepDays, &l.NamingTemplate, &l.NamingTemplateNoSeries, &l.SeriesCount, &l.BookCount)
 	if err == nil {
 		l.Scan = a.scans.Status(l.ID)
+		if a.organise != nil {
+			if st := a.organise.Status(l.ID); st.Running {
+				l.Organise = &st
+			}
+		}
 	}
 	if !u.IsAdmin() {
 		l.RootPath = "" // server paths are none of a reader's business
@@ -229,6 +242,33 @@ func validateTargetFormat(kind, format string) string {
 	return "target_format must be cbz for manga and comic libraries"
 }
 
+// nullIfEmpty stores "" as NULL.
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// normalizeNaming validates the naming templates of a request (nil: not sent) and returns them in
+// canonical form; "" means standard. It answers 400 and returns false if one is invalid.
+func normalizeNaming(w http.ResponseWriter, in ...*string) ([2]string, bool) {
+	var out [2]string
+	fields := [2]string{"naming_template", "naming_template_noseries"}
+	for i, p := range in {
+		if p == nil {
+			continue
+		}
+		n, err := library.NormalizeTemplate(*p)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, fields[i]+": "+err.Error())
+			return out, false
+		}
+		out[i] = n
+	}
+	return out, true
+}
+
 // checkPaths validates the folders of a library and returns them cleaned. self is the library being
 // changed (0 when it is created); its own current folders do not count as overlapping. On failure it
 // returns the HTTP status and message to answer with.
@@ -305,6 +345,8 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		Writeback    *bool    `json:"writeback"`           // default true; only used by managed libraries
 		ConvertPDF   *bool    `json:"convert_pdf"`         // default false
 		KeepDays     *int     `json:"originals_keep_days"` // default 30
+		Naming       *string  `json:"naming_template"`
+		NamingNoSer  *string  `json:"naming_template_noseries"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -340,6 +382,10 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		}
 		keepDays = *in.KeepDays
 	}
+	naming, ok := normalizeNaming(w, in.Naming, in.NamingNoSer)
+	if !ok {
+		return
+	}
 	paths, status, msg := a.checkPaths(r.Context(), in.Paths, 0)
 	if status != 0 {
 		writeError(w, status, msg)
@@ -359,9 +405,11 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	writeback := in.Writeback == nil || *in.Writeback
 	var id int64
 	err = tx.QueryRowContext(r.Context(),
-		`INSERT INTO libraries (name, root_path, kind, mode, target_format, writeback, convert_pdf, originals_keep_days)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		in.Name, paths[0], in.Kind, in.Mode, target, writeback, in.ConvertPDF != nil && *in.ConvertPDF, keepDays).Scan(&id)
+		`INSERT INTO libraries (name, root_path, kind, mode, target_format, writeback, convert_pdf, originals_keep_days,
+		                        naming_template, naming_template_noseries)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		in.Name, paths[0], in.Kind, in.Mode, target, writeback, in.ConvertPDF != nil && *in.ConvertPDF, keepDays,
+		nullIfEmpty(naming[0]), nullIfEmpty(naming[1])).Scan(&id)
 	if err == nil {
 		err = setPaths(r.Context(), tx, id, paths)
 	}
@@ -400,8 +448,14 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		Writeback    *bool     `json:"writeback"`
 		ConvertPDF   *bool     `json:"convert_pdf"`
 		KeepDays     *int      `json:"originals_keep_days"`
+		Naming       *string   `json:"naming_template"`
+		NamingNoSer  *string   `json:"naming_template_noseries"`
 	}
 	if !decode(w, r, &in) {
+		return
+	}
+	naming, ok := normalizeNaming(w, in.Naming, in.NamingNoSer)
+	if !ok {
 		return
 	}
 	if in.KeepDays != nil {
@@ -500,6 +554,12 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.KeepDays != nil {
 		exec(`UPDATE libraries SET originals_keep_days = ? WHERE id = ?`, *in.KeepDays, id)
+	}
+	if in.Naming != nil {
+		exec(`UPDATE libraries SET naming_template = ? WHERE id = ?`, nullIfEmpty(naming[0]), id)
+	}
+	if in.NamingNoSer != nil {
+		exec(`UPDATE libraries SET naming_template_noseries = ? WHERE id = ?`, nullIfEmpty(naming[1]), id)
 	}
 	if pathsChanged && err == nil {
 		err = setPaths(ctx, tx, id, paths)

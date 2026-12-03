@@ -19,6 +19,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/convert"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/organise"
 	"github.com/Jeansy91/tsundoku/internal/requests"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
@@ -51,6 +52,9 @@ type Deps struct {
 	// Convert queues format conversions. The server only uses it to answer; main runs it (Convert.Start).
 	// nil creates a service that queues but never runs jobs.
 	Convert *convert.Service
+	// Organise plans and applies the organisation of managed libraries. nil creates a service without
+	// the shared library lock (tests); main passes the real one.
+	Organise *organise.Service
 	// Now replaces the clock in tests.
 	Now func() time.Time
 }
@@ -85,7 +89,12 @@ func New(d Deps) http.Handler {
 	if d.Convert == nil {
 		d.Convert = &convert.Service{DB: d.DB, DataDir: d.DataDir}
 	}
+	if d.Organise == nil {
+		d.Organise = &organise.Service{DB: d.DB, Convert: d.Convert}
+	}
+	libs.organise = d.Organise
 	conv := &conversionsAPI{db: d.DB, svc: d.Convert, libs: libs}
+	org := &organiseAPI{svc: d.Organise, libs: libs}
 	reqs := &requestsAPI{store: reqStore, db: d.DB, meta: d.Metadata, box: d.Box, dl: d.Downloads}
 
 	r := chi.NewRouter()
@@ -117,6 +126,7 @@ func New(d Deps) http.Handler {
 			libs.routes(r)
 			meta.routes(r)
 			conv.routes(r)
+			org.routes(r)
 			reqs.routes(r)
 			reader.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
