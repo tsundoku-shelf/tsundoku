@@ -17,6 +17,9 @@
   line-height: 1;
   user-select: none;
 }
+/* Centre the capital itself, not the font's line box: serif fonts leave room for descenders below,
+   which made the initial sit visibly too high. */
+.avatar-initial { display: block; text-box: trim-both cap alphabetic; }
 .avatar-pic.is-img { background: var(--surface-2); }
 .avatar-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar-pic svg { width: 56%; height: 56%; }

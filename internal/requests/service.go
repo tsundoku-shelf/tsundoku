@@ -45,9 +45,11 @@ type Service struct {
 	Meta  *metadata.Service
 
 	// Intervals; the zero value means the default.
-	SearchEvery time.Duration // how often the worker looks for requests to search for (default 30 s)
-	PollActive  time.Duration // between polls while downloads run (default 15 s)
-	PollIdle    time.Duration // between polls while none runs (default 60 s)
+	SearchEvery  time.Duration // how often the worker looks for requests to search for (default 30 s)
+	PollActive   time.Duration // between polls while downloads run (default 15 s)
+	PollIdle     time.Duration // between polls while none runs (default 60 s)
+	WatchEvery   time.Duration // between passes over the watched series (default 1 h)
+	WatchRefresh time.Duration // how old the metadata of a watched series gets before it is refreshed (default 24 h)
 
 	mu       sync.Mutex // grabs and changes of downloads
 	kick     chan struct{}
@@ -113,7 +115,7 @@ func (s *Service) Kick() {
 // Run searches and polls until ctx is done.
 func (s *Service) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Add(3)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		s.importLoop(ctx)
@@ -125,6 +127,10 @@ func (s *Service) Run(ctx context.Context) {
 	go func() {
 		defer wg.Done()
 		s.pollLoop(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		s.watchLoop(ctx)
 	}()
 	wg.Wait()
 }

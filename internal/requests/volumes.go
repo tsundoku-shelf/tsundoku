@@ -1,0 +1,282 @@
+package requests
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+)
+
+// Stage 5: which volumes of a series are missing, requested or announced. See docs/requests.md.
+
+// maxKnownTotal caps the volume count taken from the metadata, so a wrong "10000 volumes" cannot make a
+// page list ten thousand gaps.
+const maxKnownTotal = 1000
+
+// KnownVolume is a volume a provider lists, with its release date where it has one.
+type KnownVolume struct {
+	Number float64
+	Date   string // YYYY, YYYY-MM or YYYY-MM-DD; empty if unknown
+}
+
+// VolumeInfo is what the metadata says about the volumes of a series.
+type VolumeInfo struct {
+	// Total is series.total_volumes (0: unknown). The numbers 1..Total are known volumes.
+	Total int
+	// Known are the volumes the providers list, with dates.
+	Known []KnownVolume
+	// Checked is true once a metadata job read the series from its providers, or a total is set.
+	Checked bool
+}
+
+// HasInfo reports whether anything is known about the volumes at all.
+func (v VolumeInfo) HasInfo() bool { return v.Checked || v.Total > 0 || len(v.Known) > 0 }
+
+// VolumePlan is the result of PlanVolumes.
+type VolumePlan struct {
+	// Missing are released volumes that are neither in the library nor requested.
+	Missing []float64
+	// Announced are known volumes whose release date is still ahead, and that are not in the library.
+	Announced []KnownVolume
+	// Released are all released known numbers, in the library or not (the watcher's baseline).
+	Released []float64
+}
+
+// released tells whether a date lies in the past. A month or a year counts as released once it is over;
+// a date in the running period is not released yet. No date means released (the provider lists the volume).
+func released(date string, today time.Time) bool {
+	if date == "" {
+		return true
+	}
+	end, ok := periodEnd(date)
+	if !ok {
+		return true
+	}
+	day := today.UTC().Truncate(24 * time.Hour)
+	if len(date) == 10 {
+		return !end.After(day) // the day itself counts
+	}
+	return end.Before(day)
+}
+
+// periodEnd is the last day of the period a YYYY, YYYY-MM or YYYY-MM-DD date names.
+func periodEnd(date string) (time.Time, bool) {
+	switch len(date) {
+	case 10:
+		t, err := time.Parse("2006-01-02", date)
+		return t, err == nil
+	case 7:
+		t, err := time.Parse("2006-01", date)
+		return t.AddDate(0, 1, -1), err == nil
+	case 4:
+		t, err := time.Parse("2006", date)
+		return t.AddDate(1, 0, -1), err == nil
+	}
+	return time.Time{}, false
+}
+
+// PlanVolumes works out the gaps of a series. Known volumes are the whole numbers 1 to Total plus every
+// volume the providers list: a listed volume without a date only counts if Total is unknown or it lies
+// within it, so a cover list of another edition does not invent volumes. Numbers of zero or below are
+// not volumes. owned are the numbers of the books in the library (books without a number are not
+// passed); requested are the numbers with an active request. A decimal number such as 10.5 is known only
+// when a provider lists it; it never follows from the total.
+//
+// Without a known total or list there are no gaps: guessing them from the numbers in the library would
+// mislabel series numbered by chapter.
+func PlanVolumes(info VolumeInfo, owned, requested []float64, today time.Time) VolumePlan {
+	dates := map[float64]string{}
+	total := min(max(info.Total, 0), maxKnownTotal)
+	for n := 1; n <= total; n++ {
+		dates[float64(n)] = ""
+	}
+	for _, k := range info.Known {
+		if k.Number <= 0 || math.IsNaN(k.Number) {
+			continue
+		}
+		if _, ok := dates[k.Number]; ok {
+			if k.Date != "" {
+				dates[k.Number] = k.Date
+			}
+			continue
+		}
+		if info.Total == 0 || k.Date != "" {
+			dates[k.Number] = k.Date
+		}
+	}
+	nums := make([]float64, 0, len(dates))
+	for n := range dates {
+		nums = append(nums, n)
+	}
+	slices.Sort(nums)
+	var plan VolumePlan
+	for _, n := range nums {
+		date := dates[n]
+		if !released(date, today) {
+			if !slices.Contains(owned, n) && !slices.Contains(requested, n) {
+				plan.Announced = append(plan.Announced, KnownVolume{Number: n, Date: date})
+			}
+			continue
+		}
+		plan.Released = append(plan.Released, n)
+		if !slices.Contains(owned, n) && !slices.Contains(requested, n) {
+			plan.Missing = append(plan.Missing, n)
+		}
+	}
+	return plan
+}
+
+// Baseline is the highest volume number that exists now: the highest in the library or among the
+// released known volumes. The watcher fetches only volumes above it.
+func (p VolumePlan) Baseline(owned []float64) float64 {
+	b := 0.0
+	for _, n := range owned {
+		b = math.Max(b, n)
+	}
+	for _, n := range p.Released {
+		b = math.Max(b, n)
+	}
+	return b
+}
+
+// SeriesVolumes is everything stored about the volumes of one series.
+type SeriesVolumes struct {
+	Info      VolumeInfo
+	Owned     []float64
+	Requested []*Request // active requests that name a volume
+	CheckedAt string
+}
+
+// SeriesRef is the series a request for missing volumes is filed for.
+type SeriesRef struct {
+	ID        int64
+	LibraryID int64
+	Media     metadata.MediaType
+	Title     string
+	Author    string
+	Language  string
+}
+
+// Series loads the series a request for missing volumes is about, or ErrNotFound.
+func (s *Store) Series(ctx context.Context, id int64) (*SeriesRef, error) {
+	var ref SeriesRef
+	var kind string
+	var author, lang sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT s.id, s.library_id, l.kind, s.title, a.name, s.language
+		FROM series s JOIN libraries l ON l.id = s.library_id LEFT JOIN authors a ON a.id = s.author_id WHERE s.id = ?`, id).
+		Scan(&ref.ID, &ref.LibraryID, &kind, &ref.Title, &author, &lang)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	ref.Media, ref.Author, ref.Language = metadata.MediaType(kind), author.String, lang.String
+	return &ref, err
+}
+
+// SeriesVolumes reads the volume information, the numbers in the library and the active requests of a series.
+func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolumes, error) {
+	out := &SeriesVolumes{}
+	var total sql.NullInt64
+	var checked sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT total_volumes, volumes_checked_at FROM series WHERE id = ?`, seriesID).Scan(&total, &checked)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.Info.Total, out.Info.Checked, out.CheckedAt = int(total.Int64), checked.Valid, checked.String
+	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var k KnownVolume
+		if err := rows.Scan(&k.Number, &k.Date); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out.Info.Known = append(out.Info.Known, k)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT number FROM books WHERE series_id = ? AND number IS NOT NULL ORDER BY number`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var n float64
+		if err := rows.Scan(&n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out.Owned = append(out.Owned, n)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	out.Requested, err = s.query(ctx, `r.series_id = ? AND r.volume IS NOT NULL AND r.status IN `+placeholders(len(Active)),
+		append([]any{seriesID}, statusArgs(Active)...)...)
+	return out, err
+}
+
+// RequestedNumbers are the volume numbers of the active requests.
+func (v *SeriesVolumes) RequestedNumbers() []float64 {
+	out := make([]float64, 0, len(v.Requested))
+	for _, r := range v.Requested {
+		if r.Volume != nil {
+			out = append(out, *r.Volume)
+		}
+	}
+	return out
+}
+
+// Plan applies PlanVolumes to what is stored.
+func (v *SeriesVolumes) Plan(today time.Time) VolumePlan {
+	return PlanVolumes(v.Info, v.Owned, v.RequestedNumbers(), today)
+}
+
+// EverRequested returns the volume numbers any request of the series (in any state, so also cancelled,
+// denied and failed ones) asked for. The watcher never asks for those again.
+func (s *Store) EverRequested(ctx context.Context, seriesID int64) (map[float64]bool, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT volume FROM requests WHERE series_id = ? AND volume IS NOT NULL`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[float64]bool{}
+	for rows.Next() {
+		var n float64
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out[n] = true
+	}
+	return out, rows.Err()
+}
+
+// RequestVolumes files one request per volume number for the series, as if the user had asked for
+// each. status is pending or approved; decidedBy is the approver when approved. A volume that already
+// has an active request returns that one (created false for it). Numbers are not checked against the
+// plan; callers do that.
+func (s *Store) RequestVolumes(ctx context.Context, ref *SeriesRef, numbers []float64, userID int64, status Status, decidedBy *int64) (created, existing []*Request, err error) {
+	for _, n := range numbers {
+		n := n
+		seriesID := ref.ID
+		r, isNew, err := s.Create(ctx, NewRequest{UserID: userID, MediaType: ref.Media, Title: ref.Title, Author: ref.Author, Volume: &n,
+			Language: ref.Language, SeriesID: &seriesID, Status: status, DecidedBy: decidedBy})
+		if err != nil {
+			return created, existing, err
+		}
+		if isNew {
+			created = append(created, r)
+		} else {
+			existing = append(existing, r)
+		}
+	}
+	return created, existing, nil
+}

@@ -47,8 +47,11 @@ type Service struct {
 	Thresholds Thresholds
 	// AllowPrivateHosts lets a cover be fetched from loopback and private addresses; only tests need it.
 	AllowPrivateHosts bool
-	Log               *slog.Logger
-	Now               func() time.Time
+	// AfterSeriesRefresh is called after a lookup of a series ran without error (volume information
+	// may have changed). It runs in the worker, so it must be quick; the watcher of requests uses it.
+	AfterSeriesRefresh func(ctx context.Context, seriesID int64)
+	Log                *slog.Logger
+	Now                func() time.Time
 
 	wg sync.WaitGroup
 }
@@ -142,6 +145,9 @@ func (s *Service) run(ctx context.Context, job *Job) {
 	switch {
 	case err == nil, errors.Is(err, ErrTargetGone), errors.Is(err, writeback.ErrGone):
 		qerr = s.Queue.Complete(bg, job)
+		if qerr == nil && err == nil && s.AfterSeriesRefresh != nil && job.Kind != JobWriteback && job.Target.Type == TargetSeries {
+			s.AfterSeriesRefresh(bg, job.Target.ID)
+		}
 		if qerr == nil && err == nil && job.Changed && job.Kind != JobWriteback {
 			// Complete first: the job's row would otherwise swallow the write-back of the same target.
 			if werr := s.QueueWriteback(bg, job.Target); werr != nil {

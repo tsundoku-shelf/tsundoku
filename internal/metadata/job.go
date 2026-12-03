@@ -238,11 +238,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	if isSeries {
 		ent.Fields = SeriesFields
 	}
-	type volumes struct {
-		provider string
-		list     []VolumeMetadata
-	}
-	var vols []volumes
+	var vols []providerVolumes
 	extIDs := map[string]string{}
 	var fetched []accepted
 	for _, a := range use {
@@ -260,7 +256,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			}
 			f, common = md.Fields(), &md.Common
 			if len(md.Volumes) > 0 {
-				vols = append(vols, volumes{a.Info.ID, md.Volumes})
+				vols = append(vols, providerVolumes{a.Info.ID, md.Volumes})
 			}
 		} else {
 			md, err := a.Provider.GetBook(ctx, a.externalID)
@@ -382,6 +378,11 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		}
 		changed = changed || pins[k] == ""
 		if err := setProviderID(ctx, tx, t, k, v, true); err != nil {
+			return err
+		}
+	}
+	if isSeries && len(fetched) > 0 {
+		if err := saveKnownVolumes(ctx, tx, t.ID, vols); err != nil {
 			return err
 		}
 	}

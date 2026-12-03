@@ -887,6 +887,44 @@
       "not_found": "Unter der Adresse wurde der Dienst nicht gefunden.",
       "bad_response": "Der Dienst hat eine unverständliche Antwort geschickt.",
       "failed": "Der Dienst meldet einen Fehler."
+    },
+    "vol": {
+      "slotAria": "Band {{number}}: {{state}}",
+      "missing": "Fehlt",
+      "request": "Anfragen",
+      "requestAria": "Band {{number}} anfragen",
+      "pending": "Angefragt",
+      "queued": "Wird gesucht",
+      "downloading": "Lädt · {{percent}} %",
+      "importing": "Wird einsortiert",
+      "out": "Kommt {{date}}",
+      "outFetch": "Kommt {{date}}, wird geladen",
+      "announced": "Angekündigt",
+      "announcedFetch": "Angekündigt, wird geladen",
+      "requestMissing": "Fehlende anfragen ({{n}})",
+      "requestedDone_one": "{{count}} Band angefragt.",
+      "requestedDone_other": "{{count}} Bände angefragt.",
+      "requestedDonePending_one": "{{count}} Band angefragt; er wartet auf Freigabe.",
+      "requestedDonePending_other": "{{count}} Bände angefragt; sie warten auf Freigabe.",
+      "have": "{{have}} von {{total}} Bänden im Regal",
+      "next": "Band {{number}} kommt {{date}}",
+      "noInfo": "Lücken siehst du, sobald die Metadaten wissen, wie viele Bände es gibt.",
+      "section": "Fehlende Bände"
+    },
+    "watch": {
+      "label": "Neue Bände automatisch laden",
+      "hint": "Tsundoku fragt jeden neuen Band zum Erscheinen an. Ältere Lücken füllst du weiter von Hand.",
+      "passive": "Neue Bände dieser Serie werden automatisch geladen.",
+      "failed": "Die Einstellung konnte nicht geändert werden."
+    },
+    "watched": {
+      "title": "Neue Bände automatisch",
+      "loading": "Lädt …",
+      "none": "Noch keine Serie wird beobachtet. Schalte auf einer Serienseite „Neue Bände automatisch laden“ ein.",
+      "next": "Band {{number}} kommt {{date}}",
+      "nextNone": "Kein neuer Band angekündigt",
+      "missing_one": "{{count}} fehlt",
+      "missing_other": "{{count}} fehlen"
     }
   },
   "metadata": {

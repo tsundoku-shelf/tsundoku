@@ -320,6 +320,17 @@
   --account-drop-radius: 0;
   --account-pick-on-shadow: 4px 4px 0 var(--accent);
   --account-pick-on-shift: -2px -2px;
+
+  /* Gaps on a series shelf (requests, stage 5): missing, requested (being fetched), announced */
+  --slot-miss-bg: var(--surface);
+  --slot-miss-border: 3px dashed var(--ink);
+  --slot-miss-fg: var(--ink);
+  --slot-load-bg: var(--accent);
+  --slot-load-border: 3px solid var(--ink);
+  --slot-load-fg: var(--on-accent);
+  --slot-soon-bg: transparent;
+  --slot-soon-border: 3px dotted var(--ink);
+  --slot-soon-fg: var(--ink);
 }
 
 /* Dark mode, "negative": the ink lines turn into chalk on black, the signal colour stays.

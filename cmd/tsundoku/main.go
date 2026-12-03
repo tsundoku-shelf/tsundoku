@@ -76,10 +76,11 @@ func run() error {
 	// Managed libraries get the metadata written into their EPUB and CBZ files and NFO files.
 	meta.Writeback = &writeback.Writer{DB: database, DataDir: cfg.DataDir}
 	scans.AfterScan = meta.AfterScan
-	meta.Start(ctx)
 	// Approved requests are searched at the indexers, their releases handed to the download clients
-	// and the downloads followed.
+	// and the downloads followed. Watched series get their new volumes requested once metadata says they are out.
 	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta}
+	meta.AfterSeriesRefresh = downloads.SeriesRefreshed
+	meta.Start(ctx)
 	var downloadsDone sync.WaitGroup
 	downloadsDone.Add(1)
 	go func() {

@@ -670,3 +670,33 @@ func TestSeriesCoverFromProviderWhenNothingElse(t *testing.T) {
 		t.Errorf("cover_url %q", got)
 	}
 }
+
+func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	var hooked atomic.Int32
+	e.svc.AfterSeriesRefresh = func(_ context.Context, id int64) {
+		if id == 1 {
+			hooked.Add(1)
+		}
+	}
+	md := berserk()
+	md.Volumes = []metadata.VolumeMetadata{
+		{Number: 1}, {Number: 41, ReleaseDate: "2999-05-01"}, {Number: 10.5, ReleaseDate: "2001-01-01"}, {Number: 0},
+	}
+	e.enable(metadatatest.New("anilist").AddSeries(md))
+	e.start()
+	if _, err := e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+	if got := e.str(`SELECT group_concat(trim(trim(number, '0'), '.') || '@' || release_date, ' ') FROM (SELECT * FROM series_known_volumes ORDER BY number)`); got != "1@ 10.5@2001-01-01 41@2999-05-01" {
+		t.Errorf("known volumes: %q", got)
+	}
+	if got := e.str(`SELECT volumes_checked_at IS NOT NULL FROM series WHERE id = 1`); got != "1" {
+		t.Errorf("volumes_checked_at: %q", got)
+	}
+	if hooked.Load() != 1 {
+		t.Errorf("hook ran %d times", hooked.Load())
+	}
+}

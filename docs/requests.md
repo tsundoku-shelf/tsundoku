@@ -11,8 +11,8 @@ right library. This page describes the plan and, in detail, the part that exists
 | 1 | **Settings**: connections to Prowlarr and to download clients, tested and stored (admins) | done |
 | 2 | **Requests page**: users file requests, see their state; admins approve (users with `auto_approve_requests` skip that) | done |
 | 3 | **Search and download**: search Prowlarr per media type, rank releases, hand the best one to a client, follow its progress | done |
-| 4 | **Import**: take the finished download (through the path mapping), name it as the library does, scan, match metadata, mark the request as done | planned |
-| 5 | **Series monitoring**: watch a series and fetch new volumes when they appear | later |
+| 4 | **Import**: take the finished download (through the path mapping), name it as the library does, scan, match metadata, mark the request as done | done |
+| 5 | **Missing volumes and watched series**: gaps on the series shelf, "Request missing", fetch new volumes automatically | done |
 
 ## Stage 1: settings
 
@@ -308,3 +308,79 @@ it matters. Problems that may pass (library folder unavailable, scan failed, dat
 `POST /requests/{id}/import` (librarian, admin) puts a `failed` or `importing` request that has a finished download back to
 `importing` for the worker (409 otherwise). Requests carry `book_id` and `can_retry_import`; clients carry
 `remove_after_import`.
+
+
+## Stage 5: missing volumes and watched series
+
+### Where the volume information comes from
+
+Volumes a series is known to have come from the metadata that is already stored:
+
+- `series.total_volumes` (the numbers 1 to the total are known volumes), set by a provider or by hand in the
+  metadata editor. A manual value locks the field, so a provider no longer overwrites it.
+- Table `series_known_volumes` (migration `0017_series_watch.sql`): the volume list a provider delivers with a series,
+  with the release date where it has one. Every metadata job that fetched the series replaces it, and sets
+  `series.volumes_checked_at`. The first provider in priority order that knows a number wins; a later one may add its date.
+
+| Provider | Total | Volume list with dates |
+|----------|-------|------------------------|
+| AniList | yes (`volumes`; null while a series is releasing, then nothing is set) | no |
+| MangaUpdates | yes, from the status text ("12 Volumes (Complete)") | no |
+| MangaDex | yes (last volume), if given | volumes that have a cover, without dates |
+| ComicVine | `count_of_issues` | issues with number and store or cover date (future dates become announced volumes) |
+| Metron | issue count | issues with number and date |
+| Hardcover | `primary_books_count` | series positions with release date |
+| Open Library, DNB, Goodreads, Amazon, Kobo | no | no |
+
+Totals describe the series at the provider (usually the original edition), which can differ from the edition in
+the library; set the total by hand then. In practice only ComicVine, Metron and Hardcover give release dates, so
+announced volumes of manga normally need a manual entry or one of those providers. Nothing was checked against live
+services from the sandbox; the provider tests use fixtures.
+
+### Missing, requested, announced
+
+`requests.PlanVolumes` (a pure function) computes, from the total, the list, the volume numbers in the library and
+the active requests of the series:
+
+- Known volumes: the whole numbers 1 to the total (at most 1000) and every listed volume. A listed volume without a
+  date counts only if the total is unknown or it lies within it. Zero and negative numbers are no volumes.
+  A decimal such as 10.5 is known only if a provider lists it; a decimal in the library never counts as 10 or 11.
+- A known volume whose date is ahead (a month or year counts once it is over) is **announced**, unless owned.
+- **Missing** = released known volumes, minus volumes in the library, minus volumes with an active request.
+- Without total and list nothing is missing: gaps are not guessed from the numbers in the library (chapter numbering).
+
+Books of the series that the user may not see by age limit still count as owned, so they do not show up as gaps.
+
+### Watched series
+
+Table `series_watch` (who switched it on, `baseline`, `last_refresh_at`). Only librarians and admins may
+switch it (readers may request volumes, and see a note that the series is watched; they do not see by whom).
+The **baseline** is the highest volume number that exists when watching begins (in the library, or released per
+metadata); it is set by the first check if nothing was known yet. Gaps below it stay a manual "Request missing".
+
+The watcher (`requests.Service.CheckWatched`, started with the server) runs hourly: it queues a metadata refresh for
+each watched series that has not been refreshed for 24 hours, and checks every watched series. It is also called
+right after a metadata job of a series (`metadata.Service.AfterSeriesRefresh`) and when watching is switched on.
+A check requests each missing volume that is above the baseline, released (date reached, or listed or counted by a
+provider without a date) and that **no request ever named** (so cancelled or failed ones are not repeated). The requests
+are `approved`, in the name of whoever switched watching on (the first active admin if that account is gone), with
+`series_id`, series title and author, media type and language of the series.
+
+### API
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `GET /series/{id}/volumes-status` | `total`, `checked_at`, `owned`, `missing`, `requested` (`number`, `request_id`, `status`, `progress`, `mine`), `announced` (`number`, `date`), `watched`, `watched_by` (staff), `can_watch`, `request_status` |
+| `POST /series/{id}/request-missing` | `{"numbers": [..]}` (default: all missing; at most 200). One request per volume, started like any request (pending, or approved for staff and `auto_approve_requests`). Numbers that are not missing are returned in `skipped`. 201 if something was created, else 200: `created`, `existing`, `skipped` |
+| `PUT /series/{id}/watch` | `{"on": bool}`; librarian, admin |
+| `GET /requests/watched` | watched series the user may see with `next` (the next announced volume) and `missing`; librarian, admin |
+
+All need a series the user may see (libraries and age limit; else 404).
+
+### Web UI
+
+The series page shows slots between the volumes on the shelf: dashed for a missing volume (with a **Request**
+button), a slot with the state and progress for a requested one (the page polls every 5 s while one is on the move),
+dotted for an announced one ("Out 6 Jan., will be fetched" when watched). Above the shelves: the summary, the switch
+"Fetch new volumes automatically" (staff) and **Request missing (n)** (hidden when n is 0). The Requests page has the
+card "New volumes automatically" in its right column (staff). Slot colours are the `--slot-*` theme tokens.

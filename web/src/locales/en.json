@@ -887,6 +887,44 @@
       "not_found": "The service was not found at its address.",
       "bad_response": "The service sent an answer that makes no sense.",
       "failed": "The service reported an error."
+    },
+    "vol": {
+      "slotAria": "Volume {{number}}: {{state}}",
+      "missing": "Missing",
+      "request": "Request",
+      "requestAria": "Request volume {{number}}",
+      "pending": "Requested",
+      "queued": "Searching",
+      "downloading": "Downloading · {{percent}}%",
+      "importing": "Importing",
+      "out": "Out {{date}}",
+      "outFetch": "Out {{date}}, will be fetched",
+      "announced": "Announced",
+      "announcedFetch": "Announced, will be fetched",
+      "requestMissing": "Request missing ({{n}})",
+      "requestedDone_one": "{{count}} volume requested.",
+      "requestedDone_other": "{{count}} volumes requested.",
+      "requestedDonePending_one": "{{count}} volume requested; it waits for approval.",
+      "requestedDonePending_other": "{{count}} volumes requested; they wait for approval.",
+      "have": "{{have}} of {{total}} volumes on the shelf",
+      "next": "Volume {{number}} out {{date}}",
+      "noInfo": "Gaps show up once the metadata knows how many volumes there are.",
+      "section": "Missing volumes"
+    },
+    "watch": {
+      "label": "Fetch new volumes automatically",
+      "hint": "Tsundoku requests each new volume when it comes out. Gaps from before stay a manual request.",
+      "passive": "New volumes of this series are fetched automatically.",
+      "failed": "Could not change the setting."
+    },
+    "watched": {
+      "title": "New volumes automatically",
+      "loading": "Loading…",
+      "none": "No series is watched yet. Switch on “Fetch new volumes automatically” on a series page.",
+      "next": "Volume {{number}} out {{date}}",
+      "nextNone": "No new volume announced",
+      "missing_one": "{{count}} missing",
+      "missing_other": "{{count}} missing"
     }
   },
   "metadata": {
