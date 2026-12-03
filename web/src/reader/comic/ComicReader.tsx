@@ -325,7 +325,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
         actions={
           narrow ? (
             // There is no place to store bookmarks yet; the button is a visible stub, as in the book reader.
-            <button type="button" className="rd-btn rd-ico" disabled aria-label={t('reader.cp.bookmarkSoon')} title={t('reader.cp.bookmarkSoon')}>
+            <button type="button" className="btn icon rd-ib" disabled aria-label={t('reader.cp.bookmarkSoon')} title={t('reader.cp.bookmarkSoon')}>
               <IconBookmark />
             </button>
           ) : undefined
@@ -337,6 +337,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
         settingsOpen={panel && !narrow}
         onSettings={() => setPanel((p) => !p)}
         toggleLabel={t('reader.toggleMenu')}
+        closeLabel={t('reader.book.close')}
         onToggle={toggleChrome}
         panel={narrow ? null : <ComicSettingsPanel api={settings} type={type} />}
         bottom={

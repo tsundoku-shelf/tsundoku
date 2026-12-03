@@ -426,7 +426,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
   const selectBtn = (
     <button
       type="button"
-      className="rd-btn rd-ico"
+      className="btn icon rd-ib"
       aria-label={t('reader.pdf.select')}
       aria-pressed={select}
       data-on={select}
@@ -510,7 +510,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
           hideSettings={narrow}
           leading={
             narrow ? undefined : (
-              <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.toc.title')} aria-haspopup="dialog" aria-expanded={drawer} data-on={drawer} onClick={() => { setDrawer((d) => !d); setPanel(false); setSearch(false) }}>
+              <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.toc.title')} aria-haspopup="dialog" aria-expanded={drawer} data-on={drawer} onClick={() => { setDrawer((d) => !d); setPanel(false); setSearch(false) }}>
                 <IconList />
               </button>
             )
@@ -518,14 +518,14 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
           actions={
             <>
               {!narrow && (
-                <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
+                <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
                   <IconSearch />
                 </button>
               )}
               {selectBtn}
               {narrow && (
                 // There is no place to store bookmarks yet; the button is a visible stub, as in the book reader.
-                <button type="button" className="rd-btn rd-ico" disabled aria-label={t('reader.cp.bookmarkSoon')} title={t('reader.cp.bookmarkSoon')}>
+                <button type="button" className="btn icon rd-ib" disabled aria-label={t('reader.cp.bookmarkSoon')} title={t('reader.cp.bookmarkSoon')}>
                   <IconBookmark />
                 </button>
               )}
@@ -542,6 +542,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
             setDrawer(false)
           }}
           toggleLabel={t('reader.toggleMenu')}
+        closeLabel={t('reader.book.close')}
           onToggle={toggleChrome}
           panel={narrow ? null : <ComicSettingsPanel api={settings} type={type} pdf />}
           bottom={

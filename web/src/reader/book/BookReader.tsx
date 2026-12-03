@@ -14,10 +14,10 @@ import { BookSettingsPanel } from './BookSettingsPanel'
 import { BookController, type Geometry } from './controller'
 import { fontFaceCss } from './fonts'
 import { loadFoliate } from './foliate'
-import { PhoneSettings, Sheet, SettingsHeader } from './PhoneUI'
+import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { bookCss, MARGINS, MEASURE, mix, paperOf, sheetHeights, withInk } from './style'
+import { bookCss, MARGINS, MEASURE, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -285,15 +285,10 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const pageLabel =
     info.totalPages > 0 ? (info.pageEnd > info.page ? t('reader.book.pageTwo', { a: info.page, b: info.pageEnd, total: info.totalPages }) : t('reader.book.pageOne', { n: info.page, total: info.totalPages })) : ''
 
+  // The paper and the text colour of the book; the bars and panels follow the app theme.
   const style = {
-    '--rd-bg': paper.bg,
-    '--rd-fg': paper.fg,
     '--rd-page': paper.bg,
-    // On the phone the bars are solid paper with a hairline, as in the design.
-    '--bar-bg': phone ? paper.bg : `color-mix(in srgb, ${paper.bg} 95%, transparent)`,
-    ...(phone && !ink ? { '--bar-line': `1px solid ${paper.dark ? mix(paper.bg, '#ffffff', 0.14) : 'rgba(34,33,31,0.12)'}` } : {}),
-    '--bar-fg': paper.fg,
-    '--bar-muted': mix(paper.fg, paper.bg, 0.4),
+    '--rd-ink': paper.fg,
   } as CSSProperties
 
   const fraction = scrub ?? Math.round(info.fraction * 1000)
@@ -368,7 +363,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
           label={t('reader.settings.title')}
           top={<SettingsHeader api={settings} />}
         >
-          <PhoneSettings api={settings} ink={ink} snap={!panel ? 'closed' : panelFull ? 'full' : 'half'} onSnap={(sn) => setPanelFull(sn === 'full')} canGutter />
+          <BookSettingsPanel api={settings} ink={ink} phone canColumns={false} canGutter essentials={!panelFull} onMore={() => setPanelFull(true)} />
         </Sheet>
       )}
       <TocDrawer
@@ -409,19 +404,20 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
           setSearch(false)
         }}
         toggleLabel={t('reader.toggleMenu')}
+        closeLabel={t('reader.book.close')}
         onToggle={toggleChrome}
         leading={phone ? undefined : (
-          <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.toc.title')} aria-haspopup="dialog" aria-expanded={drawer} data-on={drawer} onClick={() => { setDrawer((d) => !d); setPanel(false); setSearch(false) }}>
+          <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.toc.title')} aria-haspopup="dialog" aria-expanded={drawer} data-on={drawer} onClick={() => { setDrawer((d) => !d); setPanel(false); setSearch(false) }}>
             <IconList />
           </button>
         )}
         actions={
           <>
-            {!phone && <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
+            {!phone && <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
               <IconSearch />
             </button>}
             {/* There is no place to store bookmarks yet; the button is a visible stub. */}
-            <button type="button" className="rd-btn rd-ico" disabled aria-label={t('reader.book.bookmarkSoon')} title={t('reader.book.bookmarkSoon')}>
+            <button type="button" className="btn icon rd-ib" disabled aria-label={t('reader.book.bookmarkSoon')} title={t('reader.book.bookmarkSoon')}>
               <IconBookmark />
             </button>
           </>

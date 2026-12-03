@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { IconBack, IconSliders } from './icons'
+import { IconBack, IconClose, IconSliders } from './icons'
 
 const EASE = [0.2, 0.8, 0.2, 1] as const
 
@@ -26,6 +26,8 @@ export type ChromeProps = {
   panel: ReactNode
   /** Keyboard users reach the hidden bars through this button. */
   toggleLabel: string
+  /** Label of the close button of the settings panel. */
+  closeLabel: string
   onToggle: () => void
 }
 
@@ -36,14 +38,8 @@ export type ChromeProps = {
 export function Chrome(p: ChromeProps) {
   return (
     <>
-      <motion.header
-        className="rd-bar rd-top"
-        initial={false}
-        animate={{ y: p.visible ? 0 : '-100%', opacity: p.visible ? 1 : 0 }}
-        transition={{ duration: 0.26, ease: EASE }}
-        inert={!p.visible}
-      >
-        <button type="button" className="rd-btn rd-back" onClick={p.onBack} aria-label={p.backLabel}>
+      <header className="rd-bar rd-top" data-hidden={!p.visible} inert={!p.visible}>
+        <button type="button" className="btn rd-ib rd-back" onClick={p.onBack} aria-label={p.backLabel}>
           <IconBack />
           <span>{p.backText}</span>
         </button>
@@ -54,43 +50,46 @@ export function Chrome(p: ChromeProps) {
         </div>
         {p.actions}
         {!p.hideSettings && (
-        <button
-          type="button"
-          className="rd-btn rd-ico"
-          aria-label={p.settingsLabel}
-          aria-haspopup="dialog"
-          aria-expanded={p.settingsOpen}
-          data-on={p.settingsOpen}
-          onClick={p.onSettings}
-        >
-          <IconSliders />
-        </button>
+          <button
+            type="button"
+            className="btn icon rd-ib"
+            aria-label={p.settingsLabel}
+            aria-haspopup="dialog"
+            aria-expanded={p.settingsOpen}
+            data-on={p.settingsOpen}
+            onClick={p.onSettings}
+          >
+            <IconSliders />
+          </button>
         )}
-      </motion.header>
+      </header>
 
-      <motion.footer
-        className="rd-bar rd-bottom"
-        initial={false}
-        animate={{ y: p.visible ? 0 : '100%', opacity: p.visible ? 1 : 0 }}
-        transition={{ duration: 0.26, ease: EASE }}
-        inert={!p.visible}
-      >
+      <footer className="rd-bar rd-bottom" data-hidden={!p.visible} inert={!p.visible}>
         {p.bottom}
-      </motion.footer>
+      </footer>
 
       <AnimatePresence>
-        {p.visible && p.settingsOpen && (
-          <motion.section
-            className="rd-pop"
-            role="dialog"
-            aria-label={p.settingsLabel}
-            initial={{ opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: EASE }}
-          >
-            {p.panel}
-          </motion.section>
+        {p.visible && p.settingsOpen && p.panel && (
+          <>
+            <motion.div className="rd-dim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={p.onSettings} aria-hidden="true" />
+            <motion.section
+              className="rd-side right"
+              role="dialog"
+              aria-label={p.settingsLabel}
+              initial={{ opacity: 0, x: 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 40 }}
+              transition={{ duration: 0.26, ease: EASE }}
+            >
+              <div className="rd-side-head">
+                <h2>{p.settingsLabel}</h2>
+                <button type="button" className="btn icon sm" aria-label={p.closeLabel} onClick={p.onSettings}>
+                  <IconClose width={16} height={16} />
+                </button>
+              </div>
+              <div className="rd-side-body">{p.panel}</div>
+            </motion.section>
+          </>
         )}
       </AnimatePresence>
 
