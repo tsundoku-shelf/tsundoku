@@ -189,11 +189,18 @@ export default function SeriesPage() {
             </button>
           )}
           {next && (
-            <Link to={`/read/${next.book.id}`} className="btn primary">
+            <Link to={`/read/${next.book.id}`} className="btn primary" aria-label={t(next.resume ? 'library.continueReading' : 'library.startReading')}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v12" />
               </svg>
-              {t(next.resume ? 'library.continueReading' : 'library.startReading')}
+              {next.resume ? (
+                t('library.continueReading')
+              ) : (
+                <>
+                  <span className="lbl-long">{t('library.startReading')}</span>
+                  <span className="lbl-short">{t('library.read')}</span>
+                </>
+              )}
             </Link>
           )}
         </div>
