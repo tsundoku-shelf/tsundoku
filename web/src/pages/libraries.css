@@ -158,8 +158,11 @@
 
 /* ---------- Phones ---------- */
 @media (max-width: 720px) {
-  .card.lb-lib { grid-template-columns: 64px minmax(0, 1fr); gap: 12px 14px; padding: 16px; }
-  .lb-lib .lb-art { scale: 0.78; }
+  .card.lb-lib { grid-template-columns: 84px minmax(0, 1fr); gap: 14px 14px; padding: 16px; }
+  /* scale does not shrink the layout box: the 84px picture (board sticks out 4px per side, hover shifts a piece) is scaled to stay inside its own column */
+  .lb-lib .lb-art { scale: 0.84; align-self: center; }
+  .lb-lib .lb-main { align-self: center; }
+  .lb-side { padding-top: 2px; }
   .lb-name { font-size: 20px; }
   .lb-side { grid-column: 1 / -1; }
   .lb-scan { text-align: left; }
