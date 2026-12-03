@@ -38,7 +38,7 @@
 /* New on the shelf: only as many books as fit, so the row never runs under the aside */
 .new-row { display: flex; align-items: flex-end; gap: 14px; height: var(--shelf-h); margin: 0; padding: 0 12px; list-style: none; }
 .new-row li { flex: none; width: calc(var(--shelf-h) * 2 / 3); height: 100%; }
-.new-shelf .shelf-scroll { overflow-x: clip; }
+.new-shelf .shelf-scroll { overflow-x: clip; padding-top: 22px; }
 
 /* Aside cards (ui.css .card) */
 .home-aside .side-card { display: block; padding: 4px 22px 6px; }

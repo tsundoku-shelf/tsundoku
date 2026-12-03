@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth'
 import { api, type Book, type Library as Lib, type Paged, type Series } from '../api'
-import { libraryEntry, type LibraryItem } from '../components/shelf/entries'
-import { Shelf } from '../components/shelf/Shelf'
+import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { Shelves } from '../components/shelf/Shelf'
 import { segStyle } from '../components/seg'
 
 const KINDS: Lib['kind'][] = ['book', 'manga', 'comic']
@@ -64,6 +64,7 @@ export default function Library() {
 function LibraryShelf({ library: l }: { library: Lib }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`)), [t, navigate])
   const items = useQuery({
     queryKey: ['library', l.id, 'preview'],
     queryFn: async (): Promise<LibraryItem[]> => {
@@ -88,7 +89,7 @@ function LibraryShelf({ library: l }: { library: Lib }) {
       {items.data && items.data.length === 0 && <p className="muted">{t('library.empty')}</p>}
       {items.isPending && <div className="shelf-skeleton" aria-busy />}
       {items.data && items.data.length > 0 && (
-        <Shelf label={l.name} entries={items.data.map((it) => libraryEntry(it, t, (id) => navigate(`/series/${id}`)))} />
+        <Shelves label={l.name} items={items.data} size={itemSize} keyOf={itemKey} entry={entry} />
       )}
     </>
   )

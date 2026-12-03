@@ -1,7 +1,7 @@
 /* Library, one library and series pages: page head, series card, shelf sections.
    Loaded after index.css and ui.css (see main.tsx). Shelf and book styles are in components/shelf/shelf.css. */
 
-.page-wide .shelves { gap: 22px; }
+.page-wide .shelves { gap: 4px; }
 .page-wide .section-head { margin-bottom: 4px; }
 .section-head .meta { font-size: 13px; color: var(--muted); }
 

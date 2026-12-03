@@ -146,6 +146,8 @@ export type Series = {
   tags?: string[]
   book_count: number
   cover_url: string
+  /** Cover URLs of the first volumes (at most 6, by volume number); "" where a volume has no cover. Series lists only. */
+  volume_covers?: string[]
 }
 
 export type Book = {
