@@ -208,7 +208,16 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		err := p.get(ctx, "/isbn/"+isbn+".json", nil, p.c.SearchTTL(), &e)
 		if err == nil && e.Key != "" {
 			c := metadata.Candidate{Provider: ID, ExternalID: idOf(e.Key), Title: e.Title, ISBNs: []string{isbn},
-				Year: atoi(metadata.NormalizeDate(e.PublishDate)), URL: p.base + e.Key}
+				Year: atoi(metadata.NormalizeDate(e.PublishDate)), URL: p.base + e.Key, Pages: e.Pages}
+			if len(e.Publishers) > 0 {
+				c.Publisher = e.Publishers[0]
+			}
+			if len(e.Series) > 0 {
+				c.Series = e.Series[0]
+			}
+			if len(e.Languages) == 1 {
+				c.Language = metadata.LanguageCode(idOf(e.Languages[0].Key))
+			}
 			if id := firstCover(e.Covers); id > 0 {
 				c.CoverURL = p.coverID(id)
 			}
@@ -260,6 +269,9 @@ func (p *Provider) search(ctx context.Context, q metadata.Query, author string) 
 		}
 		id := editionID(&d, q)
 		c := metadata.Candidate{Provider: ID, ExternalID: id, Title: d.Title, Authors: d.AuthorName, Year: d.FirstYear, URL: p.base + d.Key}
+		if len(d.Language) == 1 {
+			c.Language = metadata.LanguageCode(d.Language[0])
+		}
 		for _, isbn := range d.ISBN {
 			if n := metadata.NormalizeISBN(isbn); n != "" && len(c.ISBNs) < 5 && !contains(c.ISBNs, n) {
 				c.ISBNs = append(c.ISBNs, n)

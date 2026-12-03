@@ -180,6 +180,15 @@ type bookDoc struct {
 	Image       image    `json:"image"`
 	ISBNs       []string `json:"isbns"`
 	Description string   `json:"description"`
+	Pages       int      `json:"pages"`
+	SeriesNames []string `json:"series_names"`
+	Featured    struct {
+		Position *float64 `json:"position"`
+		Series   struct {
+			Name       string `json:"name"`
+			BooksCount int    `json:"primary_books_count"`
+		} `json:"series"`
+	} `json:"featured_series"`
 }
 
 type seriesDoc struct {
@@ -187,6 +196,8 @@ type seriesDoc struct {
 	Name       string   `json:"name"`
 	Slug       string   `json:"slug"`
 	AuthorName string   `json:"author_name"`
+	BooksCount int      `json:"primary_books_count"`
+	BooksAll   int      `json:"books_count"`
 }
 
 func (p *Provider) search(ctx context.Context, kind, text string) ([]json.RawMessage, error) {
@@ -229,6 +240,9 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 			continue
 		}
 		c := metadata.Candidate{Provider: ID, ExternalID: string(d.ID), Title: d.Name}
+		if c.SeriesCount = d.BooksCount; c.SeriesCount == 0 {
+			c.SeriesCount = d.BooksAll
+		}
 		if d.AuthorName != "" {
 			c.Authors = []string{d.AuthorName}
 		}
@@ -307,6 +321,13 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 			}
 			c := metadata.Candidate{Provider: ID, ExternalID: string(d.ID), Title: d.Title, Authors: d.AuthorNames,
 				Year: d.ReleaseYear, CoverURL: string(d.Image), Summary: metadata.Excerpt(metadata.PlainText(d.Description), 300)}
+			c.Pages = d.Pages
+			if len(d.SeriesNames) > 0 {
+				c.Series = d.SeriesNames[0]
+			}
+			if d.Featured.Series.Name != "" {
+				c.Series, c.SeriesIndex, c.SeriesCount = d.Featured.Series.Name, d.Featured.Position, d.Featured.Series.BooksCount
+			}
 			for _, i := range d.ISBNs {
 				if n := metadata.NormalizeISBN(i); n != "" && len(c.ISBNs) < 5 && !contains(c.ISBNs, n) {
 					c.ISBNs = append(c.ISBNs, n)

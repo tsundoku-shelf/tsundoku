@@ -3,23 +3,13 @@ import { motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
-import { candidateMeta, base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
+import { base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
+import { CandidateDetails } from './CandidateDetails'
 import { segStyle } from '../seg'
-
-/** A score as a subtle bar with the percentage for screen readers. */
-export function Score({ value }: { value: number }) {
-  const { t } = useTranslation()
-  const pct = Math.round(value * 100)
-  return (
-    <span className="score" role="img" aria-label={t('metadata.identify.score', { percent: pct })} title={`${pct} %`}>
-      <span style={{ width: `${pct}%` }} />
-    </span>
-  )
-}
 
 /**
  * Manual search at one provider. A candidate can be taken as the match (the metadata is fetched in
@@ -128,11 +118,8 @@ export function IdentifyDialog({
               <div className="cand-cover">
                 <Cover src={c.cover_proxy} title={c.title} />
               </div>
-              <div className="cand-body">
-                <strong className="cand-title">{c.title}</strong>
-                <span className="meta">{candidateMeta(c, names.get(c.provider) ?? c.provider)}</span>
-                <Score value={c.score} />
-                {c.summary && <p className="cand-summary">{c.summary}</p>}
+              <div className="cand-side">
+                <CandidateDetails c={c} kind={type} provider={names.get(c.provider)} />
                 <div className="cand-actions">
                   <button type="button" className="btn primary" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
                     {t('metadata.identify.use')}
@@ -141,11 +128,6 @@ export function IdentifyDialog({
                     <button type="button" className="btn" disabled={cover.isPending} onClick={() => cover.mutate(c)}>
                       {t('metadata.identify.useCover')}
                     </button>
-                  )}
-                  {c.url && /^https?:\/\//.test(c.url) && (
-                    <a href={c.url} target="_blank" rel="noreferrer noopener" className="small">
-                      {t('metadata.identify.open')}
-                    </a>
                   )}
                 </div>
               </div>

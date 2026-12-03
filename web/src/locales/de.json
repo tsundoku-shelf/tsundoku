@@ -1161,7 +1161,24 @@
       "pick": "Diesen nehmen",
       "confirmFor": "{{title}} nehmen",
       "more_one": "{{count}} weiteren zeigen",
-      "more_other": "{{count}} weitere zeigen"
+      "more_other": "{{count}} weitere zeigen",
+      "local_one": "In deiner Bibliothek: {{count}} Band",
+      "local_other": "In deiner Bibliothek: {{count}} Bände",
+      "localSeries_one": "Reihe in deiner Bibliothek: {{count}} Band",
+      "localSeries_other": "Reihe in deiner Bibliothek: {{count}} Bände"
+    },
+    "cand": {
+      "more": "Mehr",
+      "less": "Weniger",
+      "view": "Beim Anbieter ansehen",
+      "isbn": "ISBN",
+      "publisher": "Verlag",
+      "pages": "Seiten",
+      "language": "Sprache",
+      "volumes_one": "{{count}} Band",
+      "volumes_other": "{{count}} Bände",
+      "volume": "Band {{index}}",
+      "volumeOf": "Band {{index}} von {{count}}"
     }
   },
   "libraries": {

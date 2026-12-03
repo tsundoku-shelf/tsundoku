@@ -187,6 +187,10 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		c := metadata.Candidate{Provider: ID, ExternalID: strconv.Itoa(v.ID), Title: strings.TrimSpace(v.Name),
 			CoverURL: v.Image.best(), URL: v.SiteURL, Summary: metadata.Excerpt(metadata.PlainText(v.Deck), 300)}
 		c.Year, _ = strconv.Atoi(strings.TrimSpace(v.StartYear))
+		c.SeriesCount = v.CountIssues
+		if v.Publisher != nil {
+			c.Publisher = v.Publisher.Name
+		}
 		c.AltTitles = aliases(v.Aliases, c.Title)
 		out = append(out, c)
 	}

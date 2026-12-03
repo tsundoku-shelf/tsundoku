@@ -200,6 +200,7 @@ func (p *Provider) byISBN(ctx context.Context, isbn string) ([]metadata.Candidat
 	c := metadata.Candidate{Provider: ID, ExternalID: b.ExternalID, Title: b.Title, AltTitles: b.AltTitles, Year: b.Year,
 		CoverURL: first(b.CoverURLs), Summary: metadata.Excerpt(b.Summary, 300), URL: p.base + "/book/show/" + b.ExternalID,
 		ISBNs: []string{isbn}}
+	c.FillFrom(b)
 	if b.ISBN != "" && b.ISBN != isbn {
 		c.ISBNs = append(c.ISBNs, b.ISBN)
 	}

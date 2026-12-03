@@ -167,8 +167,12 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		if s.ID == 0 || name == "" {
 			continue
 		}
-		out = append(out, metadata.Candidate{Provider: ID, ExternalID: strconv.Itoa(s.ID), Title: name, Year: s.YearBegan,
-			URL: "https://metron.cloud/series/" + strconv.Itoa(s.ID) + "/"})
+		c := metadata.Candidate{Provider: ID, ExternalID: strconv.Itoa(s.ID), Title: name, Year: s.YearBegan,
+			URL: "https://metron.cloud/series/" + strconv.Itoa(s.ID) + "/", SeriesCount: s.IssueCount}
+		if s.Publisher != nil {
+			c.Publisher = s.Publisher.Name
+		}
+		out = append(out, c)
 	}
 	return out, nil
 }

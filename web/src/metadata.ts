@@ -41,6 +41,15 @@ export type Candidate = {
   cover_proxy?: string
   summary?: string
   url?: string
+  publisher?: string
+  language?: string
+  pages?: number
+  /** Hardcover, Paperback, E-Book, Audiobook, ... */
+  format?: string
+  series?: string
+  series_index?: number
+  /** Volumes of the series (a series hit) or of the series a book belongs to. */
+  series_count?: number
   score: number
 }
 
@@ -51,6 +60,8 @@ export type ReviewItem = {
   cover_url: string
   provider: string
   score: number
+  /** Books of the series in the library (of the book's series for a book). */
+  local_count?: number
   candidates: Candidate[]
 }
 

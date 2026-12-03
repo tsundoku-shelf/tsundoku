@@ -367,12 +367,14 @@ func (a *metadataAPI) match(typ metadata.TargetType) http.HandlerFunc {
 }
 
 type reviewItem struct {
-	TargetType string          `json:"target_type"` // series or book
-	TargetID   int64           `json:"target_id"`
-	Title      string          `json:"title"`
-	CoverURL   string          `json:"cover_url"`
-	Provider   string          `json:"provider"`
-	Score      float64         `json:"score"`
+	TargetType string  `json:"target_type"` // series or book
+	TargetID   int64   `json:"target_id"`
+	Title      string  `json:"title"`
+	CoverURL   string  `json:"cover_url"`
+	Provider   string  `json:"provider"`
+	Score      float64 `json:"score"`
+	// LocalCount is the number of books of the series in the library (of the book's series for a book).
+	LocalCount int             `json:"local_count"`
 	Candidates []candidateJSON `json:"candidates"`
 }
 
@@ -399,7 +401,8 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 
 	limit, offset := paging(r)
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT m.target_type, m.target_id, COALESCE(s.title, b.title), m.provider, m.score, m.candidates`+from+cond+`
+		SELECT m.target_type, m.target_id, COALESCE(s.title, b.title), m.provider, m.score, m.candidates,
+		       (SELECT COUNT(*) FROM books lb WHERE lb.series_id = COALESCE(s.id, b.series_id))`+from+cond+`
 		ORDER BY m.target_type, m.target_id, m.provider LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
 		serverError(w, err)
@@ -411,7 +414,7 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 		var it reviewItem
 		var title, cands sql.NullString
 		var score sql.NullFloat64
-		if err := rows.Scan(&it.TargetType, &it.TargetID, &title, &it.Provider, &score, &cands); err != nil {
+		if err := rows.Scan(&it.TargetType, &it.TargetID, &title, &it.Provider, &score, &cands, &it.LocalCount); err != nil {
 			serverError(w, err)
 			return
 		}

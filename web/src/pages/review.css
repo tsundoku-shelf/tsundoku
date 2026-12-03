@@ -1,5 +1,5 @@
 /* Review queue and the match search sheet. Loaded after index.css and ui.css (see main.tsx). */
-.review { max-width: 1140px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.review { width: 100%; box-sizing: border-box; }
 .review-intro { margin: 0; max-width: 72ch; }
 .review-empty { margin: 0; padding: 28px; text-align: center; color: var(--muted); background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); }
 .review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
@@ -17,24 +17,50 @@
 .review-actions .btn { height: auto; min-height: 38px; padding: 4px 8px; gap: 6px; font-size: 13px; white-space: normal; text-align: center; }
 .review-actions svg { width: 14px; height: 14px; }
 .review-cands, .candidates { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; align-content: start; min-width: 0; }
+/* With room, candidates sit side by side; each still has two columns inside when it is wide enough. */
+.review-cands { grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); align-items: start; }
+.review-local { color: var(--muted); }
 
 /* A candidate; the best one is tinted (solid orange in Tusche), never outlined */
-.cand, .candidate { display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px; gap: 16px; align-items: center; padding: 10px 12px 10px 10px; min-width: 0; border: var(--ui-line); border-radius: var(--ui-radius); background: var(--surface); }
-.candidate { grid-template-columns: 56px minmax(0, 1fr); align-items: start; padding: 12px; }
+.cand, .candidate { display: grid; grid-template-columns: 72px minmax(0, 1fr) 140px; gap: 18px; align-items: start; padding: 14px 14px 14px 12px; min-width: 0; border: var(--ui-line); border-radius: var(--ui-radius); background: var(--surface); }
+.candidate { grid-template-columns: 72px minmax(0, 1fr); padding: 14px; }
 .cand.best { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
-.cand.best .meta, .cand.best .cand-summary { color: inherit; opacity: 0.85; }
-.cand .btn { width: 100%; }
-.cand-cover { --shelf-h: 96px; width: 64px; }
-.cand-cover.small { --shelf-h: 66px; width: 44px; }
-.cand-cover .cover-fallback { font-size: 7px; padding: 3px; }
-.candidate .cand-cover .cover-fallback { font-size: 8px; }
-.candidate .cand-cover { --shelf-h: 84px; width: 56px; }
-.cand-body { display: grid; gap: 4px; justify-items: start; min-width: 0; }
-.cand-title { font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
-.cand-summary { margin: 2px 0 0; font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.cand-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 6px; }
+.cand.best .cand-alts, .cand.best .cand-authors, .cand.best .cand-summary, .cand.best .cand-facts dt, .cand.best .cand-series { color: inherit; opacity: 0.85; }
+.cand.best .cand-link, .cand.best .cand-sum .link { color: inherit; }
+.cand > .btn { width: 100%; align-self: center; }
+.cand-cover { --shelf-h: 108px; width: 72px; }
+.cand-cover.small { --shelf-h: 108px; width: 72px; }
+.cand-cover .cover-fallback { font-size: 8px; padding: 4px; }
+.cand-side { display: grid; gap: 12px; min-width: 0; }
+.cand-body { min-width: 0; container-type: inline-size; container-name: cand; }
+.cand-cols { display: grid; gap: 10px 28px; min-width: 0; }
+.cand-main, .cand-detail { display: grid; gap: 5px; justify-items: start; align-content: start; min-width: 0; max-width: 100%; }
+.cand-detail { gap: 8px; }
+.cand-title { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.cand-alts, .cand-authors, .cand-series { font-size: 12.5px; max-width: 100%; }
+.cand-alts { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cand-authors { font-weight: 500; overflow-wrap: anywhere; }
+.cand-series { color: var(--muted); }
+.cand-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.cand-chip { display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; font-size: 11.5px; font-weight: 600; border-radius: 999px; background: color-mix(in srgb, currentColor 11%, transparent); }
+.score-row { display: inline-flex; align-items: center; gap: 8px; margin-top: 2px; }
+.score-num { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cand-facts { display: grid; gap: 3px; margin: 0; font-size: 12.5px; max-width: 100%; }
+.cand-facts > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; }
+.cand-facts dt { color: var(--muted); }
+.cand-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cand-sum { display: grid; gap: 2px; justify-items: start; max-width: 100%; }
+.cand-sum .link { padding: 0; min-height: 0; }
+.cand-summary { margin: 0; font-size: 13px; line-height: 1.5; overflow: hidden; transition: height 0.22s ease; }
+.cand-summary.clamped { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.cand-link { font-weight: 600; }
+.cand-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+@container cand (min-width: 540px) {
+  .cand-cols { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+}
+@media (prefers-reduced-motion: reduce) { .cand-summary { transition: none; } }
 .cand-more { padding-left: 4px; list-style: none; }
-.score { display: block; width: 96px; height: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 18%, transparent); border-radius: 6px; }
+.score { display: block; width: 110px; height: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 18%, transparent); border-radius: 6px; }
 .score > span { display: block; height: 100%; background: var(--ok); }
 .cand.best .score > span { background: currentColor; }
 .identify-form { display: grid; gap: 12px; }
@@ -47,9 +73,11 @@
   .review-current { grid-template-columns: 56px minmax(0, 1fr); gap: 14px 16px; }
   .review-cover { --shelf-h: 84px; width: 56px; }
   .review-actions .btn { min-height: 42px; }
-  .cand { grid-template-columns: 38px minmax(0, 1fr); gap: 12px; row-gap: 14px; padding: 12px; }
-  .cand .btn { grid-column: 1 / -1; height: 44px; }
-  .cand-cover.small { --shelf-h: 57px; width: 38px; }
+  .review-cands { grid-template-columns: minmax(0, 1fr); }
+  .cand, .candidate { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; row-gap: 14px; padding: 12px; }
+  .cand > .btn { grid-column: 1 / -1; height: 44px; }
+  .cand-cover, .cand-cover.small { --shelf-h: 84px; width: 56px; }
+  .cand-facts > div { grid-template-columns: 64px minmax(0, 1fr); }
   .identify-search { flex-direction: column; }
   .identify-form .seg > button { min-width: 0; padding: 0 4px; font-size: 11.5px; letter-spacing: 0; }
 }

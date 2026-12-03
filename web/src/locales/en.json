@@ -1161,7 +1161,24 @@
       "pick": "Use this",
       "confirmFor": "Use {{title}}",
       "more_one": "Show {{count}} more",
-      "more_other": "Show {{count}} more"
+      "more_other": "Show {{count}} more",
+      "local_one": "In your library: {{count}} volume",
+      "local_other": "In your library: {{count}} volumes",
+      "localSeries_one": "Series in your library: {{count}} volume",
+      "localSeries_other": "Series in your library: {{count}} volumes"
+    },
+    "cand": {
+      "more": "More",
+      "less": "Less",
+      "view": "View at provider",
+      "isbn": "ISBN",
+      "publisher": "Publisher",
+      "pages": "Pages",
+      "language": "Language",
+      "volumes_one": "{{count}} volume",
+      "volumes_other": "{{count}} volumes",
+      "volume": "Volume {{index}}",
+      "volumeOf": "Volume {{index}} of {{count}}"
     }
   },
   "libraries": {

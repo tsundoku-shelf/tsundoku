@@ -231,6 +231,7 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		}
 		c := metadata.Candidate{Provider: ID, ExternalID: m.ExternalID, Title: m.Title, AltTitles: m.AltTitles, Year: m.Year,
 			URL: "https://d-nb.info/" + m.ExternalID, Summary: metadata.Excerpt(m.Summary, 300)}
+		c.FillFrom(m)
 		for _, a := range m.Authors {
 			if a.Role == metadata.RoleAuthor {
 				c.Authors = append(c.Authors, a.Name)

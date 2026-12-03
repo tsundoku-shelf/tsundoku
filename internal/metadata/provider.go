@@ -175,6 +175,17 @@ type Candidate struct {
 	CoverURL   string   `json:"cover_url,omitempty"`
 	Summary    string   `json:"summary,omitempty"` // a short excerpt is enough
 	URL        string   `json:"url,omitempty"`     // page of the entry at the provider
+	// Optional details, filled where the provider's search answer has them already.
+	Publisher string `json:"publisher,omitempty"`
+	Language  string `json:"language,omitempty"` // ISO 639-1 where known
+	Pages     int    `json:"pages,omitempty"`
+	Format    string `json:"format,omitempty"` // Hardcover, Paperback, E-Book, Audiobook, Manga, ...
+	Series    string `json:"series,omitempty"` // series a book belongs to
+	// SeriesIndex is the position of a book within Series.
+	SeriesIndex *float64 `json:"series_index,omitempty"`
+	// SeriesCount is the number of volumes: of the series itself for series candidates, of the series
+	// a book belongs to for book candidates. Zero when the provider does not say.
+	SeriesCount int `json:"series_count,omitempty"`
 	// Score is set by the matcher, 0..1.
 	Score float64 `json:"score"`
 }
@@ -260,4 +271,10 @@ type BookMetadata struct {
 	PageCount   int
 	SeriesName  string
 	SeriesIndex *float64 // volume number within the series
+}
+
+// FillFrom copies the details of a parsed book (publisher, language, pages, series) into the candidate.
+func (c *Candidate) FillFrom(b *BookMetadata) {
+	c.Publisher, c.Language, c.Pages = b.Publisher, b.Language, b.PageCount
+	c.Series, c.SeriesIndex = b.SeriesName, b.SeriesIndex
 }
