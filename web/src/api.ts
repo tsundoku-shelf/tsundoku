@@ -214,6 +214,14 @@ export type Book = {
   series_title: string | null
   library_kind: Library['kind']
   progress?: Progress
+  /** Only set by GET /books/{id}. */
+  release_date?: string | null
+  publisher?: string | null
+  language?: string | null
+  isbn?: string | null
+  summary?: string | null
+  age_rating?: string | null
+  genres?: string[]
 }
 
 /** GET /books/spotlight; the endpoint answers 204 (no body) when nothing qualifies. */

@@ -57,3 +57,21 @@
   .vol-bar-ctl .btn { width: 100%; height: 46px; }
   .vol-bar-status { text-align: left; }
 }
+
+/* Book detail: large cover left; summary above, progress and facts below it. On phones the cover sits beside the
+   facts and the summary runs full width underneath. */
+.book-card { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 24px 32px; }
+.book-cover { --shelf-h: 330px; grid-row: 1 / span 2; display: block; width: 220px; will-change: transform; }
+.book-about { grid-column: 2; grid-row: 1; }
+.book-meta { grid-column: 2; grid-row: 2; }
+.book-progress { display: grid; gap: 4px; max-width: 360px; }
+.book-progress .bar { height: max(var(--bar-h), 6px); }
+.book-nav { display: flex; justify-content: space-between; gap: 12px; }
+@media (max-width: 720px) {
+  .book-card { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
+  .book-cover { --shelf-h: 180px; width: 120px; grid-row: 1; }
+  .book-meta { grid-column: 2; grid-row: 1; }
+  .book-about { grid-column: 1 / -1; grid-row: 2; }
+  .book-card .series-facts { grid-template-columns: minmax(0, 1fr); }
+  .book-nav .btn { flex: 1; }
+}

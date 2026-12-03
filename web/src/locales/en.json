@@ -330,7 +330,8 @@
     "read": "Read",
     "readVolume": "Read {{title}}",
     "continueReading": "Continue reading",
-    "startReading": "Start reading"
+    "startReading": "Start reading",
+    "openVolume": "Details for {{title}}"
   },
   "reader": {
     "loading": "Opening…",
@@ -1614,5 +1615,34 @@
       "busy": "Conversion pending, skipped"
     },
     "failedHint": "The original files stay as they are. Failed conversions can be retried later."
+  },
+  "book": {
+    "read": "Read",
+    "resume": "Continue reading",
+    "again": "Read again",
+    "edit": "Edit metadata",
+    "about": "About this volume",
+    "noDescription": "No description yet",
+    "progress": "{{percent}}% read",
+    "progressLabel": "Reading progress",
+    "prev": "Volume {{n}}",
+    "next": "Volume {{n}}",
+    "prevAria": "Previous volume: {{title}}",
+    "nextAria": "Next volume: {{title}}",
+    "volumeNav": "Other volumes",
+    "volume": "Volume {{n}}",
+    "notFound": "This book does not exist or is not shared with you.",
+    "fact": {
+      "series": "Series",
+      "authors": "Authors",
+      "publisher": "Publisher",
+      "released": "Released",
+      "pages": "Pages",
+      "format": "Format",
+      "size": "File size",
+      "isbn": "ISBN",
+      "language": "Language",
+      "ageRating": "Age rating"
+    }
   }
 }

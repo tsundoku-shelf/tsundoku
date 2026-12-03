@@ -13,10 +13,10 @@ export type LibraryItem = { type: 'series'; series: Series } | { type: 'book'; b
 
 const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
 
-/** A cover that opens the reader. */
+/** A cover that opens the detail page of the volume; reading starts from there. */
 function readCover(book: Book, t: TFunction) {
   return (
-    <Link to={`/read/${book.id}`} className="cover-link" aria-label={t('library.readVolume', { title: book.title })}>
+    <Link to={`/book/${book.id}`} className="cover-link" aria-label={t('library.openVolume', { title: book.title })}>
       <Cover src={book.cover_url} title={book.title} />
     </Link>
   )

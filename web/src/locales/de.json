@@ -330,7 +330,8 @@
     "read": "Lesen",
     "readVolume": "{{title}} lesen",
     "continueReading": "Weiterlesen",
-    "startReading": "Mit dem Lesen beginnen"
+    "startReading": "Mit dem Lesen beginnen",
+    "openVolume": "Details zu {{title}}"
   },
   "reader": {
     "loading": "Wird geöffnet …",
@@ -1614,5 +1615,34 @@
       "busy": "Konvertierung steht aus, wird übersprungen"
     },
     "failedHint": "Die Originaldateien bleiben unverändert. Fehlgeschlagene Konvertierungen lassen sich später wiederholen."
+  },
+  "book": {
+    "read": "Lesen",
+    "resume": "Weiterlesen",
+    "again": "Nochmal lesen",
+    "edit": "Metadaten bearbeiten",
+    "about": "Über diesen Band",
+    "noDescription": "Noch keine Beschreibung",
+    "progress": "{{percent}} % gelesen",
+    "progressLabel": "Lesefortschritt",
+    "prev": "Band {{n}}",
+    "next": "Band {{n}}",
+    "prevAria": "Vorheriger Band: {{title}}",
+    "nextAria": "Nächster Band: {{title}}",
+    "volumeNav": "Weitere Bände",
+    "volume": "Band {{n}}",
+    "notFound": "Dieses Buch gibt es nicht oder es ist nicht für dich freigegeben.",
+    "fact": {
+      "series": "Serie",
+      "authors": "Autoren",
+      "publisher": "Verlag",
+      "released": "Erschienen",
+      "pages": "Seiten",
+      "format": "Format",
+      "size": "Dateigröße",
+      "isbn": "ISBN",
+      "language": "Sprache",
+      "ageRating": "Altersfreigabe"
+    }
   }
 }
