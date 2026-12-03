@@ -329,7 +329,7 @@ func cleanSegment(s string) string {
 	s = safeName(s, maxSegmentRunes)
 	for len(s) > maxSegmentBytes {
 		r := []rune(s)
-		s = strings.Trim(string(r[:len(r)-1]), ". ")
+		s = strings.Trim(trimDangling(string(r[:len(r)-1])), ". ")
 	}
 	return s
 }
@@ -397,7 +397,7 @@ func tokenValue(n node, v Volume) string {
 			return FormatNumber(*v.Number, n.width)
 		}
 	case TokTitle:
-		return SafeName(v.Title)
+		return TitleName(v.Title)
 	case TokYear:
 		if v.Year > 0 {
 			return fmt.Sprint(v.Year)

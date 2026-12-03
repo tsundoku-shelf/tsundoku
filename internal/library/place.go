@@ -93,7 +93,7 @@ func Place(kind Kind, v Volume) Placement {
 	clean := SafeName
 	switch kind {
 	case KindBook:
-		title := clean(v.Title)
+		title := TitleName(v.Title)
 		var dirs []string
 		if a := clean(v.Author); a != "" {
 			dirs = append(dirs, a)
@@ -175,10 +175,88 @@ func safeName(s string, max int) string {
 	}
 	out := strings.Join(strings.Fields(b.String()), " ")
 	if r := []rune(out); len(r) > max {
-		out = strings.TrimSpace(string(r[:max]))
+		out = cutWords(r, max)
 	}
-	return avoidReserved(strings.Trim(out, ". "))
+	return avoidReserved(strings.Trim(trimDangling(out), ". "))
 }
+
+// cutWords shortens r to at most max characters, at a word boundary if there is one in the second half.
+func cutWords(r []rune, max int) string {
+	if len(r) <= max {
+		return string(r)
+	}
+	cut := max
+	if r[max] != ' ' {
+		for i := max - 1; i > max/2; i-- {
+			if r[i] == ' ' {
+				cut = i
+				break
+			}
+		}
+	}
+	return strings.TrimSpace(string(r[:cut]))
+}
+
+// danglingTail is what a name must not end in: separators and punctuation that lead into more text
+// (also as fullwidth characters, which SafeName makes of ":").
+const danglingTail = " .,;:_-–—，；：、－"
+
+const openBrackets, closeBrackets = "([{（［｛", ")]}）］｝"
+
+// trimDangling removes what a cut leaves at the end of a name: trailing separators and punctuation
+// and a bracket group that was never closed ("Title (Das Buch für,").
+func trimDangling(s string) string {
+	for {
+		s = strings.TrimRight(s, danglingTail)
+		var stack []int
+		for i, r := range s {
+			switch {
+			case strings.ContainsRune(openBrackets, r):
+				stack = append(stack, i)
+			case strings.ContainsRune(closeBrackets, r) && len(stack) > 0:
+				stack = stack[:len(stack)-1]
+			}
+		}
+		if len(stack) == 0 {
+			return s
+		}
+		s = s[:stack[0]]
+	}
+}
+
+// maxTitleRunes is how long the title part of a name may be before its subtitle is dropped.
+const maxTitleRunes = 80
+
+// shortTitle drops the subtitle ("Title: Subtitle", "Title - Subtitle") of a title that is longer than
+// maxTitleRunes. A title without a subtitle is left to SafeName's limit.
+func shortTitle(s string) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) <= maxTitleRunes {
+		return s
+	}
+	cut := -1
+	for _, sep := range []string{":", "：", " - ", " – ", " — "} {
+		i := strings.Index(s, sep)
+		if sep == ":" && i >= 0 && !strings.HasPrefix(s[i+1:], " ") {
+			i = -1 // "3:30" is no separator
+		}
+		if i > 0 && (cut < 0 || i < cut) {
+			cut = i
+		}
+	}
+	if cut <= 0 {
+		return s
+	}
+	head := strings.TrimSpace(s[:cut])
+	if head == "" {
+		return s
+	}
+	return cutWords([]rune(head), maxTitleRunes)
+}
+
+// TitleName is SafeName for the title of a book: a long subtitle is dropped first.
+func TitleName(s string) string { return SafeName(shortTitle(s)) }
 
 // avoidReserved appends "_" to the base of a Windows device name: "CON" -> "CON_", "nul.txt" -> "nul_.txt".
 func avoidReserved(s string) string {
