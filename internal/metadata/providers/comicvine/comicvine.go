@@ -1,5 +1,6 @@
 // Package comicvine is the metadata provider for ComicVine (https://comicvine.gamespot.com), the
-// largest western comics database. Its API needs a free key (api_key query parameter).
+// largest western comics database. It also covers manga published in Western editions (for example
+// English volumes), so it serves manga libraries as well. Its API needs a free key (api_key query parameter).
 //
 // ComicVine's "volume" is Tsundoku's series and its "issue" is a book. The API allows 200 requests
 // per resource and hour; when that is used up it answers HTTP 420, which the client treats like 429
@@ -40,10 +41,10 @@ const (
 // Info describes the provider.
 func Info() metadata.Info {
 	return metadata.Info{
-		ID: ID, Name: "ComicVine", MediaTypes: []metadata.MediaType{metadata.MediaComic},
+		ID: ID, Name: "ComicVine", MediaTypes: []metadata.MediaType{metadata.MediaManga, metadata.MediaComic},
 		Capabilities:        metadata.Capabilities{SeriesSearch: true, BookSearch: true, VolumeCovers: true},
 		RequiresCredentials: true,
-		Description:         "Western comics: series (volumes), issues with covers and dates, creators. Needs a free API key; non-commercial use, credit ComicVine.",
+		Description:         "Western comics and manga in Western editions: series (volumes), issues with covers and dates, creators. Needs a free API key; non-commercial use, credit ComicVine.",
 		KeyURL:              "https://comicvine.gamespot.com/api/",
 		Rate:                metadata.Rate{PerSecond: 1, Burst: 3}, // the real limit is 200 requests an hour per resource
 		CacheTTL:            30 * 24 * time.Hour,

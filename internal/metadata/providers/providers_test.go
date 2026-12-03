@@ -57,7 +57,7 @@ func TestDefaultPriority(t *testing.T) {
 	}
 	want := map[metadata.MediaType][]string{
 		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "googlebooks", "isbndb", "goodreads", "amazon", "kobo"},
-		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates"},
+		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates", "comicvine"},
 		metadata.MediaComic: {"metron", "comicvine"},
 	}
 	for m, w := range want {

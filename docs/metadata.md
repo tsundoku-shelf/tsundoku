@@ -49,6 +49,7 @@ by ISBN, per-volume covers. Admins configure each provider:
 | AniList | `anilist` | none | search, titles in several scripts, summary, status, genres, tags (no spoilers), staff, cover; no volumes | non-commercial use under AniList's terms; 90 requests/min nominal, currently 30, so 0.5 requests/s |
 | MangaDex | `mangadex` | none | search, localized summary, tags, status, content rating, links; **a cover for every volume** | free API; descriptive User-Agent (sent), credit MangaDex, no advertising around the content; about 5 requests/s allowed, 2 used |
 | MangaUpdates | `mangaupdates` | none | search, titles, summary, genres, voted categories, authors and artists, publishers, year, status text ("12 Volumes (Complete)") | public API; about 1 request/s |
+| ComicVine | `comicvine` | free API key (see Comic providers) | manga published in Western editions (for example English volumes): series search, issues as volumes with number, date and cover; last in the default order | see Comic providers |
 
 Manga are handled as **volumes**, not chapters. AniList and MangaUpdates only describe the series
 (`total_volumes` comes from AniList's volume count and from MangaUpdates' status text); MangaDex adds
@@ -74,7 +75,7 @@ parse failures or "credentials rejected".
 | ComicVine | `comicvine` | free API key from comicvine.gamespot.com/api | volume (= series) search, issues with number, title, date and cover, issue details with credits | non-commercial use only, attribute ComicVine; 200 requests per resource and hour |
 | Metron | `metron` | free account (user name and password) | series search, issues with number, date and cover, issue details with credits, ISBN, UPC, page count and age rating | data CC-BY-SA, credit Metron and share alike; 30 requests/min and 10,000/day, so 0.4 requests/s |
 
-ComicVine's *volume* is a Tsundoku series and its *issue* a book. Both providers are off until
+ComicVine also serves manga libraries (translated Western editions). ComicVine's *volume* is a Tsundoku series and its *issue* a book. Both providers are off until
 credentials are stored. ComicVine answers HTTP 420 when the hourly quota is used up: the client treats
 it like 429, pauses the provider for 10 minutes and puts the job back into the queue. Metron's and
 ComicVine's IDs of a series are linked (Metron knows the ComicVine ID).
@@ -84,7 +85,7 @@ scanner turns `v01`, `Vol. 1` and `#001` into 1, and providers' `"1"`, `"01"`, `
 through `metadata.ParseNumber` into 1 and 1.5, so they meet. Numbers that are not plain numbers
 (`1AU`, `Annual 1`, `½`) are left out, and only the first entry with a number is used.
 
-Default priority per media type is the order in the tables: manga AniList, MangaDex, MangaUpdates;
+Default priority per media type is the order in the tables: manga AniList, MangaDex, MangaUpdates, ComicVine (Western editions, last);
 comics Metron, ComicVine. Because the first non-empty value wins per field, AniList provides the
 series data and MangaDex the covers of the volumes (nobody else has them).
 

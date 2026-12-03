@@ -1027,7 +1027,7 @@
       "anilist": "Manga-Datenbank mit Titeln in mehreren Schriften, Zusammenfassungen, Genres, Tags und Mitwirkenden. Kein Schlüssel nötig.",
       "mangadex": "Manga mit übersetzten Zusammenfassungen und einem Cover für jeden Band. Kein Schlüssel nötig.",
       "mangaupdates": "Manga, Manhwa und Manhua mit Zusammenfassungen, Genres, bewerteten Tags, Autoren und Bandzahlen. Kein Schlüssel nötig.",
-      "comicvine": "Westliche Comics: Reihen, Hefte mit Covern und Daten, Mitwirkende. Braucht einen kostenlosen API-Schlüssel; nur nicht-kommerzielle Nutzung.",
+      "comicvine": "Westliche Comics und Manga in westlichen Ausgaben: Reihen, Hefte/Bände mit Covern und Daten, Mitwirkende. Braucht einen kostenlosen API-Schlüssel; nur nicht-kommerzielle Nutzung.",
       "metron": "Comic-Datenbank der Community mit Reihen, Heften, Mitwirkenden, Covern, ISBN und Seitenzahlen. Braucht ein kostenloses Konto.",
       "goodreads": "Liest goodreads.com aus: sehr gute Handlungsbeschreibungen, Reihen und Genres.",
       "amazon": "Liest den Amazon-Buchshop aus: Cover, Zusammenfassungen, Verlag und Reihe. Amazon zeigt Servern oft ein Captcha; der Anbieter pausiert dann für Stunden.",

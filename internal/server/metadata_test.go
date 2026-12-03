@@ -394,6 +394,31 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 	admin.mustDo("PUT", "/api/v1/metadata/providers/metron", `{"enabled":true,"credentials":"{\"username\":\"me\",\"password\":\"pw\"}"}`, http.StatusOK)
 	admin.mustDo("PUT", "/api/v1/metadata/priority/comic", `{"providers":["comicvine","metron"]}`, http.StatusOK)
 	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["mangadex","anilist"]}`, http.StatusOK)
+	// ComicVine also serves manga: it can be ordered there, and when left out of a saved order it comes last.
+	mangaPrio := func() map[string]int {
+		var l []struct {
+			ID       string
+			Priority map[string]int
+		}
+		if err := json.Unmarshal(admin.mustDo("GET", "/api/v1/metadata/providers", "", http.StatusOK).Body.Bytes(), &l); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]int{}
+		for _, p := range l {
+			if pos, ok := p.Priority["manga"]; ok {
+				out[p.ID] = pos
+			}
+		}
+		return out
+	}
+	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["comicvine","anilist"]}`, http.StatusOK)
+	if o := mangaPrio(); o["comicvine"] != 0 || o["anilist"] != 1 {
+		t.Errorf("comicvine first for manga: %v", o)
+	}
+	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["mangadex","anilist"]}`, http.StatusOK)
+	if o, last := mangaPrio(), len(mangaPrio())-1; o["mangadex"] != 0 || o["anilist"] != 1 || o["comicvine"] != last {
+		t.Errorf("a saved manga order without comicvine lists it last: %v", o)
+	}
 	// A keyed provider cannot be switched on without its key; with one it can.
 	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true}`, http.StatusBadRequest)
 	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true,"credentials":"Bearer abc"}`, http.StatusOK)

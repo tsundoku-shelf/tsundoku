@@ -79,7 +79,7 @@ sessions are server-side, and logins are throttled; see [authentication](docs/au
 | PWA | vite-plugin-pwa (Workbox) | Installable, offline cache |
 | Reader | foliate-js (EPUB/MOBI/FB2), PDF.js, custom image reader for manga/comics | |
 | Conversion | Calibre `ebook-convert`, kepubify, MuPDF `mutool`, in-process CBR/CB7 repacking ([details](docs/conversion.md)) | Proven tools, included in the Docker image |
-| Metadata | Open Library, Deutsche Nationalbibliothek, Google Books, Hardcover, ISBNdb (books); AniList, MangaDex, MangaUpdates (manga); Metron, ComicVine (comics) | |
+| Metadata | Open Library, Deutsche Nationalbibliothek, Google Books, Hardcover, ISBNdb (books); AniList, MangaDex, MangaUpdates, ComicVine (manga); Metron, ComicVine (comics) | |
 | Deployment | Docker (amd64/arm64) via GHCR | |
 
 ## Project layout
