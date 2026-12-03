@@ -126,6 +126,20 @@ func (g *Guard) now() time.Time {
 // attempt from the address' bucket.
 func (g *Guard) Check(username, ip string) time.Duration { return g.check(userKey(username), ip) }
 
+// Locked returns how long a key is locked out by earlier failures (0 if not), without taking an
+// attempt from any address' bucket. For credentials that are checked on every request, where only
+// failures should be charged.
+func (g *Guard) Locked(key string) time.Duration {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if f := g.users[userKey(key)]; f != nil {
+		if now := g.now(); now.Before(f.until) {
+			return f.until.Sub(now)
+		}
+	}
+	return 0
+}
+
 // Fail counts a failed attempt for a user, e.g. a wrong second factor.
 func (g *Guard) Fail(username string) { g.fail(userKey(username)) }
 

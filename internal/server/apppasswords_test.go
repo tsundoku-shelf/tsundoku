@@ -1,0 +1,179 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Jeansy91/tsundoku/internal/auth"
+)
+
+type appCreated struct {
+	AppPassword auth.AppPassword `json:"app_password"`
+	Secret      string           `json:"secret"`
+}
+
+func createApp(t *testing.T, c *client, body string) appCreated {
+	t.Helper()
+	var out appCreated
+	if err := json.Unmarshal(c.mustDo("POST", "/api/v1/auth/app-passwords", body, http.StatusCreated).Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestAppPasswordAPI(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	ts.db.Exec(`INSERT INTO libraries (id, name, root_path, kind) VALUES (1, 'a', '/a', 'book'), (2, 'b', '/b', 'book')`)
+	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	reader := ts.login("reader", "reader password")
+
+	if rec := ts.client().do("GET", "/api/v1/auth/app-passwords", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous: %d", rec.Code)
+	}
+	k := createApp(t, reader, `{"kind":"kobo","name":"Clara","libraries":[1]}`)
+	if k.Secret == "" || len(k.AppPassword.Libraries) != 1 {
+		t.Errorf("created: %+v", k)
+	}
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"kobo","name":"x","libraries":[2]}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"opds","name":"x","libraries":[1]}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"opds","name":""}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"mail","name":"x"}`, http.StatusBadRequest)
+	createApp(t, admin, `{"kind":"kobo","name":"admin","libraries":[2]}`)
+
+	var list []map[string]any
+	json.Unmarshal(reader.mustDo("GET", "/api/v1/auth/app-passwords", "", http.StatusOK).Body.Bytes(), &list)
+	if len(list) != 1 || list[0]["secret"] != nil || list[0]["token_hash"] != nil {
+		t.Errorf("list: %v", list)
+	}
+	id := strconv.FormatInt(k.AppPassword.ID, 10)
+	admin.mustDo("DELETE", "/api/v1/auth/app-passwords/"+id, "", http.StatusNotFound)
+	reader.mustDo("DELETE", "/api/v1/auth/app-passwords/"+id, "", http.StatusNoContent)
+	reader.mustDo("DELETE", "/api/v1/auth/app-passwords/"+id, "", http.StatusNotFound)
+}
+
+// authHarness serves both middlewares behind a handler that reports who got in.
+func authHarness(ts *testServer) http.Handler {
+	a := &authAPI{store: &auth.Store{DB: ts.db, Box: ts.box}, guard: auth.NewGuard()}
+	a.guard.IPBurst = 1000
+	r := chi.NewRouter()
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(currentUser(r).Username))
+		if ap := currentAppPassword(r); ap != nil {
+			w.Write([]byte(" via " + ap.Kind))
+		}
+	})
+	r.With(a.opdsAuth).Get("/opds", ok)
+	r.With(a.koboAuth).Get("/kobo/{token}/v1", ok)
+	return r
+}
+
+func serve(h http.Handler, path string, mod func(*http.Request)) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("GET", path, nil)
+	if mod != nil {
+		mod(req)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func basic(user, pass string) func(*http.Request) {
+	return func(r *http.Request) { r.SetBasicAuth(user, pass) }
+}
+
+func TestOPDSAuth(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
+	reader := ts.login("reader", "reader password")
+	opds := createApp(t, reader, `{"kind":"opds","name":"Boox"}`)
+	kobo := createApp(t, reader, `{"kind":"kobo","name":"Clara"}`)
+	h := authHarness(ts)
+
+	if rec := serve(h, "/opds", basic("Reader", opds.Secret)); rec.Code != 200 || rec.Body.String() != "reader via opds" {
+		t.Errorf("basic: %d %s", rec.Code, rec.Body)
+	}
+	if rec := serve(h, "/opds", func(r *http.Request) {
+		for _, c := range reader.cookies {
+			r.AddCookie(c)
+		}
+	}); rec.Code != 200 || rec.Body.String() != "reader" {
+		t.Errorf("cookie: %d %s", rec.Code, rec.Body)
+	}
+	for name, mod := range map[string]func(*http.Request){
+		"none":          nil,
+		"real password": basic("reader", "reader password"),
+		"kobo kind":     basic("reader", kobo.Secret),
+		"wrong user":    basic("admin", opds.Secret),
+	} {
+		rec := serve(h, "/opds", mod)
+		if rec.Code != 401 || rec.Header().Get("WWW-Authenticate") != `Basic realm="Tsundoku", charset="UTF-8"` {
+			t.Errorf("%s: %d %v", name, rec.Code, rec.Header())
+		}
+	}
+	ts.db.Exec(`UPDATE users SET disabled = 1 WHERE username = 'reader'`)
+	if rec := serve(h, "/opds", basic("reader", opds.Secret)); rec.Code != 401 {
+		t.Errorf("disabled: %d", rec.Code)
+	}
+	ts.db.Exec(`UPDATE users SET disabled = 0`)
+	reader.mustDo("DELETE", "/api/v1/auth/app-passwords/"+strconv.FormatInt(opds.AppPassword.ID, 10), "", http.StatusNoContent)
+	if rec := serve(h, "/opds", basic("reader", opds.Secret)); rec.Code != 401 {
+		t.Errorf("revoked: %d", rec.Code)
+	}
+}
+
+func TestOPDSAuthThrottle(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	opds := createApp(t, admin, `{"kind":"opds","name":"Boox"}`)
+	h := authHarness(ts)
+	// Successful requests never use up attempts.
+	for range 50 {
+		if rec := serve(h, "/opds", basic("admin", opds.Secret)); rec.Code != 200 {
+			t.Fatalf("success throttled: %d", rec.Code)
+		}
+	}
+	for i := range 6 {
+		if rec := serve(h, "/opds", basic("admin", "wrong")); rec.Code != 401 {
+			t.Fatalf("attempt %d: %d", i, rec.Code)
+		}
+	}
+	rec := serve(h, "/opds", basic("admin", opds.Secret))
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Errorf("not throttled: %d %v", rec.Code, rec.Header())
+	}
+}
+
+func TestKoboAuth(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	kobo := createApp(t, admin, `{"kind":"kobo","name":"Clara"}`)
+	opds := createApp(t, admin, `{"kind":"opds","name":"Boox"}`)
+	h := authHarness(ts)
+	if rec := serve(h, "/kobo/"+kobo.Secret+"/v1", nil); rec.Code != 200 || rec.Body.String() != "admin via kobo" {
+		t.Errorf("kobo: %d %s", rec.Code, rec.Body)
+	}
+	for _, tok := range []string{opds.Secret, "nope"} {
+		if rec := serve(h, "/kobo/"+tok+"/v1", nil); rec.Code != 401 {
+			t.Errorf("%s: %d", tok, rec.Code)
+		}
+	}
+	ts.db.Exec(`UPDATE users SET disabled = 1`)
+	if rec := serve(h, "/kobo/"+kobo.Secret+"/v1", nil); rec.Code != 401 {
+		t.Errorf("disabled: %d", rec.Code)
+	}
+	ts.db.Exec(`UPDATE users SET disabled = 0`)
+	for range 10 {
+		serve(h, "/kobo/bad/v1", nil)
+	}
+	rec := serve(h, "/kobo/"+kobo.Secret+"/v1", nil)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Errorf("throttle: %d", rec.Code)
+	}
+}
