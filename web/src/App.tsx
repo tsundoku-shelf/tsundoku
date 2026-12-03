@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router'
-import { useAuth } from './auth'
+import { atLeast, useAuth } from './auth'
 import Account from './pages/Account'
+import Conversions from './pages/Conversions'
 import Home from './pages/Home'
 import Layout from './pages/Layout'
 import Libraries from './pages/Libraries'
@@ -63,6 +64,7 @@ export default function App() {
         <Route path="library" element={<Library />} />
         <Route path="library/:id" element={<LibraryView />} />
         <Route path="library/:id/review" element={<ReviewQueue />} />
+        {atLeast(user.role, 'librarian') && <Route path="conversions" element={<Conversions />} />}
         <Route path="requests" element={<Requests user={user} />} />
         <Route path="series/:id" element={<SeriesPage />} />
         <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />

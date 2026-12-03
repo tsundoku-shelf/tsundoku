@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { api, type User } from '../api'
-import { useResetSession, useSetTheme } from '../auth'
+import { atLeast, useResetSession, useSetTheme } from '../auth'
 import { themes } from '../themes'
 import { Avatar } from './Avatar'
 import { ColorModeControl } from './ColorModeControl'
-import { DownloadIcon, LibrariesIcon, LogoutIcon, TagIcon, UserIcon, UsersIcon } from './icons'
+import { ConvertIcon, DownloadIcon, LibrariesIcon, LogoutIcon, TagIcon, UserIcon, UsersIcon } from './icons'
 import './accountmenu.css'
 
 /** The avatar in the header and the menu below it: account, theme switch, admin links, sign out. */
@@ -118,6 +118,12 @@ export function AccountMenu({ user }: { user: User }) {
               <UserIcon />
               {t('nav.myAccount')}
             </Link>
+            {atLeast(user.role, 'librarian') && (
+              <Link to="/conversions" className="am-item" role="menuitem" tabIndex={-1} onClick={() => close(false)}>
+                <ConvertIcon />
+                {t('conversions.open')}
+              </Link>
+            )}
             <div className="am-label" id="am-appearance">
               {t('account.appearance')}
             </div>

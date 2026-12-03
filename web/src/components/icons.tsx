@@ -163,3 +163,8 @@ export const LibrariesIcon = ({ size = 18 }: S) => (
     <path d="M4 20h16M6 20V5h3v15M11 20V4h3v16M16 20l2-12 3 .5-2 11.5" />
   </Icon>
 )
+export const ConvertIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M4 8h13l-3-3M20 16H7l3 3" />
+  </Icon>
+)

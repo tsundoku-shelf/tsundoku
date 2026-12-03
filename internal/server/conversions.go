@@ -3,8 +3,10 @@ package server
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -24,7 +26,9 @@ type conversionsAPI struct {
 func (a *conversionsAPI) routes(r chi.Router) {
 	lib := r.With(requireRole(auth.RoleLibrarian))
 	lib.Post("/books/{id}/convert", a.convertBook)
+	lib.Get("/books/{id}/conversion", a.bookFile)
 	lib.Get("/conversions", a.list)
+	lib.Post("/conversions/retry-failed", a.retryFailed)
 	lib.Post("/conversions/{id}/retry", a.retry)
 	lib.Post("/conversions/{id}/restore", a.restore)
 }
@@ -90,24 +94,57 @@ func (a *conversionsAPI) convertBook(w http.ResponseWriter, r *http.Request) {
 		conversionError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusAccepted, jobForUser(currentUser(r), j))
+	writeJSON(w, http.StatusAccepted, jobView(currentUser(r), j))
+}
+
+// jobJSON is a job as the API shows it: with the cover of its book as a URL.
+type jobJSON struct {
+	*convert.Job
+	CoverURL string `json:"cover_url"`
+}
+
+func jobView(u *auth.User, j *convert.Job) jobJSON {
+	j = jobForUser(u, j)
+	v := jobJSON{Job: j}
+	if j.BookID != nil && j.HasCover {
+		v.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", *j.BookID)
+	}
+	return v
+}
+
+// listFilter reads the library filter and the visibility of the caller; ok is false after an answer.
+func listFilter(w http.ResponseWriter, r *http.Request) (convert.ListFilter, bool) {
+	u := currentUser(r)
+	q := r.URL.Query()
+	var f convert.ListFilter
+	var err error
+	if v := q.Get("library"); v != "" {
+		if f.LibraryID, err = strconv.ParseInt(v, 10, 64); err != nil || f.LibraryID <= 0 {
+			writeError(w, http.StatusBadRequest, "invalid library")
+			return f, false
+		}
+	}
+	f.Visible, f.VisibleArgs = libraryVisible(u, "c.library_id")
+	return f, true
 }
 
 func (a *conversionsAPI) list(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	q := r.URL.Query()
-	f := convert.ListFilter{Status: q.Get("status")}
-	if f.Status != "" && !convert.ValidStatus(f.Status) {
-		writeError(w, http.StatusBadRequest, "status must be queued, running, done, failed or restored")
+	f, ok := listFilter(w, r)
+	if !ok {
 		return
 	}
-	var err error
-	if v := q.Get("library"); v != "" {
-		if f.LibraryID, err = strconv.ParseInt(v, 10, 64); err != nil || f.LibraryID <= 0 {
-			writeError(w, http.StatusBadRequest, "invalid library")
-			return
+	if v := q.Get("status"); v != "" {
+		for _, st := range strings.Split(v, ",") {
+			if !convert.ValidStatus(st) {
+				writeError(w, http.StatusBadRequest, "status must be queued, running, done, failed or restored, or several of them separated by commas")
+				return
+			}
+			f.Statuses = append(f.Statuses, st)
 		}
 	}
+	var err error
 	if v := q.Get("limit"); v != "" {
 		if f.Limit, err = strconv.Atoi(v); err != nil || f.Limit <= 0 {
 			writeError(w, http.StatusBadRequest, "invalid limit")
@@ -115,26 +152,58 @@ func (a *conversionsAPI) list(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if v := q.Get("cursor"); v != "" {
-		if f.Cursor, err = strconv.ParseInt(v, 10, 64); err != nil || f.Cursor <= 0 {
+		if f.Cursor, err = strconv.ParseInt(v, 10, 64); err != nil || !convert.ValidCursor(f.Cursor) {
 			writeError(w, http.StatusBadRequest, "invalid cursor")
 			return
 		}
 	}
-	f.Visible, f.VisibleArgs = libraryVisible(u, "c.library_id")
 	jobs, next, err := a.svc.List(r.Context(), f)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	items := make([]*convert.Job, len(jobs))
+	counts, err := a.svc.Counts(r.Context(), f)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	items := make([]jobJSON, len(jobs))
 	for i, j := range jobs {
-		items[i] = jobForUser(u, j)
+		items[i] = jobView(u, j)
 	}
 	var cursor *int64
 	if next != 0 {
 		cursor = &next
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": cursor})
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": cursor, "counts": counts})
+}
+
+// retryFailed retries every failed job the caller can see (optionally of one library).
+func (a *conversionsAPI) retryFailed(w http.ResponseWriter, r *http.Request) {
+	f, ok := listFilter(w, r)
+	if !ok {
+		return
+	}
+	retried, skipped, err := a.svc.RetryFailed(r.Context(), f)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"count": retried, "skipped": skipped})
+}
+
+// bookFile (GET /books/{id}/conversion; .../file is the download) tells the edit sheet about the file of a volume and its latest conversion.
+func (a *conversionsAPI) bookFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok || !a.canSeeBook(w, r, id) {
+		return
+	}
+	info, err := a.svc.BookFileInfo(r.Context(), id)
+	if err != nil {
+		conversionError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
 }
 
 func (a *conversionsAPI) retry(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +216,7 @@ func (a *conversionsAPI) retry(w http.ResponseWriter, r *http.Request) {
 		conversionError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusAccepted, jobForUser(currentUser(r), j))
+	writeJSON(w, http.StatusAccepted, jobView(currentUser(r), j))
 }
 
 func (a *conversionsAPI) restore(w http.ResponseWriter, r *http.Request) {
@@ -160,5 +229,5 @@ func (a *conversionsAPI) restore(w http.ResponseWriter, r *http.Request) {
 		conversionError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, jobForUser(currentUser(r), j))
+	writeJSON(w, http.StatusOK, jobView(currentUser(r), j))
 }
