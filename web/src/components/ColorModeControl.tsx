@@ -3,6 +3,7 @@ import type { User } from '../api'
 import { useSetColorMode } from '../auth'
 import { colorModes, isColorMode } from '../themes'
 import { MonitorIcon, MoonIcon, SunIcon } from './icons'
+import { segStyle } from './seg'
 
 const icons = { light: SunIcon, dark: MoonIcon, system: MonitorIcon }
 
@@ -12,7 +13,7 @@ export function ColorModeControl({ user, menu = false, labelledBy }: { user: Use
   const set = useSetColorMode()
   const active = isColorMode(user.color_mode) ? user.color_mode : 'system'
   return (
-    <div className="seg fill" role={menu ? 'group' : 'radiogroup'} aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : t('colorMode.label')}>
+    <div className="seg fill" style={segStyle(colorModes.length, colorModes.findIndex((m) => m.id === active))} role={menu ? 'group' : 'radiogroup'} aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : t('colorMode.label')}>
       {colorModes.map((m) => {
         const Icon = icons[m.id]
         return (

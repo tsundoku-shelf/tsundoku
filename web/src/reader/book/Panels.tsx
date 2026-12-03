@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { segStyle } from '../../components/seg'
 import { IconClose, IconSearch } from '../icons'
 import type { FlatToc, SearchGroup } from './controller'
 
@@ -23,14 +24,14 @@ export function TocContent({ items, currentId, onSelect, onClose, open, totalPag
   return (
     <>
       <div className="bk-drawer-head">
-        <div role="tablist" aria-label={t('reader.book.toc.title')} className="bk-tabs">
+        <div role="tablist" aria-label={t('reader.book.toc.title')} className="seg bk-tabs" style={segStyle(tabs.length, tabs.indexOf(tab))}>
           {tabs.map((k) => (
             <button key={k} role="tab" type="button" id={`bk-tab-${k}`} aria-selected={tab === k} aria-controls="bk-tabpanel" tabIndex={tab === k ? 0 : -1} onClick={() => setTab(k)}>
               {t(`reader.book.toc.${k}`)}
             </button>
           ))}
         </div>
-        <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.close')} onClick={onClose}>
+        <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.close')} onClick={onClose}>
           <IconClose />
         </button>
       </div>
@@ -71,8 +72,8 @@ export function TocDrawer({ open, onClose, items, currentId, onSelect }: { open:
     <AnimatePresence>
       {open && (
         <>
-          <motion.div className="bk-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} aria-hidden="true" />
-          <motion.aside className="bk-drawer" role="dialog" aria-label={t('reader.book.toc.title')} initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: 0.28, ease: EASE }}>
+          <motion.div className="rd-dim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} aria-hidden="true" />
+          <motion.aside className="rd-side left bk-drawer" role="dialog" aria-label={t('reader.book.toc.title')} initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: 0.28, ease: EASE }}>
             <TocContent open={open} items={items} currentId={currentId} onSelect={onSelect} onClose={onClose} />
           </motion.aside>
         </>
@@ -141,7 +142,7 @@ export function SearchPanel({
     <AnimatePresence>
       {open && (
         <motion.section
-          className="rd-pop bk-search"
+          className="bk-search"
           role="dialog"
           aria-label={t('reader.book.search.title')}
           initial={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -153,11 +154,11 @@ export function SearchPanel({
             <IconSearch />
             <input ref={input} type="search" value={query} placeholder={t('reader.book.search.placeholder')} aria-label={t('reader.book.search.placeholder')} onChange={(e) => setQuery(e.target.value)} />
             {(query || groups.length > 0) && (
-              <button type="button" className="rd-btn rd-ico" aria-label={t('reader.book.search.clear')} onClick={clear}>
+              <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.search.clear')} onClick={clear}>
                 <IconClose />
               </button>
             )}
-            <button type="button" className="rd-btn" onClick={onClose}>
+            <button type="button" className="btn rd-ib" onClick={onClose}>
               {t('reader.book.close')}
             </button>
           </form>

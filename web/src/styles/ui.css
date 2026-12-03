@@ -50,20 +50,33 @@
 
 /* ---------- Segmented control (replaces pills) ---------- */
 .seg {
-  display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: var(--seg-pad);
+  position: relative; isolation: isolate;
+  display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ui-seg-gap, 4px); padding: var(--seg-pad);
   background: var(--seg-bg); border: var(--ui-seg-border); border-radius: var(--ui-seg-radius); box-shadow: var(--ui-seg-shadow);
 }
-.seg > button, .seg > .seg-item {
-  display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; margin: 0;
+/* --ui-seg-bleed lets the indicator overlap the same-coloured dividers/border by a pixel so no sub-pixel seam shows (Tusche). One sliding indicator per control. --n (options) and --i (active index) come from segStyle(); --seg-on hides it when nothing is active. */
+.seg::before {
+  content: ''; position: absolute; z-index: 0; top: var(--seg-pad); bottom: var(--seg-pad); left: calc(var(--seg-pad) - var(--ui-seg-bleed, 0px));
+  width: calc((100% - 2 * var(--seg-pad) - (var(--n, 1) - 1) * var(--ui-seg-gap, 4px)) / var(--n, 1) + 2 * var(--ui-seg-bleed, 0px));
+  translate: calc(var(--i, 0) * (100% - 2 * var(--ui-seg-bleed, 0px) + var(--ui-seg-gap, 4px))) 0;
+  background: var(--seg-active-bg); box-shadow: var(--seg-shadow); border-radius: var(--ui-seg-item-radius);
+  opacity: var(--seg-on, 0); pointer-events: none;
+  transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s;
+}
+/* .seg.seg beats the legacy bare-button rules in index.css (button:not([class]) and its :hover) so no segment gets button chrome. */
+.seg.seg > button, .seg.seg > .seg-item {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; min-height: 0; padding: 0 16px; margin: 0;
   font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--seg-fg); background: none; border: 0;
   border-radius: var(--ui-seg-item-radius); box-shadow: none; text-transform: var(--caps); letter-spacing: var(--nav-track); cursor: pointer;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+  transition: color 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.seg > button + button { border-left: var(--ui-seg-divider); }
-.seg > button:hover { color: var(--fg); }
-.seg > button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.seg > button:is(.on, [aria-pressed='true'], [aria-checked='true']) { background: var(--seg-active-bg); color: var(--seg-active-fg); box-shadow: var(--seg-shadow); }
-.seg .n { font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.seg.seg > button + button { border-left: var(--ui-seg-divider); }
+.seg.seg > button:hover:not(:disabled) { background: none; color: var(--fg); }
+.seg.seg > button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.seg.seg > button:is(.on, [aria-pressed='true'], [aria-checked='true']),
+.seg.seg > button:is(.on, [aria-pressed='true'], [aria-checked='true']):hover:not(:disabled) { background: none; color: var(--seg-active-fg); }
+.seg svg { color: inherit; }
+.seg .n { font-weight: 500; font-size: 12.5px; color: var(--muted); transition: color 0.22s; }
 .seg > button:is(.on, [aria-pressed='true'], [aria-checked='true']) .n { color: inherit; }
 .seg.fill { display: grid; width: 100%; }
 
@@ -97,7 +110,7 @@ button.chip { cursor: pointer; }
   background: var(--ui-switch-off); border: var(--ui-border); border-radius: var(--ui-switch-radius); box-shadow: none; transition: background 0.2s;
 }
 .switch::after {
-  content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: var(--ui-switch-radius);
+  content: ''; position: absolute; top: calc(50% - 10px); left: calc(50% - 19px); width: 20px; height: 20px; border-radius: var(--ui-switch-radius);
   background: var(--ui-knob); box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 .switch[aria-checked='true'], .switch.on { background: var(--accent); }
@@ -198,6 +211,6 @@ button.chip { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .sheet-scrim, .sheet { animation: none !important; }
-  .btn, .switch, .switch::after, .tile, .swatch, .seg > button { transition: none !important; }
+  .btn, .switch, .switch::after, .tile, .swatch, .seg::before, .seg.seg > button, .seg .n { transition: none !important; }
   .btn:hover:not(:disabled), .swatch:hover { translate: none; transform: none; }
 }

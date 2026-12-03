@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { memo, type CSSProperties, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { BookController } from './controller'
 
 /** Halftone dots of the Ink theme: bigger and closer towards the spine, mirrored on the other side. */
@@ -76,7 +76,7 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
   const rest = Math.round(2 + (1 - done) * 12)
   const two = look.cols === 2
   return (
-    <div className="bk-spread" style={ctl.active(id) ? undefined : { visibility: 'hidden' }}>
+    <div className="bk-spread" style={{ '--sl': `${look.rtl ? rest : read}px`, '--sr': `${look.rtl ? read : rest}px`, ...(ctl.active(id) ? null : { visibility: 'hidden' }) } as CSSProperties}>
       <div ref={host} className="bk-host" />
       {look.phone && look.gutter && (
         <>
@@ -89,8 +89,8 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
       {two && look.gutter && <Gutter ink={look.ink} dark={look.dark} />}
       {!look.phone && look.gutter && (
         <>
-          <span className="bk-edge l" aria-hidden="true" style={{ width: look.rtl ? rest : read }} />
-          <span className="bk-edge r" aria-hidden="true" style={{ width: look.rtl ? read : rest }} />
+          <span className="bk-edge l" aria-hidden="true" />
+          <span className="bk-edge r" aria-hidden="true" />
         </>
       )}
       <Numbers ctl={ctl} id={id} look={look} />

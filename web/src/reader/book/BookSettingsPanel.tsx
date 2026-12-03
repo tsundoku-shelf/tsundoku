@@ -1,13 +1,30 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FONTS, type BookSettings, type Paper, type Scope } from '../settings'
-import { Seg, Switch } from '../ui'
+import { ColorPicker } from '../ColorPicker'
+import { FONTS, type BookSettings, type Ink, type Paper, type Scope } from '../settings'
+import { ScopeSeg, Section, Seg, Slider, Switch, Tiles } from '../ui'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 import { FONT_DEFS } from './fonts'
-import { FONT_SIZES, paperOf, PAPER_DEFS } from './style'
+import { FONT_SIZES, INK_DEFS, paperOf, PAPER_DEFS } from './style'
 
-/** Display settings of reflowable books, with the choice where a change applies. */
-export function BookSettingsPanel({ api, ink, canColumns, canGutter }: { api: ReaderSettingsApi<BookSettings>; ink: boolean; canColumns: boolean; canGutter: boolean }) {
+const ICON = {
+  pages: 'M4 5h7v14H4zM13 5h7v14h-7z',
+  scroll: 'M8 3h8v18H8zM8 9h8M8 15h8',
+  auto: 'M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2',
+  curl: 'M5 5h9l5 5v9H5zM14 5v5h5',
+  slide: 'M4 12h13M13 7l5 5-5 5',
+  off: 'M12 4a8 8 0 100 16 8 8 0 000-16zM6.3 6.3l11.4 11.4',
+}
+
+type Picking = 'paper' | 'ink' | null
+
+/**
+ * Display settings of reflowable books, with the choice where a change applies. The side panel of the
+ * wide layout and the phone sheet use the same content; the sheet at half height shows the essentials.
+ */
+export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials, onMore, phone }: { api: ReaderSettingsApi<BookSettings>; ink: boolean; canColumns: boolean; canGutter: boolean; essentials?: boolean; onMore?: () => void; phone?: boolean }) {
   const { t } = useTranslation()
+  const [picking, setPicking] = useState<Picking>(null)
   const s = api.values
   const set = api.update
   const paged = s.view === 'pages'
@@ -18,137 +35,192 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter }: { api: Re
   ]
   const papers = Object.keys(PAPER_DEFS) as Exclude<Paper, 'custom'>[]
   const custom = paperOf({ paper: 'custom', customPaper: s.customPaper }, ink)
+  const current = paperOf(s, ink)
+  const inkNames = Object.keys(INK_DEFS) as Exclude<Ink, 'auto' | 'custom'>[]
+  const textColor = s.ink === 'auto' ? current.fg : s.ink === 'custom' ? s.customInk : INK_DEFS[s.ink]
+  const paperName = t(`reader.book.paper.${s.paper}`)
+  const toggle = (which: Exclude<Picking, null>) => setPicking((p) => (p === which ? null : which))
+
   return (
     <div className="rd-panel">
-      <div className="rd-field" role="group" aria-label={t('reader.book.paper.label')}>
-        <span className="rd-label">{t('reader.book.paper.label')}</span>
-        <div className="bk-papers">
-          {papers.map((p) => {
-            const d = paperOf({ paper: p, customPaper: s.customPaper }, ink)
-            return (
-              <button key={p} type="button" aria-pressed={s.paper === p} title={t(`reader.book.paper.${p}`)} aria-label={t(`reader.book.paper.${p}`)} style={{ background: d.bg, color: d.fg }} onClick={() => set({ paper: p })}>
-                Aa
-              </button>
-            )
-          })}
-          <label className="bk-custom" data-on={s.paper === 'custom'} style={s.paper === 'custom' ? { background: custom.bg, color: custom.fg } : undefined}>
-            <span aria-hidden="true">{s.paper === 'custom' ? 'Aa' : '+'}</span>
-            <span className="rd-sr-only">{t('reader.book.paper.custom')}</span>
-            <input type="color" value={s.customPaper} aria-label={t('reader.book.paper.custom')} onChange={(e) => set({ paper: 'custom', customPaper: e.target.value })} />
-          </label>
-        </div>
-        <span className="rd-hint">{t(`reader.book.paper.${s.paper}`)}</span>
-      </div>
+      {!essentials && !phone && (
+        <Section label={t('reader.scope.label')}>
+          <ScopeSeg label={t('reader.scope.label')} value={api.scope} onChange={api.setScope} options={scopes} />
+          {api.overridden[api.scope] && (
+            <button type="button" className="rd-link" onClick={api.reset}>
+              {t(api.scope === 'type' ? 'reader.scope.resetType' : 'reader.scope.reset')}
+            </button>
+          )}
+        </Section>
+      )}
 
-      <div className="rd-field" role="group" aria-label={t('reader.book.font.label')}>
-        <span className="rd-label">{t('reader.book.font.label')}</span>
-        <div className="bk-fonts">
+      <Section label={t('reader.book.font.label')} value={t(`reader.book.font.${s.font}`)}>
+        <div className={essentials ? 'rd-fonts scroll' : 'rd-fonts'}>
           {FONTS.map((f) => (
-            <button key={f} type="button" aria-pressed={s.font === f} onClick={() => set({ font: f })}>
-              <span>{t(`reader.book.font.${f}`)}</span>
-              <small>{t(`reader.book.font.kind.${FONT_DEFS[f].kind}`)}</small>
+            <button key={f} type="button" className="rd-font" aria-pressed={s.font === f} aria-label={t(`reader.book.font.${f}`)} title={t(`reader.book.font.${f}`)} onClick={() => set({ font: f })}>
+              <span className="aa" style={{ fontFamily: FONT_DEFS[f].family || 'Georgia, serif' }}>Aa</span>
+              <span className="nm">{t(`reader.book.font.${f}`)}</span>
             </button>
           ))}
         </div>
-      </div>
+      </Section>
 
-      <div className="rd-field" role="group" aria-label={t('reader.book.size')}>
-        <span className="rd-label">{t('reader.book.size')}</span>
-        <div className="bk-size">
-          <button type="button" aria-label={t('reader.book.smaller')} disabled={s.fontSize <= 0} onClick={() => set({ fontSize: s.fontSize - 1 })}>
-            <span aria-hidden="true" style={{ fontSize: 14 }}>A</span>
-          </button>
-          <span className="bk-size-steps" role="img" aria-label={t('reader.book.sizeValue', { px: FONT_SIZES[s.fontSize] })}>
-            {FONT_SIZES.map((_, i) => (
-              <i key={i} data-on={i <= s.fontSize} />
-            ))}
-          </span>
-          <button type="button" aria-label={t('reader.book.larger')} disabled={s.fontSize >= FONT_SIZES.length - 1} onClick={() => set({ fontSize: s.fontSize + 1 })}>
-            <span aria-hidden="true" style={{ fontSize: 22 }}>A</span>
+      <Slider
+        label={t('reader.book.size')}
+        value={s.fontSize}
+        min={0}
+        max={FONT_SIZES.length - 1}
+        onChange={(fontSize) => set({ fontSize })}
+        format={(v) => t('reader.book.sizeValue', { px: FONT_SIZES[v] })}
+        ends={[<span key="a" className="rd-end" style={{ fontSize: 12 }} aria-hidden="true">A</span>, <span key="b" className="rd-end" style={{ fontSize: 20 }} aria-hidden="true">A</span>]}
+      />
+
+      <Section label={t('reader.book.paper.label')} value={paperName}>
+        <div className="rd-papers">
+          {papers.map((p) => {
+            const d = paperOf({ paper: p, customPaper: s.customPaper }, ink)
+            return <button key={p} type="button" className="rd-paper" aria-pressed={s.paper === p} title={t(`reader.book.paper.${p}`)} aria-label={t(`reader.book.paper.${p}`)} style={{ background: d.bg, color: d.fg }} onClick={() => set({ paper: p })} />
+          })}
+          <button
+            type="button"
+            className="rd-paper rd-custom"
+            aria-pressed={s.paper === 'custom'}
+            aria-expanded={picking === 'paper'}
+            title={t('reader.book.paper.custom')}
+            aria-label={t('reader.book.paper.custom')}
+            style={s.paper === 'custom' ? { background: custom.bg, color: custom.fg } : undefined}
+            onClick={() => {
+              if (s.paper !== 'custom') set({ paper: 'custom' })
+              toggle('paper')
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
           </button>
         </div>
-      </div>
+        {picking === 'paper' && <ColorPicker value={s.customPaper} onChange={(customPaper) => set({ paper: 'custom', customPaper })} onDone={() => setPicking(null)} />}
+      </Section>
 
-      <Seg
-        label={t('reader.book.spacing.label')}
-        value={s.lineSpacing}
-        onChange={(lineSpacing) => set({ lineSpacing })}
-        options={[
-          { value: 'tight', label: t('reader.book.spacing.tight') },
-          { value: 'normal', label: t('reader.book.spacing.normal') },
-          { value: 'wide', label: t('reader.book.spacing.wide') },
-        ]}
-      />
-      <Seg
-        label={t('reader.book.margins.label')}
-        value={s.margins}
-        onChange={(margins) => set({ margins })}
-        options={[
-          { value: 'narrow', label: t('reader.book.margins.narrow') },
-          { value: 'normal', label: t('reader.book.margins.normal') },
-          { value: 'wide', label: t('reader.book.margins.wide') },
-        ]}
-      />
-      <Seg
-        label={t('reader.book.view.label')}
-        value={s.view}
-        onChange={(view) => set({ view })}
-        options={[
-          { value: 'pages', label: t('reader.book.view.pages') },
-          { value: 'scroll', label: t('reader.book.view.scroll') },
-        ]}
-      />
-      {paged && (
+      {!essentials && (
+      <Section label={t('reader.book.ink.label')} value={t(`reader.book.ink.${s.ink}`).replace(/ \(.*\)$/, '')}>
+        <div className="rd-papers">
+          <button type="button" className="rd-paper rd-auto" aria-pressed={s.ink === 'auto'} title={t('reader.book.ink.auto')} aria-label={t('reader.book.ink.auto')} style={{ background: current.bg, color: current.fg }} onClick={() => set({ ink: 'auto' })}>
+            <span aria-hidden="true">A</span>
+          </button>
+          {inkNames.map((k) => (
+            <button key={k} type="button" className="rd-paper rd-inkdot" aria-pressed={s.ink === k} title={t(`reader.book.ink.${k}`)} aria-label={t(`reader.book.ink.${k}`)} style={{ background: INK_DEFS[k], color: k === 'chalk' ? '#111111' : '#ffffff' }} onClick={() => set({ ink: k })} />
+          ))}
+          <button
+            type="button"
+            className="rd-paper rd-custom"
+            aria-pressed={s.ink === 'custom'}
+            aria-expanded={picking === 'ink'}
+            title={t('reader.book.ink.custom')}
+            aria-label={t('reader.book.ink.custom')}
+            style={s.ink === 'custom' ? { background: s.customInk, color: '#ffffff', mixBlendMode: 'normal' } : undefined}
+            onClick={() => {
+              if (s.ink !== 'custom') set({ ink: 'custom' })
+              toggle('ink')
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        </div>
+        {picking === 'ink' && <ColorPicker value={s.customInk} onChange={(customInk) => set({ ink: 'custom', customInk })} onDone={() => setPicking(null)} />}
+        <span className="rd-sample" style={{ background: current.bg, color: textColor }}>
+          Aa — {t(`reader.book.font.${s.font}`)}
+        </span>
+      </Section>
+      )}
+
+      {essentials ? (
+        <button type="button" className="btn rd-more" onClick={onMore}>
+          {t('reader.book.phone.allSettings')}
+        </button>
+      ) : (
         <>
           <Seg
-            label={t('reader.book.columns.label')}
-            value={s.columns}
-            onChange={(columns) => set({ columns })}
+            label={t('reader.book.spacing.label')}
+            value={s.lineSpacing}
+            onChange={(lineSpacing) => set({ lineSpacing })}
             options={[
-              { value: 'auto', label: t('reader.book.columns.auto') },
-              { value: 'one', label: t('reader.book.columns.one') },
-              { value: 'two', label: t('reader.book.columns.two') },
+              { value: 'tight', label: t('reader.book.spacing.tight') },
+              { value: 'normal', label: t('reader.book.spacing.normal') },
+              { value: 'wide', label: t('reader.book.spacing.wide') },
             ]}
-            hint={!canColumns ? t('reader.book.columns.narrowHint') : undefined}
           />
           <Seg
-            label={t('reader.turn.label')}
-            value={s.pageTurn}
-            onChange={(pageTurn) => set({ pageTurn })}
+            label={t('reader.book.margins.label')}
+            value={s.margins}
+            onChange={(margins) => set({ margins })}
             options={[
-              { value: 'auto', label: t('reader.turn.auto') },
-              { value: 'curl', label: t('reader.turn.curl') },
-              { value: 'slide', label: t('reader.turn.slide') },
-              { value: 'off', label: t('reader.turn.off') },
+              { value: 'narrow', label: t('reader.book.margins.narrow') },
+              { value: 'normal', label: t('reader.book.margins.normal') },
+              { value: 'wide', label: t('reader.book.margins.wide') },
             ]}
-            hint={s.pageTurn === 'auto' ? t('reader.turn.autoHintBook') : undefined}
           />
+          <Tiles
+            label={t('reader.book.view.label')}
+            value={s.view}
+            onChange={(view) => set({ view })}
+            options={[
+              { value: 'pages', label: t('reader.book.view.pages'), icon: ICON.pages },
+              { value: 'scroll', label: t('reader.book.view.scroll'), icon: ICON.scroll },
+            ]}
+          />
+          {paged && canColumns && !phone && (
+            <Seg
+              label={t('reader.book.columns.label')}
+              value={s.columns}
+              onChange={(columns) => set({ columns })}
+              options={[
+                { value: 'auto', label: t('reader.book.columns.auto') },
+                { value: 'one', label: t('reader.book.columns.one') },
+                { value: 'two', label: t('reader.book.columns.two') },
+              ]}
+            />
+          )}
+          {paged && !canColumns && !phone && <span className="rd-hint">{t('reader.book.columns.narrowHint')}</span>}
+          {paged && (
+            <Tiles
+              label={t('reader.turn.label')}
+              value={s.pageTurn}
+              onChange={(pageTurn) => set({ pageTurn })}
+              options={[
+                { value: 'auto', label: t('reader.turn.auto'), icon: ICON.auto },
+                { value: 'curl', label: t('reader.turn.curl'), icon: ICON.curl },
+                { value: 'slide', label: t('reader.turn.slide'), icon: ICON.slide },
+                { value: 'off', label: t('reader.turn.off'), icon: ICON.off },
+              ]}
+              hint={s.pageTurn === 'auto' ? t('reader.turn.autoHintBook') : undefined}
+            />
+          )}
+          <Seg
+            label={t('reader.book.status.label')}
+            value={s.statusLine}
+            onChange={(statusLine) => set({ statusLine })}
+            options={[
+              { value: 'page', label: t('reader.book.status.page') },
+              { value: 'percent', label: t('reader.book.status.percent') },
+              { value: 'time', label: t('reader.book.status.time') },
+              { value: 'off', label: t('reader.book.status.off') },
+            ]}
+          />
+          <div className="rd-switches">
+            {paged && canGutter && <Switch label={t('reader.gutter')} hint={t('reader.book.phone.edgeNote')} checked={s.gutter} onChange={(gutter) => set({ gutter })} />}
+            <Switch label={t('reader.book.justify')} hint={t('reader.book.phone.justifyNote')} checked={s.justify} onChange={(justify) => set({ justify })} />
+            <Switch label={t('reader.book.hyphenation')} hint={t('reader.book.phone.hyphenNote')} checked={s.hyphenation} onChange={(hyphenation) => set({ hyphenation })} />
+          </div>
+          {phone && api.overridden[api.scope] && (
+            <button type="button" className="rd-link" onClick={api.reset}>
+              {t(api.scope === 'type' ? 'reader.scope.resetType' : 'reader.scope.reset')}
+            </button>
+          )}
         </>
       )}
-      <Seg
-        label={t('reader.book.status.label')}
-        value={s.statusLine}
-        onChange={(statusLine) => set({ statusLine })}
-        options={[
-          { value: 'page', label: t('reader.book.status.page') },
-          { value: 'percent', label: t('reader.book.status.percent') },
-          { value: 'time', label: t('reader.book.status.time') },
-          { value: 'off', label: t('reader.book.status.off') },
-        ]}
-      />
-      <div className="rd-switches">
-        <Switch label={t('reader.book.justify')} checked={s.justify} onChange={(justify) => set({ justify })} />
-        <Switch label={t('reader.book.hyphenation')} checked={s.hyphenation} onChange={(hyphenation) => set({ hyphenation })} />
-        {paged && canGutter && <Switch label={t('reader.gutter')} checked={s.gutter} onChange={(gutter) => set({ gutter })} />}
-      </div>
-      <div className="rd-scope">
-        <Seg label={t('reader.scope.label')} value={api.scope} onChange={api.setScope} options={scopes} />
-        {api.overridden[api.scope] && (
-          <button type="button" className="rd-link" onClick={api.reset}>
-            {t(api.scope === 'type' ? 'reader.scope.resetType' : 'reader.scope.reset')}
-          </button>
-        )}
-      </div>
     </div>
   )
 }

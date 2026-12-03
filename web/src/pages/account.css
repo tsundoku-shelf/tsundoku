@@ -50,6 +50,8 @@
 .ac-card-head { padding: 22px 0 14px; display: grid; gap: 4px; }
 .ac-card-head h2 { margin: 0; font-size: 24px; font-weight: var(--title-weight); text-transform: var(--caps); letter-spacing: var(--logo-track); }
 .ac-card-head p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+/* A card that ends in a bare field (language) gets the same bottom room as cards ending in rows. */
+.ac-card > :is(.au-input, .sel):last-child { margin-bottom: 20px; }
 .ac-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 20px; padding: 18px 0; border-top: var(--row-line); }
 .ac-row.ic { grid-template-columns: 44px minmax(0, 1fr) auto; }
 .ac-row.top { align-items: start; }
@@ -172,6 +174,7 @@
   .ac-card { padding: 2px 16px 6px; margin-right: var(--account-shadow-room); }
   .ac-card-head { padding: 18px 0 12px; }
   .ac-card-head h2 { font-size: 22px; }
+  .ac-card > :is(.au-input, .sel):last-child { margin-bottom: 14px; }
   .ac-row { grid-template-columns: minmax(0, 1fr); padding: 16px 0; }
   .ac-row.ic { grid-template-columns: 44px minmax(0, 1fr); }
   .ac-row > .ac-pill { justify-self: start; }

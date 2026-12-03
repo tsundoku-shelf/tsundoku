@@ -542,6 +542,18 @@
         "justifyNote": "Gleichmäßiger rechter Rand wie im Druck.",
         "hyphenNote": "Trennt lange Wörter am Zeilenende.",
         "edgeNote": "Zeichnet Buchrücken und Seitenkanten eines Buches."
+      },
+      "ink": {
+        "label": "Schriftfarbe",
+        "auto": "Automatisch (passend zum Papier)",
+        "black": "Schwarz",
+        "graphite": "Graphit",
+        "brown": "Braun",
+        "navy": "Marineblau",
+        "forest": "Waldgrün",
+        "wine": "Weinrot",
+        "chalk": "Kreide",
+        "custom": "Eigene Farbe"
       }
     },
     "pdf": {
@@ -553,6 +565,13 @@
       "selectHint": "Text auswählen: Das Umblättern ruht, bis du das wieder ausschaltest",
       "searchPage": "Seite {{n}}",
       "dirNote": "In welche Richtung die Seiten umgeblättert werden. Querformatige Seiten werden über beide Seiten gezeigt."
+    },
+    "picker": {
+      "sv": "Sättigung und Helligkeit",
+      "hue": "Farbton",
+      "hex": "Farbe als Hex-Wert",
+      "done": "Fertig",
+      "recent": "Zuletzt"
     }
   },
   "requests": {

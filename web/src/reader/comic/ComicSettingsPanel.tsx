@@ -1,9 +1,19 @@
 import { useTranslation } from 'react-i18next'
 import type { ComicSettings, ReaderType, Scope } from '../settings'
-import { Seg, Swatches, Switch } from '../ui'
+import { ScopeSeg, Section, Seg, Swatches, Switch, Tiles } from '../ui'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 
 /** Display settings of manga and comics, with the choice where a change applies. */
+const ICON = {
+  rtl: 'M5 12h14M11 6l-6 6 6 6',
+  ltr: 'M5 12h14M13 6l6 6-6 6',
+  vertical: 'M12 5v14M6 13l6 6 6-6',
+  auto: 'M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2',
+  curl: 'M5 5h9l5 5v9H5zM14 5v5h5',
+  slide: 'M4 12h13M13 7l5 5-5 5',
+  off: 'M12 4a8 8 0 100 16 8 8 0 000-16zM6.3 6.3l11.4 11.4',
+}
+
 export function ComicSettingsPanel({ api, type, pdf }: { api: ReaderSettingsApi<ComicSettings>; type: ReaderType; pdf?: boolean }) {
   const { t } = useTranslation()
   const s = api.values
@@ -16,14 +26,22 @@ export function ComicSettingsPanel({ api, type, pdf }: { api: ReaderSettingsApi<
   ]
   return (
     <div className="rd-panel">
-      <Seg
+      <Section label={t('reader.scope.label')}>
+        <ScopeSeg label={t('reader.scope.label')} value={api.scope} onChange={api.setScope} options={scopes} />
+        {api.overridden[api.scope] && (
+          <button type="button" className="rd-link" onClick={api.reset}>
+            {t(api.scope === 'type' ? 'reader.scope.resetType' : 'reader.scope.reset')}
+          </button>
+        )}
+      </Section>
+      <Tiles
         label={t('reader.direction.label')}
         value={s.direction}
         onChange={(direction) => set({ direction })}
         options={[
-          { value: 'rtl', label: t('reader.direction.rtl') },
-          { value: 'ltr', label: t('reader.direction.ltr') },
-          ...(pdf ? [] : [{ value: 'vertical' as const, label: t('reader.direction.vertical') }]),
+          { value: 'rtl', label: t('reader.direction.rtl'), icon: ICON.rtl },
+          { value: 'ltr', label: t('reader.direction.ltr'), icon: ICON.ltr },
+          ...(pdf ? [] : [{ value: 'vertical' as const, label: t('reader.direction.vertical'), icon: ICON.vertical }]),
         ]}
         hint={type === 'manga' && !pdf ? t('reader.direction.hintManga') : undefined}
       />
@@ -48,15 +66,15 @@ export function ComicSettingsPanel({ api, type, pdf }: { api: ReaderSettingsApi<
               { value: 'width', label: t('reader.fit.width') },
             ]}
           />
-          <Seg
+          <Tiles
             label={t('reader.turn.label')}
             value={s.pageTurn}
             onChange={(pageTurn) => set({ pageTurn })}
             options={[
-              { value: 'auto', label: t('reader.turn.auto') },
-              { value: 'curl', label: t('reader.turn.curl') },
-              { value: 'slide', label: t('reader.turn.slide') },
-              { value: 'off', label: t('reader.turn.off') },
+              { value: 'auto', label: t('reader.turn.auto'), icon: ICON.auto },
+              { value: 'curl', label: t('reader.turn.curl'), icon: ICON.curl },
+              { value: 'slide', label: t('reader.turn.slide'), icon: ICON.slide },
+              { value: 'off', label: t('reader.turn.off'), icon: ICON.off },
             ]}
             hint={s.pageTurn === 'auto' ? t('reader.turn.autoHint') : undefined}
           />
@@ -83,14 +101,6 @@ export function ComicSettingsPanel({ api, type, pdf }: { api: ReaderSettingsApi<
           <Switch label={t('reader.pageNumbers')} checked={s.pageNumbers} onChange={(pageNumbers) => set({ pageNumbers })} />
         </div>
       )}
-      <div className="rd-scope">
-        <Seg label={t('reader.scope.label')} value={api.scope} onChange={api.setScope} options={scopes} />
-        {api.overridden[api.scope] && (
-          <button type="button" className="rd-link" onClick={api.reset}>
-            {t(api.scope === 'type' ? 'reader.scope.resetType' : 'reader.scope.reset')}
-          </button>
-        )}
-      </div>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Person, SearchProviderRef } from '../../metadata'
 import { originLabel } from '../../metadata'
+import { Select } from '../Select'
 import { LockIcon, ResetIcon } from '../icons'
 import type { FieldDef, FormValue } from './form'
 
@@ -88,14 +89,14 @@ function Control({ id, def, value, onChange, roles, invalid }: { id: string; def
       return <textarea id={id} rows={6} value={value as string} onChange={(e) => onChange(e.target.value)} {...aria} />
     case 'select':
       return (
-        <select id={id} value={value as string} onChange={(e) => onChange(e.target.value)} {...aria}>
-          <option value="">{t('metadata.edit.unset')}</option>
-          {def.options?.map((o) => (
-            <option key={o} value={o}>
-              {t(`metadata.edit.option.${def.name}.${o}`)}
-            </option>
-          ))}
-        </select>
+        <Select
+          id={id}
+          size="form"
+          value={value as string}
+          onChange={onChange}
+          aria-invalid={invalid}
+          options={[{ value: '', label: t('metadata.edit.unset') }, ...(def.options ?? []).map((o) => ({ value: o, label: t(`metadata.edit.option.${def.name}.${o}`) }))]}
+        />
       )
     case 'list':
       return <TagInput id={id} value={value as string[]} onChange={onChange} />
@@ -159,13 +160,14 @@ function Authors({ id, value, onChange, roles }: { id: string; value: Person[]; 
       {value.map((p, i) => (
         <div key={i} className="author-row">
           <input value={p.name} aria-label={t('metadata.edit.authorName')} onChange={(e) => set(i, { name: e.target.value })} />
-          <select value={p.role} aria-label={t('metadata.edit.authorRole')} onChange={(e) => set(i, { role: e.target.value })}>
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {t(`metadata.edit.role.${r}`)}
-              </option>
-            ))}
-          </select>
+          <Select
+            size="form"
+            className="author-role"
+            value={p.role}
+            aria-label={t('metadata.edit.authorRole')}
+            onChange={(role) => set(i, { role })}
+            options={roles.map((r) => ({ value: r, label: t(`metadata.edit.role.${r}`) }))}
+          />
           <button type="button" className="icon-btn" aria-label={t('metadata.edit.removeAuthor', { name: p.name })} onClick={() => onChange(value.filter((_, j) => j !== i))}>
             ×
           </button>

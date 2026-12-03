@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 import { api, type Book, type Library as Lib, type Paged, type Series } from '../api'
 import { libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
+import { segStyle } from '../components/seg'
 
 const KINDS: Lib['kind'][] = ['book', 'manga', 'comic']
 const PREVIEW = 24
@@ -25,7 +26,7 @@ export default function Library() {
         </div>
         {kinds.length > 1 && (
           <div className="page-actions">
-            <div role="group" aria-label={t('library.filter')} className="seg">
+            <div role="group" aria-label={t('library.filter')} className="seg" style={segStyle(kinds.length + 1, ['all', ...kinds].indexOf(filter))}>
               {(['all', ...kinds] as const).map((k) => (
                 <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>
                   {k === 'all' ? t('library.all') : t(`kinds.${k}`)}

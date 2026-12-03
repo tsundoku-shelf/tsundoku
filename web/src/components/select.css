@@ -1,0 +1,62 @@
+/* Custom select (Select.tsx). Trigger = the account page's input fields; panel = the account menu.
+   Colours, radii, borders and shadows come from theme tokens, so Papier/Tusche and light/dark need no
+   per-theme selector. The selected option is a tinted fill plus a check mark, never a coloured border. */
+.sel {
+  display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; text-align: left;
+  font: inherit; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg); cursor: pointer;
+  background: var(--input-bg); outline: none; box-shadow: none; transform: none;
+  transition: border-color .15s, box-shadow .15s, translate .15s;
+}
+.sel:active:not(:disabled) { transform: none; }
+.sel:disabled { cursor: default; }
+.sel-field { height: 48px; padding: 0 14px; font-size: 16px; border: var(--auth-field-border); border-radius: var(--auth-field-radius); }
+.sel-form { height: 42px; padding: 0 12px; font-size: 15px; border: var(--auth-field-border); border-radius: var(--auth-field-radius); }
+.sel:focus-visible, .sel.open { border-color: var(--focus); box-shadow: var(--auth-field-focus-shadow); translate: var(--auth-field-focus-shift); }
+.sel[aria-invalid='true'] { border-color: var(--danger); }
+.sel-compact {
+  width: auto; height: 32px; padding: 0 6px; gap: 6px; font-size: 13px; color: var(--muted); background: transparent;
+  border: 1px solid transparent; border-radius: var(--auth-field-radius);
+}
+.sel-compact:hover, .sel-compact:focus-visible, .sel-compact.open { color: var(--fg); border-color: var(--border); box-shadow: none; translate: none; }
+.sel-compact .sel-chevron { margin-left: 0; }
+.sel-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-compact .sel-value { flex: none; }
+.sel-hint { flex: none; font-size: .8em; color: var(--muted); }
+.sel-chevron { flex: none; color: var(--muted); transition: transform .16s ease; }
+.sel.open .sel-chevron { transform: rotate(180deg); }
+.sel-globe { flex: none; }
+
+.sel-panel {
+  position: fixed; z-index: 1000; box-sizing: border-box; padding: 6px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--menu-bg); color: var(--menu-fg); border: var(--menu-border); border-radius: var(--account-menu-radius); box-shadow: var(--menu-shadow);
+  font-size: 14.5px; font-weight: 500; line-height: 1.3; text-transform: none; letter-spacing: 0;
+  transform-origin: top left; animation: selIn 160ms cubic-bezier(.2, .8, .25, 1) backwards;
+}
+.sel-panel.above { transform-origin: bottom left; --sel-from: 4px; }
+@keyframes selIn { from { opacity: 0; transform: translateY(var(--sel-from, -4px)) scale(.96); } }
+.sel-opt {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; cursor: pointer;
+  border-radius: var(--account-menu-item-radius); font-weight: var(--account-menu-weight);
+}
+.sel-opt:hover, .sel-opt.active { background: var(--menu-hover-bg); }
+/* Tusche's hover token is orange, which is the selected fill: use a neutral ink tint there. */
+[data-theme='tusche'] .sel-opt:hover, [data-theme='tusche'] .sel-opt.active { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.sel-opt.on, .sel-opt.on:hover, .sel-opt.on.active { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+/* The active selected option is a shade deeper; the list has no outline, the fill is the indicator. */
+.sel-opt.on.active { background-image: linear-gradient(rgb(0 0 0 / .1), rgb(0 0 0 / .1)); }
+.sel-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sel-opt .sel-hint { white-space: nowrap; }
+.sel-opt.on .sel-hint { color: inherit; opacity: .75; }
+.sel-check { flex: none; visibility: hidden; }
+.sel-opt.on .sel-check { visibility: visible; }
+
+/* Flags: small rounded rect (square in Tusche, from the field radius) with a hairline inside so white flags show. */
+.flag { position: relative; flex: none; display: inline-block; width: 22px; height: 15px; overflow: hidden; border-radius: calc(var(--auth-field-radius) / 3); }
+.flag svg { display: block; width: 100%; height: 100%; }
+.flag::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .22); }
+.sel-compact .flag { width: 18px; height: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sel, .sel-chevron { transition: none; }
+  .sel-panel { animation: none; }
+}
