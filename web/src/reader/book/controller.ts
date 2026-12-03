@@ -231,10 +231,10 @@ export class BookController {
     const two = this.geo?.mode === 'pages' && this.geo.cols === 2 && !this.rtl
     spacer.style.cssText = two ? 'display:block;height:1px;width:1px;break-after:column;' : 'display:none;'
     if (doc.querySelector('img[src^="blob:"]') && doc.body.children.length === 2) {
-      // The synthetic cover page: the picture fills the page.
-      doc.body.style.cssText = 'margin:0;padding:0;'
+      // The synthetic cover page: the picture is scaled to fit and centred in both directions.
+      doc.body.style.cssText = 'margin:0;padding:0;height:100%;'
       const img = doc.querySelector<HTMLElement>('img')
-      if (img) img.style.cssText = 'display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;break-inside:avoid;'
+      if (img) img.style.cssText = 'display:block;width:auto;height:100%;max-width:100%;margin:0 auto;position:relative;top:50%;transform:translateY(-50%);object-fit:contain;object-position:center;break-inside:avoid;'
     }
   }
 

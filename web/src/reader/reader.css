@@ -224,11 +224,11 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .reader .rd-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
 .rd-more { width: 100%; margin-top: 8px; }
 .rd-tiles .tile { align-content: start; padding: 10px; gap: 6px; font-size: 11.5px; line-height: 1.2; letter-spacing: 0; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
-.rd-fonts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.reader .rd-font { display: grid; align-content: center; justify-items: center; height: 62px; min-height: 0; padding: 0 4px; border: 0; border-radius: var(--ui-seg-item-radius); background: var(--surface-2); color: var(--fg); box-shadow: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.rd-fonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.reader .rd-font { display: grid; align-content: center; justify-items: center; min-height: 68px; padding: 8px 10px; box-sizing: border-box; min-width: 0; text-align: center; border: 0; border-radius: var(--ui-seg-item-radius); background: var(--surface-2); color: var(--fg); box-shadow: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
 .reader .rd-font:hover { background: color-mix(in srgb, var(--fg) 12%, var(--surface-2)); }
 .rd-font .aa { font-size: 21px; line-height: 26px; }
-.rd-font .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font); font-size: 10px; line-height: 13px; color: var(--muted); }
+.rd-font .nm { max-width: 100%; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; font-family: var(--font); font-size: 10px; line-height: 13px; color: var(--muted); }
 .reader .rd-font[aria-pressed='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .rd-font[aria-pressed='true'] .nm { color: inherit; }
 [data-theme='tusche'] .reader .rd-font { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
@@ -326,5 +326,6 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 /* Phone sheet at half height: fonts in one row so the essentials fit above the fold. */
 .rd-fonts.scroll { display: flex; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .rd-fonts.scroll::-webkit-scrollbar { display: none; }
-.rd-fonts.scroll .rd-font { flex: none; width: 76px; }
+.rd-fonts.scroll { gap: 8px; align-items: stretch; }
+.rd-fonts.scroll .rd-font { flex: none; width: 96px; }
 .ph-head h2 { overflow: hidden; text-overflow: ellipsis; }
