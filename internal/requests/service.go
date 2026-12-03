@@ -44,14 +44,15 @@ type Service struct {
 	PollActive  time.Duration // between polls while downloads run (default 15 s)
 	PollIdle    time.Duration // between polls while none runs (default 60 s)
 
-	mu      sync.Mutex // grabs and changes of downloads
-	kick    chan struct{}
-	missMu  sync.Mutex
-	misses  map[int64]int // polls in a row that did not find the item of a request
-	cacheMu sync.Mutex
-	clients map[int64]cachedClient
-	rels    map[int64]cachedReleases
-	status  statusCache
+	mu       sync.Mutex // grabs and changes of downloads
+	kick     chan struct{}
+	pollKick chan struct{}
+	missMu   sync.Mutex
+	misses   map[int64]int // polls in a row that did not find the item of a request
+	cacheMu  sync.Mutex
+	clients  map[int64]cachedClient
+	rels     map[int64]cachedReleases
+	status   statusCache
 }
 
 type cachedClient struct {
@@ -78,30 +79,29 @@ func orDefault(d, def time.Duration) time.Duration {
 	return def
 }
 
-// Kick wakes the worker, for instance after a request was approved. Safe on a nil Service.
-func (s *Service) Kick() {
-	if s == nil {
-		return
-	}
+// wake returns the channel in *ch, made on first use.
+func (s *Service) wake(ch *chan struct{}) chan struct{} {
 	s.cacheMu.Lock()
-	if s.kick == nil {
-		s.kick = make(chan struct{}, 1)
+	defer s.cacheMu.Unlock()
+	if *ch == nil {
+		*ch = make(chan struct{}, 1)
 	}
-	k := s.kick
-	s.cacheMu.Unlock()
+	return *ch
+}
+
+func signal(ch chan struct{}) {
 	select {
-	case k <- struct{}{}:
+	case ch <- struct{}{}:
 	default:
 	}
 }
 
-func (s *Service) kicks() <-chan struct{} {
-	s.cacheMu.Lock()
-	defer s.cacheMu.Unlock()
-	if s.kick == nil {
-		s.kick = make(chan struct{}, 1)
+// Kick wakes the search worker, for instance after a request was approved. Safe on a nil Service.
+func (s *Service) Kick() {
+	if s == nil {
+		return
 	}
-	return s.kick
+	signal(s.wake(&s.kick))
 }
 
 // Run searches and polls until ctx is done.
@@ -132,7 +132,7 @@ func sleep(ctx context.Context, d time.Duration, wake <-chan struct{}) {
 func (s *Service) searchLoop(ctx context.Context) {
 	for ctx.Err() == nil {
 		s.SearchDue(ctx)
-		sleep(ctx, orDefault(s.SearchEvery, 30*time.Second), s.kicks())
+		sleep(ctx, orDefault(s.SearchEvery, 30*time.Second), s.wake(&s.kick))
 	}
 }
 
@@ -143,7 +143,7 @@ func (s *Service) pollLoop(ctx context.Context) {
 		if active {
 			d = orDefault(s.PollActive, 15*time.Second)
 		}
-		sleep(ctx, d, nil)
+		sleep(ctx, d, s.wake(&s.pollKick))
 	}
 }
 
@@ -399,6 +399,9 @@ func (s *Service) Grab(ctx context.Context, id int64, rel Release, from []Status
 			Size: rel.Size, ClientID: rec.ID, ClientItemID: itemID, At: s.now()})
 		if err != nil && itemID != "" {
 			_ = c.Remove(context.WithoutCancel(ctx), itemID, true) // the request moved on; do not leave a stray download
+		}
+		if err == nil {
+			signal(s.wake(&s.pollKick)) // look at the new download soon, not after the idle wait
 		}
 		return out, err
 	}

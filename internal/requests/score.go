@@ -33,7 +33,7 @@ const (
 	maxExtra     = 12.0
 	wLangMatch   = 20.0
 	wLangMissing = -5.0 // wanted a language, the release names none
-	wLangWrong   = -40.0
+	wLangWrong   = -60.0
 	wVolExact    = 25.0
 	wVolPack     = 10.0 // a range or "complete" holds the volume, but also a lot more
 	wVolMissing  = -10.0

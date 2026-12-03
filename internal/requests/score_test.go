@@ -179,3 +179,17 @@ func TestRankRecommends(t *testing.T) {
 		t.Fatal("empty")
 	}
 }
+
+// A release in another language than the one asked for is never grabbed on its own, however good
+// it is otherwise.
+func TestWrongLanguageIsNeverAutomatic(t *testing.T) {
+	w := Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert", Language: "de"}
+	r := torrent("Dune - Frank Herbert [EN] epub", 2<<20, 5000)
+	got := ScoreRelease(w, r, scoreNow)
+	if got.Rejected != "" || got.Total >= MinScore {
+		t.Fatalf("%+v", got)
+	}
+	if rs := Rank(w, []Release{r}, scoreNow); rs[0].Recommended {
+		t.Fatal("recommended")
+	}
+}
