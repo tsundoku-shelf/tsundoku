@@ -195,6 +195,8 @@ export default function Conversions() {
 function Row({ job: j, at, lang, library, open, onToggle, onRetry, onRestore, busy }: { job: Conversion; at: number; lang: string; library: string; open: boolean; onToggle: () => void; onRetry: () => void; onRestore: () => void; busy: boolean }) {
   const { t } = useTranslation()
   const when = (s: string | null) => (s ? relative(parseTime(s), at, lang) : '')
+  /** Under 45 s the relative time reads "now", which does not fit after "since" or "queued": use a phrase of its own. */
+  const recent = (s: string | null) => !!s && Math.abs(parseTime(s).getTime() - at) < 45000
   const until = j.backup_until ? new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(parseTime(j.backup_until)) : ''
   const sub = [j.series_title, j.number !== null && t('conversions.volume', { n: j.number })].filter(Boolean).join(' · ')
   const tone = { queued: 'accent', running: 'accent', done: 'ok', failed: 'warn', restored: '' }[j.status]
@@ -220,7 +222,15 @@ function Row({ job: j, at, lang, library, open, onToggle, onRetry, onRestore, bu
           </span>
           <span className="cvh-lib">{library}</span>
           <span className="cvh-when">
-            {j.status === 'running' ? t('conversions.runningSince', { when: when(j.started_at) }) : j.status === 'queued' ? t('conversions.queuedAt', { when: when(j.created_at) }) : when(j.finished_at)}
+            {j.status === 'running'
+              ? recent(j.started_at)
+                ? t('conversions.runningNow')
+                : t('conversions.runningSince', { when: when(j.started_at) })
+              : j.status === 'queued'
+                ? recent(j.created_at)
+                  ? t('conversions.queuedNow')
+                  : t('conversions.queuedAt', { when: when(j.created_at) })
+                : when(j.finished_at)}
           </span>
         </span>
         {live && (
