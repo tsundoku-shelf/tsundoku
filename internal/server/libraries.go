@@ -634,23 +634,26 @@ func (a *libraryAPI) scanStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 type seriesJSON struct {
-	ID               int64    `json:"id"`
-	LibraryID        int64    `json:"library_id"`
-	Title            string   `json:"title"`
-	SortTitle        *string  `json:"sort_title"`
-	Author           *string  `json:"author"`
-	Year             *int     `json:"year"`
-	Publisher        *string  `json:"publisher"`
-	Status           *string  `json:"status"`
-	Language         *string  `json:"language"`
-	ReadingDirection *string  `json:"reading_direction"`
-	AgeRating        *string  `json:"age_rating"`
-	TotalVolumes     *int     `json:"total_volumes"`
-	Summary          *string  `json:"summary,omitempty"`
-	BookCount        int      `json:"book_count"`
-	CoverURL         string   `json:"cover_url"`
-	Genres           []string `json:"genres,omitempty"`
-	Tags             []string `json:"tags,omitempty"`
+	ID               int64   `json:"id"`
+	LibraryID        int64   `json:"library_id"`
+	Title            string  `json:"title"`
+	SortTitle        *string `json:"sort_title"`
+	Author           *string `json:"author"`
+	Year             *int    `json:"year"`
+	Publisher        *string `json:"publisher"`
+	Status           *string `json:"status"`
+	Language         *string `json:"language"`
+	ReadingDirection *string `json:"reading_direction"`
+	AgeRating        *string `json:"age_rating"`
+	TotalVolumes     *int    `json:"total_volumes"`
+	Summary          *string `json:"summary,omitempty"`
+	BookCount        int     `json:"book_count"`
+	CoverURL         string  `json:"cover_url"`
+	// VolumeCovers are the cover URLs of the first volumes (at most maxVolumeCovers, by volume number); "" where a
+	// volume has no cover. Only set in series lists.
+	VolumeCovers []string `json:"volume_covers,omitempty"`
+	Genres       []string `json:"genres,omitempty"`
+	Tags         []string `json:"tags,omitempty"`
 }
 
 const seriesSelect = `
@@ -665,6 +668,48 @@ func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount)
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
+}
+
+const maxVolumeCovers = 6
+
+// volumeCovers returns the cover URLs of the first volumes of the given series, in one query (window function over
+// the series_id index, so the cost follows the page size, not the library size).
+func (a *libraryAPI) volumeCovers(r *http.Request, ids []int64) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	bv, bargs := bookVisible(currentUser(r))
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, 0, len(ids)+len(bargs)+1)
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	args = append(args, bargs...)
+	args = append(args, maxVolumeCovers)
+	rows, err := a.db.QueryContext(r.Context(), `
+		SELECT series_id, id, has_cover FROM (
+			SELECT b.series_id, b.id, b.has_cover,
+			       ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id) AS rn
+			FROM books b WHERE b.series_id IN (`+marks+`) AND `+bv+`
+		) WHERE rn <= ? ORDER BY series_id, rn`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sid, bid int64
+		var has bool
+		if err := rows.Scan(&sid, &bid, &has); err != nil {
+			return nil, err
+		}
+		u := ""
+		if has {
+			u = fmt.Sprintf("/api/v1/books/%d/cover", bid)
+		}
+		out[sid] = append(out[sid], u)
+	}
+	return out, rows.Err()
 }
 
 func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
@@ -695,6 +740,23 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 		}
 		s.Summary = nil // keep list responses small
 		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
+	rows.Close()
+	ids := make([]int64, len(out))
+	for i, s := range out {
+		ids[i] = s.ID
+	}
+	covers, err := a.volumeCovers(r, ids)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	for i := range out {
+		out[i].VolumeCovers = covers[out[i].ID]
 	}
 	var total int
 	_ = a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series s WHERE s.library_id = ? AND `+sv,

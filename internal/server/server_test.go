@@ -3,10 +3,12 @@ package server
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"image/color"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -750,3 +752,40 @@ func (ts *testServer) queryString(t *testing.T, q string, args ...any) string {
 }
 
 func metadataFake(id string) metadata.Factory { return metadatatest.New(id).Factory() }
+
+func TestSeriesListVolumeCovers(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	exec(t, ts, `INSERT INTO libraries (name, root_path, kind) VALUES ('m', '/lib/m', 'manga')`)
+	exec(t, ts, `INSERT INTO series (id, library_id, title) VALUES (1, 1, 'Long'), (2, 1, 'Short')`)
+	// Eight volumes inserted in reverse order; volume 3 has no cover; 2 is fractional.
+	for i := 8; i >= 1; i-- {
+		n := float64(i)
+		if i == 2 {
+			n = 1.5
+		}
+		exec(t, ts, `INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes, has_cover)
+			VALUES (?, 1, 1, ?, 'cbz', ?, ?, 1, ?)`, 100+i, fmt.Sprintf("/lib/m/%d", i), fmt.Sprintf("Long %d", i), n, i != 3)
+	}
+	exec(t, ts, `INSERT INTO books (id, series_id, library_id, path, format, title, size_bytes, has_cover) VALUES (200, 2, 1, '/lib/m/s', 'cbz', 'S', 1, 1)`)
+
+	var got struct {
+		Items []struct {
+			ID           int64    `json:"id"`
+			VolumeCovers []string `json:"volume_covers"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(admin.mustDo("GET", "/api/v1/libraries/1/series", "", http.StatusOK).Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Items) != 2 {
+		t.Fatalf("items %+v", got.Items)
+	}
+	want := []string{"/api/v1/books/101/cover", "/api/v1/books/102/cover", "", "/api/v1/books/104/cover", "/api/v1/books/105/cover", "/api/v1/books/106/cover"}
+	if !slices.Equal(got.Items[0].VolumeCovers, want) {
+		t.Errorf("long series covers %v, want %v", got.Items[0].VolumeCovers, want)
+	}
+	if !slices.Equal(got.Items[1].VolumeCovers, []string{"/api/v1/books/200/cover"}) {
+		t.Errorf("short series covers %v", got.Items[1].VolumeCovers)
+	}
+}
