@@ -13,6 +13,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/requests"
+	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
 // requestsAPI configures the services behind requests: Prowlarr and the download clients. Admins
@@ -21,6 +22,7 @@ type requestsAPI struct {
 	store *requests.Store
 	db    *sql.DB
 	meta  *metadata.Service
+	box   *secrets.Box
 }
 
 func (a *requestsAPI) routes(r chi.Router) {

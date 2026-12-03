@@ -123,7 +123,7 @@ enabled) and `failed` (names of providers that did not answer).
   title (and author, if both sides have one) in a library of the same kind. Libraries and age limits
   apply as everywhere, so a title in a library the user cannot see is not given away.
 - `requested`: an active request for the same item exists (anyone's).
-- Covers go through `GET /requests/cover?type=&provider=&url=`, which fetches through the provider's
+- Covers go through `GET /requests/cover?type=&provider=&url=&sig=`. The address is signed by the server (HMAC with a key derived from `secret.key`), so only covers it handed out can be fetched (403 otherwise); it fetches through the provider's
   rate limited client (public hosts only), because the page may only load images from its own origin.
 
 ### Statuses

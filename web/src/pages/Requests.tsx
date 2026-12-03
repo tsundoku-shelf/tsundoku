@@ -170,7 +170,7 @@ function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeCho
   return (
     <article className="req-hit">
       <span className="thumb req-hit-cover">
-        <Cover src={hit.cover} title={hit.title} />
+        <Cover src={hit.cover} title={hit.title} placeholder />
       </span>
       <div className="req-hit-body">
         <h3 className="req-title">{hit.title}</h3>
@@ -307,7 +307,7 @@ function RequestRow({ item: r }: { item: RequestItem }) {
   return (
     <article className={`req-row${r.status === 'denied' || r.status === 'cancelled' ? ' off' : ''}`}>
       <span className="thumb req-row-cover">
-        <Cover src={r.cover} title={r.title} />
+        <Cover src={r.cover} title={r.title} placeholder />
       </span>
       <div className="req-row-text">
         <h3 className="req-title">{r.title}</h3>
@@ -394,7 +394,7 @@ function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose: () => 
       <section className="sheet-sec">
         <div className="req-sheet-top">
           <span className="thumb req-hit-cover">
-            <Cover src={r.cover} title={r.title} />
+            <Cover src={r.cover} title={r.title} placeholder />
           </span>
           <p className="req-sheet-detail">{r.status_detail || t(`req.detail.${r.status}`)}</p>
         </div>

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Jeansy91/tsundoku/internal/metadata"
@@ -309,5 +310,37 @@ func TestRequestsSearchWithoutProviders(t *testing.T) {
 	r := decodeJSON[searchResp](t, reader.mustDo("GET", "/api/v1/requests/search?q=x&type=book", "", http.StatusOK))
 	if r.Providers != 0 || len(r.Items) != 0 {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestRequestsCoverNeedsSignature(t *testing.T) {
+	ts, admin, _, _, reader := metadataFixture(t)
+	img := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write([]byte("\x89PNG\r\n\x1a\n0000000000000000"))
+	}))
+	defer img.Close()
+	ts.meta.AllowPrivateHosts = true
+	ts.meta.Registry.Register(metadatatest.New("lookup").Factory())
+	admin.mustDo("PUT", "/api/v1/metadata/providers/lookup", `{"enabled":true}`, http.StatusOK)
+	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Dune","provider":"lookup","provider_id":"d1","cover_url":"`+img.URL+`/c.png"}`, http.StatusCreated)
+	l := listReqs(t, reader, "open")
+	signed := l.Items[0].Cover
+	if signed == "" {
+		t.Fatal("no cover address")
+	}
+	if rec := reader.do("GET", signed, ""); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("signed address: %d %s", rec.Code, rec.Body)
+	}
+	for _, bad := range []string{
+		"/api/v1/requests/cover?type=book&provider=lookup&url=" + img.URL + "/c.png",
+		"/api/v1/requests/cover?type=book&provider=lookup&url=" + img.URL + "/other.png&sig=00",
+		signed + "0",
+		strings.Replace(signed, "type=book", "type=manga", 1),
+		strings.Replace(signed, "provider=lookup", "provider=fake", 1),
+	} {
+		if rec := reader.do("GET", bad, ""); rec.Code != http.StatusForbidden {
+			t.Errorf("%s: got %d, want 403", bad, rec.Code)
+		}
 	}
 }

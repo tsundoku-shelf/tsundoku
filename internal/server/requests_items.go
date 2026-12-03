@@ -36,12 +36,17 @@ func isStaff(u *auth.User) bool { return u.Role.AtLeast(auth.RoleLibrarian) }
 
 // coverURL is where the browser gets the cover of a title: our own proxy, because the page may only
 // load images from our origin and the providers should not see the readers' browsers.
-func coverURL(mt metadata.MediaType, provider, raw string) string {
+// The address carries a signature (see secrets.Box.Sign), so only covers that the server itself
+// handed out can be fetched; the endpoint is no open image fetcher for every signed-in user.
+func (a *requestsAPI) coverURL(mt metadata.MediaType, provider, raw string) string {
 	if raw == "" || provider == "" {
 		return ""
 	}
-	return "/api/v1/requests/cover?type=" + string(mt) + "&provider=" + url.QueryEscape(provider) + "&url=" + url.QueryEscape(raw)
+	return "/api/v1/requests/cover?type=" + string(mt) + "&provider=" + url.QueryEscape(provider) + "&url=" + url.QueryEscape(raw) +
+		"&sig=" + a.box.Sign(coverSigContext, string(mt), provider, raw)
 }
+
+const coverSigContext = "request-cover"
 
 func (a *requestsAPI) cover(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -50,9 +55,23 @@ func (a *requestsAPI) cover(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "unknown media type")
 		return
 	}
-	data, err := a.meta.FetchLookupImage(r.Context(), mt, q.Get("provider"), q.Get("url"))
-	if err != nil {
+	if !a.box.Verify(q.Get("sig"), coverSigContext, string(mt), q.Get("provider"), q.Get("url")) {
+		writeError(w, http.StatusForbidden, "invalid cover signature")
+		return
+	}
+	// A cover that does not come quickly is not worth the retries of the provider client: the page
+	// shows a placeholder instead, and a page of results asks for many covers at once.
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	data, err := a.meta.FetchLookupImage(ctx, mt, q.Get("provider"), q.Get("url"))
+	var inv *metadata.InvalidError
+	switch {
+	case err == nil:
+	case errors.As(err, &inv), errors.Is(err, metadata.ErrUnknownProvider):
 		metadataError(w, err)
+		return
+	default:
+		writeError(w, http.StatusBadGateway, "the cover could not be fetched")
 		return
 	}
 	w.Header().Set("Content-Type", metadata.ImageType(data))
@@ -151,7 +170,7 @@ func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadat
 		}
 		out[i] = hitJSON{Key: h.Provider + ":" + h.ExternalID, MediaType: h.MediaType, Provider: h.Provider, ProviderID: h.ExternalID,
 			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Year: h.Year, ISBN: isbn, Summary: h.Summary,
-			Cover: coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, Sources: h.Sources}
+			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, Sources: h.Sources}
 		if _, ok := open[h.MediaType]; !ok {
 			l, err := a.store.Active(ctx, h.MediaType)
 			if err != nil {
@@ -360,10 +379,10 @@ type requestJSON struct {
 	UpdatedAt    time.Time          `json:"updated_at"`
 }
 
-func requestView(u *auth.User, r *requests.Request) requestJSON {
+func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON {
 	staff, mine := isStaff(u), r.UserID == u.ID
 	v := requestJSON{ID: r.ID, MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Year: r.Year,
-		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL,
+		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: a.coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL,
 		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, Status: r.Status, StatusDetail: r.StatusDetail,
 		Mine: mine, DecidedAt: r.DecidedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	if staff {
@@ -423,7 +442,7 @@ func (a *requestsAPI) create(w http.ResponseWriter, r *http.Request) {
 	if !created {
 		status = http.StatusOK
 	}
-	writeJSON(w, status, map[string]any{"request": requestView(u, req), "created": created})
+	writeJSON(w, status, map[string]any{"request": a.requestView(u, req), "created": created})
 }
 
 func (a *requestsAPI) list(w http.ResponseWriter, r *http.Request) {
@@ -448,7 +467,7 @@ func (a *requestsAPI) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]requestJSON, len(items))
 	for i, it := range items {
-		out[i] = requestView(u, it)
+		out[i] = a.requestView(u, it)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out, "counts": counts})
 }
@@ -489,7 +508,7 @@ func (a *requestsAPI) transition(w http.ResponseWriter, r *http.Request, from []
 		requestsError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, requestView(u, out))
+	writeJSON(w, http.StatusOK, a.requestView(u, out))
 }
 
 func (a *requestsAPI) statusNow(r *http.Request, id int64) requests.Status {
