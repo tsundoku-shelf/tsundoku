@@ -200,6 +200,10 @@ type hit struct {
 	Sources    []struct {
 		ID string `json:"id"`
 	} `json:"sources"`
+	Editions []struct {
+		ProviderName string `json:"provider_name"`
+		Title        string `json:"title"`
+	} `json:"editions"`
 }
 
 type searchResp struct {
@@ -342,5 +346,22 @@ func TestRequestsCoverNeedsSignature(t *testing.T) {
 		if rec := reader.do("GET", bad, ""); rec.Code != http.StatusForbidden {
 			t.Errorf("%s: got %d, want 403", bad, rec.Code)
 		}
+	}
+}
+
+func TestRequestsSearchMergesEditions(t *testing.T) {
+	ts, admin, _, _, reader := metadataFixture(t)
+	for id, title := range map[string]string{"one": "Der Hobbit (German Edition)", "two": "Der Hobbit: Roman"} {
+		fake := metadatatest.New(id)
+		fake.SearchBookFn = func(context.Context, metadata.Query) ([]metadata.Candidate, error) {
+			return []metadata.Candidate{{ExternalID: id + "-1", Title: title, Authors: []string{"J.R.R. Tolkien"}}}, nil
+		}
+		fake.SearchSeriesFn = func(context.Context, metadata.Query) ([]metadata.Candidate, error) { return nil, nil }
+		ts.meta.Registry.Register(fake.Factory())
+		admin.mustDo("PUT", "/api/v1/metadata/providers/"+id, `{"enabled":true}`, http.StatusOK)
+	}
+	r := decodeJSON[searchResp](t, reader.mustDo("GET", "/api/v1/requests/search?q=hobbit&type=all", "", http.StatusOK))
+	if len(r.Items) != 1 || len(r.Items[0].Editions) != 2 || len(r.Items[0].Sources) != 2 {
+		t.Fatalf("items: %+v", r.Items)
 	}
 }
