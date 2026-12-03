@@ -1,0 +1,313 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
+)
+
+type reqItem struct {
+	ID          int64    `json:"id"`
+	Title       string   `json:"title"`
+	Status      string   `json:"status"`
+	Detail      string   `json:"status_detail"`
+	RequestedBy string   `json:"requested_by"`
+	Mine        bool     `json:"mine"`
+	CanApprove  bool     `json:"can_approve"`
+	CanDeny     bool     `json:"can_deny"`
+	CanCancel   bool     `json:"can_cancel"`
+	Cover       string   `json:"cover"`
+	Volume      *float64 `json:"volume"`
+}
+
+type reqList struct {
+	Items  []reqItem      `json:"items"`
+	Counts map[string]int `json:"counts"`
+}
+
+func decodeJSON[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("%v: %s", err, rec.Body)
+	}
+	return v
+}
+
+func listReqs(t *testing.T, c *client, filter string) reqList {
+	t.Helper()
+	return decodeJSON[reqList](t, c.mustDo("GET", "/api/v1/requests?filter="+filter, "", http.StatusOK))
+}
+
+type createResp struct {
+	Request reqItem `json:"request"`
+	Created bool    `json:"created"`
+}
+
+const dune = `{"media_type":"book","title":"Dune","author":"Frank Herbert","provider":"lookup","provider_id":"d1","cover_url":"https://example.org/c.jpg"}`
+
+func TestRequestsCreateAndApproval(t *testing.T) {
+	ts, admin, librarian, _, reader := metadataFixture(t)
+	admin.mustDo("POST", "/api/v1/users", `{"username":"trusted","password":"a long password for trusted","role":"reader","library_ids":[1],"auto_approve_requests":true}`, http.StatusCreated)
+	trusted := ts.login("trusted", "a long password for trusted")
+	anon := ts.client()
+	anon.mustDo("GET", "/api/v1/requests", "", http.StatusUnauthorized)
+	anon.mustDo("POST", "/api/v1/requests", dune, http.StatusUnauthorized)
+
+	// A reader's request waits for approval; a trusted reader's and a librarian's do not.
+	r1 := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", dune, http.StatusCreated))
+	if !r1.Created || r1.Request.Status != "pending" || !r1.Request.Mine || r1.Request.CanApprove || !r1.Request.CanCancel {
+		t.Fatalf("reader: %+v", r1)
+	}
+	if r1.Request.Cover == "" || r1.Request.RequestedBy != "" {
+		t.Fatalf("cover or requester: %+v", r1.Request)
+	}
+	if r := decodeJSON[createResp](t, trusted.mustDo("POST", "/api/v1/requests", `{"media_type":"manga","title":"Berserk"}`, http.StatusCreated)); r.Request.Status != "approved" {
+		t.Fatalf("auto approve: %+v", r)
+	}
+	if r := decodeJSON[createResp](t, librarian.mustDo("POST", "/api/v1/requests", `{"media_type":"comic","title":"Saga"}`, http.StatusCreated)); r.Request.Status != "approved" {
+		t.Fatalf("librarian: %+v", r)
+	}
+
+	// Validation.
+	for _, body := range []string{
+		`{"media_type":"film","title":"x"}`, `{"media_type":"book","title":" "}`, `{"media_type":"book","title":"x","isbn":"12"}`,
+		`{"media_type":"book","title":"x","provider":"p"}`, `{"media_type":"book","title":"x","cover_url":"file:///etc/passwd"}`,
+		`{"media_type":"book","title":"x","series_id":99}`, `{"media_type":"book","title":"x","bogus":1}`,
+	} {
+		reader.mustDo("POST", "/api/v1/requests", body, http.StatusBadRequest)
+	}
+
+	// Readers see their own requests, librarians and admins everyone's, with the requester.
+	if l := listReqs(t, reader, "open"); len(l.Items) != 1 || l.Counts["open"] != 1 || l.Counts["pending"] != 1 {
+		t.Fatalf("reader list: %+v", l)
+	}
+	l := listReqs(t, librarian, "open")
+	if len(l.Items) != 3 || l.Counts["open"] != 3 || l.Counts["pending"] != 1 || l.Counts["done"] != 0 {
+		t.Fatalf("librarian list: %+v", l)
+	}
+	for _, it := range l.Items {
+		if it.RequestedBy == "" {
+			t.Fatalf("no requester: %+v", it)
+		}
+	}
+	reader.mustDo("GET", "/api/v1/requests?filter=bogus", "", http.StatusBadRequest)
+
+	// Only librarians and admins decide.
+	path := func(id int64, what string) string { return "/api/v1/requests/" + itoa(id) + "/" + what }
+	reader.mustDo("POST", path(r1.Request.ID, "approve"), "", http.StatusForbidden)
+	reader.mustDo("POST", path(r1.Request.ID, "deny"), "", http.StatusForbidden)
+	trusted.mustDo("POST", path(r1.Request.ID, "cancel"), "", http.StatusNotFound) // not theirs, not visible
+	librarian.mustDo("POST", "/api/v1/requests/9999/approve", "", http.StatusNotFound)
+
+	a := decodeJSON[reqItem](t, librarian.mustDo("POST", path(r1.Request.ID, "approve"), "", http.StatusOK))
+	if a.Status != "approved" || a.CanApprove {
+		t.Fatalf("approved: %+v", a)
+	}
+	librarian.mustDo("POST", path(r1.Request.ID, "approve"), "", http.StatusConflict)
+	var by int64
+	if err := ts.db.QueryRow(`SELECT decided_by FROM requests WHERE id = ?`, r1.Request.ID).Scan(&by); err != nil || by == 0 {
+		t.Fatalf("decided_by: %d %v", by, err)
+	}
+
+	// Deny with a reason.
+	r2 := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Emma"}`, http.StatusCreated))
+	d := decodeJSON[reqItem](t, admin.mustDo("POST", path(r2.Request.ID, "deny"), `{"reason":"not in scope"}`, http.StatusOK))
+	if d.Status != "denied" || d.Detail != "not in scope" {
+		t.Fatalf("denied: %+v", d)
+	}
+	admin.mustDo("POST", path(r2.Request.ID, "cancel"), "", http.StatusConflict)
+
+	// The owner cancels while pending or approved, but not after a download started.
+	r3 := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Ulysses"}`, http.StatusCreated))
+	if c := decodeJSON[reqItem](t, reader.mustDo("POST", path(r3.Request.ID, "cancel"), "", http.StatusOK)); c.Status != "cancelled" {
+		t.Fatalf("cancel: %+v", c)
+	}
+	if _, err := ts.db.Exec(`UPDATE requests SET status = 'downloading' WHERE id = ?`, r1.Request.ID); err != nil {
+		t.Fatal(err)
+	}
+	reader.mustDo("POST", path(r1.Request.ID, "cancel"), "", http.StatusConflict)
+	if v := listReqs(t, reader, "open").Items[0]; v.CanCancel {
+		t.Fatalf("a running download is not cancellable by the owner: %+v", v)
+	}
+	librarian.mustDo("POST", path(r1.Request.ID, "cancel"), "", http.StatusOK)
+
+	// Filters and counts.
+	if l := listReqs(t, reader, "done"); len(l.Items) != 3 || l.Counts["done"] != 3 || l.Counts["open"] != 0 {
+		t.Fatalf("reader done: %+v", l)
+	}
+	if l := listReqs(t, librarian, "done"); len(l.Items) != 3 {
+		t.Fatalf("librarian done: %+v", l)
+	}
+	if l := listReqs(t, librarian, "pending"); len(l.Items) != 0 || l.Counts["open"] != 2 {
+		t.Fatalf("pending: %+v", l)
+	}
+}
+
+func TestRequestsSeriesMustBeVisible(t *testing.T) {
+	_, _, _, limited, reader := metadataFixture(t)
+	limited.mustDo("POST", "/api/v1/requests", `{"media_type":"manga","title":"More Berserk","series_id":1}`, http.StatusCreated)
+	limited.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"More Discworld","series_id":2}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"More Discworld","series_id":2}`, http.StatusCreated)
+}
+
+func TestRequestsDuplicates(t *testing.T) {
+	_, admin, librarian, _, reader := metadataFixture(t)
+	first := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", dune, http.StatusCreated))
+	same := func(c *client, body string) {
+		t.Helper()
+		r := decodeJSON[createResp](t, c.mustDo("POST", "/api/v1/requests", body, http.StatusOK))
+		if r.Created || r.Request.ID != first.Request.ID {
+			t.Fatalf("%s: %+v", body, r)
+		}
+	}
+	same(reader, dune)
+	same(librarian, dune)                                                                                  // another user gets the existing one
+	same(admin, `{"media_type":"book","title":"dune","author":"Herbert Frank"}`)                           // normalized title and author
+	same(admin, `{"media_type":"book","title":"Other","provider":"lookup","provider_id":"d1"}`)            // same provider ID
+	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"manga","title":"Dune"}`, http.StatusCreated) // other media type
+	// Another volume or author is another request.
+	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Dune","author":"Brian Herbert"}`, http.StatusCreated)
+	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"manga","title":"Dune","volume":2}`, http.StatusCreated)
+	// ISBN, with hyphens.
+	i1 := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"A","isbn":"978-3-16-148410-0"}`, http.StatusCreated))
+	if r := decodeJSON[createResp](t, admin.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"B","isbn":"9783161484100"}`, http.StatusOK)); r.Request.ID != i1.Request.ID {
+		t.Fatalf("isbn: %+v", r)
+	}
+	// Once the first is done, the item can be requested again.
+	admin.mustDo("POST", "/api/v1/requests/"+itoa(first.Request.ID)+"/cancel", "", http.StatusOK)
+	if r := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", dune, http.StatusCreated)); !r.Created || r.Request.ID == first.Request.ID {
+		t.Fatalf("again: %+v", r)
+	}
+}
+
+type hit struct {
+	Key        string `json:"key"`
+	MediaType  string `json:"media_type"`
+	Provider   string `json:"provider"`
+	ProviderID string `json:"provider_id"`
+	Title      string `json:"title"`
+	Author     string `json:"author"`
+	Cover      string `json:"cover"`
+	InLibrary  bool   `json:"in_library"`
+	Requested  bool   `json:"requested"`
+	Sources    []struct {
+		ID string `json:"id"`
+	} `json:"sources"`
+}
+
+type searchResp struct {
+	Items     []hit    `json:"items"`
+	Providers int      `json:"providers"`
+	Failed    []string `json:"failed"`
+}
+
+func TestRequestsSearch(t *testing.T) {
+	ts, admin, _, limited, reader := metadataFixture(t)
+	fake := metadatatest.New("lookup")
+	fake.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		return []metadata.Candidate{
+			{ExternalID: "d1", Title: "Dune", Authors: []string{"Frank Herbert"}, Year: 1965, ISBNs: []string{"9780441013593"}, CoverURL: "https://example.org/dune.jpg"},
+			{ExternalID: "w1", Title: "Discworld", Authors: []string{"Terry Pratchett"}},
+			{ExternalID: "s1", Title: "Standalone", Authors: []string{"Somebody"}},
+			{ExternalID: "n1", Title: "Neuromancer", Authors: []string{"William Gibson"}},
+		}, nil
+	}
+	fake.SearchSeriesFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		return []metadata.Candidate{{ExternalID: "m1", Title: "Berserk", Authors: []string{"Kentaro Miura"}}}, nil
+	}
+	ts.meta.Registry.Register(fake.Factory())
+	admin.mustDo("PUT", "/api/v1/metadata/providers/lookup", `{"enabled":true}`, http.StatusOK)
+
+	search := func(c *client, q string) searchResp {
+		t.Helper()
+		return decodeJSON[searchResp](t, c.mustDo("GET", "/api/v1/requests/search?"+q, "", http.StatusOK))
+	}
+	byTitle := func(r searchResp, title string) hit {
+		t.Helper()
+		for _, h := range r.Items {
+			if h.Title == title {
+				return h
+			}
+		}
+		t.Fatalf("%q not found in %+v", title, r.Items)
+		return hit{}
+	}
+
+	anon := ts.client()
+	anon.mustDo("GET", "/api/v1/requests/search?q=x", "", http.StatusUnauthorized)
+	reader.mustDo("GET", "/api/v1/requests/search", "", http.StatusBadRequest)
+	reader.mustDo("GET", "/api/v1/requests/search?q=x&type=film", "", http.StatusBadRequest)
+
+	// Library content: Berserk (manga series 1, library 1), Discworld (series 2, library 2),
+	// "Standalone" the standalone book 2 in library 2. Match by ISBN and provider ID, too.
+	if _, err := ts.db.Exec(`UPDATE books SET isbn = '978-0-441-01359-3' WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ts.db.Exec(`INSERT INTO series_provider_ids (series_id, provider, value) VALUES (2, 'lookup', 'w1')`); err != nil {
+		t.Fatal(err)
+	}
+
+	r := search(reader, "q=anything&type=book")
+	if r.Providers != 1 || len(r.Items) != 4 || len(r.Items[0].Sources) != 1 {
+		t.Fatalf("books: %+v", r)
+	}
+	if h := byTitle(r, "Dune"); !h.InLibrary || h.Cover == "" || h.Provider != "lookup" || h.ProviderID != "d1" || h.Author != "Frank Herbert" {
+		t.Fatalf("dune (ISBN): %+v", h) // the book with that ISBN is in library 2, which the reader may see
+	}
+	if !byTitle(r, "Discworld").InLibrary {
+		t.Fatal("discworld (provider ID)")
+	}
+	if byTitle(r, "Neuromancer").InLibrary {
+		t.Fatal("neuromancer is not in the library")
+	}
+
+	// A user without library 2 does not learn what it holds.
+	l := search(limited, "q=anything&type=book")
+	for _, title := range []string{"Dune", "Discworld"} {
+		if byTitle(l, title).InLibrary {
+			t.Fatalf("%s leaks from a library the user cannot see", title)
+		}
+	}
+
+	// Title and author fallback: "Berserk" by Miura against a series without IDs or authors.
+	m := search(reader, "q=berserk&type=manga")
+	if len(m.Items) != 1 || !m.Items[0].InLibrary || m.Items[0].MediaType != "manga" {
+		t.Fatalf("manga: %+v", m)
+	}
+	// ...but not in a library of another kind: the comic search finds the same title.
+	if c := search(reader, "q=berserk&type=comic"); c.Items[0].InLibrary {
+		t.Fatalf("comic: %+v", c)
+	}
+
+	// All types at once.
+	if a := search(reader, "q=x"); len(a.Items) != 6 || a.Providers != 3 {
+		t.Fatalf("all: %d items, %d providers", len(a.Items), a.Providers)
+	}
+
+	// "requested" follows open requests.
+	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Neuromancer","author":"William Gibson","provider":"lookup","provider_id":"n1"}`, http.StatusCreated)
+	if !byTitle(search(limited, "q=x&type=book"), "Neuromancer").Requested {
+		t.Fatal("neuromancer is requested")
+	}
+
+	// A failing provider is reported, not fatal.
+	fake.SetErr(context.DeadlineExceeded)
+	f := search(reader, "q=x&type=book")
+	if len(f.Items) != 0 || len(f.Failed) != 1 {
+		t.Fatalf("failed: %+v", f)
+	}
+}
+
+func TestRequestsSearchWithoutProviders(t *testing.T) {
+	_, _, _, _, reader := metadataFixture(t)
+	r := decodeJSON[searchResp](t, reader.mustDo("GET", "/api/v1/requests/search?q=x&type=book", "", http.StatusOK))
+	if r.Providers != 0 || len(r.Items) != 0 {
+		t.Fatalf("%+v", r)
+	}
+}

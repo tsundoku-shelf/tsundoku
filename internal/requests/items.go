@@ -1,0 +1,367 @@
+package requests
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+)
+
+// Status is where a request stands. See migration 0014 for what each one means.
+type Status string
+
+const (
+	StatusPending     Status = "pending"
+	StatusApproved    Status = "approved"
+	StatusSearching   Status = "searching"
+	StatusDownloading Status = "downloading"
+	StatusImporting   Status = "importing"
+	StatusAvailable   Status = "available"
+	StatusFailed      Status = "failed"
+	StatusDenied      Status = "denied"
+	StatusCancelled   Status = "cancelled"
+)
+
+// Active are the states of a request that is still being worked on or waits for a decision. Only
+// one active request per item exists.
+var Active = []Status{StatusPending, StatusApproved, StatusSearching, StatusDownloading, StatusImporting}
+
+// IsActive reports whether s is one of Active.
+func (s Status) IsActive() bool { return slices.Contains(Active, s) }
+
+// Filters of the request list.
+const (
+	FilterOpen    = "open"    // active requests
+	FilterPending = "pending" // waiting for approval
+	FilterDone    = "done"    // available, failed, denied, cancelled
+)
+
+var filterStatuses = map[string][]Status{
+	FilterOpen:    Active,
+	FilterPending: {StatusPending},
+	FilterDone:    {StatusAvailable, StatusFailed, StatusDenied, StatusCancelled},
+}
+
+// Request is what a user asked for.
+type Request struct {
+	ID           int64
+	UserID       int64
+	UserName     string // display name, else user name
+	MediaType    metadata.MediaType
+	Title        string
+	Author       string
+	Volume       *float64
+	Year         int
+	ISBN         string
+	Provider     string
+	ProviderID   string
+	CoverURL     string
+	Description  string
+	Language     string
+	SeriesID     *int64
+	Status       Status
+	StatusDetail string
+	DecidedBy    *int64
+	DecidedAt    *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// NewRequest is the input of Create.
+type NewRequest struct {
+	UserID      int64
+	MediaType   metadata.MediaType
+	Title       string
+	Author      string
+	Volume      *float64
+	Year        int
+	ISBN        string
+	Provider    string
+	ProviderID  string
+	CoverURL    string
+	Description string
+	Language    string
+	SeriesID    *int64
+	Status      Status // pending or approved
+	// DecidedBy is set when the request starts approved.
+	DecidedBy *int64
+}
+
+var createMu sync.Mutex
+
+const requestCols = `r.id, r.user_id, COALESCE(NULLIF(u.display_name, ''), u.username), r.media_type, r.title, r.author, r.volume,
+	COALESCE(r.year, 0), COALESCE(r.isbn, ''), r.provider, r.provider_id, r.cover_url, r.description, r.language, r.series_id,
+	r.status, r.status_detail, r.decided_by, r.decided_at, r.created_at, r.updated_at`
+
+const requestFrom = ` FROM requests r JOIN users u ON u.id = r.user_id`
+
+type scanner interface{ Scan(...any) error }
+
+func scanRequest(s scanner) (*Request, error) {
+	var r Request
+	var mt, st, created, updated string
+	var decidedAt sql.NullString
+	var volume sql.NullFloat64
+	var seriesID, decidedBy sql.NullInt64
+	if err := s.Scan(&r.ID, &r.UserID, &r.UserName, &mt, &r.Title, &r.Author, &volume, &r.Year, &r.ISBN, &r.Provider,
+		&r.ProviderID, &r.CoverURL, &r.Description, &r.Language, &seriesID, &st, &r.StatusDetail, &decidedBy,
+		&decidedAt, &created, &updated); err != nil {
+		return nil, err
+	}
+	r.MediaType, r.Status = metadata.MediaType(mt), Status(st)
+	if volume.Valid {
+		r.Volume = &volume.Float64
+	}
+	if seriesID.Valid {
+		r.SeriesID = &seriesID.Int64
+	}
+	if decidedBy.Valid {
+		r.DecidedBy = &decidedBy.Int64
+	}
+	if decidedAt.Valid {
+		t := parseTime(decidedAt.String)
+		r.DecidedAt = &t
+	}
+	r.CreatedAt, r.UpdatedAt = parseTime(created), parseTime(updated)
+	return &r, nil
+}
+
+func parseTime(s string) time.Time {
+	t, err := time.ParseInLocation("2006-01-02 15:04:05", s, time.UTC)
+	if err != nil {
+		return time.Time{}
+	}
+	return t
+}
+
+// Request returns one request or ErrNotFound.
+func (s *Store) Request(ctx context.Context, id int64) (*Request, error) {
+	r, err := scanRequest(s.DB.QueryRowContext(ctx, `SELECT `+requestCols+requestFrom+` WHERE r.id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return r, err
+}
+
+// Limits of the text fields.
+const (
+	maxTitle = 300
+	maxText  = 200
+	maxDesc  = 2000
+	maxURL   = 2000
+)
+
+func (n *NewRequest) validate() error {
+	n.Title, n.Author = strings.TrimSpace(n.Title), strings.TrimSpace(n.Author)
+	n.Description, n.CoverURL = strings.TrimSpace(n.Description), strings.TrimSpace(n.CoverURL)
+	switch {
+	case !n.MediaType.Valid():
+		return invalid("media_type", "unknown media type")
+	case n.Title == "":
+		return invalid("title", "the title is required")
+	case utf8.RuneCountInString(n.Title) > maxTitle:
+		return invalid("title", "the title is too long")
+	case utf8.RuneCountInString(n.Author) > maxText:
+		return invalid("author", "the author is too long")
+	case utf8.RuneCountInString(n.Description) > maxDesc:
+		n.Description = string([]rune(n.Description)[:maxDesc])
+	case len(n.Provider) > 60 || len(n.ProviderID) > 200:
+		return invalid("provider", "the provider ID is too long")
+	case (n.Provider == "") != (n.ProviderID == ""):
+		return invalid("provider", "provider and provider_id go together")
+	case n.Volume != nil && (*n.Volume < 0 || *n.Volume > 100000):
+		return invalid("volume", "the volume number is out of range")
+	case n.Year != 0 && (n.Year < 1000 || n.Year > 3000):
+		return invalid("year", "the year is out of range")
+	case len(n.Language) > 12:
+		return invalid("language", "the language is too long")
+	case n.CoverURL != "" && (len(n.CoverURL) > maxURL || !(strings.HasPrefix(n.CoverURL, "http://") || strings.HasPrefix(n.CoverURL, "https://"))):
+		return invalid("cover_url", "the cover address must be an http or https URL")
+	}
+	if n.ISBN != "" {
+		if n.ISBN = metadata.NormalizeISBN(n.ISBN); n.ISBN == "" {
+			return invalid("isbn", "invalid ISBN")
+		}
+	}
+	if n.Status != StatusPending && n.Status != StatusApproved {
+		n.Status = StatusPending
+	}
+	return nil
+}
+
+func volumeEq(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+func nameKey(s string) string {
+	f := strings.Fields(metadata.NormalizeTitle(s))
+	slices.Sort(f)
+	return strings.Join(f, " ")
+}
+
+// Same reports whether an existing request asks for what n describes: the same ID at the same
+// provider, the same ISBN, or the same normalized title and author, for the same volume.
+func (r *Request) Same(n *NewRequest) bool {
+	if r.MediaType != n.MediaType || !volumeEq(r.Volume, n.Volume) {
+		return false
+	}
+	if n.Provider != "" && r.Provider == n.Provider && r.ProviderID == n.ProviderID {
+		return true
+	}
+	if n.ISBN != "" && r.ISBN == n.ISBN {
+		return true
+	}
+	if metadata.NormalizeTitle(r.Title) != metadata.NormalizeTitle(n.Title) || metadata.NormalizeTitle(n.Title) == "" {
+		return false
+	}
+	return r.Author == "" || n.Author == "" || nameKey(r.Author) == nameKey(n.Author)
+}
+
+// Active returns the active requests of a media type, newest first.
+func (s *Store) Active(ctx context.Context, mt metadata.MediaType) ([]*Request, error) {
+	return s.query(ctx, `r.media_type = ? AND r.status IN `+placeholders(len(Active)), append([]any{string(mt)}, statusArgs(Active)...)...)
+}
+
+// Create stores a request. If an active request for the same item exists, it is returned instead
+// and created is false.
+func (s *Store) Create(ctx context.Context, n NewRequest) (r *Request, created bool, err error) {
+	if err := n.validate(); err != nil {
+		return nil, false, err
+	}
+	createMu.Lock()
+	defer createMu.Unlock()
+	open, err := s.Active(ctx, n.MediaType)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, o := range open {
+		if o.Same(&n) {
+			return o, false, nil
+		}
+	}
+	var decidedAt any
+	if n.Status == StatusApproved && n.DecidedBy != nil {
+		decidedAt = time.Now().UTC().Format("2006-01-02 15:04:05")
+	} else {
+		n.DecidedBy = nil
+	}
+	res, err := s.DB.ExecContext(ctx, `
+		INSERT INTO requests (user_id, media_type, title, author, volume, year, isbn, provider, provider_id, cover_url,
+		                      description, language, series_id, status, decided_by, decided_at)
+		VALUES (?, ?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.UserID, string(n.MediaType), n.Title, n.Author, n.Volume, n.Year, n.ISBN, n.Provider, n.ProviderID, n.CoverURL,
+		n.Description, n.Language, n.SeriesID, string(n.Status), n.DecidedBy, decidedAt)
+	if err != nil {
+		return nil, false, err
+	}
+	id, _ := res.LastInsertId()
+	r, err = s.Request(ctx, id)
+	return r, err == nil, err
+}
+
+func placeholders(n int) string { return "(" + strings.TrimSuffix(strings.Repeat("?,", n), ",") + ")" }
+
+func statusArgs(ss []Status) []any {
+	out := make([]any, len(ss))
+	for i, s := range ss {
+		out[i] = string(s)
+	}
+	return out
+}
+
+func (s *Store) query(ctx context.Context, where string, args ...any) ([]*Request, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+requestCols+requestFrom+` WHERE `+where+` ORDER BY r.id DESC LIMIT 500`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Request
+	for rows.Next() {
+		r, err := scanRequest(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// List returns the requests of a filter ("open", "pending", "done"), newest first; onlyUser limits
+// them to one user's.
+func (s *Store) List(ctx context.Context, filter string, onlyUser *int64) ([]*Request, error) {
+	st, ok := filterStatuses[filter]
+	if !ok {
+		return nil, invalid("filter", "unknown filter")
+	}
+	where, args := `r.status IN `+placeholders(len(st)), statusArgs(st)
+	if onlyUser != nil {
+		where += ` AND r.user_id = ?`
+		args = append(args, *onlyUser)
+	}
+	return s.query(ctx, where, args...)
+}
+
+// Counts returns the number of requests per filter.
+func (s *Store) Counts(ctx context.Context, onlyUser *int64) (map[string]int, error) {
+	out := map[string]int{}
+	for f, st := range filterStatuses {
+		q := `SELECT COUNT(*) FROM requests WHERE status IN ` + placeholders(len(st))
+		args := statusArgs(st)
+		if onlyUser != nil {
+			q += ` AND user_id = ?`
+			args = append(args, *onlyUser)
+		}
+		var n int
+		if err := s.DB.QueryRowContext(ctx, q, args...).Scan(&n); err != nil {
+			return nil, err
+		}
+		out[f] = n
+	}
+	return out, nil
+}
+
+// ErrConflict is returned when a request is no longer in a state that allows the change.
+var ErrConflict = errors.New("the request is not in a state that allows this")
+
+// Transition moves a request from one of the states in from to to, atomically. decider is the user
+// who decided (approve, deny) or nil; detail is stored as the status detail. ErrConflict if the
+// request is in another state, ErrNotFound if it does not exist.
+func (s *Store) Transition(ctx context.Context, id int64, from []Status, to Status, decider *int64, detail string) (*Request, error) {
+	detail = strings.TrimSpace(detail)
+	if r := []rune(detail); len(r) > 500 {
+		detail = string(r[:500])
+	}
+	decidedAt := any(nil)
+	if decider != nil {
+		decidedAt = time.Now().UTC().Format("2006-01-02 15:04:05")
+	}
+	q := `UPDATE requests SET status = ?, status_detail = ?, updated_at = datetime('now')`
+	args := []any{string(to), detail}
+	if decider != nil {
+		q += `, decided_by = ?, decided_at = ?`
+		args = append(args, *decider, decidedAt)
+	}
+	q += ` WHERE id = ? AND status IN ` + placeholders(len(from))
+	args = append(args, id)
+	args = append(args, statusArgs(from)...)
+	res, err := s.DB.ExecContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		if _, err := s.Request(ctx, id); err != nil {
+			return nil, err
+		}
+		return nil, ErrConflict
+	}
+	return s.Request(ctx, id)
+}

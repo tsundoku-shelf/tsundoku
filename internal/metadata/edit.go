@@ -663,6 +663,10 @@ func (s *Service) FetchImage(ctx context.Context, t Target, provider, rawURL str
 	if err != nil {
 		return nil, err
 	}
+	return s.fetchImage(ctx, info, provider, rawURL)
+}
+
+func (s *Service) fetchImage(ctx context.Context, info *targetInfo, provider, rawURL string) ([]byte, error) {
 	a, err := s.activeProvider(ctx, info, provider)
 	if err != nil {
 		return nil, err
