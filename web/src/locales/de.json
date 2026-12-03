@@ -1424,6 +1424,79 @@
       "unclosed_brace": "Eine geschweifte Klammer ist nicht geschlossen."
     }
   },
+  "conversions": {
+    "title": "Konvertierungen",
+    "intro": "Was umgewandelt wurde, was schiefging und wo das Original noch liegt.",
+    "back": "Zurück",
+    "filterLabel": "Status filtern",
+    "libraryLabel": "Bibliothek",
+    "allLibraries": "Alle Bibliotheken",
+    "filter": {
+      "all": "Alle",
+      "active": "Läuft",
+      "failed": "Fehlgeschlagen",
+      "done": "Erledigt",
+      "restored": "Wiederhergestellt"
+    },
+    "sum": {
+      "queued_one": "{{count}} in der Warteschlange",
+      "queued_other": "{{count}} in der Warteschlange",
+      "running": "{{count}} läuft gerade",
+      "failed_one": "{{count}} fehlgeschlagen",
+      "failed_other": "{{count}} fehlgeschlagen",
+      "done": "{{count}} erledigt",
+      "restored": "{{count}} wiederhergestellt"
+    },
+    "status": {
+      "queued": "Wartet",
+      "running": "Läuft",
+      "done": "Erledigt",
+      "failed": "Fehlgeschlagen",
+      "restored": "Wiederhergestellt"
+    },
+    "volume": "Band {{n}}",
+    "runningSince": "Läuft seit {{when}}",
+    "queuedAt": "Eingereiht {{when}}",
+    "failedText": "Die Datei ließ sich nicht umwandeln.",
+    "failedHint": "Das Original ist unverändert.",
+    "details": "Details",
+    "hideDetails": "Details ausblenden",
+    "retry": "Erneut versuchen",
+    "restore": "Original wiederherstellen",
+    "keptUntil": "Original gesichert bis {{date}}",
+    "noBackup": "Kein Original mehr gesichert",
+    "restoredNote": "Original wieder eingesetzt",
+    "retryAll": "Alle erneut versuchen",
+    "empty": "Keine Konvertierungen in dieser Ansicht.",
+    "restoreTitle": "Original wiederherstellen?",
+    "restoreText": "Die umgewandelte Datei wird durch das Original ersetzt.",
+    "restoreKeep": "Das Buch bleibt dasselbe: Lesefortschritt und Metadaten bleiben erhalten, soweit die Datei es zulässt.",
+    "restoreNoRepeat": "Die Datei wird danach nicht von selbst wieder umgewandelt.",
+    "restoreConfirm": "Wiederherstellen",
+    "card": {
+      "failed_one": "{{count}} Konvertierung fehlgeschlagen",
+      "failed_other": "{{count}} Konvertierungen fehlgeschlagen",
+      "queued": "{{count}} in der Warteschlange"
+    },
+    "book": {
+      "section": "Datei",
+      "format": "{{format}}-Datei",
+      "target": "Diese Bibliothek verwaltet ihre Dateien als {{target}}.",
+      "convert": "In {{target}} umwandeln",
+      "hint": "Das Original bleibt {{days}} Tage gesichert, du kannst es wiederherstellen.",
+      "failed": "Die letzte Umwandlung ist fehlgeschlagen.",
+      "history": "Verlauf ansehen",
+      "keepForever": "Das Original bleibt gesichert, du kannst es wiederherstellen.",
+      "keepNone": "Das Original wird nicht aufbewahrt.",
+      "queued": "Die Umwandlung ist eingereiht.",
+      "running": "Die Datei wird gerade umgewandelt.",
+      "start": "Umwandlung gestartet."
+    },
+    "open": "Konvertierungen",
+    "loadMore": "Weitere laden",
+    "retryDone": "{{count}} erneut eingereiht.",
+    "keptForever": "Original gesichert"
+  },
   "avatar": {
     "label": "Avatar",
     "hint": "Ein Motiv aus der Sammlung oder ein eigenes Bild.",

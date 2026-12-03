@@ -1424,6 +1424,79 @@
       "unclosed_brace": "A curly bracket is not closed."
     }
   },
+  "conversions": {
+    "title": "Conversions",
+    "intro": "What was converted, what went wrong and where the original is kept.",
+    "open": "Conversions",
+    "back": "Back",
+    "filterLabel": "Filter by status",
+    "libraryLabel": "Library",
+    "allLibraries": "All libraries",
+    "filter": {
+      "all": "All",
+      "active": "Active",
+      "failed": "Failed",
+      "done": "Done",
+      "restored": "Restored"
+    },
+    "sum": {
+      "queued_one": "{{count}} queued",
+      "queued_other": "{{count}} queued",
+      "running": "{{count}} running",
+      "failed_one": "{{count}} failed",
+      "failed_other": "{{count}} failed",
+      "done": "{{count}} done",
+      "restored": "{{count}} restored"
+    },
+    "status": {
+      "queued": "Waiting",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "restored": "Restored"
+    },
+    "volume": "Volume {{n}}",
+    "runningSince": "Running since {{when}}",
+    "queuedAt": "Queued {{when}}",
+    "failedText": "The file could not be converted.",
+    "failedHint": "The original is unchanged.",
+    "details": "Details",
+    "hideDetails": "Hide details",
+    "retry": "Try again",
+    "restore": "Restore original",
+    "keptUntil": "Original kept until {{date}}",
+    "keptForever": "Original kept",
+    "noBackup": "Original no longer kept",
+    "restoredNote": "Original put back",
+    "retryAll": "Retry all",
+    "retryDone": "{{count}} queued again.",
+    "empty": "No conversions in this view.",
+    "loadMore": "Load more",
+    "restoreTitle": "Restore the original?",
+    "restoreText": "The converted file is replaced by the original.",
+    "restoreKeep": "The book stays the same: reading progress and metadata are kept as far as the file allows.",
+    "restoreNoRepeat": "The file is not converted again by itself afterwards.",
+    "restoreConfirm": "Restore",
+    "card": {
+      "failed_one": "{{count}} conversion failed",
+      "failed_other": "{{count}} conversions failed",
+      "queued": "{{count}} queued"
+    },
+    "book": {
+      "section": "File",
+      "format": "{{format}} file",
+      "target": "This library keeps its files as {{target}}.",
+      "convert": "Convert to {{target}}",
+      "hint": "The original is kept for {{days}} days, so you can restore it.",
+      "keepForever": "The original is kept, so you can restore it.",
+      "keepNone": "The original is not kept.",
+      "failed": "The last conversion failed.",
+      "history": "View history",
+      "queued": "The conversion is queued.",
+      "running": "The file is being converted.",
+      "start": "Conversion started."
+    }
+  },
   "avatar": {
     "label": "Avatar",
     "hint": "A motif from the collection or your own picture.",

@@ -1,0 +1,98 @@
+/* Conversion history (Conversions.tsx), the status chips on library cards and the file section of the volume sheet. Theme tokens only. Builds on libraries.css (.lb-*) and conversion.css (.cv-*). */
+.cvh-sum .chip { height: 28px; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.cvh-bar { display: flex; align-items: center; gap: 12px; }
+.cvh-bar .cvh-seg.seg { flex: 1; max-width: 880px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cvh-bar .cvh-seg.seg > button { padding: 0 2px; font-size: 11.5px; letter-spacing: 0; white-space: nowrap; }
+.cvh-sel-status { display: none; }
+.cvh-sel-lib { margin-left: auto; width: 210px; }
+.cvh-sel-lib .sel, .cvh-sel-status .sel { width: 100%; }
+.cvh-empty { padding: 28px 16px; text-align: center; color: var(--muted); border: var(--ui-line); border-radius: var(--ui-radius); background: var(--surface); }
+
+.cvh-list { display: grid; margin: 0; padding: 0; list-style: none; overflow: hidden; background: var(--surface); border: var(--ui-line); border-radius: var(--ui-radius); }
+.cvh-item { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; padding: 14px 16px; border-top: var(--ui-line); min-width: 0; }
+.cvh-item:first-child { border-top: 0; }
+.cvh-item.failed { box-shadow: inset 4px 0 0 var(--ui-chip-warn-fg); }
+.cvh-item.restored .cvh-main, .cvh-item.restored .cvh-cover { opacity: 0.6; }
+.cvh-cover { display: block; width: 48px; }
+.cvh-cover .cover { display: block; width: 48px; aspect-ratio: 2 / 3; height: auto; }
+.cvh-cover .cover-fallback { font-size: 8px; padding: 3px; overflow: hidden; }
+.cvh-main { display: grid; gap: 4px; min-width: 0; }
+.cvh-title { font-size: 15px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvh-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.cvh-meta .chip { height: auto; min-height: 22px; padding: 2px 9px; text-transform: none; letter-spacing: 0; }
+.cvh-meta .chip svg { margin-right: 5px; vertical-align: -2px; }
+.cvh-meta .cvh-lib::before { content: '·'; margin-right: 10px; }
+.cvh-lib { color: var(--fg); }
+.cvh-keep { display: inline-flex; align-items: center; gap: 7px; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.cvh-keep svg { flex: none; color: var(--ok); }
+.cvh-keep.none svg { color: var(--muted); }
+.cvh-fail { display: grid; gap: 8px; margin-top: 2px; }
+.cvh-err { margin: 0; font-size: 13.5px; line-height: 1.45; font-weight: 600; color: var(--danger); }
+.cvh-err .cvh-dim { font-weight: 400; color: var(--muted); }
+.cvh-log {
+  margin: 0; padding: 10px 12px; max-height: 170px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 1.5; color: var(--fg);
+  background: var(--surface-2); border: var(--ui-line); border-radius: var(--ui-radius);
+}
+.cvh-actions { display: grid; grid-template-columns: repeat(2, 190px); gap: 8px; justify-content: end; align-self: center; }
+.cvh-actions .btn { padding: 4px 8px; gap: 6px; line-height: 1.2; text-align: center; letter-spacing: 0.02em; }
+.cvh-actions .btn svg { flex: none; }
+.cvh-actions .btn:only-child { grid-column: 1 / -1; }
+.cvh-actions:empty { display: none; }
+
+/* Infinite paging: the button is the fallback for the sentinel */
+.cvh-more { display: flex; justify-content: center; padding: 8px 0 16px; }
+
+/* Progress: a running job has no percentage, so a band of light moves through the bar. */
+.cvh-prog { width: min(320px, 100%); height: 6px; margin-top: 4px; }
+.cvh-prog i { width: 100%; opacity: 0.35; }
+.cvh-prog.run i { opacity: 1; background: linear-gradient(90deg, var(--surface-2) 0%, var(--accent) 35%, var(--accent) 65%, var(--surface-2) 100%) 0 0 / 200% 100%; animation: cvhShimmer 1.4s linear infinite; }
+@keyframes cvhShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Restore dialog */
+.cvh-restore-book { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: var(--surface-2); border: var(--ui-line); border-radius: var(--ui-radius); }
+.cvh-restore-names { display: grid; gap: 4px; min-width: 0; font-size: 14px; }
+.cvh-mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.cvh-mono i { font-style: normal; }
+
+/* Entry points: status line on a library card, "Konvertierungen" next to the page actions */
+.cvh-lines { min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.cvh-lines a.chip { max-width: 100%; box-sizing: border-box; height: 28px; padding: 0 11px; gap: 8px; font-size: 13px; text-transform: none; letter-spacing: 0; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; }
+.cvh-lines a.chip:hover { filter: brightness(1.06); }
+.cvh-lines a.chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.cvh-lines .lb-bar { width: 64px; height: 6px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.cvh-lines .lb-chev { flex: none; opacity: 0.7; }
+.page-actions .btn.cvh-open { gap: 8px; }
+
+/* Book sheet */
+.cvh-file { display: grid; gap: 10px; padding: 14px 16px; background: var(--surface-2); border: var(--ui-line); border-radius: var(--ui-radius); }
+.cvh-file-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.cvh-file-head h3 { margin: 0; font-size: 14px; }
+.cvh-file-head .chip { text-transform: none; letter-spacing: 0; }
+.cvh-file p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.cvh-file .cvh-fail-note { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); font-weight: 600; }
+.cvh-file .cvh-fail-note svg { flex: none; margin-top: 2px; }
+.cvh-file-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
+
+@media (max-width: 720px) {
+  /* two buttons may not fit side by side (wide letters in Tusche): wrap instead of widening the page */
+  .lb-page .page-head > .page-actions { flex-wrap: wrap; }
+  .lb-page .page-head > .page-actions .btn { flex: 1 1 170px; }
+  .cvh-bar .cvh-seg.seg { display: none; }
+  .cvh-sel-status { display: block; flex: 1; min-width: 0; }
+  .cvh-sel-lib { width: auto; margin-left: 0; flex: 1; min-width: 0; }
+  .cvh-bar { gap: 8px; }
+  .cvh-item { grid-template-columns: 40px minmax(0, 1fr); gap: 8px 12px; padding: 14px; }
+  .cvh-cover, .cvh-cover .cover { width: 40px; }
+  .cvh-title, .cvh-sub { white-space: normal; overflow-wrap: anywhere; }
+  .cvh-lines a.chip { font-size: 12.5px; padding: 0 10px; }
+  .cvh-meta .cvh-lib::before { display: none; }
+  .cvh-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; width: 100%; }
+  .cvh-actions .btn { height: 44px; }
+  .cvh-actions .btn:only-child { grid-column: 1 / -1; }
+  .page-head > .page-actions { width: 100%; }
+  .page-head > .page-actions .btn { flex: 1; height: 44px; }
+  .cvh-file-actions { max-width: none; }
+  .cvh-file-actions .btn { height: 44px; }
+}
