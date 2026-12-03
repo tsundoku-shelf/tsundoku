@@ -96,7 +96,7 @@ export function SettingsHeader({ api }: { api: ReaderSettingsApi<BookSettings> }
   return (
     <div className="ph-head">
       <h2>{t('reader.book.display')}</h2>
-      <div className="seg ph-scope" role="group" aria-label={t('reader.scope.label')} style={segStyle(scopes.length, scopes.findIndex((o) => o.value === api.scope))}>
+      <div className="seg fill scope-seg ph-scope" role="group" aria-label={t('reader.scope.label')} style={segStyle(scopes.length, scopes.findIndex((o) => o.value === api.scope))}>
         {scopes.map((o) => (
           <button key={o.value} type="button" aria-pressed={o.value === api.scope} onClick={() => api.setScope(o.value)}>
             {o.label}

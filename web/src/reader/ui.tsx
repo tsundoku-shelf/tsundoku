@@ -18,7 +18,7 @@ export function Section({ label, value, children }: { label: string; value?: str
 export function Seg<T extends string>({ label, value, options, onChange, hint }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; hint?: string }) {
   return (
     <Section label={label}>
-      <div className="seg fill" style={segStyle(options.length, options.findIndex((o) => o.value === value))}>
+      <div className="seg fill scope-seg" style={segStyle(options.length, options.findIndex((o) => o.value === value))}>
         {options.map((o) => (
           <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
             {o.label}
@@ -46,7 +46,7 @@ export function Switch({ label, checked, onChange, hint }: { label: string; chec
 export function Tiles<T extends string>({ label, value, options, onChange, hint }: { label: string; value: T; options: { value: T; label: string; icon: string }[]; onChange: (v: T) => void; hint?: string }) {
   return (
     <Section label={label}>
-      <div className="tiles rd-tiles" style={{ gridTemplateColumns: `repeat(${options.length > 3 ? 4 : options.length}, minmax(0, 1fr))` }}>
+      <div className="tiles rd-tiles" style={{ gridTemplateColumns: `repeat(${options.length > 3 ? 2 : options.length}, minmax(0, 1fr))` }}>
         {options.map((o) => (
           <button key={o.value} type="button" className="tile" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -103,7 +103,7 @@ export function Slider({ label, value, min, max, onChange, format, ends }: { lab
 /** The "applies to" choice at the top of a settings panel. */
 export function ScopeSeg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="seg fill" role="group" aria-label={label} style={segStyle(options.length, options.findIndex((o) => o.value === value))}>
+    <div className="seg fill scope-seg" role="group" aria-label={label} style={segStyle(options.length, options.findIndex((o) => o.value === value))}>
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

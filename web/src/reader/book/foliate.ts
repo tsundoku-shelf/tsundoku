@@ -28,6 +28,10 @@ export type Book = {
   resolveCFI?: (cfi: string) => { index: number; anchor: (doc: Document) => unknown }
   isExternal?: (uri: string) => boolean
   rendition?: { layout?: string }
+  /** EPUB only: the cover image of the book. */
+  getCover?: () => Promise<Blob | null>
+  /** Index of the section that is the cover page (set by open.ts), if the book has one. */
+  coverIndex?: number
 }
 
 export type Anchor = number | ((doc: Document) => unknown)
