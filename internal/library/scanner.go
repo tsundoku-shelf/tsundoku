@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,9 +25,31 @@ import (
 
 // Library is a library row as the scanner needs it.
 type Library struct {
-	ID   int64
-	Root string
-	Kind Kind
+	ID int64
+	// Root is the first folder of the library. Roots lists all folders; if it is empty, Root alone is
+	// scanned. The folders act as one: same-named series folders in two roots are one series.
+	Root  string
+	Roots []string
+	Kind  Kind
+}
+
+// roots returns the absolute folders of the library, in order and without duplicates.
+func (l Library) roots() ([]string, error) {
+	in := l.Roots
+	if len(in) == 0 {
+		in = []string{l.Root}
+	}
+	var out []string
+	for _, r := range in {
+		abs, err := filepath.Abs(r)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(out, abs) {
+			out = append(out, abs)
+		}
+	}
+	return out, nil
 }
 
 // Options control a single scan.
@@ -91,7 +114,8 @@ type existingBook struct {
 
 type job struct {
 	path   string
-	rel    string // slash-separated, relative to the library root
+	root   string // the library folder the file is in
+	rel    string // slash-separated, relative to that folder
 	format media.Format
 	size   int64
 	mtime  int64
@@ -144,92 +168,102 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		}
 	}
 
-	root, err := filepath.Abs(lib.Root)
+	roots, err := lib.roots()
 	if err != nil {
 		return res, err
 	}
-	if st, err := os.Stat(root); err != nil || !st.IsDir() {
-		return res, fmt.Errorf("%w: %s", ErrLibraryUnavailable, root)
-	}
-	if entries, err := os.ReadDir(root); err != nil {
-		return res, fmt.Errorf("%w: %v", ErrLibraryUnavailable, err)
-	} else if len(entries) == 0 {
-		// An empty mount point looks exactly like an unmounted drive. Refuse to delete
-		// everything; an intentionally emptied library can be removed instead.
-		var n int
-		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM books WHERE library_id = ?`, lib.ID).Scan(&n); err == nil && n > 0 {
-			return res, fmt.Errorf("%w: %s is empty", ErrLibraryUnavailable, root)
-		}
-	}
-
 	existing, err := s.loadBooks(ctx, lib.ID)
 	if err != nil {
 		return res, err
 	}
+	// Any folder that is missing or unexpectedly empty aborts the scan before anything is touched.
+	for _, root := range roots {
+		if st, err := os.Stat(root); err != nil || !st.IsDir() {
+			return res, fmt.Errorf("%w: %s", ErrLibraryUnavailable, root)
+		}
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			return res, fmt.Errorf("%w: %v", ErrLibraryUnavailable, err)
+		}
+		if len(entries) == 0 {
+			// An empty mount point looks exactly like an unmounted drive. Refuse to delete
+			// everything; an intentionally emptied library can be removed instead.
+			prefix := root + string(filepath.Separator)
+			for p := range existing {
+				if strings.HasPrefix(p, prefix) {
+					return res, fmt.Errorf("%w: %s is empty", ErrLibraryUnavailable, root)
+				}
+			}
+		}
+	}
 
-	// 1. Walk the folder and find new and changed files.
+	// 1. Walk the folders and find new and changed files.
 	progress("walking", 0, 0)
 	var jobs []job
 	seen := make(map[string]bool, len(existing))
-	authorDirs := map[string]bool{}
-	walkErr := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == root {
-				return err
-			}
-			s.log().Warn("scan: skipping unreadable path", "path", p, "err", err)
-			if d != nil && d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		name := d.Name()
-		if p != root && ignoredName(name) {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		rel, _ := filepath.Rel(root, p)
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			if lib.Kind == KindBook && p != root && !strings.Contains(rel, "/") {
-				authorDirs[rel] = true
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		format := media.DetectFormat(name)
-		if format == "" {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return nil
-		}
-		seen[p] = true
-		if len(seen)%1000 == 0 {
-			progress("walking", 0, len(seen))
-		}
-		j := job{path: p, rel: rel, format: format, size: info.Size(), mtime: info.ModTime().UnixNano()}
-		if e, ok := existing[p]; ok {
-			if !opt.Force && e.size == j.size && e.mtime == j.mtime {
-				res.Unchanged++
+	authorDirs := map[string]string{} // author folder (relative) -> root where it was found first
+	for _, root := range roots {
+		walkErr := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if p == root {
+					return err
+				}
+				s.log().Warn("scan: skipping unreadable path", "path", p, "err", err)
+				if d != nil && d.IsDir() {
+					return fs.SkipDir
+				}
 				return nil
 			}
-			j.bookID = e.id
-			j.prevFP = e.fp
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			name := d.Name()
+			if p != root && ignoredName(name) {
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			rel, _ := filepath.Rel(root, p)
+			rel = filepath.ToSlash(rel)
+			if d.IsDir() {
+				if lib.Kind == KindBook && p != root && !strings.Contains(rel, "/") {
+					if _, ok := authorDirs[rel]; !ok {
+						authorDirs[rel] = root
+					}
+				}
+				return nil
+			}
+			if !d.Type().IsRegular() {
+				return nil
+			}
+			format := media.DetectFormat(name)
+			if format == "" {
+				return nil
+			}
+			info, err := d.Info()
+			if err != nil {
+				return nil
+			}
+			seen[p] = true
+			if len(seen)%1000 == 0 {
+				progress("walking", 0, len(seen))
+			}
+			j := job{path: p, root: root, rel: rel, format: format, size: info.Size(), mtime: info.ModTime().UnixNano()}
+			if e, ok := existing[p]; ok {
+				if !opt.Force && e.size == j.size && e.mtime == j.mtime {
+					res.Unchanged++
+					return nil
+				}
+				j.bookID = e.id
+				j.prevFP = e.fp
+			}
+			jobs = append(jobs, j)
+			return nil
+		})
+		if walkErr != nil {
+			return res, walkErr
 		}
-		jobs = append(jobs, j)
-		return nil
-	})
-	if walkErr != nil {
-		return res, walkErr
 	}
 
 	// Files that are gone. They may show up among the new files under another name (moved).
@@ -246,11 +280,11 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		}
 	}
 
-	authorNFOs := s.readAuthorNFOs(root, authorDirs)
+	authorNFOs := s.readAuthorNFOs(authorDirs)
 
 	// 2. Read new and changed files in parallel; write them from this goroutine in batches.
 	progress("reading", len(jobs), 0)
-	w := &writer{s: s, lib: lib, root: root, authorIDs: map[string]int64{}, seriesIDs: map[string]int64{}}
+	w := &writer{s: s, lib: lib, authorDirs: authorDirs, authorIDs: map[string]int64{}, seriesIDs: map[string]int64{}}
 	if err := w.begin(ctx); err != nil {
 		return res, err
 	}
@@ -328,6 +362,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	return res, nil
 }
 
+// IgnoredName reports whether the scanner skips a file or folder of this name.
+func IgnoredName(name string) bool { return ignoredName(name) }
+
 func ignoredName(name string) bool {
 	if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "._") {
 		return true
@@ -360,9 +397,9 @@ func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*exist
 
 // readAuthorNFOs reads author.nfo from the author folders of a book library. Results are cached by
 // modification time, so unchanged files are not parsed again on the next scan.
-func (s *Scanner) readAuthorNFOs(root string, dirs map[string]bool) map[string]*nfo.Author {
+func (s *Scanner) readAuthorNFOs(dirs map[string]string) map[string]*nfo.Author {
 	out := map[string]*nfo.Author{}
-	for dir := range dirs {
+	for dir, root := range dirs {
 		p := filepath.Join(root, filepath.FromSlash(dir), nfo.AuthorFile)
 		st, err := os.Stat(p)
 		if err != nil {

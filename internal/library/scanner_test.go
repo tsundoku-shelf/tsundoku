@@ -342,3 +342,92 @@ func TestAfterScanHook(t *testing.T) {
 		t.Error("AfterScan was not called")
 	}
 }
+
+func TestScanSeveralRoots(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	second := t.TempDir()
+	e.lib.Roots = []string{e.root, second}
+	page := mediatest.Zip(mediatest.File{Name: "1.png", Data: mediatest.PNG(10, 10, blue)})
+	e.write("Saga/Saga v01.cbz", page)
+	mediatest.Write(t, second, "Saga/Saga v02.cbz", mediatest.Zip(mediatest.File{Name: "1.png", Data: mediatest.PNG(12, 12, blue)}))
+	mediatest.Write(t, second, "Other/Other v01.cbz", page)
+
+	res := e.scan(false)
+	if res.Added != 3 {
+		t.Fatalf("added %d, want 3", res.Added)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM series`); n != 2 {
+		t.Errorf("series: %d, want 2 (same-named folders are one series)", n)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM books WHERE series_id = (SELECT id FROM series WHERE title = 'Saga')`); n != 2 {
+		t.Errorf("Saga volumes: %d, want 2", n)
+	}
+	if res := e.scan(false); res.Unchanged != 3 || res.Removed != 0 {
+		t.Errorf("rescan: %+v", res)
+	}
+
+	// A file moving from one root to the other is the same book.
+	if err := os.Rename(filepath.Join(second, "Other/Other v01.cbz"), filepath.Join(e.root, "Other-v01.cbz")); err != nil {
+		t.Fatal(err)
+	}
+	if res := e.scan(false); res.Moved != 1 {
+		t.Errorf("move between roots: %+v", res)
+	}
+
+	// An unmounted (here: missing) root aborts the scan without removing anything.
+	if err := os.RemoveAll(second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Scan(context.Background(), e.lib, library.Options{}); !errors.Is(err, library.ErrLibraryUnavailable) {
+		t.Errorf("missing root: %v", err)
+	}
+	// So does an emptied one that held books.
+	if err := os.Mkdir(second, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Scan(context.Background(), e.lib, library.Options{}); !errors.Is(err, library.ErrLibraryUnavailable) {
+		t.Errorf("empty root: %v", err)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM books`); n != 3 {
+		t.Errorf("books after aborted scans: %d, want 3", n)
+	}
+}
+
+// Scans of several libraries run at the same time at startup. Their transactions must take the write
+// lock up front: a deferred transaction that upgrades from read to write fails at once with SQLITE_BUSY,
+// busy_timeout does not apply.
+func TestConcurrentScans(t *testing.T) {
+	data := t.TempDir()
+	conn, err := db.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	s := &library.Scanner{DB: conn, DataDir: data, Workers: 2}
+	var libs []library.Library
+	for i := range 6 {
+		root := t.TempDir()
+		for j := range 15 {
+			mediatest.Write(t, root, fmt.Sprintf("S%d/S%d v%02d.cbz", j, j, j+1), mediatest.Zip(
+				mediatest.File{Name: "1.png", Data: mediatest.PNG(10+i, 10+j, blue)}))
+		}
+		var id int64
+		if err := conn.QueryRow(`INSERT INTO libraries (name, root_path, kind) VALUES (?, ?, 'manga') RETURNING id`,
+			fmt.Sprintf("L%d", i), root).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		libs = append(libs, library.Library{ID: id, Root: root, Kind: library.KindManga})
+	}
+	errs := make(chan error, len(libs))
+	for _, l := range libs {
+		go func() {
+			_, err := s.Scan(context.Background(), l, library.Options{})
+			errs <- err
+		}()
+	}
+	for range libs {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}
