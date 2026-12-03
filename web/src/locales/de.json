@@ -361,13 +361,26 @@
     "loading": "Lädt …",
     "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
     "range": "Bände {{from}}–{{to}}",
+    "rangeOne": "Band {{n}}",
+    "rangeMore": "Weitere Bände",
+    "noDescription": "Noch keine Beschreibung",
+    "fact": {
+      "author": "Autor",
+      "publisher": "Verlag",
+      "year": "Erstveröffentlicht",
+      "volumes": "Bände im Regal",
+      "read": "Gelesen",
+      "readOf": "{{read}} von {{total}}",
+      "status": "Status"
+    },
     "readCount_one": "{{count}} gelesen",
     "readCount_other": "{{count}} gelesen",
     "readHint": "Gelesene Bände sind markiert.",
     "read": "Lesen",
     "readVolume": "{{title}} lesen",
     "continueReading": "Weiterlesen",
-    "startReading": "Mit dem Lesen beginnen"
+    "startReading": "Mit dem Lesen beginnen",
+    "openVolume": "Details zu {{title}}"
   },
   "reader": {
     "loading": "Wird geöffnet …",
@@ -970,7 +983,9 @@
       "requestedDonePending_other": "{{count}} Bände angefragt; sie warten auf Freigabe.",
       "have": "{{have}} von {{total}} Bänden im Regal",
       "next": "Band {{number}} kommt {{date}}",
-      "noInfo": "Lücken siehst du, sobald die Metadaten wissen, wie viele Bände es gibt.",
+      "onShelf_one": "{{count}} Band im Regal",
+      "onShelf_other": "{{count}} Bände im Regal",
+      "noTotal": "Wie viele Bände die Reihe insgesamt hat, ist noch nicht bekannt. Darum zeigt Tsundoku noch keine Lücken.",
       "section": "Fehlende Bände"
     },
     "watch": {
@@ -1153,6 +1168,10 @@
         "tags": "Genres und Schlagwörter",
         "edition": "Ausgabe"
       },
+      "placeholder": {
+        "language": "z. B. de",
+        "release_date": "JJJJ-MM-TT"
+      },
       "field": {
         "title": "Titel",
         "sort_title": "Sortiertitel",
@@ -1162,7 +1181,7 @@
         "authors": "Personen",
         "publisher": "Verlag",
         "year": "Jahr",
-        "language": "Sprachcode (z. B. de)",
+        "language": "Sprache",
         "status": "Status",
         "total_volumes": "Bände insgesamt",
         "age_rating": "Altersfreigabe",
@@ -1170,7 +1189,7 @@
         "genres": "Genres",
         "tags": "Schlagwörter",
         "number": "Bandnummer",
-        "release_date": "Erscheinungsdatum (JJJJ-MM-TT)",
+        "release_date": "Erscheinungsdatum",
         "isbn": "ISBN",
         "page_count": "Seiten"
       },
@@ -1645,5 +1664,35 @@
       "busy": "Konvertierung steht aus, wird übersprungen"
     },
     "failedHint": "Die Originaldateien bleiben unverändert. Fehlgeschlagene Konvertierungen lassen sich später wiederholen."
+  },
+  "book": {
+    "read": "Lesen",
+    "resume": "Weiterlesen",
+    "again": "Nochmal lesen",
+    "edit": "Metadaten bearbeiten",
+    "about": "Über diesen Band",
+    "noDescription": "Noch keine Beschreibung",
+    "progress": "{{percent}} % gelesen",
+    "progressLabel": "Lesefortschritt",
+    "prev": "Band {{n}}",
+    "next": "Band {{n}}",
+    "prevAria": "Vorheriger Band: {{title}}",
+    "nextAria": "Nächster Band: {{title}}",
+    "backToSeries": "Zur Serie",
+    "volumeNav": "Weitere Bände",
+    "volume": "Band {{n}}",
+    "notFound": "Dieses Buch gibt es nicht oder es ist nicht für dich freigegeben.",
+    "fact": {
+      "series": "Serie",
+      "authors": "Autoren",
+      "publisher": "Verlag",
+      "released": "Erschienen",
+      "pages": "Seiten",
+      "format": "Format",
+      "size": "Dateigröße",
+      "isbn": "ISBN",
+      "language": "Sprache",
+      "ageRating": "Altersfreigabe"
+    }
   }
 }

@@ -15,6 +15,7 @@ import RequestSettings from './pages/RequestSettings'
 import Requests from './pages/Requests'
 import ReviewQueue from './pages/ReviewQueue'
 import SeriesPage from './pages/SeriesPage'
+import BookPage from './pages/BookPage'
 import Setup from './pages/Setup'
 import { applyColorMode, applyTheme } from './themes'
 import Users from './pages/Users'
@@ -67,6 +68,7 @@ export default function App() {
         {atLeast(user.role, 'librarian') && <Route path="conversions" element={<Conversions />} />}
         <Route path="requests" element={<Requests user={user} />} />
         <Route path="series/:id" element={<SeriesPage />} />
+        <Route path="book/:id" element={<BookPage />} />
         <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
         {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
         {user.role === 'admin' && <Route path="admin/libraries" element={<Libraries />} />}

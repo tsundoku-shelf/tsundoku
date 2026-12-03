@@ -1,0 +1,194 @@
+import { motion, useReducedMotion } from 'motion/react'
+import { useMemo, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, type To } from 'react-router'
+import type { Book } from '../api'
+import { formatRelease, formatSize } from '../requests'
+import { PencilIcon } from './icons'
+import { Cover } from './shelf/Cover'
+import { volumeNumber } from './shelf/entries'
+import { neighbours } from './bookMeta'
+
+/** Language code ("en") as a name in the UI language; unknown codes are shown as they are. */
+function languageName(code: string, lang: string) {
+  try {
+    return new Intl.DisplayNames([lang], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
+/** Read / Continue / Read again, whichever fits the progress. */
+export function ReadButton({ book }: { book: Book }) {
+  const { t } = useTranslation()
+  const percent = book.progress?.percent ?? 0
+  const finished = percent >= 0.999
+  const started = percent > 0 && !finished
+  return (
+    <Link to={`/read/${book.id}`} className="btn primary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v12" />
+      </svg>
+      {t(started ? 'book.resume' : finished ? 'book.again' : 'book.read')}
+    </Link>
+  )
+}
+
+/**
+ * Detail of one volume or book: cover, summary, genres, progress, facts and the neighbouring volumes.
+ * On the page the actions live in the page header; in a sheet (`variant="sheet"`) they sit beside the cover.
+ */
+export function BookDetail({
+  book,
+  siblings,
+  variant,
+  volumeTo,
+  replace = false,
+  onEdit,
+  onClose,
+}: {
+  book: Book
+  /** The volumes of the series in order; empty for a standalone book. */
+  siblings: Book[]
+  variant: 'page' | 'card'
+  /** Link target of another volume. */
+  volumeTo: (b: Book) => To
+  /** Switch volumes without a new history entry. */
+  replace?: boolean
+  /** Opens the metadata editor; only given to librarians. */
+  onEdit?: () => void
+  /** Card only: back to the series. */
+  onClose?: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const reduce = useReducedMotion()
+  const { prev, next } = useMemo(() => neighbours(siblings, book.id), [siblings, book.id])
+  const percent = book.progress?.percent ?? 0
+  const number = volumeNumber(book.number)
+  const authors = book.authors.map((a) => a.name).join(', ')
+  const inCard = variant === 'card'
+
+  const facts: { label: string; value: ReactNode }[] = []
+  if (book.series_id !== null && book.series_title && !inCard) {
+    facts.push({
+      label: t('book.fact.series'),
+      value: <Link to={`/series/${book.series_id}`}>{number ? `${book.series_title} · ${t('book.volume', { n: number })}` : book.series_title}</Link>,
+    })
+  }
+  if (authors) facts.push({ label: t('book.fact.authors'), value: authors })
+  if (book.publisher) facts.push({ label: t('book.fact.publisher'), value: book.publisher })
+  const released = book.release_date ? formatRelease(book.release_date, lang) : book.year ? String(book.year) : ''
+  if (released) facts.push({ label: t('book.fact.released'), value: released })
+  if (book.page_count) facts.push({ label: t('book.fact.pages'), value: String(book.page_count) })
+  if (book.format) facts.push({ label: t('book.fact.format'), value: book.format.toUpperCase() })
+  if (book.size_bytes) facts.push({ label: t('book.fact.size'), value: formatSize(book.size_bytes, lang) })
+  if (book.isbn) facts.push({ label: t('book.fact.isbn'), value: book.isbn })
+  if (book.language) facts.push({ label: t('book.fact.language'), value: languageName(book.language, lang) })
+  if (book.age_rating) facts.push({ label: t('book.fact.ageRating'), value: book.age_rating })
+
+  const summary = book.summary?.trim()
+  const genres = book.genres ?? []
+  const pct = Math.min(100, Math.round(percent * 100))
+
+  const progress = percent > 0 && (
+    <div className="book-progress" role="group" aria-label={t('book.progressLabel')}>
+      <span className="bar" aria-hidden="true">
+        <span style={{ width: `${pct}%` }} />
+      </span>
+      <span className="small muted">{t('book.progress', { percent: pct })}</span>
+    </div>
+  )
+  const about = (
+    <>
+      {summary ? <p className="series-summary">{summary}</p> : <p className="series-summary muted small">{t('book.noDescription')}</p>}
+      {genres.length > 0 && (
+        <ul className="chips series-chips">
+          {genres.map((g) => (
+            <li key={g} className="chip">
+              {g}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+  const factList = (
+    <dl className="series-facts">
+      {facts.map((f) => (
+        <div key={f.label} className="series-fact">
+          <dt>{f.label}</dt>
+          <dd>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+  const nav = (prev || next) && (
+    <nav className="book-nav" aria-label={t('book.volumeNav')}>
+      {prev ? (
+        <Link to={volumeTo(prev)} replace={replace} className="btn" aria-label={t('book.prevAria', { title: prev.title })}>
+          ‹ {volumeNumber(prev.number) ? t('book.prev', { n: volumeNumber(prev.number) }) : prev.title}
+        </Link>
+      ) : null}
+      {next && (
+        <Link to={volumeTo(next)} replace={replace} className="btn book-next" aria-label={t('book.nextAria', { title: next.title })}>
+          {volumeNumber(next.number) ? t('book.next', { n: volumeNumber(next.number) }) : next.title} ›
+        </Link>
+      )}
+    </nav>
+  )
+  // Pulled off the shelf: a short spring from slightly smaller and lower to rest.
+  const cover = (
+    <motion.span
+      key={book.id}
+      className="book-cover"
+      initial={reduce ? false : { scale: 0.96, y: 14 }}
+      animate={{ scale: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 24, mass: 0.9 }}
+    >
+      <Cover src={book.cover_url} title={book.title} />
+    </motion.span>
+  )
+
+  if (inCard) {
+    return (
+      <div className="series-main book-in-card" role="region" aria-label={t('book.about')}>
+        {cover}
+        <div className="series-text book-text">
+          <div className="book-head">
+            <h2 className="book-title">{book.title}</h2>
+            {(number || authors) && <p className="book-top-meta">{[number && t('book.volume', { n: number }), authors].filter(Boolean).join(' · ')}</p>}
+          </div>
+          {about}
+          {progress}
+          {factList}
+          <div className="book-actions">
+            <ReadButton book={book} />
+            {onEdit && (
+              <button type="button" className="btn" onClick={onEdit}>
+                <PencilIcon />
+                {t('book.edit')}
+              </button>
+            )}
+          </div>
+        </div>
+        {onClose && (
+          <button type="button" className="btn book-back" onClick={onClose}>
+            <span aria-hidden="true">‹</span> {t('book.backToSeries')}
+          </button>
+        )}
+      </div>
+    )
+  }
+  return (
+    <section className="series-card book-card" aria-label={t('book.about')}>
+      {cover}
+      <div className="book-about series-text">{about}</div>
+      <div className="book-meta series-text">
+        {progress}
+        {factList}
+      </div>
+      {nav}
+    </section>
+  )
+}

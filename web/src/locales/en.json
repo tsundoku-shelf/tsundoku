@@ -361,13 +361,26 @@
     "loading": "Loading…",
     "notFound": "This series does not exist or is not shared with you.",
     "range": "Volumes {{from}}–{{to}}",
+    "rangeOne": "Volume {{n}}",
+    "rangeMore": "More volumes",
+    "noDescription": "No description yet",
+    "fact": {
+      "author": "Author",
+      "publisher": "Publisher",
+      "year": "First published",
+      "volumes": "Volumes on shelf",
+      "read": "Read",
+      "readOf": "{{read}} of {{total}}",
+      "status": "Status"
+    },
     "readCount_one": "{{count}} read",
     "readCount_other": "{{count}} read",
     "readHint": "Finished volumes are marked.",
     "read": "Read",
     "readVolume": "Read {{title}}",
     "continueReading": "Continue reading",
-    "startReading": "Start reading"
+    "startReading": "Start reading",
+    "openVolume": "Details for {{title}}"
   },
   "reader": {
     "loading": "Opening…",
@@ -970,7 +983,9 @@
       "requestedDonePending_other": "{{count}} volumes requested; they wait for approval.",
       "have": "{{have}} of {{total}} volumes on the shelf",
       "next": "Volume {{number}} out {{date}}",
-      "noInfo": "Gaps show up once the metadata knows how many volumes there are.",
+      "onShelf_one": "{{count}} volume on the shelf",
+      "onShelf_other": "{{count}} volumes on the shelf",
+      "noTotal": "The total number of volumes isn't known yet, so gaps can't be shown.",
       "section": "Missing volumes"
     },
     "watch": {
@@ -1153,6 +1168,10 @@
         "tags": "Genres and tags",
         "edition": "Edition"
       },
+      "placeholder": {
+        "language": "e.g. en",
+        "release_date": "YYYY-MM-DD"
+      },
       "field": {
         "title": "Title",
         "sort_title": "Sort title",
@@ -1162,7 +1181,7 @@
         "authors": "People",
         "publisher": "Publisher",
         "year": "Year",
-        "language": "Language code (e.g. en)",
+        "language": "Language",
         "status": "Status",
         "total_volumes": "Total volumes",
         "age_rating": "Age rating",
@@ -1170,7 +1189,7 @@
         "genres": "Genres",
         "tags": "Tags",
         "number": "Volume number",
-        "release_date": "Release date (YYYY-MM-DD)",
+        "release_date": "Release date",
         "isbn": "ISBN",
         "page_count": "Pages"
       },
@@ -1645,5 +1664,35 @@
       "busy": "Conversion pending, skipped"
     },
     "failedHint": "The original files stay as they are. Failed conversions can be retried later."
+  },
+  "book": {
+    "read": "Read",
+    "resume": "Continue reading",
+    "again": "Read again",
+    "edit": "Edit metadata",
+    "about": "About this volume",
+    "noDescription": "No description yet",
+    "progress": "{{percent}}% read",
+    "progressLabel": "Reading progress",
+    "prev": "Volume {{n}}",
+    "next": "Volume {{n}}",
+    "prevAria": "Previous volume: {{title}}",
+    "nextAria": "Next volume: {{title}}",
+    "backToSeries": "Back to series",
+    "volumeNav": "Other volumes",
+    "volume": "Volume {{n}}",
+    "notFound": "This book does not exist or is not shared with you.",
+    "fact": {
+      "series": "Series",
+      "authors": "Authors",
+      "publisher": "Publisher",
+      "released": "Released",
+      "pages": "Pages",
+      "format": "Format",
+      "size": "File size",
+      "isbn": "ISBN",
+      "language": "Language",
+      "ageRating": "Age rating"
+    }
   }
 }

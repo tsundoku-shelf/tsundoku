@@ -10,7 +10,7 @@ const FAN = { wide: { spread: 30, step: 9 }, compact: { spread: 12, step: 5 } }
 /**
  * A series as a group of real 3D books, one per volume (at most six). At rest only the spines show,
  * standing straight on the shelf. On hover (pointers only) the group turns so the covers
- * face front, then the covers fan out. All motion lives in shelf.css.
+ * face front; the covers fan out while it turns (see shelf.css). All motion lives in shelf.css.
  */
 export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () => void }) {
   const { t } = useTranslation()
@@ -22,7 +22,7 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
   const cover = (k: number) => series.volume_covers?.[k] || series.cover_url
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
 
-  // Side faces are shown (data-turn) while the group turns: on the way in and, after the fan collapsed, on the way back.
+  // Side faces are shown (data-turn) while the group is out: from pointer enter until it is back (leave + 320ms).
   const timers = useRef<number[]>([])
   const turn = (on: boolean) => ref.current?.toggleAttribute('data-turn', on)
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms))
@@ -35,12 +35,10 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
     reset()
     place()
     turn(true)
-    later(240, () => turn(false))
   }
   const leave = () => {
     reset()
-    later(160, () => turn(true))
-    later(400, () => turn(false))
+    later(320, () => turn(false))
   }
 
   /** Keeps the fan inside the visible part of the shelf: shifts it away from the row's edges. */
@@ -79,6 +77,8 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
             const n = last ? `+${series.book_count - shown + 1}` : `${k + 1}`
             const style = {
               '--i': k,
+              '--off': k - (shown - 1) / 2,
+              '--hr': SPINE_HEIGHTS[k],
               '--h': `calc(var(--shelf-h) * ${SPINE_HEIGHTS[k]})`,
               '--a-bg': `var(--spine-${pair(series.id)}-bg)`,
               '--a-fg': `var(--spine-${pair(series.id)}-fg)`,
@@ -104,15 +104,6 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
             )
           })}
         </span>
-        {fan && (
-          <span className="fan">
-            {Array.from({ length: shown }, (_, k) => (
-              <span key={k} className="fan-c" style={{ '--i': k, '--off': k - (shown - 1) / 2, zIndex: k + 1 } as CSSProperties}>
-                <Cover src={cover(k)} title={series.title} badge={`${k + 1}`} />
-              </span>
-            ))}
-          </span>
-        )}
       </span>
     </button>
   )

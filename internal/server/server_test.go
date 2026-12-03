@@ -495,6 +495,8 @@ func TestBookLists(t *testing.T) {
 	book(2, 1, nil, "beta", "2024-01-03 10:00:00")
 	book(3, 1, nil, "Alpha", "2024-01-02 10:00:00")
 	book(4, 2, nil, "Novel", "2024-01-04 10:00:00")
+	exec(`INSERT INTO series_tags VALUES (1, 'genre', 'Fantasy')`)
+	exec(`UPDATE books SET age_rating = 'Teen' WHERE id = 1`)
 
 	type list struct {
 		Total int `json:"total"`
@@ -519,6 +521,8 @@ func TestBookLists(t *testing.T) {
 	if rec := admin.mustDo("GET", "/api/v1/books/1", "", 200); !strings.Contains(rec.Body.String(), `"series_title":"Saga"`) ||
 		!strings.Contains(rec.Body.String(), `"library_kind":"manga"`) {
 		t.Errorf("book detail: %s", rec.Body)
+	} else if !strings.Contains(rec.Body.String(), `"genres":["Fantasy"]`) || !strings.Contains(rec.Body.String(), `"age_rating":"Teen"`) {
+		t.Errorf("book detail lacks genres or age rating: %s", rec.Body)
 	}
 
 	ids := func(c *client, path string) string {

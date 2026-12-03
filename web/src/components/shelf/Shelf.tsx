@@ -10,21 +10,23 @@ export type ShelfEntry = {
   /** CSS width of the item, so the tags below line up with it. */
   width: string
   node: ReactNode
+  /** The volume shown in the detail: lifted, with its tag marked. */
+  selected?: boolean
   tag?: ShelfTag
   /** Something under the board instead of or next to the tag, such as a button. */
   below?: ReactNode
 }
 
 /** One row of items standing on a board, with a small tag under each item. Nothing scrolls or clips, so a fanned bundle can reach over its neighbours. */
-export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; height?: number; label?: string }) {
+export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; height?: number; label?: string; /** Gap between the items in px, to line up several boards (opt-in). */ gap?: number }) {
   const hasTags = entries.some((e) => e.tag || e.below)
   return (
-    <div className="shelf" style={height ? ({ '--shelf-h': `${height}px` } as CSSProperties) : undefined}>
+    <div className="shelf" style={height || gap !== undefined ? ({ ...(height ? { '--shelf-h': `${height}px` } : {}), ...(gap !== undefined ? { '--gap': `${gap}px` } : {}) } as CSSProperties) : undefined}>
       <div className="shelf-scroll" role="group" aria-label={label}>
         <div className="shelf-inner">
           <div className="shelf-items">
             {entries.map((e) => (
-              <div key={e.key} className="shelf-item" style={{ width: e.width }}>
+              <div key={e.key} className={`shelf-item${e.selected ? ' is-selected' : ''}`} style={{ width: e.width }}>
                 {e.node}
               </div>
             ))}
@@ -33,7 +35,7 @@ export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; heigh
           {hasTags && (
             <div className="shelf-tags">
               {entries.map((e) => (
-                <div key={e.key} className="shelf-tag-cell" style={{ width: e.width }}>
+                <div key={e.key} className={`shelf-tag-cell${e.selected ? ' is-selected' : ''}`} style={{ width: e.width }}>
                   {e.tag && (
                     <span className={`tag${e.tag.fresh ? ' tag-new' : ''}${e.tag.read ? ' tag-read' : ''}`}>{e.tag.text}</span>
                   )}

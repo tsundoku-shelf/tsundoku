@@ -378,7 +378,10 @@ ol.codes li { padding: 0.2rem 0; }
 }
 
 /* Metadata: edit sheet, identify dialog, review queue */
-.sheet.motion { width: min(100%, 560px); }
+.sheet.motion { width: min(100%, 700px); }
+/* The sticky footer sits flush at the bottom: no padding under it, the content scrolls above it. */
+.sheet-body:has(.sheet-foot-slot) { padding-bottom: 0; }
+.sheet-body:has(.sheet-foot-slot) > .sheet-foot-slot { margin-top: 8px; }
 .sheet.motion.identify { width: min(100%, 720px); }
 .sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 
@@ -391,12 +394,19 @@ ol.codes li { padding: 0.2rem 0; }
 .edit-form { display: flex; flex-direction: column; gap: 14px; }
 .edit-group { padding: 14px; background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); gap: 14px; min-width: 0; }
 .edit-group legend { font-family: var(--font-display); font-weight: var(--title-weight); font-size: 1.05rem; padding: 0 6px; text-transform: var(--caps); }
-.edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 14px; }
-.fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 14px; align-items: start; }
+.fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; container: fld / inline-size; }
 .fld.wide { grid-column: 1 / -1; }
-.fld-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 32px; }
-.fld-head label, .fld-head h3 { font-size: 0.9rem; font-weight: 600; }
-.fld-tools { margin-left: auto; display: flex; gap: 2px; }
+.fld-head { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; height: 32px; min-width: 0; }
+.fld-head label, .fld-head h3 { flex: none; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; font-weight: 600; }
+.fld-head .origin { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+/* Too narrow for the label and its origin: the origin shrinks to a dot (the title tooltip names it). */
+@container fld (max-width: 285px) {
+  .fld-head .origin { flex: none; width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; font-size: 0; line-height: 0; background: var(--muted); }
+  .fld-head .origin-provider { background: var(--pill-fg); }
+  .fld-head .origin-manual { background: var(--fg); }
+}
+.fld-tools { margin-left: auto; flex: none; display: flex; gap: 2px; }
 .tool { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; background: transparent; color: var(--fg); border: 1px solid transparent; border-radius: var(--btn-radius); cursor: pointer; opacity: 0.7; }
 .tool:hover { opacity: 1; background: var(--btn-hover-bg); }
 .tool[aria-pressed='true'] { opacity: 1; background: var(--accent); color: var(--on-accent); }
@@ -404,7 +414,7 @@ ol.codes li { padding: 0.2rem 0; }
 .origin-provider { background: var(--pill-bg); color: var(--pill-fg); border-color: transparent; }
 .origin-manual { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .origin-file, .origin-nfo { background: transparent; color: var(--fg); }
-.lock-note { font-size: 0.75rem; font-weight: 700; color: var(--fg); }
+.lock-note { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 700; color: var(--fg); }
 .fld [aria-invalid='true'] { border-color: var(--danger); outline: 1px solid var(--danger); }
 
 .tag-input { display: flex; flex-direction: column; gap: 8px; }
@@ -431,7 +441,7 @@ ol.codes li { padding: 0.2rem 0; }
   .edit-grid { grid-template-columns: minmax(0, 1fr); }
   .author-row { grid-template-columns: minmax(0, 1fr) auto; }
   .author-role { grid-column: 1; grid-row: 2; }
-  .author-row .icon-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .author-row .icon-btn { grid-column: 2; grid-row: 1; align-self: stretch; height: auto; }
   .icon-btn, .tool { width: 44px; height: 44px; }
 }
 

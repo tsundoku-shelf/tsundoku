@@ -910,7 +910,10 @@ type bookJSON struct {
 	CoverURL    string       `json:"cover_url"`
 	Authors     []authorJSON `json:"authors"`
 	SeriesTitle *string      `json:"series_title"` // null for standalone books
-	LibraryKind string       `json:"library_kind"` // book, manga or comic
+	// AgeRating and Genres are only set by GET /books/{id}; books have no genres of their own, so these are the series' ones.
+	AgeRating   *string  `json:"age_rating,omitempty"`
+	Genres      []string `json:"genres,omitempty"`
+	LibraryKind string   `json:"library_kind"` // book, manga or comic
 	// Progress is only set by /books/continue.
 	Progress *progressJSON `json:"progress,omitempty"`
 }
@@ -1269,6 +1272,34 @@ func (a *libraryAPI) getBook(w http.ResponseWriter, r *http.Request) {
 	if err := a.authorsOf(r, books); err != nil {
 		serverError(w, err)
 		return
+	}
+	if err := a.attachProgress(r, u.ID, books); err != nil {
+		serverError(w, err)
+		return
+	}
+	if err := a.db.QueryRowContext(r.Context(), `SELECT age_rating FROM books WHERE id = ?`, id).Scan(&books[0].AgeRating); err != nil {
+		serverError(w, err)
+		return
+	}
+	if books[0].SeriesID != nil {
+		rows, err := a.db.QueryContext(r.Context(), `SELECT value FROM series_tags WHERE series_id = ? AND kind = 'genre' ORDER BY value`, *books[0].SeriesID)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var g string
+			if err := rows.Scan(&g); err != nil {
+				serverError(w, err)
+				return
+			}
+			books[0].Genres = append(books[0].Genres, g)
+		}
+		if err := rows.Err(); err != nil {
+			serverError(w, err)
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, books[0])
 }

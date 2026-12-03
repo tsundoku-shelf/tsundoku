@@ -5,7 +5,7 @@ export type FormValue = string | string[] | Person[]
 export type Form = Record<string, FormValue>
 
 export type Kind = 'text' | 'area' | 'int' | 'number' | 'select' | 'list' | 'authors'
-export type FieldDef = { name: string; kind: Kind; options?: string[]; max?: number }
+export type FieldDef = { name: string; kind: Kind; options?: string[]; max?: number; /** Show metadata.edit.placeholder.<name> in the empty input. */ placeholder?: boolean }
 export type Group = { id: string; fields: FieldDef[] }
 
 const STATUS = ['ongoing', 'ended', 'hiatus', 'cancelled']
@@ -29,7 +29,7 @@ export const GROUPS: Record<TargetType, Group[]> = {
         { name: 'authors', kind: 'authors' },
         { name: 'publisher', kind: 'text', max: 200 },
         { name: 'year', kind: 'int' },
-        { name: 'language', kind: 'text', max: 12 },
+        { name: 'language', kind: 'text', max: 12, placeholder: true },
         { name: 'status', kind: 'select', options: STATUS },
         { name: 'total_volumes', kind: 'int' },
         { name: 'age_rating', kind: 'text', max: 40 },
@@ -58,9 +58,9 @@ export const GROUPS: Record<TargetType, Group[]> = {
         { name: 'summary', kind: 'area', max: 20000 },
         { name: 'authors', kind: 'authors' },
         { name: 'publisher', kind: 'text', max: 200 },
-        { name: 'release_date', kind: 'text', max: 10 },
+        { name: 'release_date', kind: 'text', max: 10, placeholder: true },
         { name: 'year', kind: 'int' },
-        { name: 'language', kind: 'text', max: 12 },
+        { name: 'language', kind: 'text', max: 12, placeholder: true },
         { name: 'age_rating', kind: 'text', max: 40 },
       ],
     },
