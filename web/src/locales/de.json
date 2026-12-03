@@ -147,6 +147,55 @@
     "languageHint": "Die Sprache der Oberfläche auf diesem Gerät.",
     "languageAuto": "Automatisch (Browser)"
   },
+  "appPasswords": {
+    "title": "Lese-Apps und E-Reader",
+    "hint": "E-Reader und Lese-Apps bekommen pro Gerät ein eigenes Passwort. Es funktioniert nur für den Katalog (OPDS) oder die Kobo-Synchronisierung, nie zum Anmelden. Ist ein Gerät weg, widerrufst du das Passwort hier.",
+    "kind": {
+      "opds": "OPDS",
+      "kobo": "Kobo"
+    },
+    "created": "erstellt {{when}}",
+    "lastUsed": "zuletzt genutzt {{when}} von {{ip}}",
+    "neverUsed": "noch nie genutzt",
+    "empty": "Noch keine Geräte. Füge deinen E-Reader oder deine Lese-App hinzu, um aus deiner Bibliothek zu lesen.",
+    "addHint": "Ein Passwort pro Gerät, damit du jedes einzeln widerrufen kannst.",
+    "add": "Gerät hinzufügen",
+    "revoke": "Widerrufen",
+    "revokeSure": "Wirklich widerrufen?",
+    "addTitle": "Gerät hinzufügen",
+    "resultTitle": "Gerät hinzugefügt",
+    "type": "Art des Geräts",
+    "typeLabel": {
+      "opds": "Lese-App (OPDS)",
+      "kobo": "Kobo-E-Reader"
+    },
+    "typeHint": {
+      "opds": "Für Apps wie KOReader, Foliate, Moon+ Reader oder Librera, die einen OPDS-Katalog öffnen können.",
+      "kobo": "Dein Kobo holt EPUB-Bücher direkt aus Tsundoku, samt Lesefortschritt."
+    },
+    "name": "Name",
+    "namePlaceholder": {
+      "opds": "KOReader auf dem Pocketbook",
+      "kobo": "Kobo Libra"
+    },
+    "libraries": "Bibliotheken",
+    "librariesAll": "Alle deine Buch-Bibliotheken werden synchronisiert. Wähle einzelne aus, um das einzuschränken.",
+    "librariesSome_one": "{{count}} Bibliothek ausgewählt.",
+    "librariesSome_other": "{{count}} Bibliotheken ausgewählt.",
+    "create": "Erstellen",
+    "done": "Fertig",
+    "once": "Kopiere das Passwort jetzt. Es wird nur einmal angezeigt und kann danach nicht mehr abgerufen werden.",
+    "opdsSteps": "Lege in deiner App einen neuen Katalog an und trage diese Angaben ein.",
+    "catalogUrl": "Katalog-Adresse (OPDS 1.2)",
+    "catalogUrl2": "Katalog-Adresse (OPDS 2)",
+    "password": "Passwort",
+    "koboLine": "Zeile für die Kobo-Konfiguration",
+    "koboStep1": "Verbinde den Kobo per USB-Kabel mit deinem Computer.",
+    "koboStep2": "Öffne die Datei .kobo/Kobo/Kobo eReader.conf in einem Texteditor.",
+    "koboStep3": "Ersetze im Abschnitt [OneStoreServices] die Zeile api_endpoint durch die Zeile oben.",
+    "koboStep4": "Wirf den Kobo sicher aus und starte eine Synchronisierung.",
+    "https": "Nutze nach Möglichkeit eine HTTPS-Adresse, denn das Passwort ist Teil der Adresse."
+  },
   "users": {
     "summary_one": "{{count}} Konto · {{disabled}} deaktiviert",
     "summary_other": "{{count}} Konten · {{disabled}} deaktiviert",

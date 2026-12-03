@@ -12,6 +12,7 @@ import { ThemePicker } from '../components/ThemePicker'
 import { PasswordInput, StrengthMeter } from './AuthLayout'
 import { MiniShelf } from './AuthScene'
 import { errorText } from './errors'
+import AppPasswords from './AppPasswords'
 import Security from './Security'
 import './auth.css'
 import './account.css'
@@ -77,7 +78,12 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
           )}
           {section === 'password' && <Password minLength={minLength} hasPassword={user.has_password} />}
           {section === 'security' && <Security sso={sso} />}
-          {section === 'devices' && <Sessions />}
+          {section === 'devices' && (
+            <>
+              <Sessions />
+              <AppPasswords username={user.username} />
+            </>
+          )}
         </div>
       </div>
       <AnimatePresence>{picking && <AvatarPicker user={user} onClose={() => setPicking(false)} />}</AnimatePresence>
