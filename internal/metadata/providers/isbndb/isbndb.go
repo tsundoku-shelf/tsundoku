@@ -83,6 +83,7 @@ type book struct {
 	Language      string   `json:"language"`
 	DatePublished string   `json:"date_published"`
 	Pages         int      `json:"pages"`
+	Binding       string   `json:"binding"`
 	Overview      string   `json:"overview"`
 	Synopsis      string   `json:"synopsis"`
 	Image         string   `json:"image"`
@@ -168,6 +169,8 @@ func candidate(b *book) metadata.Candidate {
 	if isbn != "" {
 		c.ISBNs = []string{isbn}
 	}
+	c.Publisher, c.Pages, c.Format = strings.TrimSpace(b.Publisher), b.Pages, strings.TrimSpace(b.Binding)
+	c.Language = metadata.LanguageCode(b.Language)
 	if c.Title == "" {
 		c.Title = strings.TrimSpace(b.TitleLong)
 	}

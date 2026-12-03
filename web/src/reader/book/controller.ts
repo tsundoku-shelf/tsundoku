@@ -7,6 +7,7 @@
 // next spread, plus a spare for the back of a curling sheet. Turning a page only re-points the
 // slot that fell out of the window (usually just a scroll inside an already loaded iframe).
 // Slot s shows virtual spread index i when i % 3 === s; the page turner is given the same indices.
+import { COVER_ID } from './open'
 import type { Book, Foliate, Overlayer, Paginator, RelocateDetail, Section, SectionProgressApi, TocItem, TocProgressApi } from './foliate'
 
 export type Loc = { index: number; page: number | 'last' }
@@ -118,6 +119,8 @@ export class BookController {
   private hits = new Map<number, string[]>()
   private searchToken = 0
   toc: FlatToc[] = []
+  /** Object URL of the cover picture; the closed book is drawn from it instead of from the cover section. */
+  coverUrl: string | null = null
 
   private constructor(o: Options, sp: SectionProgressApi, tp: TocProgressApi) {
     this.opts = o
@@ -142,6 +145,14 @@ export class BookController {
     const c = new BookController(o, sp, tp)
     await tp.init({ toc: book.toc ?? [], ids: book.sections.map((s) => s.id), splitHref: book.splitTOCHref.bind(book), getFragment: book.getTOCFragment.bind(book) })
     await c.buildToc()
+    if (book.coverIndex !== undefined && book.getCover) {
+      try {
+        const blob = await book.getCover()
+        if (blob?.type.startsWith('image/')) c.coverUrl = URL.createObjectURL(blob)
+      } catch {
+        // no readable cover image: the cover section is shown as it is
+      }
+    }
     return c
   }
 
@@ -214,8 +225,32 @@ export class BookController {
     }
   }
 
+  /**
+   * Two columns: the cover page sits alone on the right-hand page, like on the cover of a printed book. A spacer in the
+   * first column pushes the cover into the second (a left-to-right book; a right-to-left one already starts on the right).
+   */
+  private placeCover(doc: Document, index: number) {
+    if (index !== this.book.coverIndex) return
+    let spacer = doc.querySelector<HTMLElement>('[data-cover-spacer]')
+    if (!spacer && doc.body) {
+      spacer = doc.createElement('div')
+      spacer.setAttribute('data-cover-spacer', '')
+      doc.body.prepend(spacer)
+    }
+    if (!spacer) return
+    const two = this.geo?.mode === 'pages' && this.geo.cols === 2 && !this.rtl
+    spacer.style.cssText = two ? 'display:block;height:1px;width:1px;break-after:column;' : 'display:none;'
+    if (doc.querySelector('img[src^="blob:"]') && doc.body.children.length === 2) {
+      // The synthetic cover page: the picture is scaled to fit and centred in both directions.
+      doc.body.style.cssText = 'margin:0;padding:0;height:100%;'
+      const img = doc.querySelector<HTMLElement>('img')
+      if (img) img.style.cssText = 'display:block;width:auto;height:100%;max-width:100%;margin:0 auto;position:relative;top:50%;transform:translateY(-50%);object-fit:contain;object-position:center;break-inside:avoid;'
+    }
+  }
+
   private onLoad(_s: Slot, { doc, index }: { doc: Document; index: number }) {
     const lang = this.book.metadata?.language
+    this.placeCover(doc, index)
     doc.documentElement.lang ||= (Array.isArray(lang) ? lang[0] : lang) ?? ''
     if (this.rtl && !doc.documentElement.dir) doc.documentElement.dir = 'rtl'
     doc.addEventListener('click', (e) => {
@@ -262,6 +297,14 @@ export class BookController {
     if (this.started) this.syncSoon(true)
   }
 
+  private contentsOf(s: Slot) {
+    try {
+      return s.el.getContents()
+    } catch {
+      return []
+    }
+  }
+
   private applyGeometry(s: Slot) {
     const g = this.geo
     if (!g) return
@@ -290,6 +333,7 @@ export class BookController {
       el.setAttribute('max-column-count', '1')
       el.setAttribute('max-inline-size', `${g.measure}px`)
     }
+    for (const c of this.contentsOf(s)) this.placeCover(c.doc, c.index)
     el.render()
     this.bpmCache.clear()
   }
@@ -476,6 +520,8 @@ export class BookController {
   async start(locator: string | null) {
     let target: { index: number; anchor?: unknown } | null = null
     if (locator) target = this.resolve(locator)
+    // A book that was never opened starts at its cover page.
+    if (!target && !locator && this.book.coverIndex !== undefined) target = { index: this.book.coverIndex }
     if (!target) {
       const b = this.book
       const land = b.landmarks?.find((m) => m.type.includes('bodymatter') || m.type.includes('text'))
@@ -620,6 +666,7 @@ export class BookController {
   private cfiOf(d: RelocateDetail) {
     const { CFI } = this.foliate
     const base = this.sections[d.index].cfi ?? CFI.fake.fromIndex(d.index)
+    if (this.sections[d.index].id === COVER_ID) return base
     return d.range ? CFI.joinIndir(base, CFI.fromRange(d.range)) : base
   }
 
@@ -647,12 +694,21 @@ export class BookController {
     const s = id === 3 ? this.spareSlot : this.slots[id]
     const d = s?.detail
     if (!s || !d || !this.geo || this.geo.mode !== 'pages') return null
+    if (this.sections[d.index]?.id === COVER_ID) return null
     const bpp = this.bytesPerPage()
     const total = bpp > 0 ? Math.max(this.geo.cols, Math.round(this.sectionProgress.sizeTotal / bpp)) : 0
     if (!total) return null
     const first = Math.min(total, Math.round((this.startFraction(d) * this.sectionProgress.sizeTotal) / bpp / this.geo.cols) * this.geo.cols + 1)
     const end = this.sectionProgress.getProgress(d.index, d.fraction ?? 0, d.size ?? 0).fraction
     return { first, second: first + 1 <= total ? first + 1 : 0, fraction: end, minutes: Math.max(0, ((1 - end) * this.sectionProgress.sizeTotal) / this.bytesPerMinute) }
+  }
+
+  /** The cover picture when the spread of slot `id` (3 = the spare) is the cover: the book is shown closed then. */
+  coverOf(id: number): string | null {
+    if (!this.coverUrl || this.geo?.mode !== 'pages') return null
+    const s = id === 3 ? this.spareSlot : this.slots[id]
+    const index = s?.loc?.index ?? s?.detail?.index
+    return index !== undefined && index === this.book.coverIndex ? this.coverUrl : null
   }
 
   get pagesTotal() {
@@ -722,6 +778,8 @@ export class BookController {
 
   destroy() {
     this.destroyed = true
+    if (this.coverUrl) URL.revokeObjectURL(this.coverUrl)
+    this.coverUrl = null
     clearTimeout(this.syncTimer)
     for (const s of this.spareList()) {
       try {

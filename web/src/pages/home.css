@@ -1,6 +1,6 @@
 /* Home: hero scene, continue-reading cards, new books on a shelf, aside cards.
    Loaded after index.css and ui.css (see main.tsx). */
-.home { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 40px 48px; min-width: 0; }
+.home { display: flex; flex-direction: column; gap: 28px; width: 100%; margin: 0; padding: 28px 40px 48px; box-sizing: border-box; min-width: 0; }
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
 .home-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .home-main section > .label { display: inline-block; margin-bottom: 12px; }
@@ -20,7 +20,7 @@
 .hero .au-row { height: calc(160px * var(--hk)); padding: 0 12px; gap: 2px; }
 
 /* Continue reading: cards */
-.reading-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.reading-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
 .reading-row {
   display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 16px; height: 100%; padding: 14px; color: inherit; text-decoration: none; box-sizing: border-box;
   background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); transition: translate 0.2s;
@@ -38,7 +38,7 @@
 /* New on the shelf: only as many books as fit, so the row never runs under the aside */
 .new-row { display: flex; align-items: flex-end; gap: 14px; height: var(--shelf-h); margin: 0; padding: 0 12px; list-style: none; }
 .new-row li { flex: none; width: calc(var(--shelf-h) * 2 / 3); height: 100%; }
-.new-shelf .shelf-scroll { overflow-x: clip; }
+.new-shelf .shelf-scroll { overflow-x: clip; padding-top: 22px; }
 
 /* Aside cards (ui.css .card) */
 .home-aside .side-card { display: block; padding: 4px 22px 6px; }

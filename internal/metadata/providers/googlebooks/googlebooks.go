@@ -176,6 +176,8 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		}
 		c := metadata.Candidate{Provider: ID, ExternalID: m.ExternalID, Title: m.Title, AltTitles: m.AltTitles, Year: m.Year,
 			Summary: metadata.Excerpt(m.Summary, 300), URL: volumeLink(&vol)}
+		c.Publisher, c.Pages = vol.VolumeInfo.Publisher, vol.VolumeInfo.PageCount
+		c.Language = metadata.LanguageCode(vol.VolumeInfo.Language)
 		for _, a := range m.Authors {
 			c.Authors = append(c.Authors, a.Name)
 		}

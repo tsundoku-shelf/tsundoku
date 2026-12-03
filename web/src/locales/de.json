@@ -437,11 +437,24 @@
         "rose": "Rosé",
         "sky": "Himmel",
         "lavender": "Lavendel",
-        "dark": "Dunkel",
-        "night": "Nachtblau",
-        "forest": "Waldgrün",
-        "black": "Schwarz (OLED)",
         "custom": "Eigene Farbe"
+      },
+      "desk": {
+        "label": "Hintergrund",
+        "auto": "Automatisch (folgt dem Theme)",
+        "linen": "Leinen",
+        "warmgrey": "Warmgrau",
+        "sand": "Sand",
+        "sage": "Salbei",
+        "rose": "Rosé",
+        "sky": "Himmel",
+        "lavender": "Lavendel",
+        "wood": "Helle Eiche",
+        "custom": "Eigene Farbe"
+      },
+      "dark": {
+        "label": "Dunkelmodus",
+        "hint": "Tauscht Papier- und Hintergrundfarben gegen passende dunkle aus."
       },
       "font": {
         "label": "Schrift",
@@ -961,6 +974,9 @@
     "orderHint": "Zum Sortieren am Griff ziehen oder die Pfeile benutzen.",
     "noProviders": "Für diesen Medientyp gibt es noch keine Anbieter.",
     "use": "{{name}} verwenden",
+    "settingsFor": "Einstellungen für {{name}}",
+    "settingsTitle": "Einstellungen",
+    "done": "Fertig",
     "drag": "{{name}} per Ziehen verschieben",
     "moveUp": "{{name}} nach oben",
     "moveDown": "{{name}} nach unten",
@@ -1180,7 +1196,29 @@
       "pick": "Diesen nehmen",
       "confirmFor": "{{title}} nehmen",
       "more_one": "{{count}} weiteren zeigen",
-      "more_other": "{{count}} weitere zeigen"
+      "more_other": "{{count}} weitere zeigen",
+      "local_one": "In deiner Bibliothek: {{count}} Band",
+      "local_other": "In deiner Bibliothek: {{count}} Bände",
+      "localSeries_one": "Reihe in deiner Bibliothek: {{count}} Band",
+      "localSeries_other": "Reihe in deiner Bibliothek: {{count}} Bände"
+    },
+    "cand": {
+      "view": "Beim Anbieter ansehen",
+      "isbn": "ISBN",
+      "publisher": "Verlag",
+      "pages": "Seiten",
+      "language": "Sprache",
+      "volumes_one": "{{count}} Band",
+      "volumes_other": "{{count}} Bände",
+      "volume": "Band {{index}}",
+      "volumeOf": "Band {{index}} von {{count}}",
+      "details": "Details",
+      "detailsFor": "Details zu {{title}}",
+      "format": "Format",
+      "year": "Jahr",
+      "series": "Reihe",
+      "provider": "Quelle",
+      "summary": "Zusammenfassung"
     }
   },
   "libraries": {

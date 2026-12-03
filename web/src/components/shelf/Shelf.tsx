@@ -1,5 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { splitRows, useWidth } from './rows'
 import { ShelfBoard } from './ShelfBoard'
+import { COMPACT_QUERY, shelfMetrics, useMedia } from './spines'
 
 export type ShelfTag = { text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number }
 
@@ -13,13 +15,12 @@ export type ShelfEntry = {
   below?: ReactNode
 }
 
-/** One row of items standing on a board, with a small tag under each item. Scrolls sideways on overflow. */
+/** One row of items standing on a board, with a small tag under each item. Nothing scrolls or clips, so a fanned bundle can reach over its neighbours. */
 export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; height?: number; label?: string }) {
   const hasTags = entries.some((e) => e.tag || e.below)
   return (
     <div className="shelf" style={height ? ({ '--shelf-h': `${height}px` } as CSSProperties) : undefined}>
-      {/* A scroll container must be keyboard reachable. */}
-      <div className="shelf-scroll" role="group" aria-label={label} tabIndex={0}>
+      <div className="shelf-scroll" role="group" aria-label={label}>
         <div className="shelf-inner">
           <div className="shelf-items">
             {entries.map((e) => (
@@ -48,6 +49,26 @@ export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; heigh
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Items wrapped onto as many shelves as fit the width; each shelf has its own board and tags. */
+export function Shelves<T>({ items, size, keyOf, entry, label }: { items: T[]; size: (item: T, compact: boolean) => number; keyOf: (item: T) => string | number; entry: (item: T) => ShelfEntry; label?: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const width = useWidth(box)
+  const compact = useMedia(COMPACT_QUERY)
+  const rows = useMemo(() => {
+    const m = shelfMetrics(compact)
+    return splitRows(items, width, (it) => size(it, compact), m.gap, m.pad)
+  }, [items, width, compact, size])
+  return (
+    <div ref={box} className="shelves">
+      {rows.map((row) => (
+        <div key={keyOf(row[0])} className="shelf-row">
+          <Shelf label={label} entries={row.map(entry)} />
+        </div>
+      ))}
     </div>
   )
 }

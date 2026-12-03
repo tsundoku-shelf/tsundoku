@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ColorPicker } from '../ColorPicker'
-import { FONTS, type BookSettings, type Ink, type Paper, type Scope } from '../settings'
+import { FONTS, type BookSettings, type Desk, type Ink, type Paper, type Scope } from '../settings'
 import { ScopeSeg, Section, Seg, Slider, Switch, Tiles } from '../ui'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 import { FONT_DEFS } from './fonts'
-import { FONT_SIZES, INK_DEFS, paperOf, PAPER_DEFS } from './style'
+import { FONT_SIZES, DESK_DARK, DESK_DEFS, deskOf, INK_DEFS, isDark, paperOf, PAPER_DEFS } from './style'
 
 const ICON = {
   pages: 'M4 5h7v14H4zM13 5h7v14h-7z',
@@ -16,7 +16,7 @@ const ICON = {
   off: 'M12 4a8 8 0 100 16 8 8 0 000-16zM6.3 6.3l11.4 11.4',
 }
 
-type Picking = 'paper' | 'ink' | null
+type Picking = 'paper' | 'ink' | 'desk' | null
 
 /**
  * Display settings of reflowable books, with the choice where a change applies. The side panel of the
@@ -34,10 +34,11 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
     { value: 'book', label: t('reader.scope.bookOnly') },
   ]
   const papers = Object.keys(PAPER_DEFS) as Exclude<Paper, 'custom'>[]
-  const custom = paperOf({ paper: 'custom', customPaper: s.customPaper }, ink)
-  const current = paperOf(s, ink)
+  const dark = isDark(s)
+  const custom = paperOf({ paper: 'custom', customPaper: s.customPaper }, ink, dark)
+  const current = paperOf(s, ink, dark)
   const inkNames = Object.keys(INK_DEFS) as Exclude<Ink, 'auto' | 'custom'>[]
-  const textColor = s.ink === 'auto' ? current.fg : s.ink === 'custom' ? s.customInk : INK_DEFS[s.ink]
+  const deskNames = Object.keys(DESK_DEFS) as Exclude<Desk, 'auto' | 'custom'>[]
   const paperName = t(`reader.book.paper.${s.paper}`)
   const toggle = (which: Exclude<Picking, null>) => setPicking((p) => (p === which ? null : which))
 
@@ -75,10 +76,12 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
         ends={[<span key="a" className="rd-end" style={{ fontSize: 12 }} aria-hidden="true">A</span>, <span key="b" className="rd-end" style={{ fontSize: 20 }} aria-hidden="true">A</span>]}
       />
 
+      <Switch label={t('reader.book.dark.label')} hint={t('reader.book.dark.hint')} checked={dark} onChange={(v) => set({ dark: v ? 'on' : 'off' })} />
+
       <Section label={t('reader.book.paper.label')} value={paperName}>
         <div className="rd-papers">
           {papers.map((p) => {
-            const d = paperOf({ paper: p, customPaper: s.customPaper }, ink)
+            const d = paperOf({ paper: p, customPaper: s.customPaper }, ink, dark)
             return <button key={p} type="button" className="rd-paper" aria-pressed={s.paper === p} title={t(`reader.book.paper.${p}`)} aria-label={t(`reader.book.paper.${p}`)} style={{ background: d.bg, color: d.fg }} onClick={() => set({ paper: p })} />
           })}
           <button
@@ -100,6 +103,35 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
           </button>
         </div>
         {picking === 'paper' && <ColorPicker value={s.customPaper} onChange={(customPaper) => set({ paper: 'custom', customPaper })} onDone={() => setPicking(null)} />}
+      </Section>
+
+      <Section label={t('reader.book.desk.label')} value={t(`reader.book.desk.${s.desk}`).replace(/ \(.*\)$/, '')}>
+        <div className="rd-papers">
+          <button type="button" className="rd-paper rd-auto" aria-pressed={s.desk === 'auto'} title={t('reader.book.desk.auto')} aria-label={t('reader.book.desk.auto')} style={{ background: 'var(--stage)', color: 'var(--fg)' }} onClick={() => set({ desk: 'auto' })}>
+            <span aria-hidden="true">A</span>
+          </button>
+          {deskNames.map((k) => (
+            <button key={k} type="button" className="rd-paper" aria-pressed={s.desk === k} title={t(`reader.book.desk.${k}`)} aria-label={t(`reader.book.desk.${k}`)} style={{ background: (dark ? DESK_DARK : DESK_DEFS)[k], color: dark ? '#f4f1ea' : '#111111' }} onClick={() => set({ desk: k })} />
+          ))}
+          <button
+            type="button"
+            className="rd-paper rd-custom"
+            aria-pressed={s.desk === 'custom'}
+            aria-expanded={picking === 'desk'}
+            title={t('reader.book.desk.custom')}
+            aria-label={t('reader.book.desk.custom')}
+            style={s.desk === 'custom' ? { background: deskOf(s, dark) ?? s.customDesk, color: dark ? '#f4f1ea' : '#111111', mixBlendMode: 'normal' } : undefined}
+            onClick={() => {
+              if (s.desk !== 'custom') set({ desk: 'custom' })
+              toggle('desk')
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        </div>
+        {picking === 'desk' && <ColorPicker value={s.customDesk} onChange={(customDesk) => set({ desk: 'custom', customDesk })} onDone={() => setPicking(null)} />}
       </Section>
 
       {!essentials && (
@@ -130,9 +162,6 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
           </button>
         </div>
         {picking === 'ink' && <ColorPicker value={s.customInk} onChange={(customInk) => set({ ink: 'custom', customInk })} onDone={() => setPicking(null)} />}
-        <span className="rd-sample" style={{ background: current.bg, color: textColor }}>
-          Aa — {t(`reader.book.font.${s.font}`)}
-        </span>
       </Section>
       )}
 

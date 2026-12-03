@@ -17,7 +17,7 @@ import { loadFoliate } from './foliate'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { bookCss, MARGINS, MEASURE, paperOf, sheetHeights, withInk } from './style'
+import { bookCss, MARGINS, MEASURE, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -107,6 +107,18 @@ export default function BookReader(props: EngineProps<BookSettings>) {
 
 const MAX_PAGE = 720
 
+/** The theme's stage, shadow and dot raster for the reader's own dark flag when it differs from the app's colour mode. */
+function autoDesk(ink: boolean, dark: boolean): Record<string, string> {
+  if (!ink) return { '--stage': dark ? '#121110' : '#e7e1d4', '--spread-shadow': dark ? '0 18px 50px rgb(0 0 0 / 0.6)' : '10px 14px 30px rgb(0 0 0 / 0.16)' }
+  const c = dark ? '#f4f1ea' : '#111111'
+  return {
+    '--stage': dark ? '#000000' : '#f4f1ea',
+    '--spread-shadow': `8px 8px 0 ${c}`,
+    '--spread-border': `3px solid ${c}`,
+    backgroundImage: `radial-gradient(color-mix(in srgb, ${c} 18%, transparent) 1.2px, transparent 1.4px)`,
+  }
+}
+
 function openExternal(href: string) {
   if (/^(https?:|mailto:)/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
 }
@@ -131,7 +143,8 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const s = settings.values
   const rtl = ctl.rtl
   const ink = document.documentElement.dataset.theme === 'tusche'
-  const paper = useMemo(() => withInk(paperOf({ paper: s.paper, customPaper: s.customPaper }, ink), { ink: s.ink, customInk: s.customInk }), [s.paper, s.customPaper, s.ink, s.customInk, ink])
+  const dark = isDark(s)
+  const paper = useMemo(() => withInk(paperOf({ paper: s.paper, customPaper: s.customPaper }, ink, dark), { ink: s.ink, customInk: s.customInk }), [s.paper, s.customPaper, s.ink, s.customInk, ink, dark])
 
   const [idx, setIdx] = useState(() => ctl.index)
   const [chrome, setChrome] = useState(false)
@@ -286,9 +299,13 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     info.totalPages > 0 ? (info.pageEnd > info.page ? t('reader.book.pageTwo', { a: info.page, b: info.pageEnd, total: info.totalPages }) : t('reader.book.pageOne', { n: info.page, total: info.totalPages })) : ''
 
   // The paper and the text colour of the book; the bars and panels follow the app theme.
+  const desk = deskOf(s, dark)
+  // The theme's own background follows the app's colour mode; with the reader switched the other way it is swapped here.
+  const mismatch = dark !== (document.documentElement.dataset.mode === 'dark')
   const style = {
     '--rd-page': paper.bg,
     '--rd-ink': paper.fg,
+    ...(desk ? { '--stage': desk, backgroundImage: 'none' } : mismatch ? autoDesk(ink, dark) : null),
   } as CSSProperties
 
   const fraction = scrub ?? Math.round(info.fraction * 1000)

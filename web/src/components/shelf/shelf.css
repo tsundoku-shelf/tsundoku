@@ -4,7 +4,7 @@
 /* Sizes. Phones get smaller books. JS packs rows with the same numbers (components/shelf/spines.ts). */
 .shelf { --sw: 26px; --min-item: 76px; --spread: 30px; --step: 9deg; --d: calc(var(--shelf-h) * 2 / 3); }
 @media (max-width: 720px) {
-  .shelf { --shelf-h: 112px; --sw: 20px; --min-item: 64px; --spread: 12px; --step: 5deg; }
+  .shelf { --shelf-h: 112px; --shelf-head: 36px; --sw: 20px; --min-item: 64px; --spread: 12px; --step: 5deg; }
   .shelf-items, .shelf-tags { gap: 10px; padding: 0 8px; }
   .new-shelf { --shelf-h: 92px; }
 }
@@ -55,14 +55,14 @@
   .bundle:hover .bundle-hopper { transform: translateY(-12px); }
 }
 
-/* With a pointer, a bundle is a group of real 3D books: spine in front, cover on the left, back cover on the
-   right, page block on top. The group turns a quarter round so the cover of volume 1 faces front, hides, and the
-   covers fan out. Never put an opacity transition on a preserve-3d element: Chrome flattens it while it runs. */
+/* With a pointer, a bundle is a group of real 3D books: spine in front, front cover on the right (as on a book
+   standing spine-out), back cover on the left, page block on top. The group turns a quarter round to the left, as when
+   pulling the books out and turning them towards you, so the covers face front; then it hides and the covers fan out. Never put an opacity transition on a preserve-3d element: Chrome flattens it while it runs. */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .bundle-hopper { perspective: 520px; }
   /* The front face is pulled back to z = 0, so at rest the spines look exactly like flat ones. */
   .b3 { transform-style: preserve-3d; transform: translateZ(calc(var(--d) / -2)) rotateY(0deg); transition: transform 240ms cubic-bezier(0.3, 0.1, 0.2, 1) 160ms, visibility 0s linear 160ms; }
-  .bundle:hover .b3 { transform: translateZ(calc(var(--d) / -2)) rotateY(90deg); visibility: hidden; transition: transform 240ms cubic-bezier(0.4, 0.1, 0.3, 1) 0ms, visibility 0s linear 240ms; }
+  .bundle:hover .b3 { transform: translateZ(calc(var(--d) / -2)) rotateY(-90deg); visibility: hidden; transition: transform 240ms cubic-bezier(0.4, 0.1, 0.3, 1) 0ms, visibility 0s linear 240ms; }
   .v3 { transform-style: preserve-3d; }
   .v3 > :not(.spine) { position: absolute; display: block; }
   .v3 > .spine { transform: translateZ(calc(var(--d) / 2)); }
@@ -72,9 +72,9 @@
   .v3-cv, .v3-bk, .v3-tp { visibility: hidden; }
   .bundle[data-turn] .v3-cv, .bundle[data-turn] .v3-bk, .bundle[data-turn] .v3-tp { visibility: visible; }
   .v3-cv, .v3-bk { top: 0; height: 100%; width: var(--d); left: calc((var(--sw) - var(--d)) / 2); }
-  .v3-cv { transform: rotateY(-90deg) translateZ(calc(var(--sw) / 2)); overflow: hidden; }
+  .v3-cv { transform: rotateY(90deg) translateZ(calc(var(--sw) / 2)); overflow: hidden; }
   .v3-cv .cover { height: 100%; border-radius: 0; box-shadow: none; transition: none; }
-  .v3-bk { transform: rotateY(90deg) translateZ(calc(var(--sw) / 2)); background: var(--a-bg); border: var(--spine-border); filter: brightness(0.8); }
+  .v3-bk { transform: rotateY(-90deg) translateZ(calc(var(--sw) / 2)); background: var(--a-bg); border: var(--spine-border); filter: brightness(0.8); }
   .v3-tp {
     left: 0; width: var(--sw); height: var(--d); top: calc((100% - var(--d)) / 2); transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
     background: var(--surface-2) repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 14%, transparent) 0 1px, transparent 1px 3px); border: var(--spine-border);
@@ -86,7 +86,7 @@
   .bundle:hover .spine::after { opacity: 0.5; transition-delay: 0ms; }
   .bundle:hover .v3-cv::after { opacity: 0; transition-delay: 0ms; }
 
-  /* The fan: it sits where the cover of volume 1 ends up, so the hand-over is seamless. --fx keeps it inside the shelf. */
+  /* The fan: it sits where the nearest cover (the last volume, the right-hand one) ends up, so the hand-over is seamless. --fx keeps it inside the shelf. */
   .fan {
     position: absolute; left: calc(50% + var(--fx, 0px)); bottom: 0; width: 0; height: 100%; pointer-events: none; transform-style: preserve-3d;
     transform: translateZ(calc((var(--n) * var(--sw) + (var(--n) - 1) * var(--spine-gap) - var(--d)) / 2));

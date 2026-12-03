@@ -3,7 +3,7 @@
    Selected tiles and chips follow ui.css: a tinted fill plus a check mark, never a ring. */
 
 .lb-intro { max-width: 70ch; }
-.lb-list { display: grid; gap: 16px; }
+.lb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); gap: 16px; }
 
 /* ---------- One library ---------- */
 .card.lb-lib {

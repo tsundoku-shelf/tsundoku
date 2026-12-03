@@ -154,6 +154,8 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		c := metadata.Candidate{Provider: ID, ExternalID: strconv.FormatInt(rec.SeriesID, 10), Title: clean(rec.Title),
 			CoverURL: rec.Image.URL.Original, URL: rec.URL, Summary: metadata.Excerpt(metadata.PlainText(rec.Description), 300)}
 		c.Year, _ = strconv.Atoi(strings.TrimSpace(rec.Year))
+		c.SeriesCount, _ = ParseStatus(rec.Status)
+		c.Format = rec.Type
 		out = append(out, c)
 	}
 	return out, nil

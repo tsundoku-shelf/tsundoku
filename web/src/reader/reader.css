@@ -218,14 +218,17 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .rd-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
 .rd-hint { font-size: 12px; line-height: 1.4; color: var(--muted); }
 .rd-sec .seg > button { padding: 0 8px; min-width: 0; }
+/* "Applies to" choice: full width, equal columns, centred labels with side padding; long labels wrap to two balanced lines instead of touching the edges. */
+.reader .seg.seg.scope-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; box-sizing: border-box; }
+.reader .seg.seg.scope-seg > button { height: auto; min-height: 36px; min-width: 0; padding: 4px 10px; justify-content: center; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; line-height: 1.2; font-size: 12.5px; letter-spacing: 0; }
 .reader .rd-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
 .rd-more { width: 100%; margin-top: 8px; }
-.rd-tiles .tile { padding: 10px 2px 8px; font-size: 11.5px; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rd-fonts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.reader .rd-font { display: grid; align-content: center; justify-items: center; height: 62px; min-height: 0; padding: 0 4px; border: 0; border-radius: var(--ui-seg-item-radius); background: var(--surface-2); color: var(--fg); box-shadow: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.rd-tiles .tile { align-content: start; padding: 10px; gap: 6px; font-size: 11.5px; line-height: 1.2; letter-spacing: 0; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+.rd-fonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.reader .rd-font { display: grid; align-content: center; justify-items: center; min-height: 68px; padding: 8px 10px; box-sizing: border-box; min-width: 0; text-align: center; border: 0; border-radius: var(--ui-seg-item-radius); background: var(--surface-2); color: var(--fg); box-shadow: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
 .reader .rd-font:hover { background: color-mix(in srgb, var(--fg) 12%, var(--surface-2)); }
 .rd-font .aa { font-size: 21px; line-height: 26px; }
-.rd-font .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font); font-size: 10px; line-height: 13px; color: var(--muted); }
+.rd-font .nm { max-width: 100%; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; font-family: var(--font); font-size: 10px; line-height: 13px; color: var(--muted); }
 .reader .rd-font[aria-pressed='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .rd-font[aria-pressed='true'] .nm { color: inherit; }
 [data-theme='tusche'] .reader .rd-font { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
@@ -242,7 +245,6 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .rd-paper[aria-pressed='true']::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 6px; margin: -5px 0 0 -6px; border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); }
 .rd-custom { color: var(--muted); border-style: dashed !important; background: transparent; }
 .rd-custom[aria-pressed='true'] { border-style: solid !important; }
-.rd-sample { padding: 10px 14px; border-radius: var(--ui-seg-item-radius); border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent); font-family: var(--font-reader); font-size: 17px; }
 .rd-bgs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .reader .rd-bgs button { position: relative; height: 48px; min-height: 0; padding: 0; border: 1px solid color-mix(in srgb, var(--fg) 24%, transparent); border-radius: var(--ui-seg-item-radius); box-shadow: none; font: inherit; font-size: 12.5px; font-weight: 600; text-transform: var(--caps); letter-spacing: var(--nav-track); cursor: pointer; }
 .reader .rd-bgs button[aria-pressed='true'] { font-size: 0; }
@@ -316,12 +318,14 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .bk-sheet-body::-webkit-scrollbar, .ph-sheet-body::-webkit-scrollbar { display: none; }
 .ph-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 20px 14px; }
 .ph-head h2 { margin: 0; min-width: 0; font-family: var(--font-display); font-size: 18px; white-space: nowrap; font-weight: var(--title-weight); text-transform: var(--caps); letter-spacing: var(--logo-track); }
-.ph-head .seg { flex: none; }
+.ph-head { flex-wrap: wrap; }
+.ph-head .seg { flex: 1 1 100%; }
 .ph-head .seg.seg > button { height: 32px; padding: 0 8px; font-size: 12px; letter-spacing: 0; }
 [data-theme='tusche'] .reader .rd-link { color: inherit; }
 
 /* Phone sheet at half height: fonts in one row so the essentials fit above the fold. */
 .rd-fonts.scroll { display: flex; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .rd-fonts.scroll::-webkit-scrollbar { display: none; }
-.rd-fonts.scroll .rd-font { flex: none; width: 76px; }
+.rd-fonts.scroll { gap: 8px; align-items: stretch; }
+.rd-fonts.scroll .rd-font { flex: none; width: 96px; }
 .ph-head h2 { overflow: hidden; text-overflow: ellipsis; }

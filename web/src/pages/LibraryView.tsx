@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth, atLeast } from '../auth'
@@ -7,9 +7,7 @@ import { api, type Book, type Library, type Paged, type Series } from '../api'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
-import { Shelf } from '../components/shelf/Shelf'
-import { splitRows, useWidth } from '../components/shelf/rows'
-import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
+import { Shelves } from '../components/shelf/Shelf'
 import { useLoadMore } from '../components/useLoadMore'
 import { BackButton } from './BackButton'
 
@@ -44,13 +42,7 @@ export default function LibraryView() {
   })
 
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data])
-  const box = useRef<HTMLDivElement>(null)
-  const width = useWidth(box)
-  const compact = useMedia(COMPACT_QUERY)
-  const rows = useMemo(() => {
-    const m = shelfMetrics(compact)
-    return splitRows(items, width, (it) => itemSize(it, compact), m.gap, m.pad)
-  }, [items, width, compact])
+  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = q
   const sentinel = useLoadMore(() => void fetchNextPage(), !!hasNextPage && !isFetchingNextPage)
 
@@ -77,14 +69,8 @@ export default function LibraryView() {
       </div>
       {q.isError && <p className="error">{t('errors.network')}</p>}
       {q.isSuccess && items.length === 0 && !hasNextPage && <p className="muted">{t('library.empty')}</p>}
-      <div ref={box} className="shelves">
-        {rows.map((row) => (
-          <div key={itemKey(row[0])} className="shelf-row">
-            <Shelf entries={row.map((it) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)))} />
-          </div>
-        ))}
-        <div ref={sentinel} className="sentinel" aria-hidden="true" />
-      </div>
+      <Shelves items={items} size={itemSize} keyOf={itemKey} entry={entry} />
+      <div ref={sentinel} className="sentinel" aria-hidden="true" />
       {isFetchingNextPage && <p className="muted" aria-busy>{t('library.loading')}</p>}
     </div>
   )

@@ -218,24 +218,21 @@ ol.codes li { padding: 0.2rem 0; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .more { font-size: 13px; color: var(--muted); text-decoration: none; font-weight: var(--nav-weight); text-align: right; }
 .more:hover { text-decoration: underline; }
-.shelves { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
-.shelf-row { content-visibility: auto; contain-intrinsic-size: auto 250px; }
+.shelves { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* No overflow, containment or content-visibility on rows: a fanned bundle reaches over neighbours and the row above.
+   The hovered row stacks on top of the others. */
+.shelf-row { position: relative; }
+.shelf-row:hover, .shelf-row:focus-within { z-index: 3; }
 .sentinel { height: 1px; }
 .shelf-skeleton { height: 150px; background: var(--surface-2); opacity: 0.4; border-radius: var(--card-radius); }
 
 /* Shelf */
 .shelf { --shelf-h: 150px; min-width: 0; }
-.shelf-scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 22px 0 18px;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  scrollbar-color: var(--muted) transparent;
-}
-.shelf-inner { width: max-content; min-width: 100%; }
+/* Headroom on top is for the rotated covers of a fanned bundle. */
+.shelf-scroll { padding: var(--shelf-head, 44px) 0 14px; }
+.shelf-inner { width: 100%; }
 .shelf-items { display: flex; align-items: flex-end; gap: 18px; height: var(--shelf-h); padding: 0 16px; }
-.shelf-item { flex: none; height: 100%; display: flex; align-items: flex-end; scroll-snap-align: start; }
+.shelf-item { position: relative; flex: none; height: 100%; display: flex; align-items: flex-end; }
 .shelf-board { height: var(--board-h); background: var(--board); box-shadow: var(--board-shadow); border-radius: var(--board-radius); }
 .shelf-tags { display: flex; gap: 18px; padding: 0 16px; }
 .shelf-tag-cell { flex: none; display: flex; flex-direction: column; align-items: var(--tag-align); gap: 4px; padding-top: var(--tag-gap); }

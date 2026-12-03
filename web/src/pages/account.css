@@ -3,7 +3,7 @@
    the only per-theme selectors are none. Input, eye button, strength meter and the shelf come from auth.css. */
 
 .ac { color: var(--fg); }
-.ac-page { max-width: 1100px; margin: 0 auto; padding: 28px 40px 56px; display: grid; gap: 28px; min-width: 0; }
+.ac-page { width: 100%; margin: 0; padding: 28px 40px 56px; display: grid; gap: 28px; min-width: 0; box-sizing: border-box; }
 .ac *, .ac *::before, .ac *::after { box-sizing: border-box; }
 
 /* Hero: avatar, name and a little shelf */
@@ -43,10 +43,11 @@
 .ac-tab:hover { background: var(--account-tab-hover-bg); color: var(--fg); }
 .ac-tab.on { background: var(--account-tab-on-bg); color: var(--account-tab-on-fg); font-weight: 700; box-shadow: var(--account-tab-on-shadow); }
 .ac-tab.on svg { color: var(--account-tab-on-icon); }
-.ac-pane { display: grid; gap: 24px; min-width: 0; animation: acPush 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.ac-pane { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); align-items: start; gap: 24px; min-width: 0; animation: acPush 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
 /* Cards and rows */
 .ac-card { min-width: 0; padding: 4px 28px 8px; background: var(--surface); border: var(--card-border); border-radius: var(--account-card-radius); box-shadow: var(--card-shadow); }
+.ac-card-head p { max-width: 70ch; }
 .ac-card-head { padding: 22px 0 14px; display: grid; gap: 4px; }
 .ac-card-head h2 { margin: 0; font-size: 24px; font-weight: var(--title-weight); text-transform: var(--caps); letter-spacing: var(--logo-track); }
 .ac-card-head p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }

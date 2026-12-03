@@ -41,7 +41,7 @@ export default function Users({ me, minLength }: { me: User; minLength: number }
   const disabled = users.data?.filter((u) => u.disabled).length ?? 0
 
   return (
-    <div className="admin-page">
+    <div className="admin-page wide">
       <div className="page-head">
         <div className="page-head-text">
           <h1 className="page-title">{t('users.title')}</h1>

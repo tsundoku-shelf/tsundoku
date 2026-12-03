@@ -238,6 +238,8 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		if m.Attributes.Year != nil {
 			c.Year = *m.Attributes.Year
 		}
+		c.SeriesCount, _ = strconv.Atoi(strings.TrimSpace(m.Attributes.LastVolume))
+		c.Format = "Manga"
 		for _, pp := range people(m) {
 			if pp.Role == metadata.RoleWriter {
 				c.Authors = append(c.Authors, pp.Name)

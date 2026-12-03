@@ -39,7 +39,7 @@ export default function Libraries() {
   const list = libs.data ?? []
 
   return (
-    <div className="admin-page lb-page">
+    <div className="admin-page wide lb-page">
       <div className="page-head">
         <div className="page-head-text">
           <h1 className="page-title">{t('libraries.title')}</h1>

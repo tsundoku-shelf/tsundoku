@@ -7,11 +7,19 @@ export type ReaderType = 'books' | 'manga' | 'comics'
 
 export type PageTurn = 'auto' | 'curl' | 'slide' | 'off'
 
-export const PAPERS = ['light', 'cream', 'sepia', 'sage', 'rose', 'sky', 'lavender', 'dark', 'night', 'forest', 'black', 'custom'] as const
+export const PAPERS = ['light', 'cream', 'sepia', 'sage', 'rose', 'sky', 'lavender', 'custom'] as const
 export type Paper = (typeof PAPERS)[number]
+/** Dark paper presets of earlier versions and the light preset they became (with dark mode on). */
+const LEGACY_PAPERS: Record<string, Paper> = { dark: 'light', night: 'sky', forest: 'sage', black: 'light' }
+/** Dark mode of the pages: follows the app's colour mode until it is switched on or off. */
+export type DarkPref = 'auto' | 'on' | 'off'
 /** Text colour: follows the paper, one of seven fixed colours, or a custom one. */
 export const INKS = ['auto', 'black', 'graphite', 'brown', 'navy', 'forest', 'wine', 'chalk', 'custom'] as const
 export type Ink = (typeof INKS)[number]
+
+/** Background around the pages (the desk): follows the theme, one of eight presets, or a custom colour. */
+export const DESKS = ['auto', 'linen', 'warmgrey', 'sand', 'sage', 'rose', 'sky', 'lavender', 'wood', 'custom'] as const
+export type Desk = (typeof DESKS)[number]
 
 export const FONTS = [
   'newsreader', 'literata', 'garamond', 'crimson', 'baskerville', 'source-serif', 'lora',
@@ -23,8 +31,11 @@ export type Font = (typeof FONTS)[number]
 export type BookSettings = {
   paper: Paper
   customPaper: string
+  dark: DarkPref
   ink: Ink
   customInk: string
+  desk: Desk
+  customDesk: string
   font: Font
   /** Index 0..5 into the size steps of the text engine. */
   fontSize: number
@@ -67,8 +78,11 @@ export type AnySettings = SettingsMap[ReaderType]
 export const BOOK_DEFAULTS: BookSettings = {
   paper: 'light',
   customPaper: '#f6f0e1',
+  dark: 'auto',
   ink: 'auto',
   customInk: '#2d4a8a',
+  desk: 'auto',
+  customDesk: '#6b4f3a',
   font: 'newsreader',
   fontSize: 2,
   lineSpacing: 'normal',
@@ -117,9 +131,12 @@ type Validators<T> = { [K in keyof T]: (x: unknown) => x is T[K] }
 
 const BOOK_VALID: Validators<BookSettings> = {
   paper: oneOf(...PAPERS),
+  dark: oneOf<DarkPref>('auto', 'on', 'off'),
   customPaper: (x): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x),
   ink: oneOf(...INKS),
   customInk: (x): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x),
+  desk: oneOf(...DESKS),
+  customDesk: (x): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x),
   font: oneOf(...FONTS),
   fontSize: (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 5,
   lineSpacing: oneOf('tight', 'normal', 'wide'),
@@ -156,6 +173,12 @@ export function sanitize<K extends ReaderType>(type: K, raw: unknown, fixed = fa
   if (raw && typeof raw === 'object') {
     const valid = (fixed ? { ...VALID[type], ...COMIC_VALID } : VALID[type]) as Record<string, (x: unknown) => boolean>
     for (const [k, v] of Object.entries(raw)) if (valid[k]?.(v)) out[k] = v
+    // A dark paper preset that no longer exists: its light counterpart with dark mode on.
+    const old = (raw as Record<string, unknown>).paper
+    if (typeof old === 'string' && old in LEGACY_PAPERS) {
+      out.paper = LEGACY_PAPERS[old]
+      if (!('dark' in out)) out.dark = 'on'
+    }
   }
   return out as Partial<SettingsMap[K]>
 }

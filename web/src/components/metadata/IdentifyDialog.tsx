@@ -3,23 +3,12 @@ import { motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
-import { candidateMeta, base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
+import { base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
-import { Cover } from '../shelf/Cover'
+import { CandidateRow } from './CandidateDetails'
 import { segStyle } from '../seg'
-
-/** A score as a subtle bar with the percentage for screen readers. */
-export function Score({ value }: { value: number }) {
-  const { t } = useTranslation()
-  const pct = Math.round(value * 100)
-  return (
-    <span className="score" role="img" aria-label={t('metadata.identify.score', { percent: pct })} title={`${pct} %`}>
-      <span style={{ width: `${pct}%` }} />
-    </span>
-  )
-}
 
 /**
  * Manual search at one provider. A candidate can be taken as the match (the metadata is fetched in
@@ -124,31 +113,30 @@ export function IdentifyDialog({
       {items && items.length > 0 && (
         <ul className="candidates">
           {items.map((c, i) => (
-            <motion.li key={`${c.provider}-${c.external_id}`} className="candidate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: Math.min(i, 8) * 0.03 }}>
-              <div className="cand-cover">
-                <Cover src={c.cover_proxy} title={c.title} />
-              </div>
-              <div className="cand-body">
-                <strong className="cand-title">{c.title}</strong>
-                <span className="meta">{candidateMeta(c, names.get(c.provider) ?? c.provider)}</span>
-                <Score value={c.score} />
-                {c.summary && <p className="cand-summary">{c.summary}</p>}
-                <div className="cand-actions">
-                  <button type="button" className="btn primary" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
+            <motion.li key={`${c.provider}-${c.external_id}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: Math.min(i, 8) * 0.03 }}>
+              <CandidateRow
+                c={c}
+                kind={type}
+                provider={names.get(c.provider)}
+                stacked
+                actions={
+                  <button type="button" className="btn primary small" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
                     {t('metadata.identify.use')}
                   </button>
-                  {c.cover_url && (
-                    <button type="button" className="btn" disabled={cover.isPending} onClick={() => cover.mutate(c)}>
-                      {t('metadata.identify.useCover')}
+                }
+                sheetActions={(close) => (
+                  <>
+                    {c.cover_url && (
+                      <button type="button" className="btn" disabled={cover.isPending} onClick={() => { close(); cover.mutate(c) }}>
+                        {t('metadata.identify.useCover')}
+                      </button>
+                    )}
+                    <button type="button" className="btn primary" disabled={choose.isPending} onClick={() => { close(); choose.mutate(c) }}>
+                      {t('metadata.identify.use')}
                     </button>
-                  )}
-                  {c.url && /^https?:\/\//.test(c.url) && (
-                    <a href={c.url} target="_blank" rel="noreferrer noopener" className="small">
-                      {t('metadata.identify.open')}
-                    </a>
-                  )}
-                </div>
-              </div>
+                  </>
+                )}
+              />
             </motion.li>
           ))}
         </ul>

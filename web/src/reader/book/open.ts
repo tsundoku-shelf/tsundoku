@@ -23,6 +23,68 @@ const startsWith = async (file: File, bytes: number[]) => {
   return bytes.every((b, i) => a[i] === b)
 }
 
+/** Id and position of the cover page that is added in front of books which have a cover image but no cover page. */
+export const COVER_ID = 'tsundoku:cover'
+export const COVER_CFI = 'epubcfi(/6/0)'
+
+/**
+ * Makes sure a book that has a cover starts with a page of its own for it. An EPUB usually only lists the cover image in
+ * its manifest; then a section showing it is put in front of the spine and every index coming from the book is shifted.
+ */
+async function addCover(book: Book) {
+  if (!book.getCover || !book.sections.length) return
+  const first = book.sections.findIndex((s) => s.linear !== 'no')
+  for (const m of book.landmarks ?? []) {
+    if (!m.type.includes('cover')) continue
+    try {
+      const i = book.resolveHref(m.href)?.index
+      if (i !== undefined && i >= 0 && i <= first) return void (book.coverIndex = i)
+    } catch {
+      // unresolvable landmark
+    }
+  }
+  let blob: Blob | null = null
+  try {
+    blob = (await book.getCover()) ?? null
+  } catch {
+    // no readable cover image
+  }
+  if (!blob || !blob.type.startsWith('image/')) return
+  const cover = blob
+  let url: string | null = null
+  const html = () => {
+    url ??= URL.createObjectURL(cover)
+    return `<!doctype html><html><head><meta charset="utf-8"><title></title></head><body><div data-cover-spacer></div><img alt="" src="${url}"></body></html>`
+  }
+  let page: string | null = null
+  const sections = book.sections
+  const { resolveHref, resolveCFI } = book
+  sections.unshift({
+    id: COVER_ID,
+    linear: 'yes',
+    size: 0,
+    cfi: COVER_CFI,
+    load: async () => (page ??= URL.createObjectURL(new Blob([html()], { type: 'text/html' }))),
+    unload: () => {
+      if (page) URL.revokeObjectURL(page)
+      page = null
+    },
+    createDocument: async () => new DOMParser().parseFromString(html(), 'text/html'),
+  })
+  book.resolveHref = (href) => {
+    const r = resolveHref.call(book, href)
+    return r && r.index >= 0 ? { ...r, index: r.index + 1 } : r
+  }
+  if (resolveCFI) {
+    book.resolveCFI = (cfi) => {
+      if (cfi === COVER_CFI) return { index: 0, anchor: () => 0 }
+      const r = resolveCFI.call(book, cfi)
+      return r && r.index >= 0 ? { ...r, index: r.index + 1 } : r
+    }
+  }
+  book.coverIndex = 0
+}
+
 export class UnsupportedError extends Error {}
 
 export async function openBook(file: File): Promise<Book> {
@@ -40,6 +102,7 @@ export async function openBook(file: File): Promise<Book> {
   }
   if (!book) throw new UnsupportedError('unsupported file type')
   if (book.rendition?.layout === 'pre-paginated') throw new UnsupportedError('fixed layout')
+  await addCover(book)
   // The book's own scripts never run (the CSP forbids them anyway).
   book.transformTarget?.addEventListener('load', (e) => {
     const d = (e as CustomEvent<{ isScript: boolean; allow: boolean }>).detail

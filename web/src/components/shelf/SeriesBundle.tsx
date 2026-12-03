@@ -9,8 +9,8 @@ const FAN = { wide: { spread: 30, step: 9 }, compact: { spread: 12, step: 5 } }
 
 /**
  * A series as a group of real 3D books, one per volume (at most six). At rest only the spines show,
- * standing straight on the shelf. On hover (pointers only) the group turns so the cover of volume 1
- * faces front, then the covers fan out. All motion lives in shelf.css.
+ * standing straight on the shelf. On hover (pointers only) the group turns so the covers
+ * face front, then the covers fan out. All motion lives in shelf.css.
  */
 export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () => void }) {
   const { t } = useTranslation()
@@ -18,6 +18,8 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
   const ref = useRef<HTMLButtonElement>(null)
   const shown = spineCount(series)
   const more = series.book_count > shown
+  /** Cover of volume k: its own, or the series cover where the volume has none. */
+  const cover = (k: number) => series.volume_covers?.[k] || series.cover_url
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
 
   // Side faces are shown (data-turn) while the group turns: on the way in and, after the fan collapsed, on the way back.
@@ -90,7 +92,7 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
                     <span className="v3-bk" />
                     <span className="v3-tp" />
                     <span className="v3-cv">
-                      <Cover src={series.cover_url} title={series.title} badge={`${k + 1}`} />
+                      <Cover src={cover(k)} title={series.title} badge={`${k + 1}`} />
                     </span>
                   </>
                 )}
@@ -105,8 +107,8 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
         {fan && (
           <span className="fan">
             {Array.from({ length: shown }, (_, k) => (
-              <span key={k} className="fan-c" style={{ '--i': k, '--off': k - (shown - 1) / 2, zIndex: shown - k } as CSSProperties}>
-                <Cover src={series.cover_url} title={series.title} badge={`${k + 1}`} />
+              <span key={k} className="fan-c" style={{ '--i': k, '--off': k - (shown - 1) / 2, zIndex: k + 1 } as CSSProperties}>
+                <Cover src={cover(k)} title={series.title} badge={`${k + 1}`} />
               </span>
             ))}
           </span>
