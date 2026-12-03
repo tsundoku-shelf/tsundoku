@@ -40,6 +40,9 @@ func (a *requestsAPI) routes(r chi.Router) {
 	admin.Put("/requests/download-clients/{id}", a.updateClient)
 	admin.Delete("/requests/download-clients/{id}", a.deleteClient)
 	admin.Post("/requests/download-clients/{id}/test", a.testClientStored)
+
+	admin.Get("/requests/import-targets", a.getImportTargets)
+	admin.Put("/requests/import-targets", a.putImportTargets)
 }
 
 type categoriesJSON struct {
@@ -205,12 +208,15 @@ type clientJSON struct {
 	Priority   int    `json:"priority"`
 	RemotePath string `json:"remote_path"`
 	LocalPath  string `json:"local_path"`
+	// RemoveAfterImport takes a download out of the client once it is in the library.
+	RemoveAfterImport bool `json:"remove_after_import"`
 }
 
 func clientView(c *requests.ClientRecord) clientJSON {
 	return clientJSON{ID: c.ID, Name: c.Name, Kind: string(c.Kind), Protocol: string(c.Protocol), BaseURL: c.BaseURL,
 		Username: c.Username, HasPass: c.Password != "", HasAPIKey: c.APIKey != "", Category: c.Category,
-		Enabled: c.Enabled, Priority: c.Priority, RemotePath: c.Mapping.Remote, LocalPath: c.Mapping.Local}
+		Enabled: c.Enabled, Priority: c.Priority, RemotePath: c.Mapping.Remote, LocalPath: c.Mapping.Local,
+		RemoveAfterImport: c.RemoveAfterImport}
 }
 
 type clientInput struct {
@@ -226,6 +232,8 @@ type clientInput struct {
 	Priority   *int   `json:"priority"`
 	RemotePath string `json:"remote_path"`
 	LocalPath  string `json:"local_path"`
+	// RemoveAfterImport: absent keeps the stored value (a new client: on for usenet, off for torrents).
+	RemoveAfterImport *bool `json:"remove_after_import"`
 }
 
 func (in clientInput) toInput(enabled bool, priority int) requests.ClientInput {
@@ -237,7 +245,7 @@ func (in clientInput) toInput(enabled bool, priority int) requests.ClientInput {
 	}
 	return requests.ClientInput{Name: in.Name, Kind: requests.Kind(in.Kind), BaseURL: in.BaseURL, Username: in.Username,
 		Password: in.Password, APIKey: in.APIKey, Category: in.Category, Enabled: enabled, Priority: priority,
-		Mapping: requests.PathMapping{Remote: in.RemotePath, Local: in.LocalPath}}
+		Mapping: requests.PathMapping{Remote: in.RemotePath, Local: in.LocalPath}, RemoveAfterImport: in.RemoveAfterImport}
 }
 
 func (a *requestsAPI) listClients(w http.ResponseWriter, r *http.Request) {
@@ -375,4 +383,58 @@ func (a *requestsAPI) runClientTest(w http.ResponseWriter, r *http.Request, cfg 
 		return
 	}
 	writeJSON(w, http.StatusOK, runTest(r.Context(), cl.Test))
+}
+
+type importTargetJSON struct {
+	Selected  *int64              `json:"selected"`  // chosen by an admin; null: automatic
+	Effective *int64              `json:"effective"` // where imports go now; null: nowhere
+	Libraries []importLibraryJSON `json:"libraries"` // managed libraries of this kind
+}
+
+type importLibraryJSON struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (a *requestsAPI) importTargetsView(ctx context.Context) (map[string]importTargetJSON, error) {
+	t, err := a.store.ImportTargets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]importTargetJSON{}
+	for mt, c := range t {
+		j := importTargetJSON{Selected: c.Selected, Effective: c.Effective, Libraries: []importLibraryJSON{}}
+		for _, l := range c.Options {
+			j.Libraries = append(j.Libraries, importLibraryJSON{ID: l.ID, Name: l.Name})
+		}
+		out[string(mt)] = j
+	}
+	return out, nil
+}
+
+func (a *requestsAPI) getImportTargets(w http.ResponseWriter, r *http.Request) {
+	v, err := a.importTargetsView(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// putImportTargets sets the library per media type: {"book": 3, "manga": null}. Types that are left
+// out stay as they are; null means automatic.
+func (a *requestsAPI) putImportTargets(w http.ResponseWriter, r *http.Request) {
+	var in map[string]*int64
+	if !decode(w, r, &in) {
+		return
+	}
+	choices := map[metadata.MediaType]*int64{}
+	for k, v := range in {
+		choices[metadata.MediaType(k)] = v
+	}
+	if err := a.store.SetImportTargets(r.Context(), choices); err != nil {
+		requestsError(w, err)
+		return
+	}
+	a.getImportTargets(w, r)
 }

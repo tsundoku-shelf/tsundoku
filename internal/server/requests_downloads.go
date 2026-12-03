@@ -23,6 +23,7 @@ func (a *requestsAPI) downloadRoutes(r chi.Router) {
 	r.Post("/requests/{id}/pause", a.pause)
 	r.Post("/requests/{id}/resume", a.resume)
 	r.Post("/requests/{id}/remove", a.removeDownload)
+	r.Post("/requests/{id}/import", a.retryImport)
 }
 
 // downloadJSON is the download of a request. Everyone who sees the request sees how far it is;
@@ -55,7 +56,10 @@ func downloadView(r *requests.Request, staff bool) *downloadJSON {
 // publicDetail is the status detail for readers: the kind of problem without the names of the
 // services behind it.
 func publicDetail(d string) string {
-	for _, p := range []string{requests.DetailProwlarrDown, requests.DetailGrabFailed, requests.DetailClientError, requests.DetailNoClient} {
+	if strings.HasPrefix(d, requests.DetailImportedInto) {
+		return "imported"
+	}
+	for _, p := range []string{requests.DetailImportRetry, requests.DetailProwlarrDown, requests.DetailGrabFailed, requests.DetailClientError, requests.DetailNoClient} {
 		if strings.HasPrefix(d, p) {
 			return p
 		}
@@ -274,4 +278,12 @@ func (a *requestsAPI) downloadStatus(w http.ResponseWriter, r *http.Request) {
 		active += c.Active
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"clients": st, "active": active, "speed": speed})
+}
+
+// retryImport imports a download again, after a failed import and the settings were fixed.
+func (a *requestsAPI) retryImport(w http.ResponseWriter, r *http.Request) {
+	a.control(w, r, func(req *requests.Request) error {
+		_, err := a.dl.RetryImport(r.Context(), req.ID)
+		return err
+	})
 }

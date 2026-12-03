@@ -98,6 +98,7 @@ func TestDownloadEndpointsPermissions(t *testing.T) {
 		{"POST", "/api/v1/requests/" + id + "/pause", ""},
 		{"POST", "/api/v1/requests/" + id + "/resume", ""},
 		{"POST", "/api/v1/requests/" + id + "/remove", ""},
+		{"POST", "/api/v1/requests/" + id + "/import", ""},
 	} {
 		anon.mustDo(e.method, e.path, e.body, http.StatusUnauthorized)
 		reader.mustDo(e.method, e.path, e.body, http.StatusForbidden) // even for their own request

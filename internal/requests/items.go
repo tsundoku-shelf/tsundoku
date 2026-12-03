@@ -65,6 +65,7 @@ type Request struct {
 	Description  string
 	Language     string
 	SeriesID     *int64
+	BookID       *int64 // the volume the import created
 	Status       Status
 	StatusDetail string
 	DecidedBy    *int64
@@ -120,7 +121,7 @@ const requestCols = `r.id, r.user_id, COALESCE(NULLIF(u.display_name, ''), u.use
 	r.status, r.status_detail, r.decided_by, r.decided_at, r.created_at, r.updated_at,
 	r.search_attempts, r.last_search_at, r.next_search_at, r.release_title, r.release_indexer, r.release_protocol,
 	r.release_size, r.client_id, COALESCE(c.name, ''), COALESCE(c.kind, ''), r.client_item_id, r.grabbed_at,
-	r.download_state, r.download_progress, r.download_speed, r.download_eta, r.download_path`
+	r.download_state, r.download_progress, r.download_speed, r.download_eta, r.download_path, r.book_id`
 
 const requestFrom = ` FROM requests r JOIN users u ON u.id = r.user_id LEFT JOIN download_clients c ON c.id = r.client_id`
 
@@ -131,13 +132,13 @@ func scanRequest(s scanner) (*Request, error) {
 	var mt, st, created, updated string
 	var decidedAt, lastSearch, nextSearch, grabbed sql.NullString
 	var volume sql.NullFloat64
-	var seriesID, decidedBy, clientID sql.NullInt64
+	var seriesID, decidedBy, clientID, bookID sql.NullInt64
 	var kind, dlState string
 	if err := s.Scan(&r.ID, &r.UserID, &r.UserName, &mt, &r.Title, &r.Author, &volume, &r.Year, &r.ISBN, &r.Provider,
 		&r.ProviderID, &r.CoverURL, &r.Description, &r.Language, &seriesID, &st, &r.StatusDetail, &decidedBy,
 		&decidedAt, &created, &updated, &r.SearchAttempts, &lastSearch, &nextSearch, &r.ReleaseTitle, &r.ReleaseIndexer,
 		&r.ReleaseProtocol, &r.ReleaseSize, &clientID, &r.ClientName, &kind, &r.ClientItemID, &grabbed, &dlState,
-		&r.DownloadProgress, &r.DownloadSpeed, &r.DownloadETA, &r.DownloadPath); err != nil {
+		&r.DownloadProgress, &r.DownloadSpeed, &r.DownloadETA, &r.DownloadPath, &bookID); err != nil {
 		return nil, err
 	}
 	r.MediaType, r.Status = metadata.MediaType(mt), Status(st)
@@ -146,6 +147,9 @@ func scanRequest(s scanner) (*Request, error) {
 	}
 	if seriesID.Valid {
 		r.SeriesID = &seriesID.Int64
+	}
+	if bookID.Valid {
+		r.BookID = &bookID.Int64
 	}
 	if decidedBy.Valid {
 		r.DecidedBy = &decidedBy.Int64

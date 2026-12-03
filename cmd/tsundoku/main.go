@@ -79,7 +79,7 @@ func run() error {
 	meta.Start(ctx)
 	// Approved requests are searched at the indexers, their releases handed to the download clients
 	// and the downloads followed.
-	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}}
+	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta}
 	var downloadsDone sync.WaitGroup
 	downloadsDone.Add(1)
 	go func() {
