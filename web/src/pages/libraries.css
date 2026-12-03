@@ -7,7 +7,7 @@
 
 /* ---------- One library ---------- */
 .card.lb-lib {
-  display: grid; grid-template-columns: 96px minmax(0, 1fr) 280px; align-items: center; gap: 12px 24px; padding: 20px 24px;
+  display: grid; grid-template-columns: 96px minmax(0, 1fr) 390px; align-items: center; gap: 12px 24px; padding: 20px 24px;
   animation: lbIn 320ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--lb-delay, 0ms) backwards;
 }
 .lb-main { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
@@ -29,8 +29,12 @@
 /* Right column: scan state above the buttons; the same width on every card so the buttons line up */
 .lb-side { display: grid; gap: 10px; align-content: center; }
 .lb-scan { display: grid; gap: 6px; min-height: 36px; align-content: end; font-size: 12.5px; line-height: 1.4; color: var(--muted); text-align: right; }
-.lb-side .row-actions { flex-wrap: nowrap; }
-.lb-side .row-actions .btn { flex: 1 1 0; padding: 0 12px; }
+/* Every button of every card has the same size: three equal slots in one column. A card without "Organise"
+   (read only) uses the last two, so its buttons sit exactly where the others' do. */
+.lb-side .row-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lb-side .row-actions .btn { padding: 0 8px; }
+.lb-side .row-actions .btn svg { flex: none; }
+.lb-side .row-actions:not(.three) .btn:first-child { grid-column: 2; }
 .lb-bar { display: block; height: 8px; overflow: hidden; background: var(--surface-2); border: var(--ui-chip-border); border-radius: var(--ui-chip-radius); }
 .lb-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .lb-new { font-weight: 600; color: var(--ok); }
@@ -159,8 +163,10 @@
   .lb-name { font-size: 20px; }
   .lb-side { grid-column: 1 / -1; }
   .lb-scan { text-align: left; }
-  .lb-side .row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lb-side .row-actions .btn { height: 44px; }
+  .lb-side .row-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lb-side .row-actions .btn { height: 44px; padding: 0 6px; gap: 6px; }
+  .lb-side .row-actions.three .btn:last-child { grid-column: 1 / -1; }
+  .lb-side .row-actions:not(.three) .btn:first-child { grid-column: auto; }
   .sheet.lb-sheet { width: 100%; }
   .lb-tile { padding: 11px 10px 10px; gap: 4px; }
   .lb-tile b { font-size: 13.5px; }

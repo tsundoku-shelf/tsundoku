@@ -6,6 +6,8 @@ import { api, ApiError, type FsListing, type Library, type MediaKind, type Metad
 import { CloseIcon, TickIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { errorText } from './errors'
+import { FilesSettings } from './FilesSettings'
+import { filesBody, initialFiles, type FilesDraft, type TokenId } from './naming'
 import { AlertIcon, ChevronIcon, FolderIcon, FolderPlusIcon, KindIcon, ModeIcon, RescanIcon } from './libraryIcons'
 
 const KIND_IDS: MediaKind[] = ['book', 'manga', 'comic']
@@ -17,7 +19,7 @@ const LAYOUTS: Record<MediaKind, string[]> = {
   comic: ['comic1'],
 }
 
-type Draft = { name: string; kind: MediaKind; mode: 'managed' | 'readonly'; folders: string[]; format: string; writeback: boolean }
+type Draft = { name: string; kind: MediaKind; mode: 'managed' | 'readonly'; folders: string[]; format: string; writeback: boolean; files: FilesDraft }
 
 const overlaps = (a: string, b: string) => {
   const x = a.replace(/\/$/, '') + '/'
@@ -38,10 +40,11 @@ export function LibrarySheet(props: {
   const { library, libraries, onClose, onDone, onRemove } = props
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const [d, setD] = useState<Draft>(
+  const label = (id: TokenId) => t(`libraries.tokens.${id}`)
+  const [d, setD] = useState<Draft>(() =>
     library
-      ? { name: library.name, kind: library.kind, mode: library.mode, folders: libPaths(library), format: library.target_format ?? '', writeback: library.writeback }
-      : { name: '', kind: 'book', mode: 'readonly', folders: [], format: '', writeback: true },
+      ? { name: library.name, kind: library.kind, mode: library.mode, folders: libPaths(library), format: library.target_format ?? '', writeback: library.writeback, files: initialFiles(library, library.kind, label) }
+      : { name: '', kind: 'book', mode: 'readonly', folders: [], format: '', writeback: true, files: initialFiles(null, 'book', label) },
   )
   const [browsing, setBrowsing] = useState(!library)
   const [path, setPath] = useState('/')
@@ -57,7 +60,14 @@ export function LibrarySheet(props: {
     qc.invalidateQueries({ queryKey: ['libraries'] })
     onDone(text)
   }
-  const body = () => ({ name: d.name.trim(), mode: d.mode, paths: d.folders, target_format: d.mode === 'managed' ? d.format : '' })
+  const body = () => ({
+    name: d.name.trim(),
+    mode: d.mode,
+    paths: d.folders,
+    target_format: d.mode === 'managed' ? d.format : '',
+    // Conversion and naming settings only mean something for managed libraries; the others keep what they have.
+    ...(d.mode === 'managed' ? filesBody(d.files, label) : {}),
+  })
   const save = useMutation({
     mutationFn: async () => {
       if (library) {
@@ -132,7 +142,7 @@ export function LibrarySheet(props: {
           </h3>
           <div className="tiles lb-tiles" role="group" aria-labelledby="lb-h-kind">
             {KIND_IDS.map((k) => (
-              <Tile key={k} on={d.kind === k} disabled={edit} onClick={() => set({ kind: k, format: '' })}>
+              <Tile key={k} on={d.kind === k} disabled={edit} onClick={() => set({ kind: k, format: '', files: initialFiles(null, k, label) })}>
                 <KindIcon kind={k} size={22} />
                 <b>{t(`kinds.${k}`)}</b>
                 <span className="lb-tile-hint lb-long">{t(`libraries.kindLong.${k}`)}</span>
@@ -211,9 +221,8 @@ export function LibrarySheet(props: {
 
         {d.mode === 'managed' && (
           <section className="sheet-sec" aria-labelledby="lb-h-format">
-            <h3 className="sheet-label lb-label-soon" id="lb-h-format">
+            <h3 className="sheet-label" id="lb-h-format">
               {t('libraries.format')}
-              <span className="chip warn">{t('libraries.formatSoon')}</span>
             </h3>
             <div className="chips lb-chips" role="group" aria-labelledby="lb-h-format">
               {FORMATS[d.kind].map((f) => (
@@ -224,6 +233,7 @@ export function LibrarySheet(props: {
               ))}
             </div>
             <small className="muted">{t(d.kind === 'book' ? 'libraries.formatHint.book' : 'libraries.formatHint.other')}</small>
+            <FilesSettings kind={d.kind} libraryId={library?.id} value={d.files} onChange={(patch) => setD((x) => ({ ...x, files: { ...x.files, ...patch } }))} />
             <div className="toggle">
               <span className="row-text">
                 <span className="row-title" id="lb-wb">
