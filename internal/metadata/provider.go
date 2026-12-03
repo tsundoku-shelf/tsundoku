@@ -202,6 +202,9 @@ const (
 	RoleCoverArtist = "cover_artist"
 	RoleEditor      = "editor"
 	RoleTranslator  = "translator"
+	// Illustrator and Narrator come from EPUB files (MARC codes ill and nrt).
+	RoleIllustrator = "illustrator"
+	RoleNarrator    = "narrator"
 )
 
 // Person is an author with a role.

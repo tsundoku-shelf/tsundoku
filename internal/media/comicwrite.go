@@ -43,7 +43,7 @@ func comicBucket(role string) string {
 		return "Colorist"
 	case "letterer":
 		return "Letterer"
-	case "cover", "coverartist":
+	case "cover", "coverartist", "cover_artist":
 		return "CoverArtist"
 	case "editor":
 		return "Editor"

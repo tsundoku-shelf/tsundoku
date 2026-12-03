@@ -453,6 +453,33 @@ func TestWriteComicInfo(t *testing.T) {
 	}
 }
 
+// The cover artist of the edit form (cover_artist) goes into <CoverArtist> and is read back as the same role.
+func TestWriteComicInfoCoverArtist(t *testing.T) {
+	p := cbzFile(t, t.TempDir())
+	n := 1.0
+	e := &media.Embed{Title: "One", Series: "S", Number: &n, Authors: []media.EmbedPerson{{Name: "Cora Cover", Role: "cover_artist"}, {Name: "Wanda", Role: "writer"}}}
+	if !commit(t, p, media.CBZ, e) {
+		t.Fatal("not written")
+	}
+	if x := readEntry(t, p, "ComicInfo.xml"); !strings.Contains(x, "<CoverArtist>Cora Cover</CoverArtist>") {
+		t.Fatalf("no cover artist:\n%s", x)
+	}
+	m, _, err := media.ReadComic(p, media.CBZ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, a := range m.Authors {
+		got[a.Role] = a.Name
+	}
+	if got["cover_artist"] != "Cora Cover" || got["writer"] != "Wanda" {
+		t.Errorf("roles: %v", got)
+	}
+	if commit(t, p, media.CBZ, e) {
+		t.Error("written twice")
+	}
+}
+
 func TestWriteComicInfoCreatesFile(t *testing.T) {
 	p := cbzFile(t, t.TempDir())
 	n := 1.0

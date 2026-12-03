@@ -85,10 +85,26 @@ var (
 	dateRe     = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
 	languageRe = regexp.MustCompile(`^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$`)
 	roles      = []string{RoleAuthor, RoleWriter, RoleArtist, RolePenciller, RoleInker, RoleColorist, RoleLetterer,
-		RoleCoverArtist, RoleEditor, RoleTranslator}
+		RoleCoverArtist, RoleEditor, RoleTranslator, RoleIllustrator, RoleNarrator}
+	// roleAliases are spellings that files use for the roles above.
+	roleAliases = map[string]string{"cover": RoleCoverArtist, "coverartist": RoleCoverArtist, "cover-artist": RoleCoverArtist,
+		"cover artist": RoleCoverArtist, "penciler": RolePenciller, "aut": RoleAuthor, "cre": RoleAuthor, "trl": RoleTranslator,
+		"ill": RoleIllustrator, "edt": RoleEditor, "nrt": RoleNarrator, "art": RoleArtist}
+	// roleToken is any other role a file may carry: a MARC relator code such as pbl. It is kept as it is, so that
+	// editing one person does not fail because of the role of another.
+	roleToken  = regexp.MustCompile(`^[a-z]{3}$`)
 	statuses   = []string{StatusOngoing, StatusEnded, StatusHiatus, StatusCancelled}
 	directions = []string{"ltr", "rtl", "vertical"}
 )
+
+// NormalizeRole maps the spelling of a role in a file to the role it stands for.
+func NormalizeRole(r string) string {
+	r = strings.ToLower(strings.TrimSpace(r))
+	if a, ok := roleAliases[r]; ok {
+		return a
+	}
+	return r
+}
 
 // Roles returns the roles an author may have.
 func Roles() []string { return slices.Clone(roles) }
@@ -223,14 +239,14 @@ func (p *Patch) clean(typ TargetType) error {
 	if p.Authors != nil {
 		var out []Person
 		for _, a := range *p.Authors {
-			a.Name, a.Role = strings.TrimSpace(a.Name), strings.ToLower(strings.TrimSpace(a.Role))
+			a.Name, a.Role = strings.TrimSpace(a.Name), NormalizeRole(a.Role)
 			if a.Name == "" {
 				continue
 			}
 			if a.Role == "" {
 				a.Role = RoleAuthor
 			}
-			if !slices.Contains(roles, a.Role) {
+			if !slices.Contains(roles, a.Role) && !roleToken.MatchString(a.Role) {
 				return bad("authors", "unknown role %q", a.Role)
 			}
 			if utf8.RuneCountInString(a.Name) > 200 {

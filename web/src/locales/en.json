@@ -1153,6 +1153,7 @@
       "resetHint": "Remove this value so providers can fill it in again",
       "resetConfirm": "This value comes from your files. Remove it so providers can fill it in?",
       "resetDone": "Reset. A provider may fill it in again in a moment.",
+      "matchQueued": "Match taken. The provider is being asked and fills what files and your own edits left empty.",
       "refreshQueued": "Queued. New values show up in a moment.",
       "discard": "Discard your changes?",
       "saving": "Saving…",
@@ -1217,7 +1218,9 @@
         "letterer": "Letterer",
         "cover_artist": "Cover artist",
         "editor": "Editor",
-        "translator": "Translator"
+        "translator": "Translator",
+        "illustrator": "Illustrator",
+        "narrator": "Narrator"
       },
       "error": {
         "required": "This field must not be empty.",
