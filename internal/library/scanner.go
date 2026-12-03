@@ -555,11 +555,14 @@ func (s *Scanner) readAll(ctx context.Context, kind Kind, jobs []job, authorNFOs
 
 func readItem(kind Kind, j job, authorNFOs map[string]*nfo.Author) item {
 	it := item{job: j, pi: parsePath(kind, j.rel)}
+	it.hash, _ = quickHash(j.path, j.size)
+	it.meta, it.err = media.Read(j.path, j.format)
+	if it.meta != nil {
+		it.pi.reconcileAuthors(kind, it.meta.Authors)
+	}
 	if a := authorNFOs[it.pi.AuthorDir]; a != nil && a.Name != "" {
 		it.pi.Author = a.Name
 	}
-	it.hash, _ = quickHash(j.path, j.size)
-	it.meta, it.err = media.Read(j.path, j.format)
 	if it.err == nil && j.prevFP != "" && media.Fingerprint(it.meta) == j.prevFP {
 		it.ownWrite = true
 	}
