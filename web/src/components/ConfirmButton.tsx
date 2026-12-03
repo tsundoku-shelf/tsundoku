@@ -7,18 +7,18 @@ export function ConfirmButton({ label, question, onConfirm, disabled }: { label:
   const [asking, setAsking] = useState(false)
   if (!asking) {
     return (
-      <button type="button" className="danger" disabled={disabled} onClick={() => setAsking(true)}>
+      <button type="button" className="btn danger" disabled={disabled} onClick={() => setAsking(true)}>
         {label}
       </button>
     )
   }
   return (
     <div className="confirm" role="alertdialog" aria-label={question}>
-      <span className="small">{question}</span>
-      <button type="button" className="danger" disabled={disabled} onClick={onConfirm} autoFocus>
+      <span className="confirm-q">{question}</span>
+      <button type="button" className="btn primary danger" disabled={disabled} onClick={onConfirm} autoFocus>
         {label}
       </button>
-      <button type="button" onClick={() => setAsking(false)}>
+      <button type="button" className="btn" onClick={() => setAsking(false)}>
         {t('actions.cancel')}
       </button>
     </div>

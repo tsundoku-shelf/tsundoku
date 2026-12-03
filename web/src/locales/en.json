@@ -13,7 +13,8 @@
     "downloads": "Downloads",
     "menu": "Account menu",
     "myAccount": "My account",
-    "admin": "Administration"
+    "admin": "Administration",
+    "requests": "Requests"
   },
   "fields": {
     "username": "Username",
@@ -59,7 +60,11 @@
   },
   "auth": {
     "tagBefore": "For all the",
-    "words": { "books": "Books", "manga": "Manga", "comics": "Comics" },
+    "words": {
+      "books": "Books",
+      "manga": "Manga",
+      "comics": "Comics"
+    },
     "tagAfter": "still waiting for you.",
     "caption": "tsundoku: buying reading material and letting it pile up unread.",
     "showPassword": "Show password",
@@ -627,6 +632,109 @@
       "editNamed": "Edit {{name}}",
       "delete": "Delete client",
       "deleteConfirm": "Delete {{name}}?"
+    }
+  },
+  "req": {
+    "title": "Requests",
+    "subtitle": "Missing something on the shelf? Search for it and ask; Tsundoku gets the rest.",
+    "search": {
+      "placeholder": "Title, author or ISBN",
+      "type": "Type",
+      "go": "Search"
+    },
+    "type": {
+      "all": "All"
+    },
+    "filter": "Show requests",
+    "tab": {
+      "open": "Open",
+      "pending": "Needs approval",
+      "done": "Done"
+    },
+    "empty": {
+      "open": "No open requests",
+      "pending": "Nothing waits for approval",
+      "done": "Nothing finished yet",
+      "hint": "Search for a title above to request it."
+    },
+    "results": {
+      "title": "Matches from the metadata sources",
+      "back": "Back to the requests",
+      "searching": "Searching…",
+      "noProviders": "No metadata source is enabled for this type. An admin can switch some on under Metadata.",
+      "none": "Nothing found for “{{q}}”.",
+      "failed": "No answer from: {{names}}."
+    },
+    "hit": {
+      "inLibrary": "Already on the shelf",
+      "requested": "Requested",
+      "request": "Request"
+    },
+    "volume": "Vol. {{n}}",
+    "kind": {
+      "book": "Book",
+      "manga": "Manga",
+      "comic": "Comic"
+    },
+    "by": {
+      "me": "requested by you",
+      "name": "requested by {{name}}",
+      "you": "You"
+    },
+    "status": {
+      "pending": "Needs approval",
+      "approved": "Approved",
+      "searching": "Searching",
+      "downloading": "Downloading",
+      "importing": "Importing",
+      "available": "On the shelf",
+      "failed": "Failed",
+      "denied": "Denied",
+      "cancelled": "Cancelled"
+    },
+    "detail": {
+      "pending": "Waits for an admin or librarian to approve it.",
+      "pendingFor": "{{name}} needs an approval.",
+      "approved": "Approved. Waits for the search.",
+      "searching": "Looking for a release.",
+      "downloading": "A download client is fetching it.",
+      "importing": "Moving it into the library.",
+      "available": "It is in the library now.",
+      "failed": "Nothing could be fetched.",
+      "denied": "The request was denied.",
+      "cancelled": "The request was cancelled."
+    },
+    "action": {
+      "approve": "Approve",
+      "deny": "Deny",
+      "cancel": "Cancel",
+      "details": "Details",
+      "read": "Read",
+      "library": "In the library",
+      "again": "Request again"
+    },
+    "deny": {
+      "title": "Deny request",
+      "reason": "Reason (optional)",
+      "hint": "The requester sees this text."
+    },
+    "details": {
+      "type": "Type",
+      "author": "Author",
+      "volume": "Volume",
+      "year": "Year",
+      "isbn": "ISBN",
+      "source": "Source",
+      "requestedBy": "Requested by",
+      "requestedAt": "Requested",
+      "decidedAt": "Decided"
+    },
+    "downloads": {
+      "title": "Downloads",
+      "manage": "Download settings",
+      "none": "No download client is set up yet.",
+      "off": "Off",
+      "later": "Live status follows with the download stage. Finished downloads will land in the matching library on their own."
     }
   },
   "metadata": {

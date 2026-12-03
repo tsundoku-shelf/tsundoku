@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import { useAuth } from './auth'
 import Account from './pages/Account'
 import Home from './pages/Home'
@@ -10,6 +10,7 @@ import LibraryView from './pages/LibraryView'
 import Login from './pages/Login'
 import MetadataSettings from './pages/MetadataSettings'
 import RequestSettings from './pages/RequestSettings'
+import Requests from './pages/Requests'
 import ReviewQueue from './pages/ReviewQueue'
 import SeriesPage from './pages/SeriesPage'
 import Setup from './pages/Setup'
@@ -61,24 +62,14 @@ export default function App() {
         <Route path="library" element={<Library />} />
         <Route path="library/:id" element={<LibraryView />} />
         <Route path="library/:id/review" element={<ReviewQueue />} />
+        <Route path="requests" element={<Requests user={user} />} />
         <Route path="series/:id" element={<SeriesPage />} />
         <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
         {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
         {user.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
-        <Route element={<Narrow />}>
-          {user.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
-        </Route>
+        {user.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
-  )
-}
-
-/** Settings-like pages use a narrow centred column. */
-function Narrow() {
-  return (
-    <div className="content">
-      <Outlet />
-    </div>
   )
 }

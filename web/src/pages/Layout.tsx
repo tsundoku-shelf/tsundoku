@@ -34,6 +34,7 @@ export default function Layout({ user }: { user: User }) {
           <NavLink to="/library" className={inLibrary ? 'active' : undefined}>
             {t('nav.library')}
           </NavLink>
+          <NavLink to="/requests">{t('nav.requests')}</NavLink>
         </nav>
         <AccountMenu user={user} />
       </header>
@@ -42,6 +43,29 @@ export default function Layout({ user }: { user: User }) {
           <Outlet />
         </main>
       </motion.div>
+      {/* On a phone the main navigation sits at the bottom, within thumb reach (docs/phone-layout.md). */}
+      <nav className="tabbar" aria-label={t('nav.main')}>
+        <NavLink to="/" end>
+          <TabIcon d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" />
+          {t('nav.home')}
+        </NavLink>
+        <NavLink to="/library" className={inLibrary ? 'active' : undefined}>
+          <TabIcon d="M4 20h16M6 20V5h3v15M11 20V4h3v16M16 20l2-12 3 .5-2 11.5" />
+          {t('nav.library')}
+        </NavLink>
+        <NavLink to="/requests">
+          <TabIcon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+          {t('nav.requests')}
+        </NavLink>
+      </nav>
     </div>
+  )
+}
+
+function TabIcon({ d }: { d: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
   )
 }

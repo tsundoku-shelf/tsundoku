@@ -39,7 +39,7 @@
 .btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); box-shadow: var(--ui-primary-shadow-hover); }
 .btn.icon { width: 42px; padding: 0; }
 .btn.icon.sm { width: 36px; height: 36px; }
-.btn .count {
+.btn .count, .seg .count {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; font-size: 12px; font-weight: 700;
   color: var(--on-accent); background: var(--accent); border: var(--ui-chip-border); border-radius: var(--ui-chip-radius);
 }
@@ -75,6 +75,8 @@
 }
 .chip.accent { background: var(--ui-chip-accent-bg); color: var(--ui-chip-accent-fg); }
 .chip.warn { background: var(--ui-chip-warn-bg); color: var(--ui-chip-warn-fg); }
+.chip.ok { background: var(--account-on-bg); color: var(--account-on-fg); }
+.chip.err { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger); }
 button.chip { cursor: pointer; }
 .chip.on, .chip[aria-pressed='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
