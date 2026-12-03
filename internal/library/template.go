@@ -326,7 +326,7 @@ const (
 func cleanSegment(s string) string {
 	// Not SafeName's 120 characters: the values are already limited to that one by one, and a long
 	// series name must not push the number and the title out of the file name.
-	s = safeName(strings.NewReplacer("/", " ").Replace(s), maxSegmentRunes)
+	s = safeName(s, maxSegmentRunes)
 	for len(s) > maxSegmentBytes {
 		r := []rune(s)
 		s = strings.Trim(string(r[:len(r)-1]), ". ")

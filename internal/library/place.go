@@ -151,19 +151,25 @@ func FormatNumber(n float64, width int) string {
 	return ip
 }
 
-// SafeName makes s usable as one file or folder name on any file system: no separators or reserved
-// characters, no leading or trailing dots and blanks, at most 120 characters.
+// fullwidth maps the characters Windows does not allow in a file name to their fullwidth look-alikes.
+var fullwidth = map[rune]rune{
+	'/': '\uFF0F', '\\': '\uFF3C', ':': '\uFF1A', '*': '\uFF0A', '?': '\uFF1F',
+	'"': '\uFF02', '<': '\uFF1C', '>': '\uFF1E', '|': '\uFF5C',
+}
+
+// SafeName makes s usable as one file or folder name on any file system, Windows included: characters
+// Windows forbids become their fullwidth look-alikes ("/" -> "／", ":" -> "："), control characters go,
+// reserved device names (CON, NUL, COM1, ...) get a "_" appended, there are no leading or trailing dots
+// and blanks, and at most 120 characters.
 func SafeName(s string) string { return safeName(s, 120) }
 
 // safeName is SafeName with a limit of max characters.
 func safeName(s string, max int) string {
 	var b strings.Builder
 	for _, r := range s {
-		switch {
-		case strings.ContainsRune(`/\:*?"<>|`, r):
-			b.WriteRune(' ')
-		case unicode.IsControl(r):
-		default:
+		if f, ok := fullwidth[r]; ok {
+			b.WriteRune(f)
+		} else if !unicode.IsControl(r) {
 			b.WriteRune(r)
 		}
 	}
@@ -171,7 +177,21 @@ func safeName(s string, max int) string {
 	if r := []rune(out); len(r) > max {
 		out = strings.TrimSpace(string(r[:max]))
 	}
-	return strings.Trim(out, ". ")
+	return avoidReserved(strings.Trim(out, ". "))
+}
+
+// avoidReserved appends "_" to the base of a Windows device name: "CON" -> "CON_", "nul.txt" -> "nul_.txt".
+func avoidReserved(s string) string {
+	base, ext := s, ""
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		base, ext = s[:i], s[i:]
+	}
+	switch u := strings.ToUpper(strings.TrimRight(base, " ")); {
+	case u == "CON", u == "PRN", u == "AUX", u == "NUL",
+		len(u) == 4 && (strings.HasPrefix(u, "COM") || strings.HasPrefix(u, "LPT")) && u[3] >= '1' && u[3] <= '9':
+		return strings.TrimRight(base, " ") + "_" + ext
+	}
+	return s
 }
 
 func nameKey(s string) string {

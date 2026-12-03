@@ -566,10 +566,14 @@ func TestOPDSDownload(t *testing.T) {
 	e.must("reader", "/opds/v1.2/books/x/file", 400)
 
 	// file names
-	if got := contentDisposition(downloadName(`Ä/ö: "q"?`, "epub")); !strings.Contains(got, `filename="_ _ q.epub"`) && !strings.Contains(got, "filename*=UTF-8''%C3%84") {
+	got := contentDisposition(downloadName(`Ä/ö: "q"?`, "epub"))
+	if !strings.Contains(got, `filename="_-_ - 'q'_.epub"`) || !strings.Contains(got, "filename*=UTF-8''%C3%84%EF%BC%8F") {
 		t.Errorf("name: %q", got)
 	}
-	if got := downloadName("../..", "pdf"); got != "book.pdf" {
+	if got := downloadName("CON", "epub"); got != "CON_.epub" {
+		t.Errorf("name %q", got)
+	}
+	if got := downloadName("../..", "pdf"); got != "／.pdf" {
 		t.Errorf("name %q", got)
 	}
 }

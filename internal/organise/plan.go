@@ -8,8 +8,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Jeansy91/tsundoku/internal/convert"
 	"github.com/Jeansy91/tsundoku/internal/library"
@@ -66,7 +68,7 @@ type dirMove struct {
 type Plan struct {
 	LibraryID int64
 	Counts    Counts
-	Items     []Item // by book id, without the unchanged ones
+	Items     []Item // by current path (natural order), without the unchanged ones
 	token     string
 	made      time.Time
 	dirMoves  []dirMove
@@ -423,6 +425,8 @@ func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
 			p.Counts.Conflict++
 		}
 	}
+	// Shown to the user: alphabetical by current path, not in the order of the book ids.
+	sort.SliceStable(p.Items, func(i, j int) bool { return naturalLess(p.Items[i].From, p.Items[j].From) })
 	for k, a := range dirs {
 		if a.mixed || a.to == "" {
 			continue
@@ -478,4 +482,36 @@ func addDir(dirs map[string]*agg, root, from, to string) {
 			a.mixed = true
 		}
 	}
+}
+
+// naturalLess compares case-insensitively, with runs of digits by their value ("- 9 -" before "- 10 -").
+func naturalLess(a, b string) bool {
+	ra, rb := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
+	i, j := 0, 0
+	for i < len(ra) && j < len(rb) {
+		if unicode.IsDigit(ra[i]) && unicode.IsDigit(rb[j]) {
+			si, sj := i, j
+			for i < len(ra) && unicode.IsDigit(ra[i]) {
+				i++
+			}
+			for j < len(rb) && unicode.IsDigit(rb[j]) {
+				j++
+			}
+			na := strings.TrimLeft(string(ra[si:i]), "0")
+			nb := strings.TrimLeft(string(rb[sj:j]), "0")
+			if len(na) != len(nb) {
+				return len(na) < len(nb)
+			}
+			if na != nb {
+				return na < nb
+			}
+			continue
+		}
+		if ra[i] != rb[j] {
+			return ra[i] < rb[j]
+		}
+		i++
+		j++
+	}
+	return len(ra)-i < len(rb)-j
 }

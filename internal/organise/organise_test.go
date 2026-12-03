@@ -144,6 +144,11 @@ func TestPlanClassifiesBooks(t *testing.T) {
 	e.books()
 	p := e.plan()
 	by := byFrom(p)
+	for i := 1; i < len(p.Items); i++ {
+		if strings.ToLower(p.Items[i].From) < strings.ToLower(p.Items[i-1].From) {
+			t.Errorf("plan is not sorted by path: %q before %q", p.Items[i-1].From, p.Items[i].From)
+		}
+	}
 	if p.Counts.Unchanged != 1 || p.Counts.Rename != 1 || p.Counts.Convert != 1 || p.Counts.Conflict != 0 {
 		t.Fatalf("counts %+v, items %+v", p.Counts, p.Items)
 	}

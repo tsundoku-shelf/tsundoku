@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media"
 )
 
@@ -665,33 +666,34 @@ func (o *opdsAPI) file(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// downloadName builds "<title>.<ext>" without anything a file system or header would choke on.
+// downloadName builds "<title>.<ext>" with a name that is valid on every file system, as the library
+// names its files (Windows-forbidden characters become their fullwidth look-alikes).
 func downloadName(title, format string) string {
-	title = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || strings.ContainsRune(`/\:*?"<>|`, r) {
-			return ' '
-		}
-		return r
-	}, title)
-	title = strings.Join(strings.Fields(title), " ")
-	title = strings.Trim(title, ". ")
-	if rs := []rune(title); len(rs) > 120 {
-		title = string(rs[:120])
-	}
+	title = library.SafeName(title)
 	if title == "" {
 		title = "book"
 	}
 	return title + "." + format
 }
 
+// asciiLookalikes maps the fullwidth look-alikes of SafeName to a sensible ASCII fallback.
+var asciiLookalikes = map[rune]string{
+	'／': "-", '＼': "-", '：': " -", '＊': "_", '？': "_", '＂': "'", '＜': "_", '＞': "_", '｜': "-",
+}
+
 // contentDisposition returns an attachment header with an ASCII fallback and the RFC 5987 name.
 func contentDisposition(name string) string {
-	ascii := strings.Map(func(r rune) rune {
-		if r < 0x20 || r > 0x7e || r == '"' || r == '\\' || r == '%' {
-			return '_'
+	var ab strings.Builder
+	for _, r := range name {
+		if m, ok := asciiLookalikes[r]; ok {
+			ab.WriteString(m)
+		} else if r < 0x20 || r > 0x7e || r == '"' || r == '\\' || r == '%' {
+			ab.WriteByte('_')
+		} else {
+			ab.WriteRune(r)
 		}
-		return r
-	}, name)
+	}
+	ascii := ab.String()
 	var enc strings.Builder
 	for _, c := range []byte(name) {
 		switch {

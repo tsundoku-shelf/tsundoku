@@ -12,7 +12,7 @@ func TestPlaceFollowsTheScanLayout(t *testing.T) {
 		{KindBook, Volume{Title: "Dune", Author: "Frank Herbert"}, "Frank Herbert/Dune.epub"},
 		{KindBook, Volume{Title: "Dune", Author: "Frank Herbert", Year: 1965}, "Frank Herbert/Dune (1965).epub"},
 		{KindBook, Volume{Title: "Dune Messiah", Author: "Frank Herbert", Series: "Dune", Number: n(2)}, "Frank Herbert/Dune/02 - Dune Messiah.epub"},
-		{KindBook, Volume{Title: "Who?", Author: "A/B"}, "A B/Who.epub"},
+		{KindBook, Volume{Title: "Who?", Author: "A/B"}, "A／B/Who？.epub"},
 		{KindBook, Volume{Title: "Loose"}, "Loose.epub"},
 		{KindManga, Volume{Title: "Berserk", Series: "Berserk", Number: n(3)}, "Berserk/Berserk v03.epub"},
 		// No series, no number.
@@ -30,5 +30,27 @@ func TestPlaceFollowsTheScanLayout(t *testing.T) {
 		if c.v.Number != nil && c.v.Series != "" && (pi.Number == nil || *pi.Number != *c.v.Number) {
 			t.Errorf("%q reads back as volume %v", c.want, pi.Number)
 		}
+	}
+}
+
+func TestSafeName(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"a/b", "a／b"}, {`a\b`, "a＼b"}, {"a:b", "a：b"}, {"a*b", "a＊b"}, {"a?b", "a？b"},
+		{`a"b`, "a＂b"}, {"a<b", "a＜b"}, {"a>b", "a＞b"}, {"a|b", "a｜b"},
+		{"a\x00b\tc\u007f", "abc"},
+		{"  a   b. . ", "a b"},
+		{"CON", "CON_"}, {"con", "con_"}, {"PRN", "PRN_"}, {"AUX", "AUX_"}, {"NUL", "NUL_"},
+		{"con.cbz", "con_.cbz"}, {"nul.txt", "nul_.txt"}, {"Com1", "Com1_"}, {"COM9", "COM9_"},
+		{"LPT1", "LPT1_"}, {"LPT9", "LPT9_"}, {"lpt5.epub", "lpt5_.epub"},
+		{"CONAN", "CONAN"}, {"console", "console"}, {"COM0", "COM0"}, {"COM10", "COM10"}, {"Con Air", "Con Air"},
+		{"Fate/Grand Order: X", "Fate／Grand Order： X"},
+		{"..", ""},
+	} {
+		if got := SafeName(c.in); got != c.want {
+			t.Errorf("SafeName(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+	if got := safeName("ああああ", 2); got != "ああ" {
+		t.Errorf("limit: %q", got)
 	}
 }
