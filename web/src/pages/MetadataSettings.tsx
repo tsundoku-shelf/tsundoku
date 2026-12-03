@@ -7,6 +7,7 @@ import { LibraryWriteback } from '../components/LibraryWriteback'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { errorText } from './errors'
+import { segStyle } from '../components/seg'
 
 const KINDS: MediaKind[] = ['book', 'manga', 'comic']
 const providersKey = ['metadata', 'providers']
@@ -37,7 +38,7 @@ export default function MetadataSettings() {
               <h2 id="meta-providers">{t('metadata.providersHeading')}</h2>
               <p>{t('metadata.orderHint')}</p>
             </div>
-            <div className="seg" role="group" aria-label={t('metadata.mediaType')}>
+            <div className="seg" style={segStyle(KINDS.length, KINDS.indexOf(kind))} role="group" aria-label={t('metadata.mediaType')}>
               {KINDS.map((k) => (
                 <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
                   {t(`kinds.${k}`)}

@@ -8,6 +8,7 @@ import { errorText } from '../../pages/errors'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
+import { segStyle } from '../seg'
 
 /** A score as a subtle bar with the percentage for screen readers. */
 export function Score({ value }: { value: number }) {
@@ -97,7 +98,7 @@ export function IdentifyDialog({
         <>
           <p className="muted small">{t('metadata.identify.intro')}</p>
           <form className="identify-form" onSubmit={submit}>
-            <div className="seg" role="group" aria-label={t('metadata.identify.provider')}>
+            <div className="seg" style={segStyle(providers.length, providers.findIndex((p) => p.id === provider))} role="group" aria-label={t('metadata.identify.provider')}>
               {providers.map((p) => (
                 <button key={p.id} type="button" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
                   {p.name}

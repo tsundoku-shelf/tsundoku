@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar'
 import { PencilIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { errorText } from './errors'
+import { segStyle } from '../components/seg'
 
 type Draft = {
   username: string
@@ -188,7 +189,7 @@ function UserSheet(props: {
           <span className="sheet-label" id="user-role">
             {t('fields.role')}
           </span>
-          <div className="seg stretch" role="group" aria-labelledby="user-role">
+          <div className="seg stretch" style={segStyle(3, ['reader', 'librarian', 'admin'].indexOf(d.role))} role="group" aria-labelledby="user-role">
             {(['reader', 'librarian', 'admin'] as const).map((r) => (
               <button key={r} type="button" aria-pressed={d.role === r} onClick={() => setD({ ...d, role: r })}>
                 {t(`roles.${r}`)}
