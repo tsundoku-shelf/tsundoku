@@ -1,0 +1,363 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AnimatePresence, motion } from 'motion/react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+import { api, type Library, type MediaKind } from '../api'
+import { PencilIcon, TickIcon } from '../components/icons'
+import { errorText } from './errors'
+import { LibrarySheet } from './LibrarySheet'
+import { FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from './libraryIcons'
+
+/** Admin page: create, edit, scan and remove libraries. */
+export default function Libraries() {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const libs = useQuery({
+    queryKey: ['libraries'],
+    queryFn: () => api<Library[]>('GET', '/libraries'),
+    // While a scan runs, follow its progress once a second.
+    refetchInterval: (q) => (q.state.data?.some((l) => l.scan?.running) ? 1000 : false),
+  })
+  const [editing, setEditing] = useState<Library | 'new' | null>(null)
+  const [removing, setRemoving] = useState<Library | null>(null)
+  const [toast, setToast] = useState('')
+  const timer = useRef<number>(undefined)
+  const flash = useCallback((text: string) => {
+    window.clearTimeout(timer.current)
+    setToast(text)
+    timer.current = window.setTimeout(() => setToast(''), 3200)
+  }, [])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const scan = useMutation({
+    mutationFn: (id: number) => api('POST', `/libraries/${id}/scan`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['libraries'] }),
+  })
+  const list = libs.data ?? []
+
+  return (
+    <div className="admin-page lb-page">
+      <div className="page-head">
+        <div className="page-head-text">
+          <h1 className="page-title">{t('libraries.title')}</h1>
+          <p className="page-meta lb-intro">{t('libraries.intro')}</p>
+        </div>
+        <div className="page-actions">
+          <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+            <PlusIcon />
+            {t('libraries.create')}
+          </button>
+        </div>
+      </div>
+      {libs.isError && <p className="error">{t('errors.network')}</p>}
+      {scan.isError && <p className="error">{errorText(t, scan.error)}</p>}
+
+      {libs.data && list.length > 0 && (
+        <div className="lb-list">
+          {list.map((l, i) => (
+            <LibraryCard key={l.id} library={l} index={i} at={libs.dataUpdatedAt} onScan={() => scan.mutate(l.id)} onEdit={() => setEditing(l)} />
+          ))}
+        </div>
+      )}
+
+      {libs.data && list.length === 0 && (
+        <section className="card lb-empty" aria-label={t('libraries.emptyTitle')}>
+          <div className="lb-empty-shelf" aria-hidden="true">
+            <ShelfArt kind="book" size={1.5} />
+          </div>
+          <h2>{t('libraries.emptyTitle')}</h2>
+          <p>{t('libraries.emptyText')}</p>
+          <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+            <PlusIcon />
+            {t('libraries.createFirst')}
+          </button>
+        </section>
+      )}
+
+      {editing && (
+        <LibrarySheet
+          key={editing === 'new' ? 'new' : editing.id}
+          library={editing === 'new' ? null : editing}
+          libraries={list}
+          onClose={() => setEditing(null)}
+          onDone={(text) => {
+            setEditing(null)
+            flash(text)
+          }}
+          onRemove={(l) => setRemoving(l)}
+        />
+      )}
+      <ConfirmRemove
+        library={removing}
+        onCancel={() => setRemoving(null)}
+        onDone={(name) => {
+          setRemoving(null)
+          setEditing(null)
+          flash(t('libraries.toast.removed', { name }))
+        }}
+      />
+      {createPortal(
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key="toast"
+              className="lb-toast"
+              role="status"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              <TickIcon size={16} />
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+    </div>
+  )
+}
+
+function PlusIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
+/** SQLite-style timestamps ("2026-01-02 03:04:05") are UTC without a zone. */
+function parseTime(s: string): Date {
+  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T') + 'Z')
+}
+
+function relative(date: Date, at: number, lang: string, justNow: string): string {
+  const secs = (date.getTime() - at) / 1000
+  if (Math.abs(secs) < 45) return justNow
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
+  const mins = Math.round(secs / 60)
+  if (Math.abs(mins) < 60) return rtf.format(mins, 'minute')
+  const hours = Math.round(secs / 3600)
+  if (Math.abs(hours) < 24) return rtf.format(hours, 'hour')
+  const days = Math.round(secs / 86400)
+  if (Math.abs(days) < 8) return rtf.format(days, 'day')
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(date)
+}
+
+function LibraryCard({ library: l, index, at, onScan, onEdit }: { library: Library; index: number; at: number; onScan: () => void; onEdit: () => void }) {
+  const { t, i18n } = useTranslation()
+  const scan = l.scan
+  const running = !!scan?.running
+  const phase = scan?.progress.phase
+  const reading = !!scan && phase === 'reading' && scan.progress.total > 0
+  const pct = !scan ? 0 : reading ? Math.round((scan.progress.done / scan.progress.total) * 100) : phase === 'cleanup' || phase === 'metadata' ? 100 : 0
+  const paths = l.paths && l.paths.length > 0 ? l.paths : l.root_path ? [l.root_path] : []
+  const finished = scan?.finished_at ? new Date(scan.finished_at).getTime() : 0
+  const added = !running && scan?.result && finished > at - 10 * 60 * 1000 ? scan.result.added : 0
+  const style = { '--lb-delay': `${Math.min(index, 6) * 70}ms` } as CSSProperties
+
+  return (
+    <section className="card lb-lib" aria-label={l.name} style={style}>
+      <ShelfArt kind={l.kind} />
+      <div className="lb-main">
+        <h2 className="lb-name">
+          {l.name}
+          {running && <span className="chip accent">{t('libraries.scan.running')}</span>}
+        </h2>
+        <div className="lb-meta">
+          <span>
+            <KindIcon kind={l.kind} />
+            {t(`kinds.${l.kind}`)}
+          </span>
+          <span>
+            <ModeIcon managed={l.mode === 'managed'} />
+            {t(`libraries.mode.${l.mode === 'managed' ? 'managed' : 'readonly'}`)}
+          </span>
+          <span>
+            {t(`libraries.groups.${l.kind}`, { count: l.series_count })} · {t(`libraries.units.${l.kind}`, { count: l.book_count })}
+          </span>
+          {l.mode === 'managed' && l.target_format && <span>{t('libraries.formatLabel', { format: l.target_format.toUpperCase() })}</span>}
+        </div>
+        <div className="lb-paths">
+          {paths.map((p) => (
+            <code key={p} className="lb-path" title={p}>
+              <FolderIcon size={13} />
+              <span className="lb-cut">
+                <bdi>{p}</bdi>
+              </span>
+            </code>
+          ))}
+        </div>
+      </div>
+      <div className="lb-side">
+        <div className="lb-scan" aria-live="off">
+          {running ? (
+            <>
+              <span>{reading ? t('libraries.scan.reading', { done: scan?.progress.done, total: scan?.progress.total }) : t(`libraries.scan.${phase === 'cleanup' || phase === 'metadata' ? phase : 'walking'}`)}</span>
+              <span className="lb-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t('libraries.scan.progress')}>
+                <i style={{ width: `${pct}%` }} />
+              </span>
+            </>
+          ) : (
+            <>
+              {scan?.error ? (
+                <span className="lb-failed">{t('libraries.scan.failed', { error: scan.error })}</span>
+              ) : (
+                <span>{l.last_scan_at ? t('libraries.scan.last', { when: relative(parseTime(l.last_scan_at), at, i18n.language, t('libraries.scan.now')) }) : t('libraries.scan.never')}</span>
+              )}
+              {added > 0 && <span className="lb-new">{t('libraries.scan.added', { count: added })}</span>}
+            </>
+          )}
+        </div>
+        <div className="row-actions">
+          <button type="button" className="btn" disabled={running} onClick={onScan}>
+            <RescanIcon spin={running} />
+            {t('libraries.scan.button')}
+          </button>
+          <button type="button" className="btn" onClick={onEdit} aria-label={`${t('libraries.edit')}: ${l.name}`}>
+            <PencilIcon />
+            {t('libraries.edit')}
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const SPINES = [
+  [12, 52],
+  [10, 60],
+  [14, 48],
+  [11, 56],
+]
+const LEAN = 12
+const ISSUES = [
+  [66, 0],
+  [62, 3],
+  [64, -2],
+  [58, 2],
+  [60, -1],
+]
+
+/**
+ * A small shelf picture per kind. Book: four spines, the last one leans on its neighbour. Manga:
+ * five equal volumes. Comic: a flat pile. Colours come from the theme's spine tokens. On hover one
+ * piece moves (see libraries.css).
+ */
+export function ShelfArt({ kind, size = 1 }: { kind: MediaKind; size?: number }) {
+  const sp = (n: number) => ({ '--c': `var(--spine-${n}-bg)`, '--f': `var(--spine-${n}-fg)` })
+  return (
+    <div className={`lb-art ${kind}`} aria-hidden="true" style={{ '--s': size } as CSSProperties}>
+      {kind === 'book' &&
+        SPINES.map(([w, h], i) => (
+          <span
+            key={i}
+            className={i === 3 ? 'lb-sp lean' : 'lb-sp'}
+            style={{ ...sp(i + 1), width: w, height: h, marginLeft: i === 3 ? Math.round(h * Math.sin((LEAN * Math.PI) / 180)) : undefined } as CSSProperties}
+          />
+        ))}
+      {kind === 'manga' &&
+        [0, 1, 2, 3, 4].map((i) => <span key={i} className="lb-sp lb-vol" style={sp(i < 3 ? 5 : 7) as CSSProperties} />)}
+      {kind === 'comic' && (
+        <div className="lb-pile">
+          {ISSUES.map(([w, dx], i) => (
+            <span key={i} className="lb-issue" style={{ ...sp(i + 1), width: w, '--dx': `${dx}px` } as CSSProperties} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The confirmation before a library is removed (role alertdialog, above the edit sheet). */
+function ConfirmRemove({ library, onCancel, onDone }: { library: Library | null; onCancel: () => void; onDone: (name: string) => void }) {
+  return createPortal(<AnimatePresence>{library && <ConfirmPanel key={library.id} library={library} onCancel={onCancel} onDone={onDone} />}</AnimatePresence>, document.body)
+}
+
+function ConfirmPanel({ library: l, onCancel, onDone }: { library: Library; onCancel: () => void; onDone: (name: string) => void }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const root = useRef<HTMLDivElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const remove = useMutation({
+    mutationFn: () => api('DELETE', `/libraries/${l.id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['libraries'] })
+      qc.invalidateQueries({ queryKey: ['users'] })
+      onDone(l.name)
+    },
+  })
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    cancel.current?.focus()
+    return () => before?.focus?.()
+  }, [])
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      onCancel()
+      return
+    }
+    if (e.key !== 'Tab' || !root.current) return
+    const items = [...root.current.querySelectorAll<HTMLElement>('button:not(:disabled)')]
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+  const counts = t('libraries.and', { a: t(`libraries.groups.${l.kind}`, { count: l.series_count }), b: t(`libraries.units.${l.kind}`, { count: l.book_count }) })
+
+  return (
+    <motion.div
+      className="lb-scrim"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
+      onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
+    >
+      <motion.div
+        ref={root}
+        className="lb-confirm"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="lb-confirm-title"
+        aria-describedby="lb-confirm-text"
+        onKeyDown={onKey}
+        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 10, scale: 0.98 }}
+        transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+      >
+        <h2 id="lb-confirm-title">{t('libraries.deleteTitle', { name: l.name })}</h2>
+        <div id="lb-confirm-text" className="lb-confirm-text">
+          <ul>
+            <li>{t('libraries.deleteGone', { counts })}</li>
+            <li>{t('libraries.deleteLost')}</li>
+          </ul>
+          <div className="lb-keep">
+            <ShieldOkIcon />
+            <div>{t('libraries.deleteKeep')}</div>
+          </div>
+        </div>
+        {remove.isError && <p className="error">{errorText(t, remove.error)}</p>}
+        <div className="lb-confirm-foot">
+          <button ref={cancel} type="button" className="btn" onClick={onCancel}>
+            {t('actions.cancel')}
+          </button>
+          <button type="button" className="btn primary danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            <TrashIcon />
+            {t('libraries.deleteConfirm')}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}

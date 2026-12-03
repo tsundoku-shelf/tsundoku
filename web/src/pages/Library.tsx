@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
+import { useAuth } from '../auth'
 import { api, type Book, type Library as Lib, type Paged, type Series } from '../api'
 import { libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
@@ -13,6 +14,7 @@ const PREVIEW = 24
 /** The whole library as shelves: one row per library, filtered by kind. */
 export default function Library() {
   const { t } = useTranslation()
+  const admin = useAuth().data?.user?.role === 'admin'
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Lib[]>('GET', '/libraries') })
   const [filter, setFilter] = useState<'all' | Lib['kind']>('all')
   const kinds = KINDS.filter((k) => libs.data?.some((l) => l.kind === k))
@@ -37,7 +39,17 @@ export default function Library() {
         )}
       </div>
       {libs.isError && <p className="error">{t('errors.network')}</p>}
-      {libs.data?.length === 0 && <p className="muted">{t('home.noLibraries')}</p>}
+      {libs.data?.length === 0 && (
+        <p className="muted">
+          {admin ? t('home.noLibrariesAdmin') : t('home.noLibraries')}
+          {admin && (
+            <>
+              {' '}
+              <Link to="/admin/libraries">{t('libraries.createLink')}</Link>
+            </>
+          )}
+        </p>
+      )}
       <div className="shelves">
         {shown.map((l) => (
           <section key={l.id} aria-labelledby={`lib-${l.id}`}>

@@ -5,6 +5,7 @@ import { useAuth } from './auth'
 import Account from './pages/Account'
 import Home from './pages/Home'
 import Layout from './pages/Layout'
+import Libraries from './pages/Libraries'
 import Library from './pages/Library'
 import LibraryView from './pages/LibraryView'
 import Login from './pages/Login'
@@ -66,6 +67,7 @@ export default function App() {
         <Route path="series/:id" element={<SeriesPage />} />
         <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
         {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
+        {user.role === 'admin' && <Route path="admin/libraries" element={<Libraries />} />}
         {user.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
         {user.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

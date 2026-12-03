@@ -152,3 +152,8 @@ export const MonitorIcon = ({ size = 16 }: { size?: number }) => (
     <path d="M8 20h8M12 16v4" />
   </Icon>
 )
+export const LibrariesIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M4 20h16M6 20V5h3v15M11 20V4h3v16M16 20l2-12 3 .5-2 11.5" />
+  </Icon>
+)
