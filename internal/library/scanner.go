@@ -117,7 +117,8 @@ type existingBook struct {
 	mtime int64
 	hash  string
 	// fp is the fingerprint of the metadata Tsundoku wrote into the file last (see writeback).
-	fp string
+	fp     string
+	number sql.NullFloat64
 }
 
 type job struct {
@@ -218,6 +219,7 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	// 1. Walk the folders and find new and changed files.
 	progress("walking", 0, 0)
 	var jobs []job
+	var numberFixes []numberFix
 	seen := make(map[string]bool, len(existing))
 	authorDirs := map[string]string{} // author folder (relative) -> root where it was found first
 	for _, root := range roots {
@@ -271,6 +273,13 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			if e, ok := existing[p]; ok {
 				if !opt.Force && e.size == j.size && e.mtime == j.mtime {
 					res.Unchanged++
+					if lib.Kind != KindBook {
+						// Cheap correction of numbers stored from a wrong embedded value.
+						if pi := parsePath(lib.Kind, rel); pi.NumberExplicit && pi.Number != nil &&
+							(!e.number.Valid || e.number.Float64 != *pi.Number) {
+							numberFixes = append(numberFixes, numberFix{id: e.id, path: p, old: e.number, number: *pi.Number})
+						}
+					}
 					return nil
 				}
 				j.bookID = e.id
@@ -282,6 +291,10 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		if walkErr != nil {
 			return res, walkErr
 		}
+	}
+
+	if err := s.applyNumberFixes(ctx, numberFixes); err != nil {
+		return res, err
 	}
 
 	// Files that are gone. They may show up among the new files under another name (moved).
@@ -396,9 +409,37 @@ func ignoredName(name string) bool {
 	return false
 }
 
+type numberFix struct {
+	id     int64
+	path   string
+	old    sql.NullFloat64
+	number float64
+}
+
+// applyNumberFixes sets the number of unchanged files whose file name holds a clear number that
+// differs from the stored one (a wrong embedded number was taken over by an earlier scan). Numbers
+// that were edited by hand, locked, or written by a provider are left alone.
+func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error {
+	for _, f := range fixes {
+		res, err := s.DB.ExecContext(ctx, `
+			UPDATE books SET number = ?, updated_at = datetime('now'), writeback_fp = NULL, writeback_spec = NULL
+			WHERE id = ?
+			  AND NOT EXISTS (SELECT 1 FROM book_locked_fields WHERE book_id = books.id AND field = 'number')
+			  AND NOT EXISTS (SELECT 1 FROM metadata_field_sources WHERE target_type = 'book' AND target_id = books.id AND field = 'number')`,
+			f.number, f.id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			s.log().Info("scan: corrected number from the file name", "path", f.path, "stored", f.old.Float64, "file_name", f.number)
+		}
+	}
+	return nil
+}
+
 func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*existingBook, error) {
 	rows, err := s.DB.QueryContext(ctx,
-		`SELECT id, path, size_bytes, COALESCE(mtime, 0), COALESCE(file_hash, ''), COALESCE(writeback_fp, '')
+		`SELECT id, path, size_bytes, COALESCE(mtime, 0), COALESCE(file_hash, ''), COALESCE(writeback_fp, ''), number
 		 FROM books WHERE library_id = ?`, libID)
 	if err != nil {
 		return nil, err
@@ -407,7 +448,7 @@ func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*exist
 	out := map[string]*existingBook{}
 	for rows.Next() {
 		e := &existingBook{}
-		if err := rows.Scan(&e.id, &e.path, &e.size, &e.mtime, &e.hash, &e.fp); err != nil {
+		if err := rows.Scan(&e.id, &e.path, &e.size, &e.mtime, &e.hash, &e.fp, &e.number); err != nil {
 			return nil, err
 		}
 		out[e.path] = e

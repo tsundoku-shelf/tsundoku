@@ -190,6 +190,10 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 	number := m.Number
 	if number == nil {
 		number = it.pi.Number
+	} else if it.pi.NumberExplicit && it.pi.Number != nil && *number != *it.pi.Number {
+		w.s.log().Info("scan: embedded number disagrees with the file name, using the file name",
+			"path", it.path, "embedded", *number, "file_name", *it.pi.Number)
+		number = it.pi.Number
 	}
 	year := m.Year
 	if year == 0 {

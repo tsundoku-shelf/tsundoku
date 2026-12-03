@@ -150,7 +150,7 @@ func metadataError(w http.ResponseWriter, err error) {
 		}
 	case errors.Is(err, metadata.ErrUnknownProvider):
 		writeError(w, http.StatusNotFound, "unknown provider")
-	case errors.Is(err, metadata.ErrTargetGone), errors.Is(err, sql.ErrNoRows):
+	case errors.Is(err, metadata.ErrTargetGone), errors.Is(err, metadata.ErrNotFound), errors.Is(err, sql.ErrNoRows):
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, metadata.ErrNoProviders):
 		writeError(w, http.StatusConflict, err.Error())

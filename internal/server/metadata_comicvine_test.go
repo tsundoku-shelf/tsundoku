@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -39,6 +40,8 @@ func comicVineStub(t *testing.T) *httptest.Server {
 			w.Write(read("volume.json"))
 		case r.URL.Path == "/issues/":
 			w.Write(read("issues_page1.json"))
+		case strings.Contains(r.URL.Path, "img_broken"):
+			w.WriteHeader(http.StatusForbidden)
 		case strings.HasPrefix(r.URL.Path, "/a/") || strings.HasSuffix(r.URL.Path, ".jpg"):
 			http.NotFound(w, r)
 		default:
@@ -145,4 +148,13 @@ func TestMetadataEditKeepsRolesOfFiles(t *testing.T) {
 		}
 	}
 	librarian.mustDo("PATCH", "/api/v1/books/1/metadata", `{"authors":[{"name":"X","role":"not a role!"}]}`, http.StatusBadRequest)
+}
+
+// A cover the provider refuses (ComicVine's img_broken.png answers 403) is "no cover": 404, not 500.
+func TestCandidateCoverRefusedByProviderIs404(t *testing.T) {
+	ts, admin, librarian, _, _ := metadataFixture(t)
+	registerComicVine(t, ts, admin)
+	ts.meta.AllowPrivateHosts = true
+	stub := comicVineStub(t)
+	librarian.mustDo("GET", "/api/v1/series/1/metadata/candidate-cover?provider=comicvine&url="+url.QueryEscape(stub.URL+"/a/img_broken.png"), "", http.StatusNotFound)
 }

@@ -288,3 +288,20 @@ func TestRateLimited(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestBrokenImagePlaceholderIsNoCover(t *testing.T) {
+	const broken = "https://comicvine.gamespot.com/a/bundles/phoenixsite/images/core/loose/img_broken.png"
+	body := `{"error":"OK","status_code":1,"results":[{"id":1,"name":"One Piece","start_year":"1997","resource_type":"volume",
+	 "image":{"original_url":"` + broken + `","super_url":"` + broken + `","medium_url":"` + broken + `"}}]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	got, err := comicvine.New(metadatatest.Client("comicvine"), goodKey, srv.URL).SearchSeries(context.Background(), metadata.Query{Title: "One Piece"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].CoverURL != "" {
+		t.Errorf("%+v", got)
+	}
+}

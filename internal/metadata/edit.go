@@ -698,7 +698,15 @@ func (s *Service) fetchImage(ctx context.Context, info *targetInfo, provider, ra
 	}
 	resp, err := a.Client.Do(ctx, Request{URL: u.String(), NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
 	if err != nil {
+		var he *HTTPError
+		if errors.As(err, &he) && he.Status >= 400 && he.Status < 500 && he.Status != http.StatusRequestTimeout && he.Status != http.StatusTooManyRequests {
+			// The provider refuses the image (placeholder, removed): there is no cover to show.
+			return nil, fmt.Errorf("download cover (HTTP %d): %w", he.Status, ErrNotFound)
+		}
 		return nil, fmt.Errorf("download cover: %w", err)
+	}
+	if resp.Status == http.StatusNotFound || resp.Status == http.StatusGone {
+		return nil, fmt.Errorf("download cover (HTTP %d): %w", resp.Status, ErrNotFound)
 	}
 	if resp.Status != http.StatusOK {
 		return nil, bad("url", "the cover could not be downloaded (HTTP %d)", resp.Status)

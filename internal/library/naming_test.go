@@ -23,6 +23,14 @@ func TestParsePath(t *testing.T) {
 			Series: "One Piece", SeriesDir: "One Piece", Title: "One Piece - Band 105", Number: f(105)}},
 		{KindManga, "Berserk Vol. 3.cb7", pathInfo{Series: "Berserk", Title: "Berserk Vol. 3", Number: f(3)}},
 		{KindManga, "Akira 2.cbr", pathInfo{Series: "Akira", Title: "Akira 2", Number: f(2)}},
+		{KindManga, "One Piece (2001)/One Piece - 009 - Tränen.cbz", pathInfo{
+			Series: "One Piece", SeriesYear: 2001, SeriesDir: "One Piece (2001)", Title: "Tränen", Number: f(9)}},
+		{KindManga, "One Piece (2001)/One Piece - 010 - O.K. Let's stand up!.cbz", pathInfo{
+			Series: "One Piece", SeriesYear: 2001, SeriesDir: "One Piece (2001)", Title: "O.K. Let's stand up!", Number: f(10)}},
+		{KindManga, "One Piece (2001)/One Piece - 011 - Der schlimmste Typ im Osten.cbz", pathInfo{
+			Series: "One Piece", SeriesYear: 2001, SeriesDir: "One Piece (2001)", Title: "Der schlimmste Typ im Osten", Number: f(11)}},
+		{KindManga, "Akira 02 - Kay.cbz", pathInfo{Series: "Akira", Title: "Kay", Number: f(2)}},
+		{KindManga, "Akira #3 - Kay.cbz", pathInfo{Series: "Akira", Title: "Kay", Number: f(3)}},
 		{KindComic, "Image/Saga (2012)/Saga #001 (2012).cbz", pathInfo{
 			Publisher: "Image", Series: "Saga", SeriesYear: 2012, SeriesDir: "Image/Saga (2012)",
 			Title: "Saga #001 (2012)", Number: f(1), Year: 2012}},
@@ -49,6 +57,7 @@ func samePathInfo(a, b pathInfo) bool {
 		return false
 	}
 	a.Number, b.Number = nil, nil
+	a.NumberExplicit, b.NumberExplicit = false, false
 	return a == b
 }
 
@@ -61,5 +70,25 @@ func TestSortNames(t *testing.T) {
 	}
 	if got := sortTitle("The Expanse"); got != "Expanse, The" {
 		t.Errorf("sortTitle = %q", got)
+	}
+}
+
+func TestParsePathNumberExplicit(t *testing.T) {
+	for _, tc := range []struct {
+		kind     Kind
+		rel      string
+		explicit bool
+		number   float64
+		title    string
+	}{
+		{KindManga, "One Piece (2001)/One Piece - 042 - Die Piraten vs. CP 9.cbz", true, 42, "Die Piraten vs. CP 9"},
+		{KindManga, "One Piece (2001)/One Piece - 064 - 100.000 vs. 10.cbz", true, 64, "100.000 vs. 10"},
+		{KindManga, "Berserk/Berserk v03.cbz", true, 3, "Berserk v03"},
+		{KindManga, "Akira/Akira 2.cbz", false, 2, "Akira 2"},
+	} {
+		got := parsePath(tc.kind, tc.rel)
+		if got.Number == nil || *got.Number != tc.number || got.NumberExplicit != tc.explicit || got.Title != tc.title {
+			t.Errorf("%q: got %+v (number %v), want number %v explicit %v title %q", tc.rel, got, num(got.Number), tc.number, tc.explicit, tc.title)
+		}
 	}
 }

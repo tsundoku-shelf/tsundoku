@@ -19,6 +19,10 @@ import (
 // Service runs the metadata jobs in the background and offers what the HTTP API needs. Everything
 // that talks to providers happens in the workers; API calls only change the database or enqueue jobs.
 type Service struct {
+	// idWritten holds targets whose provider ID was set by a confirmed match and still has to be
+	// written into the files (Target -> true).
+	idWritten sync.Map
+
 	DB       *sql.DB
 	DataDir  string // covers go to DataDir/covers, like the scanner's
 	Registry *Registry
@@ -363,6 +367,7 @@ func (s *Service) Resolve(ctx context.Context, t Target, provider, action, exter
 		return MatchState{}, err
 	}
 	pi, ok := s.Registry.Info(provider)
+	oldPins, _ := loadProviderIDs(ctx, s.DB, t)
 	switch {
 	case !ok:
 		return MatchState{}, &InvalidError{Msg: "unknown provider"}
@@ -416,6 +421,11 @@ func (s *Service) Resolve(ctx context.Context, t Target, provider, action, exter
 		return m, err
 	}
 	if action != ActionReject {
+		if oldPins[strings.ToLower(provider)] != externalID {
+			// The ID is stored already, so the refresh would find nothing new to write when every
+			// field is set; it still has to reach the files (series.nfo, ComicInfo).
+			s.idWritten.Store(t, true)
+		}
 		if _, err := s.Queue.Enqueue(ctx, JobRefresh, PriorityRequest, true, t); err != nil {
 			return m, err
 		}

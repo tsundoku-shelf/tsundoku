@@ -10,6 +10,7 @@ package mangadex
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"regexp"
@@ -118,6 +119,40 @@ func (p *Provider) Info() metadata.Info { return Info() }
 
 // localized is a map from language code to text.
 type localized map[string]string
+
+// UnmarshalJSON is tolerant: MangaDex sends objects (language -> text), but some fields (for
+// example the description of a related resource) may be a plain string, an array or null.
+func (l *localized) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	*l = nil
+	if len(b) == 0 {
+		return nil
+	}
+	switch b[0] {
+	case '{':
+		m := map[string]json.RawMessage{}
+		if err := json.Unmarshal(b, &m); err != nil {
+			return err
+		}
+		out := make(localized, len(m))
+		for k, raw := range m {
+			var v string
+			if json.Unmarshal(raw, &v) == nil {
+				out[k] = v
+			}
+		}
+		*l = out
+	case '"':
+		var v string
+		if err := json.Unmarshal(b, &v); err != nil {
+			return err
+		}
+		if strings.TrimSpace(v) != "" {
+			*l = localized{"en": v}
+		}
+	}
+	return nil
+}
 
 type resource struct {
 	ID         string `json:"id"`

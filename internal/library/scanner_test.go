@@ -521,3 +521,35 @@ func TestScanIgnoresTheConversionWorkingFolder(t *testing.T) {
 		t.Errorf("scan: %+v", res)
 	}
 }
+
+func TestFileNameNumberBeatsWrongComicInfo(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	png := mediatest.File{Name: "01.png", Data: mediatest.PNG(20, 30, color.RGBA{B: 255, A: 255})}
+	e.write("One Piece (2001)/One Piece - 042 - Die Piraten vs. CP 9.cbz", mediatest.Zip(png,
+		mediatest.ComicInfo("Series", "One Piece", "Number", "9", "Volume", "2001")))
+	e.write("One Piece (2001)/One Piece - 064 - 100.000 vs. 10.cbz", mediatest.Zip(png,
+		mediatest.ComicInfo("Series", "One Piece", "Number", "10", "Volume", "2001")))
+	e.scan(false)
+	q := `SELECT number FROM books WHERE path LIKE ?`
+	if got := e.str(q, "%042%"); got != "42" {
+		t.Errorf("042: number = %q, want 42", got)
+	}
+	if got := e.str(q, "%064%"); got != "64" {
+		t.Errorf("064: number = %q, want 64", got)
+	}
+
+	// Numbers stored by an older version are corrected by a normal rescan of unchanged files,
+	// unless they are locked.
+	e.db.Exec(`UPDATE books SET number = 9 WHERE path LIKE '%042%'`)
+	e.db.Exec(`UPDATE books SET number = 10 WHERE path LIKE '%064%'`)
+	e.db.Exec(`INSERT INTO book_locked_fields SELECT id, 'number' FROM books WHERE path LIKE '%064%'`)
+	if res := e.scan(false); res.Unchanged != 2 {
+		t.Fatalf("unchanged = %d, want 2", res.Unchanged)
+	}
+	if got := e.str(q, "%042%"); got != "42" {
+		t.Errorf("rescan 042: number = %q, want 42", got)
+	}
+	if got := e.str(q, "%064%"); got != "10" {
+		t.Errorf("rescan 064 (locked): number = %q, want 10", got)
+	}
+}
