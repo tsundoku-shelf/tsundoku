@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { ApiError, api, type User } from '../api'
 import { ClientLogo } from '../components/ClientLogo'
 import { Sheet } from '../components/Sheet'
+import { segStyle } from '../components/seg'
 import { Cover } from '../components/shelf/Cover'
 import {
   downloadsStatusKey,
@@ -109,7 +110,7 @@ export default function Requests({ user }: { user: User }) {
             <Svg d={PATH.search} size={18} />
             <input type="search" value={query} placeholder={t('req.search.placeholder')} aria-label={t('req.search.placeholder')} onChange={(e) => setQuery(e.target.value)} enterKeyHint="search" autoComplete="off" />
           </label>
-          <div className="seg" role="group" aria-label={t('req.search.type')}>
+          <div className="seg" style={segStyle(TYPES.length, TYPES.indexOf(type))} role="group" aria-label={t('req.search.type')}>
             {TYPES.map((k) => (
               <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}>
                 {t(k === 'all' ? 'req.type.all' : `kinds.${k}`)}
@@ -219,7 +220,7 @@ function RequestsList({ staff }: { staff: boolean }) {
   const tabs: RequestFilter[] = staff ? ['open', 'pending', 'done'] : ['open', 'done']
   return (
     <section className="req-list" aria-label={t('req.title')}>
-      <div className="seg req-tabs" role="group" aria-label={t('req.filter')}>
+      <div className="seg req-tabs" style={segStyle(tabs.length, tabs.indexOf(filter))} role="group" aria-label={t('req.filter')}>
         {tabs.map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
             {t(`req.tab.${f}`)}
