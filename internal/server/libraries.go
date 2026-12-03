@@ -562,6 +562,10 @@ func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	if err := a.attachProgress(r, u.ID, books); err != nil {
+		serverError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"series": s, "books": books})
 }
 
@@ -653,37 +657,41 @@ func (a *libraryAPI) continueBooks(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	if len(books) > 0 {
-		idx := map[int64]*bookJSON{}
-		ph := make([]string, len(books))
-		args := []any{u.ID}
-		for i := range books {
-			idx[books[i].ID] = &books[i]
-			ph[i] = "?"
-			args = append(args, books[i].ID)
-		}
-		rows, err := a.db.QueryContext(r.Context(), `SELECT book_id, percent, updated_at FROM read_progress
-			WHERE user_id = ? AND book_id IN (`+strings.Join(ph, ",")+`)`, args...)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var id int64
-			var p progressJSON
-			if err := rows.Scan(&id, &p.Percent, &p.UpdatedAt); err != nil {
-				serverError(w, err)
-				return
-			}
-			idx[id].Progress = &p
-		}
-		if err := rows.Err(); err != nil {
-			serverError(w, err)
-			return
-		}
+	if err := a.attachProgress(r, u.ID, books); err != nil {
+		serverError(w, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, books)
+}
+
+// attachProgress fills in the user's reading progress of the given books.
+func (a *libraryAPI) attachProgress(r *http.Request, userID int64, books []bookJSON) error {
+	if len(books) == 0 {
+		return nil
+	}
+	idx := map[int64]*bookJSON{}
+	ph := make([]string, len(books))
+	args := []any{userID}
+	for i := range books {
+		idx[books[i].ID] = &books[i]
+		ph[i] = "?"
+		args = append(args, books[i].ID)
+	}
+	rows, err := a.db.QueryContext(r.Context(), `SELECT book_id, percent, updated_at FROM read_progress
+		WHERE user_id = ? AND book_id IN (`+strings.Join(ph, ",")+`)`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var p progressJSON
+		if err := rows.Scan(&id, &p.Percent, &p.UpdatedAt); err != nil {
+			return err
+		}
+		idx[id].Progress = &p
+	}
+	return rows.Err()
 }
 
 // newVolumes lists volumes that arrived in a series more than an hour after its earliest other

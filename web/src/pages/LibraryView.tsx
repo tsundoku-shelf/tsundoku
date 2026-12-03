@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { motion } from 'motion/react'
 import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
@@ -10,6 +9,7 @@ import { ReviewLink } from '../components/ReviewLink'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
 import { splitRows, useWidth } from '../components/shelf/rows'
+import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
 import { useLoadMore } from '../components/useLoadMore'
 import { BackButton } from './BackButton'
 
@@ -46,7 +46,11 @@ export default function LibraryView() {
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data])
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
-  const rows = useMemo(() => splitRows(items, width, itemSize), [items, width])
+  const compact = useMedia(COMPACT_QUERY)
+  const rows = useMemo(() => {
+    const m = shelfMetrics(compact)
+    return splitRows(items, width, (it) => itemSize(it, compact), m.gap, m.pad)
+  }, [items, width, compact])
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = q
   const sentinel = useLoadMore(() => void fetchNextPage(), !!hasNextPage && !isFetchingNextPage)
 
@@ -56,30 +60,28 @@ export default function LibraryView() {
     <div className="page-wide">
       <div className="page-head">
         <BackButton to="/library" label={t('library.title')} />
-        <div className="head-text">
-          <h1>{lib?.name}</h1>
+        <div className="page-head-text">
+          <h1 className="page-title">{lib?.name}</h1>
           {lib && (
-            <span className="meta">
+            <span className="page-meta">
               {t('library.series', { count: lib.series_count })} · {t('library.volumes', { count: lib.book_count })}
             </span>
           )}
         </div>
-        {canRefresh && lib && <ReviewLink libraryId={lib.id} />}
-        {canRefresh && lib && <MetadataRefresh libraryId={lib.id} />}
+        {canRefresh && lib && (
+          <div className="page-actions">
+            <ReviewLink libraryId={lib.id} />
+            <MetadataRefresh libraryId={lib.id} />
+          </div>
+        )}
       </div>
       {q.isError && <p className="error">{t('errors.network')}</p>}
       {q.isSuccess && items.length === 0 && !hasNextPage && <p className="muted">{t('library.empty')}</p>}
       <div ref={box} className="shelves">
-        {rows.map((row, i) => (
-          <motion.div
-            key={itemKey(row[0])}
-            className="shelf-row"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: Math.min(i, 5) * 0.06 }}
-          >
+        {rows.map((row) => (
+          <div key={itemKey(row[0])} className="shelf-row">
             <Shelf entries={row.map((it) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)))} />
-          </motion.div>
+          </div>
         ))}
         <div ref={sentinel} className="sentinel" aria-hidden="true" />
       </div>

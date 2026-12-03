@@ -1,0 +1,41 @@
+/* Library, one library and series pages: page head, series card, shelf sections.
+   Loaded after index.css and ui.css (see main.tsx). Shelf and book styles are in components/shelf/shelf.css. */
+
+/* Page head: back button, title, button group on the right; the filled button is rightmost (ui.css .page-actions) */
+.page-wide .page-head { flex-wrap: nowrap; gap: 18px; min-height: 52px; }
+.page-wide .page-head .page-title { font-size: 36px; }
+.page-head-text { align-self: center; }
+.page-head .page-meta { font-size: 14px; }
+.page-actions .refresh { display: contents; }
+/* Status of the metadata refresh sits left of the buttons, never between them */
+.page-actions [role='status'] { order: -1; font-size: 13px; text-align: right; }
+.btn .count {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; font-size: 12px; font-weight: 700;
+  color: var(--on-accent); background: var(--accent); border: var(--ui-chip-border); border-radius: var(--ui-chip-radius);
+}
+.page-wide .shelves { gap: 22px; }
+.page-wide .section-head { margin-bottom: 4px; }
+.section-head .meta { font-size: 13px; color: var(--muted); }
+
+/* Series card: cover, summary, facts */
+.series-card {
+  display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 32px; align-items: start; padding: 28px; min-width: 0;
+  color: var(--fg); background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+}
+.series-cover { --shelf-h: 255px; display: block; width: 170px; }
+.series-text { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.series-summary { margin: 0; max-width: 66ch; font-size: 15px; line-height: 1.6; }
+.series-card .chips { margin: 0; padding: 0; list-style: none; }
+.series-card .chip { min-height: 0; padding: 0 9px; cursor: default; }
+
+@media (max-width: 720px) {
+  .page-wide .page-head { flex-wrap: wrap; gap: 12px; min-height: 0; }
+  .page-wide .page-head .page-title { font-size: 28px; }
+  .page-actions .seg { flex: 1; display: grid; }
+  .page-actions [role='status'] { flex: 1 0 100%; text-align: left; order: 1; }
+  .series-card { grid-template-columns: 96px minmax(0, 1fr); gap: 14px 16px; padding: 16px; }
+  .series-cover { --shelf-h: 144px; width: 96px; }
+  .series-text { display: contents; }
+  .series-summary { grid-column: 1 / -1; grid-row: 2; font-size: 14px; }
+  .series-card .chips { grid-column: 2; grid-row: 1; align-self: end; }
+}

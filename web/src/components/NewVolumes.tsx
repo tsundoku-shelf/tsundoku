@@ -11,11 +11,11 @@ export function NewVolumes() {
   if (!q.data || q.data.length === 0) return null
   const num = new Intl.NumberFormat(i18n.language)
   return (
-    <section aria-labelledby="h-newvol" className="aside-card">
-      <h2 id="h-newvol" className="label">
-        {t('home.newVolumes.title')}
-      </h2>
-      <div className="card">
+    <section aria-labelledby="h-newvol" className="card side-card">
+      <div className="card-head">
+        <h2 id="h-newvol">{t('home.newVolumes.title')}</h2>
+      </div>
+      <div>
         <ul className="newvol-list">
           {q.data.map((b) => (
             <li key={b.id} className="newvol-item">

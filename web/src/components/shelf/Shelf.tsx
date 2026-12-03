@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { ShelfBoard } from './ShelfBoard'
 
-export type ShelfTag = { text: string; fresh?: boolean; progress?: number }
+export type ShelfTag = { text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number }
 
 export type ShelfEntry = {
   key: string | number
@@ -32,7 +32,7 @@ export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; heigh
               {entries.map((e) => (
                 <div key={e.key} className="shelf-tag-cell" style={{ width: e.width }}>
                   {e.tag && (
-                    <span className={`tag${e.tag.fresh ? ' tag-new' : ''}`}>{e.tag.text}</span>
+                    <span className={`tag${e.tag.fresh ? ' tag-new' : ''}${e.tag.read ? ' tag-read' : ''}`}>{e.tag.text}</span>
                   )}
                   {e.tag?.progress !== undefined && e.tag.progress > 0 && (
                     <span className="mini-bar" aria-hidden="true">

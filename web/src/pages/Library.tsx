@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
@@ -21,30 +20,28 @@ export default function Library() {
   return (
     <div className="page-wide">
       <div className="page-head">
-        <h1>{t('library.title')}</h1>
+        <div className="page-head-text">
+          <h1 className="page-title">{t('library.title')}</h1>
+        </div>
         {kinds.length > 1 && (
-          <div role="group" aria-label={t('library.filter')} className="chips">
-            {(['all', ...kinds] as const).map((k) => (
-              <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                {k === 'all' ? t('library.all') : t(`kinds.${k}`)}
-              </button>
-            ))}
+          <div className="page-actions">
+            <div role="group" aria-label={t('library.filter')} className="seg">
+              {(['all', ...kinds] as const).map((k) => (
+                <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                  {k === 'all' ? t('library.all') : t(`kinds.${k}`)}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
       {libs.isError && <p className="error">{t('errors.network')}</p>}
       {libs.data?.length === 0 && <p className="muted">{t('home.noLibraries')}</p>}
       <div className="shelves">
-        {shown.map((l, i) => (
-          <motion.section
-            key={l.id}
-            aria-labelledby={`lib-${l.id}`}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: Math.min(i, 6) * 0.07 }}
-          >
+        {shown.map((l) => (
+          <section key={l.id} aria-labelledby={`lib-${l.id}`}>
             <LibraryShelf library={l} />
-          </motion.section>
+          </section>
         ))}
       </div>
     </div>
