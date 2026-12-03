@@ -1,8 +1,9 @@
 # Format conversion
 
 Files in a **managed** library are converted into the library's **target format**. Read-only libraries are
-never touched. This page describes stage 1: the conversion engine, its queue and API. What it does not
-do yet is in [Not yet](#not-yet).
+never touched. This page describes the conversion engine, its queue and API (stage 1), and naming
+templates and "organise library" for existing collections (stage 2). What it does not do yet is in
+[Not yet](#not-yet).
 
 ## What is converted
 
@@ -60,9 +61,8 @@ gives a clear message such as `ebook-convert not found; it is included in the Do
   library does not: the collection that was there is "existing", not new.
 - The request importer queues the books it placed, after its scan registered them. The import does not
   wait for the conversion.
-- Changing `target_format` queues nothing. Converting an existing collection will be an explicit action
-  with a preview (stage 2). The service already has `EnqueueLibrary`, one `INSERT ... SELECT` for a whole
-  library, for that.
+- Changing `target_format` (or a naming template) changes nothing on disk. An existing collection is only
+  converted and renamed by the explicit [organise](#organise-a-library) action, after a preview.
 - `POST /api/v1/books/{id}/convert` queues one book by hand.
 
 Jobs live in the `conversions` table, so the queue survives restarts: on start, jobs that were `running`
@@ -107,8 +107,102 @@ paths (`source_path`, `backup_path`, `output_path`) are only shown to admins; ev
 A job: `id`, `book_id`, `book_title`, `library_id`, `source_name`, `source_format`, `target_format`,
 `status`, `error`, `created_at`, `started_at`, `finished_at`, `can_restore`.
 
-Library settings (`POST /api/v1/libraries`, `PATCH /api/v1/libraries/{id}`, returned by `GET`; admin):
+Library settings (`POST /api/v1/libraries`, `PATCH /api/v1/libraries/{id}`, returned by `GET`; admin; the naming templates are described [below](#naming-templates)):
 `convert_pdf` (bool, default `false`) and `originals_keep_days` (`-1`, `0` or up to 3650; default `30`).
+
+## Naming templates
+
+A managed library names the files it places (imports) and, on request, the files it already has with
+two templates: `naming_template` for books **with** a series and `naming_template_noseries` for books
+without one. `null` (the UI's "Standard") means the layout Tsundoku has always used, which is exactly what
+`library.Place` produces; the defaults, written as templates, are
+
+| Type | With series | Without series |
+|---|---|---|
+| Books | `{author}/{series}/{number:00} - {title}` | `{author}/{title} ({year})` |
+| Manga | `{series}/{series} v{number:00}` | `{title}/{title} v{number:00}` |
+| Comics | `{series} ({series_year})/{series} #{number:000} ({year})` | `{title} ({year})/{title} #{number:000} ({year})` |
+
+(For books the default needs an author; without one Place drops the series. Tests pin both to each other.)
+
+`/` separates folders, the extension is added. Tokens are written in English and are case-insensitive:
+`{author}`, `{author_sort}` (Pratchett, Terry), `{series}`, `{series_year}` (comics), `{number}`,
+`{number:00}` / `{number:000}` (integer part padded, a fraction is kept: 1.5 becomes `01.5`), `{title}`,
+`{year}`, `{publisher}`, `{language}`, `{isbn}`. German names (`{Autor}`, `{Autor sortiert}`, `{Serie}`,
+`{Nummer}`, `{Titel}`, `{Jahr}`, `{Verlag}`, `{Sprache}`) are accepted and stored as the English ones; the
+web UI shows the names in the user's language.
+
+**Empty values collapse**, so one template serves books with and without a year or number:
+
+- An empty token disappears together with the literal text in front of it: `{number:00} - {title}` without
+  a number is `{title}`, `{series} v{number}` is `{series}`.
+- Separators left over at the start by an empty first token are dropped.
+- A bracket group containing tokens, `(...)` or `[...]`, disappears with its brackets when all its tokens
+  are empty: `{title} ({year})` without a year is `{title}`.
+- A folder that comes out empty is left out. An empty file name makes the book unplaceable (it is skipped).
+- Every piece goes through `SafeName` (no separators or reserved characters, no leading or trailing dots,
+  120 characters per value), so values never add folders.
+
+**Validation** (on save and in the preview): only known tokens, `{title}` or `{series}` with `{number}`
+present, no `..`, no absolute path or backslash, no empty folder name, balanced braces. Errors carry a
+stable `code` (`unknown_token`, `missing_title`, `absolute_path`, `parent_path`, `empty_segment`,
+`unclosed_brace`, `empty`).
+
+The scanner derives series and number from the folders (see [scanning](scanning.md)), so a template should
+keep the series as a folder (`{author}/{series}/...`) for a later full rescan to find it again.
+
+The request importer uses the templates for new files (an existing series folder still wins). Saving a
+template touches no file. `POST /api/v1/libraries/{id}/naming/preview` (admin) takes
+`{"naming_template", "naming_template_noseries"}` and answers `{"examples": [...], "errors": {...}}`: three
+books of the library named with the unsaved templates (one with a series, one without, from real books where
+there are some, else built-in samples marked `sample`), and an error per field.
+
+## Organise a library
+
+"Organise" brings the existing files of a managed library in line with its templates and target format. It
+never runs by itself.
+
+**Plan.** `GET /api/v1/libraries/{id}/organise?filter=all|rename|convert|conflict&limit=&cursor=` answers
+`{"counts": {rename, convert, conflict, unchanged}, "items": [{book_id, from, to, from_format, to_format,
+kind, conflict_reason}], "next_cursor"}` (`limit` 100, at most 500; the cursor is an offset). Paths are
+relative to the library folder. It is computed in one pass over the library's books (books, series, first
+author, metadata, no per-file reads) and cached for two minutes, keyed by the library's books, series and
+settings, so paging is cheap; only the targets of books that change are looked at on disk. A book is
+
+- `rename`: the template gives another path;
+- `convert`: its format needs converting ([`Needs`](#what-is-converted)); `to` has the new extension and may
+  also have a new folder or name;
+- `conflict`, skipped: `duplicate_target` (two books map to one path, or a book already is there),
+  `target_exists` (another book or file is at the target), `no_name` (the template gives no file name),
+  `outside_library`, `busy` (a conversion is queued or running);
+- unchanged: only counted.
+
+**Apply.** `POST /api/v1/libraries/{id}/organise` (202; 409 if one runs; 400 for a read-only library, which
+the service also refuses itself) computes the plan again and then, in the background:
+
+1. Moves files, in batches of 50 under the library lock the scanner and conversions use. For each file the
+   `books.path` update runs in a transaction that commits after the rename worked. The book keeps its ID,
+   so reading progress, metadata and request links stay.
+2. Keeps folders together: if all books below a folder go below one new folder, the files in it that are not
+   books (`series.nfo`, `author.nfo`, `cover.jpg`) move along (never over an existing file), and the series
+   row follows its folder. Folders that are empty afterwards (or hold only `.DS_Store`, `Thumbs.db`) are
+   removed, never the library folder or anything outside it.
+3. Queues the conversions of the moved books, one by one, through the queue of stage 1. They run in the
+   background; originals are kept as the library's `originals_keep_days` says.
+
+A file that vanished or changed since the plan is skipped and counted. `GET .../organise/status` answers
+`{running, total, done, renamed, converted, queued, failed, skipped, current, error, cancelled, phase}`
+(`converted` and `failed` follow the queued conversions, also after the run ended); `DELETE .../organise`
+stops after the current file (files already moved stay). Libraries that are organising carry `organise`
+(`running`, `done`, `total`) in `GET /libraries`.
+
+**If it is interrupted** (crash, power loss): each move is a transaction around the rename. A crash before
+the commit leaves the file under its new name and the row with the old path; the next scan sees a missing
+and a new file with the same hash and records a move (same book ID). A crash after the commit is complete.
+Folder sidecars and series rows are tidied after the moves; if that part did not run, a full rescan
+recreates the series from the folders. Starting the apply again plans what is left.
+
+Admins and librarians (for their libraries) may plan and apply; the preview needs an admin.
 
 ## Configuration
 
@@ -122,7 +216,7 @@ it fail with a message and are retried by hand (`retry`) once it is installed.
 
 ## Not yet
 
-- A preview and an action to convert a library's existing files (stage 2), and any web UI.
+- A list of conversion jobs in the web UI (the API has it); a failed conversion is retried with the API.
 - Backups of a deleted library are left on disk.
 - A crash in the middle of the swap (between the rename and the database update) can leave the converted
   file next to its original; the next scan then lists it as a new book.

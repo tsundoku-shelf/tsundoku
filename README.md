@@ -34,13 +34,19 @@ Every library has a type (book, manga, comic) and a **mode**:
   converts them into the target format
 - **read-only**: folders and files are never touched
 
-Default naming in *managed* mode:
+Default naming in *managed* mode (the **Standard** scheme):
 
 | Type | Template |
 |---|---|
-| Books | `{Author}/{Series}/{Number} - {Title}.epub`, without a series `{Author}/{Title} ({Year}).epub` |
-| Manga | `{Series}/{Series} v01.cbz` (one file per volume) |
-| Comics | `{Publisher}/{Series} ({Start year})/{Series} #001 ({Year}).cbz` |
+| Books | `{author}/{series}/{number:00} - {title}.epub`, without a series `{author}/{title} ({year}).epub` |
+| Manga | `{series}/{series} v01.cbz` (one file per volume) |
+| Comics | `{series} ({series_year})/{series} #001 ({year}).cbz` |
+
+Each library can use its own **naming templates** instead, one for books with a series and one for books
+without (tokens such as `{author}`, `{author_sort}`, `{series}`, `{number:00}`, `{title}`, `{year}`; empty
+values collapse cleanly). They apply to new files, and to existing files when you press **Organise** on a
+managed library: a preview lists every rename and conversion, nothing is touched before you apply it.
+See [Format conversion](docs/conversion.md#naming-templates).
 
 Metadata is also kept on disk, so the library stays complete without Tsundoku:
 
