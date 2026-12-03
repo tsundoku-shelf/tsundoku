@@ -16,14 +16,17 @@ export function useWidth(ref: RefObject<HTMLElement | null>) {
 
 /**
  * Gap that spreads a full row evenly over the width: (inner width - n * item) / (n - 1), n being the longest row.
- * Never below `gap`, never above `gap * cap`. A single row is not stretched. Use the same gap on every row so the columns line up.
+ * Never below `gap`. Only when the longest row is full (no further whole item fits), also if it is the only row.
+ * Use the same gap on every row so the columns line up.
  */
-export function justifyGap(rows: unknown[][], width: number, item: number, gap: number, pad: number, cap = 2): number {
-  if (!width || rows.length < 2) return gap
+export function justifyGap(rows: unknown[][], width: number, item: number, gap: number, pad: number): number {
+  if (!width || rows.length === 0) return gap
   const n = Math.max(...rows.map((r) => r.length))
-  if (n < 2) return gap
+  // Only a full board is spread out: one where no further whole book fits.
+  const fits = Math.floor((width - pad + gap) / (item + gap))
+  if (n < 2 || n < fits) return gap
   const g = Math.floor(((width - pad - n * item) / (n - 1)) * 100) / 100
-  return Math.min(gap * cap, Math.max(gap, g))
+  return Math.max(gap, g)
 }
 
 /**
