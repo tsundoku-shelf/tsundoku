@@ -18,49 +18,60 @@ export default function MetadataSettings() {
   const { t } = useTranslation()
   const providers = useQuery({ queryKey: providersKey, queryFn: () => api<MetadataProvider[]>('GET', '/metadata/providers') })
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
+  const [kind, setKind] = useState<MediaKind>('book')
 
   return (
-    <>
-      <div className="title-row">
-        <h1>{t('metadata.title')}</h1>
+    <div className="admin-page">
+      <div className="page-head">
+        <div className="page-head-text">
+          <h1 className="page-title">{t('metadata.title')}</h1>
+          <span className="page-meta">{t('metadata.intro')}</span>
+        </div>
       </div>
-      <p className="muted">{t('metadata.intro')}</p>
       <Jobs />
       {providers.isError && <p className="error">{t('errors.network')}</p>}
-      {providers.data &&
-        KINDS.map((kind, i) => (
-          <motion.section
-            key={kind}
-            aria-labelledby={`meta-${kind}`}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.05 + i * 0.07 }}
-          >
-            <KindGroup kind={kind} providers={providers.data.filter((p) => p.media_types.includes(kind))} />
-          </motion.section>
-        ))}
-      {libs.data && libs.data.length > 0 && (
-        <section className="card" aria-labelledby="meta-libraries">
-          <h2 id="meta-libraries">{t('metadata.libraries')}</h2>
-          <p className="muted small">{t('metadata.librariesHint')}</p>
-          <ul className="list">
-            {libs.data.map((l) => (
-              <li key={l.id} className="lib-row">
-                <span>
-                  <strong>{l.name}</strong>
-                  <span className="badge">{t(`kinds.${l.kind}`)}</span>
-                </span>
-                <span className="lib-actions">
-                  <ReviewLink libraryId={l.id} always />
-                  <MetadataRefresh libraryId={l.id} />
-                </span>
-                <LibraryWriteback library={l} />
-              </li>
-            ))}
-          </ul>
+      {providers.data && (
+        <section className="card" aria-labelledby="meta-providers">
+          <div className="card-head split">
+            <div>
+              <h2 id="meta-providers">{t('metadata.providersHeading')}</h2>
+              <p>{t('metadata.orderHint')}</p>
+            </div>
+            <div className="seg" role="group" aria-label={t('metadata.mediaType')}>
+              {KINDS.map((k) => (
+                <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                  {t(`kinds.${k}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <KindGroup key={kind} kind={kind} providers={providers.data.filter((p) => p.media_types.includes(kind))} />
         </section>
       )}
-    </>
+      {libs.data && libs.data.length > 0 && (
+        <section className="card" aria-labelledby="meta-libraries">
+          <div className="card-head">
+            <h2 id="meta-libraries">{t('metadata.libraries')}</h2>
+            <p>{t('metadata.librariesHint')}</p>
+          </div>
+          {libs.data.map((l) => (
+            <div key={l.id} className="row lib">
+              <div className="row-text">
+                <span className="row-title">
+                  {l.name}
+                  <span className="chip accent">{t(`kinds.${l.kind}`)}</span>
+                </span>
+              </div>
+              <div className="row-actions">
+                <ReviewLink libraryId={l.id} always />
+                <MetadataRefresh libraryId={l.id} />
+              </div>
+              <LibraryWriteback library={l} />
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
   )
 }
 
@@ -70,26 +81,27 @@ function Jobs() {
   const jobs = useQuery({ queryKey: ['metadata', 'jobs'], queryFn: () => api<MetadataJobs>('GET', '/metadata/jobs'), refetchInterval: 5000 })
   const q = jobs.data?.queue
   return (
-    <section className="card" aria-labelledby="meta-jobs">
-      <div className="card-head">
-        <h2 id="meta-jobs">{t('metadata.jobs')}</h2>
+    <section className="job-bar" aria-labelledby="meta-jobs">
+      <span>
+        <strong id="meta-jobs">{t('metadata.jobs')}</strong>
         {jobs.data && (
-          <span className="small muted" role="status">
+          <span role="status">
+            {' · '}
             {jobs.data.idle ? t('metadata.idle') : t('metadata.busy')}
           </span>
         )}
-      </div>
-      {jobs.isError && <p className="error">{t('errors.network')}</p>}
-      <dl className="stats">
+      </span>
+      {jobs.isError && <span className="error">{t('errors.network')}</span>}
+      <dl className="job-stats">
         {(['queued', 'delayed', 'running', 'failed'] as const).map((k) => (
-          <div key={k} className={k === 'failed' && q && q.failed > 0 ? 'stat stat-bad' : 'stat'}>
-            <dd>{q ? q[k] : '–'}</dd>
+          <div key={k} className={k === 'failed' && q && q.failed > 0 ? 'chip warn' : 'chip'}>
             <dt>{t(`metadata.${k}`)}</dt>
+            <dd>{q ? q[k] : '–'}</dd>
           </div>
         ))}
       </dl>
       {q && q.writeback > 0 && (
-        <p className="small muted" role="status">
+        <p className="job-note" role="status">
           {t('metadata.writePending', { count: q.writeback })}
         </p>
       )}
@@ -127,13 +139,7 @@ function KindGroup({ kind, providers }: { kind: MediaKind; providers: MetadataPr
 
   return (
     <>
-      <div className="section-head">
-        <h2 id={`meta-${kind}`} className="label">
-          {t(`kinds.${kind}`)}
-        </h2>
-        {providers.length > 1 && <span className="small muted">{t('metadata.orderHint')}</span>}
-      </div>
-      {providers.length === 0 && <p className="muted">{t('metadata.noProviders')}</p>}
+      {providers.length === 0 && <p className="muted prov-empty">{t('metadata.noProviders')}</p>}
       {save.isError && <p className="error">{errorText(t, save.error)}</p>}
       <Reorder.Group as="ol" axis="y" values={order} onReorder={setOrder} className="prov-list">
         {order.map((id, i) => {
@@ -160,7 +166,6 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
   const multi = p.credential_fields.length > 1
   // Providers with several fields (username and password) speak of credentials, not of a key.
   const w = (key: string) => t(`metadata.${key}${multi ? 'Multi' : ''}`)
-  const keyStatus = p.credentials_set ? 'keySet' : p.requires_credentials ? 'keyMissing' : hasKey ? 'keyOptional' : 'keyNone'
 
   return (
     <Reorder.Item
@@ -169,88 +174,87 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
       dragListener={false}
       dragControls={controls}
       onDragEnd={onDrop}
-      className={p.enabled ? 'prov' : 'prov off'}
-      whileDrag={{ scale: 1.015, boxShadow: '0 10px 28px rgb(0 0 0 / 0.22)', zIndex: 5 }}
+      className={p.enabled ? 'row prov' : 'row prov off'}
+      whileDrag={{ scale: 1.01, boxShadow: '0 10px 28px rgb(0 0 0 / 0.22)', zIndex: 5 }}
       transition={{ type: 'spring', stiffness: 400, damping: 34 }}
     >
-      <div className="prov-main">
-        <button
-          type="button"
-          className="icon-btn grip"
-          aria-label={t('metadata.drag', { name: p.name })}
-          onPointerDown={(e) => controls.start(e)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
-          </svg>
-        </button>
-        <span className="prov-pos" aria-label={t('metadata.position', { n: index + 1 })}>
+      <button type="button" className="grip" aria-label={t('metadata.drag', { name: p.name })} onPointerDown={(e) => controls.start(e)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="9" cy="6" r="1.6" />
+          <circle cx="15" cy="6" r="1.6" />
+          <circle cx="9" cy="12" r="1.6" />
+          <circle cx="15" cy="12" r="1.6" />
+          <circle cx="9" cy="18" r="1.6" />
+          <circle cx="15" cy="18" r="1.6" />
+        </svg>
+        <span className="rank" aria-label={t('metadata.position', { n: index + 1 })}>
           {index + 1}
         </span>
-        <div className="prov-text">
-          <h3>
-            {p.name}
-            {p.paid && <span className="badge">{t('metadata.paid')}</span>}
-            {p.scraper && <span className="badge">{t('metadata.scraperBadge')}</span>}
-          </h3>
-          <p className="muted small">{t(`metadata.provider.${p.id}`, { defaultValue: p.description })}</p>
-          {p.scraper && <p className="small prov-warn">{t('metadata.scraperNote')}</p>}
-          <p className={`small prov-key ${keyStatus}`}>{w(keyStatus)}</p>
-        </div>
-        <div className="prov-ctl">
-          <div className="moves">
-            <button type="button" className="icon-btn" disabled={index === 0} aria-label={t('metadata.moveUp', { name: p.name })} onClick={() => move(index, index - 1)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 15 6-6 6 6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={index === count - 1}
-              aria-label={t('metadata.moveDown', { name: p.name })}
-              onClick={() => move(index, index + 1)}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-          </div>
-          <label className="switch" title={canEnable ? undefined : w('needsKeyFirst')}>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={p.enabled}
-              disabled={update.isPending || (!p.enabled && !canEnable)}
-              aria-label={t('metadata.use', { name: p.name })}
-              onChange={(e) => update.mutate({ enabled: e.target.checked })}
-            />
-            <span className="slider" aria-hidden="true" />
-          </label>
-        </div>
+      </button>
+      <div className="row-text">
+        <span className="row-title">
+          <span className="prov-name">{p.name}</span>
+          {p.paid && <span className="chip warn">{t('metadata.paid')}</span>}
+          {p.scraper && <span className="chip">{t('metadata.scraperBadge')}</span>}
+          {p.credentials_set && <span className="chip accent">{w('keySet')}</span>}
+          {!p.credentials_set && p.requires_credentials && <span className="chip warn">{w('keyMissing')}</span>}
+        </span>
+        <span className="row-hint">{t(`metadata.provider.${p.id}`, { defaultValue: p.description })}</span>
+        {p.scraper && <span className="row-hint">{t('metadata.scraperNote')}</span>}
+        {hasKey && (p.key_url || p.paid) && (
+          <span className="prov-links">
+            {p.key_url && (
+              <a href={p.key_url} target="_blank" rel="noreferrer noopener">
+                {w('getKey')}
+              </a>
+            )}
+            {p.paid && <span className="muted">{t('metadata.paidNote')}</span>}
+          </span>
+        )}
       </div>
-      {update.isError && !keyOpen && <p className="error small">{errorText(t, update.error)}</p>}
-      {p.setting_fields.length > 0 && (
-        <div className="prov-settings">
-          {p.setting_fields.map((f) => (
-            <SettingSelect key={f.name} provider={p} field={f} update={update} />
-          ))}
-        </div>
-      )}
-      {hasKey && (
-        <div className="prov-keys">
-          <button type="button" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
+      <div className="prov-ctl">
+        {hasKey && (
+          <button type="button" className="btn" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8 11a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM10.8 12.2 20 3M16 7l3 3M14 9l2 2" />
+            </svg>
             {keyOpen ? t('metadata.closeKey') : p.credentials_set ? w('changeKey') : w('setKey')}
           </button>
-          {p.key_url && (
-            <a href={p.key_url} target="_blank" rel="noreferrer noopener" className="small">
-              {w('getKey')}
-            </a>
+        )}
+        <button type="button" className="btn icon sm" disabled={index === 0} aria-label={t('metadata.moveUp', { name: p.name })} onClick={() => move(index, index - 1)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 15 6-6 6 6" />
+          </svg>
+        </button>
+        <button type="button" className="btn icon sm" disabled={index === count - 1} aria-label={t('metadata.moveDown', { name: p.name })} onClick={() => move(index, index + 1)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="switch"
+          role="switch"
+          aria-checked={p.enabled}
+          aria-label={t('metadata.use', { name: p.name })}
+          title={canEnable ? undefined : w('needsKeyFirst')}
+          disabled={update.isPending || (!p.enabled && !canEnable)}
+          onClick={() => update.mutate({ enabled: !p.enabled })}
+        />
+      </div>
+      {(update.isError && !keyOpen) || p.setting_fields.length > 0 || (keyOpen && hasKey) ? (
+        <div className="prov-extra">
+          {update.isError && !keyOpen && <p className="error small">{errorText(t, update.error)}</p>}
+          {p.setting_fields.length > 0 && (
+            <div className="prov-settings">
+              {p.setting_fields.map((f) => (
+                <SettingSelect key={f.name} provider={p} field={f} update={update} />
+              ))}
+            </div>
           )}
-          {p.paid && <span className="small muted">{t('metadata.paidNote')}</span>}
+          {keyOpen && hasKey && <KeyForm provider={p} update={update} onDone={() => setKeyOpen(false)} />}
         </div>
-      )}
-      {keyOpen && hasKey && <KeyForm provider={p} update={update} onDone={() => setKeyOpen(false)} />}
+      ) : null}
     </Reorder.Item>
   )
 }
@@ -305,7 +309,7 @@ function KeyForm(props: { provider: MetadataProvider; update: UseMutationResult<
   }
   const hint = p.credentials_set ? 'keyHintSet' : p.requires_credentials ? 'keyHintRequired' : 'keyHintOptional'
   return (
-    <motion.form className="form key-form" onSubmit={submit} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ duration: 0.2 }}>
+    <motion.form className="key-form" onSubmit={submit} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ duration: 0.2 }}>
       {fields.map((f, i) => (
         <CredentialInput
           key={f.name}
@@ -319,11 +323,11 @@ function KeyForm(props: { provider: MetadataProvider; update: UseMutationResult<
       {update.isError && <p className="error">{errorText(t, update.error)}</p>}
       <div className="buttons">
         {p.credentials_set && (
-          <button type="button" className="danger" disabled={update.isPending} onClick={remove}>
+          <button type="button" className="btn danger" disabled={update.isPending} onClick={remove}>
             {t(multi ? 'metadata.removeKeyMulti' : 'metadata.removeKey')}
           </button>
         )}
-        <button className="primary" disabled={update.isPending || !filled}>
+        <button className="btn primary" disabled={update.isPending || !filled}>
           {switchOn ? t('metadata.saveKeyEnable') : t(multi ? 'metadata.saveKeyMulti' : 'metadata.saveKey')}
         </button>
       </div>

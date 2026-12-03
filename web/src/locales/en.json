@@ -142,6 +142,9 @@
     "languageAuto": "Automatic (browser)"
   },
   "users": {
+    "summary_one": "{{count}} account · {{disabled}} disabled",
+    "summary_other": "{{count}} accounts · {{disabled}} disabled",
+    "action": "Action",
     "title": "Users",
     "add": "Add user",
     "lastLogin": "Last sign-in",
@@ -627,6 +630,8 @@
     }
   },
   "metadata": {
+    "providersHeading": "Providers",
+    "mediaType": "Media type",
     "title": "Metadata providers",
     "intro": "Tsundoku fills in summaries, authors, covers and series details from these providers in the background. They are asked from top to bottom, and the first one with a value for a field wins. Values from your files and your own edits are never overwritten.",
     "jobs": "Background work",
