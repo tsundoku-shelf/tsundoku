@@ -1067,6 +1067,7 @@
     "libraries": "Look up libraries again",
     "librariesHint": "Searches every series and book of a library again. Values from your files and your own edits stay as they are.",
     "refresh": "Refresh metadata",
+    "refreshShort": "Refresh",
     "refreshQueued_one": "{{count}} entry queued.",
     "refreshQueued_other": "{{count}} entries queued.",
     "refreshNothing": "Nothing to queue.",

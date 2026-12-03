@@ -166,9 +166,8 @@
   .au-mini-phone { display: block; }
   .ac-hshelf .au-row { height: 74px; }
   .ac-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .ac-side { position: static; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 6px; }
-  .ac-side::-webkit-scrollbar { display: none; }
-  .ac-tab { flex: none; height: 40px; padding: 0 16px; border-radius: var(--r-pill); border: var(--chip-border); background: var(--chip-bg); color: var(--chip-fg); font-size: 14px; font-weight: var(--chip-weight); letter-spacing: var(--nav-track); text-transform: var(--caps); box-shadow: none; }
+  .ac-side { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 4px 0 6px; }
+  .ac-tab { justify-content: center; min-width: 0; height: 40px; padding: 0 10px; border-radius: var(--r-pill); border: var(--chip-border); background: var(--chip-bg); color: var(--chip-fg); font-size: 14px; font-weight: var(--chip-weight); letter-spacing: var(--nav-track); text-transform: var(--caps); box-shadow: none; }
   .ac-tab svg { display: none; }
   .ac-tab:hover { background: var(--chip-bg); color: var(--chip-fg); }
   .ac-tab.on { background: var(--chip-active-bg); color: var(--chip-active-fg); box-shadow: none; }

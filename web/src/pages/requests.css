@@ -217,16 +217,16 @@
   .req-page, .admin-page.req-wide { padding: 16px 16px 24px; }
   .req-page { gap: 18px; }
   .req-main { gap: 16px; }
-  .req-page .page-head { flex-wrap: nowrap; }
-  .req-phone-only { width: auto; }
   .req-phone-only .btn.icon { width: 44px; height: 44px; flex: none; }
   .req-search { gap: 10px; }
   .req-field { flex: 1 0 100%; height: 48px; }
   .req-search .seg { flex: 1 1 100%; display: grid; }
   .req-search .seg > button { height: 40px; padding: 0 4px; }
   .req-go { flex: 1 0 100%; height: 48px; }
-  .req-tabs { align-self: stretch; display: grid; grid-auto-columns: minmax(max-content, 1fr); }
-  .req-tabs > button { height: 40px; padding: 0 8px; font-size: 12.5px; }
+  .req-tabs { align-self: stretch; display: grid; grid-auto-columns: minmax(0, 1fr); }
+  .req-tabs.seg > button { height: 40px; padding: 0 4px; gap: 5px; font-size: 12px; letter-spacing: 0.02em; }
+  .req-section-head { flex-wrap: wrap; gap: 6px 16px; }
+  .req-section-head .label { flex: 1 1 100%; }
   .req-hits { grid-template-columns: minmax(0, 1fr); }
   .req-rows > li { border-bottom: 0; margin-bottom: 12px; }
   .req-row {

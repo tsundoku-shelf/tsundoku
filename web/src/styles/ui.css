@@ -23,6 +23,9 @@
 .page-actions [role='status'] { order: -1; font-size: 13px; text-align: right; }
 .row-actions [role='status'] { order: 2; flex: 1 0 100%; font-size: 13px; text-align: right; }
 
+/* Long and short twin of a label; the short one only shows in the phone header (see the media query below). */
+.lbl-short { display: none; }
+
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
@@ -152,7 +155,7 @@ button.chip { cursor: pointer; }
 .sheet-title h2 { flex: none; }
 .sheet-title .meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: var(--title-weight); text-transform: var(--caps); }
-.sheet-body { flex: 1; display: grid; align-content: start; gap: 4px; padding: 8px 24px 24px; overflow-y: auto; }
+.sheet-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; padding: 8px 24px 24px; overflow-y: auto; }
 .sheet-sec { display: grid; gap: 12px; padding: 18px 0; border-top: var(--ui-line); }
 .sheet-sec:first-child { border-top: 0; }
 .sheet-foot-slot { position: sticky; bottom: 0; margin: auto -24px 0; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; gap: 10px; background: var(--surface); border-top: var(--ui-line); }
@@ -195,11 +198,22 @@ button.chip { cursor: pointer; }
   .page-head { flex-wrap: wrap; gap: 12px; min-height: 0; }
   .page-head > .btn.icon { width: 40px; height: 40px; }
   .page-title { font-size: 28px; }
-  .page-actions { width: 100%; }
-  .page-actions .btn { flex: 1; height: 46px; }
-  .page-actions .btn.icon { flex: none; width: 46px; }
+  /* Header actions sit in their own row under the title, full width. One button fills the row, two share it
+     equally, three or more wrap (the last one fills what is left). A button never shrinks below its label
+     (min-width: max-content), so if two labels do not fit side by side the second one drops to its own row
+     instead of running off the screen. Long labels have a short twin: <span class="lbl-long"> and <span class="lbl-short">.
+     A group of icon buttons only (Requests) stays next to the title. */
+  .page-head > .page-actions { flex: 1 0 100%; width: 100%; min-width: 0; margin-left: 0; flex-wrap: wrap; gap: 10px; }
+  .page-head > .page-actions:not(:has(> :not(.btn.icon))) { flex: none; width: auto; margin-left: auto; }
+  .page-actions .btn { flex: 1 1 calc(50% - 5px); min-width: max-content; max-width: 100%; height: auto; min-height: 46px; padding: 6px 10px; gap: 6px; font-size: 13.5px; letter-spacing: 0.02em; line-height: 1.2; }
+  .page-actions .btn.icon { flex: none; min-width: 0; width: 46px; height: 46px; padding: 0; }
+  .page-actions > .seg { flex: 1 1 100%; }
+  .page-actions [role='status'] { order: 100; flex: 1 0 100%; text-align: left; }
+  .page-actions [role='status']:empty { display: none; }
+  .page-actions .lbl-long { display: none; }
+  .page-actions .lbl-short { display: inline; }
   .seg.stretch { display: grid; width: 100%; }
-  .seg > button { padding: 0 6px; font-size: 12.5px; }
+  .seg.seg > button { padding: 0 8px; font-size: 12.5px; }
   .card { padding: 2px 16px 6px; }
   .row { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
   .row-actions { justify-content: flex-start; }

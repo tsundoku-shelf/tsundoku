@@ -113,13 +113,3 @@
   .book-actions .book-nav { margin-left: 0; flex: 1 1 100%; }
   .book-actions .book-nav .btn { flex: 1; }
 }
-
-/* Page header actions on phones: two equal columns; the edit button uses the short label. */
-.lbl-short { display: none; }
-@media (max-width: 720px) {
-  .page-head > .page-actions.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .page-head > .page-actions.pair .btn { min-width: 0; justify-content: center; }
-  .page-head > .page-actions.pair .btn:only-child { grid-column: 1 / -1; }
-  .page-actions.pair .lbl-long { display: none; }
-  .page-actions.pair .lbl-short { display: inline; }
-}

@@ -105,7 +105,7 @@
 .lb-chips .chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* Folders */
-.lb-folders { display: grid; margin: 0; padding: 0; list-style: none; overflow: hidden; border: var(--ui-line); border-radius: var(--ui-radius); }
+.lb-folders { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; overflow: hidden; border: var(--ui-line); border-radius: var(--ui-radius); }
 .lb-folder { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 8px 0 14px; border-top: var(--ui-line); animation: lbFade 240ms ease backwards; }
 .lb-folder:first-child { border-top: 0; }
 .lb-folder svg { flex: none; color: var(--muted); }
