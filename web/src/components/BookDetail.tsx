@@ -170,7 +170,6 @@ export function BookDetail({
                 {t('book.edit')}
               </button>
             )}
-            {nav}
           </div>
         </div>
         {onClose && (
