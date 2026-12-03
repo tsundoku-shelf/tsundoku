@@ -38,9 +38,12 @@
   display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; cursor: pointer;
   border-radius: var(--account-menu-item-radius); font-weight: var(--account-menu-weight);
 }
-.sel-opt:hover { background: var(--menu-hover-bg); }
-.sel-opt.on, .sel-opt.on:hover { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
-.sel-opt.active { outline: 3px solid var(--focus); outline-offset: -3px; }
+.sel-opt:hover, .sel-opt.active { background: var(--menu-hover-bg); }
+/* Tusche's hover token is orange, which is the selected fill: use a neutral ink tint there. */
+[data-theme='tusche'] .sel-opt:hover, [data-theme='tusche'] .sel-opt.active { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.sel-opt.on, .sel-opt.on:hover, .sel-opt.on.active { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+/* The active selected option is a shade deeper; the list has no outline, the fill is the indicator. */
+.sel-opt.on.active { background-image: linear-gradient(rgb(0 0 0 / .1), rgb(0 0 0 / .1)); }
 .sel-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sel-opt .sel-hint { white-space: nowrap; }
 .sel-opt.on .sel-hint { color: inherit; opacity: .75; }
