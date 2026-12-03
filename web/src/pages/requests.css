@@ -166,6 +166,10 @@
 .kind-chips .chip { height: 36px; padding: 0 14px; cursor: pointer; }
 .sheet-sec.test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .sheet-sec.test-row .test-fail, .sheet-sec.test-row p { margin: 0; }
+.import-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-bottom: 6px; }
+.import-field { display: grid; align-content: start; gap: 6px; font-size: 13.5px; font-weight: 600; min-width: 0; }
+.import-field small { font-weight: 400; }
+.import-warn { color: var(--danger); }
 .req-adv summary { cursor: pointer; font-size: 14px; font-weight: 600; }
 .req-adv[open] summary { margin-bottom: 14px; }
 .req-adv-body { display: grid; gap: 14px; }
@@ -208,7 +212,7 @@
   .req-rel { grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; }
   .req-rel .btn { height: 44px; padding: 0; }
   .req-rel-btn { display: none; }
-  .cat-grid { grid-template-columns: minmax(0, 1fr); }
+  .cat-grid, .import-grid { grid-template-columns: minmax(0, 1fr); }
   .set-foot { flex-direction: column; align-items: stretch; }
   .set-foot-end { margin-left: 0; }
   .set-foot .btn, .set-foot-end .btn { flex: 1; height: 46px; }

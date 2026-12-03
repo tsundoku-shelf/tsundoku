@@ -33,7 +33,22 @@ export type DownloadClient = {
   priority: number
   remote_path: string
   local_path: string
+  /** Take the download out of the client once it is in the library. */
+  remove_after_import: boolean
 }
+
+/** One media type of GET /requests/import-targets: the managed libraries that can receive imports. */
+export type ImportTarget = {
+  /** What an admin chose; null: automatic (the only managed library of the type). */
+  selected: number | null
+  /** Where imports go now; null: nowhere. */
+  effective: number | null
+  libraries: { id: number; name: string }[]
+}
+
+export type ImportTargets = Record<'book' | 'manga' | 'comic', ImportTarget>
+
+export const importTargetsKey = ['requests', 'import-targets'] as const
 
 /** Answer of the test endpoints; a failed test is still HTTP 200. */
 export type TestResult = { ok: boolean; version?: string; code?: string; error?: string }
@@ -94,6 +109,8 @@ export type RequestItem = {
   description: string
   language: string
   series_id: number | null
+  /** The volume an import created. */
+  book_id: number | null
   status: RequestStatus
   status_detail: string
   /** While downloading or importing. Librarians and admins also get the client, the speed and the release. */
@@ -110,6 +127,8 @@ export type RequestItem = {
   can_pick: boolean
   can_control: boolean
   can_remove: boolean
+  /** Import the finished download again (after a failed import). */
+  can_retry_import: boolean
   decided_at: string | null
   created_at: string
   updated_at: string
