@@ -69,8 +69,17 @@ export type Library = {
   /** Admins only: the first folder; `paths` lists all of them. */
   root_path?: string
   paths?: string[]
-  /** Format new files are converted to in managed libraries (not wired up yet); null keeps the originals. */
+  /** Format files of managed libraries are converted to; null keeps the originals. */
   target_format?: string | null
+  /** Convert PDFs into the target format too (managed libraries). */
+  convert_pdf?: boolean
+  /** Days the original of a converted file is kept: 0 deletes it at once, -1 keeps it for ever. */
+  originals_keep_days?: number
+  /** Naming templates in canonical form (English tokens); null means standard. */
+  naming_template?: string | null
+  naming_template_noseries?: string | null
+  /** Present only while an organise of the library runs. */
+  organise?: OrganiseStatus
   last_scan_at?: string | null
   scan?: ScanStatus
 }
@@ -90,6 +99,44 @@ export type FsDir = { name: string; path: string; library: { id: number; name: s
 export type FsListing = { path: string; parent: string | null; dirs: FsDir[]; truncated?: boolean }
 
 export type MediaKind = Library['kind']
+
+/** State of "organise library" (GET /libraries/{id}/organise/status). */
+export type OrganiseStatus = {
+  running: boolean
+  total: number
+  done: number
+  renamed: number
+  converted: number
+  queued: number
+  failed: number
+  skipped: number
+  current: string
+  error: string
+  cancelled: boolean
+  phase: '' | 'planning' | 'renaming' | 'queueing' | 'done'
+}
+
+export type OrganiseKind = 'rename' | 'convert' | 'conflict'
+export type OrganiseItem = {
+  book_id: number
+  from: string
+  to: string
+  from_format: string
+  to_format: string
+  kind: OrganiseKind
+  conflict_reason?: 'duplicate_target' | 'target_exists' | 'no_name' | 'outside_library' | 'busy'
+}
+export type OrganisePage = {
+  counts: { rename: number; convert: number; conflict: number; unchanged: number }
+  items: OrganiseItem[]
+  next_cursor: number | null
+}
+
+export type TemplateError = { code: string; token?: string; message: string }
+export type NamingPreview = {
+  examples: { title: string; series?: string; with_series: boolean; sample: boolean; current?: string; path: string }[]
+  errors: { naming_template?: TemplateError; naming_template_noseries?: TemplateError }
+}
 
 /** One input of a provider's credentials form. With several fields the credentials are sent as a JSON object keyed by name. */
 export type CredentialField = { name: string; label: string; secret: boolean }

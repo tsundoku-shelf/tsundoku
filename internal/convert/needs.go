@@ -98,3 +98,6 @@ func outputExt(target string) string {
 	}
 	return ".epub"
 }
+
+// OutputExt is the file extension a file converted to target gets (".epub", ".kepub.epub" or ".cbz").
+func OutputExt(target string) string { return outputExt(target) }

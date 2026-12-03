@@ -258,12 +258,16 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		}
 	}
 
+	namer, err := library.NewNamer(kind, lib.Naming, lib.NamingNoSerie)
+	if err != nil {
+		return nil, fail("the naming template of the library %s is not valid: %v", lib.Name, err)
+	}
 	move := r.ReleaseProtocol == string(Usenet)
 	var placed, skipped []string // absolute paths in the library
 	for _, c := range picked {
 		v := vol
 		v.Number = c.number
-		pl := library.Place(kind, v)
+		pl := namer.Place(v)
 		if folder != "" {
 			pl.Dir = folder
 		}

@@ -499,3 +499,43 @@ func TestImportQueuesRealConversionJobs(t *testing.T) {
 		})
 	}
 }
+
+func TestImportUsesTheNamingTemplatesOfTheLibrary(t *testing.T) {
+	e := newImportEnv(t)
+	libID, root := e.lib("Books", "book", "managed")
+	if _, err := e.store.DB.Exec(`UPDATE libraries SET naming_template_noseries = '{author_sort}/{title} ({year})' WHERE id = ?`, libID); err != nil {
+		t.Fatal(err)
+	}
+	src := mediatest.Write(t, e.dl, "release.epub", epub("Dune"))
+	r := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, src, "torrent")
+	e.svc.ImportDue(ctx(t))
+	if r = e.get(r.ID); r.Status != StatusAvailable {
+		t.Fatalf("%+v", r)
+	}
+	// No year known: the optional group disappears.
+	if !exists(t, filepath.Join(root, "Herbert, Frank", "Dune.epub")) {
+		t.Fatal("the template names the file")
+	}
+	// An existing volume is found under the template's folder, and nothing is overwritten.
+	src2 := mediatest.Write(t, e.dl, "release2.epub", epub("Dune"))
+	r2 := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, src2, "torrent")
+	e.svc.ImportDue(ctx(t))
+	if r2 = e.get(r2.ID); r2.Status != StatusAvailable {
+		t.Fatalf("%+v", r2)
+	}
+	ents, _ := os.ReadDir(filepath.Join(root, "Herbert, Frank"))
+	if len(ents) != 1 {
+		t.Fatalf("%v", ents)
+	}
+
+	// A broken stored template fails the import with a message instead of misplacing the file.
+	if _, err := e.store.DB.Exec(`UPDATE libraries SET naming_template_noseries = '{nope}' WHERE id = ?`, libID); err != nil {
+		t.Fatal(err)
+	}
+	src3 := mediatest.Write(t, e.dl, "release3.epub", epub("Emma"))
+	r3 := e.importing(metadata.MediaBook, "Emma", "Jane Austen", nil, src3, "torrent")
+	e.svc.ImportDue(ctx(t))
+	if r3 = e.get(r3.ID); r3.Status != StatusFailed || !strings.Contains(r3.StatusDetail, "naming template") {
+		t.Fatalf("%+v", r3)
+	}
+}

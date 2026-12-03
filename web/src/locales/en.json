@@ -1277,10 +1277,9 @@
       "managed": "Tsundoku renames, sorts, converts and writes metadata into the files."
     },
     "format": "Library format",
-    "formatSoon": "comes with conversion",
     "formatHint": {
-      "book": "New books are converted to this format when they are filed. Existing files stay until you convert them.",
-      "other": "New volumes are packed as CBZ when they are filed. Existing files stay until you convert them."
+      "book": "Files of this library are converted to this format when they are filed, and when you organise the library. Nothing changes on its own.",
+      "other": "Files of this library are packed as CBZ when they are filed, and when you organise the library. Nothing changes on its own."
     },
     "formats": {
       "epub": "EPUB",
@@ -1323,6 +1322,67 @@
       "book2": "Author/Title (Year).epub",
       "manga1": "Series/Series v01.cbz",
       "comic1": "Publisher/Series (Year)/Series #001 (Year).cbz"
+    },
+    "organise": "Organise",
+    "organising": "Organising",
+    "tokens": {
+      "author": "Author",
+      "author_sort": "Author sort",
+      "series": "Series",
+      "number": "Number",
+      "title": "Title",
+      "year": "Year",
+      "publisher": "Publisher",
+      "language": "Language",
+      "isbn": "ISBN",
+      "series_year": "Series year"
+    },
+    "convertPdf": {
+      "book": "Convert PDF books too",
+      "other": "Convert PDFs to CBZ too"
+    },
+    "convertPdfHint": {
+      "book": "PDFs often convert poorly.",
+      "other": "The pages are rendered as images."
+    },
+    "keep": {
+      "title": "Originals after conversion",
+      "hint": "Kept in the data folder, can be restored at any time.",
+      "v0": "Delete immediately",
+      "v7": "Keep for 7 days",
+      "v30": "Keep for 30 days",
+      "vForever": "Keep for ever",
+      "vDays_one": "Keep for {{count}} day",
+      "vDays_other": "Keep for {{count}} days"
+    },
+    "naming": {
+      "title": "Naming scheme",
+      "std": "Standard",
+      "custom": "Custom",
+      "stdHint": {
+        "book": "Author/Series/Title, the way Tsundoku files new books today. Custom schemes also apply to “Organise”.",
+        "manga": "Series/Series v01, the way Tsundoku files new volumes today. Custom schemes also apply to “Organise”.",
+        "comic": "Series (Year)/Series #001, the way Tsundoku files new issues today. Custom schemes also apply to “Organise”."
+      },
+      "withSeries": "With series",
+      "noSeries": "Without series",
+      "insert": "Insert placeholder",
+      "preview": "Preview",
+      "previewNew": "The preview appears once the library has been created.",
+      "previewFailed": "The preview could not be loaded.",
+      "noName": "(no file name)",
+      "withSeriesChip": "with series",
+      "noSeriesChip": "without series",
+      "samples": "Some examples are made up because the library has no suitable book yet."
+    },
+    "tplErr": {
+      "empty": "Enter a template.",
+      "unknown_token": "Unknown placeholder {{token}}.",
+      "missing_title": "The template needs a title, or a series and a number.",
+      "absolute_path": "Use a path relative to the library folder, with / between folders.",
+      "parent_path": "“..” is not allowed.",
+      "empty_segment": "The template has an empty folder name.",
+      "unclosed_brace": "A curly bracket is not closed."
     }
   },
   "avatar": {
@@ -1352,5 +1412,75 @@
       "m10": "Speech bubble",
       "m11": "Lightning"
     }
+  },
+  "organise": {
+    "title": "Organise {{name}}",
+    "titleRunning": "{{name}} is being organised",
+    "titleDone": "{{name}} organised",
+    "subPlan": "This is only a preview. Nothing has been changed yet.",
+    "subRunning": "Runs in the background, you can leave this page.",
+    "subDone": "Files are in their new places.",
+    "subCancelled": "Stopped. Files already moved stay where they are.",
+    "keep": {
+      "now": "Originals are deleted right after conversion.",
+      "forever": "Originals are kept for ever.",
+      "days_one": "Originals are kept for {{count}} day.",
+      "days_other": "Originals are kept for {{count}} days."
+    },
+    "apply_one": "Apply {{count}} change",
+    "apply_other": "Apply {{count}} changes",
+    "progress": "{{done}} of {{total}}",
+    "progressLabel": "Progress",
+    "renamed_one": "{{count}} renamed",
+    "renamed_other": "{{count}} renamed",
+    "converted_one": "{{count}} converted",
+    "converted_other": "{{count}} converted",
+    "waiting_one": "{{count}} in the queue",
+    "waiting_other": "{{count}} in the queue",
+    "skipped_one": "{{count}} skipped",
+    "skipped_other": "{{count}} skipped",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "now": "Now",
+    "stillConverting_one": "{{count}} conversion is still running in the background.",
+    "stillConverting_other": "{{count}} conversions are still running in the background.",
+    "cancelledHint": "Conversions that were not queued yet are left out.",
+    "progressHint": "Conversions run one after another. Each file is checked before the original is replaced.",
+    "cancelRun": "Cancel",
+    "background": "Continue in background",
+    "nothing": "Everything is in order.",
+    "nothingHint_one": "All {{count}} file already has the right name and format.",
+    "nothingHint_other": "All {{count}} files already have the right name and format.",
+    "sum": {
+      "rename_one": "{{count}} to rename",
+      "rename_other": "{{count}} to rename",
+      "convert_one": "{{count}} to convert",
+      "convert_other": "{{count}} to convert",
+      "conflict_one": "{{count}} conflict",
+      "conflict_other": "{{count}} conflicts",
+      "unchanged_one": "{{count}} unchanged",
+      "unchanged_other": "{{count}} unchanged"
+    },
+    "filterLabel": "Filter",
+    "filter": {
+      "all": "All",
+      "rename": "Rename",
+      "convert": "Convert",
+      "conflict": "Conflicts"
+    },
+    "noneInFilter": "Nothing in this filter.",
+    "more": "{{total}} entries. The list scrolls.",
+    "listLabel": "Changes",
+    "kind": {
+      "rename": "Rename"
+    },
+    "reason": {
+      "duplicate_target": "Another file wants the same name, skipped",
+      "target_exists": "Target already exists, skipped",
+      "no_name": "The scheme gives no file name, skipped",
+      "outside_library": "File is outside the library folders, skipped",
+      "busy": "Conversion pending, skipped"
+    },
+    "failedHint": "The original files stay as they are. Failed conversions can be retried later."
   }
 }

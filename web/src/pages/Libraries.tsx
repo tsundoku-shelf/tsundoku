@@ -7,6 +7,7 @@ import { api, type Library, type MediaKind } from '../api'
 import { PencilIcon, TickIcon } from '../components/icons'
 import { errorText } from './errors'
 import { LibrarySheet } from './LibrarySheet'
+import { OrganiseSheet } from './OrganiseSheet'
 import { FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from './libraryIcons'
 
 /** Admin page: create, edit, scan and remove libraries. */
@@ -17,9 +18,10 @@ export default function Libraries() {
     queryKey: ['libraries'],
     queryFn: () => api<Library[]>('GET', '/libraries'),
     // While a scan runs, follow its progress once a second.
-    refetchInterval: (q) => (q.state.data?.some((l) => l.scan?.running) ? 1000 : false),
+    refetchInterval: (q) => (q.state.data?.some((l) => l.scan?.running || l.organise?.running) ? 1000 : false),
   })
   const [editing, setEditing] = useState<Library | 'new' | null>(null)
+  const [organising, setOrganising] = useState<Library | null>(null)
   const [removing, setRemoving] = useState<Library | null>(null)
   const [toast, setToast] = useState('')
   const timer = useRef<number>(undefined)
@@ -56,7 +58,7 @@ export default function Libraries() {
       {libs.data && list.length > 0 && (
         <div className="lb-list">
           {list.map((l, i) => (
-            <LibraryCard key={l.id} library={l} index={i} at={libs.dataUpdatedAt} onScan={() => scan.mutate(l.id)} onEdit={() => setEditing(l)} />
+            <LibraryCard key={l.id} library={l} index={i} at={libs.dataUpdatedAt} onScan={() => scan.mutate(l.id)} onEdit={() => setEditing(l)} onOrganise={() => setOrganising(l)} />
           ))}
         </div>
       )}
@@ -88,6 +90,7 @@ export default function Libraries() {
           onRemove={(l) => setRemoving(l)}
         />
       )}
+      {organising && <OrganiseSheet key={organising.id} library={list.find((l) => l.id === organising.id) ?? organising} onClose={() => setOrganising(null)} />}
       <ConfirmRemove
         library={removing}
         onCancel={() => setRemoving(null)}
@@ -146,7 +149,15 @@ function relative(date: Date, at: number, lang: string, justNow: string): string
   return new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(date)
 }
 
-function LibraryCard({ library: l, index, at, onScan, onEdit }: { library: Library; index: number; at: number; onScan: () => void; onEdit: () => void }) {
+function OrganiseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3" />
+    </svg>
+  )
+}
+
+function LibraryCard({ library: l, index, at, onScan, onEdit, onOrganise }: { library: Library; index: number; at: number; onScan: () => void; onEdit: () => void; onOrganise: () => void }) {
   const { t, i18n } = useTranslation()
   const scan = l.scan
   const running = !!scan?.running
@@ -156,6 +167,9 @@ function LibraryCard({ library: l, index, at, onScan, onEdit }: { library: Libra
   const paths = l.paths && l.paths.length > 0 ? l.paths : l.root_path ? [l.root_path] : []
   const finished = scan?.finished_at ? new Date(scan.finished_at).getTime() : 0
   const added = !running && scan?.result && finished > at - 10 * 60 * 1000 ? scan.result.added : 0
+  const org = l.organise
+  const orgRunning = !!org?.running
+  const orgPct = org && org.total > 0 ? Math.min(100, Math.round((org.done / org.total) * 100)) : 0
   const style = { '--lb-delay': `${Math.min(index, 6) * 70}ms` } as CSSProperties
 
   return (
@@ -165,6 +179,7 @@ function LibraryCard({ library: l, index, at, onScan, onEdit }: { library: Libra
         <h2 className="lb-name">
           {l.name}
           {running && <span className="chip accent">{t('libraries.scan.running')}</span>}
+          {orgRunning && !running && <span className="chip accent">{t('libraries.organising')}</span>}
         </h2>
         <div className="lb-meta">
           <span>
@@ -193,7 +208,14 @@ function LibraryCard({ library: l, index, at, onScan, onEdit }: { library: Libra
       </div>
       <div className="lb-side">
         <div className="lb-scan" aria-live="off">
-          {running ? (
+          {orgRunning && !running ? (
+            <>
+              <span>{t('organise.progress', { done: org!.done, total: org!.total })}</span>
+              <span className="lb-bar" role="progressbar" aria-valuenow={orgPct} aria-valuemin={0} aria-valuemax={100} aria-label={t('organise.progressLabel')}>
+                <i style={{ width: `${orgPct}%` }} />
+              </span>
+            </>
+          ) : running ? (
             <>
               <span>{reading ? t('libraries.scan.reading', { done: scan?.progress.done, total: scan?.progress.total }) : t(`libraries.scan.${phase === 'cleanup' || phase === 'metadata' ? phase : 'walking'}`)}</span>
               <span className="lb-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t('libraries.scan.progress')}>
@@ -211,7 +233,7 @@ function LibraryCard({ library: l, index, at, onScan, onEdit }: { library: Libra
             </>
           )}
         </div>
-        <div className="row-actions">
+        <div className={`row-actions${l.mode === 'managed' ? ' three' : ''}`}>
           <button type="button" className="btn" disabled={running} onClick={onScan}>
             <RescanIcon spin={running} />
             {t('libraries.scan.button')}
@@ -220,6 +242,12 @@ function LibraryCard({ library: l, index, at, onScan, onEdit }: { library: Libra
             <PencilIcon />
             {t('libraries.edit')}
           </button>
+          {l.mode === 'managed' && (
+            <button type="button" className="btn" onClick={onOrganise} aria-label={`${t('libraries.organise')}: ${l.name}`}>
+              <OrganiseIcon />
+              {t('libraries.organise')}
+            </button>
+          )}
         </div>
       </div>
     </section>

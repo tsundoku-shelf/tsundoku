@@ -1277,10 +1277,9 @@
       "managed": "Tsundoku benennt um, sortiert ein, wandelt um und schreibt Metadaten in die Dateien."
     },
     "format": "Bibliotheksformat",
-    "formatSoon": "kommt mit der Konvertierung",
     "formatHint": {
-      "book": "Neue Bücher werden beim Einsortieren in dieses Format umgewandelt. Vorhandene Dateien bleiben, bis du sie umwandelst.",
-      "other": "Neue Bände werden beim Einsortieren als CBZ gepackt. Vorhandene Dateien bleiben, bis du sie umwandelst."
+      "book": "Dateien dieser Bibliothek werden beim Einsortieren und beim Ordnen in dieses Format umgewandelt. Von allein ändert sich nichts.",
+      "other": "Dateien dieser Bibliothek werden beim Einsortieren und beim Ordnen als CBZ gepackt. Von allein ändert sich nichts."
     },
     "formats": {
       "epub": "EPUB",
@@ -1323,6 +1322,67 @@
       "book2": "Autor/Titel (Jahr).epub",
       "manga1": "Serie/Serie v01.cbz",
       "comic1": "Verlag/Serie (Jahr)/Serie #001 (Jahr).cbz"
+    },
+    "organise": "Ordnen",
+    "organising": "Wird geordnet",
+    "tokens": {
+      "author": "Autor",
+      "author_sort": "Autor sortiert",
+      "series": "Serie",
+      "number": "Nummer",
+      "title": "Titel",
+      "year": "Jahr",
+      "publisher": "Verlag",
+      "language": "Sprache",
+      "isbn": "ISBN",
+      "series_year": "Serienjahr"
+    },
+    "convertPdf": {
+      "book": "PDF-Bücher auch konvertieren",
+      "other": "PDFs auch in CBZ umwandeln"
+    },
+    "convertPdfHint": {
+      "book": "PDFs lassen sich oft nur unsauber umwandeln.",
+      "other": "Die Seiten werden als Bilder gerendert."
+    },
+    "keep": {
+      "title": "Originale nach Konvertierung",
+      "hint": "Gesichert im Datenordner, jederzeit wiederherstellbar.",
+      "v0": "Sofort löschen",
+      "v7": "7 Tage behalten",
+      "v30": "30 Tage behalten",
+      "vForever": "Dauerhaft behalten",
+      "vDays_one": "{{count}} Tag behalten",
+      "vDays_other": "{{count}} Tage behalten"
+    },
+    "naming": {
+      "title": "Benennungsschema",
+      "std": "Standard",
+      "custom": "Eigenes",
+      "stdHint": {
+        "book": "Autor/Serie/Titel, wie Tsundoku neue Bücher heute einsortiert. Eigene Schemata gelten auch für „Ordnen“.",
+        "manga": "Serie/Serie v01, wie Tsundoku neue Bände heute einsortiert. Eigene Schemata gelten auch für „Ordnen“.",
+        "comic": "Serie (Jahr)/Serie #001, wie Tsundoku neue Hefte heute einsortiert. Eigene Schemata gelten auch für „Ordnen“."
+      },
+      "withSeries": "Mit Serie",
+      "noSeries": "Ohne Serie",
+      "insert": "Platzhalter einfügen",
+      "preview": "Vorschau",
+      "previewNew": "Die Vorschau erscheint, sobald die Bibliothek angelegt ist.",
+      "previewFailed": "Die Vorschau konnte nicht geladen werden.",
+      "noName": "(kein Dateiname)",
+      "withSeriesChip": "mit Serie",
+      "noSeriesChip": "ohne Serie",
+      "samples": "Einige Beispiele sind erfunden, weil die Bibliothek noch kein passendes Buch enthält."
+    },
+    "tplErr": {
+      "empty": "Gib ein Schema ein.",
+      "unknown_token": "Unbekannter Platzhalter {{token}}.",
+      "missing_title": "Das Schema braucht einen Titel oder eine Serie mit Nummer.",
+      "absolute_path": "Nimm einen Pfad relativ zum Bibliotheksordner, mit / zwischen den Ordnern.",
+      "parent_path": "„..“ ist nicht erlaubt.",
+      "empty_segment": "Das Schema enthält einen leeren Ordnernamen.",
+      "unclosed_brace": "Eine geschweifte Klammer ist nicht geschlossen."
     }
   },
   "avatar": {
@@ -1352,5 +1412,75 @@
       "m10": "Sprechblase",
       "m11": "Blitz"
     }
+  },
+  "organise": {
+    "title": "{{name}} ordnen",
+    "titleRunning": "{{name}} wird geordnet",
+    "titleDone": "{{name}} geordnet",
+    "subPlan": "Das ist nur eine Vorschau. Noch wurde nichts verändert.",
+    "subRunning": "Läuft im Hintergrund, du kannst die Seite verlassen.",
+    "subDone": "Die Dateien liegen an ihren neuen Plätzen.",
+    "subCancelled": "Angehalten. Bereits verschobene Dateien bleiben, wo sie sind.",
+    "keep": {
+      "now": "Originale werden nach der Konvertierung sofort gelöscht.",
+      "forever": "Originale werden dauerhaft behalten.",
+      "days_one": "Originale werden {{count}} Tag gesichert.",
+      "days_other": "Originale werden {{count}} Tage gesichert."
+    },
+    "apply_one": "{{count}} Änderung anwenden",
+    "apply_other": "{{count}} Änderungen anwenden",
+    "progress": "{{done}} von {{total}}",
+    "progressLabel": "Fortschritt",
+    "renamed_one": "{{count}} umbenannt",
+    "renamed_other": "{{count}} umbenannt",
+    "converted_one": "{{count}} konvertiert",
+    "converted_other": "{{count}} konvertiert",
+    "waiting_one": "{{count}} in der Warteschlange",
+    "waiting_other": "{{count}} in der Warteschlange",
+    "skipped_one": "{{count}} übersprungen",
+    "skipped_other": "{{count}} übersprungen",
+    "failed_one": "{{count}} fehlgeschlagen",
+    "failed_other": "{{count}} fehlgeschlagen",
+    "now": "Gerade",
+    "stillConverting_one": "{{count}} Konvertierung läuft noch im Hintergrund.",
+    "stillConverting_other": "{{count}} Konvertierungen laufen noch im Hintergrund.",
+    "cancelledHint": "Konvertierungen, die noch nicht eingereiht waren, entfallen.",
+    "progressHint": "Konvertierungen laufen nacheinander. Jede Datei wird geprüft, bevor das Original ersetzt wird.",
+    "cancelRun": "Abbrechen",
+    "background": "Im Hintergrund weiter",
+    "nothing": "Alles ist in Ordnung.",
+    "nothingHint_one": "Die {{count}} Datei hat schon den richtigen Namen und das richtige Format.",
+    "nothingHint_other": "Alle {{count}} Dateien haben schon den richtigen Namen und das richtige Format.",
+    "sum": {
+      "rename_one": "{{count}} umbenennen",
+      "rename_other": "{{count}} umbenennen",
+      "convert_one": "{{count}} konvertieren",
+      "convert_other": "{{count}} konvertieren",
+      "conflict_one": "{{count}} Konflikt",
+      "conflict_other": "{{count}} Konflikte",
+      "unchanged_one": "{{count}} unverändert",
+      "unchanged_other": "{{count}} unverändert"
+    },
+    "filterLabel": "Filter",
+    "filter": {
+      "all": "Alle",
+      "rename": "Umbenennen",
+      "convert": "Konvertieren",
+      "conflict": "Konflikte"
+    },
+    "noneInFilter": "Nichts in diesem Filter.",
+    "more": "{{total}} Einträge. Die Liste scrollt.",
+    "listLabel": "Änderungen",
+    "kind": {
+      "rename": "Umbenennen"
+    },
+    "reason": {
+      "duplicate_target": "Eine andere Datei will denselben Namen, wird übersprungen",
+      "target_exists": "Ziel existiert bereits, wird übersprungen",
+      "no_name": "Das Schema ergibt keinen Dateinamen, wird übersprungen",
+      "outside_library": "Datei liegt außerhalb der Bibliotheksordner, wird übersprungen",
+      "busy": "Konvertierung steht aus, wird übersprungen"
+    },
+    "failedHint": "Die Originaldateien bleiben unverändert. Fehlgeschlagene Konvertierungen lassen sich später wiederholen."
   }
 }

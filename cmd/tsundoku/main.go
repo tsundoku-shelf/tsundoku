@@ -20,6 +20,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers"
+	"github.com/Jeansy91/tsundoku/internal/organise"
 	"github.com/Jeansy91/tsundoku/internal/requests"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 	"github.com/Jeansy91/tsundoku/internal/server"
@@ -98,6 +99,8 @@ func run() error {
 	if err := conv.Start(ctx); err != nil {
 		return err
 	}
+	// Organising a library (files moved to their template names, conversions queued) is started by hand.
+	org := &organise.Service{DB: database, Gate: gate, Convert: conv, Context: ctx}
 	// Approved requests are searched at the indexers, their releases handed to the download clients
 	// and the downloads followed. Watched series get their new volumes requested once metadata says they are out.
 	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv}
@@ -115,6 +118,7 @@ func run() error {
 		scans.Wait()
 		meta.Wait()
 		conv.Wait()
+		org.Wait()
 		downloadsDone.Wait()
 	}()
 	store := &auth.Store{DB: database, Box: box}
@@ -134,7 +138,7 @@ func run() error {
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
-			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv,
+			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
