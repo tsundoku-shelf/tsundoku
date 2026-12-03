@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider, type SettingField } from '../api'
 import { Select } from '../components/Select'
+import { Sheet } from '../components/Sheet'
 import { settingOptions } from '../components/stores'
 import { LibraryWriteback } from '../components/LibraryWriteback'
 import { MetadataRefresh } from '../components/MetadataRefresh'
@@ -162,6 +163,7 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
   const qc = useQueryClient()
   const controls = useDragControls()
   const [keyOpen, setKeyOpen] = useState(false)
+  const [setOpen, setSetOpen] = useState(false)
   const update = useMutation({
     mutationFn: (body: Update) => api<MetadataProvider>('PUT', `/metadata/providers/${p.id}`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: providersKey }),
@@ -203,6 +205,11 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
           {p.scraper && <span className="chip">{t('metadata.scraperBadge')}</span>}
           {p.credentials_set && <span className="chip accent">{w('keySet')}</span>}
           {!p.credentials_set && p.requires_credentials && <span className="chip warn">{w('keyMissing')}</span>}
+          {p.setting_fields.length > 0 && (
+            <button type="button" className="chip prov-setting-chip" aria-haspopup="dialog" aria-label={t('metadata.settingsFor', { name: p.name })} onClick={() => setSetOpen(true)}>
+              <SettingValue provider={p} />
+            </button>
+          )}
         </span>
         <span className="row-hint">{t(`metadata.provider.${p.id}`, { defaultValue: p.description })}</span>
         {p.scraper && (
@@ -234,6 +241,14 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
             {keyOpen ? t('metadata.closeKey') : p.credentials_set ? w('changeKey') : w('setKey')}
           </button>
         )}
+        {p.setting_fields.length > 0 && (
+          <button type="button" className="btn icon sm" aria-haspopup="dialog" aria-label={t('metadata.settingsFor', { name: p.name })} onClick={() => setSetOpen(true)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+            </svg>
+          </button>
+        )}
         <button type="button" className="btn icon sm" disabled={index === 0} aria-label={t('metadata.moveUp', { name: p.name })} onClick={() => move(index, index - 1)}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m6 15 6-6 6 6" />
@@ -255,20 +270,52 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
           onClick={() => update.mutate({ enabled: !p.enabled })}
         />
       </div>
-      {(update.isError && !keyOpen) || p.setting_fields.length > 0 || (keyOpen && hasKey) ? (
+      {(update.isError && !keyOpen) || (keyOpen && hasKey) ? (
         <div className="prov-extra">
           {update.isError && !keyOpen && <p className="error small">{errorText(t, update.error)}</p>}
-          {p.setting_fields.length > 0 && (
-            <div className="prov-settings">
-              {p.setting_fields.map((f) => (
-                <SettingSelect key={f.name} provider={p} field={f} update={update} />
-              ))}
-            </div>
-          )}
           {keyOpen && hasKey && <KeyForm provider={p} update={update} onDone={() => setKeyOpen(false)} />}
         </div>
       ) : null}
+      {p.setting_fields.length > 0 && (
+        <Sheet
+          open={setOpen}
+          title={p.name}
+          subtitle={t('metadata.settingsTitle')}
+          onClose={() => setSetOpen(false)}
+          className="prov-sheet"
+          footer={
+            <button type="button" className="btn primary" onClick={() => setSetOpen(false)}>
+              {t('metadata.done')}
+            </button>
+          }
+        >
+          {update.isError && <p className="error small">{errorText(t, update.error)}</p>}
+          {p.setting_fields.map((f) => (
+            <SettingSelect key={f.name} provider={p} field={f} update={update} />
+          ))}
+        </Sheet>
+      )}
     </Reorder.Item>
+  )
+}
+
+/** The current settings of a provider in a few characters: flag and raw value ("amazon.de", "de/de"). */
+function SettingValue({ provider: p }: { provider: MetadataProvider }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <>
+      {p.setting_fields.map((f) => {
+        const stored = p.settings[f.name]
+        const value = typeof stored === 'string' && f.options.some((o) => o.value === stored) ? stored : f.default
+        const opt = settingOptions(f, i18n.language, t).find((o) => o.value === value)
+        return (
+          <span key={f.name} className="prov-setting-val">
+            {opt?.icon}
+            {value || opt?.label}
+          </span>
+        )
+      })}
+    </>
   )
 }
 

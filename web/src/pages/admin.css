@@ -54,10 +54,16 @@
 .prov-note { margin: 0; font-size: 13px; color: var(--muted); }
 .prov-key.keySet { color: var(--ok); }
 .prov-key.keyMissing { color: var(--danger); }
-.prov-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px 28px; }
 .prov-setting { display: grid; gap: 6px; min-width: 0; font-size: 13.5px; font-weight: 600; }
 .prov-setting > .sel, .prov-setting > button { width: 100%; max-width: 360px; }
 .prov-setting small { max-width: 72ch; font-weight: 400; line-height: 1.45; }
+.prov-sheet .prov-setting > .sel { max-width: none; }
+.prov-sheet .prov-setting small { max-width: none; }
+.prov-sheet .sheet-body { gap: 18px; padding-top: 16px; }
+.prov-setting-chip { gap: 6px; font-weight: 500; color: var(--muted); }
+.prov-setting-chip:hover { color: var(--fg); }
+.prov-setting-val { display: inline-flex; align-items: center; gap: 6px; }
+.prov-setting-val .flag { width: 16px; height: 11px; }
 .key-form { display: grid; gap: 12px; padding: 14px; background: var(--surface-2); border-radius: var(--ui-radius); overflow: hidden; }
 .key-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; }
 .key-form label small { font-weight: 400; }
@@ -92,7 +98,6 @@
   .row.prov > .prov-ctl { grid-column: 2; grid-row: 2; justify-content: flex-end; flex-wrap: wrap; }
   .row.prov > .prov-ctl > .btn:not(.icon) { flex: 1 0 100%; }
   .row.prov > .prov-extra { grid-column: 1 / -1; grid-row: 3; }
-  .prov-settings { grid-template-columns: minmax(0, 1fr); }
   .row.lib, .row.lib > .lib-write { grid-template-columns: minmax(0, 1fr); }
   .lib-write-ctl { justify-content: flex-start; }
   .lib-write-ctl [role='status'] { text-align: left; }
