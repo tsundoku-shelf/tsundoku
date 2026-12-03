@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Flag, GlobeIcon } from './flags'
+import { Select, type SelectOption } from './Select'
 import i18n, { LANGUAGE_STORAGE_KEY, languageNames, resources } from '../i18n'
 
 const AUTO = 'auto'
+
+/** Flag shown for each UI language. */
+const FLAGS: Record<string, string> = { en: 'gb', de: 'de' }
 
 /** The stored explicit choice, or AUTO when the language follows the browser. */
 function storedChoice(): string {
@@ -43,26 +48,19 @@ function useLanguageChoice() {
 export function LanguagePicker({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const { choice, change } = useLanguageChoice()
-  const options = (
-    <>
-      <option value={AUTO}>{t('account.languageAuto')}</option>
-      {(Object.keys(resources) as (keyof typeof resources)[]).map((code) => (
-        <option key={code} value={code} lang={code}>
-          {languageNames[code]}
-        </option>
-      ))}
-    </>
-  )
+  const options: SelectOption[] = [
+    { value: AUTO, label: t('account.languageAuto'), icon: <GlobeIcon /> },
+    ...(Object.keys(resources) as (keyof typeof resources)[]).map((code) => ({
+      value: code,
+      label: languageNames[code],
+      lang: code,
+      icon: FLAGS[code] ? <Flag country={FLAGS[code]} /> : undefined,
+    })),
+  ]
   if (compact) {
     return (
       <div className="au-lang">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-        </svg>
-        <select aria-label={t('auth.language')} value={choice} onChange={(e) => change(e.target.value)}>
-          {options}
-        </select>
+        <Select size="compact" aria-label={t('auth.language')} value={choice} onChange={change} options={options} />
       </div>
     )
   }
@@ -72,9 +70,7 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
         <h2 id="h-language">{t('account.language')}</h2>
         <p id="language-hint">{t('account.languageHint')}</p>
       </div>
-      <select className="au-input" aria-labelledby="h-language" aria-describedby="language-hint" value={choice} onChange={(e) => change(e.target.value)}>
-        {options}
-      </select>
+      <Select aria-labelledby="h-language" aria-describedby="language-hint" value={choice} onChange={change} options={options} />
     </section>
   )
 }

@@ -3,6 +3,8 @@ import { motion, Reorder, useDragControls } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider, type SettingField } from '../api'
+import { Select } from '../components/Select'
+import { settingOptions } from '../components/stores'
 import { LibraryWriteback } from '../components/LibraryWriteback'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
@@ -263,22 +265,28 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
 /** A select for an option the provider declares; a change is saved at once, keeping the other settings. */
 function SettingSelect(props: { provider: MetadataProvider; field: SettingField; update: UseMutationResult<MetadataProvider, Error, Update> }) {
   const { provider: p, field: f, update } = props
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const stored = p.settings[f.name]
   const value = typeof stored === 'string' && f.options.some((o) => o.value === stored) ? stored : f.default
   const id = `setting-${p.id}-${f.name}`
+  const hint = t(`metadata.setting.${f.name}Hint`, { defaultValue: '' })
   return (
-    <label htmlFor={id} className="prov-setting">
-      <span>{t(`metadata.setting.${f.name}`, { defaultValue: f.name })}</span>
-      <select id={id} value={value} disabled={update.isPending} onChange={(e) => update.mutate({ settings: { ...p.settings, [f.name]: e.target.value } })}>
-        {f.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label || (o.value === '' ? t('metadata.setting.default') : o.value)}
-          </option>
-        ))}
-      </select>
-      <small className="muted">{t(`metadata.setting.${f.name}Hint`, { defaultValue: '' })}</small>
-    </label>
+    <div className="prov-setting">
+      <span id={`${id}-label`}>{t(`metadata.setting.${f.name}`, { defaultValue: f.name })}</span>
+      <Select
+        id={id}
+        size="form"
+        value={value}
+        disabled={update.isPending}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(v) => update.mutate({ settings: { ...p.settings, [f.name]: v } })}
+        options={settingOptions(f, i18n.language, t)}
+      />
+      <small id={`${id}-hint`} className="muted">
+        {hint}
+      </small>
+    </div>
   )
 }
 
