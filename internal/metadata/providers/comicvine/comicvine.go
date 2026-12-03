@@ -113,12 +113,18 @@ type image struct {
 	Small    string `json:"small_url"`
 }
 
+// isPlaceholder reports whether u is one of ComicVine's stand-in images for "no cover"
+// (blank.png, img_broken.png, other images under /loose/), which are not downloadable.
+func isPlaceholder(u string) bool {
+	return strings.Contains(u, "/blank.png") || strings.Contains(u, "img_broken") || strings.Contains(u, "/images/core/loose/")
+}
+
 func (i *image) best() string {
 	if i == nil {
 		return ""
 	}
 	for _, u := range []string{i.Original, i.Super, i.Medium} {
-		if u != "" && !strings.Contains(u, "/blank.png") {
+		if u != "" && !isPlaceholder(u) {
 			return u
 		}
 	}

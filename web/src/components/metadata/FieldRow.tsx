@@ -168,7 +168,7 @@ function Authors({ id, value, onChange, roles }: { id: string; value: Person[]; 
             value={p.role}
             aria-label={t('metadata.edit.authorRole')}
             onChange={(role) => set(i, { role })}
-            options={roles.map((r) => ({ value: r, label: t(`metadata.edit.role.${r}`) }))}
+            options={(roles.includes(p.role) ? roles : [...roles, p.role]).map((r) => ({ value: r, label: t(`metadata.edit.role.${r}`, { defaultValue: r }) }))}
           />
           <button type="button" className="icon-btn" aria-label={t('metadata.edit.removeAuthor', { name: p.name })} onClick={() => onChange(value.filter((_, j) => j !== i))}>
             ×

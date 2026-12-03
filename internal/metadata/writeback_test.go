@@ -16,6 +16,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/media"
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
 	"github.com/Jeansy91/tsundoku/internal/writeback"
 )
 
@@ -296,5 +297,28 @@ func TestWritebackWithoutOriginalLeavesCover(t *testing.T) {
 	m, _ := media.Read(p, media.EPUB)
 	if m.Title != "Other" || len(m.Cover) != 0 {
 		t.Errorf("title %q, cover %d bytes: the thumbnail must not be written", m.Title, len(m.Cover))
+	}
+}
+
+// Confirming a match stores a new provider ID; that has to be written into the files even if the
+// refresh that follows has no empty field to fill.
+func TestResolveQueuesWritebackForNewProviderID(t *testing.T) {
+	w := newWBEnv(t)
+	w.enable(metadatatest.New("anilist").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "42", Title: "Series"}}))
+	w.start()
+	s := w.seriesIn(3)
+	if _, err := w.svc.Resolve(context.Background(), s, "anilist", "set", "42"); err != nil {
+		t.Fatal(err)
+	}
+	q := `SELECT COUNT(*) FROM metadata_jobs WHERE kind = 'writeback' AND target_type = 'series' AND target_id = ?`
+	deadline := time.Now().Add(10 * time.Second)
+	for count(t, w.db, q, s.ID) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("no write-back queued after confirming a match that fills nothing")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := w.str(`SELECT value FROM series_provider_ids WHERE series_id = ? AND provider = 'anilist'`, s.ID); got != "42" {
+		t.Errorf("provider id %q", got)
 	}
 }

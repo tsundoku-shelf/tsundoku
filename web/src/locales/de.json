@@ -1153,6 +1153,7 @@
       "resetHint": "Wert entfernen, damit Anbieter ihn wieder eintragen können",
       "resetConfirm": "Dieser Wert stammt aus deinen Dateien. Entfernen, damit Anbieter ihn eintragen können?",
       "resetDone": "Zurückgesetzt. Ein Anbieter kann das Feld gleich wieder füllen.",
+      "matchQueued": "Treffer übernommen. Der Anbieter wird abgefragt und füllt, was Dateien und eigene Änderungen leer ließen.",
       "refreshQueued": "Eingeplant. Neue Werte erscheinen gleich.",
       "discard": "Änderungen verwerfen?",
       "saving": "Speichern …",
@@ -1217,7 +1218,9 @@
         "letterer": "Letterer",
         "cover_artist": "Covergestalter",
         "editor": "Herausgeber",
-        "translator": "Übersetzer"
+        "translator": "Übersetzer",
+        "illustrator": "Illustrator",
+        "narrator": "Sprecher"
       },
       "error": {
         "required": "Dieses Feld darf nicht leer sein.",

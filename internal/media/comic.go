@@ -130,7 +130,7 @@ func applyComicInfo(m *Meta, ci *ComicInfo) {
 	m.Genres = append(m.Genres, splitList(ci.Genre)...)
 	for _, c := range []struct{ list, role string }{
 		{ci.Writer, "writer"}, {ci.Penciller, "penciller"}, {ci.Inker, "inker"},
-		{ci.Colorist, "colorist"}, {ci.Letterer, "letterer"}, {ci.CoverArtist, "cover"},
+		{ci.Colorist, "colorist"}, {ci.Letterer, "letterer"}, {ci.CoverArtist, "cover_artist"},
 		{ci.Editor, "editor"}, {ci.Translator, "translator"},
 	} {
 		for _, name := range splitList(c.list) {

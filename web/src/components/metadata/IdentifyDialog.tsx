@@ -21,6 +21,7 @@ export function IdentifyDialog({
   providers,
   onClose,
   onCover,
+  onChosen,
 }: {
   type: TargetType
   id: number
@@ -29,6 +30,8 @@ export function IdentifyDialog({
   onClose: () => void
   /** Called after the cover of a candidate was stored. */
   onCover?: (entry: MetadataEntry) => void
+  /** Called after a candidate was taken as the match. */
+  onChosen?: () => void
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -49,15 +52,18 @@ export function IdentifyDialog({
     void qc.invalidateQueries({ queryKey: reviewKey(0).slice(0, 2) })
     void qc.invalidateQueries({ queryKey: entryKey(type, id) })
     // The metadata arrives with the background job.
-    for (const ms of [2500, 7000]) setTimeout(() => {
+    // Fetching a series with many volumes (and their covers) can take a while.
+    for (const ms of [2500, 7000, 15000, 40000]) setTimeout(() => {
       void qc.invalidateQueries({ queryKey: entryKey(type, id) })
       void qc.invalidateQueries({ queryKey: ['series'] })
+      void qc.invalidateQueries({ queryKey: ['book'] })
     }, ms)
   }
   const choose = useMutation({
     mutationFn: (c: Candidate) => api('POST', `${base(type, id)}/metadata/match`, { provider: c.provider, action: 'set', external_id: c.external_id }),
     onSuccess: () => {
       done()
+      onChosen?.()
       onClose()
     },
   })

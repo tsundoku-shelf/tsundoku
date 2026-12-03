@@ -114,7 +114,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
   })
 
   const submit = () => {
-    const found = validate(type, form, t)
+    const found = validate(type, form, t, Object.keys(patch))
     setErrors(found)
     if (Object.keys(found).length > 0) {
       document.getElementById('edit-form')?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -244,6 +244,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
           providers={entry.search_providers}
           onClose={() => setIdentify(false)}
           onCover={() => setNote(null)}
+          onChosen={() => setNote(t('metadata.edit.matchQueued'))}
         />
       )}
     </>

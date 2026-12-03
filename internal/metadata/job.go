@@ -389,6 +389,9 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	if _, ok := s.idWritten.LoadAndDelete(t); ok && len(fetched) > 0 {
+		changed = true
+	}
 	job.Changed = changed
 	return nil
 }

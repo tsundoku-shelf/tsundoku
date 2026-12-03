@@ -117,8 +117,12 @@ export function diff(type: TargetType, base: Form, form: Form) {
 const LANGUAGE = /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/
 const DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/
 
-/** Client-side checks with the same rules as the server; returns a message per field. */
-export function validate(type: TargetType, form: Form, t: TFunction): Record<string, string> {
+/**
+ * Client-side checks with the same rules as the server; returns a message per field. Only fields in
+ * `only` are checked when it is given: a value that was already stored (read from a file, say) must
+ * not stop other edits from being saved.
+ */
+export function validate(type: TargetType, form: Form, t: TFunction, only?: string[]): Record<string, string> {
   const err: Record<string, string> = {}
   const e = (name: string, key: string, opts: { min?: number; max?: number } = {}) => {
     err[name] = t(`metadata.edit.error.${key}`, opts)
@@ -149,6 +153,7 @@ export function validate(type: TargetType, form: Form, t: TFunction): Record<str
   for (const d of defs(type)) {
     if (d.max && typeof form[d.name] === 'string' && (form[d.name] as string).length > d.max) e(d.name, 'long', { max: d.max })
   }
+  if (only) for (const name of Object.keys(err)) if (!only.includes(name)) delete err[name]
   return err
 }
 

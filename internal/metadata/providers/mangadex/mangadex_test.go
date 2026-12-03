@@ -376,3 +376,27 @@ func TestErrorBodyIsInTheError(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+func TestToleratesNonLocalizedDescriptions(t *testing.T) {
+	// A related resource (author, cover_art) may carry a plain string, an empty array or null where
+	// a language map is expected.
+	body := `{"result":"ok","total":1,"data":[{"id":"` + komi + `","type":"manga","attributes":{
+		"title":{"en":"Komi"},"description":"plain text","altTitles":["x",{"ja":"y"}]},
+		"relationships":[
+		 {"id":"a1","type":"author","attributes":{"name":"Oda Tomohito","description":"just a string"}},
+		 {"id":"a2","type":"artist","attributes":{"name":"Other","description":[]}},
+		 {"id":"c1","type":"cover_art","attributes":{"fileName":"main.jpg","description":""}},
+		 {"id":"c2","type":"cover_art","attributes":{"fileName":"b.jpg","description":null}}]}]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	p := mangadex.New(metadatatest.Client("mangadex"), srv.URL).WithCoverBase(coverDL)
+	got, err := p.SearchSeries(context.Background(), metadata.Query{Title: "Komi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Title != "Komi" || !slices.Equal(got[0].Authors, []string{"Oda Tomohito"}) {
+		t.Errorf("%+v", got)
+	}
+}

@@ -33,7 +33,10 @@ type pathInfo struct {
 	SeriesDir  string // relative series folder; "" if the series does not come from a folder
 	Title      string
 	Number     *float64
-	Year       int
+	// NumberExplicit: the number is unambiguous in the file name ("Series - 042 - Title", "v03",
+	// "Band 105"), so it wins over a conflicting embedded number.
+	NumberExplicit bool
+	Year           int
 }
 
 var (
@@ -43,7 +46,9 @@ var (
 	reBookNumber   = regexp.MustCompile(`^(\d+(?:\.\d+)?)\s*[-–._]\s*(.+)$`)
 	reVolume       = regexp.MustCompile(`(?i)(?:^|[\s_.-])(?:v|vol\.?|volume|band|bd\.?|tome)\s*\.?\s*(\d+(?:\.\d+)?)(?:\b|$)`)
 	reIssue        = regexp.MustCompile(`#\s*(\d+(?:\.\d+)?)`)
-	reTrailingNum  = regexp.MustCompile(`(?:^|[\s_.-])(\d+(?:\.\d+)?)\s*$`)
+	// "One Piece - 009 - Title", "One Piece 009 - Title", "One Piece #009 - Title"
+	reSeriesNumTitle = regexp.MustCompile(`^(.*?\S)[\s_.-]+#?(\d{1,4}(?:\.\d+)?)\s+[-–:]\s*(\S.*)$`)
+	reTrailingNum    = regexp.MustCompile(`(?:^|[\s_.-])(\d+(?:\.\d+)?)\s*$`)
 )
 
 // parsePath derives author, series, title and number from a path relative to the library root
@@ -93,8 +98,18 @@ func parsePath(kind Kind, rel string) pathInfo {
 		if kind == KindComic {
 			loc = reIssue.FindStringSubmatchIndex(noParens)
 		}
+		fileTitle := ""
 		if loc == nil {
-			loc = reVolume.FindStringSubmatchIndex(noParens)
+			if m := reSeriesNumTitle.FindStringSubmatchIndex(noParens); m != nil {
+				loc = []int{m[3], m[5], m[4], m[5]} // series ends where the separator begins
+				fileTitle = strings.TrimSpace(noParens[m[6]:m[7]])
+				pi.NumberExplicit = true
+			}
+		}
+		if loc == nil {
+			if loc = reVolume.FindStringSubmatchIndex(noParens); loc != nil {
+				pi.NumberExplicit = true
+			}
 		}
 		if loc == nil {
 			loc = reTrailingNum.FindStringSubmatchIndex(noParens)
@@ -112,6 +127,9 @@ func parsePath(kind Kind, rel string) pathInfo {
 			pi.Series = noParens
 		}
 		pi.Title = strings.TrimSpace(clean)
+		if fileTitle != "" {
+			pi.Title = fileTitle
+		}
 	}
 	return pi
 }
