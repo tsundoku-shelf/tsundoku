@@ -89,6 +89,7 @@ type hitJSON struct {
 	ProviderID string                 `json:"provider_id"`
 	Title      string                 `json:"title"`
 	Author     string                 `json:"author"`
+	Authors    []string               `json:"authors"`
 	Year       int                    `json:"year"`
 	Volume     *float64               `json:"volume"`
 	ISBN       string                 `json:"isbn"`
@@ -186,7 +187,7 @@ func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadat
 			}
 		}
 		out[i] = hitJSON{Key: h.Provider + ":" + h.ExternalID, MediaType: h.MediaType, Provider: h.Provider, ProviderID: h.ExternalID,
-			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Year: h.Year, ISBN: isbn, Summary: h.Summary,
+			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Authors: append([]string{}, firstN(h.Authors, 3)...), Year: h.Year, ISBN: isbn, Summary: h.Summary,
 			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, Sources: h.Sources, Editions: []editionJSON{}}
 		if h.MediaType == metadata.MediaBook {
 			if p := metadata.ParseTitle(h.Title); p.Volume != nil && p.Title != "" {

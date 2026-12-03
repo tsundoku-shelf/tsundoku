@@ -220,6 +220,9 @@ export function formatDuration(secs: number, lang: string): string {
 
 export type RequestList = { items: RequestItem[]; counts: Record<RequestFilter, number> }
 
+/** One provider's entry of a hit that was merged from several. */
+export type HitEdition = { provider: string; provider_name: string; provider_id: string; title: string; year: number; isbn: string; cover: string }
+
 /** A title found at the metadata providers (GET /requests/search). */
 export type Hit = {
   key: string
@@ -228,12 +231,15 @@ export type Hit = {
   provider_id: string
   title: string
   author: string
+  authors: string[]
   year: number
   volume: number | null
+  series: string
   isbn: string
   summary: string
   cover: string
   cover_url: string
+  editions: HitEdition[]
   sources: { id: string; name: string }[]
   in_library: boolean
   requested: boolean

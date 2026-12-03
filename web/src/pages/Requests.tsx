@@ -137,8 +137,70 @@ export default function Requests({ user }: { user: User }) {
   )
 }
 
+type Group = 'authors' | 'series' | 'books' | 'manga' | 'comics'
+type GroupChoice = 'all' | Group
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+
+/** "Rowling, J. K." -> "J. K. Rowling". */
+function firstLast(name: string): string {
+  const i = name.indexOf(',')
+  return i > 0 ? `${name.slice(i + 1).trim()} ${name.slice(0, i).trim()}`.trim() : name.trim()
+}
+
+/** Surname plus first initial, so "J.K. Rowling", "Rowling, J. K." and "Joanne K. Rowling" meet. */
+function authorKey(name: string): string {
+  const toks = fold(firstLast(name)).replace(/[^\p{L}\p{N}\s]+/gu, ' ').split(/\s+/).filter(Boolean)
+  if (toks.length === 0) return ''
+  return toks.length === 1 ? toks[0] : `${toks[toks.length - 1]}|${toks[0][0]}`
+}
+
+type AuthorEntry = { key: string; name: string; hits: Hit[] }
+
+function authorsOf(hits: Hit[], q: string): AuthorEntry[] {
+  const map = new Map<string, AuthorEntry>()
+  for (const h of hits) {
+    const seen = new Set<string>()
+    for (const n of h.authors ?? []) {
+      const key = authorKey(n)
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      const name = firstLast(n)
+      const e = map.get(key) ?? { key, name, hits: [] }
+      if (name.length > e.name.length) e.name = name
+      e.hits.push(h)
+      map.set(key, e)
+    }
+  }
+  const fq = fold(q)
+  return [...map.values()]
+    .filter((e) => e.hits.length >= 2 || (fq !== '' && fold(e.name).includes(fq)))
+    .sort((x, y) => y.hits.length - x.hits.length)
+    .slice(0, 6)
+}
+
+type SeriesEntry = { key: string; name: string; hits: Hit[] }
+
+/** Book hits that are volumes of a series, grouped; a series needs two volumes to get a card. */
+function seriesOf(books: Hit[]): { series: SeriesEntry[]; rest: Hit[] } {
+  const map = new Map<string, SeriesEntry>()
+  for (const h of books) {
+    if (!h.series) continue
+    const key = fold(h.series)
+    const e = map.get(key) ?? { key, name: h.series, hits: [] }
+    e.hits.push(h)
+    map.set(key, e)
+  }
+  const series = [...map.values()].filter((e) => e.hits.length >= 2)
+  for (const e of series) e.hits.sort((x, y) => (x.volume ?? 0) - (y.volume ?? 0))
+  const used = new Set(series.flatMap((e) => e.hits))
+  return { series, rest: books.filter((h) => !used.has(h)) }
+}
+
 function Results({ search, onClose }: { search: { q: string; type: TypeChoice }; onClose: () => void }) {
   const { t } = useTranslation()
+  const [group, setGroup] = useState<GroupChoice>('all')
+  const [author, setAuthor] = useState<AuthorEntry | null>(null)
   const q = useQuery({
     queryKey: ['requests', 'search', search.q, search.type],
     queryFn: () => api<SearchResult>('GET', `/requests/search?q=${encodeURIComponent(search.q)}&type=${search.type}`),
@@ -146,6 +208,31 @@ function Results({ search, onClose }: { search: { q: string; type: TypeChoice };
     retry: false,
   })
   const data = q.data
+  const all = data?.items ?? []
+  const hits = author ? all.filter((h) => (h.authors ?? []).some((n) => authorKey(n) === author.key)) : all
+  const authors = author ? [] : authorsOf(all, search.q)
+  const { series, rest } = seriesOf(hits.filter((h) => h.media_type === 'book'))
+  const sections: { id: Group; count: number }[] = [
+    { id: 'authors', count: authors.length },
+    { id: 'series', count: series.length },
+    { id: 'books', count: rest.length },
+    { id: 'manga', count: hits.filter((h) => h.media_type === 'manga').length },
+    { id: 'comics', count: hits.filter((h) => h.media_type === 'comic').length },
+  ]
+  const present = sections.filter((x) => x.count > 0)
+  const options: GroupChoice[] = ['all', ...present.map((x) => x.id)]
+  const active = options.includes(group) ? group : 'all'
+  const show = (g: Group) => (active === 'all' || active === g) && present.some((x) => x.id === g)
+  const grid = (list: Hit[]) => (
+    <ul className="req-hits">
+      {list.map((h) => (
+        <li key={`${h.media_type}:${h.key}`}>
+          <HitCard hit={h} search={search} />
+        </li>
+      ))}
+    </ul>
+  )
+  const heading = (g: Group) => <h3 className="label req-group-head">{t(`req.group.${g}`)}</h3>
   return (
     <section className="req-results" aria-label={t('req.results.title')}>
       <div className="req-section-head">
@@ -163,22 +250,109 @@ function Results({ search, onClose }: { search: { q: string; type: TypeChoice };
       {data && data.providers === 0 && <p className="muted">{t('req.results.noProviders')}</p>}
       {data && data.providers > 0 && data.items.length === 0 && <p className="muted">{t('req.results.none', { q: search.q })}</p>}
       {data && data.failed.length > 0 && <p className="muted small">{t('req.results.failed', { names: data.failed.join(', ') })}</p>}
-      {data && data.items.length > 0 && (
-        <ul className="req-hits">
-          {data.items.map((h) => (
-            <li key={`${h.media_type}:${h.key}`}>
-              <HitCard hit={h} search={search} />
-            </li>
-          ))}
-        </ul>
+      {data && all.length > 0 && (
+        <div className="req-filter">
+          {options.length > 2 && (
+            <div className="seg" style={segStyle(options.length, options.indexOf(active))} role="group" aria-label={t('req.group.filter')}>
+              {options.map((g) => (
+                <button key={g} type="button" aria-pressed={active === g} onClick={() => setGroup(g)}>
+                  {t(`req.group.${g}`)}
+                </button>
+              ))}
+            </div>
+          )}
+          {author && (
+            <button type="button" className="chip on req-author-chip" aria-label={t('req.group.authorClear')} onClick={() => setAuthor(null)}>
+              {t('req.group.authorChip', { name: author.name })}
+              <Svg d={PATH.x} size={12} />
+            </button>
+          )}
+        </div>
+      )}
+      {data && all.length > 0 && (
+        <div className="req-groups">
+          {show('authors') && (
+            <div className="req-group">
+              {heading('authors')}
+              <ul className="req-authors">
+                {authors.map((a) => (
+                  <li key={a.key}>
+                    <button type="button" className="req-author" onClick={() => setAuthor(a)}>
+                      <span className="req-minis">
+                        {a.hits.slice(0, 3).map((h) => (
+                          <span key={h.key} className="thumb req-mini">
+                            <Cover src={h.cover} title={h.title} placeholder />
+                          </span>
+                        ))}
+                      </span>
+                      <span className="req-author-text">
+                        <strong className="req-title">{a.name}</strong>
+                        <span className="req-meta">{t('req.group.titles', { count: a.hits.length })}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {show('series') && (
+            <div className="req-group">
+              {heading('series')}
+              <div className="req-series-list">
+                {series.map((e) => (
+                  <SeriesCard key={e.key} entry={e} render={grid} />
+                ))}
+              </div>
+            </div>
+          )}
+          {show('books') && (
+            <div className="req-group">
+              {heading('books')}
+              {grid(rest)}
+            </div>
+          )}
+          {show('manga') && (
+            <div className="req-group">
+              {heading('manga')}
+              {grid(hits.filter((h) => h.media_type === 'manga'))}
+            </div>
+          )}
+          {show('comics') && (
+            <div className="req-group">
+              {heading('comics')}
+              {grid(hits.filter((h) => h.media_type === 'comic'))}
+            </div>
+          )}
+        </div>
       )}
     </section>
+  )
+}
+
+function SeriesCard({ entry, render }: { entry: SeriesEntry; render: (hits: Hit[]) => ReactNode }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const first = entry.hits[0]
+  return (
+    <div className="req-series">
+      <button type="button" className="req-series-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="thumb req-mini">
+          <Cover src={first.cover} title={entry.name} placeholder />
+        </span>
+        <span className="req-author-text">
+          <strong className="req-title">{t('req.group.seriesName', { name: entry.name })}</strong>
+          <span className="req-meta">{t('req.group.volumes', { count: entry.hits.length })}</span>
+        </span>
+      </button>
+      {open && render(entry.hits)}
+    </div>
   )
 }
 
 function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeChoice } }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
+  const [showEditions, setShowEditions] = useState(false)
   const create = useMutation({
     mutationFn: () => api<{ request: RequestItem; created: boolean }>('POST', '/requests', requestBody(hit)),
     onSuccess: () => {
@@ -188,6 +362,7 @@ function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeCho
     },
   })
   const meta = [t(`kinds.${hit.media_type}`), hit.author, hit.year || null, hit.volume != null ? t('req.volume', { n: hit.volume }) : null].filter(Boolean).join(' · ')
+  const editions = hit.editions ?? []
   return (
     <article className="req-hit">
       <span className="thumb req-hit-cover">
@@ -197,6 +372,20 @@ function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeCho
         <h3 className="req-title">{hit.title}</h3>
         <span className="req-meta">{meta}</span>
         {hit.sources.length > 0 && <span className="req-meta small">{hit.sources.map((s) => s.name).join(', ')}</span>}
+        {editions.length > 1 && (
+          <button type="button" className="req-link req-editions-btn" aria-expanded={showEditions} onClick={() => setShowEditions(!showEditions)}>
+            {t('req.group.editions', { count: editions.length })}
+          </button>
+        )}
+        {showEditions && (
+          <ul className="req-editions" aria-label={t('req.group.editionsList')}>
+            {editions.map((e) => (
+              <li key={`${e.provider}:${e.provider_id}`} className="req-meta small">
+                {[e.year || null, e.provider_name || e.provider, e.isbn || null].filter(Boolean).join(' · ')}
+              </li>
+            ))}
+          </ul>
+        )}
         <span className="req-hit-act">
           {hit.in_library ? (
             <span className="chip ok">{t('req.hit.inLibrary')}</span>
