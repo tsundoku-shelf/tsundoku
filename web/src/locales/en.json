@@ -1027,7 +1027,7 @@
       "anilist": "Manga database with titles in several scripts, summaries, genres, tags and staff. No key needed.",
       "mangadex": "Manga with localized summaries and a cover for every volume. No key needed.",
       "mangaupdates": "Manga, manhwa and manhua with summaries, genres, voted tags, authors and volume counts. No key needed.",
-      "comicvine": "Western comics: series, issues with covers and dates, creators. Needs a free API key; non-commercial use.",
+      "comicvine": "Western comics and manga in Western editions: series, issues/volumes with covers and dates, creators. Needs a free API key; non-commercial use.",
       "metron": "Community comic database with series, issues, credits, covers, ISBN and page counts. Needs a free account.",
       "goodreads": "Reads goodreads.com: very good plot summaries, series and genres.",
       "amazon": "Reads the Amazon book store: covers, summaries, publisher and series. Amazon often shows a captcha to servers; the provider then pauses for hours.",

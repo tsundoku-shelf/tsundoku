@@ -109,7 +109,7 @@ func provider(s *server, key string) *comicvine.Provider {
 func TestInfo(t *testing.T) {
 	i := comicvine.Info()
 	if !i.RequiresCredentials || i.DefaultEnabled || i.KeyURL != "https://comicvine.gamespot.com/api/" || i.Paid || !i.Supports(metadata.MediaComic) ||
-		i.Supports(metadata.MediaManga) || !i.Capabilities.SeriesSearch || !i.Capabilities.VolumeCovers || len(i.CredentialFields) != 0 {
+		!i.Supports(metadata.MediaManga) || !i.Capabilities.SeriesSearch || !i.Capabilities.VolumeCovers || len(i.CredentialFields) != 0 {
 		t.Fatalf("%+v", i)
 	}
 	if _, err := comicvine.Factory().New(metadata.Env{Client: metadatatest.Client("x")}); err == nil {

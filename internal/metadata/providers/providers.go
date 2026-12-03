@@ -22,7 +22,8 @@ import (
 // it per media type. Books: the one with series and contributors first, then the national library
 // for German editions, the open catalogues, the paid database, and last the providers that read web
 // pages (Goodreads, Amazon, Kobo), which are off until an admin switches them on. Manga: AniList for the
-// series data, MangaDex for the covers of the volumes, then MangaUpdates. Comics: Metron (open data,
+// series data, MangaDex for the covers of the volumes, then MangaUpdates, then ComicVine for
+// manga in Western editions (English volumes and the like). Comics: Metron (open data,
 // ISBN and page counts) before ComicVine.
 func Factories() []metadata.Factory {
 	return []metadata.Factory{
