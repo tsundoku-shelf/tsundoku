@@ -1,9 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError, apiUpload } from '../../api'
+import { Link } from 'react-router'
+import { api, ApiError, apiUpload, type BookFile } from '../../api'
 import { base as apiBase, bustCover, entryKey, useEntry, type MetadataEntry, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
+import '../../pages/conversions.css'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
 import { FieldRow, Origin } from './FieldRow'
@@ -160,6 +162,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
         {refresh.error instanceof ApiError && refresh.error.status === 409 && <span className="error small">{t('metadata.noProvider')}</span>}
       </div>
 
+      {type === 'book' && <FileSection id={id} />}
+
       <section className="edit-cover" aria-labelledby="edit-cover-h">
         <div className="edit-cover-img">
           <Cover src={entry.cover_url} title={title} />
@@ -242,5 +246,63 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
         />
       )}
     </>
+  )
+}
+
+/** The file of a volume: its format, what the library wants, a one-off conversion and the state of the last one. */
+function FileSection({ id }: { id: number }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const info = useQuery({ queryKey: ['book-file', id], queryFn: () => api<BookFile>('GET', `/books/${id}/conversion`) })
+  const convert = useMutation({
+    mutationFn: () => api('POST', `/books/${id}/convert`),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['book-file', id] })
+      void qc.invalidateQueries({ queryKey: ['conversions'] })
+      void qc.invalidateQueries({ queryKey: ['libraries'] })
+    },
+  })
+  const f = info.data
+  if (!f) return null
+  const fmt = (x: string) => (x === 'kepub' ? 'KEPUB' : x.toUpperCase())
+  const target = fmt(f.target_format)
+  const state = f.job?.status
+  const active = state === 'queued' || state === 'running'
+  const failed = state === 'failed'
+  const managed = f.managed && !!f.target_format
+  const keep = f.keep_days < 0 ? t('conversions.book.keepForever') : f.keep_days === 0 ? t('conversions.book.keepNone') : t('conversions.book.hint', { days: f.keep_days })
+  return (
+    <section className="cvh-file" aria-labelledby="cvh-file-h">
+      <div className="cvh-file-head">
+        <h3 id="cvh-file-h">{t('conversions.book.section')}</h3>
+        <span className="chip">{t('conversions.book.format', { format: fmt(f.format) })}</span>
+      </div>
+      {managed && <p className="muted">{t('conversions.book.target', { target })}</p>}
+      {failed && (
+        <p className="cvh-fail-note" role="status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3l10 18H2zM12 10v5M12 18v.5" />
+          </svg>
+          {t('conversions.book.failed')}
+        </p>
+      )}
+      {active && <p className="muted" role="status">{t(state === 'running' ? 'conversions.book.running' : 'conversions.book.queued')}</p>}
+      {convert.isError && <p className="error">{errorText(t, convert.error)}</p>}
+      {((managed && f.needs_conversion && !active) || f.job) && (
+        <div className="cvh-file-actions">
+          {managed && f.needs_conversion && !active && (
+            <button type="button" className="btn" disabled={convert.isPending} onClick={() => convert.mutate()}>
+              {t('conversions.book.convert', { target })}
+            </button>
+          )}
+          {f.job && (
+            <Link to={`/conversions?library=${f.library_id}${failed ? '&status=failed' : ''}`} className="btn">
+              {t('conversions.book.history')}
+            </Link>
+          )}
+        </div>
+      )}
+      {managed && (f.needs_conversion || f.job) && <p className="muted small">{keep}</p>}
+    </section>
   )
 }

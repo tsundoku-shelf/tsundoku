@@ -3,12 +3,14 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api, type Library, type MediaKind } from '../api'
-import { PencilIcon, TickIcon } from '../components/icons'
+import { ConvertIcon, PencilIcon, TickIcon } from '../components/icons'
 import { errorText } from './errors'
 import { LibrarySheet } from './LibrarySheet'
 import { OrganiseSheet } from './OrganiseSheet'
-import { FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from './libraryIcons'
+import { AlertIcon, FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from './libraryIcons'
+import './conversions.css'
 
 /** Admin page: create, edit, scan and remove libraries. */
 export default function Libraries() {
@@ -18,7 +20,7 @@ export default function Libraries() {
     queryKey: ['libraries'],
     queryFn: () => api<Library[]>('GET', '/libraries'),
     // While a scan runs, follow its progress once a second.
-    refetchInterval: (q) => (q.state.data?.some((l) => l.scan?.running || l.organise?.running) ? 1000 : false),
+    refetchInterval: (q) => (q.state.data?.some((l) => l.scan?.running || l.organise?.running) ? 1000 : q.state.data?.some((l) => l.conversions && l.conversions.queued + l.conversions.running > 0) ? 5000 : false),
   })
   const [editing, setEditing] = useState<Library | 'new' | null>(null)
   const [organising, setOrganising] = useState<Library | null>(null)
@@ -46,6 +48,10 @@ export default function Libraries() {
           <p className="page-meta lb-intro">{t('libraries.intro')}</p>
         </div>
         <div className="page-actions">
+          <Link to="/conversions" className="btn cvh-open">
+            <ConvertIcon size={16} />
+            {t('conversions.open')}
+          </Link>
           <button type="button" className="btn primary" onClick={() => setEditing('new')}>
             <PlusIcon />
             {t('libraries.create')}
@@ -195,6 +201,21 @@ function LibraryCard({ library: l, index, at, onScan, onEdit, onOrganise }: { li
           </span>
           {l.mode === 'managed' && l.target_format && <span>{t('libraries.formatLabel', { format: l.target_format.toUpperCase() })}</span>}
         </div>
+        {l.mode === 'managed' && l.conversions && (l.conversions.failed > 0 || l.conversions.queued + l.conversions.running > 0) && (
+          <div className="cvh-lines">
+            {l.conversions.failed > 0 && (
+              <Link to={`/conversions?library=${l.id}&status=failed`} className="chip warn">
+                <AlertIcon />
+                {t('conversions.card.failed', { count: l.conversions.failed })}
+              </Link>
+            )}
+            {l.conversions.queued + l.conversions.running > 0 && (
+              <Link to={`/conversions?library=${l.id}&status=active`} className="chip accent">
+                {t('conversions.card.queued', { count: l.conversions.queued + l.conversions.running })}
+              </Link>
+            )}
+          </div>
+        )}
         <div className="lb-paths">
           {paths.map((p) => (
             <code key={p} className="lb-path" title={p}>
