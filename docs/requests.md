@@ -9,7 +9,7 @@ right library. This page describes the plan and, in detail, the part that exists
 | Stage | What | State |
 |-------|------|-------|
 | 1 | **Settings**: connections to Prowlarr and to download clients, tested and stored (admins) | done |
-| 2 | **Requests page**: users file requests, see their state; admins approve (users with `auto_approve_requests` skip that) | planned |
+| 2 | **Requests page**: users file requests, see their state; admins approve (users with `auto_approve_requests` skip that) | done |
 | 3 | **Search and download**: search Prowlarr per media type, rank releases, hand the best one to a client, follow its progress | planned |
 | 4 | **Import**: take the finished download (through the path mapping), name it as the library does, scan, match metadata, mark the request as done | planned |
 | 5 | **Series monitoring**: watch a series and fetch new volumes when they appear | later |
@@ -101,3 +101,73 @@ All under `/api/v1`, admin only.
 | `POST /requests/download-clients/test` | test unsaved settings; `id` borrows stored secrets |
 
 Tables: `indexers` and `download_clients` (migration `0011_requests.sql`).
+
+## Stage 2: the Requests page
+
+Everyone who is signed in finds **Requests** in the main navigation (`/requests`; the tab bar at the
+bottom on a phone). The page has a search field with a type switch (All, Books, Manga, Comics), the
+results as cards, and the list of requests with the tabs **Open**, **Needs approval** (librarians and
+admins, with a count) and **Done**. Admins also see the configured download clients in a card on the
+right (no live data yet).
+
+### Search
+
+`GET /api/v1/requests/search?q=&type=` asks every enabled metadata provider of the type at once
+(book providers for books, series search of the manga and comic providers), merges equal hits (same
+ISBN, or same title and author) and ranks them. Without `type` (or `all`) all three types are asked.
+Each hit carries title, author, year, ISBN, summary, cover, the providers that found it (`sources`),
+`in_library` and `requested`. The answer also has `providers` (how many were asked; 0 means none is
+enabled) and `failed` (names of providers that did not answer).
+
+- `in_library`: an ISBN or provider ID of a book or series the user may see, else the same normalized
+  title (and author, if both sides have one) in a library of the same kind. Libraries and age limits
+  apply as everywhere, so a title in a library the user cannot see is not given away.
+- `requested`: an active request for the same item exists (anyone's).
+- Covers go through `GET /requests/cover?type=&provider=&url=&sig=`. The address is signed by the server (HMAC with a key derived from `secret.key`), so only covers it handed out can be fetched (403 otherwise); it fetches through the provider's
+  rate limited client (public hosts only), because the page may only load images from its own origin.
+
+### Statuses
+
+| Status | Meaning |
+|--------|---------|
+| `pending` | waits for approval |
+| `approved` | queued for the search; stage 3 picks these up |
+| `searching`, `downloading`, `importing` | set by stages 3 and 4 |
+| `available` | in the library |
+| `failed` | nothing found or the download failed; `status_detail` says why |
+| `denied` | a librarian or admin said no; `status_detail` may hold the reason |
+| `cancelled` | withdrawn |
+
+Active states are `pending` to `importing`. List filters: `open` = active, `pending` = waiting for
+approval, `done` = `available`, `failed`, `denied`, `cancelled`.
+
+### Permissions
+
+| | reader | librarian, admin |
+|-|--------|------------------|
+| search, create | yes | yes |
+| starts as | `pending`, or `approved` with `auto_approve_requests` | `approved` |
+| list | own requests, no requester name | everyone's, with `requested_by` |
+| approve, deny | no (403) | yes, from `pending` (deny also from `approved`) |
+| cancel | own, while `pending` or `approved` | any active request |
+
+A reader asking for another user's request gets 404. Changing a request that is not in the right
+state answers 409. Creating a request for an item that already has an active one (same provider ID,
+same ISBN, or same normalized title and author for the same volume) returns the existing one with
+HTTP 200 and `created: false`; a new one answers 201.
+
+### API
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `GET /requests/search` | see above |
+| `GET /requests/cover` | cover of a hit |
+| `GET /requests?filter=open\|pending\|done` | `{items, counts}`; the counts cover all three filters |
+| `POST /requests` | `media_type`, `title`, `author`, `volume`, `year`, `isbn`, `provider`, `provider_id`, `cover_url`, `description`, `language`, `series_id` (a series the user may see: missing volumes) |
+| `POST /requests/{id}/approve` | librarian, admin |
+| `POST /requests/{id}/deny` | librarian, admin; optional `{"reason": "..."}` |
+| `POST /requests/{id}/cancel` | owner or librarian, admin |
+
+Each item also says what the caller may do (`can_approve`, `can_deny`, `can_cancel`). Table
+`requests` is in migration `0014_request_items.sql`; `decided_by` and `decided_at` record who approved or
+denied.

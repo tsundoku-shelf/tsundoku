@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"strconv"
@@ -10,16 +11,22 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/requests"
+	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
 // requestsAPI configures the services behind requests: Prowlarr and the download clients. Admins
 // only. Secrets are write-only: the answers say whether one is stored, never what it is.
 type requestsAPI struct {
 	store *requests.Store
+	db    *sql.DB
+	meta  *metadata.Service
+	box   *secrets.Box
 }
 
 func (a *requestsAPI) routes(r chi.Router) {
+	a.itemRoutes(r)
 	admin := r.With(requireRole(auth.RoleAdmin))
 	admin.Get("/requests/prowlarr", a.getProwlarr)
 	admin.Put("/requests/prowlarr", a.putProwlarr)
@@ -78,6 +85,8 @@ func requestsError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &inv):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": inv.Msg, "field": inv.Field})
+	case errors.Is(err, requests.ErrConflict):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, requests.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
 	default:

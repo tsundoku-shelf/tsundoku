@@ -13,7 +13,8 @@
     "downloads": "Downloads",
     "menu": "Kontomenü",
     "myAccount": "Mein Konto",
-    "admin": "Verwaltung"
+    "admin": "Verwaltung",
+    "requests": "Requests"
   },
   "fields": {
     "username": "Benutzername",
@@ -59,7 +60,11 @@
   },
   "auth": {
     "tagBefore": "Für alle",
-    "words": { "books": "Bücher,", "manga": "Mangas,", "comics": "Comics," },
+    "words": {
+      "books": "Bücher,",
+      "manga": "Mangas,",
+      "comics": "Comics,"
+    },
     "tagAfter": "die noch auf dich warten.",
     "caption": "tsundoku: Lesestoff anschaffen und ungelesen stapeln.",
     "showPassword": "Passwort anzeigen",
@@ -646,6 +651,109 @@
       "editNamed": "{{name}} bearbeiten",
       "delete": "Client löschen",
       "deleteConfirm": "{{name}} löschen?"
+    }
+  },
+  "req": {
+    "title": "Requests",
+    "subtitle": "Fehlt etwas im Regal? Such es und frag es an, den Rest besorgt Tsundoku.",
+    "search": {
+      "placeholder": "Titel, Autor oder ISBN",
+      "type": "Typ",
+      "go": "Suchen"
+    },
+    "type": {
+      "all": "Alle"
+    },
+    "filter": "Requests anzeigen",
+    "tab": {
+      "open": "Offen",
+      "pending": "Freigabe",
+      "done": "Erledigt"
+    },
+    "empty": {
+      "open": "Keine offenen Requests",
+      "pending": "Nichts wartet auf Freigabe",
+      "done": "Noch nichts erledigt",
+      "hint": "Such oben nach einem Titel, um ihn anzufragen."
+    },
+    "results": {
+      "title": "Treffer aus den Metadaten-Quellen",
+      "back": "Zurück zu den Requests",
+      "searching": "Suche läuft …",
+      "noProviders": "Für diesen Typ ist keine Metadaten-Quelle aktiv. Ein Admin kann unter Metadaten welche einschalten.",
+      "none": "Nichts gefunden für „{{q}}“.",
+      "failed": "Keine Antwort von: {{names}}."
+    },
+    "hit": {
+      "inLibrary": "Schon im Regal",
+      "requested": "Angefragt",
+      "request": "Anfragen"
+    },
+    "volume": "Band {{n}}",
+    "kind": {
+      "book": "Buch",
+      "manga": "Manga",
+      "comic": "Comic"
+    },
+    "by": {
+      "me": "angefragt von dir",
+      "name": "angefragt von {{name}}",
+      "you": "Du"
+    },
+    "status": {
+      "pending": "Freigabe nötig",
+      "approved": "Freigegeben",
+      "searching": "Sucht",
+      "downloading": "Lädt",
+      "importing": "Wird importiert",
+      "available": "Im Regal",
+      "failed": "Fehlgeschlagen",
+      "denied": "Abgelehnt",
+      "cancelled": "Abgebrochen"
+    },
+    "detail": {
+      "pending": "Wartet darauf, dass ein Admin oder Bibliothekar es freigibt.",
+      "pendingFor": "{{name}} braucht eine Freigabe.",
+      "approved": "Freigegeben. Wartet auf die Suche.",
+      "searching": "Ein Release wird gesucht.",
+      "downloading": "Ein Download-Client lädt es herunter.",
+      "importing": "Wird in die Bibliothek verschoben.",
+      "available": "Es ist jetzt in der Bibliothek.",
+      "failed": "Es ließ sich nichts herunterladen.",
+      "denied": "Der Request wurde abgelehnt.",
+      "cancelled": "Der Request wurde abgebrochen."
+    },
+    "action": {
+      "approve": "Freigeben",
+      "deny": "Ablehnen",
+      "cancel": "Abbrechen",
+      "details": "Details",
+      "read": "Lesen",
+      "library": "In der Bibliothek",
+      "again": "Erneut anfragen"
+    },
+    "deny": {
+      "title": "Request ablehnen",
+      "reason": "Grund (optional)",
+      "hint": "Der Anfragende sieht diesen Text."
+    },
+    "details": {
+      "type": "Typ",
+      "author": "Autor",
+      "volume": "Band",
+      "year": "Jahr",
+      "isbn": "ISBN",
+      "source": "Quelle",
+      "requestedBy": "Angefragt von",
+      "requestedAt": "Angefragt",
+      "decidedAt": "Entschieden"
+    },
+    "downloads": {
+      "title": "Downloads",
+      "manage": "Download-Einstellungen",
+      "none": "Es ist noch kein Download-Client eingerichtet.",
+      "off": "Aus",
+      "later": "Der Live-Status kommt mit der Download-Stufe. Fertige Downloads landen dann von selbst in der passenden Bibliothek."
     }
   },
   "metadata": {

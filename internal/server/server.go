@@ -71,7 +71,7 @@ func New(d Deps) http.Handler {
 		d.Metadata = metadata.NewService(d.DB, d.DataDir, d.Box)
 	}
 	meta := &metadataAPI{db: d.DB, svc: d.Metadata, libs: libs}
-	reqs := &requestsAPI{store: &requests.Store{DB: d.DB, Box: d.Box}}
+	reqs := &requestsAPI{store: &requests.Store{DB: d.DB, Box: d.Box}, db: d.DB, meta: d.Metadata, box: d.Box}
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), middleware.Logger, middleware.Recoverer, securityHeaders)

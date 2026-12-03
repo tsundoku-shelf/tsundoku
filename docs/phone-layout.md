@@ -49,4 +49,7 @@ Bibliothek auf dem Handy".
 
 ## Requests
 
-Only a placeholder so far (list of requests with state and progress). It gets its own design.
+Search field, the type switch (All / Books / Manga / Comics) and a full-width search button, then
+the tabs **Open / Needs approval / Done**. Each request is a card: cover, title, meta line, status chip
+with a detail line, and one row of actions (a main button and one small icon button). Admins reach the
+download settings with the icon button next to the title.

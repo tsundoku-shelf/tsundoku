@@ -1,0 +1,163 @@
+/* Requests page (all users) and the Downloads settings (admin). Loaded after index.css and ui.css (see main.tsx).
+   Colours, radii, borders and shadows are theme tokens; nothing here names a theme. */
+
+/* ---------- Requests page ---------- */
+.req-page { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 40px 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; box-sizing: border-box; }
+.req-page.with-aside { grid-template-columns: minmax(0, 1fr) 320px; }
+.req-main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.req-phone-only { display: none; }
+.req-aside { position: sticky; top: 88px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.req-page .card { display: block; padding: 4px 22px 18px; }
+.req-page .chip { min-height: 0; cursor: default; }
+.req-page .card-head { padding: 18px 0 8px; }
+
+/* Search: field, type switch and button on one line */
+.req-search { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.req-field {
+  flex: 1 1 260px; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; min-width: 0; color: var(--muted);
+  background: var(--input-bg); border: var(--input-border); border-radius: var(--ui-radius);
+}
+.req-field:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.req-field svg { flex: none; }
+.req-field input[type='search'] { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--fg); font-size: 15px; outline: 0; appearance: none; }
+.req-field input::-webkit-search-cancel-button { appearance: none; }
+.req-search .seg > button { height: 40px; }
+.req-go { height: 48px; padding: 0 24px; }
+
+.req-section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.req-section-head .label { margin: 0; }
+.req-link { min-height: 44px; padding: 0; font: inherit; font-size: 13.5px; color: var(--muted); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.req-link:hover { color: var(--fg); }
+
+/* Shared bits of hits and rows */
+.req-title { margin: 0; font-family: var(--font-display); font-size: 18px; line-height: 1.2; font-weight: var(--title-weight); overflow-wrap: anywhere; }
+.req-meta { font-size: 13px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.req-meta.small { font-size: 12.5px; }
+
+/* Search results: cards in a grid */
+.req-hits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.req-hits > li { display: flex; min-width: 0; }
+.req-hit {
+  flex: 1; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding: 14px; min-width: 0;
+  background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+}
+.req-hit-cover.thumb { width: 72px; height: 108px; }
+.req-hit-cover .cover-fallback { font-size: 10px; padding: 5px; }
+.req-hit-body { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.req-hit-act { margin-top: auto; padding-top: 10px; }
+.req-hit .btn { height: 38px; font-size: 13px; }
+.req-hit .chip { height: 28px; }
+
+/* The list: tabs, then rows with a fixed action column */
+.req-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.req-tabs { align-self: flex-start; margin-bottom: 8px; }
+.req-tabs .count { margin-left: 2px; }
+.req-rows { list-style: none; margin: 0; padding: 0; }
+.req-rows > li { border-bottom: var(--ui-line); }
+.req-row {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) 230px 196px; align-items: center; gap: 18px; padding: 14px 0; min-width: 0;
+}
+.req-row.off .req-title, .req-row.off .req-row-cover { opacity: 0.6; }
+.req-row .req-title { font-size: 19px; }
+.req-row-text { display: grid; gap: 3px; min-width: 0; }
+.req-row-state { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.req-row-actions { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px; align-items: center; }
+.req-main-slot, .req-side-slot { display: flex; min-width: 0; }
+.req-main-slot > .btn { flex: 1; min-width: 0; height: 40px; padding: 0 12px; font-size: 13px; }
+.req-side-slot > .btn { width: 40px; height: 40px; }
+.req-empty { display: grid; gap: 4px; padding: 36px 20px; text-align: center; border: var(--ui-line); border-radius: var(--ui-radius-lg); background: var(--surface); }
+.req-empty strong { font-family: var(--font-display); font-size: 20px; font-weight: var(--title-weight); }
+
+/* Downloads card on the right */
+.req-aside-note { margin: 8px 0 0; }
+.req-aside-btn { width: 100%; margin-top: 14px; }
+.req-client { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: var(--ui-line); }
+.req-client.off { opacity: 0.6; }
+.req-client-text { display: grid; gap: 2px; min-width: 0; }
+.req-client-text strong { font-size: 14px; overflow-wrap: anywhere; }
+
+/* Client mark (Downloads card and settings) */
+.kind-tile {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+  color: var(--fg); background: var(--surface-2); border: var(--ui-line); border-radius: var(--account-tile-radius);
+}
+.kind-tile.usenet { color: var(--on-accent); background: var(--accent); border: var(--ui-primary-border); }
+
+/* Details sheet */
+.req-sheet-top { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; align-items: start; }
+.req-sheet-detail { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.req-desc { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.req-facts { margin: 0; display: grid; gap: 10px; }
+.req-facts > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; font-size: 14px; }
+.req-facts dt { color: var(--muted); }
+.req-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------- Downloads settings ---------- */
+.admin-page .card-title { display: grid; gap: 4px; min-width: 0; }
+.admin-page .card-title h2 { margin: 0; }
+.admin-page .card-title p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 70ch; }
+.set-form { padding-bottom: 20px; }
+.set-form > * + * { margin-top: 14px; }
+.set-fields { display: grid; gap: 16px; max-width: 640px; }
+.set-fields label, .set-group label, .req-adv-body label, .sheet-sec .test-row { font-size: 13.5px; }
+.set-fields label, .set-group label, .req-adv-body label { display: grid; gap: 6px; font-weight: 600; }
+.set-fields label small, .req-adv-body label small { font-weight: 400; }
+.set-group { display: grid; gap: 8px; }
+.set-group p { margin: 0; }
+.cat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.set-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 16px; border-top: var(--ui-line); }
+.set-foot-end { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.test-fail { display: grid; gap: 2px; }
+.test-fail p { margin: 0; overflow-wrap: anywhere; }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.confirm-q { font-size: 13.5px; }
+.dl-url { overflow-wrap: anywhere; }
+.row.prov > .kind-tile { width: 42px; height: 42px; }
+.prov-empty { margin: 0; padding: 12px 0 16px; }
+.kind-chips .chip { height: 36px; padding: 0 14px; cursor: pointer; }
+.sheet-sec.test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.sheet-sec.test-row .test-fail, .sheet-sec.test-row p { margin: 0; }
+.req-adv summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.req-adv[open] summary { margin-bottom: 14px; }
+.req-adv-body { display: grid; gap: 14px; }
+
+@media (max-width: 960px) {
+  .req-page.with-aside { grid-template-columns: minmax(0, 1fr); }
+  .req-aside { display: none; }
+  .req-phone-only { display: flex; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 720px) {
+  .req-page { padding: 16px 16px 24px; gap: 18px; }
+  .req-main { gap: 16px; }
+  .req-page .page-head { flex-wrap: nowrap; }
+  .req-phone-only { width: auto; }
+  .req-phone-only .btn.icon { width: 44px; height: 44px; flex: none; }
+  .req-search { gap: 10px; }
+  .req-field { flex: 1 0 100%; height: 48px; }
+  .req-search .seg { flex: 1 1 100%; display: grid; }
+  .req-search .seg > button { height: 40px; padding: 0 4px; }
+  .req-go { flex: 1 0 100%; height: 48px; }
+  .req-tabs { align-self: stretch; display: grid; grid-auto-columns: minmax(max-content, 1fr); }
+  .req-tabs > button { height: 40px; padding: 0 8px; font-size: 12.5px; }
+  .req-hits { grid-template-columns: minmax(0, 1fr); }
+  .req-rows > li { border-bottom: 0; margin-bottom: 12px; }
+  .req-row {
+    grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: 'cover text' 'state state' 'actions actions'; align-items: start; gap: 10px 12px; padding: 12px;
+    background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+  }
+  .req-row-cover { grid-area: cover; width: 48px; height: 72px; }
+  .req-row-text { grid-area: text; }
+  .req-row .req-title { font-size: 16px; }
+  .req-row-state { grid-area: state; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .req-row-actions { grid-area: actions; grid-template-columns: minmax(0, 1fr) 44px; }
+  .req-main-slot > .btn { height: 44px; }
+  .req-side-slot > .btn { width: 44px; height: 44px; }
+  .req-facts > div { grid-template-columns: 100px minmax(0, 1fr); }
+  .cat-grid { grid-template-columns: minmax(0, 1fr); }
+  .set-foot { flex-direction: column; align-items: stretch; }
+  .set-foot-end { margin-left: 0; }
+  .set-foot .btn, .set-foot-end .btn { flex: 1; height: 46px; }
+  .confirm { align-items: stretch; }
+}

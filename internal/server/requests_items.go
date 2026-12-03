@@ -1,0 +1,542 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/requests"
+)
+
+// What users ask for. Everyone who is signed in may search and file requests; readers see only their
+// own, librarians and admins see everyone's and decide on them. See docs/requests.md.
+
+func (a *requestsAPI) itemRoutes(r chi.Router) {
+	r.Get("/requests/search", a.search)
+	r.Get("/requests/cover", a.cover)
+	r.Get("/requests", a.list)
+	r.Post("/requests", a.create)
+	r.Post("/requests/{id}/cancel", a.cancel)
+	staff := r.With(requireRole(auth.RoleLibrarian))
+	staff.Post("/requests/{id}/approve", a.approve)
+	staff.Post("/requests/{id}/deny", a.deny)
+}
+
+func isStaff(u *auth.User) bool { return u.Role.AtLeast(auth.RoleLibrarian) }
+
+// coverURL is where the browser gets the cover of a title: our own proxy, because the page may only
+// load images from our origin and the providers should not see the readers' browsers.
+// The address carries a signature (see secrets.Box.Sign), so only covers that the server itself
+// handed out can be fetched; the endpoint is no open image fetcher for every signed-in user.
+func (a *requestsAPI) coverURL(mt metadata.MediaType, provider, raw string) string {
+	if raw == "" || provider == "" {
+		return ""
+	}
+	return "/api/v1/requests/cover?type=" + string(mt) + "&provider=" + url.QueryEscape(provider) + "&url=" + url.QueryEscape(raw) +
+		"&sig=" + a.box.Sign(coverSigContext, string(mt), provider, raw)
+}
+
+const coverSigContext = "request-cover"
+
+func (a *requestsAPI) cover(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	mt := metadata.MediaType(q.Get("type"))
+	if !mt.Valid() {
+		writeError(w, http.StatusBadRequest, "unknown media type")
+		return
+	}
+	if !a.box.Verify(q.Get("sig"), coverSigContext, string(mt), q.Get("provider"), q.Get("url")) {
+		writeError(w, http.StatusForbidden, "invalid cover signature")
+		return
+	}
+	// A cover that does not come quickly is not worth the retries of the provider client: the page
+	// shows a placeholder instead, and a page of results asks for many covers at once.
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	data, err := a.meta.FetchLookupImage(ctx, mt, q.Get("provider"), q.Get("url"))
+	var inv *metadata.InvalidError
+	switch {
+	case err == nil:
+	case errors.As(err, &inv), errors.Is(err, metadata.ErrUnknownProvider):
+		metadataError(w, err)
+		return
+	default:
+		writeError(w, http.StatusBadGateway, "the cover could not be fetched")
+		return
+	}
+	w.Header().Set("Content-Type", metadata.ImageType(data))
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Write(data)
+}
+
+// hitJSON is a search result.
+type hitJSON struct {
+	Key        string                 `json:"key"`
+	MediaType  metadata.MediaType     `json:"media_type"`
+	Provider   string                 `json:"provider"`
+	ProviderID string                 `json:"provider_id"`
+	Title      string                 `json:"title"`
+	Author     string                 `json:"author"`
+	Year       int                    `json:"year"`
+	Volume     *float64               `json:"volume"`
+	ISBN       string                 `json:"isbn"`
+	Summary    string                 `json:"summary"`
+	Cover      string                 `json:"cover"`
+	CoverURL   string                 `json:"cover_url"` // the provider's address, sent back when requesting
+	Sources    []metadata.ProviderRef `json:"sources"`
+	InLibrary  bool                   `json:"in_library"`
+	Requested  bool                   `json:"requested"`
+}
+
+func (a *requestsAPI) search(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	q := r.URL.Query()
+	var types []metadata.MediaType
+	switch t := q.Get("type"); t {
+	case "", "all":
+		types = metadata.MediaTypes
+	default:
+		if !metadata.MediaType(t).Valid() {
+			writeError(w, http.StatusBadRequest, "unknown media type")
+			return
+		}
+		types = []metadata.MediaType{metadata.MediaType(t)}
+	}
+	results := make([]*metadata.LookupResult, len(types))
+	errs := make([]error, len(types))
+	var wg sync.WaitGroup
+	for i, mt := range types {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i], errs[i] = a.meta.Lookup(r.Context(), mt, q.Get("q"))
+		}()
+	}
+	wg.Wait()
+	var hits []metadata.Hit
+	providers := 0
+	failed := []string{}
+	for i := range types {
+		if errs[i] != nil {
+			metadataError(w, errs[i])
+			return
+		}
+		hits = append(hits, results[i].Hits...)
+		providers += results[i].Providers
+		for _, f := range results[i].Failed {
+			if !slices.Contains(failed, f) {
+				failed = append(failed, f)
+			}
+		}
+	}
+	if len(types) > 1 {
+		slices.SortStableFunc(hits, func(x, y metadata.Hit) int {
+			switch {
+			case x.Score > y.Score:
+				return -1
+			case x.Score < y.Score:
+				return 1
+			}
+			return 0
+		})
+	}
+	items, err := a.hitViews(r.Context(), u, hits)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "providers": providers, "failed": failed})
+}
+
+func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadata.Hit) ([]hitJSON, error) {
+	out := make([]hitJSON, len(hits))
+	open := map[metadata.MediaType][]*requests.Request{}
+	for i, h := range hits {
+		isbn := ""
+		for _, s := range h.ISBNs {
+			if isbn = metadata.NormalizeISBN(s); isbn != "" {
+				break
+			}
+		}
+		out[i] = hitJSON{Key: h.Provider + ":" + h.ExternalID, MediaType: h.MediaType, Provider: h.Provider, ProviderID: h.ExternalID,
+			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Year: h.Year, ISBN: isbn, Summary: h.Summary,
+			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, Sources: h.Sources}
+		if _, ok := open[h.MediaType]; !ok {
+			l, err := a.store.Active(ctx, h.MediaType)
+			if err != nil {
+				return nil, err
+			}
+			open[h.MediaType] = l
+		}
+		n := &requests.NewRequest{MediaType: h.MediaType, Title: out[i].Title, Author: out[i].Author, ISBN: isbn, Provider: h.Provider, ProviderID: h.ExternalID}
+		out[i].Requested = slices.ContainsFunc(open[h.MediaType], func(r *requests.Request) bool { return r.Same(n) })
+	}
+	lib, err := a.inLibrary(ctx, u, hits)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].InLibrary = lib[i]
+	}
+	return out, nil
+}
+
+func firstN(s []string, n int) []string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// inLibrary tells for each hit whether the library the user may see has it already: by ISBN, by the
+// provider's ID, else by normalized title and author. Libraries and age limits apply, so a title of
+// a library the user cannot see is not given away.
+func (a *requestsAPI) inLibrary(ctx context.Context, u *auth.User, hits []metadata.Hit) ([]bool, error) {
+	res := make([]bool, len(hits))
+	if len(hits) == 0 {
+		return res, nil
+	}
+	sv, sa := seriesVisible(u)
+	bv, ba := bookVisible(u)
+
+	// ISBN and provider IDs.
+	isbns := map[string]bool{}
+	ids := map[[2]string]bool{}
+	for _, h := range hits {
+		for _, s := range h.ISBNs {
+			if n := metadata.NormalizeISBN(s); n != "" {
+				isbns[n] = true
+			}
+		}
+		ids[[2]string{h.Provider, h.ExternalID}] = true
+	}
+	if len(isbns) > 0 {
+		args := append([]any{}, ba...)
+		var in []string
+		for n := range isbns {
+			in = append(in, "?")
+			args = append(args, n)
+		}
+		rows, err := a.db.QueryContext(ctx, `SELECT DISTINCT REPLACE(b.isbn, '-', '') FROM books b WHERE (`+bv+`) AND REPLACE(b.isbn, '-', '') IN (`+strings.Join(in, ",")+`)`, args...)
+		if err != nil {
+			return nil, err
+		}
+		found := map[string]bool{}
+		for rows.Next() {
+			var s string
+			if err := rows.Scan(&s); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			found[s] = true
+		}
+		rows.Close()
+		for i, h := range hits {
+			for _, s := range h.ISBNs {
+				if found[metadata.NormalizeISBN(s)] && metadata.NormalizeISBN(s) != "" {
+					res[i] = true
+				}
+			}
+		}
+	}
+	for _, q := range []struct {
+		table, col, cond string
+		args             []any
+	}{
+		{"series_provider_ids", "series_id", `SELECT p.provider, p.value FROM series_provider_ids p JOIN series s ON s.id = p.series_id WHERE (` + sv + `) AND (`, sa},
+		{"book_provider_ids", "book_id", `SELECT p.provider, p.value FROM book_provider_ids p JOIN books b ON b.id = p.book_id WHERE (` + bv + `) AND (`, ba},
+	} {
+		args := append([]any{}, q.args...)
+		var or []string
+		for k := range ids {
+			or = append(or, "(p.provider = ? AND p.value = ?)")
+			args = append(args, k[0], k[1])
+		}
+		rows, err := a.db.QueryContext(ctx, q.cond+strings.Join(or, " OR ")+")", args...)
+		if err != nil {
+			return nil, err
+		}
+		found := map[[2]string]bool{}
+		for rows.Next() {
+			var p, v string
+			if err := rows.Scan(&p, &v); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			found[[2]string{p, v}] = true
+		}
+		rows.Close()
+		for i, h := range hits {
+			if found[[2]string{h.Provider, h.ExternalID}] {
+				res[i] = true
+			}
+		}
+	}
+
+	// Title and author, within the kind of library.
+	type entry struct{ kind, title, authors string }
+	var entries []entry
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`SELECT l.kind, s.title, COALESCE(group_concat(a.name, '|'), '')
+			FROM series s JOIN libraries l ON l.id = s.library_id
+			LEFT JOIN series_authors sa ON sa.series_id = s.id LEFT JOIN authors a ON a.id = sa.author_id
+			WHERE (` + sv + `) GROUP BY s.id`, sa},
+		{`SELECT l.kind, b.title, COALESCE(group_concat(a.name, '|'), '')
+			FROM books b JOIN libraries l ON l.id = b.library_id
+			LEFT JOIN book_authors ba ON ba.book_id = b.id LEFT JOIN authors a ON a.id = ba.author_id
+			WHERE b.series_id IS NULL AND (` + bv + `) GROUP BY b.id`, ba},
+	} {
+		rows, err := a.db.QueryContext(ctx, q.sql, q.args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var e entry
+			if err := rows.Scan(&e.kind, &e.title, &e.authors); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			entries = append(entries, e)
+		}
+		rows.Close()
+	}
+	byTitle := map[string][]string{} // kind + normalized title -> author lists
+	for _, e := range entries {
+		if t := metadata.NormalizeTitle(e.title); t != "" {
+			k := e.kind + "\x00" + t
+			byTitle[k] = append(byTitle[k], e.authors)
+		}
+	}
+	for i, h := range hits {
+		if res[i] {
+			continue
+		}
+		cands := byTitle[string(h.MediaType)+"\x00"+metadata.NormalizeTitle(h.Title)]
+		for _, authors := range cands {
+			if authors == "" || len(h.Authors) == 0 || authorsOverlap(strings.Split(authors, "|"), h.Authors) {
+				res[i] = true
+				break
+			}
+		}
+	}
+	return res, nil
+}
+
+func authorsOverlap(a, b []string) bool {
+	key := func(s string) string {
+		f := strings.Fields(metadata.NormalizeTitle(s))
+		slices.Sort(f)
+		return strings.Join(f, " ")
+	}
+	for _, x := range a {
+		for _, y := range b {
+			if kx := key(x); kx != "" && kx == key(y) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// requestJSON is a request as the web UI shows it.
+type requestJSON struct {
+	ID           int64              `json:"id"`
+	MediaType    metadata.MediaType `json:"media_type"`
+	Title        string             `json:"title"`
+	Author       string             `json:"author"`
+	Volume       *float64           `json:"volume"`
+	Year         int                `json:"year"`
+	ISBN         string             `json:"isbn"`
+	Provider     string             `json:"provider"`
+	ProviderID   string             `json:"provider_id"`
+	Cover        string             `json:"cover"`
+	CoverURL     string             `json:"cover_url"` // the provider's address, to request the same title again
+	Description  string             `json:"description"`
+	Language     string             `json:"language"`
+	SeriesID     *int64             `json:"series_id"`
+	Status       requests.Status    `json:"status"`
+	StatusDetail string             `json:"status_detail"`
+	RequestedBy  string             `json:"requested_by"` // only for librarians and admins
+	Mine         bool               `json:"mine"`
+	CanApprove   bool               `json:"can_approve"`
+	CanDeny      bool               `json:"can_deny"`
+	CanCancel    bool               `json:"can_cancel"`
+	DecidedAt    *time.Time         `json:"decided_at"`
+	CreatedAt    time.Time          `json:"created_at"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+}
+
+func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON {
+	staff, mine := isStaff(u), r.UserID == u.ID
+	v := requestJSON{ID: r.ID, MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Year: r.Year,
+		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: a.coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL,
+		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, Status: r.Status, StatusDetail: r.StatusDetail,
+		Mine: mine, DecidedAt: r.DecidedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	if staff {
+		v.RequestedBy = r.UserName
+	}
+	v.CanApprove = staff && r.Status == requests.StatusPending
+	v.CanDeny = staff && (r.Status == requests.StatusPending || r.Status == requests.StatusApproved)
+	v.CanCancel = r.Status.IsActive() && (staff || (mine && (r.Status == requests.StatusPending || r.Status == requests.StatusApproved)))
+	return v
+}
+
+type createInput struct {
+	MediaType   metadata.MediaType `json:"media_type"`
+	Title       string             `json:"title"`
+	Author      string             `json:"author"`
+	Volume      *float64           `json:"volume"`
+	Year        int                `json:"year"`
+	ISBN        string             `json:"isbn"`
+	Provider    string             `json:"provider"`
+	ProviderID  string             `json:"provider_id"`
+	CoverURL    string             `json:"cover_url"`
+	Description string             `json:"description"`
+	Language    string             `json:"language"`
+	SeriesID    *int64             `json:"series_id"`
+}
+
+func (a *requestsAPI) create(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var in createInput
+	if !decode(w, r, &in) {
+		return
+	}
+	n := requests.NewRequest{UserID: u.ID, MediaType: in.MediaType, Title: in.Title, Author: in.Author, Volume: in.Volume, Year: in.Year,
+		ISBN: in.ISBN, Provider: in.Provider, ProviderID: in.ProviderID, CoverURL: in.CoverURL, Description: in.Description,
+		Language: in.Language, SeriesID: in.SeriesID, Status: requests.StatusPending}
+	if isStaff(u) || u.AutoApprove {
+		n.Status, n.DecidedBy = requests.StatusApproved, &u.ID
+	}
+	if in.SeriesID != nil {
+		cond, args := seriesVisible(u)
+		var one int
+		err := a.db.QueryRowContext(r.Context(), `SELECT 1 FROM series s WHERE s.id = ? AND (`+cond+`)`, append([]any{*in.SeriesID}, args...)...).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown series", "field": "series_id"})
+			return
+		} else if err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	req, created, err := a.store.Create(r.Context(), n)
+	if err != nil {
+		requestsError(w, err)
+		return
+	}
+	status := http.StatusCreated
+	if !created {
+		status = http.StatusOK
+	}
+	writeJSON(w, status, map[string]any{"request": a.requestView(u, req), "created": created})
+}
+
+func (a *requestsAPI) list(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	filter := r.URL.Query().Get("filter")
+	if filter == "" {
+		filter = requests.FilterOpen
+	}
+	var only *int64
+	if !isStaff(u) {
+		only = &u.ID
+	}
+	items, err := a.store.List(r.Context(), filter, only)
+	if err != nil {
+		requestsError(w, err)
+		return
+	}
+	counts, err := a.store.Counts(r.Context(), only)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	out := make([]requestJSON, len(items))
+	for i, it := range items {
+		out[i] = a.requestView(u, it)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "counts": counts})
+}
+
+// target loads the request of the path. Readers get 404 for requests of others.
+func (a *requestsAPI) target(w http.ResponseWriter, r *http.Request) (*requests.Request, bool) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return nil, false
+	}
+	req, err := a.store.Request(r.Context(), id)
+	if err == nil && req.UserID != currentUser(r).ID && !isStaff(currentUser(r)) {
+		err = requests.ErrNotFound
+	}
+	if err != nil {
+		requestsError(w, err)
+		return nil, false
+	}
+	return req, true
+}
+
+func (a *requestsAPI) transition(w http.ResponseWriter, r *http.Request, from []requests.Status, to requests.Status, decide bool, detail string) {
+	u := currentUser(r)
+	req, ok := a.target(w, r)
+	if !ok {
+		return
+	}
+	var decider *int64
+	if decide {
+		decider = &u.ID
+	}
+	out, err := a.store.Transition(r.Context(), req.ID, from, to, decider, detail)
+	if errors.Is(err, requests.ErrConflict) {
+		writeError(w, http.StatusConflict, "the request is "+string(a.statusNow(r, req.ID))+" and cannot be changed that way")
+		return
+	}
+	if err != nil {
+		requestsError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a.requestView(u, out))
+}
+
+func (a *requestsAPI) statusNow(r *http.Request, id int64) requests.Status {
+	if req, err := a.store.Request(r.Context(), id); err == nil {
+		return req.Status
+	}
+	return ""
+}
+
+func (a *requestsAPI) approve(w http.ResponseWriter, r *http.Request) {
+	a.transition(w, r, []requests.Status{requests.StatusPending}, requests.StatusApproved, true, "")
+}
+
+func (a *requestsAPI) deny(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	a.transition(w, r, []requests.Status{requests.StatusPending, requests.StatusApproved}, requests.StatusDenied, true, in.Reason)
+}
+
+func (a *requestsAPI) cancel(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	from := []requests.Status{requests.StatusPending, requests.StatusApproved}
+	if isStaff(u) {
+		from = requests.Active
+	}
+	a.transition(w, r, from, requests.StatusCancelled, false, "")
+}
