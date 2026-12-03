@@ -100,11 +100,22 @@ func (n *nzbget) List(ctx context.Context, category string) ([]Item, error) {
 		return nil, err
 	}
 	items := []Item{}
+	// The queue tells no speed per download; the status has the one of the whole client.
+	var rate int64
+	if st, err := n.call(ctx, "status"); err == nil {
+		var s struct {
+			Rate int64 `json:"DownloadRate"`
+		}
+		if decodeJSON(st, &s) == nil {
+			rate = s.Rate
+		}
+	}
+	rateGiven := false
 	for _, g := range groups {
 		if category != "" && g.Category != category {
 			continue
 		}
-		it := Item{ID: strconv.Itoa(g.ID), Name: g.Name, SavePath: g.DestDir, Size: g.SizeMB << 20, Category: g.Category}
+		it := Item{ID: strconv.Itoa(g.ID), Name: g.Name, SavePath: g.DestDir, Size: g.SizeMB << 20, Category: g.Category, ETA: -1}
 		if g.SizeMB > 0 {
 			it.Progress = float64(g.SizeMB-g.RemainMB) / float64(g.SizeMB)
 		}
@@ -115,6 +126,10 @@ func (n *nzbget) List(ctx context.Context, category string) ([]Item, error) {
 			it.State = StateQueued
 		case strings.HasPrefix(g.Status, "DOWNLOADING"), strings.HasPrefix(g.Status, "FETCHING"):
 			it.State = StateDownloading
+			if !rateGiven && rate > 0 {
+				it.Speed, rateGiven = rate, true
+				it.ETA = g.RemainMB << 20 / rate
+			}
 		default: // LOADING_PARS, VERIFYING_*, REPAIRING, UNPACKING, MOVING, POST-PROCESSING
 			it.State = StateProcessing
 		}
@@ -139,7 +154,7 @@ func (n *nzbget) List(ctx context.Context, category string) ([]Item, error) {
 		if category != "" && h.Category != category {
 			continue
 		}
-		it := Item{ID: strconv.Itoa(h.ID), Name: h.Name, SavePath: h.DestDir, Size: h.SizeMB << 20, Category: h.Category, Progress: 1}
+		it := Item{ID: strconv.Itoa(h.ID), Name: h.Name, SavePath: h.DestDir, Size: h.SizeMB << 20, Category: h.Category, Progress: 1, ETA: -1}
 		if strings.HasPrefix(h.Status, "SUCCESS") {
 			it.State = StateCompleted
 		} else {

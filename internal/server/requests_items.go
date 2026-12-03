@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,7 @@ func (a *requestsAPI) itemRoutes(r chi.Router) {
 	staff := r.With(requireRole(auth.RoleLibrarian))
 	staff.Post("/requests/{id}/approve", a.approve)
 	staff.Post("/requests/{id}/deny", a.deny)
+	a.downloadRoutes(staff)
 }
 
 func isStaff(u *auth.User) bool { return u.Role.AtLeast(auth.RoleLibrarian) }
@@ -369,6 +371,13 @@ type requestJSON struct {
 	SeriesID     *int64             `json:"series_id"`
 	Status       requests.Status    `json:"status"`
 	StatusDetail string             `json:"status_detail"`
+	Download     *downloadJSON      `json:"download"`       // while downloading or importing
+	NextSearchAt *time.Time         `json:"next_search_at"` // when the worker looks again, while searching
+	LastSearchAt *time.Time         `json:"last_search_at"` // librarians and admins
+	Attempts     int                `json:"search_attempts"`
+	CanPick      bool               `json:"can_pick"`     // choose a release, search again
+	CanControl   bool               `json:"can_control"`  // pause, resume
+	CanRemove    bool               `json:"can_remove"`   // take the download out of the client
 	RequestedBy  string             `json:"requested_by"` // only for librarians and admins
 	Mine         bool               `json:"mine"`
 	CanApprove   bool               `json:"can_approve"`
@@ -385,8 +394,18 @@ func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON
 		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: a.coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL,
 		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, Status: r.Status, StatusDetail: r.StatusDetail,
 		Mine: mine, DecidedAt: r.DecidedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	v.Download = downloadView(r, staff)
+	if r.Status == requests.StatusSearching {
+		v.NextSearchAt = r.NextSearchAt
+	}
 	if staff {
 		v.RequestedBy = r.UserName
+		v.LastSearchAt, v.Attempts = r.LastSearchAt, r.SearchAttempts
+		v.CanPick = canSearch(r)
+		v.CanControl = r.Status == requests.StatusDownloading
+		v.CanRemove = r.Status == requests.StatusDownloading || r.Status == requests.StatusImporting
+	} else {
+		v.StatusDetail = publicDetail(v.StatusDetail)
 	}
 	v.CanApprove = staff && r.Status == requests.StatusPending
 	v.CanDeny = staff && (r.Status == requests.StatusPending || r.Status == requests.StatusApproved)
@@ -441,6 +460,9 @@ func (a *requestsAPI) create(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusCreated
 	if !created {
 		status = http.StatusOK
+	}
+	if created && req.Status == requests.StatusApproved {
+		a.dl.Kick()
 	}
 	writeJSON(w, status, map[string]any{"request": a.requestView(u, req), "created": created})
 }
@@ -520,6 +542,7 @@ func (a *requestsAPI) statusNow(r *http.Request, id int64) requests.Status {
 
 func (a *requestsAPI) approve(w http.ResponseWriter, r *http.Request) {
 	a.transition(w, r, []requests.Status{requests.StatusPending}, requests.StatusApproved, true, "")
+	a.dl.Kick()
 }
 
 func (a *requestsAPI) deny(w http.ResponseWriter, r *http.Request) {
@@ -537,6 +560,12 @@ func (a *requestsAPI) cancel(w http.ResponseWriter, r *http.Request) {
 	from := []requests.Status{requests.StatusPending, requests.StatusApproved}
 	if isStaff(u) {
 		from = requests.Active
+		// A download that is cancelled does not stay in the client.
+		if id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64); err == nil {
+			if req, err := a.store.Request(r.Context(), id); err == nil {
+				a.dl.ForgetDownload(r.Context(), req)
+			}
+		}
 	}
 	a.transition(w, r, from, requests.StatusCancelled, false, "")
 }

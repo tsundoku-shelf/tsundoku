@@ -1,0 +1,600 @@
+package requests
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/Jeansy91/tsundoku/internal/secrets"
+)
+
+// ---- fakes ----
+
+type prowlarrFake struct {
+	mu       sync.Mutex
+	releases []map[string]any
+	queries  []string
+	fail     bool
+}
+
+func (f *prowlarrFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.Header.Get("X-Api-Key") != "pkey" {
+		http.Error(w, "no", http.StatusUnauthorized)
+		return
+	}
+	if f.fail {
+		http.Error(w, "boom", http.StatusInternalServerError)
+		return
+	}
+	if r.URL.Path != "/api/v1/search" {
+		http.NotFound(w, r)
+		return
+	}
+	f.queries = append(f.queries, r.URL.Query().Get("query"))
+	json.NewEncoder(w).Encode(f.releases)
+}
+
+func (f *prowlarrFake) searches() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.queries)
+}
+
+type qbItem struct {
+	Hash, Name, State, Path string
+	Progress                float64
+	Speed, ETA              int64
+}
+
+type qbWorld struct {
+	mu      sync.Mutex
+	items   map[string]*qbItem
+	added   []string
+	cats    []string
+	paused  []string
+	resumed []string
+	removed []string
+	delFile []string
+	nextID  int
+	name    string // name given to torrents added by URL
+}
+
+func (f *qbWorld) set(h string, fn func(*qbItem)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn(f.items[h])
+}
+
+func (f *qbWorld) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r.ParseForm()
+	if r.URL.Path == "/api/v2/auth/login" {
+		http.SetCookie(w, &http.Cookie{Name: "SID", Value: "abc", Path: "/"})
+		io.WriteString(w, "Ok.")
+		return
+	}
+	if c, err := r.Cookie("SID"); err != nil || c.Value != "abc" {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	switch r.URL.Path {
+	case "/api/v2/app/version":
+		io.WriteString(w, "v4.6.5")
+	case "/api/v2/torrents/add":
+		u := r.Form.Get("urls")
+		f.added = append(f.added, u)
+		f.cats = append(f.cats, r.Form.Get("category"))
+		if h := magnetHash(u); h != "" {
+			f.items[h] = &qbItem{Hash: h, Name: f.name, State: "downloading", Path: "/downloads/tsundoku"}
+		} else {
+			f.nextID++
+			h := fmt.Sprintf("%040d", f.nextID)
+			f.items[h] = &qbItem{Hash: h, Name: f.name + ".epub", State: "downloading", Path: "/downloads/tsundoku"}
+		}
+		io.WriteString(w, "Ok.")
+	case "/api/v2/torrents/info":
+		var out []map[string]any
+		for _, it := range f.items {
+			out = append(out, map[string]any{"hash": it.Hash, "name": it.Name, "progress": it.Progress, "state": it.State,
+				"save_path": it.Path, "size": 5000, "category": "tsundoku", "dlspeed": it.Speed, "eta": it.ETA})
+		}
+		json.NewEncoder(w).Encode(out)
+	case "/api/v2/torrents/pause":
+		f.paused = append(f.paused, r.Form.Get("hashes"))
+	case "/api/v2/torrents/resume":
+		f.resumed = append(f.resumed, r.Form.Get("hashes"))
+	case "/api/v2/torrents/delete":
+		f.removed = append(f.removed, r.Form.Get("hashes"))
+		f.delFile = append(f.delFile, r.Form.Get("deleteFiles"))
+		delete(f.items, r.Form.Get("hashes"))
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+type sabFake struct {
+	mu      sync.Mutex
+	queue   []map[string]any
+	history []map[string]any
+	added   []string
+}
+
+func (f *sabFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q := r.URL.Query()
+	if q.Get("apikey") != "skey" {
+		io.WriteString(w, `{"status": false, "error": "API Key Incorrect"}`)
+		return
+	}
+	switch q.Get("mode") {
+	case "addurl":
+		f.added = append(f.added, q.Get("name")+"|"+q.Get("cat")+"|"+q.Get("nzbname"))
+		f.queue = append(f.queue, map[string]any{"nzo_id": "SABnzbd_nzo_1", "filename": q.Get("nzbname"), "percentage": "10",
+			"status": "Downloading", "mb": "10", "cat": q.Get("cat"), "timeleft": "0:01:30"})
+		io.WriteString(w, `{"status": true, "nzo_ids": ["SABnzbd_nzo_1"]}`)
+	case "queue":
+		json.NewEncoder(w).Encode(map[string]any{"queue": map[string]any{"kbpersec": "2048.0", "slots": f.queue}})
+	case "history":
+		json.NewEncoder(w).Encode(map[string]any{"history": map[string]any{"slots": f.history}})
+	case "version":
+		io.WriteString(w, `{"version": "4.3.1"}`)
+	default:
+		io.WriteString(w, `{"status": true}`)
+	}
+}
+
+// ---- fixture ----
+
+type fixture struct {
+	t     *testing.T
+	svc   *Service
+	store *Store
+	prow  *prowlarrFake
+	qb    *qbWorld
+	qbSrv *httptest.Server
+	sab   *sabFake
+	clock *time.Time
+	user  int64
+}
+
+func newFixture(t *testing.T, withProwlarr bool) *fixture {
+	t.Helper()
+	dir := t.TempDir()
+	d, err := db.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	box, err := secrets.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &Store{DB: d, Box: box}
+	res, err := d.Exec(`INSERT INTO users (username, password_hash, role) VALUES ('u', 'x', 'reader')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uid, _ := res.LastInsertId()
+	clock := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	f := &fixture{t: t, store: st, prow: &prowlarrFake{}, qb: &qbWorld{items: map[string]*qbItem{}, name: "Dune - Frank Herbert [EPUB]"}, sab: &sabFake{}, clock: &clock, user: uid}
+	f.svc = &Service{Store: st, Now: func() time.Time { return *f.clock }}
+	if withProwlarr {
+		ps := httptest.NewServer(f.prow)
+		t.Cleanup(ps.Close)
+		if _, err := st.SaveIndexer(ctx(t), IndexerInput{Name: "Prowlarr", BaseURL: ps.URL, APIKey: "pkey", Enabled: true, Categories: DefaultCategories()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return f
+}
+
+func (f *fixture) addQB(priority int, mapping PathMapping) *ClientRecord {
+	f.t.Helper()
+	if f.qbSrv == nil {
+		f.qbSrv = httptest.NewServer(f.qb)
+		f.t.Cleanup(f.qbSrv.Close)
+	}
+	c, err := f.store.CreateClient(ctx(f.t), ClientInput{Name: "qBittorrent", Kind: QBittorrent, BaseURL: f.qbSrv.URL, Username: "admin", Password: "pw",
+		Category: "tsundoku", Enabled: true, Priority: priority, Mapping: mapping})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return c
+}
+
+func (f *fixture) addSAB() *ClientRecord {
+	f.t.Helper()
+	srv := httptest.NewServer(f.sab)
+	f.t.Cleanup(srv.Close)
+	c, err := f.store.CreateClient(ctx(f.t), ClientInput{Name: "SABnzbd", Kind: SABnzbd, BaseURL: srv.URL, APIKey: "skey", Category: "books", Enabled: true, Priority: 2})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return c
+}
+
+func (f *fixture) request(status Status, mt metadata.MediaType, title, author string, vol *float64, lang string) *Request {
+	f.t.Helper()
+	r, _, err := f.store.Create(ctx(f.t), NewRequest{UserID: f.user, MediaType: mt, Title: title, Author: author, Volume: vol, Language: lang, Status: StatusApproved})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if status != StatusApproved {
+		f.store.DB.Exec(`UPDATE requests SET status = ? WHERE id = ?`, string(status), r.ID)
+	}
+	return f.get(r.ID)
+}
+
+func (f *fixture) get(id int64) *Request {
+	f.t.Helper()
+	r, err := f.store.Request(ctx(f.t), id)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return r
+}
+
+const hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+func magnet(hash string) string { return "magnet:?xt=urn:btih:" + hash + "&dn=x" }
+
+func rel(guid, title, proto string, size int64, seeders int) map[string]any {
+	m := map[string]any{"guid": guid, "title": title, "indexer": "Indexer", "indexerId": 1, "protocol": proto, "size": size,
+		"publishDate": "2026-05-25T00:00:00Z", "categories": []map[string]any{{"id": 7020}}}
+	if proto == "torrent" {
+		m["seeders"] = seeders
+	}
+	return m
+}
+
+// ---- tests ----
+
+func TestWorkerGrabsFollowsAndCompletes(t *testing.T) {
+	f := newFixture(t, true)
+	f.addQB(1, PathMapping{Remote: "/downloads", Local: "/data/dl"})
+	good := rel("g1", "Dune - Frank Herbert [EPUB]", "torrent", 2<<20, 40)
+	good["magnetUrl"] = magnet(hashA)
+	pdf := rel("g2", "Dune - Frank Herbert PDF", "torrent", 9<<20, 90)
+	pdf["downloadUrl"] = "http://x/dl"
+	f.prow.releases = []map[string]any{pdf, rel("g3", "Neuromancer epub", "torrent", 1<<20, 50), good}
+	r := f.request(StatusApproved, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+
+	f.svc.SearchDue(ctx(t))
+
+	r = f.get(r.ID)
+	if r.Status != StatusDownloading || r.ReleaseTitle != "Dune - Frank Herbert [EPUB]" || r.ReleaseIndexer != "Indexer" || r.ReleaseProtocol != "torrent" ||
+		r.ReleaseSize != 2<<20 || r.ClientID == nil || r.ClientName != "qBittorrent" || r.ClientItemID != hashA || r.GrabbedAt == nil {
+		t.Fatalf("after grab: %+v", r)
+	}
+	if len(f.qb.added) != 1 || f.qb.added[0] != magnet(hashA) || f.qb.cats[0] != "tsundoku" {
+		t.Fatalf("client got %v %v", f.qb.added, f.qb.cats)
+	}
+	if got := strings.Join(f.prow.queries, "|"); got != "Dune Frank Herbert|Dune" {
+		t.Fatalf("queries: %s", got)
+	}
+
+	// Progress.
+	f.qb.set(hashA, func(i *qbItem) { i.Progress, i.Speed, i.ETA = 0.5, 4_300_000, 60 })
+	if !f.svc.Poll(ctx(t)) {
+		t.Fatal("a running download is active")
+	}
+	r = f.get(r.ID)
+	if r.Status != StatusDownloading || r.DownloadProgress != 0.5 || r.DownloadSpeed != 4_300_000 || r.DownloadETA != 60 || r.DownloadState != StateDownloading {
+		t.Fatalf("progress: %+v", r)
+	}
+
+	// Done: importing, with the path as this machine sees it.
+	f.qb.set(hashA, func(i *qbItem) { i.Progress, i.State, i.Speed, i.ETA = 1, "stalledUP", 0, 8640000 })
+	if f.svc.Poll(ctx(t)) {
+		t.Fatal("nothing runs any more")
+	}
+	r = f.get(r.ID)
+	if r.Status != StatusImporting || r.DownloadPath != "/data/dl/tsundoku/Dune - Frank Herbert [EPUB]" || r.DownloadProgress != 1 {
+		t.Fatalf("complete: %+v", r)
+	}
+}
+
+func TestWorkerHandsOverDownloadURLAndAdoptsByName(t *testing.T) {
+	f := newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	rl := rel("g1", "Dune - Frank Herbert [EPUB]", "torrent", 2<<20, 40)
+	rl["downloadUrl"] = "http://prowlarr/1/download?apikey=k&link=x"
+	f.prow.releases = []map[string]any{rl}
+	r := f.request(StatusApproved, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+	f.svc.SearchDue(ctx(t))
+	r = f.get(r.ID)
+	if r.Status != StatusDownloading || r.ClientItemID != "" || f.qb.added[0] != "http://prowlarr/1/download?apikey=k&link=x" {
+		t.Fatalf("grab: %+v %v", r, f.qb.added)
+	}
+	f.svc.Poll(ctx(t))
+	r = f.get(r.ID)
+	if r.ClientItemID != fmt.Sprintf("%040d", 1) || r.Status != StatusDownloading {
+		t.Fatalf("adopted: %+v", r)
+	}
+	// A download that never shows up fails after the wait.
+	r2 := f.request(StatusApproved, metadata.MediaBook, "Other", "", nil, "")
+	if _, err := f.store.MarkGrabbed(ctx(t), r2.ID, []Status{StatusApproved}, Grabbed{ReleaseTitle: "Nothing like it", ClientID: *r.ClientID, At: *f.clock}); err != nil {
+		t.Fatal(err)
+	}
+	*f.clock = f.clock.Add(adoptWait + time.Minute)
+	f.svc.Poll(ctx(t))
+	if r2 = f.get(r2.ID); r2.Status != StatusFailed || r2.StatusDetail != DetailNotListed {
+		t.Fatalf("not listed: %+v", r2)
+	}
+}
+
+func TestWorkerNoReleaseRetrySchedule(t *testing.T) {
+	f := newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	f.prow.releases = []map[string]any{rel("g3", "Neuromancer epub", "torrent", 1<<20, 50), rel("g4", "Dune epub", "torrent", 1<<20, 0)}
+	r := f.request(StatusApproved, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+
+	start := *f.clock
+	want := []time.Duration{6 * time.Hour, 12 * time.Hour, 24 * time.Hour, 24 * time.Hour}
+	for i, d := range want {
+		f.svc.SearchDue(ctx(t))
+		r = f.get(r.ID)
+		if r.Status != StatusSearching || r.StatusDetail != DetailNoRelease || r.SearchAttempts != i+1 || r.LastSearchAt == nil || r.NextSearchAt == nil {
+			t.Fatalf("attempt %d: %+v", i+1, r)
+		}
+		if got := r.NextSearchAt.Sub(*f.clock); got != d {
+			t.Fatalf("attempt %d: next in %v, want %v", i+1, got, d)
+		}
+		// Not due yet: another pass does not search.
+		n := f.prow.searches()
+		f.svc.SearchDue(ctx(t))
+		if f.prow.searches() != n {
+			t.Fatal("searched before the time")
+		}
+		*f.clock = f.clock.Add(d)
+	}
+	_ = start
+
+	// When a good release shows up, the next try grabs it.
+	good := rel("g1", "Dune - Frank Herbert epub", "torrent", 2<<20, 5)
+	good["magnetUrl"] = magnet(hashA)
+	f.prow.releases = append(f.prow.releases, good)
+	f.svc.SearchDue(ctx(t))
+	if r = f.get(r.ID); r.Status != StatusDownloading || r.NextSearchAt != nil {
+		t.Fatalf("grab on retry: %+v", r)
+	}
+}
+
+func TestWorkerServiceProblems(t *testing.T) {
+	// Prowlarr not set up.
+	f := newFixture(t, false)
+	f.addQB(1, PathMapping{})
+	r := f.request(StatusApproved, metadata.MediaBook, "Dune", "", nil, "")
+	f.svc.SearchDue(ctx(t))
+	r = f.get(r.ID)
+	if r.Status != StatusSearching || r.StatusDetail != DetailNoProwlarr || r.SearchAttempts != 0 || r.NextSearchAt.Sub(*f.clock) != RetryService {
+		t.Fatalf("no prowlarr: %+v", r)
+	}
+
+	// Prowlarr unreachable.
+	f = newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	f.prow.fail = true
+	r = f.request(StatusApproved, metadata.MediaBook, "Dune", "", nil, "")
+	f.svc.SearchDue(ctx(t))
+	r = f.get(r.ID)
+	if r.Status != StatusSearching || !strings.HasPrefix(r.StatusDetail, DetailProwlarrDown) || r.SearchAttempts != 0 || r.NextSearchAt.Sub(*f.clock) != RetryService {
+		t.Fatalf("prowlarr down: %+v", r)
+	}
+
+	// No client for the protocol of the best release.
+	f = newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	nzb := rel("n1", "Dune epub", "usenet", 2<<20, 0)
+	nzb["downloadUrl"] = "http://x/nzb"
+	f.prow.releases = []map[string]any{nzb}
+	r = f.request(StatusApproved, metadata.MediaBook, "Dune", "", nil, "")
+	f.svc.SearchDue(ctx(t))
+	r = f.get(r.ID)
+	if r.Status != StatusSearching || !strings.HasPrefix(r.StatusDetail, DetailNoClient) || r.NextSearchAt.Sub(*f.clock) != RetryService {
+		t.Fatalf("no client: %+v", r)
+	}
+}
+
+func TestWorkerUsenetWithSABnzbd(t *testing.T) {
+	f := newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	f.addSAB()
+	nzb := rel("n1", "Berserk v03 cbz", "usenet", 90<<20, 0)
+	nzb["downloadUrl"] = "http://prowlarr/1/download?apikey=k"
+	v := 3.0
+	r := f.request(StatusApproved, metadata.MediaManga, "Berserk", "", &v, "")
+	f.prow.releases = []map[string]any{nzb}
+	f.qb.added = nil
+	f.svc.SearchDue(ctx(t))
+	r = f.get(r.ID)
+	if r.Status != StatusDownloading || r.ClientKind != SABnzbd || r.ClientItemID != "SABnzbd_nzo_1" || r.ReleaseProtocol != "usenet" || len(f.qb.added) != 0 {
+		t.Fatalf("usenet grab: %+v", r)
+	}
+	if len(f.sab.added) != 1 || f.sab.added[0] != "http://prowlarr/1/download?apikey=k|books|Berserk v03 cbz" {
+		t.Fatalf("sab got %v", f.sab.added)
+	}
+	f.svc.Poll(ctx(t))
+	r = f.get(r.ID)
+	if r.DownloadProgress != 0.1 || r.DownloadSpeed != 2048*1024 || r.DownloadETA != 90 {
+		t.Fatalf("sab progress: %+v", r)
+	}
+	f.sab.mu.Lock()
+	f.sab.queue = nil
+	f.sab.history = []map[string]any{{"nzo_id": "SABnzbd_nzo_1", "name": "Berserk v03", "storage": "/complete/books/Berserk v03", "bytes": 1000, "status": "Completed", "category": "books"}}
+	f.sab.mu.Unlock()
+	f.svc.Poll(ctx(t))
+	if r = f.get(r.ID); r.Status != StatusImporting || r.DownloadPath != "/complete/books/Berserk v03" {
+		t.Fatalf("sab complete: %+v", r)
+	}
+}
+
+func TestPollFailures(t *testing.T) {
+	f := newFixture(t, true)
+	c := f.addQB(1, PathMapping{})
+	grab := func(h string) *Request {
+		r := f.request(StatusApproved, metadata.MediaBook, "Dune "+h[:3], "", nil, "")
+		out, err := f.store.MarkGrabbed(ctx(t), r.ID, []Status{StatusApproved}, Grabbed{ReleaseTitle: "x", ClientID: c.ID, ClientItemID: h, At: *f.clock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	hErr, hGone := strings.Repeat("e", 40), strings.Repeat("f", 40)
+	f.qb.items[hErr] = &qbItem{Hash: hErr, Name: "e", State: "error", Path: "/d"}
+	rErr, rGone := grab(hErr), grab(hGone)
+
+	f.svc.Poll(ctx(t))
+	if r := f.get(rErr.ID); r.Status != StatusFailed || !strings.HasPrefix(r.StatusDetail, DetailClientError) {
+		t.Fatalf("error: %+v", r)
+	}
+	// One miss is tolerated (SABnzbd moves jobs from the queue to the history), the second one fails.
+	if r := f.get(rGone.ID); r.Status != StatusDownloading {
+		t.Fatalf("first miss: %+v", r)
+	}
+	f.svc.Poll(ctx(t))
+	if r := f.get(rGone.ID); r.Status != StatusFailed || r.StatusDetail != DetailItemGone {
+		t.Fatalf("gone: %+v", r)
+	}
+
+	// An unreachable client leaves the request downloading with a note, which goes when it is back.
+	r := grab(strings.Repeat("d", 40))
+	f.qbSrv.Close()
+	f.svc.Poll(ctx(t))
+	if r = f.get(r.ID); r.Status != StatusDownloading || !strings.Contains(r.StatusDetail, DetailClientDown) {
+		t.Fatalf("unreachable: %+v", r)
+	}
+
+	// A deleted client fails its downloads.
+	if err := f.store.DeleteClient(ctx(t), c.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Poll(ctx(t))
+	if r = f.get(r.ID); r.Status != StatusFailed || r.StatusDetail != DetailClientRemoved {
+		t.Fatalf("client removed: %+v", r)
+	}
+}
+
+func TestControlPauseResumeRemove(t *testing.T) {
+	f := newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	good := rel("g1", "Dune - Frank Herbert [EPUB]", "torrent", 2<<20, 40)
+	good["magnetUrl"] = magnet(hashA)
+	f.prow.releases = []map[string]any{good}
+	r := f.request(StatusApproved, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+	f.svc.SearchDue(ctx(t))
+	r = f.get(r.ID)
+
+	if err := f.svc.Pause(ctx(t), r); err != nil || f.qb.paused[0] != hashA {
+		t.Fatalf("pause: %v %v", err, f.qb.paused)
+	}
+	if r = f.get(r.ID); r.DownloadState != StatePaused {
+		t.Fatalf("paused: %+v", r)
+	}
+	if err := f.svc.Resume(ctx(t), r); err != nil || f.qb.resumed[0] != hashA {
+		t.Fatalf("resume: %v", err)
+	}
+
+	// Remove with files and search again.
+	out, err := f.svc.Remove(ctx(t), r, true, false)
+	if err != nil || out.Status != StatusApproved || out.ClientID != nil || out.ReleaseTitle != "" || f.qb.delFile[0] != "true" {
+		t.Fatalf("remove: %+v %v %v", out, err, f.qb.delFile)
+	}
+	if _, err := f.svc.Remove(ctx(t), out, false, false); err != ErrConflict {
+		t.Fatalf("second remove: %v", err)
+	}
+	if err := f.svc.Pause(ctx(t), out); err != ErrConflict {
+		t.Fatalf("pause of an idle request: %v", err)
+	}
+
+	// Grab again by hand, then remove and cancel.
+	r, err = f.svc.GrabByGUID(ctx(t), out, "g1", []Status{StatusApproved})
+	if err != nil || r.Status != StatusDownloading {
+		t.Fatalf("manual grab: %+v %v", r, err)
+	}
+	if _, err := f.svc.GrabByGUID(ctx(t), r, "g1", []Status{StatusApproved}); err != ErrConflict {
+		t.Fatalf("grab while downloading: %v", err)
+	}
+	out, err = f.svc.Remove(ctx(t), r, false, true)
+	if err != nil || out.Status != StatusCancelled || f.qb.delFile[1] != "false" {
+		t.Fatalf("remove+cancel: %+v %v", out, err)
+	}
+	if _, err := f.svc.GrabByGUID(ctx(t), f.get(out.ID), "nope", []Status{StatusCancelled}); err != ErrUnknownRelease {
+		t.Fatalf("unknown release: %v", err)
+	}
+}
+
+func TestStatusAndAddressCheck(t *testing.T) {
+	f := newFixture(t, true)
+	c := f.addQB(1, PathMapping{})
+	f.qb.items[hashA] = &qbItem{Hash: hashA, Name: "a", State: "downloading", Speed: 1000}
+	f.qb.items[strings.Repeat("b", 40)] = &qbItem{Hash: strings.Repeat("b", 40), Name: "b", State: "downloading", Speed: 500}
+	f.qb.items[strings.Repeat("c", 40)] = &qbItem{Hash: strings.Repeat("c", 40), Name: "c", State: "stalledUP"}
+	if _, err := f.store.CreateClient(ctx(t), ClientInput{Name: "Off", Kind: Transmission, BaseURL: "http://127.0.0.1:1", Enabled: false, Priority: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.CreateClient(ctx(t), ClientInput{Name: "Dead", Kind: Transmission, BaseURL: "http://127.0.0.1:1", Enabled: true, Priority: 6}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := f.svc.Status(ctx(t))
+	if err != nil || len(st) != 3 {
+		t.Fatalf("status: %+v %v", st, err)
+	}
+	if s := st[0]; s.ID != c.ID || !s.Reachable || s.Active != 2 || s.Speed != 1500 || s.Kind != QBittorrent {
+		t.Fatalf("qb: %+v", s)
+	}
+	if s := st[1]; s.Enabled || s.Reachable || s.Name != "Off" {
+		t.Fatalf("disabled: %+v", s)
+	}
+	if s := st[2]; !s.Enabled || s.Reachable || s.Error != string(CodeUnreachable) {
+		t.Fatalf("dead: %+v", s)
+	}
+
+	base := f.prow
+	_ = base
+	cfg, _ := f.store.Indexer(ctx(t))
+	for addr, ok := range map[string]bool{magnet(hashA): true, cfg.BaseURL + "/1/download?apikey=k": true, "http://evil.example/x": false,
+		"file:///etc/passwd": false, "http://127.0.0.1:22/": false} {
+		err := f.svc.CheckAddress(ctx(t), addr)
+		if (err == nil) != ok {
+			t.Errorf("CheckAddress(%q) = %v", addr, err)
+		}
+	}
+}
+
+func TestRetryDelay(t *testing.T) {
+	for n, want := range map[int]time.Duration{0: 6 * time.Hour, 1: 6 * time.Hour, 2: 12 * time.Hour, 3: 24 * time.Hour, 4: 24 * time.Hour, 20: 24 * time.Hour} {
+		if got := RetryDelay(n); got != want {
+			t.Errorf("RetryDelay(%d) = %v, want %v", n, got, want)
+		}
+	}
+}
+
+func TestQueries(t *testing.T) {
+	v := 3.0
+	for _, c := range []struct {
+		w    Wanted
+		want string
+	}{
+		{Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert, Brian"}, "Dune Frank Herbert|Dune"},
+		{Wanted{MediaType: metadata.MediaBook, Title: "Dune"}, "Dune"},
+		{Wanted{MediaType: metadata.MediaManga, Title: "Berserk", Volume: &v}, "Berserk 3|Berserk"},
+		{Wanted{MediaType: metadata.MediaComic, Title: "Saga", Author: "ignored"}, "Saga"},
+	} {
+		if got := strings.Join(Queries(c.w), "|"); got != c.want {
+			t.Errorf("Queries(%+v) = %q, want %q", c.w, got, c.want)
+		}
+	}
+}

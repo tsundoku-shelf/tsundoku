@@ -165,6 +165,8 @@ func (q *qbittorrent) List(ctx context.Context, category string) ([]Item, error)
 		Size     int64   `json:"size"`
 		Total    int64   `json:"total_size"`
 		Category string  `json:"category"`
+		DLSpeed  int64   `json:"dlspeed"`
+		ETA      int64   `json:"eta"`
 	}
 	if err := decodeJSON(res.Body, &raw); err != nil {
 		return nil, err
@@ -176,7 +178,7 @@ func (q *qbittorrent) List(ctx context.Context, category string) ([]Item, error)
 			size = t.Total
 		}
 		out = append(out, Item{ID: t.Hash, Name: t.Name, Progress: t.Progress, State: qbState(t.State),
-			SavePath: t.SavePath, Size: size, Category: t.Category})
+			SavePath: t.SavePath, Size: size, Category: t.Category, Speed: t.DLSpeed, ETA: etaOrUnknown(t.ETA)})
 	}
 	return out, nil
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers"
+	"github.com/Jeansy91/tsundoku/internal/requests"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 	"github.com/Jeansy91/tsundoku/internal/server"
 	"github.com/Jeansy91/tsundoku/internal/writeback"
@@ -75,11 +77,21 @@ func run() error {
 	meta.Writeback = &writeback.Writer{DB: database, DataDir: cfg.DataDir}
 	scans.AfterScan = meta.AfterScan
 	meta.Start(ctx)
+	// Approved requests are searched at the indexers, their releases handed to the download clients
+	// and the downloads followed.
+	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}}
+	var downloadsDone sync.WaitGroup
+	downloadsDone.Add(1)
+	go func() {
+		defer downloadsDone.Done()
+		downloads.Run(ctx)
+	}()
 	go scans.Run(ctx)
 	defer func() {
 		stop() // cancel running scans and metadata jobs, also when the server failed to start
 		scans.Wait()
 		meta.Wait()
+		downloadsDone.Wait()
 	}()
 	store := &auth.Store{DB: database, Box: box}
 	setup := &auth.SetupToken{}
@@ -98,7 +110,7 @@ func run() error {
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
-			OIDC: cfg.OIDC,
+			OIDC: cfg.OIDC, Downloads: downloads,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

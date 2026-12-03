@@ -85,6 +85,8 @@ type Item struct {
 	SavePath string  `json:"save_path"` // as the client sees it; see PathMapping
 	Size     int64   `json:"size"`      // bytes
 	Category string  `json:"category"`
+	Speed    int64   `json:"speed"` // download speed in bytes per second
+	ETA      int64   `json:"eta"`   // seconds left; -1 if unknown
 }
 
 // AddRequest hands a release to a client.
@@ -149,4 +151,13 @@ func (m PathMapping) Map(p string) string {
 		return strings.TrimRight(m.Local, "/") + pp[len(rem):]
 	}
 	return p
+}
+
+// etaOrUnknown maps the "unknown" markers of the clients (negative values, qBittorrent's 8640000)
+// to -1.
+func etaOrUnknown(s int64) int64 {
+	if s < 0 || s >= 8640000 {
+		return -1
+	}
+	return s
 }

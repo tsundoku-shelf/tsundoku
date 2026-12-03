@@ -154,7 +154,7 @@ func (d *deluge) List(ctx context.Context, category string) ([]Item, error) {
 	if err := d.connect(ctx); err != nil {
 		return nil, err
 	}
-	res, err := d.call(ctx, "web.update_ui", []string{"name", "progress", "state", "save_path", "total_size", "label"}, map[string]any{})
+	res, err := d.call(ctx, "web.update_ui", []string{"name", "progress", "state", "save_path", "total_size", "label", "download_payload_rate", "eta"}, map[string]any{})
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +166,8 @@ func (d *deluge) List(ctx context.Context, category string) ([]Item, error) {
 			SavePath string  `json:"save_path"`
 			Size     int64   `json:"total_size"`
 			Label    string  `json:"label"`
+			Rate     int64   `json:"download_payload_rate"`
+			ETA      float64 `json:"eta"`
 		} `json:"torrents"`
 	}
 	if err := decodeJSON(res, &ui); err != nil {
@@ -182,7 +184,7 @@ func (d *deluge) List(ctx context.Context, category string) ([]Item, error) {
 		if category != "" && x.Label != category {
 			continue
 		}
-		it := Item{ID: id, Name: x.Name, Progress: x.Progress / 100, SavePath: x.SavePath, Size: x.Size, Category: x.Label}
+		it := Item{ID: id, Name: x.Name, Progress: x.Progress / 100, SavePath: x.SavePath, Size: x.Size, Category: x.Label, Speed: x.Rate, ETA: etaOrUnknown(int64(x.ETA))}
 		switch x.State {
 		case "Error":
 			it.State = StateError

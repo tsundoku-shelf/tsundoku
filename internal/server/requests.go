@@ -23,6 +23,7 @@ type requestsAPI struct {
 	db    *sql.DB
 	meta  *metadata.Service
 	box   *secrets.Box
+	dl    *requests.Service
 }
 
 func (a *requestsAPI) routes(r chi.Router) {

@@ -1,0 +1,181 @@
+package requests
+
+import (
+	"testing"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+)
+
+var scoreNow = time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+
+func seeders(n int) *int     { return &n }
+func vol(n float64) *float64 { return &n }
+
+func torrent(title string, size int64, s int) Release {
+	return Release{GUID: title, Title: title, Protocol: "torrent", Size: size, Seeders: seeders(s)}
+}
+
+func TestScoreReleaseRejects(t *testing.T) {
+	book := Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert"}
+	manga := Wanted{MediaType: metadata.MediaManga, Title: "Berserk", Volume: vol(3)}
+	cases := []struct {
+		name string
+		w    Wanted
+		r    Release
+		want string
+	}{
+		{"unrelated", book, torrent("Neuromancer - William Gibson.epub", 1<<20, 10), "the title does not match"},
+		{"no seeders", book, torrent("Dune - Frank Herbert.epub", 1<<20, 0), "no seeders"},
+		{"audiobook", book, torrent("Dune - Frank Herbert (Audiobook) mp3", 1<<20, 10), "audiobook"},
+		{"too small", book, torrent("Dune - Frank Herbert.epub", 100, 10), "too small"},
+		{"too large", book, torrent("Dune - Frank Herbert.epub", 5<<30, 10), "too large"},
+		{"another volume", manga, torrent("Berserk v04 CBZ", 80<<20, 5), "another volume"},
+		{"out of range", manga, torrent("Berserk v04-09 CBZ", 800<<20, 5), "another volume"},
+		{"unknown format", book, torrent("Dune - Frank Herbert.lit", 1<<20, 5), ""},
+		{"unknown protocol", book, Release{Title: "Dune - Frank Herbert.epub", Protocol: "ftp"}, "unknown protocol"},
+		{"author missing for short title", Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert"}, torrent("Dune.epub", 1<<20, 5), "the author does not match"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := ScoreRelease(c.w, c.r, scoreNow)
+			if got.Rejected != c.want {
+				t.Fatalf("rejected = %q, want %q (%+v)", got.Rejected, c.want, got)
+			}
+		})
+	}
+}
+
+func TestScoreReleaseOrdering(t *testing.T) {
+	book := Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert", Language: "de"}
+	manga := Wanted{MediaType: metadata.MediaManga, Title: "Berserk", Volume: vol(3), Language: "en"}
+	// Each case: the better release first.
+	cases := []struct {
+		name         string
+		w            Wanted
+		better, less Release
+	}{
+		{"epub over azw3", book, torrent("Dune - Frank Herbert [GER] epub", 2<<20, 10), torrent("Dune - Frank Herbert [GER] azw3", 2<<20, 10)},
+		{"azw3 over mobi", book, torrent("Dune - Frank Herbert German azw3", 2<<20, 10), torrent("Dune - Frank Herbert German mobi", 2<<20, 10)},
+		{"mobi over pdf", book, torrent("Dune - Frank Herbert German mobi", 2<<20, 10), torrent("Dune - Frank Herbert German pdf", 2<<20, 10)},
+		{"german over english", book, torrent("Dune - Frank Herbert Deutsch epub", 2<<20, 10), torrent("Dune - Frank Herbert English epub", 2<<20, 10)},
+		{"german over untagged", book, torrent("Dune - Frank Herbert DE epub", 2<<20, 10), torrent("Dune - Frank Herbert epub", 2<<20, 10)},
+		{"untagged over english", book, torrent("Dune - Frank Herbert epub", 2<<20, 10), torrent("Dune - Frank Herbert EN epub", 2<<20, 10)},
+		{"more seeders", book, torrent("Dune - Frank Herbert German epub", 2<<20, 80), torrent("Dune - Frank Herbert German epub", 2<<20, 2)},
+		{"author present", book, torrent("Dune - Frank Herbert German epub", 2<<20, 10), torrent("Dune - Frank German epub", 2<<20, 10)},
+		{"fewer extra words", book, torrent("Dune - Frank Herbert German epub", 2<<20, 10), torrent("Dune Frank Herbert German epub extended annotated 2nd special", 2<<20, 10)},
+		{"cbz over cbr", manga, torrent("Berserk v03 cbz", 80<<20, 5), torrent("Berserk v03 cbr", 80<<20, 5)},
+		{"cbr over cb7", manga, torrent("Berserk v03 cbr", 80<<20, 5), torrent("Berserk v03 cb7", 80<<20, 5)},
+		{"cb7 over pdf", manga, torrent("Berserk v03 cb7", 80<<20, 5), torrent("Berserk v03 pdf", 80<<20, 5)},
+		{"pdf over epub", manga, torrent("Berserk v03 pdf", 80<<20, 5), torrent("Berserk v03 epub", 80<<20, 5)},
+		{"exact volume over pack", manga, torrent("Berserk Vol. 03 cbz", 80<<20, 5), torrent("Berserk v01-12 cbz", 2<<30, 5)},
+		{"pack over no volume", manga, torrent("Berserk v01-12 cbz", 2<<30, 5), torrent("Berserk cbz", 80<<20, 5)},
+		{"volume 3.0 notation", manga, torrent("Berserk #03 cbz", 80<<20, 5), torrent("Berserk cbz", 80<<20, 5)},
+		{"fresh usenet", book, Release{Title: "Dune - Frank Herbert DE epub", Protocol: "usenet", Size: 2 << 20, PublishDate: scoreNow.AddDate(0, 0, -3)},
+			Release{Title: "Dune - Frank Herbert DE epub", Protocol: "usenet", Size: 2 << 20, PublishDate: scoreNow.AddDate(-6, 0, 0)}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			a, b := ScoreRelease(c.w, c.better, scoreNow), ScoreRelease(c.w, c.less, scoreNow)
+			if a.Rejected != "" || b.Rejected != "" {
+				t.Fatalf("rejected: %+v / %+v", a, b)
+			}
+			if a.Total <= b.Total {
+				t.Fatalf("%v should score above %v\n%+v\n%+v", c.better.Title, c.less.Title, a, b)
+			}
+		})
+	}
+}
+
+func TestScoreDetection(t *testing.T) {
+	book := Wanted{MediaType: metadata.MediaBook, Title: "Dune"}
+	cases := []struct{ title, format, lang string }{
+		{"Dune.EPUB", "epub", ""},
+		{"Dune [German] [EPUB+MOBI]", "epub", "de"},
+		{"Dune (Deutsch) azw3", "azw3", "de"},
+		{"Dune GER epub", "epub", "de"},
+		{"Dune DE epub", "epub", "de"},
+		{"Dune - english - mobi", "mobi", "en"},
+		{"Dune EN pdf", "pdf", "en"},
+		{"Dune MULTi epub", "epub", "multi"},
+		{"Dune German English epub", "epub", "multi"},
+		{"Dune de la Terre pdf", "pdf", ""}, // lower-case "de" is a word, not a tag
+		{"Dune it epub", "epub", ""},
+	}
+	for _, c := range cases {
+		got := ScoreRelease(book, torrent(c.title, 1<<20, 3), scoreNow)
+		if got.Rejected != "" && got.Rejected != "too small" {
+			// "Dune de la Terre" has extra words only; never rejected for them
+			t.Errorf("%s: rejected %q", c.title, got.Rejected)
+		}
+		if got.Format != c.format || got.Language != c.lang {
+			t.Errorf("%s: format %q language %q, want %q %q", c.title, got.Format, got.Language, c.format, c.lang)
+		}
+	}
+}
+
+func TestLanguageCode(t *testing.T) {
+	for in, want := range map[string]string{"de": "de", "DE": "de", "de-DE": "de", "German": "de", "Deutsch": "de", "deu": "de", "en_US": "en",
+		"English": "en", "": "", "klingon": ""} {
+		if got := LanguageCode(in); got != want {
+			t.Errorf("LanguageCode(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDetectVolumes(t *testing.T) {
+	cases := []struct {
+		title    string
+		has      float64
+		wantHas  bool
+		pack, an bool
+	}{
+		{"Berserk v03", 3, true, false, true},
+		{"Berserk Vol. 03", 3, true, false, true},
+		{"Berserk Volume 3", 3, true, false, true},
+		{"Berserk Band 3", 3, true, false, true},
+		{"Berserk #3", 3, true, false, true},
+		{"Berserk v01-12", 7, true, true, true},
+		{"Berserk Vol 1-12", 13, false, true, true},
+		{"Berserk 1999-2004", 3, false, false, false},
+		{"Berserk Complete", 3, false, true, true},
+		{"Berserk", 3, false, false, false},
+		{"Berserk v3.5", 3.5, true, false, true},
+	}
+	for _, c := range cases {
+		v := detectVolumes(c.title)
+		if v.contains(c.has) != c.wantHas || v.pack() != c.pack || v.any() != c.an {
+			t.Errorf("%s: %+v contains(%v)=%v pack=%v any=%v", c.title, v, c.has, v.contains(c.has), v.pack(), v.any())
+		}
+	}
+}
+
+func TestRankRecommends(t *testing.T) {
+	w := Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert", Language: "en"}
+	rs := []Release{
+		torrent("Dune - Frank Herbert pdf", 5<<20, 3),
+		torrent("Something else entirely", 1<<20, 50),
+		torrent("Dune - Frank Herbert epub", 1<<20, 40),
+		torrent("Dune - Frank Herbert mobi", 1<<20, 0),
+	}
+	got := Rank(w, rs, scoreNow)
+	if got[0].Release.Title != "Dune - Frank Herbert epub" || !got[0].Recommended {
+		t.Fatalf("first: %+v", got[0])
+	}
+	if got[1].Release.Title != "Dune - Frank Herbert pdf" || got[1].Recommended {
+		t.Fatalf("second: %+v", got[1])
+	}
+	for _, s := range got[2:] {
+		if s.Score.Rejected == "" {
+			t.Fatalf("rejected must come last: %+v", got)
+		}
+	}
+	// Nothing good enough is not recommended.
+	weak := Rank(w, []Release{{Title: "Dune", Protocol: "torrent", Seeders: seeders(1)}}, scoreNow)
+	if len(weak) != 1 || weak[0].Recommended || weak[0].Score.Rejected != "the author does not match" {
+		t.Fatalf("weak: %+v", weak)
+	}
+	if len(Rank(w, nil, scoreNow)) != 0 {
+		t.Fatal("empty")
+	}
+}
