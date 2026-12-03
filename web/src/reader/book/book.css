@@ -16,13 +16,40 @@
 .bk-status { position: absolute; right: 16px; bottom: 4px; z-index: 2; font-size: 12px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--rd-ink) 55%, var(--rd-page)); pointer-events: none; transition: opacity 0.25s ease; }
 .bk[data-chrome='true'] .bk-status { opacity: 0; }
 
+/* ---- the closed book: only the cover, edge to edge. In two columns it lies where the right-hand page would be. ---- */
+.bk-spread[data-cover] { background: transparent; }
+.bk-spread[data-cover] .bk-host { visibility: hidden; }
+/* While the cover turns, the left half hides the page that lies beneath it (the stage colour). */
+.turn-content:has(> .curl) .bk-spread[data-cover]::before { content: ''; position: absolute; inset: 0 50% 0 0; background: var(--stage); }
+.bk-cover { position: absolute; z-index: 1; inset: 0; container-type: size; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.bk-spread .bk-cover[data-start='true'] { left: 50%; justify-content: flex-start; }
+.bk-back-cover .bk-cover[data-start='true'] { justify-content: flex-start; }
+.bk-book { position: relative; flex: none; aspect-ratio: var(--ar); width: min(100cqw, 100cqh * var(--ar)); overflow: hidden; background: #3a3631; box-shadow: var(--spread-shadow); border-radius: 2px 5px 5px 2px; }
+.bk-book img { display: block; width: 100%; height: 100%; }
+/* The hinge: a soft groove a little inside the spine edge. */
+.bk-book::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: var(--spread-border);
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.3) 0, rgb(0 0 0 / 0.08) 7px, rgb(255 255 255 / 0.16) 11px, rgb(0 0 0 / 0.2) 13px, rgb(0 0 0 / 0.08) 16px, transparent 34px); }
+[data-theme='tusche'] .bk-book { border-radius: 0; --cover-line: #111111; }
+[data-theme='tusche'][data-mode='dark'] .bk-book { --cover-line: #f4f1ea; }
+[data-theme='tusche'] .bk-book::after { background: linear-gradient(90deg, transparent 0 14px, var(--cover-line) 14px 16px, transparent 16px); }
+.bk-back-cover .bk-host { visibility: hidden; }
+.bk-back-cover .bk-book { box-shadow: none; }
+
 /* Paper: a soft shadow over the spine; on dark paper a light crease so the gutter stays visible. */
 .bk-gutter { position: absolute; z-index: 2; top: 0; bottom: 0; left: calc(50% - 80px); width: 160px; display: flex; pointer-events: none;
   background: linear-gradient(90deg, transparent 0%, rgb(60 45 25 / 0.03) 26%, rgb(60 45 25 / 0.12) 45%, rgb(60 45 25 / 0.26) 50%, rgb(60 45 25 / 0.12) 55%, rgb(60 45 25 / 0.03) 74%, transparent 100%); }
-.bk[data-dark='true'] .bk-gutter { background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.03) 24%, rgb(255 255 255 / 0.085) 45%, rgb(255 255 255 / 0.02) 49.2%, rgb(255 255 255 / 0.22) 50%, rgb(255 255 255 / 0.02) 50.8%, rgb(255 255 255 / 0.085) 55%, rgb(255 255 255 / 0.03) 76%, transparent 100%); }
+.bk[data-dark='true'] .bk-gutter { background: none; }
+/* Dark paper: a deep shadow in the fold (multiply) and, on both sides of it, a faint light band where the page curves up and
+   catches the light (screen), so the fold still reads on paper that cannot get much darker. */
+.bk[data-dark='true'] .bk-gutter::before, .bk[data-dark='true'] .bk-gutter::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.bk[data-dark='true'] .bk-gutter::before { mix-blend-mode: multiply;
+  background: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.18) 28%, rgb(0 0 0 / 0.55) 43%, rgb(0 0 0 / 0.92) 49.4%, #000 50%, rgb(0 0 0 / 0.92) 50.6%, rgb(0 0 0 / 0.55) 57%, rgb(0 0 0 / 0.18) 72%, transparent 100%); }
+.bk[data-dark='true'] .bk-gutter::after { mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.035) 14%, rgb(255 255 255 / 0.1) 24%, rgb(255 255 255 / 0.035) 36%, transparent 41%, transparent 59%, rgb(255 255 255 / 0.035) 64%, rgb(255 255 255 / 0.1) 76%, rgb(255 255 255 / 0.035) 86%, transparent 100%); }
 .bk-dot { display: block; height: 100%; }
 .bk-crease { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; background: rgb(17 17 17 / 0.35); }
 .bk[data-dark='true'] .bk-crease { background: rgb(244 241 234 / 0.35); }
+[data-theme='tusche'] .bk[data-dark='true'] .bk-gutter::before, [data-theme='tusche'] .bk[data-dark='true'] .bk-gutter::after { display: none; }
 [data-theme='tusche'] .bk-gutter, [data-theme='tusche'] .bk[data-dark='true'] .bk-gutter { left: calc(50% - 92.5px); width: 185px; background: transparent; }
 
 .bk-edge { position: absolute; z-index: 2; top: 3px; bottom: 3px; background: var(--edge); pointer-events: none; transition: width 0.4s ease; }

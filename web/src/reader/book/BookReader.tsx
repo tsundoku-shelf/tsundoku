@@ -17,7 +17,7 @@ import { loadFoliate } from './foliate'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { bookCss, MARGINS, MEASURE, paperOf, sheetHeights, withInk } from './style'
+import { bookCss, MARGINS, MEASURE, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -131,7 +131,8 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const s = settings.values
   const rtl = ctl.rtl
   const ink = document.documentElement.dataset.theme === 'tusche'
-  const paper = useMemo(() => withInk(paperOf({ paper: s.paper, customPaper: s.customPaper }, ink), { ink: s.ink, customInk: s.customInk }), [s.paper, s.customPaper, s.ink, s.customInk, ink])
+  const dark = isDark(s)
+  const paper = useMemo(() => withInk(paperOf({ paper: s.paper, customPaper: s.customPaper }, ink, dark), { ink: s.ink, customInk: s.customInk }), [s.paper, s.customPaper, s.ink, s.customInk, ink, dark])
 
   const [idx, setIdx] = useState(() => ctl.index)
   const [chrome, setChrome] = useState(false)
@@ -286,9 +287,11 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     info.totalPages > 0 ? (info.pageEnd > info.page ? t('reader.book.pageTwo', { a: info.page, b: info.pageEnd, total: info.totalPages }) : t('reader.book.pageOne', { n: info.page, total: info.totalPages })) : ''
 
   // The paper and the text colour of the book; the bars and panels follow the app theme.
+  const desk = deskOf(s, dark)
   const style = {
     '--rd-page': paper.bg,
     '--rd-ink': paper.fg,
+    ...(desk ? { '--stage': desk, backgroundImage: 'none' } : null),
   } as CSSProperties
 
   const fraction = scrub ?? Math.round(info.fraction * 1000)

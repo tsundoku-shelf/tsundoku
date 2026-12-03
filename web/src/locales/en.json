@@ -437,11 +437,24 @@
         "rose": "Rosé",
         "sky": "Sky",
         "lavender": "Lavender",
-        "dark": "Dark",
-        "night": "Night blue",
-        "forest": "Forest green",
-        "black": "Black (OLED)",
         "custom": "Custom colour"
+      },
+      "desk": {
+        "label": "Background",
+        "auto": "Automatic (follows the theme)",
+        "linen": "Linen",
+        "warmgrey": "Warm grey",
+        "sand": "Sand",
+        "sage": "Sage",
+        "rose": "Rosé",
+        "sky": "Sky",
+        "lavender": "Lavender",
+        "wood": "Light oak",
+        "custom": "Custom colour"
+      },
+      "dark": {
+        "label": "Dark mode",
+        "hint": "Swaps the paper and background colours for matching dark ones."
       },
       "font": {
         "label": "Font",

@@ -1,5 +1,5 @@
 // Paper colours and the CSS injected into the book's documents.
-import type { BookSettings, Ink, Paper } from '../settings'
+import type { BookSettings, Desk, Ink, Paper } from '../settings'
 import { FONT_DEFS } from './fonts'
 
 export type PaperDef = { bg: string; fg: string; dark: boolean }
@@ -13,10 +13,17 @@ export const PAPER_DEFS: Record<Exclude<Paper, 'custom'>, PaperDef> = {
   rose: { bg: '#f3e3de', fg: '#3d2a26', dark: false },
   sky: { bg: '#e0e8f0', fg: '#1f2a36', dark: false },
   lavender: { bg: '#e8e3f0', fg: '#2c2638', dark: false },
-  dark: { bg: '#22211f', fg: '#dcd6ca', dark: true },
-  night: { bg: '#161e2b', fg: '#d3d9e4', dark: true },
-  forest: { bg: '#18211b', fg: '#d1dccf', dark: true },
-  black: { bg: '#000000', fg: '#c4beb2', dark: true },
+}
+
+/** The dark counterpart of each light paper. */
+export const PAPER_DARK: Record<Exclude<Paper, 'custom'>, PaperDef> = {
+  light: { bg: '#1c1c1e', fg: '#dcd8d0', dark: true },
+  cream: { bg: '#26211b', fg: '#dfd6c5', dark: true },
+  sepia: { bg: '#2b2218', fg: '#dccfb6', dark: true },
+  sage: { bg: '#1b241d', fg: '#d1dccf', dark: true },
+  rose: { bg: '#2a1f24', fg: '#e0cfd4', dark: true },
+  sky: { bg: '#181f2b', fg: '#d3d9e4', dark: true },
+  lavender: { bg: '#221e2c', fg: '#dcd6e8', dark: true },
 }
 
 /** Text colours that can be chosen instead of the one that comes with the paper. */
@@ -30,10 +37,75 @@ export const INK_DEFS: Record<Exclude<Ink, 'auto' | 'custom'>, string> = {
   chalk: '#f1ede3',
 }
 
+/** Background colours around the pages that can be chosen instead of the theme's own (light, and the dark counterparts). */
+export const DESK_DEFS: Record<Exclude<Desk, 'auto' | 'custom'>, string> = {
+  linen: '#e9e3d6',
+  warmgrey: '#b9b3a9',
+  sand: '#d9c9a8',
+  sage: '#c5d3bd',
+  rose: '#dcc3bc',
+  sky: '#bccbdb',
+  lavender: '#cdc4de',
+  wood: '#b58f66',
+}
+export const DESK_DARK: Record<Exclude<Desk, 'auto' | 'custom'>, string> = {
+  linen: '#1d1b17',
+  warmgrey: '#2b2926',
+  sand: '#2a2418',
+  sage: '#16201a',
+  rose: '#241a1d',
+  sky: '#141b27',
+  lavender: '#1c1826',
+  wood: '#2a1f16',
+}
+
+/** The chosen desk colour, or null to keep the theme's. */
+export function deskOf(s: Pick<BookSettings, 'desk' | 'customDesk'>, dark = false): string | null {
+  if (s.desk === 'auto') return null
+  if (s.desk === 'custom') return dark ? darken(s.customDesk, 0.12, 0.5) : s.customDesk
+  return (dark ? DESK_DARK : DESK_DEFS)[s.desk]
+}
+
+/** Whether the pages are dark: the choice of the settings, or the app's colour mode while it is unset. */
+export function isDark(s: Pick<BookSettings, 'dark'>): boolean {
+  return s.dark === 'auto' ? document.documentElement.dataset.mode === 'dark' : s.dark === 'on'
+}
+
+// ---- OKLCH, for the dark counterpart of a custom colour ----
+const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
+const gam = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)
+function toOklch(hex: string): [number, number, number] {
+  const [r, g, b] = rgb(hex).map((v) => lin(v / 255))
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return [L, Math.hypot(a, bb), Math.atan2(bb, a)]
+}
+function fromOklch(L: number, C: number, h: number): string {
+  const a = C * Math.cos(h)
+  const b = C * Math.sin(h)
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const c = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+  return `#${c.map((v) => Math.round(Math.min(1, Math.max(0, gam(v))) * 255).toString(16).padStart(2, '0')).join('')}`
+}
+/** A light colour as a dark one: same hue, the given OKLCH lightness, chroma scaled down. A colour that is dark already stays. */
+export function darken(hex: string, lightness: number, chroma: number): string {
+  const [L, C, h] = toOklch(hex)
+  return L <= 0.45 ? hex : fromOklch(lightness, Math.min(C * chroma, 0.05), h)
+}
+
 /** The paper with the text colour of the settings applied ("auto" keeps the paper's own). */
 export function withInk(paper: PaperDef, s: Pick<BookSettings, 'ink' | 'customInk'>): PaperDef {
   if (s.ink === 'auto') return paper
-  return { ...paper, fg: s.ink === 'custom' ? s.customInk : INK_DEFS[s.ink] }
+  const fg = s.ink === 'custom' ? s.customInk : INK_DEFS[s.ink]
+  // A text colour that would vanish on this paper is ignored.
+  const [hi, lo] = [luminance(fg), luminance(paper.bg)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05) < 3 ? paper : { ...paper, fg }
 }
 
 const rgb = (hex: string): [number, number, number] => {
@@ -58,14 +130,15 @@ export function mix(a: string, b: string, t: number) {
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 }
 
-/** The paper of the settings; `ink` is the Ink theme (white and black instead of the soft tones). */
-export function paperOf(s: Pick<BookSettings, 'paper' | 'customPaper'>, ink: boolean): PaperDef {
+/** The paper of the settings; `ink` is the Ink theme (white and black instead of the soft tones), `dark` the dark counterpart. */
+export function paperOf(s: Pick<BookSettings, 'paper' | 'customPaper'>, ink: boolean, dark = false): PaperDef {
   if (s.paper === 'custom') {
-    const dark = luminance(s.customPaper) < 0.2
-    return { bg: s.customPaper, fg: dark ? mix(s.customPaper, '#ffffff', 0.85) : mix(s.customPaper, '#000000', 0.82), dark }
+    const bg = dark ? darken(s.customPaper, 0.15, 0.6) : s.customPaper
+    const isDark = luminance(bg) < 0.2
+    return { bg, fg: isDark ? mix(bg, '#ffffff', 0.85) : mix(bg, '#000000', 0.82), dark: isDark }
   }
-  if (s.paper === 'light' && ink) return { bg: '#ffffff', fg: '#111111', dark: false }
-  return PAPER_DEFS[s.paper]
+  if (s.paper === 'light' && ink) return dark ? { bg: '#0b0b0b', fg: '#f4f1ea', dark: true } : { bg: '#ffffff', fg: '#111111', dark: false }
+  return (dark ? PAPER_DARK : PAPER_DEFS)[s.paper]
 }
 
 export const FONT_SIZES = [15, 17, 19, 21, 24, 27]

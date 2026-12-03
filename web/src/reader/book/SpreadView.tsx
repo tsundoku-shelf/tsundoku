@@ -1,4 +1,4 @@
-import { memo, type CSSProperties, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { memo, type CSSProperties, useLayoutEffect, useState, useRef, useSyncExternalStore } from 'react'
 import type { BookController } from './controller'
 
 /** Halftone dots of the Ink theme: bigger and closer towards the spine, mirrored on the other side. */
@@ -23,6 +23,24 @@ function Gutter({ ink, dark }: { ink: boolean; dark: boolean }) {
       {ink &&
         (dark ? DOTS_DARK : DOTS_LIGHT).map((d, i) => <span key={i} className="bk-dot" style={{ width: d.w, background: d.background }} />)}
       {ink && <span className="bk-crease" />}
+    </div>
+  )
+}
+
+/**
+ * The closed book: the cover alone, in its own proportions (full page height, at most the page width), on the page where the
+ * right-hand page would be. `start` keeps its spine edge at the left edge of that page; otherwise it is centred.
+ */
+function Cover({ url, start }: { url: string; start: boolean }) {
+  const [ar, setAr] = useState(0)
+  const done = (img: HTMLImageElement | null) => {
+    if (img?.complete && img.naturalWidth > 0 && img.naturalHeight > 0) setAr((a) => a || img.naturalWidth / img.naturalHeight)
+  }
+  return (
+    <div className="bk-cover" data-start={start} aria-hidden="true">
+      <div className="bk-book" style={{ '--ar': ar || 0.667, opacity: ar ? 1 : 0 } as CSSProperties}>
+        <img ref={done} src={url} alt="" draggable={false} onLoad={(e) => done(e.currentTarget)} />
+      </div>
     </div>
   )
 }
@@ -75,10 +93,12 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
   const read = Math.round(2 + done * 12)
   const rest = Math.round(2 + (1 - done) * 12)
   const two = look.cols === 2
+  const cover = ctl.coverOf(id)
   return (
-    <div className="bk-spread" style={{ '--sl': `${look.rtl ? rest : read}px`, '--sr': `${look.rtl ? read : rest}px`, ...(ctl.active(id) ? null : { visibility: 'hidden' }) } as CSSProperties}>
+    <div className="bk-spread" data-cover={cover ? '' : undefined} style={{ '--sl': `${look.rtl ? rest : read}px`, '--sr': `${look.rtl ? read : rest}px`, ...(ctl.active(id) ? null : { visibility: 'hidden' }) } as CSSProperties}>
       <div ref={host} className="bk-host" />
-      {look.phone && look.gutter && (
+      {cover && <Cover url={cover} start={two} />}
+      {!cover && look.phone && look.gutter && (
         <>
           <div className="bk-spine" aria-hidden="true">
             {look.ink && (look.dark ? EDGE_DARK : EDGE_LIGHT).map((d, i) => <span key={i} className="bk-dot" style={{ width: d.w, background: d.background }} />)}
@@ -86,14 +106,14 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
           <span className="bk-edge r" aria-hidden="true" style={{ width: rest }} />
         </>
       )}
-      {two && look.gutter && <Gutter ink={look.ink} dark={look.dark} />}
-      {!look.phone && look.gutter && (
+      {!cover && two && look.gutter && <Gutter ink={look.ink} dark={look.dark} />}
+      {!cover && !look.phone && look.gutter && (
         <>
           <span className="bk-edge l" aria-hidden="true" />
           <span className="bk-edge r" aria-hidden="true" />
         </>
       )}
-      <Numbers ctl={ctl} id={id} look={look} />
+      {!cover && <Numbers ctl={ctl} id={id} look={look} />}
       <div className="bk-shield" />
     </div>
   )
@@ -108,11 +128,13 @@ export function BackFace({ ctl, to, side, pageW, look }: { ctl: BookController; 
     ctl.pointSpare(to)
     return () => ctl.unmount(3)
   }, [ctl, to, side, pageW, look.cols])
+  const cover = ctl.coverOf(3)
   const lab = ctl.labels(3)
   const num = lab && look.cols === 2 && look.status !== 'off' ? ((look.rtl ? side === 'right' : side === 'left') ? lab.first : lab.second) : 0
   return (
-    <div className={look.cols === 1 ? 'bk-back bk-see-through' : 'bk-back'}>
+    <div className={cover ? 'bk-back bk-back-cover' : look.cols === 1 ? 'bk-back bk-see-through' : 'bk-back'}>
       <div ref={host} className="bk-host" />
+      {cover && <Cover url={cover} start={look.cols === 2} />}
       {num ? <span className={`bk-num bk-num-${side === 'left' ? 'l' : 'r'} bk-num-face`}>{num}</span> : null}
     </div>
   )

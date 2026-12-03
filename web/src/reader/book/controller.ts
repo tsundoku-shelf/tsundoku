@@ -119,6 +119,8 @@ export class BookController {
   private hits = new Map<number, string[]>()
   private searchToken = 0
   toc: FlatToc[] = []
+  /** Object URL of the cover picture; the closed book is drawn from it instead of from the cover section. */
+  coverUrl: string | null = null
 
   private constructor(o: Options, sp: SectionProgressApi, tp: TocProgressApi) {
     this.opts = o
@@ -143,6 +145,14 @@ export class BookController {
     const c = new BookController(o, sp, tp)
     await tp.init({ toc: book.toc ?? [], ids: book.sections.map((s) => s.id), splitHref: book.splitTOCHref.bind(book), getFragment: book.getTOCFragment.bind(book) })
     await c.buildToc()
+    if (book.coverIndex !== undefined && book.getCover) {
+      try {
+        const blob = await book.getCover()
+        if (blob?.type.startsWith('image/')) c.coverUrl = URL.createObjectURL(blob)
+      } catch {
+        // no readable cover image: the cover section is shown as it is
+      }
+    }
     return c
   }
 
@@ -693,6 +703,14 @@ export class BookController {
     return { first, second: first + 1 <= total ? first + 1 : 0, fraction: end, minutes: Math.max(0, ((1 - end) * this.sectionProgress.sizeTotal) / this.bytesPerMinute) }
   }
 
+  /** The cover picture when the spread of slot `id` (3 = the spare) is the cover: the book is shown closed then. */
+  coverOf(id: number): string | null {
+    if (!this.coverUrl || this.geo?.mode !== 'pages') return null
+    const s = id === 3 ? this.spareSlot : this.slots[id]
+    const index = s?.loc?.index ?? s?.detail?.index
+    return index !== undefined && index === this.book.coverIndex ? this.coverUrl : null
+  }
+
   get pagesTotal() {
     return this._info.totalPages
   }
@@ -760,6 +778,8 @@ export class BookController {
 
   destroy() {
     this.destroyed = true
+    if (this.coverUrl) URL.revokeObjectURL(this.coverUrl)
+    this.coverUrl = null
     clearTimeout(this.syncTimer)
     for (const s of this.spareList()) {
       try {
