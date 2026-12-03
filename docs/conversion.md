@@ -160,7 +160,12 @@ comic folder); books and manga never do.
 - A folder that comes out empty is left out. An empty file name makes the book unplaceable (it is skipped).
 - Every piece goes through `SafeName`, so values never add folders and names are valid on Windows:
   `/ \ : * ? " < > |` become their fullwidth look-alikes (`／ ＼ ： ＊ ？ ＂ ＜ ＞ ｜`), reserved device names
-  (CON, NUL, COM1, …) get a trailing `_`, no leading or trailing dots, 120 characters per value.
+  (CON, NUL, COM1, …) get a trailing `_`, no leading or trailing dots, 120 characters per value (cut at a
+  word boundary). A name never ends in `, ; : - _` (also fullwidth) or in an unclosed `(`/`[` group left by a
+  cut. A title longer than 80 characters loses its subtitle (everything after `: `, `：` or ` - `).
+- A book whose series is named like one of its authors (an old scan of `_oneshots/Author/Title`) is named as a
+  book without a series, without a number. The author of a name is the first creator with the role author, in
+  file order; illustrators and translators come after.
 
 **Validation** (on save and in the preview): only known tokens, `{title}` or `{series}` with `{number}`
 present, no `..`, no absolute path or backslash, no empty folder name, balanced braces. Errors carry a

@@ -71,6 +71,7 @@ func Zip(files ...File) []byte {
 type EPUBOptions struct {
 	Title       string
 	Authors     []string
+	Roles       []string // MARC role per author ('aut' if missing or empty), e.g. "ill"
 	Series      string
 	SeriesIndex string
 	Description string
@@ -86,10 +87,14 @@ func EPUB(o EPUBOptions) []byte {
 	var md strings.Builder
 	fmt.Fprintf(&md, "<dc:title>%s</dc:title>\n", xmlEscape(o.Title))
 	for i, a := range o.Authors {
+		role := "aut"
+		if i < len(o.Roles) && o.Roles[i] != "" {
+			role = o.Roles[i]
+		}
 		if o.EPUB3 {
-			fmt.Fprintf(&md, "<dc:creator id=\"c%d\">%s</dc:creator>\n<meta refines=\"#c%d\" property=\"role\" scheme=\"marc:relators\">aut</meta>\n", i, xmlEscape(a), i)
+			fmt.Fprintf(&md, "<dc:creator id=\"c%d\">%s</dc:creator>\n<meta refines=\"#c%d\" property=\"role\" scheme=\"marc:relators\">%s</meta>\n", i, xmlEscape(a), i, role)
 		} else {
-			fmt.Fprintf(&md, "<dc:creator opf:role=\"aut\">%s</dc:creator>\n", xmlEscape(a))
+			fmt.Fprintf(&md, "<dc:creator opf:role=\"%s\">%s</dc:creator>\n", role, xmlEscape(a))
 		}
 	}
 	if o.Description != "" {

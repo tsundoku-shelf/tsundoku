@@ -108,7 +108,7 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	case it.pi.SeriesDir != "":
 		key, title = it.pi.SeriesDir, it.pi.Series
 		folder = filepath.Join(it.root, filepath.FromSlash(it.pi.SeriesDir))
-	case it.meta.Series != "":
+	case it.meta.Series != "" && !it.seriesIsAuthor():
 		title = it.meta.Series
 		key = "meta:" + it.pi.Author + "/" + strings.ToLower(title)
 	case w.lib.Kind != KindBook && it.pi.Series != "":
@@ -158,6 +158,15 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	}
 	w.seriesIDs[key] = id
 	return id, nil
+}
+
+// seriesIsAuthor reports whether the embedded series is just the name of an author of the book.
+func (it *item) seriesIsAuthor() bool {
+	names := []string{it.pi.Author}
+	for _, p := range it.meta.Authors {
+		names = append(names, p.Name)
+	}
+	return IsAnyAuthorName(it.meta.Series, names)
 }
 
 // store inserts or updates the book row of a scanned file.

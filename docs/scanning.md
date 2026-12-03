@@ -68,6 +68,18 @@ The folder layout decides which series a file belongs to; embedded metadata fill
 | Manga | `{Series}/{Series} v01.cbz` | series folder | `v01`, `Vol. 1`, `Volume 1`, `Band 1` or a trailing number |
 | Comics | `{Publisher}/{Series} ({Year})/{Series} #001 ({Year}).cbz` | series folder (year split off) | `#001` or a trailing number |
 
+A folder is not a series if it is named like an author of the book (case, punctuation and the order of
+the names do not matter: `Tolkien, J.R.R.` is `J. R. R. Tolkien`). `_oneshots/Angie Thomas/On the Come Up.epub`
+and `Rick Riordan/Rick Riordan/05.5 - Title.epub` are books without a series by that author; the number
+from the path is dropped, and a series in the OPF that is only an author's name is ignored. A first-level
+folder starting with `_` (`_oneshots`, `_misc`) only groups author folders and is never an author. Of the
+creators of a book, the organiser takes the first one with the role author (`aut`, or no role, or writer)
+in file order, before illustrators, translators and editors.
+
+An unchanged file is not read again, so a normal scan does not repair series rows an older version
+made from such folders. A full rescan (force) does, and the organise plan treats a series named like an
+author of the book as no series in any case.
+
 Files directly in the library root get their series from the file name (`Berserk v03.cbz` → Berserk).
 For comics and manga, `<Number>` from ComicInfo.xml wins over the file name.
 

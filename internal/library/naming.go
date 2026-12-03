@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Jeansy91/tsundoku/internal/media"
 )
 
 // Kind is the type of a library.
@@ -72,6 +74,11 @@ func parsePath(kind Kind, rel string) pathInfo {
 
 	switch kind {
 	case KindBook:
+		// A grouping folder ("_oneshots", "_misc") above the author folder is not an author.
+		if len(dirs) >= 2 && isGroupingDir(dirs[0]) {
+			dirs = dirs[1:]
+			dir = strings.Join(dirs, "/")
+		}
 		if len(dirs) >= 1 {
 			pi.Author = dirs[0]
 			pi.AuthorDir = dirs[0]
@@ -138,6 +145,53 @@ func parsePath(kind Kind, rel string) pathInfo {
 		}
 	}
 	return pi
+}
+
+// isGroupingDir reports whether a first-level folder only groups author folders: its name starts
+// with an underscore ("_oneshots").
+func isGroupingDir(name string) bool { return strings.HasPrefix(name, "_") }
+
+// IsAuthorName reports whether name is the name of the author, ignoring case, punctuation and the
+// order of the names: "tolkien, j.r.r." is "J. R. R. Tolkien".
+func IsAuthorName(name, author string) bool {
+	k := nameKey(name)
+	if k == "" || nameKey(author) == "" {
+		return false
+	}
+	return k == nameKey(author) || k == nameKey(naturalName(author)) || k == nameKey(sortName(author))
+}
+
+// IsAnyAuthorName reports whether name is the name of one of the authors.
+func IsAnyAuthorName(name string, authors []string) bool {
+	for _, a := range authors {
+		if IsAuthorName(name, a) {
+			return true
+		}
+	}
+	return false
+}
+
+// reconcileAuthors corrects the reading of a book's folders with the embedded authors. A series folder
+// named like an author of the book is no series: it is the author folder ("_oneshots/Angie Thomas/Title"
+// or a "Rick Riordan/Rick Riordan/Title" left by an earlier organise). The book then has no series and
+// no volume number from its path.
+func (pi *pathInfo) reconcileAuthors(kind Kind, people []media.Person) {
+	if kind != KindBook || pi.SeriesDir == "" || pi.Series == "" {
+		return
+	}
+	names := make([]string, 0, len(people))
+	for _, p := range people {
+		names = append(names, p.Name)
+	}
+	if !IsAnyAuthorName(pi.Series, names) {
+		return
+	}
+	if !IsAnyAuthorName(pi.Author, names) {
+		pi.Author = pi.Series
+		pi.AuthorDir = ""
+	}
+	pi.Series, pi.SeriesDir, pi.SeriesYear = "", "", 0
+	pi.Number, pi.NumberExplicit = nil, false
 }
 
 // findSeriesNumTitle looks for the number in a name like "Series - 009 - Title". loc is
