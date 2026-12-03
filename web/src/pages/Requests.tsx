@@ -710,21 +710,23 @@ function ReleaseRow({ release: r, lang, busy, onGrab }: { release: Release; lang
           </span>
         </div>
         <div className="req-rel-meta">
-          {r.format && <span className="chip tag">{r.format.toUpperCase()}</span>}
+          {r.format && <span className="chip rel-fmt">{r.format.toUpperCase()}</span>}
           {r.language && (
-            <span className="chip tag" title={t(`req.releases.lang.${r.language}`, { defaultValue: r.language.toUpperCase() })}>
+            <span className="chip rel-fmt" title={t(`req.releases.lang.${r.language}`, { defaultValue: r.language.toUpperCase() })}>
               {r.language.toUpperCase()}
             </span>
           )}
-          <span className="req-meta small">{info.join(' · ')}</span>
+          <span className="req-rel-info" title={score || t('req.releases.scoreHint')}>
+            {info.join(' · ')}
+          </span>
+          <span className="req-rel-score" title={score || t('req.releases.scoreHint')}>
+            {r.rejected ? <span className="req-rel-why">{reasonText(t, r.rejected)}</span> : t('req.releases.score', { n: Math.round(r.score) })}
+          </span>
         </div>
-        <span className="req-meta small" title={score || t('req.releases.scoreHint')}>
-          {r.rejected ? <span className="req-rel-why">{reasonText(t, r.rejected)}</span> : t('req.releases.score', { n: Math.round(r.score) })}
-        </span>
       </div>
-      <button type="button" className={`btn${r.recommended ? ' primary' : ''}`} disabled={busy} onClick={onGrab}>
+      <button type="button" className={`btn${r.recommended ? ' primary' : ''}`} disabled={busy} onClick={onGrab} aria-label={t('req.releases.download')} title={t('req.releases.download')}>
         <Svg d={PATH.down} />
-        {t('req.releases.download')}
+        <span className="req-rel-btn">{t('req.releases.download')}</span>
       </button>
     </article>
   )
