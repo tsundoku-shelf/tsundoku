@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api, setUnauthorizedHandler, type AuthStatus, type Role, type User } from './api'
-import { applyTheme } from './themes'
+import { applyColorMode, applyTheme } from './themes'
 
 const rank: Record<Role, number> = { reader: 1, librarian: 2, admin: 3 }
 
@@ -49,6 +49,30 @@ export function useSetTheme() {
       if (ctx?.previous) {
         applyTheme(ctx.previous)
         patch((u) => ({ ...u, theme: ctx.previous! }))
+      }
+    },
+    onSuccess: ({ user }) => patch(() => user),
+  })
+}
+
+/** Changes the signed-in user's light/dark/system preference, with the same optimistic update as the theme. */
+export function useSetColorMode() {
+  const qc = useQueryClient()
+  const patch = (fn: (u: User) => User) =>
+    qc.setQueryData<AuthStatus>(['auth'], (s) => (s?.user ? { ...s, user: fn(s.user) } : s))
+  return useMutation({
+    mutationFn: (color_mode: User['color_mode']) => api<{ user: User }>('PATCH', '/auth/me', { color_mode }),
+    onMutate: async (color_mode) => {
+      await qc.cancelQueries({ queryKey: ['auth'] })
+      const previous = qc.getQueryData<AuthStatus>(['auth'])?.user?.color_mode
+      applyColorMode(color_mode)
+      patch((u) => ({ ...u, color_mode }))
+      return { previous }
+    },
+    onError: (_err, _mode, ctx) => {
+      if (ctx?.previous) {
+        applyColorMode(ctx.previous)
+        patch((u) => ({ ...u, color_mode: ctx.previous! }))
       }
     },
     onSuccess: ({ user }) => patch(() => user),

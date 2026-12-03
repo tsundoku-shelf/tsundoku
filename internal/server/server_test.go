@@ -444,6 +444,28 @@ func TestThemePreference(t *testing.T) {
 	}
 }
 
+func TestColorModePreference(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.admin()
+	if rec := c.mustDo("GET", "/api/v1/auth/me", "", 200); !strings.Contains(rec.Body.String(), `"color_mode":"system"`) {
+		t.Errorf("default color mode: %s", rec.Body)
+	}
+	c.mustDo("PATCH", "/api/v1/auth/me", `{"theme":"tusche"}`, 200)
+	for _, mode := range []string{"dark", "light", "system"} {
+		rec := c.mustDo("PATCH", "/api/v1/auth/me", `{"color_mode":"`+mode+`"}`, 200)
+		if !strings.Contains(rec.Body.String(), `"color_mode":"`+mode+`"`) || !strings.Contains(rec.Body.String(), `"theme":"tusche"`) {
+			t.Errorf("patch %s: %s", mode, rec.Body)
+		}
+	}
+	c.mustDo("PATCH", "/api/v1/auth/me", `{"color_mode":"dark"}`, 200)
+	for _, bad := range []string{"", "Dark", "auto", "dark "} {
+		c.mustDo("PATCH", "/api/v1/auth/me", `{"color_mode":`+strconv.Quote(bad)+`}`, http.StatusBadRequest)
+	}
+	if rec := c.mustDo("GET", "/api/v1/auth/me", "", 200); !strings.Contains(rec.Body.String(), `"color_mode":"dark"`) {
+		t.Errorf("mode after bad patches: %s", rec.Body)
+	}
+}
+
 func TestBookLists(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()

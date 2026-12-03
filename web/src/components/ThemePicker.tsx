@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { User } from '../api'
 import { useSetTheme } from '../auth'
 import { themes } from '../themes'
+import { ColorModeControl } from './ColorModeControl'
 import { TickIcon } from './icons'
 
 /** One preview card per theme, each drawn with its own tokens; picking one is saved on the account. */
@@ -42,6 +43,11 @@ export function ThemePicker({ user }: { user: User }) {
             </span>
           </button>
         ))}
+      </div>
+      <div className="ac-mode">
+        <h3 id="h-colormode">{t('colorMode.label')}</h3>
+        <ColorModeControl user={user} labelledBy="h-colormode" />
+        <p>{t('colorMode.hint')}</p>
       </div>
       {set.isError && (
         <p className="error" role="alert">

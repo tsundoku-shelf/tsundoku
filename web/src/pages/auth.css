@@ -55,7 +55,7 @@
 .au-new { animation-name: auPlaceNew; animation-duration: 900ms; }
 
 .au-tag { margin: 0; font-family: var(--font-display); font-size: var(--auth-tag-size); line-height: var(--auth-tag-line); font-weight: var(--title-weight); letter-spacing: var(--auth-tag-track); text-transform: var(--caps); }
-.au-hl { display: inline-block; font-style: var(--auth-hl-style); background: var(--auth-hl-bg); border: var(--auth-hl-border); padding: var(--auth-hl-pad); transform: rotate(var(--auth-hl-rot)); }
+.au-hl { display: inline-block; font-style: var(--auth-hl-style); background: var(--auth-hl-bg); color: var(--auth-hl-fg, inherit); border: var(--auth-hl-border); padding: var(--auth-hl-pad); transform: rotate(var(--auth-hl-rot)); }
 .au-caption { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
 .au-caption b { font-family: 'Zen Kaku Gothic New', sans-serif; color: var(--fg); }
 
@@ -133,7 +133,7 @@
 .au-switch.on { background: var(--accent); }
 .au-knob { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
 .au-switch.on .au-knob { transform: translateX(18px); }
-[data-theme='tusche'] .au-switch { border-radius: 0; background: #fff; }
+[data-theme='tusche'] .au-switch { border-radius: 0; background: var(--surface); }
 [data-theme='tusche'] .au-switch.on { background: var(--accent); }
 [data-theme='tusche'] .au-knob { border-radius: 0; background: var(--fg); box-shadow: none; top: 2px; left: 2px; width: 18px; height: 18px; }
 [data-theme='tusche'] .au-switch.on .au-knob { transform: translateX(18px); }

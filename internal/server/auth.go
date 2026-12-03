@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -284,7 +285,8 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		DisplayName *string `json:"display_name"`
 		Theme       *string `json:"theme"`
-		Avatar      *string `json:"avatar"` // "" or a built-in motif; uploads go to POST /auth/me/avatar
+		ColorMode   *string `json:"color_mode"` // "system", "light" or "dark"
+		Avatar      *string `json:"avatar"`     // "" or a built-in motif; uploads go to POST /auth/me/avatar
 	}
 	if !decode(w, r, &in) {
 		return
@@ -295,6 +297,10 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Theme != nil && !themePattern.MatchString(*in.Theme) {
 		writeError(w, http.StatusBadRequest, "invalid theme")
+		return
+	}
+	if in.ColorMode != nil && !slices.Contains(auth.ColorModes, *in.ColorMode) {
+		writeError(w, http.StatusBadRequest, "invalid color mode")
 		return
 	}
 	if in.Avatar != nil && *in.Avatar != "" && !motifPattern.MatchString(*in.Avatar) {
@@ -317,6 +323,12 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Theme != nil {
 		if err := a.store.SetTheme(r.Context(), u.ID, *in.Theme); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	if in.ColorMode != nil {
+		if err := a.store.SetColorMode(r.Context(), u.ID, *in.ColorMode); err != nil {
 			serverError(w, err)
 			return
 		}

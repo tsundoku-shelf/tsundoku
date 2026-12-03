@@ -277,6 +277,13 @@
     "linkedCount_other": "{{count}} Konten verknüpft.",
     "linkShort": "Verknüpfen"
   },
+  "colorMode": {
+    "label": "Hell oder dunkel",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System",
+    "hint": "„System“ folgt der Einstellung dieses Geräts."
+  },
   "themes": {
     "papier": "Papier",
     "tusche": "Tusche"

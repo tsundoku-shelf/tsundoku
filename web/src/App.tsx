@@ -13,7 +13,7 @@ import RequestSettings from './pages/RequestSettings'
 import ReviewQueue from './pages/ReviewQueue'
 import SeriesPage from './pages/SeriesPage'
 import Setup from './pages/Setup'
-import { applyTheme } from './themes'
+import { applyColorMode, applyTheme } from './themes'
 import Users from './pages/Users'
 
 // The reader and its engines are only fetched when a book is opened.
@@ -27,6 +27,10 @@ export default function App() {
   useEffect(() => {
     if (theme) applyTheme(theme)
   }, [theme])
+  const colorMode = auth.data?.user?.color_mode
+  useEffect(() => {
+    if (colorMode) applyColorMode(colorMode)
+  }, [colorMode])
 
   if (auth.isPending) return <main className="auth-page" aria-busy />
   if (auth.isError) {

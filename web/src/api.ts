@@ -19,6 +19,7 @@ export type User = {
   has_password: boolean
   sso: boolean
   theme: string
+  color_mode: 'system' | 'light' | 'dark'
   /** '' = initials, 'm1'..'m11' = a built-in motif, 'upload' = an uploaded picture. */
   avatar: string
   /** Changes with every avatar update; added to the image URL as a cache buster. */

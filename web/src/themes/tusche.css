@@ -3,6 +3,8 @@
   color-scheme: light;
 
   /* Colours */
+  --ink: #111111; /* lines, text and offset shadows; chalk in dark mode */
+  --paper: #f4f1ea; /* text on ink fills; black in dark mode */
   --bg: #f4f1ea;
   --fg: #111111;
   --muted: #111111;
@@ -42,23 +44,23 @@
   --input-radius: 0;
 
   /* Cards, inputs, buttons */
-  --card-border: 3px solid #111111;
-  --card-shadow: 6px 6px 0 #111111;
-  --row-line: 2px solid #111111;
-  --input-bg: #ffffff;
-  --input-border: 2px solid #111111;
-  --btn-bg: #ffffff;
-  --btn-fg: #111111;
-  --btn-border: 2px solid #111111;
+  --card-border: 3px solid var(--ink);
+  --card-shadow: 6px 6px 0 var(--ink);
+  --row-line: 2px solid var(--ink);
+  --input-bg: var(--surface);
+  --input-border: 2px solid var(--ink);
+  --btn-bg: var(--surface);
+  --btn-fg: var(--ink);
+  --btn-border: 2px solid var(--ink);
   --btn-radius: 0;
-  --btn-shadow: 3px 3px 0 #111111;
-  --btn-hover-bg: #d9d4c7;
+  --btn-shadow: 3px 3px 0 var(--ink);
+  --btn-hover-bg: var(--surface-2);
   --btn-weight: 700;
   --btn-caps: uppercase;
   --btn-track: 0.06em;
   --pill-bg: #ff6a2b;
-  --pill-fg: #111111;
-  --pill-border: 2px solid #111111;
+  --pill-fg: var(--on-accent);
+  --pill-border: 2px solid var(--ink);
 
   /* Header */
   --header-bg: #111111;
@@ -68,10 +70,10 @@
   --header-accent: #ff6a2b;
   --avatar-border: 2px solid #f4f1ea;
   --header-focus: #ff6a2b;
-  --menu-bg: #ffffff;
-  --menu-fg: #111111;
-  --menu-border: 3px solid #111111;
-  --menu-shadow: 5px 5px 0 #111111;
+  --menu-bg: var(--surface);
+  --menu-fg: var(--ink);
+  --menu-border: 3px solid var(--ink);
+  --menu-shadow: 5px 5px 0 var(--ink);
   --menu-hover-bg: #ff6a2b;
 
   /* Navigation */
@@ -82,52 +84,52 @@
   --nav-idle-line: 0;
 
   /* Chips and segmented control */
-  --chip-border: 2px solid #111111;
-  --chip-bg: #ffffff;
-  --chip-fg: #111111;
-  --chip-active-bg: #111111;
-  --chip-active-fg: #f4f1ea;
-  --seg-bg: #ffffff;
+  --chip-border: 2px solid var(--ink);
+  --chip-bg: var(--surface);
+  --chip-fg: var(--ink);
+  --chip-active-bg: var(--ink);
+  --chip-active-fg: var(--paper);
+  --seg-bg: var(--surface);
   --seg-pad: 0;
-  --seg-fg: #111111;
-  --seg-active-bg: #111111;
-  --seg-active-fg: #f4f1ea;
+  --seg-fg: var(--ink);
+  --seg-active-bg: var(--ink);
+  --seg-active-fg: var(--paper);
   --seg-shadow: none;
 
   /* Section labels */
   --label-pad: 4px 10px;
-  --label-bg: #111111;
-  --label-fg: #f4f1ea;
+  --label-bg: var(--ink);
+  --label-fg: var(--paper);
 
   /* Covers */
-  --cover-bg: #d9d4c7;
-  --cover-fg: #111111;
-  --cover-border: 3px solid #111111;
+  --cover-bg: var(--surface-2);
+  --cover-fg: var(--ink);
+  --cover-border: 3px solid var(--ink);
   --cover-radius: 0;
-  --cover-shadow: 5px 5px 0 #111111;
+  --cover-shadow: 5px 5px 0 var(--ink);
   --cover-fold: none;
-  --thumb-border: 2px solid #111111;
-  --thumb-shadow: 3px 3px 0 #111111;
+  --thumb-border: 2px solid var(--ink);
+  --thumb-shadow: 3px 3px 0 var(--ink);
 
   /* Spines (series bundles). Four colour pairs, repeated to fill the eight slots. */
   --spine-gap: 3px;
-  --spine-border: 3px solid #111111;
+  --spine-border: 3px solid var(--ink);
   --spine-radius: 0;
-  --spine-shadow: 3px 3px 0 #111111;
-  --spine-1-bg: #111111; --spine-1-fg: #f4f1ea;
-  --spine-2-bg: #ffffff; --spine-2-fg: #111111;
-  --spine-3-bg: #ff6a2b; --spine-3-fg: #111111;
-  --spine-4-bg: #d9d4c7; --spine-4-fg: #111111;
-  --spine-5-bg: #111111; --spine-5-fg: #f4f1ea;
-  --spine-6-bg: #ffffff; --spine-6-fg: #111111;
-  --spine-7-bg: #ff6a2b; --spine-7-fg: #111111;
-  --spine-8-bg: #d9d4c7; --spine-8-fg: #111111;
+  --spine-shadow: 3px 3px 0 var(--ink);
+  --spine-1-bg: var(--ink); --spine-1-fg: var(--paper);
+  --spine-2-bg: var(--surface); --spine-2-fg: var(--ink);
+  --spine-3-bg: #ff6a2b; --spine-3-fg: var(--on-accent);
+  --spine-4-bg: var(--surface-2); --spine-4-fg: var(--ink);
+  --spine-5-bg: var(--ink); --spine-5-fg: var(--paper);
+  --spine-6-bg: var(--surface); --spine-6-fg: var(--ink);
+  --spine-7-bg: #ff6a2b; --spine-7-fg: var(--on-accent);
+  --spine-8-bg: var(--surface-2); --spine-8-fg: var(--ink);
   /* Alternate neighbouring spines of one bundle between two pairs (1 = yes, 0 = no). */
   --spine-alt: 1;
 
   /* Shelf board */
   --board-h: 12px;
-  --board: #111111;
+  --board: var(--ink);
   --board-shadow: 0 6px 0 rgb(17 17 17 / 0.18);
   --board-radius: 0;
 
@@ -135,100 +137,138 @@
   --tag-align: center;
   --tag-gap: 0;
   --tag-pad: 3px 7px;
-  --tag-border: 2px solid #111111;
-  --tag-bg: #ffffff;
-  --tag-fg: #111111;
+  --tag-border: 2px solid var(--ink);
+  --tag-bg: var(--surface);
+  --tag-fg: var(--ink);
   --tag-new-bg: #ff6a2b;
-  --tag-new-fg: #111111;
+  --tag-new-fg: var(--on-accent);
 
   /* Badges (volume numbers) */
-  --badge-bg: #111111;
-  --badge-fg: #f4f1ea;
-  --badge-border: 2px solid #f4f1ea;
+  --badge-bg: var(--ink);
+  --badge-fg: var(--paper);
+  --badge-border: 2px solid var(--paper);
 
   /* Progress bar */
   --track: #d9d3c4;
   --bar-h: 8px;
-  --bar-border: 2px solid #111111;
+  --bar-border: 2px solid var(--ink);
 
   /* Login and setup pages (split layout: animated shelf scene beside the form) */
-  --auth-scene-bg: #ffffff;
+  --auth-scene-bg: var(--surface);
   --auth-scene-pattern: radial-gradient(#c9c3b4 1.6px, transparent 1.8px);
   --auth-scene-pattern-size: 9px 9px;
   --auth-scene-radius: 0;
-  --auth-scene-border: 3px solid #111111;
-  --auth-scene-shadow: 8px 8px 0 #111111;
+  --auth-scene-border: 3px solid var(--ink);
+  --auth-scene-shadow: 8px 8px 0 var(--ink);
   --auth-sheet-radius: 0;
-  --auth-sheet-border: 3px solid #111111;
+  --auth-sheet-border: 3px solid var(--ink);
   --auth-sheet-shadow: none;
   --auth-grip-display: none;
   --auth-field-radius: 0;
-  --auth-field-border: 2px solid #111111;
+  --auth-field-border: 2px solid var(--ink);
   --auth-field-focus-shadow: 4px 4px 0 #ff6a2b;
   --auth-field-focus-shift: -2px -2px;
   --auth-btn-radius: 0;
-  --auth-btn-border: 2px solid #111111;
-  --auth-btn-shadow: 4px 4px 0 #111111;
-  --auth-btn-hover-shadow: 6px 6px 0 #111111;
-  --auth-btn-active-shadow: 1px 1px 0 #111111;
+  --auth-btn-border: 2px solid var(--ink);
+  --auth-btn-shadow: 4px 4px 0 var(--ink);
+  --auth-btn-hover-shadow: 6px 6px 0 var(--ink);
+  --auth-btn-active-shadow: 1px 1px 0 var(--ink);
   --auth-btn-hover-shift: -2px -2px;
   --auth-btn-active-shift: 3px 3px;
-  --auth-btn2-shadow: 4px 4px 0 #111111;
+  --auth-btn2-shadow: 4px 4px 0 var(--ink);
   --auth-title-size: 32px;
   --auth-tag-size: 36px;
   --auth-tag-track: 0;
   --auth-tag-line: 1.1;
   --auth-hl-style: normal;
   --auth-hl-bg: #ff6a2b;
-  --auth-hl-border: 3px solid #111111;
+  --auth-hl-fg: var(--on-accent);
+  --auth-hl-border: 3px solid var(--ink);
   --auth-hl-pad: 0 8px;
   --auth-hl-rot: -1.5deg;
   --auth-rot-lh: 1.1em;
   --auth-rot-st: 1.53em;
   --auth-kanji-bg: #ff6a2b;
-  --auth-kanji-fg: #111111;
-  --auth-kanji-border: 2px solid #111111;
+  --auth-kanji-fg: var(--on-accent);
+  --auth-kanji-border: 2px solid var(--ink);
   --auth-kanji-pad: 1px 5px;
   --auth-bar-h: 6px;
   --auth-bar-radius: 0;
-  --auth-bar-off: #d9d4c7;
-  --auth-step-off: #ffffff;
-  --auth-step-border: 2px solid #111111;
+  --auth-bar-off: var(--surface-2);
+  --auth-step-off: var(--surface);
+  --auth-step-border: 2px solid var(--ink);
   --auth-meter-mid: #ff6a2b;
-  --auth-meter-good: #111111;
-  --auth-chip-bg: #111111;
-  --auth-chip-fg: #f4f1ea;
+  --auth-meter-good: var(--ink);
+  --auth-chip-bg: var(--ink);
+  --auth-chip-fg: var(--paper);
   --auth-chip-radius: 0;
-  --auth-affix-fg: #111111;
+  --auth-affix-fg: var(--on-accent);
   --auth-affix-bg: #ff6a2b;
-  --auth-affix-border: 2px solid #111111;
+  --auth-affix-border: 2px solid var(--ink);
   --auth-affix-h: 30px;
-  --auth-spine-lift-shadow: 5px 5px 0 #111111;
-  --auth-or-line: 2px solid #111111;
+  --auth-spine-lift-shadow: 5px 5px 0 var(--ink);
+  --auth-or-line: 2px solid var(--ink);
 
   /* Avatars (components/avatar.css): initials colours; motifs use the --spine-N-* pairs */
   --avatar-radius: 0;
-  --avatar-img-border: 2px solid #111111;
+  --avatar-img-border: 2px solid var(--ink);
   --avatar-initials-bg: var(--fg);
-  --avatar-initials-fg: #f4f1ea;
+  --avatar-initials-fg: var(--paper);
   --avatar-ring: 0 0 0 3px var(--header-bg), 0 0 0 5px var(--accent);
-  --avatar-hero-border: 3px solid #111111;
-  --avatar-hero-shadow: 4px 4px 0 #111111;
+  --avatar-hero-border: 3px solid var(--ink);
+  --avatar-hero-shadow: 4px 4px 0 var(--ink);
+
+  /* Shared UI components (styles/ui.css) */
+  --ui-radius: 0;
+  --ui-radius-lg: 0;
+  --ui-border: 2px solid var(--ink);
+  --ui-line: 2px solid var(--ink);
+  --ui-shadow: 3px 3px 0 var(--ink);
+  --ui-shadow-hover: 4px 4px 0 var(--ink);
+  --ui-shift-hover: -1px -1px;
+  --ui-shift-active: 2px 2px;
+  --ui-primary-border: 2px solid var(--ink);
+  --ui-primary-shadow: 4px 4px 0 var(--ink);
+  --ui-primary-shadow-hover: 6px 6px 0 var(--ink);
+  --ui-row-shadow: 3px 3px 0 var(--ink);
+  --ui-chip-radius: 0;
+  --ui-chip-border: 2px solid var(--ink);
+  --ui-chip-bg: var(--surface);
+  --ui-chip-fg: var(--ink);
+  --ui-chip-accent-bg: #ff6a2b;
+  --ui-chip-accent-fg: #111111;
+  --ui-chip-warn-bg: var(--ink);
+  --ui-chip-warn-fg: var(--paper);
+  --ui-seg-radius: 0;
+  --ui-seg-item-radius: 0;
+  --ui-seg-border: 2px solid var(--ink);
+  --ui-seg-shadow: 3px 3px 0 var(--ink);
+  --ui-seg-divider: 2px solid var(--ink);
+  --ui-sel-bg: #ff6a2b;
+  --ui-sel-fg: #111111;
+  --ui-switch-off: var(--surface);
+  --ui-switch-radius: 0;
+  --ui-knob: var(--ink);
+  --ui-sheet-radius: 0;
+  --ui-sheet-border: 3px solid var(--ink);
+  --ui-sheet-shadow: -8px 0 0 var(--ink);
+  --ui-sheet-shadow-bottom: none;
+  --ui-sheet-grip-display: none;
 
   /* Account page, avatar menu and avatar picker (pages/account.css, components/accountmenu.css) */
   --account-shadow-room: 8px;
   --account-card-radius: 0;
   --account-tile-radius: 0;
   --account-tile-bg: var(--surface);
-  --account-tile-border: 2px solid #111111;
+  --account-tile-border: 2px solid var(--ink);
   --account-tab-radius: 0;
   --account-tab-size: 13px;
   --account-tab-weight: 700;
   --account-tab-caps: uppercase;
   --account-tab-track: 0.06em;
   --account-tab-hover-bg: var(--surface-2);
-  --account-tab-on-bg: #111111;
-  --account-tab-on-fg: #f4f1ea;
+  --account-tab-on-bg: var(--ink);
+  --account-tab-on-fg: var(--paper);
   --account-tab-on-shadow: none;
   --account-tab-on-icon: var(--accent);
   --account-label-weight: 700;
@@ -236,46 +276,96 @@
   --account-label-track: 0.05em;
   --account-btn-radius: 0;
   --account-btn-hover-shift: -1px -1px;
-  --account-btn-hover-shadow: 4px 4px 0 #111111;
+  --account-btn-hover-shadow: 4px 4px 0 var(--ink);
   --account-btn-active-shift: 2px 2px;
-  --account-btn-active-shadow: 1px 1px 0 #111111;
+  --account-btn-active-shadow: 1px 1px 0 var(--ink);
   --account-link-caps: uppercase;
   --account-link-track: 0.06em;
   --account-link-decoration: underline;
-  --account-on-bg: #111111;
-  --account-on-fg: #f4f1ea;
-  --account-off-bg: #ffffff;
-  --account-off-fg: #111111;
+  --account-on-bg: var(--ink);
+  --account-on-fg: var(--paper);
+  --account-off-bg: var(--surface);
+  --account-off-fg: var(--ink);
   --account-banner-radius: 0;
-  --account-banner-border: 2px solid #111111;
-  --account-banner-ok-bg: #ffffff;
-  --account-banner-ok-fg: #111111;
+  --account-banner-border: 2px solid var(--ink);
+  --account-banner-ok-bg: var(--surface);
+  --account-banner-ok-fg: var(--ink);
   --account-banner-warn-bg: #ff6a2b;
-  --account-banner-warn-fg: #111111;
-  --account-banner-warn-icon: #111111;
+  --account-banner-warn-fg: var(--on-accent);
+  --account-banner-warn-icon: var(--on-accent);
   --account-sub-radius: 0;
   --account-edit-bg: var(--accent);
   --account-edit-fg: var(--on-accent);
-  --account-edit-border: 2px solid #111111;
-  --account-edit-shadow: 2px 2px 0 #111111;
+  --account-edit-border: 2px solid var(--ink);
+  --account-edit-shadow: 2px 2px 0 var(--ink);
   --account-theme-radius: 0;
-  --account-theme-on-border: #111111;
+  --account-theme-on-border: var(--ink);
   --account-theme-on-shadow: 5px 5px 0 var(--accent);
   --account-menu-radius: 0;
   --account-menu-item-radius: 0;
   --account-menu-weight: 700;
   --account-seg-radius: 0;
   --account-seg-item-radius: 0;
-  --account-seg-border: 2px solid #111111;
-  --account-swatch-border: 2px solid #111111;
+  --account-seg-border: 2px solid var(--ink);
+  --account-swatch-border: 2px solid var(--ink);
   --account-dialog-radius: 0;
-  --account-dialog-border: 3px solid #111111;
-  --account-dialog-shadow: 8px 8px 0 #111111;
+  --account-dialog-border: 3px solid var(--ink);
+  --account-dialog-shadow: 8px 8px 0 var(--ink);
   --account-sheet-radius: 0;
   --account-sheet-border-width: 3px 0 0;
   --account-sheet-shadow: none;
-  --account-drop-border: 2px dashed #111111;
+  --account-drop-border: 2px dashed var(--ink);
   --account-drop-radius: 0;
   --account-pick-on-shadow: 4px 4px 0 var(--accent);
   --account-pick-on-shift: -2px -2px;
+}
+
+/* Dark mode, "negative": the ink lines turn into chalk on black, the signal colour stays.
+   --ink and --paper swap, so every border, offset shadow and inverted fill follows. The second
+   selector lets nested previews (theme picker) follow the mode of the page. */
+[data-theme='tusche'][data-mode='dark'],
+[data-mode='dark'] [data-theme='tusche'] {
+  color-scheme: dark;
+  --ink: #f4f1ea;
+  --paper: #111111;
+
+  --bg: #141414;
+  --fg: #f4f1ea;
+  --muted: #c9c4b8;
+  --link: #f4f1ea;
+  --surface: #1c1c1c;
+  --surface-2: #2a2a2a;
+  --border: #f4f1ea;
+  --danger: #ff5a6e;
+  --ok: #4fd189;
+  --focus: #f4f1ea;
+  --backdrop: rgb(0 0 0 / 0.7);
+  --pattern: radial-gradient(#2b2b2b 1.2px, transparent 1.4px);
+
+  --input-bg: #111111;
+  --btn-hover-bg: var(--surface-2);
+
+  --header-bg: #000000;
+  --header-border: 2px solid #f4f1ea;
+  --nav-active-bg: #ff6a2b;
+  --nav-active-fg: #111111;
+  --menu-hover-bg: var(--surface-2);
+
+  --seg-bg: #111111;
+  --chip-bg: #111111;
+
+  --board-shadow: 0 6px 0 rgb(244 241 234 / 0.15);
+  --track: #333333;
+
+  --auth-scene-pattern: radial-gradient(#333333 1.6px, transparent 1.8px);
+  --auth-scene-bg: #1c1c1c;
+  --auth-bar-off: #333333;
+  --auth-step-off: #111111;
+  --auth-meter-good: #f4f1ea;
+  --auth-chip-bg: #f4f1ea;
+  --auth-chip-fg: #111111;
+
+  --account-off-bg: #111111;
+  --account-banner-ok-bg: #111111;
+  --account-drop-border: 2px dashed #f4f1ea;
 }

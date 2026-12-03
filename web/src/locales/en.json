@@ -277,6 +277,13 @@
     "linkedCount_other": "{{count}} accounts linked.",
     "linkShort": "Link"
   },
+  "colorMode": {
+    "label": "Light or dark",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "hint": "\"System\" follows the setting of this device."
+  },
   "themes": {
     "papier": "Paper",
     "tusche": "Ink"

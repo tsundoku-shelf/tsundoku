@@ -184,6 +184,7 @@
   --auth-hl-style: italic;
   --auth-hl-bg: transparent;
   --auth-hl-border: 0;
+  --auth-hl-fg: inherit;
   --auth-hl-pad: 0;
   --auth-hl-rot: 0deg;
   --auth-rot-lh: 1.12em;
@@ -217,6 +218,43 @@
   --avatar-ring: 0 0 0 3px var(--header-bg), 0 0 0 5px var(--accent);
   --avatar-hero-border: 0;
   --avatar-hero-shadow: none;
+
+  /* Shared UI components (styles/ui.css) */
+  --ui-radius: 10px;
+  --ui-radius-lg: 16px;
+  --ui-border: 1px solid #d6cfc0;
+  --ui-line: 1px solid #e3dfd6;
+  --ui-shadow: 0 1px 2px rgb(34 33 31 / 0.06);
+  --ui-shadow-hover: 0 1px 2px rgb(34 33 31 / 0.06);
+  --ui-shift-hover: 0 0;
+  --ui-shift-active: 0 1px;
+  --ui-primary-border: 0;
+  --ui-primary-shadow: 0 1px 2px rgb(34 33 31 / 0.12), 0 6px 16px rgb(45 74 138 / 0.22);
+  --ui-primary-shadow-hover: 0 1px 2px rgb(34 33 31 / 0.12), 0 8px 20px rgb(45 74 138 / 0.28);
+  --ui-row-shadow: none;
+  --ui-chip-radius: 5px;
+  --ui-chip-border: 0;
+  --ui-chip-bg: var(--surface-2);
+  --ui-chip-fg: var(--fg);
+  --ui-chip-accent-bg: #e6ebf6;
+  --ui-chip-accent-fg: #243c72;
+  --ui-chip-warn-bg: #f4ead8;
+  --ui-chip-warn-fg: #7a4f10;
+  --ui-seg-radius: 12px;
+  --ui-seg-item-radius: 9px;
+  --ui-seg-border: 0;
+  --ui-seg-shadow: none;
+  --ui-seg-divider: 0;
+  --ui-sel-bg: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --ui-sel-fg: var(--accent);
+  --ui-switch-off: color-mix(in srgb, var(--fg) 24%, var(--surface));
+  --ui-switch-radius: 26px;
+  --ui-knob: #ffffff;
+  --ui-sheet-radius: 22px;
+  --ui-sheet-border: 0;
+  --ui-sheet-shadow: -20px 0 50px rgb(0 0 0 / 0.2);
+  --ui-sheet-shadow-bottom: 0 -12px 40px rgb(0 0 0 / 0.2);
+  --ui-sheet-grip-display: block;
 
   /* Account page, avatar menu and avatar picker (pages/account.css, components/accountmenu.css) */
   --account-shadow-room: 0px;
@@ -281,4 +319,138 @@
   --account-drop-radius: 14px;
   --account-pick-on-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent);
   --account-pick-on-shift: 0 0;
+}
+
+/* Dark mode: a warm night reading room. Lines and shadows are re-tinted, the accent turns lighter.
+   The second selector lets nested previews (theme picker) follow the mode of the page. */
+[data-theme='papier'][data-mode='dark'],
+:root:not([data-theme])[data-mode='dark'],
+[data-mode='dark'] [data-theme='papier'] {
+  color-scheme: dark;
+
+  --bg: #1a1916;
+  --fg: #ece7dc;
+  --muted: #aaa396;
+  --accent: #8ea8e8;
+  --on-accent: #111a30;
+  --link: #8ea8e8;
+  --surface: #24221e;
+  --surface-2: #322f29;
+  --border: #34312b;
+  --danger: #e5837a;
+  --ok: #7fc79a;
+  --focus: #8ea8e8;
+  --backdrop: rgb(0 0 0 / 0.55);
+  --pattern: linear-gradient(180deg, #1a1916 0%, #161512 100%);
+
+  --card-border: 1px solid #34312b;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.25);
+  --row-line: 1px solid #34312b;
+  --input-bg: #1f1d1a;
+  --input-border: 1px solid #6b665c;
+  --btn-bg: #2a2723;
+  --btn-fg: #ece7dc;
+  --btn-border: 1px solid #45403a;
+  --btn-hover-bg: #322f29;
+  --pill-bg: #2a3350;
+  --pill-fg: #c3d2f6;
+
+  --header-bg: #1a1916;
+  --header-fg: #ece7dc;
+  --header-border: 1px solid #34312b;
+  --header-ctrl-border: 1px solid #3d3933;
+  --header-accent: #8ea8e8;
+  --header-focus: #8ea8e8;
+  --menu-bg: #24221e;
+  --menu-fg: #ece7dc;
+  --menu-border: 1px solid #34312b;
+  --menu-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  --menu-hover-bg: #322f29;
+
+  --nav-fg: #aaa396;
+  --nav-active-fg: #ece7dc;
+  --nav-active-line: 2px solid #ece7dc;
+
+  --chip-border: 1px solid #45403a;
+  --chip-bg: #2a2723;
+  --chip-fg: #d6d0c4;
+  --chip-active-bg: #ece7dc;
+  --chip-active-fg: #1a1916;
+  --seg-bg: #322f29;
+  --seg-fg: #aaa396;
+  --seg-active-bg: #24221e;
+  --seg-active-fg: #ece7dc;
+  --seg-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+
+  --label-fg: #aaa396;
+
+  --cover-bg: #3a362f;
+  --cover-fg: #d6d0c4;
+  --cover-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 18px rgb(0 0 0 / 0.45);
+  --thumb-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
+  --spine-shadow: inset -4px 0 6px rgb(0 0 0 / 0.3), 0 2px 4px rgb(0 0 0 / 0.35);
+
+  --board: linear-gradient(180deg, #6b5338 0%, #574229 55%, #45331f 100%);
+  --board-shadow: 0 12px 18px -8px rgb(0 0 0 / 0.7);
+
+  --tag-fg: #aaa396;
+  --tag-new-fg: #8ea8e8;
+
+  --badge-bg: rgb(26 25 22 / 0.92);
+  --badge-fg: #ece7dc;
+
+  --track: rgb(236 231 220 / 0.14);
+
+  --auth-scene-bg: #2a2621;
+  --auth-sheet-shadow: 0 -8px 24px rgb(0 0 0 / 0.4);
+  --auth-field-border: 1px solid #45403a;
+  --auth-field-focus-shadow: 0 0 0 4px rgb(142 168 232 / 0.22);
+  --auth-btn-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px rgb(142 168 232 / 0.18);
+  --auth-btn-hover-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px rgb(142 168 232 / 0.18);
+  --auth-btn-active-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px rgb(142 168 232 / 0.18);
+  --auth-kanji-fg: #8ea8e8;
+  --auth-bar-off: #3a3630;
+  --auth-step-off: #3a3630;
+  --auth-meter-mid: #d6ad5c;
+  --auth-meter-good: #7fc79a;
+  --auth-chip-bg: #322f29;
+  --auth-chip-fg: #ece7dc;
+  --auth-affix-fg: #8ea8e8;
+  --auth-spine-lift-shadow: inset -4px 0 6px rgb(0 0 0 / 0.3), 0 10px 14px rgb(0 0 0 / 0.5);
+  --auth-or-line: 1px solid #34312b;
+
+  --avatar-initials-bg: var(--accent);
+  --avatar-initials-fg: var(--on-accent);
+
+  --account-tab-on-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px rgb(0 0 0 / 0.25);
+  --account-on-bg: #1f3a2a;
+  --account-on-fg: #a8e0bd;
+  --account-off-bg: #3e321d;
+  --account-off-fg: #f0cf8d;
+  --account-banner-ok-bg: #1f3a2a;
+  --account-banner-ok-fg: #a8e0bd;
+  --account-banner-warn-bg: #3e321d;
+  --account-banner-warn-fg: #f0cf8d;
+  --account-banner-warn-icon: #f0cf8d;
+  --account-edit-border: 2px solid var(--auth-scene-bg);
+  --account-edit-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
+  --account-theme-on-shadow: 0 0 0 3px rgb(142 168 232 / 0.2);
+  --account-swatch-border: 1px solid rgb(255 255 255 / 0.25);
+  --account-dialog-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+  --account-sheet-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+  --account-drop-border: 2px dashed #55504a;
+
+  --ui-border: 1px solid #45403a;
+  --ui-line: 1px solid #34312b;
+  --ui-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --ui-shadow-hover: 0 1px 2px rgb(0 0 0 / 0.3);
+  --ui-primary-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px rgb(142 168 232 / 0.18);
+  --ui-primary-shadow-hover: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px rgb(142 168 232 / 0.26);
+  --ui-chip-accent-bg: #2a3350;
+  --ui-chip-accent-fg: #c3d2f6;
+  --ui-chip-warn-bg: #3e321d;
+  --ui-chip-warn-fg: #f0cf8d;
+  --ui-knob: #ece7dc;
+  --ui-sheet-shadow: -20px 0 50px rgb(0 0 0 / 0.5);
+  --ui-sheet-shadow-bottom: 0 -12px 40px rgb(0 0 0 / 0.5);
 }
