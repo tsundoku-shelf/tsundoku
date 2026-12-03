@@ -32,7 +32,7 @@ export default function Home({ user }: { user: User }) {
   const name = user.display_name || user.username
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const reading = useQuery({ queryKey: ['books', 'continue'], queryFn: () => api<Book[]>('GET', '/books/continue?limit=6') })
-  const recent = useQuery({ queryKey: ['books', 'recent'], queryFn: () => api<Book[]>('GET', '/books/recent?limit=12') })
+  const recent = useQuery({ queryKey: ['books', 'recent'], queryFn: () => api<Book[]>('GET', '/books/recent?limit=40') })
   const total = libs.data?.reduce((n, l) => n + l.book_count, 0) ?? 0
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' })
 
