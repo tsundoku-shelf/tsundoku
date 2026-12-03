@@ -813,3 +813,95 @@ func TestPlanReportedMangaNames(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanDefendsAgainstAuthorSeries(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.epub("Angie Thomas/On the Come Up.epub", "On the Come Up", "Angie Thomas")
+	e.epub("Angie Thomas/Angie Thomas/01 - Wrong.epub", "Wrong", "Angie Thomas")
+	e.epub("Tolkien, J.R.R./Tolkien, J.R.R./02 - Sorted.epub", "Sorted", "J. R. R. Tolkien")
+	e.scanAll()
+	// Rows an earlier scan made: the author's name as series, with a number.
+	e.exec(`INSERT INTO series (library_id, scan_key, title, sort_title) VALUES (?, 'x', 'Angie Thomas', 'Angie Thomas')`, e.libID)
+	e.exec(`UPDATE books SET series_id = (SELECT id FROM series WHERE scan_key = 'x'), number = 1 WHERE path LIKE '%On the Come Up.epub'`)
+	e.exec(`INSERT INTO series (library_id, scan_key, title, sort_title) VALUES (?, 'y', 'Tolkien, J.R.R.', 'Tolkien, J.R.R.')`, e.libID)
+	e.exec(`UPDATE books SET series_id = (SELECT id FROM series WHERE scan_key = 'y'), number = 2 WHERE path LIKE '%Sorted.epub'`)
+	p := e.plan()
+	m := byFrom(p)
+	if it, ok := m["Angie Thomas/On the Come Up.epub"]; ok {
+		t.Errorf("one-shot should be unchanged: %+v", it)
+	}
+	if it := m["Angie Thomas/Angie Thomas/01 - Wrong.epub"]; it.To != "Angie Thomas/Wrong (2000).epub" && it.To != "Angie Thomas/Wrong.epub" {
+		t.Errorf("author folder twice: %+v", it)
+	}
+	if it := m["Tolkien, J.R.R./Tolkien, J.R.R./02 - Sorted.epub"]; it.To != "J. R. R. Tolkien/Sorted.epub" {
+		t.Errorf("sorted form: %+v", it)
+	}
+}
+
+func TestPlanPrefersTheAuthorOverTheIllustrator(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	// The illustrator is stored before the author (lower author id, first in the file).
+	mediatest.Write(t, e.root, "Misc/Gods.epub", mediatest.EPUB(mediatest.EPUBOptions{
+		Title: "Greek Gods", Authors: []string{"John Rocco", "Rick Riordan"}, Roles: []string{"ill", "aut"}}))
+	e.scanAll()
+	if it := byFrom(e.plan())["Misc/Gods.epub"]; it.To != "Rick Riordan/Greek Gods.epub" {
+		t.Errorf("%+v", it)
+	}
+	var role string
+	e.db.QueryRow(`SELECT ba.role FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE a.name = 'John Rocco'`).Scan(&role)
+	if role != "illustrator" {
+		t.Errorf("role %q", role)
+	}
+}
+
+func TestPlanKeepsFileOrderWhenRolesAreEqual(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.epub("a/Other.epub", "Other", "Zed Zoe") // gets the lower author id
+	mediatest.Write(t, e.root, "b/Joint.epub", mediatest.EPUB(mediatest.EPUBOptions{
+		Title: "Joint", Authors: []string{"Zed Zoe", "Amy Ames"}}))
+	mediatest.Write(t, e.root, "c/Joint2.epub", mediatest.EPUB(mediatest.EPUBOptions{
+		Title: "Joint2", Authors: []string{"Zed Zoe", "Amy Ames"}}))
+	e.scanAll()
+	e.exec(`DELETE FROM book_authors WHERE book_id IN (SELECT id FROM books WHERE title = 'Joint')`)
+	// Re-insert in file order, the later author having the lower id.
+	e.exec(`INSERT INTO book_authors (book_id, author_id, role) SELECT b.id, a.id, 'author' FROM books b, authors a WHERE b.title = 'Joint' AND a.name = 'Amy Ames'`)
+	e.exec(`INSERT INTO book_authors (book_id, author_id, role) SELECT b.id, a.id, 'author' FROM books b, authors a WHERE b.title = 'Joint' AND a.name = 'Zed Zoe'`)
+	if it := byFrom(e.plan())["b/Joint.epub"]; it.To != "Amy Ames/Joint.epub" {
+		t.Errorf("first inserted wins: %+v", it)
+	}
+}
+
+func TestScanOneShotFoldersHaveNoSeries(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	mediatest.Write(t, e.root, "_oneshots/Rick Riordan/Gods.epub", mediatest.EPUB(mediatest.EPUBOptions{
+		Title: "Greek Gods", Authors: []string{"John Rocco", "Rick Riordan"}, Roles: []string{"ill", "aut"},
+		Series: "Rick Riordan", SeriesIndex: "1"}))
+	e.epub("_oneshots/Angie Thomas/On the Come Up.epub", "On the Come Up", "Angie Thomas")
+	e.scanAll()
+	var n int
+	e.db.QueryRow(`SELECT COUNT(*) FROM series`).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d series", n)
+	}
+	m := byFrom(e.plan())
+	if it := m["_oneshots/Rick Riordan/Gods.epub"]; it.To != "Rick Riordan/Greek Gods.epub" {
+		t.Errorf("%+v", it)
+	}
+	if it := m["_oneshots/Angie Thomas/On the Come Up.epub"]; it.To != "Angie Thomas/On the Come Up.epub" {
+		t.Errorf("%+v", it)
+	}
+}
+
+func TestPlanTrimsLongTitles(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.epub("x/Beikost.epub", "Breifrei oder Löffel: Das Grundlagenbuch für den Beikoststart, mit vielen Rezepten und Tipps für Eltern", "Anna Autor")
+	e.epub("x/Garen.epub", "Garen: First Shield", "Anna Autor")
+	e.scanAll()
+	m := byFrom(e.plan())
+	if it := m["x/Beikost.epub"]; it.To != "Anna Autor/Breifrei oder Löffel.epub" {
+		t.Errorf("%+v", it)
+	}
+	if it := m["x/Garen.epub"]; it.To != "Anna Autor/Garen： First Shield.epub" {
+		t.Errorf("%+v", it)
+	}
+}

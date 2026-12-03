@@ -155,22 +155,36 @@ func (s *Service) loadLibrary(ctx context.Context, id int64) (libInfo, error) {
 
 // bookRec is a book with what the templates need.
 type bookRec struct {
-	id        int64
-	path      string
-	title     string
-	number    *float64
-	year      int
-	publisher string
-	language  string
-	isbn      string
-	series    string
-	hasSeries bool
-	serYear   int
-	siblings  int // books in the series
-	status    string
-	total     int
-	author    string
-	authSort  string
+	id         int64
+	path       string
+	title      string
+	number     *float64
+	year       int
+	publisher  string
+	language   string
+	isbn       string
+	series     string
+	hasSeries  bool
+	serYear    int
+	siblings   int // books in the series
+	status     string
+	total      int
+	author     string
+	authSort   string
+	allAuthors []string // every creator of the book
+}
+
+// dropAuthorSeries treats a book whose series is named like one of its authors as having no series, and
+// so no number. Earlier scans made such series of "Author/Author/Title" and "_oneshots/Author/Title".
+func (b *bookRec) dropAuthorSeries() {
+	if !b.hasSeries || b.series == "" {
+		return
+	}
+	names := append([]string{b.author}, b.allAuthors...)
+	if library.IsAnyAuthorName(b.series, names) {
+		b.hasSeries, b.series, b.serYear, b.siblings, b.status, b.total = false, "", 0, 0, "", 0
+		b.number = nil
+	}
 }
 
 func (b bookRec) volume() library.Volume {
@@ -189,9 +203,10 @@ const recSelect = `
 	       s.id IS NOT NULL, COALESCE(s.title, ''), COALESCE(s.year, 0), COALESCE(s.status, ''), COALESCE(s.total_volumes, 0),
 	       CASE WHEN s.id IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM books b2 WHERE b2.series_id = s.id) END,
 	       COALESCE((SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id
-	                 ORDER BY CASE ba.role WHEN 'author' THEN 0 WHEN 'writer' THEN 1 ELSE 2 END, a.id LIMIT 1), sa.name, ''),
+	                 ORDER BY CASE lower(ba.role) WHEN 'author' THEN 0 WHEN 'aut' THEN 0 WHEN 'writer' THEN 1 ELSE 2 END, ba.rowid LIMIT 1), sa.name, ''),
 	       COALESCE((SELECT a.sort_name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id
-	                 ORDER BY CASE ba.role WHEN 'author' THEN 0 WHEN 'writer' THEN 1 ELSE 2 END, a.id LIMIT 1), sa.sort_name, '')
+	                 ORDER BY CASE lower(ba.role) WHEN 'author' THEN 0 WHEN 'aut' THEN 0 WHEN 'writer' THEN 1 ELSE 2 END, ba.rowid LIMIT 1), sa.sort_name, ''),
+	       COALESCE((SELECT group_concat(a.name, char(31)) FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id), '')
 	FROM books b
 	LEFT JOIN series s ON s.id = b.series_id
 	LEFT JOIN authors sa ON sa.id = s.author_id`
@@ -199,12 +214,17 @@ const recSelect = `
 func scanRec(row interface{ Scan(...any) error }) (bookRec, error) {
 	var b bookRec
 	var num sql.NullFloat64
+	var all string
 	err := row.Scan(&b.id, &b.path, &b.title, &num, &b.year, &b.publisher, &b.language, &b.isbn,
-		&b.hasSeries, &b.series, &b.serYear, &b.status, &b.total, &b.siblings, &b.author, &b.authSort)
+		&b.hasSeries, &b.series, &b.serYear, &b.status, &b.total, &b.siblings, &b.author, &b.authSort, &all)
+	if all != "" {
+		b.allAuthors = strings.Split(all, "\x1f")
+	}
 	if num.Valid {
 		n := num.Float64
 		b.number = &n
 	}
+	b.dropAuthorSeries()
 	return b, err
 }
 
