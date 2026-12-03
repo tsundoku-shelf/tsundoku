@@ -322,3 +322,48 @@ func Stem(name string) string {
 	}
 	return stem
 }
+
+// reTitleLead matches what may follow the series name at the start of a volume title: a separator,
+// an optional volume marker and number, and the separator before the real title.
+var reTitleLead = regexp.MustCompile(`(?i)^[\s_.,:;–—-]*(?:(?:vol\.?|volume|band|bd\.?|tome|v|#)\s*)?(\d{1,4}(?:\.\d+)?)?[\s_.,:;–—-]*`)
+
+var reTitleSepLead = regexp.MustCompile(`^[\s_.,:;–—-]*`)
+
+// CleanVolumeTitle removes the series name from the front of the title of a manga or comic volume:
+// "One Piece 108: Piraten" (series "One Piece", number 108) becomes "Piraten", "Series - Title"
+// becomes "Title". The rest is kept as it is. A title that is only the series name, or the series
+// name and the volume number, becomes "". A number is only removed if it is the volume's own, and
+// without a separator or number the title stays: "Naruto Shippuden" is not "Shippuden".
+func CleanVolumeTitle(series, title string, number *float64) string {
+	title = strings.TrimSpace(title)
+	if strings.TrimSpace(series) == "" || title == "" {
+		return title
+	}
+	pos, ok := seriesPrefixLen(title, series)
+	if !ok {
+		return title
+	}
+	rest := title[pos:]
+	if strings.TrimSpace(rest) == "" {
+		return ""
+	}
+	m := reTitleLead.FindStringSubmatchIndex(rest)
+	lead := rest[:m[1]]
+	hasNum := m[2] >= 0
+	if hasNum {
+		n, err := strconv.ParseFloat(rest[m[2]:m[3]], 64)
+		if err != nil || number == nil || n != *number {
+			// Not the volume's number: part of the title ("Spider-Man 2099"). Keep it, only drop a
+			// plain separator in front of the series-less rest.
+			hasNum = false
+			lead = reTitleSepLead.FindString(rest)
+			if !strings.ContainsAny(lead, ":,;–—-") {
+				return title
+			}
+		}
+	}
+	if !hasNum && !strings.ContainsAny(lead, ":,;–—-") {
+		return title
+	}
+	return strings.TrimSpace(rest[len(lead):])
+}

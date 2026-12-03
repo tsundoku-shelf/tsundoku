@@ -26,6 +26,31 @@ type Volume struct {
 	Publisher  string
 	Language   string
 	ISBN       string
+	// What decides whether a single book is a one-shot (see oneShot); SeriesBooks 0 means unknown.
+	SeriesBooks  int    // books in the series
+	SeriesStatus string // "ongoing", "ended", "hiatus", "cancelled" or ""
+	SeriesTotal  int    // volumes the series has in all, from metadata; 0 if unknown
+	FileStem     string // the current file name without folder and extension
+}
+
+// oneShot reports whether the volume is the only one of a series that is not going on: it then has
+// no volume number in its name. An ended or cancelled series with one book, or one whose metadata says
+// it has one volume, is a one-shot; an ongoing one keeps its number. With no status known, a single
+// book whose file name is just the series name is one.
+func (v Volume) oneShot() bool {
+	if v.SeriesBooks != 1 {
+		return false
+	}
+	switch v.SeriesStatus {
+	case "ongoing", "hiatus":
+		return false
+	case "ended", "cancelled":
+		return true
+	}
+	if v.SeriesTotal == 1 {
+		return true
+	}
+	return v.SeriesTotal == 0 && nameKey(v.FileStem) != "" && nameKey(v.FileStem) == nameKey(v.Series)
 }
 
 // seriesYear is the year of the series folder of a comic: its own, else the volume's. A negative
@@ -128,7 +153,10 @@ func FormatNumber(n float64, width int) string {
 
 // SafeName makes s usable as one file or folder name on any file system: no separators or reserved
 // characters, no leading or trailing dots and blanks, at most 120 characters.
-func SafeName(s string) string {
+func SafeName(s string) string { return safeName(s, 120) }
+
+// safeName is SafeName with a limit of max characters.
+func safeName(s string, max int) string {
 	var b strings.Builder
 	for _, r := range s {
 		switch {
@@ -140,8 +168,8 @@ func SafeName(s string) string {
 		}
 	}
 	out := strings.Join(strings.Fields(b.String()), " ")
-	if r := []rune(out); len(r) > 120 {
-		out = strings.TrimSpace(string(r[:120]))
+	if r := []rune(out); len(r) > max {
+		out = strings.TrimSpace(string(r[:max]))
 	}
 	return strings.Trim(out, ". ")
 }

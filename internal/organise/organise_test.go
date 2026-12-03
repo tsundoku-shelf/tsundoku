@@ -748,3 +748,63 @@ func TestPlanKeepsNumbersOfSeriesWithDigits(t *testing.T) {
 	}
 	t.Logf("single volume: %+v", by["Dr. STONE Reboot - Byakuya/Dr. STONE Reboot - Byakuya.cbz"])
 }
+
+// Names reported from a real manga library: long series names, dashes and series names inside titles,
+// and a one-shot.
+func TestPlanReportedMangaNames(t *testing.T) {
+	e := newEnv(t, library.KindManga, "managed", "cbz")
+	e.exec(`UPDATE libraries SET naming_template = '{series} ({series_year})/{series} - {number:000} - {title}' WHERE id = ?`, e.libID)
+	cbz := mediatest.Zip(mediatest.File{Name: "001.png", Data: mediatest.PNG(20, 30, color.RGBA{R: 200, A: 255})})
+	const fgo = "Fate Grand Order -Epic of Remnant- Pseudo-Singularity III - The Stage of Carnage, Shimousa - Seven Duels of Swordmasters"
+	for i := 1; i <= 4; i++ {
+		mediatest.Write(t, e.root, fgo+" (2020)/"+fgo+" - 00"+itoa(i)+" - Volume "+itoa(i)+".cbz", cbz)
+	}
+	mediatest.Write(t, e.root, "My Hero Academia (2014)/My Hero Academia - 025 - Tomura Shigaraki - Origin.cbz", cbz)
+	mediatest.Write(t, e.root, "One Piece (2001)/One Piece - 108 - Piraten, Abenteuer und der größte Schatz der Welt!.cbz", cbz)
+	mediatest.Write(t, e.root, "Dr. STONE reboot - Byakuya (2021)/Dr. STONE Reboot - Byakuya.cbz", cbz)
+	mediatest.Write(t, e.root, "Solo (2020)/Solo - 1.cbz", cbz)
+	e.scanAll()
+
+	// What older scans stored.
+	e.exec(`UPDATE books SET title = 'Tomura Shigaraki Origin' WHERE path LIKE '%Tomura%'`)
+	e.exec(`UPDATE books SET title = 'One Piece 108 Piraten, Abenteuer und der größte Schatz der Welt!' WHERE path LIKE '%One Piece - 108%'`)
+	e.exec(`UPDATE books SET number = 1, title = 'Dr. Stone Reboot Byakuya' WHERE path LIKE '%Byakuya%'`)
+	e.exec(`UPDATE books SET number = NULL WHERE path LIKE '%Volume 3%'`)
+
+	// Before a rescan the stale titles show up in the plan, but the four volumes stay apart.
+	if p := e.plan(); p.Counts.Conflict != 0 {
+		t.Errorf("conflicts before the rescan: %+v", p.Items)
+	}
+	e.scanAll() // unchanged files: numbers and titles are repaired from the file names
+	p := e.plan()
+	by := byFrom(p)
+	for _, c := range []struct{ from, to string }{
+		{"My Hero Academia (2014)/My Hero Academia - 025 - Tomura Shigaraki - Origin.cbz", ""},
+		{"One Piece (2001)/One Piece - 108 - Piraten, Abenteuer und der größte Schatz der Welt!.cbz", ""},
+		{"Dr. STONE reboot - Byakuya (2021)/Dr. STONE Reboot - Byakuya.cbz", "Dr. STONE reboot - Byakuya (2021)/Dr. STONE reboot - Byakuya.cbz"},
+		{"Solo (2020)/Solo - 1.cbz", "Solo (2020)/Solo - 001.cbz"},
+	} {
+		it, ok := by[c.from]
+		if c.to == "" && ok {
+			t.Errorf("%s must stay: %+v", c.from, it)
+		}
+		if c.to != "" && it.To != c.to {
+			t.Errorf("%s: to = %q, want %q", c.from, it.To, c.to)
+		}
+	}
+	if p.Counts.Conflict != 0 {
+		t.Errorf("conflicts: %+v", p.Items)
+	}
+	for i := 1; i <= 4; i++ {
+		from := fgo + " (2020)/" + fgo + " - 00" + itoa(i) + " - Volume " + itoa(i) + ".cbz"
+		if it, ok := by[from]; ok {
+			t.Errorf("volume %d: %+v", i, it)
+		}
+	}
+	// Volume 3 had lost its number: the rescan gave it back.
+	for _, it := range p.Items {
+		if it.Kind == organise.KindConflict {
+			t.Errorf("%+v", it)
+		}
+	}
+}

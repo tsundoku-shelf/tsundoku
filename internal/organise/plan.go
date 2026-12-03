@@ -164,6 +164,9 @@ type bookRec struct {
 	series    string
 	hasSeries bool
 	serYear   int
+	siblings  int // books in the series
+	status    string
+	total     int
 	author    string
 	authSort  string
 }
@@ -171,7 +174,8 @@ type bookRec struct {
 func (b bookRec) volume() library.Volume {
 	return library.Volume{
 		Title: b.title, Author: b.author, AuthorSort: b.authSort, Series: b.series, Number: b.number, Year: b.year,
-		SeriesYear: b.serYear, Publisher: b.publisher, Language: b.language, ISBN: b.isbn,
+		SeriesYear: b.serYear, SeriesBooks: b.siblings,
+		SeriesStatus: b.status, SeriesTotal: b.total, FileStem: library.Stem(path.Base(filepath.ToSlash(b.path))), Publisher: b.publisher, Language: b.language, ISBN: b.isbn,
 	}
 }
 
@@ -180,7 +184,8 @@ func (b bookRec) volume() library.Volume {
 const recSelect = `
 	SELECT b.id, b.path, b.title, b.number, COALESCE(b.year, 0),
 	       COALESCE(b.publisher, s.publisher, ''), COALESCE(b.language, s.language, ''), COALESCE(b.isbn, ''),
-	       s.id IS NOT NULL, COALESCE(s.title, ''), COALESCE(s.year, 0),
+	       s.id IS NOT NULL, COALESCE(s.title, ''), COALESCE(s.year, 0), COALESCE(s.status, ''), COALESCE(s.total_volumes, 0),
+	       CASE WHEN s.id IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM books b2 WHERE b2.series_id = s.id) END,
 	       COALESCE((SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id
 	                 ORDER BY CASE ba.role WHEN 'author' THEN 0 WHEN 'writer' THEN 1 ELSE 2 END, a.id LIMIT 1), sa.name, ''),
 	       COALESCE((SELECT a.sort_name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id
@@ -193,7 +198,7 @@ func scanRec(row interface{ Scan(...any) error }) (bookRec, error) {
 	var b bookRec
 	var num sql.NullFloat64
 	err := row.Scan(&b.id, &b.path, &b.title, &num, &b.year, &b.publisher, &b.language, &b.isbn,
-		&b.hasSeries, &b.series, &b.serYear, &b.author, &b.authSort)
+		&b.hasSeries, &b.series, &b.serYear, &b.status, &b.total, &b.siblings, &b.author, &b.authSort)
 	if num.Valid {
 		n := num.Float64
 		b.number = &n
