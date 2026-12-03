@@ -68,3 +68,29 @@ func TestMergeHitsMediaTypes(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestMergeHitsKeepsSubtitlesApart(t *testing.T) {
+	rowling := []string{"J.K. Rowling"}
+	got := metadata.MergeHits([]metadata.Hit{
+		hitOf("a", "1", "Harry Potter", 0.5, rowling),
+		hitOf("b", "2", "Harry Potter: Der Stein der Weisen", 0.5, rowling),
+		hitOf("c", "3", "Harry Potter: Die Kammer des Schreckens", 0.5, rowling),
+	})
+	if len(got) != 2 {
+		t.Fatalf("got %d hits: %+v", len(got), got)
+	}
+	for _, h := range got {
+		if len(h.Editions) > 2 {
+			t.Fatalf("different subtitles chained: %+v", h)
+		}
+	}
+	// Incompatible authors must not chain through a third hit without authors.
+	got = metadata.MergeHits([]metadata.Hit{
+		hitOf("a", "1", "Phoenix", 0.5, []string{"Anna Meier"}),
+		hitOf("b", "2", "Phoenix", 0.5, nil),
+		hitOf("c", "3", "Phoenix", 0.5, []string{"Bernd Schulz"}),
+	})
+	if len(got) != 2 {
+		t.Fatalf("authors chained: %d hits", len(got))
+	}
+}

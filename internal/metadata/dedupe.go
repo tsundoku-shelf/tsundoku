@@ -43,6 +43,27 @@ func MergeHits(hits []Hit) []Hit {
 			kind[i] = h.MediaType
 		}
 	}
+	members := make([][]int, len(hits))
+	titles := make([]workTitle, len(hits))
+	for i, h := range hits {
+		members[i] = []int{i}
+		titles[i] = splitWorkTitle(ParseTitle(h.Title).Title)
+	}
+	// conflict reports whether two groups hold members that must not end up together: different
+	// subtitles or incompatible authors.
+	conflict := func(a, b []int) bool {
+		for _, x := range a {
+			for _, y := range b {
+				if titles[x].sub && titles[y].sub && titles[x].full != titles[y].full {
+					return true
+				}
+				if !authorsCompatible(hits[x].Authors, hits[y].Authors) {
+					return true
+				}
+			}
+		}
+		return false
+	}
 	for i := range hits {
 		for j := i + 1; j < len(hits); j++ {
 			ri, rj := find(i), find(j)
@@ -53,7 +74,11 @@ func MergeHits(hits []Hit) []Hit {
 			if kind[ri] != "" && kind[rj] != "" && kind[ri] != kind[rj] {
 				continue
 			}
+			if conflict(members[ri], members[rj]) {
+				continue
+			}
 			parent[rj] = ri
+			members[ri] = append(members[ri], members[rj]...)
 			if kind[ri] == "" {
 				kind[ri] = kind[rj]
 			}
@@ -70,9 +95,9 @@ func MergeHits(hits []Hit) []Hit {
 	}
 	out := make([]Hit, 0, len(roots))
 	for _, r := range roots {
-		members := groups[r]
-		best := members[0]
-		for _, m := range members[1:] {
+		group := groups[r]
+		best := group[0]
+		for _, m := range group[1:] {
 			if hits[m].Score > hits[best].Score {
 				best = m
 			}
@@ -83,7 +108,7 @@ func MergeHits(hits []Hit) []Hit {
 		if len(h.Editions) == 0 {
 			h.Editions = []Edition{editionOf(h.Candidate, ProviderRef{})}
 		}
-		for _, m := range members {
+		for _, m := range group {
 			if m != best {
 				mergeHit(&h, hits[m])
 			}
