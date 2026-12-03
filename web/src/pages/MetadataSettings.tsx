@@ -182,17 +182,17 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
       transition={{ type: 'spring', stiffness: 400, damping: 34 }}
     >
       <button type="button" className="grip" aria-label={t('metadata.drag', { name: p.name })} onPointerDown={(e) => controls.start(e)}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="9" cy="6" r="1.6" />
-          <circle cx="15" cy="6" r="1.6" />
-          <circle cx="9" cy="12" r="1.6" />
-          <circle cx="15" cy="12" r="1.6" />
-          <circle cx="9" cy="18" r="1.6" />
-          <circle cx="15" cy="18" r="1.6" />
-        </svg>
         <span className="rank" aria-label={t('metadata.position', { n: index + 1 })}>
           {index + 1}
         </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="9" cy="6" r="1.7" />
+          <circle cx="15" cy="6" r="1.7" />
+          <circle cx="9" cy="12" r="1.7" />
+          <circle cx="15" cy="12" r="1.7" />
+          <circle cx="9" cy="18" r="1.7" />
+          <circle cx="15" cy="18" r="1.7" />
+        </svg>
       </button>
       <div className="row-text">
         <span className="row-title">
@@ -203,7 +203,15 @@ function ProviderRow(props: { provider: MetadataProvider; index: number; count: 
           {!p.credentials_set && p.requires_credentials && <span className="chip warn">{w('keyMissing')}</span>}
         </span>
         <span className="row-hint">{t(`metadata.provider.${p.id}`, { defaultValue: p.description })}</span>
-        {p.scraper && <span className="row-hint">{t('metadata.scraperNote')}</span>}
+        {p.scraper && (
+          <span className="prov-warn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+            </svg>
+            <span>{t('metadata.scraperNote')}</span>
+          </span>
+        )}
         {hasKey && (p.key_url || p.paid) && (
           <span className="prov-links">
             {p.key_url && (
