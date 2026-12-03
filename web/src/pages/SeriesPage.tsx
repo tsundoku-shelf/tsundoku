@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { BookDetail } from '../components/BookDetail'
-import { Sheet } from '../components/Sheet'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { Cover } from '../components/shelf/Cover'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
@@ -101,22 +101,50 @@ export default function SeriesPage() {
   })
   const lang = i18n.language
   const detail = useMemo(() => (band === null ? undefined : books?.find((b) => b.id === band)), [books, band])
-  // The sheet keeps showing the last volume while it slides out.
-  const [shown, setShown] = useState<Book>()
-  if (detail && detail !== shown) setShown(detail)
   // The list leaves out summary and genres; the full volume comes from its own request (same key as the book page).
   const full = useQuery({
-    queryKey: ['book', shown?.id],
-    queryFn: () => api<Book>('GET', `/books/${shown!.id}`),
-    enabled: shown !== undefined,
-    placeholderData: shown,
+    queryKey: ['book', detail?.id],
+    queryFn: () => api<Book>('GET', `/books/${detail!.id}`),
+    enabled: detail !== undefined,
+    placeholderData: detail,
   })
+  const reduce = useReducedMotion()
+  const card = useRef<HTMLElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  // The card follows the height of its content, so switching between series and volume does not jump.
+  const hasSeries = !!q.data?.series
+  const [height, setHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const el = inner.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setHeight(el.offsetHeight))
+    ro.observe(el)
+    setHeight(el.offsetHeight)
+    return () => ro.disconnect()
+  }, [hasSeries])
   const volumeTo = (b: Book) => ({ search: `?band=${b.id}` })
   const closeDetail = () => {
     if (sawClosed.current) navigate(-1)
     else setParams((p) => { p.delete('band'); return p }, { replace: true })
   }
   const series = q.data?.series
+  // Escape goes back to the series, unless a sheet is open on top.
+  useEffect(() => {
+    if (band === null || editing) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role=dialog]')) closeDetail()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+  // Opening a volume from a shelf that is scrolled away brings the card into view.
+  useEffect(() => {
+    const el = card.current
+    if (band === null || !el) return
+    const top = el.getBoundingClientRect().top
+    if (top < 70 || top > window.innerHeight * 0.5) el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [band === null])
   const next = useMemo(() => (books ? nextToRead(books) : null), [books])
   const read = books?.filter((b) => (b.progress?.percent ?? 0) >= 0.999).length ?? 0
 
@@ -152,11 +180,12 @@ export default function SeriesPage() {
             </span>
           )}
         </div>
-        <div className="page-actions">
+        <div className="page-actions pair">
           {series && canEdit && (
-            <button type="button" className="btn" onClick={() => setEditing({ type: 'series', id: series.id, title: series.title })}>
+            <button type="button" className="btn" aria-label={t('metadata.edit.open')} onClick={() => setEditing({ type: 'series', id: series.id, title: series.title })}>
               <PencilIcon />
-              {t('metadata.edit.open')}
+              <span className="lbl-long">{t('metadata.edit.open')}</span>
+              <span className="lbl-short">{t('actions.edit')}</span>
             </button>
           )}
           {next && (
@@ -170,44 +199,83 @@ export default function SeriesPage() {
         </div>
       </div>
       {series && (
-        <section className={`series-card${series.summary ? '' : ' bare'}`} aria-label={t('metadata.about')}>
-          <div className="series-main">
-          <span className="series-cover">
-            <Cover src={series.cover_url} title={series.title} />
-          </span>
-          <div className="series-text">
-            {series.summary ? <p className="series-summary">{series.summary}</p> : <p className="series-summary muted small">{t('library.noDescription')}</p>}
-            {chips.length > 0 && (
-              <ul className="chips series-chips">
-                {chips.map((c) => (
-                  <li key={c} className="chip">
-                    {c}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <dl className="series-facts">
-              {facts.map((f) => (
-                <div key={f.label} className="series-fact">
-                  <dt>{f.label}</dt>
-                  <dd>{f.value}</dd>
-                </div>
-              ))}
-            </dl>
+        <motion.section
+          ref={card}
+          className={`series-card${series.summary || detail ? '' : ' bare'}`}
+          aria-label={t('metadata.about')}
+          initial={false}
+          animate={height === undefined ? undefined : { height }}
+          transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 30, mass: 0.9 }}
+        >
+          <div ref={inner}>
+            <AnimatePresence mode="wait" initial={false}>
+              {detail ? (
+                <motion.div
+                  key={`b${detail.id}`}
+                  initial={reduce ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6, transition: { duration: reduce ? 0 : 0.1 } }}
+                  transition={{ duration: reduce ? 0 : 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                >
+                  <BookDetail
+                    book={full.data ?? detail}
+                    siblings={books ?? []}
+                    variant="card"
+                    volumeTo={volumeTo}
+                    replace
+                    onEdit={canEdit ? () => setEditing({ type: 'book', id: detail.id, title: detail.title }) : undefined}
+                    onClose={closeDetail}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="series"
+                  initial={reduce ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6, transition: { duration: reduce ? 0 : 0.1 } }}
+                  transition={{ duration: reduce ? 0 : 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                >
+                  <div className="series-main">
+                    <span className="series-cover">
+                      <Cover src={series.cover_url} title={series.title} />
+                    </span>
+                    <div className="series-text">
+                      {series.summary ? <p className="series-summary">{series.summary}</p> : <p className="series-summary muted small">{t('library.noDescription')}</p>}
+                      {chips.length > 0 && (
+                        <ul className="chips series-chips">
+                          {chips.map((c) => (
+                            <li key={c} className="chip">
+                              {c}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <dl className="series-facts">
+                        {facts.map((f) => (
+                          <div key={f.label} className="series-fact">
+                            <dt>{f.label}</dt>
+                            <dd>{f.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  </div>
+                  {vs && (
+                    <VolumesBar
+                      status={vs}
+                      onShelf={books?.length ?? series.book_count}
+                      lang={lang}
+                      busy={request.isPending}
+                      done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
+                      error={request.error}
+                      onRequestAll={() => request.mutate(undefined)}
+                    />
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-          </div>
-          {vs && (
-            <VolumesBar
-              status={vs}
-              onShelf={books?.length ?? series.book_count}
-              lang={lang}
-              busy={request.isPending}
-              done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
-              error={request.error}
-              onRequestAll={() => request.mutate(undefined)}
-            />
-          )}
-        </section>
+        </motion.section>
       )}
       {q.isError && (
         <p className="error">{q.error instanceof ApiError && q.error.status === 404 ? t('library.notFound') : t('errors.network')}</p>
@@ -225,7 +293,7 @@ export default function SeriesPage() {
                 gap={gap}
                 entries={row.map((it) =>
                   it.type === 'book'
-                    ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book))
+                    ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band)
                     : slotEntry(it.slot, t, lang, (n) => request.mutate([n])),
                 )}
               />
@@ -233,25 +301,7 @@ export default function SeriesPage() {
           )
         })}
       </div>
-      {shown && (
-        <Sheet
-          open={!!detail}
-          title={shown.title}
-          subtitle={[volumeNumber(shown.number) && t('book.volume', { n: volumeNumber(shown.number) }), shown.series_title].filter(Boolean).join(' · ')}
-          onClose={closeDetail}
-          className="book-detail"
-        >
-          <BookDetail
-            book={full.data ?? shown}
-            siblings={books ?? []}
-            variant="sheet"
-            volumeTo={volumeTo}
-            replace
-            onEdit={canEdit ? () => setEditing({ type: 'book', id: shown!.id, title: shown!.title }) : undefined}
-          />
-        </Sheet>
-      )}
-      {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} stacked={!!detail} onClose={() => setEditing(null)} />}
+      {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
     </div>
   )
 }

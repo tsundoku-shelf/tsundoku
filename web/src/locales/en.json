@@ -1629,6 +1629,7 @@
     "next": "Volume {{n}}",
     "prevAria": "Previous volume: {{title}}",
     "nextAria": "Next volume: {{title}}",
+    "backToSeries": "Back to series",
     "volumeNav": "Other volumes",
     "volume": "Volume {{n}}",
     "notFound": "This book does not exist or is not shared with you.",

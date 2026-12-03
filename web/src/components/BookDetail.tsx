@@ -45,17 +45,20 @@ export function BookDetail({
   volumeTo,
   replace = false,
   onEdit,
+  onClose,
 }: {
   book: Book
   /** The volumes of the series in order; empty for a standalone book. */
   siblings: Book[]
-  variant: 'page' | 'sheet'
+  variant: 'page' | 'card'
   /** Link target of another volume. */
   volumeTo: (b: Book) => To
   /** Switch volumes without a new history entry. */
   replace?: boolean
   /** Opens the metadata editor; only given to librarians. */
   onEdit?: () => void
+  /** Card only: back to the series. */
+  onClose?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -64,10 +67,10 @@ export function BookDetail({
   const percent = book.progress?.percent ?? 0
   const number = volumeNumber(book.number)
   const authors = book.authors.map((a) => a.name).join(', ')
-  const sheet = variant === 'sheet'
+  const inCard = variant === 'card'
 
   const facts: { label: string; value: ReactNode }[] = []
-  if (book.series_id !== null && book.series_title && !sheet) {
+  if (book.series_id !== null && book.series_title && !inCard) {
     facts.push({
       label: t('book.fact.series'),
       value: <Link to={`/series/${book.series_id}`}>{number ? `${book.series_title} · ${t('book.volume', { n: number })}` : book.series_title}</Link>,
@@ -147,28 +150,34 @@ export function BookDetail({
     </motion.span>
   )
 
-  if (sheet) {
+  if (inCard) {
     return (
-      <div className="book-sheet" aria-label={t('book.about')} role="region">
-        <div className="book-top">
-          {cover}
-          <div className="book-top-text">
-            {authors && <p className="book-top-meta">{authors}</p>}
-            {progress}
-            <div className="book-actions">
-              <ReadButton book={book} />
-              {onEdit && (
-                <button type="button" className="btn" onClick={onEdit}>
-                  <PencilIcon />
-                  {t('book.edit')}
-                </button>
-              )}
-            </div>
+      <div className="series-main book-in-card" role="region" aria-label={t('book.about')}>
+        {cover}
+        <div className="series-text book-text">
+          <div className="book-head">
+            <h2 className="book-title">{book.title}</h2>
+            {(number || authors) && <p className="book-top-meta">{[number && t('book.volume', { n: number }), authors].filter(Boolean).join(' · ')}</p>}
+          </div>
+          {about}
+          {progress}
+          {factList}
+          <div className="book-actions">
+            <ReadButton book={book} />
+            {onEdit && (
+              <button type="button" className="btn" onClick={onEdit}>
+                <PencilIcon />
+                {t('book.edit')}
+              </button>
+            )}
+            {nav}
           </div>
         </div>
-        <div className="book-about series-text">{about}</div>
-        {factList}
-        {nav}
+        {onClose && (
+          <button type="button" className="btn book-back" onClick={onClose}>
+            <span aria-hidden="true">‹</span> {t('book.backToSeries')}
+          </button>
+        )}
       </div>
     )
   }

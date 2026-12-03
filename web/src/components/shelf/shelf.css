@@ -21,6 +21,12 @@
   .cover-link:hover .cover { transform: translateY(-12px); }
 }
 
+/* The volume shown in the series card stands lifted, its tag inverted. */
+.shelf-item.is-selected { z-index: 4; }
+.shelf-item.is-selected .cover-link .cover { transform: translateY(-12px); }
+.shelf-tag-cell.is-selected .tag, .shelf-tag-cell.is-selected .tag:not(.tag-new):not(.tag-read) { background: var(--fg); color: var(--surface); }
+@media (prefers-reduced-motion: reduce) { .cover-link .cover { transition: none; } }
+
 /* Boards that opt in (Shelf gap prop) spread their items with a computed gap; the tags use the same one. */
 .shelf-items, .shelf-tags { column-gap: var(--gap, 18px); }
 @media (max-width: 720px) { .shelf-items, .shelf-tags { column-gap: var(--gap, 10px); } }

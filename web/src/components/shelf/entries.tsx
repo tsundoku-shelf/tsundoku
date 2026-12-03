@@ -14,9 +14,9 @@ export type LibraryItem = { type: 'series'; series: Series } | { type: 'book'; b
 const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
 
 /** A cover that opens the detail of the volume (the page, or `to`); reading starts from there. */
-function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`) {
+function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, current = false) {
   return (
-    <Link to={to} className="cover-link" aria-label={t('library.openVolume', { title: book.title })}>
+    <Link to={to} className="cover-link" aria-current={current || undefined} aria-label={t('library.openVolume', { title: book.title })}>
       <Cover src={book.cover_url} title={book.title} />
     </Link>
   )
@@ -61,19 +61,20 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
 
 /** A volume on a shelf; `detailTo` is where its cover leads (default: the detail page), and librarians get a small
  * button that opens the metadata editor. */
-export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To): ShelfEntry {
+export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false): ShelfEntry {
   return {
     key: book.id,
+    selected,
     width: COVER_WIDTH,
     node: onEdit ? (
       <>
-        {readCover(book, t, detailTo)}
+        {readCover(book, t, detailTo, selected)}
         <button type="button" className="vol-edit" onClick={() => onEdit(book)} aria-label={t('metadata.edit.editVolume', { title: book.title })}>
           <PencilIcon />
         </button>
       </>
     ) : (
-      readCover(book, t, detailTo)
+      readCover(book, t, detailTo, selected)
     ),
     tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent },
   }

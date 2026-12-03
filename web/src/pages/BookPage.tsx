@@ -37,11 +37,12 @@ export default function BookPage() {
           {book && <span className="page-meta">{metaLine}</span>}
         </div>
         {book && (
-          <div className="page-actions">
+          <div className="page-actions pair">
             {canEdit && (
-              <button type="button" className="btn" onClick={() => setEditing(true)}>
+              <button type="button" className="btn" aria-label={t('book.edit')} onClick={() => setEditing(true)}>
                 <PencilIcon />
-                {t('book.edit')}
+                <span className="lbl-long">{t('book.edit')}</span>
+                <span className="lbl-short">{t('actions.edit')}</span>
               </button>
             )}
             <ReadButton book={book} />

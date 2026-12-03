@@ -70,19 +70,19 @@
 .book-progress .bar { height: max(var(--bar-h), 6px); }
 .book-nav { grid-column: 2; grid-row: 3; display: flex; justify-content: flex-end; gap: 12px; }
 
-/* The same detail inside a sheet (series page): cover and actions side by side, then summary and facts. */
-.book-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; padding-top: 12px; }
-.book-next { margin-left: auto; }
-.book-top { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 20px; align-items: start; }
-.book-sheet .book-cover { --shelf-h: 210px; grid-row: auto; width: 140px; }
-.book-top-text { display: grid; gap: 14px; align-content: start; min-width: 0; }
-.book-top-meta { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-.book-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+/* The volume inside the series card: cover left, then title, summary, progress, facts and actions. */
+.series-card { position: relative; scroll-margin-top: 80px; }
+.book-in-card .book-cover { --shelf-h: 255px; grid-row: auto; width: 170px; }
+.book-head { display: grid; gap: 4px; padding-right: 130px; }
+.book-title { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.book-top-meta { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.book-back { position: absolute; top: 16px; right: 16px; min-height: 36px; padding-inline: 12px; font-size: 13px; }
+.book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 4px; }
 .book-actions .btn.primary { min-height: 46px; padding-inline: 24px; font-size: 15px; }
-.book-sheet .book-progress { max-width: none; }
-.book-sheet .series-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.book-sheet .book-about, .book-sheet .book-nav { grid-column: auto; grid-row: auto; }
-.book-sheet .book-nav { padding-top: 4px; }
+.book-in-card .book-progress { max-width: 360px; }
+.book-in-card .series-facts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-width: 760px; }
+.book-actions .book-nav { margin-left: auto; display: flex; gap: 8px; }
+.book-actions .book-next { margin-left: 0; }
 .book-card .series-facts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-width: 840px; }
 @media (max-width: 720px) {
   .book-card { grid-template-columns: 120px minmax(0, 1fr); grid-template-rows: auto; gap: 16px; padding: 16px; }
@@ -101,9 +101,25 @@
 }
 
 @media (max-width: 720px) {
-  .book-top { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; }
-  .book-sheet .book-cover { --shelf-h: 168px; width: 112px; }
-  .book-actions { min-width: 0; }
-  .book-actions .btn { flex: 1 1 100%; min-width: 0; justify-content: center; text-align: center; white-space: normal; padding-inline: 12px; }
-  .book-sheet .book-nav .btn { flex: 1; }
+  .book-in-card { grid-template-columns: 96px minmax(0, 1fr); }
+  .book-in-card .book-cover { --shelf-h: 144px; width: 96px; }
+  .book-in-card .book-text { display: contents; }
+  .book-head { grid-column: 2; padding-right: 0; align-self: center; padding-top: 34px; }
+  .book-title { font-size: 18px; }
+  .book-in-card .book-text > :not(.book-head) { grid-column: 1 / -1; }
+  .book-back { top: 10px; right: 10px; }
+  .book-in-card .series-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .book-actions .btn { flex: 1 1 100%; min-width: 0; justify-content: center; }
+  .book-actions .book-nav { margin-left: 0; flex: 1 1 100%; }
+  .book-actions .book-nav .btn { flex: 1; }
+}
+
+/* Page header actions on phones: two equal columns; the edit button uses the short label. */
+.lbl-short { display: none; }
+@media (max-width: 720px) {
+  .page-head > .page-actions.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .page-head > .page-actions.pair .btn { min-width: 0; justify-content: center; }
+  .page-head > .page-actions.pair .btn:only-child { grid-column: 1 / -1; }
+  .page-actions.pair .lbl-long { display: none; }
+  .page-actions.pair .lbl-short { display: inline; }
 }
