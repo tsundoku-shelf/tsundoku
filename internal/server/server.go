@@ -16,6 +16,7 @@ import (
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/config"
+	"github.com/Jeansy91/tsundoku/internal/convert"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/requests"
@@ -47,6 +48,9 @@ type Deps struct {
 	// Downloads searches for approved requests and follows their downloads. The server only uses it
 	// to answer; main runs it (Downloads.Run).
 	Downloads *requests.Service
+	// Convert queues format conversions. The server only uses it to answer; main runs it (Convert.Start).
+	// nil creates a service that queues but never runs jobs.
+	Convert *convert.Service
 	// Now replaces the clock in tests.
 	Now func() time.Time
 }
@@ -78,6 +82,10 @@ func New(d Deps) http.Handler {
 	if d.Downloads == nil {
 		d.Downloads = &requests.Service{Store: reqStore}
 	}
+	if d.Convert == nil {
+		d.Convert = &convert.Service{DB: d.DB, DataDir: d.DataDir}
+	}
+	conv := &conversionsAPI{db: d.DB, svc: d.Convert, libs: libs}
 	reqs := &requestsAPI{store: reqStore, db: d.DB, meta: d.Metadata, box: d.Box, dl: d.Downloads}
 
 	r := chi.NewRouter()
@@ -108,6 +116,7 @@ func New(d Deps) http.Handler {
 			}
 			libs.routes(r)
 			meta.routes(r)
+			conv.routes(r)
 			reqs.routes(r)
 			reader.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)

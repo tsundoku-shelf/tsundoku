@@ -31,6 +31,12 @@ var (
 	ErrNoDownload = errors.New("the request has no download in a client")
 )
 
+// Converter queues the conversion of books into the target format of their library. The importer
+// calls it for the files it placed; books that need nothing are skipped by the implementation.
+type Converter interface {
+	EnqueueBooks(ctx context.Context, ids []int64) (int, error)
+}
+
 // Service searches for approved requests, hands releases to download clients and follows the
 // downloads. See docs/requests.md.
 type Service struct {
@@ -43,6 +49,8 @@ type Service struct {
 	// (nil: none). Without Scans nothing can be imported.
 	Scans *library.Manager
 	Meta  *metadata.Service
+	// Convert queues the format conversion of imported books (nil: none). It must not block.
+	Convert Converter
 
 	// Intervals; the zero value means the default.
 	SearchEvery  time.Duration // how often the worker looks for requests to search for (default 30 s)

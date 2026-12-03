@@ -29,6 +29,12 @@ type Config struct {
 	PublicURL *url.URL
 	// OIDC configures single sign-on; nil if TSUNDOKU_OIDC_ISSUER is not set.
 	OIDC *OIDC
+	// ConvertWorkers is the number of format conversions that run at the same time
+	// (TSUNDOKU_CONVERT_WORKERS, default 1). Conversions are CPU and memory hungry.
+	ConvertWorkers int
+	// ConvertTimeout bounds each run of an external conversion tool (TSUNDOKU_CONVERT_TIMEOUT, default
+	// "10m"; accepts Go durations and whole days).
+	ConvertTimeout time.Duration
 }
 
 // OIDC is a single sign-on provider (Authelia, Authentik, Keycloak, ...).
@@ -94,6 +100,23 @@ func FromEnv() (Config, error) {
 			return cfg, fmt.Errorf("TSUNDOKU_METADATA_REFRESH_INTERVAL: invalid duration %q (e.g. 168h, 7d, 0)", v)
 		}
 		cfg.MetadataRefreshInterval = d
+	}
+
+	cfg.ConvertWorkers = 1
+	if v := os.Getenv("TSUNDOKU_CONVERT_WORKERS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 32 {
+			return cfg, fmt.Errorf("TSUNDOKU_CONVERT_WORKERS: want a number from 1 to 32, got %q", v)
+		}
+		cfg.ConvertWorkers = n
+	}
+	cfg.ConvertTimeout = 10 * time.Minute
+	if v := os.Getenv("TSUNDOKU_CONVERT_TIMEOUT"); v != "" {
+		d, err := ParseDuration(v)
+		if err != nil || d <= 0 {
+			return cfg, fmt.Errorf("TSUNDOKU_CONVERT_TIMEOUT: invalid duration %q (e.g. 10m, 1h)", v)
+		}
+		cfg.ConvertTimeout = d
 	}
 
 	iv := getenv("TSUNDOKU_SCAN_INTERVAL", "1h")

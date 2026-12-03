@@ -15,6 +15,7 @@ import (
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/config"
+	"github.com/Jeansy91/tsundoku/internal/convert"
 	"github.com/Jeansy91/tsundoku/internal/db"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
@@ -60,7 +61,8 @@ func run() error {
 
 	// Scan all libraries at startup and then every ScanInterval. Scans only read new and changed
 	// files, so this is cheap for libraries that did not change.
-	scanner := &library.Scanner{DB: database, DataDir: cfg.DataDir}
+	gate := &library.Gate{} // keeps scans and file swaps of a conversion apart
+	scanner := &library.Scanner{DB: database, DataDir: cfg.DataDir, Gate: gate}
 	scans := library.NewManager(ctx, scanner, cfg.ScanInterval)
 
 	box, err := secrets.Load(cfg.DataDir)
@@ -74,11 +76,31 @@ func run() error {
 	providers.Register(meta.Registry)
 	meta.RefreshInterval = cfg.MetadataRefreshInterval
 	// Managed libraries get the metadata written into their EPUB and CBZ files and NFO files.
-	meta.Writeback = &writeback.Writer{DB: database, DataDir: cfg.DataDir}
+	wb := &writeback.Writer{DB: database, DataDir: cfg.DataDir}
+	meta.Writeback = wb
 	scans.AfterScan = meta.AfterScan
+	// Files of managed libraries are converted into the library's target format in the background:
+	// new files found by a scan or imported from a download. Existing collections are not touched.
+	conv := &convert.Service{
+		DB: database, DataDir: cfg.DataDir, Gate: gate, Workers: cfg.ConvertWorkers, Timeout: cfg.ConvertTimeout,
+		Writeback: func(ctx context.Context, bookID int64) error {
+			if _, err := wb.WriteBook(ctx, bookID); err != nil && !writeback.IsSkipped(err) {
+				return err
+			}
+			return nil
+		},
+	}
+	scans.OnAdded = func(ctx context.Context, _ int64, ids []int64) {
+		if _, err := conv.EnqueueBooks(ctx, ids); err != nil && ctx.Err() == nil {
+			slog.Warn("queueing conversions failed", "err", err)
+		}
+	}
+	if err := conv.Start(ctx); err != nil {
+		return err
+	}
 	// Approved requests are searched at the indexers, their releases handed to the download clients
 	// and the downloads followed. Watched series get their new volumes requested once metadata says they are out.
-	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta}
+	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv}
 	meta.AfterSeriesRefresh = downloads.SeriesRefreshed
 	meta.Start(ctx)
 	var downloadsDone sync.WaitGroup
@@ -92,6 +114,7 @@ func run() error {
 		stop() // cancel running scans and metadata jobs, also when the server failed to start
 		scans.Wait()
 		meta.Wait()
+		conv.Wait()
 		downloadsDone.Wait()
 	}()
 	store := &auth.Store{DB: database, Box: box}
@@ -111,7 +134,7 @@ func run() error {
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
-			OIDC: cfg.OIDC, Downloads: downloads,
+			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
