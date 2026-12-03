@@ -78,13 +78,23 @@ Series folder metadata:
 - `cover.jpg`, `folder.jpg` or `poster.jpg` (also `.png`/`.webp`) in a series folder is used as the
   series cover; otherwise the cover of the first volume.
 
+## Several folders per library
+
+A library can have several folders. They act as one library: a series folder with the same relative
+name in two folders (for example `Saga/` in both) is one series, and files may move between the folders
+without losing reading progress. Folders of one library, or of different libraries, must not overlap.
+If any folder is missing or unexpectedly empty (an unmounted drive), the scan is aborted and nothing is
+removed.
+
 ## API
 
 | Request | Description |
 |---|---|
 | `GET /api/v1/libraries` | libraries with counts and scan status |
-| `POST /api/v1/libraries` | create: `{"name", "root_path", "kind": "book"\|"manga"\|"comic", "mode": "readonly"\|"managed", "target_format"}`; starts a scan |
-| `GET /api/v1/libraries/{id}` | one library |
+| `POST /api/v1/libraries` | create (admin): `{"name", "paths": ["/abs/folder", ...], "kind": "book"\|"manga"\|"comic", "mode": "readonly"\|"managed", "target_format"}`; the legacy `"root_path"` (one folder) still works; starts a scan |
+| `GET /api/v1/libraries/{id}` | one library; admins also get `"paths"` and `"root_path"` (the first folder) |
+| `PATCH /api/v1/libraries/{id}` | change (admin), all fields optional: `name`, `mode`, `paths`, `target_format` (`""` clears; book: `epub`, `kepub`; manga/comic: `cbz`), `writeback`. `kind` may only be sent unchanged (else 400). Changing `paths` starts a scan (409 if one is running) |
+| `GET /api/v1/fs/dirs?path=/abs/folder` | list subfolders for the folder picker (admin): `{"path", "parent", "dirs": [{"name", "path", "library", "inside_library"}], "truncated"?}` |
 | `DELETE /api/v1/libraries/{id}` | remove the library from Tsundoku (files stay on disk) |
 | `POST /api/v1/libraries/{id}/scan[?force=1]` | start a scan |
 | `GET /api/v1/libraries/{id}/scan` | scan progress and last result |

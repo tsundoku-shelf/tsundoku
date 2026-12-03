@@ -66,7 +66,28 @@ export type Library = {
   writeback: boolean
   series_count: number
   book_count: number
+  /** Admins only: the first folder; `paths` lists all of them. */
+  root_path?: string
+  paths?: string[]
+  /** Format new files are converted to in managed libraries (not wired up yet); null keeps the originals. */
+  target_format?: string | null
+  last_scan_at?: string | null
+  scan?: ScanStatus
 }
+
+/** Scan state of one library as reported by the server (internal/library Status). */
+export type ScanStatus = {
+  running: boolean
+  progress: { phase: 'walking' | 'reading' | 'cleanup' | 'metadata' | ''; total: number; done: number }
+  started_at?: string
+  finished_at?: string
+  result?: { added: number; updated: number; moved: number; removed: number; unchanged: number }
+  error?: string
+}
+
+/** One entry of GET /fs/dirs. `library` is set when the folder is a library root, `inside_library` when it lies below one. */
+export type FsDir = { name: string; path: string; library: { id: number; name: string } | null; inside_library: { id: number; name: string } | null }
+export type FsListing = { path: string; parent: string | null; dirs: FsDir[]; truncated?: boolean }
 
 export type MediaKind = Library['kind']
 

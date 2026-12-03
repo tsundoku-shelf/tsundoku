@@ -14,7 +14,8 @@
     "menu": "Account menu",
     "myAccount": "My account",
     "admin": "Administration",
-    "requests": "Requests"
+    "requests": "Requests",
+    "libraries": "Libraries"
   },
   "fields": {
     "username": "Username",
@@ -991,6 +992,148 @@
       "confirmFor": "Use {{title}}",
       "more_one": "Show {{count}} more",
       "more_other": "Show {{count}} more"
+    }
+  },
+  "libraries": {
+    "title": "Libraries",
+    "intro": "Folders on the server that Tsundoku reads. Each library holds one kind of content and is either read only or managed by Tsundoku.",
+    "create": "Create library",
+    "createLink": "Create a library",
+    "emptyTitle": "No library yet",
+    "emptyText": "Create a library and choose the folder where your books, manga or comics are. Tsundoku reads it right away.",
+    "createFirst": "Create your first library",
+    "mode": {
+      "readonly": "Read only",
+      "managed": "Managed"
+    },
+    "formatLabel": "Format {{format}}",
+    "groups": {
+      "book_one": "{{count}} series",
+      "book_other": "{{count}} series",
+      "manga_one": "{{count}} series",
+      "manga_other": "{{count}} series",
+      "comic_one": "{{count}} series",
+      "comic_other": "{{count}} series"
+    },
+    "units": {
+      "book_one": "{{count}} book",
+      "book_other": "{{count}} books",
+      "manga_one": "{{count}} volume",
+      "manga_other": "{{count}} volumes",
+      "comic_one": "{{count}} issue",
+      "comic_other": "{{count}} issues"
+    },
+    "scan": {
+      "button": "Scan",
+      "running": "Scanning",
+      "walking": "Looking for files…",
+      "reading": "{{done}} of {{total}} files read",
+      "cleanup": "Tidying up…",
+      "metadata": "Looking up metadata…",
+      "progress": "Scan progress",
+      "last": "Last scanned {{when}}",
+      "never": "Not scanned yet",
+      "failed": "The last scan failed: {{error}}",
+      "added_one": "{{count}} new",
+      "added_other": "{{count}} new",
+      "now": "just now"
+    },
+    "edit": "Edit",
+    "newTitle": "New library",
+    "newSub": "After creating it, Tsundoku reads the folders right away.",
+    "editSub": "Changes apply from the next scan.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Manga",
+    "content": "Content",
+    "kindLong": {
+      "book": "Novels and non-fiction as EPUB, PDF, MOBI or AZW3",
+      "manga": "Japanese comics in volumes, as CBZ, CBR, CB7, PDF or EPUB",
+      "comic": "Western comics and issues, as CBZ, CBR, CB7 or PDF"
+    },
+    "kindShort": {
+      "book": "Novels, non-fiction",
+      "manga": "Japanese comics",
+      "comic": "Western comics"
+    },
+    "kindHintNew": "Decides how folders are read, which providers supply metadata and how the reader starts.",
+    "kindHintEdit": "The type cannot be changed after the library has been created.",
+    "folders": "Folders",
+    "removeFolder": "Remove folder {{path}}",
+    "pickFolder": "Choose folder",
+    "pickMore": "Add another folder",
+    "howRead": "How Tsundoku reads this library",
+    "layoutHint": {
+      "book": "Series and number come from the folders or from the OPF. Loose files work too.",
+      "manga": "The number comes from v01, Vol. 1, Band 1 or a trailing number. ComicInfo.xml takes precedence.",
+      "comic": "A year in the series folder is split off, the number comes from #001. ComicInfo.xml takes precedence."
+    },
+    "overlapHint": "Folders of two libraries must not be nested. Several folders appear as one library.",
+    "browse": {
+      "path": "Path",
+      "root": "Server",
+      "none": "No subfolders.",
+      "loading": "Loading…",
+      "error": "This folder cannot be read.",
+      "truncated": "Only the first folders are listed.",
+      "belongsTo": "belongs to {{name}}",
+      "chosen": "already chosen",
+      "choose": "Choose this folder",
+      "errRoot": "Choose a folder below the root.",
+      "errLibrary": "This folder overlaps the library “{{name}}”.",
+      "errChosen": "This folder overlaps one you have already chosen."
+    },
+    "files": "Files",
+    "modeHint": {
+      "readonly": "Tsundoku changes no files. Metadata stays in the database.",
+      "managed": "Tsundoku renames, sorts, converts and writes metadata into the files."
+    },
+    "format": "Library format",
+    "formatSoon": "comes with conversion",
+    "formatHint": {
+      "book": "New books are converted to this format when they are filed. Existing files stay until you convert them.",
+      "other": "New volumes are packed as CBZ when they are filed. Existing files stay until you convert them."
+    },
+    "formats": {
+      "epub": "EPUB",
+      "kepub": "KEPUB (Kobo)",
+      "cbz": "CBZ",
+      "keep": "Keep original"
+    },
+    "writeback": "Write metadata into the files",
+    "writebackHint": {
+      "book": "OPF in EPUBs, plus series.nfo and author.nfo in the folders.",
+      "manga": "ComicInfo.xml in the archive, plus series.nfo in the series folder.",
+      "comic": "ComicInfo.xml in the archive, plus series.nfo in the series folder."
+    },
+    "metadata": "Metadata",
+    "providersFor": "Providers for {{kind}}",
+    "providersOrder": "The order applies to all libraries of this kind.",
+    "noProviders": "No provider is switched on for this kind.",
+    "providersChange": "Change providers",
+    "scanSection": "Scan",
+    "fullTitle": "Rescan everything",
+    "fullHint": "Also rereads unchanged files, for example after an update. Takes longer for large libraries.",
+    "fullButton": "Rescan",
+    "remove": "Remove library",
+    "save": "Save",
+    "createAndScan": "Create and scan",
+    "deleteTitle": "Remove “{{name}}”?",
+    "deleteGone": "{{counts}} disappear from Tsundoku.",
+    "deleteLost": "Reading progress, bookmarks and edited metadata of this library are lost.",
+    "deleteKeep": "The files in the folder are left untouched. If you create the library again, Tsundoku reads it again.",
+    "deleteConfirm": "Remove",
+    "toast": {
+      "saved": "“{{name}}” saved",
+      "created": "“{{name}}” created, now scanning",
+      "removed": "“{{name}}” removed",
+      "rescan": "“{{name}}” is being rescanned in full"
+    },
+    "and": "{{a}} and {{b}}",
+    "layouts": {
+      "book1": "Author/Series/01 - Title.epub",
+      "book2": "Author/Title (Year).epub",
+      "manga1": "Series/Series v01.cbz",
+      "comic1": "Publisher/Series (Year)/Series #001 (Year).cbz"
     }
   },
   "avatar": {

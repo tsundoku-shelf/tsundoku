@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -30,6 +31,7 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.With(requireRole(auth.RoleAdmin)).Post("/libraries", a.createLibrary)
 	r.With(requireRole(auth.RoleAdmin)).Patch("/libraries/{id}", a.updateLibrary)
 	r.With(requireRole(auth.RoleAdmin)).Delete("/libraries/{id}", a.deleteLibrary)
+	r.With(requireRole(auth.RoleAdmin)).Get("/fs/dirs", a.listDirs)
 	r.With(requireRole(auth.RoleLibrarian)).Post("/libraries/{id}/scan", a.startScan)
 	r.Get("/libraries", a.listLibraries)
 	r.Get("/libraries/{id}", a.getLibrary)
@@ -49,9 +51,11 @@ func (a *libraryAPI) routes(r chi.Router) {
 type libraryJSON struct {
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
-	RootPath string `json:"root_path,omitempty"` // admins only
-	Kind     string `json:"kind"`
-	Mode     string `json:"mode"`
+	RootPath string `json:"root_path,omitempty"` // admins only; the first of Paths
+	// Paths are the folders of the library (admins only).
+	Paths []string `json:"paths,omitempty"`
+	Kind  string   `json:"kind"`
+	Mode  string   `json:"mode"`
 	// Writeback: metadata is written into the files (managed libraries only; read-only ones never are).
 	Writeback    bool           `json:"writeback"`
 	TargetFormat *string        `json:"target_format"`
@@ -88,11 +92,50 @@ func (a *libraryAPI) scanLibrary(u *auth.User, row interface{ Scan(...any) error
 	return l, err
 }
 
+// fillPaths loads the folders of the libraries for admins; others never see server paths.
+func (a *libraryAPI) fillPaths(ctx context.Context, u *auth.User, libs []libraryJSON) error {
+	if !u.IsAdmin() {
+		return nil
+	}
+	rows, err := a.db.QueryContext(ctx, `SELECT library_id, path FROM library_paths ORDER BY library_id, position, id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	byLib := map[int64][]string{}
+	for rows.Next() {
+		var id int64
+		var p string
+		if err := rows.Scan(&id, &p); err != nil {
+			return err
+		}
+		byLib[id] = append(byLib[id], p)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range libs {
+		libs[i].Paths = byLib[libs[i].ID]
+		if len(libs[i].Paths) == 0 && libs[i].RootPath != "" {
+			libs[i].Paths = []string{libs[i].RootPath}
+		}
+	}
+	return nil
+}
+
 // queryLibrary loads one library if u may see it.
 func (a *libraryAPI) queryLibrary(r *http.Request, id int64) (libraryJSON, error) {
 	u := currentUser(r)
 	q, args := librarySelect(u)
-	return a.scanLibrary(u, a.db.QueryRowContext(r.Context(), q+` AND l.id = ?`, append(args, id)...))
+	l, err := a.scanLibrary(u, a.db.QueryRowContext(r.Context(), q+` AND l.id = ?`, append(args, id)...))
+	if err != nil {
+		return l, err
+	}
+	one := []libraryJSON{l}
+	if err := a.fillPaths(r.Context(), u, one); err != nil {
+		return l, err
+	}
+	return one[0], nil
 }
 
 // canSeeLibrary answers 404 and returns false if the library does not exist for u.
@@ -130,6 +173,11 @@ func (a *libraryAPI) listLibraries(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, l)
 	}
+	rows.Close()
+	if err := a.fillPaths(r.Context(), u, out); err != nil {
+		serverError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -150,20 +198,106 @@ func (a *libraryAPI) getLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, l)
 }
 
+// validateTargetFormat checks the conversion target against the kind of the library ("" is fine).
+func validateTargetFormat(kind, format string) string {
+	switch {
+	case format == "":
+		return ""
+	case kind == "book" && (format == "epub" || format == "kepub"):
+		return ""
+	case kind != "book" && format == "cbz":
+		return ""
+	case kind == "book":
+		return "target_format must be epub or kepub for book libraries"
+	}
+	return "target_format must be cbz for manga and comic libraries"
+}
+
+// checkPaths validates the folders of a library and returns them cleaned. self is the library being
+// changed (0 when it is created); its own current folders do not count as overlapping. On failure it
+// returns the HTTP status and message to answer with.
+func (a *libraryAPI) checkPaths(ctx context.Context, in []string, self int64) ([]string, int, string) {
+	if len(in) == 0 {
+		return nil, http.StatusBadRequest, "at least one folder is required"
+	}
+	paths := make([]string, 0, len(in))
+	for _, p := range in {
+		if !filepath.IsAbs(p) {
+			return nil, http.StatusBadRequest, "folders must be absolute paths"
+		}
+		p = filepath.Clean(p)
+		if st, err := os.Stat(p); err != nil || !st.IsDir() {
+			return nil, http.StatusBadRequest, fmt.Sprintf("%s is not a folder the server can read", p)
+		}
+		if _, err := os.ReadDir(p); err != nil {
+			return nil, http.StatusBadRequest, fmt.Sprintf("%s is not a folder the server can read", p)
+		}
+		for _, q := range paths {
+			if pathsOverlap(p, q) {
+				return nil, http.StatusBadRequest, fmt.Sprintf("folders %s and %s overlap", q, p)
+			}
+		}
+		paths = append(paths, p)
+	}
+	// Nested libraries would list the same files twice.
+	rows, err := a.db.QueryContext(ctx, `
+		SELECT id, name, path FROM (
+			SELECT l.id, l.name, p.path FROM library_paths p JOIN libraries l ON l.id = p.library_id
+			UNION
+			SELECT id, name, root_path FROM libraries)`)
+	if err != nil {
+		return nil, http.StatusInternalServerError, "internal error"
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var name, other string
+		if rows.Scan(&id, &name, &other) != nil || id == self {
+			continue
+		}
+		for _, p := range paths {
+			if pathsOverlap(p, other) {
+				return nil, http.StatusConflict, fmt.Sprintf("folder overlaps with library %q", name)
+			}
+		}
+	}
+	return paths, 0, ""
+}
+
+// setPaths replaces the folders of a library; libraries.root_path follows the first one.
+func setPaths(ctx context.Context, tx *sql.Tx, id int64, paths []string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM library_paths WHERE library_id = ?`, id); err != nil {
+		return err
+	}
+	for i, p := range paths {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO library_paths (library_id, path, position) VALUES (?, ?, ?)`, id, p, i); err != nil {
+			return err
+		}
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE libraries SET root_path = ? WHERE id = ?`, paths[0], id)
+	return err
+}
+
 func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Name         string `json:"name"`
-		RootPath     string `json:"root_path"`
-		Kind         string `json:"kind"`
-		Mode         string `json:"mode"`
-		TargetFormat string `json:"target_format"`
+		Name         string   `json:"name"`
+		RootPath     string   `json:"root_path"` // legacy: a single folder
+		Paths        []string `json:"paths"`
+		Kind         string   `json:"kind"`
+		Mode         string   `json:"mode"`
+		TargetFormat string   `json:"target_format"`
+		Writeback    *bool    `json:"writeback"` // default true; only used by managed libraries
 	}
 	if !decode(w, r, &in) {
 		return
 	}
 	in.Name = strings.TrimSpace(in.Name)
+	in.TargetFormat = strings.ToLower(strings.TrimSpace(in.TargetFormat))
 	if in.Mode == "" {
 		in.Mode = "readonly"
+	}
+	if len(in.Paths) == 0 && in.RootPath != "" {
+		in.Paths = []string{in.RootPath}
 	}
 	switch {
 	case in.Name == "":
@@ -175,39 +309,38 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	case in.Mode != "readonly" && in.Mode != "managed":
 		writeError(w, http.StatusBadRequest, "mode must be readonly or managed")
 		return
-	case !filepath.IsAbs(in.RootPath):
-		writeError(w, http.StatusBadRequest, "root_path must be an absolute path")
+	}
+	if msg := validateTargetFormat(in.Kind, in.TargetFormat); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	root := filepath.Clean(in.RootPath)
-	if st, err := os.Stat(root); err != nil || !st.IsDir() {
-		writeError(w, http.StatusBadRequest, "root_path is not a folder the server can read")
+	paths, status, msg := a.checkPaths(r.Context(), in.Paths, 0)
+	if status != 0 {
+		writeError(w, status, msg)
 		return
 	}
-	// Nested libraries would list the same files twice.
-	rows, err := a.db.QueryContext(r.Context(), `SELECT name, root_path FROM libraries`)
+
+	var target any
+	if in.TargetFormat != "" {
+		target = in.TargetFormat
+	}
+	tx, err := a.db.BeginTx(r.Context(), nil)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	for rows.Next() {
-		var name, other string
-		if rows.Scan(&name, &other) == nil && pathsOverlap(root, other) {
-			rows.Close()
-			writeError(w, http.StatusConflict, fmt.Sprintf("folder overlaps with library %q", name))
-			return
-		}
-	}
-	rows.Close()
-
-	var target any
-	if in.TargetFormat != "" {
-		target = strings.ToLower(in.TargetFormat)
-	}
+	defer tx.Rollback()
+	writeback := in.Writeback == nil || *in.Writeback
 	var id int64
-	err = a.db.QueryRowContext(r.Context(),
-		`INSERT INTO libraries (name, root_path, kind, mode, target_format) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-		in.Name, root, in.Kind, in.Mode, target).Scan(&id)
+	err = tx.QueryRowContext(r.Context(),
+		`INSERT INTO libraries (name, root_path, kind, mode, target_format, writeback) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		in.Name, paths[0], in.Kind, in.Mode, target, writeback).Scan(&id)
+	if err == nil {
+		err = setPaths(r.Context(), tx, id, paths)
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
 	if err != nil {
 		serverError(w, err)
 		return
@@ -224,30 +357,28 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, l)
 }
 
-// updateLibrary changes settings of a library. Only the write-back switch can be changed so far.
+// updateLibrary changes settings of a library. All fields are optional; the kind may only be sent
+// unchanged. Changing the folders starts a scan.
 func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
 	var in struct {
-		Writeback *bool `json:"writeback"`
+		Name         *string   `json:"name"`
+		Kind         *string   `json:"kind"`
+		Mode         *string   `json:"mode"`
+		Paths        *[]string `json:"paths"`
+		TargetFormat *string   `json:"target_format"`
+		Writeback    *bool     `json:"writeback"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if in.Writeback != nil {
-		res, err := a.db.ExecContext(r.Context(), `UPDATE libraries SET writeback = ? WHERE id = ?`, *in.Writeback, id)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			writeError(w, http.StatusNotFound, "library not found")
-			return
-		}
-	}
-	l, err := a.queryLibrary(r, id)
+	ctx := r.Context()
+	var kind, mode string
+	var target sql.NullString
+	err := a.db.QueryRowContext(ctx, `SELECT kind, mode, target_format FROM libraries WHERE id = ?`, id).Scan(&kind, &mode, &target)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "library not found")
 		return
@@ -256,7 +387,119 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	if in.Kind != nil && *in.Kind != kind {
+		writeError(w, http.StatusBadRequest, "kind cannot be changed")
+		return
+	}
+	var name string
+	if in.Name != nil {
+		if name = strings.TrimSpace(*in.Name); name == "" {
+			writeError(w, http.StatusBadRequest, "name is required")
+			return
+		}
+	}
+	if in.Mode != nil {
+		if *in.Mode != "readonly" && *in.Mode != "managed" {
+			writeError(w, http.StatusBadRequest, "mode must be readonly or managed")
+			return
+		}
+		mode = *in.Mode
+	}
+	var format string
+	if in.TargetFormat != nil {
+		format = strings.ToLower(strings.TrimSpace(*in.TargetFormat))
+		if msg := validateTargetFormat(kind, format); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
+	var paths []string
+	pathsChanged := false
+	if in.Paths != nil {
+		var status int
+		var msg string
+		if paths, status, msg = a.checkPaths(ctx, *in.Paths, id); status != 0 {
+			writeError(w, status, msg)
+			return
+		}
+		old, err := a.libraryPaths(ctx, id)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		if pathsChanged = !slices.Equal(old, paths); pathsChanged && a.scans.Status(id).Running {
+			writeError(w, http.StatusConflict, library.ErrScanRunning.Error())
+			return
+		}
+	}
+
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer tx.Rollback()
+	exec := func(q string, args ...any) {
+		if err == nil {
+			_, err = tx.ExecContext(ctx, q, args...)
+		}
+	}
+	if in.Name != nil {
+		exec(`UPDATE libraries SET name = ? WHERE id = ?`, name, id)
+	}
+	if in.Mode != nil {
+		exec(`UPDATE libraries SET mode = ? WHERE id = ?`, mode, id)
+	}
+	if in.TargetFormat != nil {
+		var t any
+		if format != "" {
+			t = format
+		}
+		exec(`UPDATE libraries SET target_format = ? WHERE id = ?`, t, id)
+	}
+	if in.Writeback != nil {
+		exec(`UPDATE libraries SET writeback = ? WHERE id = ?`, *in.Writeback, id)
+	}
+	if pathsChanged && err == nil {
+		err = setPaths(ctx, tx, id, paths)
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if pathsChanged {
+		if err := a.scans.Start(id, false); err != nil && !errors.Is(err, library.ErrScanRunning) {
+			serverError(w, err)
+			return
+		}
+	}
+	l, err := a.queryLibrary(r, id)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, l)
+}
+
+// libraryPaths returns the folders of a library in order.
+func (a *libraryAPI) libraryPaths(ctx context.Context, id int64) ([]string, error) {
+	rows, err := a.db.QueryContext(ctx, `SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 func pathsOverlap(a, b string) bool {

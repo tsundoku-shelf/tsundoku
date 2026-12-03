@@ -20,11 +20,11 @@ const batchSize = 200
 
 // writer applies scan results to the database. It is used from a single goroutine.
 type writer struct {
-	s       *Scanner
-	lib     Library
-	root    string
-	tx      *sql.Tx
-	pending int
+	s          *Scanner
+	lib        Library
+	authorDirs map[string]string // author folder (relative) -> library folder it was found in
+	tx         *sql.Tx
+	pending    int
 
 	authorIDs map[string]int64 // name -> id
 	seriesIDs map[string]int64 // scan_key -> id
@@ -107,7 +107,7 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	switch {
 	case it.pi.SeriesDir != "":
 		key, title = it.pi.SeriesDir, it.pi.Series
-		folder = filepath.Join(w.root, filepath.FromSlash(it.pi.SeriesDir))
+		folder = filepath.Join(it.root, filepath.FromSlash(it.pi.SeriesDir))
 	case it.meta.Series != "":
 		title = it.meta.Series
 		key = "meta:" + it.pi.Author + "/" + strings.ToLower(title)
@@ -526,7 +526,7 @@ func (w *writer) applyAuthorNFOs(ctx context.Context, nfos map[string]*nfo.Autho
 		if name == "" {
 			name = dir
 		}
-		st, err := os.Stat(filepath.Join(w.root, filepath.FromSlash(dir), nfo.AuthorFile))
+		st, err := os.Stat(filepath.Join(w.authorDirs[dir], filepath.FromSlash(dir), nfo.AuthorFile))
 		if err != nil {
 			continue
 		}

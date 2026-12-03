@@ -22,7 +22,11 @@ func Open(dataDir string) (*sql.DB, error) {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
 	dsn := "file:" + filepath.Join(dataDir, "tsundoku.db") +
-		"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+		"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)" +
+		// Every transaction in Tsundoku writes (reads go through the pool without one). Taking the write lock
+		// at BEGIN lets busy_timeout apply; a deferred transaction that starts with a read and then upgrades
+		// fails at once with SQLITE_BUSY(_SNAPSHOT) if another writer committed in between.
+		"&_txlock=immediate"
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

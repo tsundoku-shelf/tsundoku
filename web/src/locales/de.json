@@ -14,7 +14,8 @@
     "menu": "Kontomenü",
     "myAccount": "Mein Konto",
     "admin": "Verwaltung",
-    "requests": "Requests"
+    "requests": "Requests",
+    "libraries": "Bibliotheken"
   },
   "fields": {
     "username": "Benutzername",
@@ -991,6 +992,148 @@
       "confirmFor": "{{title}} nehmen",
       "more_one": "{{count}} weiteren zeigen",
       "more_other": "{{count}} weitere zeigen"
+    }
+  },
+  "libraries": {
+    "title": "Bibliotheken",
+    "intro": "Ordner auf dem Server, die Tsundoku einliest. Jede Bibliothek enthält eine Art von Inhalten und wird entweder nur gelesen oder von Tsundoku verwaltet.",
+    "create": "Bibliothek anlegen",
+    "createLink": "Bibliothek anlegen",
+    "emptyTitle": "Noch keine Bibliothek",
+    "emptyText": "Lege eine Bibliothek an und wähle den Ordner, in dem deine Bücher, Manga oder Comics liegen. Tsundoku liest ihn sofort ein.",
+    "createFirst": "Erste Bibliothek anlegen",
+    "mode": {
+      "readonly": "Nur lesen",
+      "managed": "Verwalten"
+    },
+    "formatLabel": "Format {{format}}",
+    "groups": {
+      "book_one": "{{count}} Reihe",
+      "book_other": "{{count}} Reihen",
+      "manga_one": "{{count}} Serie",
+      "manga_other": "{{count}} Serien",
+      "comic_one": "{{count}} Reihe",
+      "comic_other": "{{count}} Reihen"
+    },
+    "units": {
+      "book_one": "{{count}} Buch",
+      "book_other": "{{count}} Bücher",
+      "manga_one": "{{count}} Band",
+      "manga_other": "{{count}} Bände",
+      "comic_one": "{{count}} Heft",
+      "comic_other": "{{count}} Hefte"
+    },
+    "scan": {
+      "button": "Scannen",
+      "running": "Scannt",
+      "walking": "Dateien werden gesucht…",
+      "reading": "{{done}} von {{total}} Dateien gelesen",
+      "cleanup": "Räumt auf…",
+      "metadata": "Metadaten werden gesucht…",
+      "progress": "Scan-Fortschritt",
+      "last": "Zuletzt gescannt {{when}}",
+      "never": "Noch nicht gescannt",
+      "failed": "Der letzte Scan ist fehlgeschlagen: {{error}}",
+      "added_one": "{{count}} neu",
+      "added_other": "{{count}} neu",
+      "now": "gerade eben"
+    },
+    "edit": "Bearbeiten",
+    "newTitle": "Neue Bibliothek",
+    "newSub": "Nach dem Anlegen liest Tsundoku die Ordner sofort ein.",
+    "editSub": "Änderungen gelten ab dem nächsten Scan.",
+    "name": "Name",
+    "namePlaceholder": "z. B. Manga",
+    "content": "Inhalt",
+    "kindLong": {
+      "book": "Romane und Sachbücher als EPUB, PDF, MOBI oder AZW3",
+      "manga": "Japanische Comics in Bänden, als CBZ, CBR, CB7, PDF oder EPUB",
+      "comic": "Westliche Comics und Hefte, als CBZ, CBR, CB7 oder PDF"
+    },
+    "kindShort": {
+      "book": "Romane, Sachbücher",
+      "manga": "Japanische Comics",
+      "comic": "Westliche Comics"
+    },
+    "kindHintNew": "Bestimmt, wie Ordner gelesen werden, welche Anbieter Metadaten liefern und wie der Reader startet.",
+    "kindHintEdit": "Die Art lässt sich nach dem Anlegen nicht mehr ändern.",
+    "folders": "Ordner",
+    "removeFolder": "Ordner {{path}} entfernen",
+    "pickFolder": "Ordner wählen",
+    "pickMore": "Weiteren Ordner hinzufügen",
+    "howRead": "So liest Tsundoku diese Bibliothek ein",
+    "layoutHint": {
+      "book": "Serie und Nummer kommen aus den Ordnern oder aus der OPF. Lose Dateien gehen auch.",
+      "manga": "Nummer aus v01, Vol. 1, Band 1 oder einer Zahl am Ende. ComicInfo.xml hat Vorrang.",
+      "comic": "Jahr im Serienordner wird abgetrennt, Nummer aus #001. ComicInfo.xml hat Vorrang."
+    },
+    "overlapHint": "Ordner zweier Bibliotheken dürfen nicht ineinander liegen. Mehrere Ordner erscheinen als eine Bibliothek.",
+    "browse": {
+      "path": "Pfad",
+      "root": "Server",
+      "none": "Keine Unterordner.",
+      "loading": "Lädt…",
+      "error": "Dieser Ordner lässt sich nicht lesen.",
+      "truncated": "Es werden nur die ersten Ordner angezeigt.",
+      "belongsTo": "gehört zu {{name}}",
+      "chosen": "schon gewählt",
+      "choose": "Diesen Ordner wählen",
+      "errRoot": "Wähle einen Ordner unterhalb der Wurzel.",
+      "errLibrary": "Dieser Ordner überschneidet sich mit der Bibliothek „{{name}}“.",
+      "errChosen": "Dieser Ordner überschneidet sich mit einem bereits gewählten."
+    },
+    "files": "Dateien",
+    "modeHint": {
+      "readonly": "Tsundoku verändert keine Dateien. Metadaten bleiben in der Datenbank.",
+      "managed": "Tsundoku benennt um, sortiert ein, wandelt um und schreibt Metadaten in die Dateien."
+    },
+    "format": "Bibliotheksformat",
+    "formatSoon": "kommt mit der Konvertierung",
+    "formatHint": {
+      "book": "Neue Bücher werden beim Einsortieren in dieses Format umgewandelt. Vorhandene Dateien bleiben, bis du sie umwandelst.",
+      "other": "Neue Bände werden beim Einsortieren als CBZ gepackt. Vorhandene Dateien bleiben, bis du sie umwandelst."
+    },
+    "formats": {
+      "epub": "EPUB",
+      "kepub": "KEPUB (Kobo)",
+      "cbz": "CBZ",
+      "keep": "Original behalten"
+    },
+    "writeback": "Metadaten in die Dateien schreiben",
+    "writebackHint": {
+      "book": "OPF in EPUBs, dazu series.nfo und author.nfo in den Ordnern.",
+      "manga": "ComicInfo.xml im Archiv, dazu series.nfo im Serienordner.",
+      "comic": "ComicInfo.xml im Archiv, dazu series.nfo im Serienordner."
+    },
+    "metadata": "Metadaten",
+    "providersFor": "Anbieter für {{kind}}",
+    "providersOrder": "Die Reihenfolge gilt für alle Bibliotheken dieser Art.",
+    "noProviders": "Für diese Art ist kein Anbieter eingeschaltet.",
+    "providersChange": "Anbieter ändern",
+    "scanSection": "Einlesen",
+    "fullTitle": "Alles neu einlesen",
+    "fullHint": "Liest auch unveränderte Dateien erneut, etwa nach einem Update. Dauert bei großen Bibliotheken länger.",
+    "fullButton": "Neu einlesen",
+    "remove": "Bibliothek entfernen",
+    "save": "Speichern",
+    "createAndScan": "Anlegen und einlesen",
+    "deleteTitle": "„{{name}}“ entfernen?",
+    "deleteGone": "{{counts}} verschwinden aus Tsundoku.",
+    "deleteLost": "Lesefortschritt, Lesezeichen und bearbeitete Metadaten dieser Bibliothek gehen verloren.",
+    "deleteKeep": "Die Dateien im Ordner bleiben unangetastet. Legst du die Bibliothek neu an, liest Tsundoku sie wieder ein.",
+    "deleteConfirm": "Entfernen",
+    "toast": {
+      "saved": "„{{name}}“ gespeichert",
+      "created": "„{{name}}“ angelegt, wird eingelesen",
+      "removed": "„{{name}}“ entfernt",
+      "rescan": "„{{name}}“ wird komplett neu eingelesen"
+    },
+    "and": "{{a}} und {{b}}",
+    "layouts": {
+      "book1": "Autor/Serie/01 - Titel.epub",
+      "book2": "Autor/Titel (Jahr).epub",
+      "manga1": "Serie/Serie v01.cbz",
+      "comic1": "Verlag/Serie (Jahr)/Serie #001 (Jahr).cbz"
     }
   },
   "avatar": {

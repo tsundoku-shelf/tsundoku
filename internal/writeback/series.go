@@ -254,7 +254,15 @@ func (w *Writer) writeAuthorNFO(ctx context.Context, s *seriesRow) (Outcome, err
 	if i <= 0 || strings.HasPrefix(s.key, "meta:") || strings.HasPrefix(s.key, "file:") {
 		return Unchanged, nil
 	}
+	// The author folder is the series folder minus the rest of the key; with several library folders it
+	// is the one the series was found in.
 	dir := filepath.Join(s.root, filepath.FromSlash(s.key[:i]))
+	if s.folder.Valid {
+		dir = s.folder.String
+		for range strings.Count(s.key, "/") {
+			dir = filepath.Dir(dir)
+		}
+	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return Unchanged, nil
 	}

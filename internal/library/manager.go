@@ -60,7 +60,7 @@ func (m *Manager) Start(libID int64, force bool) error {
 	go func() {
 		defer m.wg.Done()
 		log := m.Scanner.log().With("library", libID)
-		log.Info("scan started", "root", lib.Root, "force", force)
+		log.Info("scan started", "roots", lib.Roots, "force", force)
 		res, err := m.Scanner.Scan(m.ctx, lib, Options{
 			Force: force,
 			Progress: func(p Progress) {
@@ -152,8 +152,24 @@ func (m *Manager) loadLibrary(id int64) (Library, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return lib, ErrLibraryNotFound
 	}
+	if err != nil {
+		return lib, err
+	}
 	lib.Kind = Kind(kind)
-	return lib, err
+	rows, err := m.Scanner.DB.QueryContext(m.ctx,
+		`SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, id)
+	if err != nil {
+		return lib, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return lib, err
+		}
+		lib.Roots = append(lib.Roots, p)
+	}
+	return lib, rows.Err()
 }
 
 // ErrLibraryNotFound is returned for unknown library IDs.
