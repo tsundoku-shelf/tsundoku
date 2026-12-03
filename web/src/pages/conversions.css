@@ -76,9 +76,6 @@
 .cvh-file-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
 
 @media (max-width: 720px) {
-  /* two buttons may not fit side by side (wide letters in Tusche): wrap instead of widening the page */
-  .lb-page .page-head > .page-actions { flex-wrap: wrap; }
-  .lb-page .page-head > .page-actions .btn { flex: 1 1 170px; }
   .cvh-bar .cvh-seg.seg { display: none; }
   .cvh-sel-status { display: block; flex: 1; min-width: 0; }
   .cvh-sel-lib { width: auto; margin-left: 0; flex: 1; min-width: 0; }
@@ -89,10 +86,8 @@
   .cvh-lines a.chip { font-size: 12.5px; padding: 0 10px; }
   .cvh-meta .cvh-lib::before { display: none; }
   .cvh-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; width: 100%; }
-  .cvh-actions .btn { height: 44px; }
+  .cvh-actions .btn { height: auto; min-height: 44px; white-space: normal; }
   .cvh-actions .btn:only-child { grid-column: 1 / -1; }
-  .page-head > .page-actions { width: 100%; }
-  .page-head > .page-actions .btn { flex: 1; height: 44px; }
   .cvh-file-actions { max-width: none; }
   .cvh-file-actions .btn { height: 44px; }
 }

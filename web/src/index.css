@@ -391,6 +391,7 @@ ol.codes li { padding: 0.2rem 0; }
 .edit-cover-text h3 { font-family: var(--font-display); font-weight: var(--title-weight); }
 .edit-cover-text p { margin: 0; }
 .edit-cover-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.edit-cover-buttons .btn { max-width: 100%; height: auto; min-height: 42px; padding-block: 6px; white-space: normal; text-align: center; line-height: 1.25; }
 .edit-form { display: flex; flex-direction: column; gap: 14px; }
 .edit-group { padding: 14px; background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); gap: 14px; min-width: 0; }
 .edit-group legend { font-family: var(--font-display); font-weight: var(--title-weight); font-size: 1.05rem; padding: 0 6px; text-transform: var(--caps); }

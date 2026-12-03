@@ -1067,6 +1067,7 @@
     "libraries": "Bibliotheken neu abfragen",
     "librariesHint": "Sucht für jede Serie und jedes Buch einer Bibliothek erneut. Werte aus deinen Dateien und eigene Änderungen bleiben unverändert.",
     "refresh": "Metadaten aktualisieren",
+    "refreshShort": "Aktualisieren",
     "refreshQueued_one": "{{count}} Eintrag eingeplant.",
     "refreshQueued_other": "{{count}} Einträge eingeplant.",
     "refreshNothing": "Nichts einzuplanen.",
