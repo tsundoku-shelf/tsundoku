@@ -35,6 +35,9 @@ type Config struct {
 	// ConvertTimeout bounds each run of an external conversion tool (TSUNDOKU_CONVERT_TIMEOUT, default
 	// "10m"; accepts Go durations and whole days).
 	ConvertTimeout time.Duration
+	// KoboStoreProxy lets Kobo sync pass the device's store requests on to the real Kobo store
+	// (TSUNDOKU_KOBO_STORE_PROXY, default true; "false" or "0" turns it off).
+	KoboStoreProxy bool
 }
 
 // OIDC is a single sign-on provider (Authelia, Authentik, Keycloak, ...).
@@ -117,6 +120,10 @@ func FromEnv() (Config, error) {
 			return cfg, fmt.Errorf("TSUNDOKU_CONVERT_TIMEOUT: invalid duration %q (e.g. 10m, 1h)", v)
 		}
 		cfg.ConvertTimeout = d
+	}
+
+	if cfg.KoboStoreProxy, err = getbool("TSUNDOKU_KOBO_STORE_PROXY", true); err != nil {
+		return cfg, err
 	}
 
 	iv := getenv("TSUNDOKU_SCAN_INTERVAL", "1h")

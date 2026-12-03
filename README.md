@@ -18,6 +18,7 @@ that runs in the browser as an **installable PWA**.
 - **Conversion** into one target format per library (e.g. everything to EPUB or CBZ; [how](docs/conversion.md))
 - **Metadata** from several providers, merged and stored next to your files ([how](docs/metadata.md))
 - **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import ([plan and settings](docs/requests.md))
+- **Kobo sync**: EPUB books as KEPUB, covers and reading progress, both ways ([how](docs/kobo.md))
 - **Multiple users** with roles, their own reading progress and reader settings
 - **Multiple languages** in the UI
 - **PWA**: installable, read offline
@@ -125,6 +126,7 @@ Configuration via environment variables:
 | `TSUNDOKU_CONVERT_WORKERS` | `1` | format conversions that run at the same time (1 to 32; [details](docs/conversion.md)) |
 | `TSUNDOKU_CONVERT_TIMEOUT` | `10m` | longest run of one external conversion tool (`30m`, `1h`) |
 | `TSUNDOKU_PUBLIC_URL` | (none) | address users open, e.g. `https://books.example.com`; passkeys are bound to its host name |
+| `TSUNDOKU_KOBO_STORE_PROXY` | `true` | pass a Kobo e-reader's store requests on to the real Kobo store (`false` or `0` = never contact it; [details](docs/kobo.md#the-kobo-store)) |
 | `TSUNDOKU_OIDC_*` | (none) | single sign-on, see [authentication](docs/authentication.md#single-sign-on-openid-connect) |
 | `TSUNDOKU_TRUSTED_PROXIES` | (none) | reverse proxies allowed to set `X-Forwarded-For`, e.g. `172.16.0.0/12` ([why](docs/authentication.md#behind-a-reverse-proxy)) |
 

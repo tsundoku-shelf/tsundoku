@@ -55,6 +55,8 @@ type Deps struct {
 	// Organise plans and applies the organisation of managed libraries. nil creates a service without
 	// the shared library lock (tests); main passes the real one.
 	Organise *organise.Service
+	// DisableKoboStoreProxy stops Kobo sync from contacting the real Kobo store.
+	DisableKoboStoreProxy bool
 	// Now replaces the clock in tests.
 	Now func() time.Time
 }
@@ -142,6 +144,14 @@ func New(d Deps) http.Handler {
 	r.Route("/opds", func(r chi.Router) {
 		r.Use(authn.opdsAuth)
 		opds.routes(r)
+	})
+
+	// Kobo sync: the device authenticates with the app password in the URL.
+	kobo := newKoboAPI(d.DB, d.DataDir, d.PublicURL)
+	kobo.DisableStoreProxy = d.DisableKoboStoreProxy
+	r.Route("/kobo/{token}", func(r chi.Router) {
+		r.Use(authn.koboAuth)
+		kobo.routes(r)
 	})
 
 	r.Handle("/*", spaHandler(d.Dist))

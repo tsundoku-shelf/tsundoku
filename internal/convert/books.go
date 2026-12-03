@@ -35,6 +35,10 @@ func (s *Service) convertBook(ctx context.Context, t *task) (string, error) {
 	return out, nil
 }
 
+// Kepubify converts the EPUB at src into a Kobo EPUB at dst, in-process. It is the same conversion a
+// library with the kepub target applies; the Kobo sync uses it to deliver plain EPUBs on demand.
+func Kepubify(ctx context.Context, src, dst string) error { return kepubify(ctx, src, dst) }
+
 // kepubify converts the EPUB at src into a Kobo EPUB at dst, in-process.
 func kepubify(ctx context.Context, src, dst string) (err error) {
 	zr, err := zip.OpenReader(src)
