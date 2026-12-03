@@ -15,6 +15,8 @@ import './styles/ui.css'
 import './components/shelf/shelf.css'
 import './pages/library.css'
 import './pages/home.css'
+import './pages/admin.css'
+import './pages/review.css'
 import { applyColorMode, applyTheme, cachedColorMode, cachedTheme } from './themes'
 
 // Before the first render, so the login page already wears the last used theme.

@@ -7,6 +7,7 @@ import { api, type Library, type Paged } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { IdentifyDialog, Score } from '../components/metadata/IdentifyDialog'
 import { EditSheet } from '../components/metadata/EditSheet'
+import { CloseIcon, PencilIcon, SearchIcon } from '../components/icons'
 import { Cover } from '../components/shelf/Cover'
 import { useLoadMore } from '../components/useLoadMore'
 import { base, candidateMeta, providerName, reviewKey, useEntry, type Candidate, type ReviewItem } from '../metadata'
@@ -76,18 +77,18 @@ export default function ReviewQueue() {
       <p className="muted review-intro">{t('metadata.review.intro')}</p>
       {q.isError && <p className="error">{errorText(t, q.error)}</p>}
       {decide.isError && <p className="error" role="alert">{errorText(t, decide.error)}</p>}
-      {q.isSuccess && items.length === 0 && !q.hasNextPage && <p className="card review-empty">{t('metadata.review.empty')}</p>}
+      {q.isSuccess && items.length === 0 && !q.hasNextPage && <p className="review-empty">{t('metadata.review.empty')}</p>}
       <ul className="review-list">
         <AnimatePresence initial={false}>
           {items.map((it) => (
             <motion.li
               key={itemId(it)}
               layout="position"
-              className="review-item card"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, x: -32, transition: { duration: 0.18 } }}
-              transition={{ duration: 0.26 }}
+              className="review-item"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.16 } }}
+              transition={{ duration: 0.2 }}
             >
               <Item item={it} onDecide={(action, candidate) => decide.mutate({ item: it, action, candidate })} onSearch={() => setManual(it)} onEdit={() => setEditing(it)} busy={decide.isPending} />
             </motion.li>
@@ -121,16 +122,23 @@ function Item({ item, onDecide, onSearch, onEdit, busy }: { item: ReviewItem; on
           <Cover src={item.cover_url} title={item.title} />
         </div>
         <div className="review-current-text">
-          <span className="tag">{t(item.target_type === 'series' ? 'metadata.review.series' : 'metadata.review.book')}</span>
+          <span className="chip">{t(item.target_type === 'series' ? 'metadata.review.series' : 'metadata.review.book')}</span>
           <h2>{item.title}</h2>
           <span className="meta">{t('metadata.review.best', { percent: Math.round(item.score * 100) })}</span>
-          <div className="review-actions">
-            <button type="button" onClick={onSearch}>{t('metadata.review.search')}</button>
-            <button type="button" onClick={onEdit}>{t('metadata.review.edit')}</button>
-            <button type="button" className="danger" disabled={busy} onClick={() => onDecide('reject')}>
-              {t('metadata.review.reject')}
-            </button>
-          </div>
+        </div>
+        <div className="review-actions">
+          <button type="button" className="btn" onClick={onSearch}>
+            <SearchIcon />
+            {t('metadata.review.search')}
+          </button>
+          <button type="button" className="btn" onClick={onEdit}>
+            <PencilIcon />
+            {t('metadata.review.edit')}
+          </button>
+          <button type="button" className="btn danger" disabled={busy} onClick={() => onDecide('reject')}>
+            <CloseIcon />
+            {t('metadata.review.reject')}
+          </button>
         </div>
       </div>
       <ol className="review-cands" aria-label={t('metadata.review.candidates')}>
@@ -145,7 +153,7 @@ function Item({ item, onDecide, onSearch, onEdit, busy }: { item: ReviewItem; on
               <Score value={c.score} />
               {c.summary && i === 0 && <p className="cand-summary">{c.summary}</p>}
             </div>
-            <button type="button" className={i === 0 ? 'primary' : undefined} disabled={busy} onClick={() => onDecide('confirm', c)} aria-label={t('metadata.review.confirmFor', { title: c.title })}>
+            <button type="button" className={i === 0 ? 'btn primary' : 'btn'} disabled={busy} onClick={() => onDecide('confirm', c)} aria-label={t('metadata.review.confirmFor', { title: c.title })}>
               {t(i === 0 ? 'metadata.review.confirm' : 'metadata.review.pick')}
             </button>
           </li>
