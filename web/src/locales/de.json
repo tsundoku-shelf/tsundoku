@@ -1265,6 +1265,7 @@
       "error": "Dieser Ordner lässt sich nicht lesen.",
       "truncated": "Es werden nur die ersten Ordner angezeigt.",
       "belongsTo": "gehört zu {{name}}",
+      "contains": "enthält {{name}}",
       "chosen": "schon gewählt",
       "choose": "Diesen Ordner wählen",
       "errRoot": "Wähle einen Ordner unterhalb der Wurzel.",

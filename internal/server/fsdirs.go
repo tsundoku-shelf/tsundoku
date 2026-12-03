@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media"
@@ -22,7 +23,21 @@ type dirEntryJSON struct {
 	Name          string      `json:"name"`
 	Path          string      `json:"path"`
 	Library       *dirLibrary `json:"library"`        // the folder is exactly a folder of this library
-	InsideLibrary *dirLibrary `json:"inside_library"` // the folder lies inside or contains a library folder
+	InsideLibrary *dirLibrary `json:"inside_library"` // the folder lies strictly below a library folder (locked)
+	// ContainsLibrary is set when a library folder lies strictly below this folder (still browsable, not choosable).
+	ContainsLibrary *dirLibrary `json:"contains_library"`
+}
+
+// strictlyInside reports whether child lies strictly below parent.
+func strictlyInside(child, parent string) bool {
+	child, parent = filepath.Clean(child), filepath.Clean(parent)
+	if child == parent {
+		return false
+	}
+	if !strings.HasSuffix(parent, string(filepath.Separator)) {
+		parent += string(filepath.Separator)
+	}
+	return strings.HasPrefix(child, parent)
 }
 
 // listDirs lists the subfolders of a folder on the server, for the folder picker of the admin page.
@@ -88,8 +103,10 @@ func (a *libraryAPI) listDirs(w http.ResponseWriter, r *http.Request) {
 			switch {
 			case filepath.Clean(k.path) == full:
 				d.Library = &lib
-			case d.InsideLibrary == nil && pathsOverlap(full, k.path):
+			case d.InsideLibrary == nil && strictlyInside(full, k.path):
 				d.InsideLibrary = &lib
+			case d.ContainsLibrary == nil && strictlyInside(k.path, full):
+				d.ContainsLibrary = &lib
 			}
 		}
 		dirs = append(dirs, d)

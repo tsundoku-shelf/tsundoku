@@ -136,10 +136,11 @@ func TestListDirs(t *testing.T) {
 	ts.scans.Wait()
 
 	type entry struct {
-		Name          string              `json:"name"`
-		Path          string              `json:"path"`
-		Library       *struct{ ID int64 } `json:"library"`
-		InsideLibrary *struct{ ID int64 } `json:"inside_library"`
+		Name            string              `json:"name"`
+		Path            string              `json:"path"`
+		Library         *struct{ ID int64 } `json:"library"`
+		InsideLibrary   *struct{ ID int64 } `json:"inside_library"`
+		ContainsLibrary *struct{ ID int64 } `json:"contains_library"`
 	}
 	var out struct {
 		Path      string  `json:"path"`
@@ -170,15 +171,16 @@ func TestListDirs(t *testing.T) {
 	for _, d := range out.Dirs {
 		switch d.Name {
 		case "lib":
-			if d.Library == nil || d.Library.ID != 1 || d.InsideLibrary != nil {
+			if d.Library == nil || d.Library.ID != 1 || d.InsideLibrary != nil || d.ContainsLibrary != nil {
 				t.Errorf("lib: %+v", d)
 			}
 		case "parent":
-			if d.Library != nil || d.InsideLibrary == nil {
+			// a parent of a library folder stays browsable: not inside, only contains
+			if d.Library != nil || d.InsideLibrary != nil || d.ContainsLibrary == nil || d.ContainsLibrary.ID != 1 {
 				t.Errorf("parent contains a library folder: %+v", d)
 			}
 		default:
-			if d.Library != nil || d.InsideLibrary != nil {
+			if d.Library != nil || d.InsideLibrary != nil || d.ContainsLibrary != nil {
 				t.Errorf("%s: %+v", d.Name, d)
 			}
 		}
