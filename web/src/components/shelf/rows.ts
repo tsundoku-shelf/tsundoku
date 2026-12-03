@@ -15,6 +15,18 @@ export function useWidth(ref: RefObject<HTMLElement | null>) {
 }
 
 /**
+ * Gap that spreads a full row evenly over the width: (inner width - n * item) / (n - 1), n being the longest row.
+ * Never below `gap`, never above `gap * cap`. A single row is not stretched. Use the same gap on every row so the columns line up.
+ */
+export function justifyGap(rows: unknown[][], width: number, item: number, gap: number, pad: number, cap = 2): number {
+  if (!width || rows.length < 2) return gap
+  const n = Math.max(...rows.map((r) => r.length))
+  if (n < 2) return gap
+  const g = Math.floor(((width - pad - n * item) / (n - 1)) * 100) / 100
+  return Math.min(gap * cap, Math.max(gap, g))
+}
+
+/**
  * Splits items onto shelf rows that fit a width. `sizeOf` gives an item's width in px (an upper bound
  * is fine). Before the width is known everything lands on one row.
  */

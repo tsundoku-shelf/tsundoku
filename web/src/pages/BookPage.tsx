@@ -145,23 +145,23 @@ export default function BookPage() {
               ))}
             </dl>
           </div>
+          {(prev || next) && (
+            <nav className="book-nav" aria-label={t('book.volumeNav')}>
+              {prev ? (
+                <Link to={`/book/${prev.id}`} className="btn" aria-label={t('book.prevAria', { title: prev.title })}>
+                  ‹ {volumeNumber(prev.number) ? t('book.prev', { n: volumeNumber(prev.number) }) : prev.title}
+                </Link>
+              ) : (
+                <span />
+              )}
+              {next && (
+                <Link to={`/book/${next.id}`} className="btn" aria-label={t('book.nextAria', { title: next.title })}>
+                  {volumeNumber(next.number) ? t('book.next', { n: volumeNumber(next.number) }) : next.title} ›
+                </Link>
+              )}
+            </nav>
+          )}
         </section>
-      )}
-      {book && (prev || next) && (
-        <nav className="book-nav" aria-label={t('book.volumeNav')}>
-          {prev ? (
-            <Link to={`/book/${prev.id}`} className="btn" aria-label={t('book.prevAria', { title: prev.title })}>
-              ‹ {volumeNumber(prev.number) ? t('book.prev', { n: volumeNumber(prev.number) }) : prev.title}
-            </Link>
-          ) : (
-            <span />
-          )}
-          {next && (
-            <Link to={`/book/${next.id}`} className="btn" aria-label={t('book.nextAria', { title: next.title })}>
-              {volumeNumber(next.number) ? t('book.next', { n: volumeNumber(next.number) }) : next.title} ›
-            </Link>
-          )}
-        </nav>
       )}
       {editing && book && <EditSheet type="book" id={book.id} title={book.title} onClose={() => setEditing(false)} />}
     </div>

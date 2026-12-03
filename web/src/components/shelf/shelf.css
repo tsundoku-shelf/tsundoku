@@ -5,7 +5,7 @@
 .shelf { --sw: 26px; --min-item: 76px; --spread: 30px; --step: 9deg; --d: calc(var(--shelf-h) * 2 / 3); }
 @media (max-width: 720px) {
   .shelf { --shelf-h: 112px; --shelf-head: 36px; --sw: 20px; --min-item: 64px; --spread: 12px; --step: 5deg; }
-  .shelf-items, .shelf-tags { gap: 10px; padding: 0 8px; }
+  .shelf-items, .shelf-tags { gap: var(--gap, 10px); padding: 0 8px; }
   .new-shelf { --shelf-h: 92px; }
 }
 .new-shelf { --shelf-h: 136px; }
@@ -20,6 +20,10 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cover-link:hover .cover { transform: translateY(-12px); }
 }
+
+/* Boards that opt in (Shelf gap prop) spread their items with a computed gap; the tags use the same one. */
+.shelf-items, .shelf-tags { column-gap: var(--gap, 18px); }
+@media (max-width: 720px) { .shelf-items, .shelf-tags { column-gap: var(--gap, 10px); } }
 
 /* Tags below the board */
 .tag-read { display: inline-flex; align-items: center; gap: 5px; background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
@@ -116,7 +120,8 @@
 /* Tags never leave their item: border-box, ellipsis, the cell clips what is left */
 .shelf-tag-cell { min-width: 0; overflow: hidden; box-sizing: border-box; }
 .shelf-tag-cell .tag { box-sizing: border-box; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shelf-tag-cell .mini-bar { box-sizing: border-box; }
+.shelf-tag-cell .mini-bar { box-sizing: border-box; align-self: center; width: 72%; margin-top: -1px; }
+.shelf-tag-cell:has(.mini-bar) { gap: 3px; }
 
 /* ---------- Slots: gaps on a series shelf (missing, being fetched, announced); tokens --slot-* ---------- */
 .slot {

@@ -11,9 +11,10 @@ export function Origin({ origin, providers }: { origin?: string; providers: Sear
   const { t } = useTranslation()
   if (!origin) return null
   const kind = origin === 'file' || origin === 'nfo' || origin === 'manual' ? origin : 'provider'
+  const label = originLabel(t, origin, providers)
   return (
-    <span className={`origin origin-${kind}`} title={t('metadata.origin.title')}>
-      {originLabel(t, origin, providers)}
+    <span className={`origin origin-${kind}`} title={`${t('metadata.origin.title')}: ${label}`}>
+      {label}
     </span>
   )
 }

@@ -7,9 +7,10 @@
 
 /* Series card: cover, summary, facts */
 .series-card {
-  display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 32px; align-items: start; padding: 28px; min-width: 0;
+  min-width: 0; overflow: hidden;
   color: var(--fg); background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
 }
+.series-main { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 32px; align-items: start; padding: 28px; min-width: 0; }
 .series-cover { --shelf-h: 255px; display: block; width: 170px; }
 .series-text { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .series-summary { margin: 0; max-width: 66ch; font-size: 15px; line-height: 1.6; }
@@ -23,24 +24,25 @@
 .series-fact dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .series-summary.muted { font-size: 14px; }
 /* Without a description the card is compact: smaller cover, less padding. */
-.series-card.bare { grid-template-columns: 110px minmax(0, 1fr); gap: 20px; padding: 16px 20px; }
+.series-card.bare .series-main { grid-template-columns: 110px minmax(0, 1fr); gap: 20px; padding: 16px 20px; }
 .series-card.bare .series-cover { --shelf-h: 165px; width: 110px; }
 .series-card.bare .series-text { gap: 10px; }
 
 @media (max-width: 720px) {
-  .series-card, .series-card.bare { grid-template-columns: 96px minmax(0, 1fr); gap: 14px 16px; padding: 16px; }
+  .series-main, .series-card.bare .series-main { grid-template-columns: 96px minmax(0, 1fr); gap: 14px 16px; padding: 16px; }
   .series-cover, .series-card.bare .series-cover { --shelf-h: 144px; width: 96px; }
   .series-card.bare .series-cover { --shelf-h: 120px; width: 80px; }
-  .series-card.bare { grid-template-columns: 80px minmax(0, 1fr); }
+  .series-card.bare .series-main { grid-template-columns: 80px minmax(0, 1fr); }
   .series-summary { font-size: 14px; }
   .series-facts { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px 16px; }
 }
 
 /* Missing volumes: summary, the switch for new volumes and the button that requests the gaps (requests, stage 5) */
 .vol-bar {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; padding: 16px 22px; min-width: 0;
-  color: var(--fg); background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; padding: 16px 28px; min-width: 0;
+  border-top: 1px solid var(--border);
 }
+.series-card.bare .vol-bar { padding: 14px 20px; }
 .vol-bar-text { display: grid; gap: 2px; min-width: 0; font-size: 15px; }
 .vol-bar-ctl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 14px 24px; min-width: 0; }
 .vol-watch { display: flex; align-items: center; gap: 14px; font-size: 14px; font-weight: 600; }
@@ -50,7 +52,7 @@
 .vol-bar-status { grid-column: 1 / -1; margin: 0; font-size: 13px; text-align: right; }
 .vol-bar-status:empty { display: none; }
 @media (max-width: 720px) {
-  .vol-bar { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; gap: 10px; }
+  .vol-bar, .series-card.bare .vol-bar { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; gap: 10px; }
   .vol-bar-ctl { display: grid; justify-content: stretch; gap: 12px; }
   .vol-watch { justify-content: space-between; }
   .vol-watch-text { max-width: none; }
@@ -60,18 +62,26 @@
 
 /* Book detail: large cover left; summary above, progress and facts below it. On phones the cover sits beside the
    facts and the summary runs full width underneath. */
-.book-card { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 24px 32px; }
-.book-cover { --shelf-h: 330px; grid-row: 1 / span 2; display: block; width: 220px; will-change: transform; }
+.book-card { display: grid; align-items: start; padding: 28px; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 24px 32px; }
+.book-cover { --shelf-h: 330px; grid-row: 1 / span 3; display: block; width: 220px; will-change: transform; }
 .book-about { grid-column: 2; grid-row: 1; }
 .book-meta { grid-column: 2; grid-row: 2; }
 .book-progress { display: grid; gap: 4px; max-width: 360px; }
 .book-progress .bar { height: max(var(--bar-h), 6px); }
-.book-nav { display: flex; justify-content: space-between; gap: 12px; }
+.book-nav { grid-column: 2; grid-row: 3; display: flex; justify-content: flex-end; gap: 12px; }
+.book-card .series-facts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-width: 840px; }
 @media (max-width: 720px) {
-  .book-card { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
+  .book-card { grid-template-columns: 120px minmax(0, 1fr); grid-template-rows: auto; gap: 16px; padding: 16px; }
   .book-cover { --shelf-h: 180px; width: 120px; grid-row: 1; }
+  .book-nav { grid-column: 1 / -1; grid-row: 3; }
   .book-meta { grid-column: 2; grid-row: 1; }
   .book-about { grid-column: 1 / -1; grid-row: 2; }
   .book-card .series-facts { grid-template-columns: minmax(0, 1fr); }
   .book-nav .btn { flex: 1; }
+}
+
+/* Phones: the hint about read volumes goes under the first board heading instead of squeezing next to it. */
+@media (max-width: 720px) {
+  .section-head:has(.hint) { flex-wrap: wrap; row-gap: 8px; margin-bottom: 10px; }
+  .section-head .hint { flex-basis: 100%; }
 }

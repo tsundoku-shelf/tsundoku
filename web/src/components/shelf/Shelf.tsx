@@ -16,10 +16,10 @@ export type ShelfEntry = {
 }
 
 /** One row of items standing on a board, with a small tag under each item. Nothing scrolls or clips, so a fanned bundle can reach over its neighbours. */
-export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; height?: number; label?: string }) {
+export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; height?: number; label?: string; /** Gap between the items in px, to line up several boards (opt-in). */ gap?: number }) {
   const hasTags = entries.some((e) => e.tag || e.below)
   return (
-    <div className="shelf" style={height ? ({ '--shelf-h': `${height}px` } as CSSProperties) : undefined}>
+    <div className="shelf" style={height || gap !== undefined ? ({ ...(height ? { '--shelf-h': `${height}px` } : {}), ...(gap !== undefined ? { '--gap': `${gap}px` } : {}) } as CSSProperties) : undefined}>
       <div className="shelf-scroll" role="group" aria-label={label}>
         <div className="shelf-inner">
           <div className="shelf-items">

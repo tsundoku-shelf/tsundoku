@@ -8,7 +8,7 @@ import { EditSheet } from '../components/metadata/EditSheet'
 import { Cover } from '../components/shelf/Cover'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
-import { splitRows, useWidth } from '../components/shelf/rows'
+import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
 import { PencilIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
@@ -74,9 +74,10 @@ export default function SeriesPage() {
   const compact = useMedia(COMPACT_QUERY)
   const books = q.data?.books
   const items = useMemo(() => shelfItems(books ?? [], vs), [books, vs])
-  const rows = useMemo(() => {
+  const { rows, gap } = useMemo(() => {
     const m = shelfMetrics(compact)
-    return splitRows(items, width, () => m.cover, m.gap, m.pad)
+    const rows = splitRows(items, width, () => m.cover, m.gap, m.pad)
+    return { rows, gap: justifyGap(rows, width, m.cover, m.gap, m.pad) }
   }, [items, width, compact])
   const request = useMutation({
     mutationFn: (numbers?: number[]) =>
@@ -142,6 +143,7 @@ export default function SeriesPage() {
       </div>
       {series && (
         <section className={`series-card${series.summary ? '' : ' bare'}`} aria-label={t('metadata.about')}>
+          <div className="series-main">
           <span className="series-cover">
             <Cover src={series.cover_url} title={series.title} />
           </span>
@@ -165,21 +167,22 @@ export default function SeriesPage() {
               ))}
             </dl>
           </div>
+          </div>
+          {vs && (
+            <VolumesBar
+              status={vs}
+              onShelf={books?.length ?? series.book_count}
+              lang={lang}
+              busy={request.isPending}
+              done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
+              error={request.error}
+              onRequestAll={() => request.mutate(undefined)}
+            />
+          )}
         </section>
       )}
       {q.isError && (
         <p className="error">{q.error instanceof ApiError && q.error.status === 404 ? t('library.notFound') : t('errors.network')}</p>
-      )}
-      {series && vs && (
-        <VolumesBar
-          status={vs}
-          onShelf={books?.length ?? series.book_count}
-          lang={lang}
-          busy={request.isPending}
-          done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
-          error={request.error}
-          onRequestAll={() => request.mutate(undefined)}
-        />
       )}
       <div ref={box} className="shelves">
         {rows.map((row, i) => {
@@ -188,9 +191,10 @@ export default function SeriesPage() {
             <section key={i} aria-label={range}>
               <div className="section-head">
                 <h2 className="label">{range}</h2>
-                {i === 0 && <span className="meta">{t('library.readHint')}</span>}
+                {i === 0 && <span className="meta hint">{t('library.readHint')}</span>}
               </div>
               <Shelf
+                gap={gap}
                 entries={row.map((it) =>
                   it.type === 'book'
                     ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined)
