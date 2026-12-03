@@ -159,7 +159,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     [real, ratio],
   )
   const double = !narrow && (s.pages === 'double' || (s.pages === 'auto' && ratio <= 1 && w > h && w >= 900))
-  const spreads = useMemo(() => buildSpreads(layout, double, s.coverAlone), [layout, double, s.coverAlone])
+  const spreads = useMemo(() => buildSpreads(layout, double, s.coverAlone, undefined, rtl), [layout, double, s.coverAlone, rtl])
   const index = spreadIndexOf(spreads, page)
   const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit)
   // Spreads (whole double-page artworks) always slide.
@@ -389,6 +389,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     const sp = spreads[i]
     const still = (p: PageInfo, half?: 'left' | 'right') => <PdfPage page={p} w={real[p.n - 1].width} h={real[p.n - 1].height} half={half} current={false} zoom={1} query="" focus={null} select={false} numbers={s.pageNumbers} />
     if (sp.wide) return still(sp.pages[0], side)
+    if (sp.blank) return side === sp.blank ? <span className="curl-void" /> : still(sp.pages[0])
     if (sp.pages.length === 2) {
       const ordered = rtl ? [sp.pages[1], sp.pages[0]] : sp.pages
       return still(ordered[side === 'left' ? 0 : 1])

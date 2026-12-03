@@ -127,6 +127,13 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .cspread { position: absolute; inset: 0; background: var(--rd-page); box-shadow: var(--spread-shadow); }
 .cspread::after { content: ''; position: absolute; inset: 0; border: var(--spread-border); pointer-events: none; }
 .cspread-pages { position: absolute; inset: 0; display: flex; }
+.cspread-closed { background: transparent; box-shadow: none; }
+.cspread-closed::after { display: none; }
+.cslot-solo { box-shadow: var(--spread-shadow); }
+.cslot-solo::after { content: ''; position: absolute; inset: 0; border: var(--spread-border); pointer-events: none; }
+/* The empty side of a closed book on a curling sheet is the desk, opaque so the page beneath does not show through. */
+.curl-face:has(> .curl-void) { background: var(--rd-bg); }
+.curl-face:has(> .curl-void) .curl-spine { display: none; }
 .cslot { position: relative; flex: 1 1 0; min-width: 0; }
 .cpage { position: absolute; inset: 0; overflow: hidden; background: var(--rd-page); }
 .cpage-img { position: absolute; inset: 0 0 22px 0; }
