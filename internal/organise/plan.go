@@ -209,11 +209,12 @@ func fileExt(p string) string {
 }
 
 // token summarises what a plan depends on, so a cached plan can be told from a stale one.
+// Volume numbers are REAL (10.5); they are scaled to integers so the sum scans into an int64.
 func (s *Service) token(ctx context.Context, l libInfo) (string, error) {
 	var bn, bl int64
 	var bmax string
 	if err := s.DB.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(MAX(updated_at), ''), COALESCE(SUM(LENGTH(path) + LENGTH(title) + COALESCE(year, 0) + COALESCE(number, 0) * 10), 0)
+		SELECT COUNT(*), COALESCE(MAX(updated_at), ''), COALESCE(SUM(LENGTH(path) + LENGTH(title) + COALESCE(year, 0) + CAST(ROUND(COALESCE(number, 0) * 1000) AS INTEGER)), 0)
 		FROM books WHERE library_id = ?`, l.ID).Scan(&bn, &bmax, &bl); err != nil {
 		return "", err
 	}
