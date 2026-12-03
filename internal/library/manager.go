@@ -29,6 +29,10 @@ type Manager struct {
 	// AfterScan, if set, is called after every successful scan, e.g. to queue metadata lookups for
 	// what the scan added. It runs in the scan's goroutine; Wait waits for it.
 	AfterScan func(ctx context.Context, libID int64)
+	// OnAdded, if set, is called after a successful scan with the IDs of the books it added, e.g. to queue
+	// format conversions. It is not called for the first scan of a library (its existing collection is
+	// not "new") nor when nothing was added. It runs in the scan's goroutine, before AfterScan.
+	OnAdded func(ctx context.Context, libID int64, bookIDs []int64)
 
 	mu     sync.Mutex
 	status map[int64]*Status
@@ -83,6 +87,9 @@ func (m *Manager) Start(libID int64, force bool) error {
 		} else {
 			log.Info("scan finished", "added", res.Added, "updated", res.Updated, "moved", res.Moved,
 				"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "took", res.Duration)
+			if m.OnAdded != nil && !res.Initial && len(res.AddedIDs) > 0 {
+				m.OnAdded(m.ctx, libID, res.AddedIDs)
+			}
 			if m.AfterScan != nil {
 				m.AfterScan(m.ctx, libID)
 			}

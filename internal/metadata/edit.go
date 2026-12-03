@@ -593,7 +593,7 @@ func (s *Service) resetTitle(ctx context.Context, tx queryer, t Target) error {
 	if err := tx.QueryRowContext(ctx, `SELECT path FROM books WHERE id = ?`, t.ID).Scan(&path); err != nil {
 		return err
 	}
-	title = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	title = library.Stem(filepath.Base(path))
 	_, err := tx.ExecContext(ctx, `UPDATE books SET title = ?, updated_at = datetime('now') WHERE id = ?`, title, t.ID)
 	return err
 }

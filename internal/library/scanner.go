@@ -76,6 +76,11 @@ type Result struct {
 	Unchanged int           `json:"unchanged"`
 	Failed    int           `json:"failed"` // files listed with a scan_error
 	Duration  time.Duration `json:"duration_ns"`
+
+	// AddedIDs are the IDs of the books this scan added (not moved ones), for hooks such as format
+	// conversion. Initial: it was the first scan of the library, which found its existing collection.
+	AddedIDs []int64 `json:"-"`
+	Initial  bool    `json:"-"`
 }
 
 // Scanner keeps the database in sync with the files of a library.
@@ -89,6 +94,9 @@ type Scanner struct {
 	DataDir string // thumbnails go to DataDir/covers
 	Workers int    // parallel file readers; default: number of CPUs, at least 4
 	Log     *slog.Logger
+	// Gate, if set, is held for reading during a scan, so that a format conversion swaps a file
+	// only while no scan of its library is walking the folder.
+	Gate *Gate
 
 	nfoCache sync.Map // author.nfo path -> cachedAuthorNFO
 }
@@ -172,6 +180,16 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	if err != nil {
 		return res, err
 	}
+	if s.Gate != nil {
+		mu := s.Gate.For(lib.ID)
+		mu.RLock()
+		defer mu.RUnlock()
+	}
+	var lastScan sql.NullString
+	if err := s.DB.QueryRowContext(ctx, `SELECT last_scan_at FROM libraries WHERE id = ?`, lib.ID).Scan(&lastScan); err != nil {
+		return res, err
+	}
+	res.Initial = !lastScan.Valid
 	existing, err := s.loadBooks(ctx, lib.ID)
 	if err != nil {
 		return res, err
@@ -311,7 +329,8 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			}
 		}
 		isNew := it.bookID == 0
-		if err := w.store(ctx, it); err != nil {
+		id, err := w.store(ctx, it)
+		if err != nil {
 			return res, fmt.Errorf("store %s: %w", it.path, err)
 		}
 		switch {
@@ -319,6 +338,7 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			res.Moved++
 		case isNew:
 			res.Added++
+			res.AddedIDs = append(res.AddedIDs, id)
 		default:
 			res.Updated++
 		}

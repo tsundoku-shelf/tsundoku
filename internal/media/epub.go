@@ -279,3 +279,46 @@ func stripTags(s string) string {
 	}
 	return strings.Join(strings.Fields(b.String()), " ")
 }
+
+// EPUBSpineCount returns the number of reading-order items (spine itemrefs that point to a manifest
+// entry) of the EPUB at p. It is what a conversion checks to see that its output has content.
+func EPUBSpineCount(p string) (int, error) {
+	rc, err := zip.OpenReader(p)
+	if err != nil {
+		return 0, err
+	}
+	defer rc.Close()
+	a := newZipArchive(rc)
+	files, err := a.ReadFiles([]string{"META-INF/container.xml"}, 1<<20)
+	if err != nil {
+		return 0, err
+	}
+	var c epubContainer
+	if err := xml.Unmarshal(files["META-INF/container.xml"], &c); err != nil || len(c.Rootfiles) == 0 {
+		return 0, fmt.Errorf("invalid EPUB: missing META-INF/container.xml")
+	}
+	opfPath := c.Rootfiles[0].FullPath
+	files, err = a.ReadFiles([]string{opfPath}, 16<<20)
+	if err != nil {
+		return 0, err
+	}
+	data, ok := files[opfPath]
+	if !ok {
+		return 0, fmt.Errorf("invalid EPUB: %s not found", opfPath)
+	}
+	var pkg opfPackage
+	if err := xml.Unmarshal(data, &pkg); err != nil {
+		return 0, fmt.Errorf("invalid OPF: %w", err)
+	}
+	manifest := make(map[string]bool, len(pkg.Manifest))
+	for _, it := range pkg.Manifest {
+		manifest[it.ID] = true
+	}
+	n := 0
+	for _, it := range pkg.Spine {
+		if manifest[it.IDRef] {
+			n++
+		}
+	}
+	return n, nil
+}
