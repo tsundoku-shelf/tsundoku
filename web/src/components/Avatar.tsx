@@ -38,7 +38,7 @@ export function Avatar({
       </svg>
     )
   } else {
-    inner = initialOf(user)
+    inner = <span className="avatar-initial">{initialOf(user)}</span>
   }
   return (
     <span className={`avatar-pic${url && broken !== url ? ' is-img' : ''} ${className}`.trim()} style={style} aria-hidden="true">
