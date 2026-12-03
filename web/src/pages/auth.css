@@ -95,17 +95,17 @@
 [data-theme='tusche'] .au .au-form label.au-field { font-weight: 700; text-transform: uppercase; letter-spacing: .05em; font-size: 12.5px; }
 .au-opt { font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .au-box { position: relative; display: block; }
-.au input.au-input {
+:is(.au, .ac) :is(input, select).au-input {
   display: block; width: 100%; height: 48px; padding: 0 14px; font-size: 16px; font-weight: 400; text-transform: none; letter-spacing: 0;
   color: var(--fg); background: var(--input-bg); border: var(--auth-field-border); border-radius: var(--auth-field-radius); outline: none;
   transition: border-color .15s, box-shadow .15s, translate .15s;
 }
-.au input.au-input::placeholder { color: var(--muted); opacity: .55; }
-.au input.au-input:focus-visible { border-color: var(--focus); box-shadow: var(--auth-field-focus-shadow); translate: var(--auth-field-focus-shift); }
-.au input.au-input.has-affix { padding-right: 96px; }
-.au input.au-input.has-eye { padding-right: 48px; }
-.au input.au-input.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; font-size: 14.5px; }
-.au input.au-input.center { text-align: center; letter-spacing: .2em; font-size: 20px; }
+:is(.au, .ac) input.au-input::placeholder { color: var(--muted); opacity: .55; }
+:is(.au, .ac) :is(input, select).au-input:focus-visible { border-color: var(--focus); box-shadow: var(--auth-field-focus-shadow); translate: var(--auth-field-focus-shift); }
+:is(.au, .ac) input.au-input.has-affix { padding-right: 96px; }
+:is(.au, .ac) input.au-input.has-eye { padding-right: 48px; }
+:is(.au, .ac) input.au-input.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; font-size: 14.5px; }
+:is(.au, .ac) input.au-input.center { text-align: center; letter-spacing: .2em; font-size: 20px; }
 .au-affix {
   position: absolute; right: 6px; top: 0; bottom: 0; margin: auto 0; height: var(--auth-affix-h); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
   font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--auth-affix-fg); background: var(--auth-affix-bg);
@@ -170,7 +170,7 @@
 @keyframes auFade { from { opacity: 0; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) {
   .au-in, .au-lean, .au-new, .au-take-a > .au-hopper, .au-take-b > .au-hopper, .au-rot-in, .au .au-form, .au-match { animation: none !important; }
-  .au-hopper, .au-sp, .au-pile .au-sp, .au-knob, .au .au-btn, .au input.au-input { transition: none; }
+  .au-hopper, .au-sp, .au-pile .au-sp, .au-knob, .au .au-btn, :is(.au, .ac) :is(input, select).au-input { transition: none; }
 }
 
 /* Wide screens: scene panel on the left, form column centred on the right */

@@ -19,6 +19,10 @@ export type User = {
   has_password: boolean
   sso: boolean
   theme: string
+  /** '' = initials, 'm1'..'m11' = a built-in motif, 'upload' = an uploaded picture. */
+  avatar: string
+  /** Changes with every avatar update; added to the image URL as a cache buster. */
+  avatar_version: number
 }
 
 export type Identity = { id: number; issuer: string; email: string | null; created_at: string; last_login_at: string | null }
@@ -173,6 +177,11 @@ export async function api<T = void>(method: string, path: string, body?: unknown
 /** Sends a file as the raw request body (cover upload); the server reads the image type from the bytes. */
 export async function apiUpload<T = void>(method: string, path: string, file: File): Promise<T> {
   return request<T>(method, path, { 'Content-Type': file.type || 'application/octet-stream' }, file)
+}
+
+/** Sends a multipart form (avatar upload); the browser sets the boundary. */
+export async function apiForm<T = void>(method: string, path: string, form: FormData): Promise<T> {
+  return request<T>(method, path, undefined, form)
 }
 
 async function request<T>(method: string, path: string, headers: Record<string, string> | undefined, body: BodyInit | undefined): Promise<T> {

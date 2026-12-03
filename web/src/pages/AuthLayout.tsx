@@ -137,3 +137,31 @@ export function PasswordInput({ shown, onToggle, ...props }: { shown: boolean; o
     </span>
   )
 }
+
+/** 0 = too short, 4 = very good. A length-based guess, plus a bonus for spaces or non-letters. */
+function strength(pw: string, min: number) {
+  if (pw.length < min) return 0
+  if (pw.length >= min + 10) return 4
+  if (pw.length >= min + 4) return /\s|[^a-zA-Z]/.test(pw) ? 3 : 2
+  return 1
+}
+const strengthKeys = ['short', 'weak', 'okay', 'good', 'great'] as const
+
+/** Four-segment strength bar with a word, for a new password. */
+export function StrengthMeter({ password, minLength }: { password: string; minLength: number }) {
+  const { t } = useTranslation()
+  const score = strength(password, minLength)
+  const segClass = score <= 1 ? 'weak' : score === 2 ? 'mid' : 'good'
+  return (
+    <span className="au-meter">
+      <span className="au-segs" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className={`au-seg${password && i < Math.max(score, 1) ? ` ${segClass}` : ''}`} />
+        ))}
+      </span>
+      <span className="au-strength" aria-live="polite">
+        {password && t(`setup.strength.${strengthKeys[score]}`)}
+      </span>
+    </span>
+  )
+}

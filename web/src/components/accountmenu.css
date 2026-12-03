@@ -1,0 +1,96 @@
+/* Avatar button and menu in the header. Colours, radii and shadows come from the theme tokens. */
+.account-menu { position: relative; margin-left: auto; flex: none; }
+.account-btn {
+  display: block;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--avatar-border);
+  border-radius: var(--avatar-radius);
+  background: none;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+.account-btn .avatar-pic { border: 0; border-radius: inherit; }
+.account-btn.current, .account-btn[aria-expanded='true'] { box-shadow: var(--avatar-ring); }
+
+.am-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 12px);
+  z-index: 30;
+  width: min(300px, calc(100vw - 24px));
+  padding: 8px;
+  background: var(--menu-bg);
+  color: var(--menu-fg);
+  border: var(--menu-border);
+  border-radius: var(--account-menu-radius);
+  box-shadow: var(--menu-shadow);
+  transform-origin: top right;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14.5px;
+}
+.am-panel :focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.am-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 14px; }
+.am-who { min-width: 0; }
+.am-name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.am-sub { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.am-sep { height: 0; border-top: var(--row-line); margin: 6px 4px; }
+.am-label { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.am-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--account-menu-item-radius);
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-weight: var(--account-menu-weight);
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.am-item:hover { background: var(--menu-hover-bg); }
+.am-panel svg { flex: none; color: var(--muted); }
+.am-danger, .am-danger svg { color: var(--danger); }
+.am-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 4px 6px 6px;
+  padding: var(--seg-pad);
+  background: var(--seg-bg);
+  border-radius: var(--account-seg-radius);
+  border: var(--account-seg-border);
+}
+.am-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--account-seg-item-radius);
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--seg-fg);
+  text-transform: var(--caps);
+  cursor: pointer;
+}
+.am-opt.on { background: var(--seg-active-bg); color: var(--seg-active-fg); box-shadow: var(--seg-shadow); }
+.am-swatch { width: 12px; height: 12px; border-radius: var(--r-pill); background: var(--accent); border: var(--account-swatch-border); }
+@media (max-width: 720px) {
+  .account-menu { margin-left: auto; }
+}

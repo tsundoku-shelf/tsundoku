@@ -2,46 +2,52 @@ import { useTranslation } from 'react-i18next'
 import type { User } from '../api'
 import { useSetTheme } from '../auth'
 import { themes } from '../themes'
+import { TickIcon } from './icons'
 
-/** One preview button per theme, each drawn with its own tokens. */
+/** One preview card per theme, each drawn with its own tokens; picking one is saved on the account. */
 export function ThemePicker({ user }: { user: User }) {
   const { t } = useTranslation()
   const set = useSetTheme()
   const active = themes.some((th) => th.id === user.theme) ? user.theme : themes[0].id
   return (
-    <section className="card" aria-labelledby="h-appearance">
-      <h2 id="h-appearance">{t('account.appearance')}</h2>
-      <div className="swatches">
+    <section className="ac-card" aria-labelledby="h-appearance">
+      <div className="ac-card-head">
+        <h2 id="h-appearance">{t('account.appearance')}</h2>
+        <p>{t('account.appearanceHint')}</p>
+      </div>
+      <div className="ac-themes">
         {themes.map((th) => (
-          <button
-            key={th.id}
-            type="button"
-            className="swatch"
-            data-theme={th.id}
-            aria-pressed={active === th.id}
-            onClick={() => set.mutate(th.id)}
-          >
-            <span className="swatch-head" aria-hidden="true">
-              <span className="swatch-logo">Tsundoku</span>
-              <span className="swatch-dot" />
-            </span>
-            <span className="swatch-body" aria-hidden="true">
-              <span className="swatch-spines">
-                <i style={{ background: 'var(--spine-1-bg)', height: 38 }} />
-                <i style={{ background: 'var(--spine-2-bg)', height: 32 }} />
-                <i style={{ background: 'var(--spine-3-bg)', height: 40 }} />
-                <i style={{ background: 'var(--spine-4-bg)', height: 34 }} />
+          <button key={th.id} type="button" className="ac-theme" aria-pressed={active === th.id} onClick={() => set.mutate(th.id)}>
+            <span className="ac-tp" data-theme={th.id} aria-hidden="true">
+              <span className="ac-tp-bar">
+                <span className="ac-tp-logo">Tsundoku</span>
+                <span className="ac-tp-dot" />
               </span>
-              <span className="swatch-board" />
+              <span className="ac-tp-shelf">
+                <i style={{ background: 'var(--spine-1-bg)', height: 46 }} />
+                <i style={{ background: 'var(--spine-2-bg)', height: 38 }} />
+                <i style={{ background: 'var(--spine-3-bg)', height: 50 }} />
+                <i style={{ background: 'var(--spine-4-bg)', height: 42 }} />
+                <i style={{ background: 'var(--spine-5-bg)', height: 36 }} />
+              </span>
+              <span className="ac-tp-board" />
             </span>
-            <span className="swatch-name">
+            <span className="ac-theme-name">
               {t(th.labelKey)}
-              {active === th.id && <span aria-hidden="true"> ✓</span>}
+              {active === th.id && (
+                <span className="ac-check" aria-hidden="true">
+                  <TickIcon size={13} />
+                </span>
+              )}
             </span>
           </button>
         ))}
       </div>
-      {set.isError && <p className="error" role="alert">{t('errors.network')}</p>}
+      {set.isError && (
+        <p className="error" role="alert">
+          {t('errors.network')}
+        </p>
+      )}
     </section>
   )
 }

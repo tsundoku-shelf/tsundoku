@@ -3,17 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../api'
 import { useResetSession } from '../auth'
-import { AuthForm, AuthHead, AuthLayout, CheckIcon, ChevronLeft, ChevronRight, PasswordInput, PasteIcon } from './AuthLayout'
+import { AuthForm, AuthHead, AuthLayout, CheckIcon, ChevronLeft, ChevronRight, PasswordInput, PasteIcon, StrengthMeter } from './AuthLayout'
 import { errorText } from './errors'
-
-/** 0 = too short, 4 = very good. A length-based guess, plus a bonus for spaces or non-letters. */
-function strength(pw: string, min: number) {
-  if (pw.length < min) return 0
-  if (pw.length >= min + 10) return 4
-  if (pw.length >= min + 4) return /\s|[^a-zA-Z]/.test(pw) ? 3 : 2
-  return 1
-}
-const strengthKeys = ['short', 'weak', 'okay', 'good', 'great'] as const
 
 const canPaste = () => typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
 
@@ -60,9 +51,6 @@ export default function Setup({ minLength }: { minLength: number }) {
     setTake((n) => n + 1) // only a visual: the request is not delayed
     setup.mutate()
   }
-
-  const score = strength(form.password, minLength)
-  const segClass = score <= 1 ? 'weak' : score === 2 ? 'mid' : 'good'
 
   return (
     <AuthLayout added={step === 2} take={take}>
@@ -130,16 +118,7 @@ export default function Setup({ minLength }: { minLength: number }) {
               value={form.password}
               onChange={set('password')}
             />
-            <span className="au-meter">
-              <span className="au-segs" aria-hidden="true">
-                {[0, 1, 2, 3].map((i) => (
-                  <span key={i} className={`au-seg${form.password && i < Math.max(score, 1) ? ` ${segClass}` : ''}`} />
-                ))}
-              </span>
-              <span className="au-strength" aria-live="polite">
-                {form.password && t(`setup.strength.${strengthKeys[score]}`)}
-              </span>
-            </span>
+            <StrengthMeter password={form.password} minLength={minLength} />
             <span className="au-hint">{t('fields.passwordHint', { count: minLength })}</span>
           </label>
           <label className="au-field">

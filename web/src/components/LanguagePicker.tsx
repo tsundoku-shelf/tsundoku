@@ -67,16 +67,14 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
     )
   }
   return (
-    <section className="card" aria-labelledby="h-language">
-      <h2 id="h-language">{t('account.language')}</h2>
-      <div className="form">
-        <select aria-labelledby="h-language" aria-describedby="language-hint" value={choice} onChange={(e) => change(e.target.value)}>
-          {options}
-        </select>
-        <p id="language-hint" className="muted">
-          {t('account.languageHint')}
-        </p>
+    <section className="ac-card" aria-labelledby="h-language">
+      <div className="ac-card-head">
+        <h2 id="h-language">{t('account.language')}</h2>
+        <p id="language-hint">{t('account.languageHint')}</p>
       </div>
+      <select className="au-input" aria-labelledby="h-language" aria-describedby="language-hint" value={choice} onChange={(e) => change(e.target.value)}>
+        {options}
+      </select>
     </section>
   )
 }

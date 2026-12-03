@@ -10,7 +10,10 @@
     "main": "Hauptnavigation",
     "account": "Konto",
     "metadata": "Metadaten",
-    "downloads": "Downloads"
+    "downloads": "Downloads",
+    "menu": "Kontomenü",
+    "myAccount": "Mein Konto",
+    "admin": "Verwaltung"
   },
   "fields": {
     "username": "Benutzername",
@@ -111,7 +114,7 @@
     "changePassword": "Passwort ändern",
     "passwordChanged": "Passwort geändert. Alle anderen Geräte wurden abgemeldet.",
     "sessions": "Angemeldete Geräte",
-    "thisDevice": "dieses Gerät",
+    "thisDevice": "Dieses Gerät",
     "unknownDevice": "Unbekanntes Gerät",
     "lastSeen": "zuletzt aktiv {{when}}",
     "revoke": "Abmelden",
@@ -119,6 +122,20 @@
     "noPassword": "Dein Konto meldet sich über Single Sign-on an und hat kein Passwort. Du kannst eins festlegen, z. B. für den Fall, dass der Anmeldedienst ausfällt.",
     "setPassword": "Passwort festlegen",
     "appearance": "Darstellung",
+    "sections": "Kontobereiche",
+    "section": {
+      "profile": "Profil",
+      "password": "Passwort",
+      "security": "Sicherheit",
+      "devices": "Geräte"
+    },
+    "profileHint": "So sehen dich andere in Tsundoku.",
+    "usernameHint": "@{{username}} · Damit meldest du dich an.",
+    "appearanceHint": "Gilt für dieses Konto auf allen Geräten.",
+    "passwordHint": "Nach dem Ändern bleibst du nur auf diesem Gerät angemeldet.",
+    "sessionsHint": "Hier bist du gerade angemeldet. Unbekannt? Melde das Gerät ab und ändere dein Passwort.",
+    "revokeOthersHint": "Alle anderen Sitzungen auf einmal beenden.",
+    "activeNow": "gerade aktiv",
     "language": "Sprache",
     "languageHint": "Die Sprache der Oberfläche auf diesem Gerät.",
     "languageAuto": "Automatisch (Browser)"
@@ -221,7 +238,17 @@
     "createCodes": "Codes erstellen",
     "codesTitle": "Speichere deine Wiederherstellungscodes",
     "codesText": "Wenn du deine Passkeys und die Authenticator-App verlierst, kannst du dich mit jedem dieser Codes einmal anmelden. Bewahre sie sicher auf, z. B. in deinem Passwortmanager. Sie werden nur jetzt angezeigt.",
-    "codesSaved": "Ich habe sie gespeichert"
+    "codesSaved": "Ich habe sie gespeichert",
+    "hint": "Ein zweiter Faktor sorgt dafür, dass ein Passwort allein nicht reicht.",
+    "protectedTitle": "Dein Konto ist geschützt.",
+    "unprotectedTitle": "Dein Konto ist noch nicht voll geschützt.",
+    "passkeyCount_one": "{{count}} Passkey",
+    "passkeyCount_other": "{{count}} Passkeys",
+    "notSetUp": "Nicht eingerichtet",
+    "statusOn": "Aktiv",
+    "add": "Hinzufügen",
+    "renew": "Neu erzeugen",
+    "recoveryHint": "Für den Fall, dass du keinen Zugriff auf deine anderen Anmeldewege hast."
   },
   "sso": {
     "linked": "{{provider}}-Konten",
@@ -243,7 +270,12 @@
       "disabled": "Dieses Konto ist deaktiviert.",
       "setup": "Tsundoku ist noch nicht eingerichtet. Lege zuerst das Admin-Konto an.",
       "server": "Die Anmeldung ist fehlgeschlagen."
-    }
+    },
+    "title": "Verknüpfte Konten",
+    "notLinked": "Noch nicht verknüpft.",
+    "linkedCount_one": "{{count}} Konto verknüpft.",
+    "linkedCount_other": "{{count}} Konten verknüpft.",
+    "linkShort": "Verknüpfen"
   },
   "themes": {
     "papier": "Papier",
@@ -816,6 +848,34 @@
       "confirmFor": "{{title}} nehmen",
       "more_one": "{{count}} weiteren zeigen",
       "more_other": "{{count}} weitere zeigen"
+    }
+  },
+  "avatar": {
+    "label": "Avatar",
+    "hint": "Ein Motiv aus der Sammlung oder ein eigenes Bild.",
+    "change": "Avatar ändern",
+    "title": "Avatar wählen",
+    "subtitle": "Die Motive passen sich dem Theme an.",
+    "initials": "Initialen",
+    "current": "Dein hochgeladenes Bild",
+    "uploadTitle": "Eigenes Bild hochladen",
+    "uploadText": "Hierher ziehen oder auswählen. PNG, JPG oder WebP, bis 5 MB, wird quadratisch zugeschnitten.",
+    "chooseFile": "Bild auswählen",
+    "apply": "Übernehmen",
+    "errorType": "Bitte wähle ein PNG-, JPEG- oder WebP-Bild.",
+    "errorSize": "Das Bild ist größer als 5 MB.",
+    "motifs": {
+      "m1": "Offenes Buch",
+      "m2": "Bücherstapel",
+      "m3": "Lesebrille",
+      "m4": "Teetasse",
+      "m5": "Lesezeichen",
+      "m6": "Mond",
+      "m7": "Katze",
+      "m8": "Leselampe",
+      "m9": "Feder",
+      "m10": "Sprechblase",
+      "m11": "Blitz"
     }
   }
 }

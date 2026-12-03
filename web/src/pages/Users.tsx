@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Library, type Role, type User } from '../api'
+import { Avatar } from '../components/Avatar'
 import { errorText } from './errors'
 
 type Draft = {
@@ -58,8 +59,13 @@ export default function Users({ me, minLength }: { me: User; minLength: number }
             {users.data?.map((u) => (
               <tr key={u.id} className={u.disabled ? 'disabled' : undefined}>
                 <td>
-                  <strong>{u.username}</strong>
-                  {u.display_name && <div className="muted small">{u.display_name}</div>}
+                  <div className="user-cell">
+                    <Avatar user={u} size={36} />
+                    <div>
+                      <strong>{u.username}</strong>
+                      {u.display_name && <div className="muted small">{u.display_name}</div>}
+                    </div>
+                  </div>
                 </td>
                 <td>
                   {t(`roles.${u.role}`)}

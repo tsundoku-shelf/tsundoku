@@ -33,6 +33,7 @@ type authAPI struct {
 	setupMu    sync.Mutex
 	ceremonies *auth.Ceremonies
 	publicURL  *url.URL
+	dataDir    string   // avatars live in <dataDir>/avatars
 	rps        sync.Map // origin -> *webauthn.WebAuthn
 	// passwordLogin is false when single sign-on replaces password sign-in.
 	passwordLogin bool
@@ -50,6 +51,8 @@ func (a *authAPI) publicRoutes(r chi.Router) {
 func (a *authAPI) userRoutes(r chi.Router) {
 	r.Get("/auth/me", a.me)
 	r.Patch("/auth/me", a.updateMe)
+	r.Post("/auth/me/avatar", a.uploadAvatar)
+	r.Get("/users/{id}/avatar", a.avatar)
 	r.Post("/auth/password", a.changePassword)
 	r.Get("/auth/sessions", a.listSessions)
 	r.Delete("/auth/sessions", a.deleteOtherSessions)
@@ -281,6 +284,7 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		DisplayName *string `json:"display_name"`
 		Theme       *string `json:"theme"`
+		Avatar      *string `json:"avatar"` // "" or a built-in motif; uploads go to POST /auth/me/avatar
 	}
 	if !decode(w, r, &in) {
 		return
@@ -293,7 +297,18 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid theme")
 		return
 	}
+	if in.Avatar != nil && *in.Avatar != "" && !motifPattern.MatchString(*in.Avatar) {
+		writeError(w, http.StatusBadRequest, "invalid avatar")
+		return
+	}
 	u := currentUser(r)
+	if in.Avatar != nil {
+		if err := a.store.SetAvatar(r.Context(), u.ID, *in.Avatar); err != nil {
+			serverError(w, err)
+			return
+		}
+		removeAvatarFile(a.dataDir, u.ID)
+	}
 	if in.DisplayName != nil {
 		if err := a.store.SetDisplayName(r.Context(), u.ID, optString(*in.DisplayName)); err != nil {
 			serverError(w, err)

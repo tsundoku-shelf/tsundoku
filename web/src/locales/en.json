@@ -10,7 +10,10 @@
     "main": "Main navigation",
     "account": "Account",
     "metadata": "Metadata",
-    "downloads": "Downloads"
+    "downloads": "Downloads",
+    "menu": "Account menu",
+    "myAccount": "My account",
+    "admin": "Administration"
   },
   "fields": {
     "username": "Username",
@@ -111,7 +114,7 @@
     "changePassword": "Change password",
     "passwordChanged": "Password changed. All other devices were signed out.",
     "sessions": "Signed-in devices",
-    "thisDevice": "this device",
+    "thisDevice": "This device",
     "unknownDevice": "Unknown device",
     "lastSeen": "last active {{when}}",
     "revoke": "Sign out",
@@ -119,6 +122,20 @@
     "noPassword": "Your account signs in through single sign-on and has no password. You can set one, e.g. for when the sign-on provider is down.",
     "setPassword": "Set password",
     "appearance": "Appearance",
+    "sections": "Account sections",
+    "section": {
+      "profile": "Profile",
+      "password": "Password",
+      "security": "Security",
+      "devices": "Devices"
+    },
+    "profileHint": "How others see you in Tsundoku.",
+    "usernameHint": "@{{username}} · You sign in with this.",
+    "appearanceHint": "Applies to this account on all devices.",
+    "passwordHint": "After changing it, you stay signed in on this device only.",
+    "sessionsHint": "This is where you are signed in right now. Don't recognise one? Sign out that device and change your password.",
+    "revokeOthersHint": "End all other sessions at once.",
+    "activeNow": "active now",
     "language": "Language",
     "languageHint": "The language of the interface on this device.",
     "languageAuto": "Automatic (browser)"
@@ -221,7 +238,17 @@
     "createCodes": "Create codes",
     "codesTitle": "Save your recovery codes",
     "codesText": "If you lose your passkeys and authenticator app, each of these codes lets you sign in once. Keep them somewhere safe, e.g. in your password manager. They are shown only now.",
-    "codesSaved": "I saved them"
+    "codesSaved": "I saved them",
+    "hint": "A second factor means a password alone is not enough.",
+    "protectedTitle": "Your account is protected.",
+    "unprotectedTitle": "Your account is not fully protected.",
+    "passkeyCount_one": "{{count}} passkey",
+    "passkeyCount_other": "{{count}} passkeys",
+    "notSetUp": "Not set up",
+    "statusOn": "On",
+    "add": "Add",
+    "renew": "Generate new",
+    "recoveryHint": "In case you lose access to your other sign-in methods."
   },
   "sso": {
     "linked": "{{provider}} accounts",
@@ -243,7 +270,12 @@
       "disabled": "This account is disabled.",
       "setup": "Tsundoku is not set up yet. Create the admin account first.",
       "server": "The sign-in failed."
-    }
+    },
+    "title": "Linked accounts",
+    "notLinked": "Not linked yet.",
+    "linkedCount_one": "{{count}} account linked.",
+    "linkedCount_other": "{{count}} accounts linked.",
+    "linkShort": "Link"
   },
   "themes": {
     "papier": "Paper",
@@ -816,6 +848,34 @@
       "confirmFor": "Use {{title}}",
       "more_one": "Show {{count}} more",
       "more_other": "Show {{count}} more"
+    }
+  },
+  "avatar": {
+    "label": "Avatar",
+    "hint": "A motif from the collection or your own picture.",
+    "change": "Change avatar",
+    "title": "Choose avatar",
+    "subtitle": "The motifs adapt to the theme.",
+    "initials": "Initials",
+    "current": "Your uploaded picture",
+    "uploadTitle": "Upload your own picture",
+    "uploadText": "Drop it here or choose a file. PNG, JPEG or WebP, up to 5 MB, cropped to a square.",
+    "chooseFile": "Choose file",
+    "apply": "Apply",
+    "errorType": "Please choose a PNG, JPEG or WebP image.",
+    "errorSize": "The image is larger than 5 MB.",
+    "motifs": {
+      "m1": "Open book",
+      "m2": "Stack of books",
+      "m3": "Reading glasses",
+      "m4": "Teacup",
+      "m5": "Bookmark",
+      "m6": "Moon",
+      "m7": "Cat",
+      "m8": "Reading lamp",
+      "m9": "Quill",
+      "m10": "Speech bubble",
+      "m11": "Lightning"
     }
   }
 }

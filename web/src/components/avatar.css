@@ -1,0 +1,39 @@
+/* The avatar picture. Size comes from --av-size; colours, radius and border from the theme tokens
+   (--avatar-*, and --spine-N-* for the motifs). */
+.avatar-pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--av-size, 44px);
+  height: var(--av-size, 44px);
+  overflow: hidden;
+  border-radius: var(--avatar-radius);
+  border: var(--avatar-img-border);
+  background: var(--avatar-initials-bg);
+  color: var(--avatar-initials-fg);
+  font-family: var(--font-display);
+  font-size: calc(var(--av-size, 44px) * 0.42);
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+.avatar-pic.is-img { background: var(--surface-2); }
+.avatar-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-pic svg { width: 56%; height: 56%; }
+
+/* Avatar picker (the dialog frame is .ac-dialog in pages/account.css) */
+.av-top { display: flex; align-items: center; gap: 16px; }
+.av-top p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
+.av-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 4px; }
+.av-pick { aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--avatar-radius); background: none; box-shadow: none; cursor: pointer; display: grid; transition: transform 0.15s; }
+.av-pick .avatar-pic { width: 100%; height: 100%; }
+.av-pick:hover { transform: scale(1.06); }
+.av-pick[aria-pressed='true'] { box-shadow: var(--account-pick-on-shadow); translate: var(--account-pick-on-shift); }
+.av-drop { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; border: var(--account-drop-border); border-radius: var(--account-drop-radius); text-align: center; font-size: 13.5px; color: var(--muted); transition: background 0.15s; }
+.av-drop.over { background: var(--surface-2); }
+.av-drop b { color: var(--fg); font-size: 14.5px; }
+.av-file { font-size: 12.5px; color: var(--fg); overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .av-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 6px; }
+  .av-top .avatar-pic { --av-size: 56px !important; }
+}
