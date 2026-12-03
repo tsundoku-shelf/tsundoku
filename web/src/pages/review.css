@@ -17,24 +17,28 @@
 .review-actions .btn { height: auto; min-height: 38px; padding: 4px 8px; gap: 6px; font-size: 13px; white-space: normal; text-align: center; }
 .review-actions svg { width: 14px; height: 14px; }
 .review-cands, .candidates { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; align-content: start; min-width: 0; }
-/* With room, the compact cards sit side by side. */
-.review-cands { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; }
+/* One candidate per line; every card has the same height. */
+.review-cands { grid-template-columns: minmax(0, 1fr); }
 .review-local { color: var(--muted); }
 
 /* A candidate, one compact card; the best one is tinted (solid orange in Tusche), never outlined */
-.cand { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 10px 12px 10px 10px; min-width: 0; border: var(--ui-line); border-radius: var(--ui-radius); background: var(--surface); cursor: pointer; }
+.cand { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 10px 12px 10px 10px; min-width: 0; border: var(--ui-line); border-radius: var(--ui-radius); background: var(--surface); cursor: pointer; }
 .cand.best { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .cand.best .cand-authors, .cand.best .cand-facts dt { color: inherit; opacity: 0.85; }
 .cand-cover { --shelf-h: 84px; width: 56px; }
 .cand-cover .cover-fallback { font-size: 7px; padding: 3px; }
 .cand-main { display: grid; gap: 4px; justify-items: start; align-content: center; min-width: 0; max-width: 100%; }
-.cand-title { font-size: 14.5px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.cand-title { max-width: 100%; font-size: 14.5px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cand-authors { font-size: 12.5px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cand-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.cand-chips { display: flex; flex-wrap: nowrap; gap: 5px; max-width: 100%; overflow: hidden; }
+.cand-chip { flex: none; white-space: nowrap; }
 .cand-chip { display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; font-size: 11.5px; font-weight: 600; border-radius: 999px; background: color-mix(in srgb, currentColor 11%, transparent); }
 .score-row { display: inline-flex; align-items: center; gap: 8px; }
 .score-num { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cand-act { display: grid; gap: 6px; justify-items: stretch; width: 128px; }
+.cand-act { display: grid; gap: 6px; justify-items: stretch; min-width: 128px; }
+/* In the queue: one line per candidate, all the same height, buttons side by side */
+.review-cands .cand { height: 104px; box-sizing: border-box; padding-right: 14px; }
+.review-cands .cand-act { grid-auto-flow: column; grid-auto-columns: 132px; gap: 8px; width: auto; }
 .cand-act .btn { width: 100%; height: auto; min-height: 34px; padding: 4px 10px; font-size: 13px; gap: 6px; justify-content: center; }
 .cand-details svg { width: 14px; height: 14px; }
 .cand.best .cand-details { color: inherit; }
@@ -73,9 +77,11 @@
   .review-cover { --shelf-h: 84px; width: 56px; }
   .review-actions .btn { min-height: 42px; }
   .review-cands { grid-template-columns: minmax(0, 1fr); }
-  .cand { grid-template-columns: 52px minmax(0, 1fr); padding: 12px; }
+  .cand, .review-cands .cand { grid-template-columns: 52px minmax(0, 1fr); height: auto; padding: 12px; }
+  .cand-chips { flex-wrap: wrap; }
+  .cand-title { white-space: normal; }
   .cand-cover { --shelf-h: 78px; width: 52px; }
-  .cand-act { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; width: auto; }
+  .cand-act, .review-cands .cand-act { grid-column: 1 / -1; grid-auto-flow: row; grid-template-columns: 1fr 1fr; width: auto; }
   .cand-act .btn { min-height: 42px; }
   .cs-hero { grid-template-columns: 96px minmax(0, 1fr); }
   .cs-cover { --shelf-h: 144px; width: 96px; }
