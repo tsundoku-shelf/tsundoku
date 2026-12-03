@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/organise"
 )
 
@@ -148,11 +149,16 @@ func (a *organiseAPI) preview(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		With    string `json:"naming_template"`
 		Without string `json:"naming_template_noseries"`
+		Author  string `json:"naming_author"` // "" = as saved
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	res, err := a.svc.Preview(r.Context(), id, in.With, in.Without)
+	if !library.ValidAuthorOrder(in.Author) {
+		writeError(w, http.StatusBadRequest, "naming_author must be natural or sorted")
+		return
+	}
+	res, err := a.svc.Preview(r.Context(), id, in.With, in.Without, in.Author)
 	if err != nil {
 		organiseError(w, err)
 		return

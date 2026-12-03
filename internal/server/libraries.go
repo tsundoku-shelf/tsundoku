@@ -68,9 +68,12 @@ type libraryJSON struct {
 	OriginalsKeepDays int `json:"originals_keep_days"`
 	// NamingTemplate and NamingTemplateNoSeries name files of managed libraries (see library.ParseTemplate);
 	// null means standard.
-	NamingTemplate         *string          `json:"naming_template"`
-	NamingTemplateNoSeries *string          `json:"naming_template_noseries"`
-	Organise               *organise.Status `json:"organise,omitempty"` // only while an organise runs
+	NamingTemplate         *string `json:"naming_template"`
+	NamingTemplateNoSeries *string `json:"naming_template_noseries"`
+	// NamingAuthor is how {author} and the standard author folder are written: "natural" (J. R. R.
+	// Tolkien) or "sorted" (Tolkien, J. R. R.). Only book libraries use it; others always say "natural".
+	NamingAuthor string           `json:"naming_author"`
+	Organise     *organise.Status `json:"organise,omitempty"` // only while an organise runs
 	// Conversions counts the open conversion jobs of a managed library (the history page links to them).
 	Conversions *conversionSummary `json:"conversions,omitempty"`
 	LastScanAt  *string            `json:"last_scan_at"`
@@ -148,6 +151,7 @@ func librarySelect(u *auth.User) (string, []any) {
 	q := `
 	SELECT l.id, l.name, l.root_path, l.kind, l.mode, l.target_format, l.last_scan_at, l.writeback,
 	       l.convert_pdf, l.originals_keep_days, l.naming_template, l.naming_template_noseries,
+	       CASE WHEN l.kind = 'book' THEN l.naming_author ELSE 'natural' END,
 	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id AND ` + sv + `),
 	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `)
 	FROM libraries l WHERE ` + lv
@@ -157,7 +161,7 @@ func librarySelect(u *auth.User) (string, []any) {
 func (a *libraryAPI) scanLibrary(u *auth.User, row interface{ Scan(...any) error }) (libraryJSON, error) {
 	var l libraryJSON
 	err := row.Scan(&l.ID, &l.Name, &l.RootPath, &l.Kind, &l.Mode, &l.TargetFormat, &l.LastScanAt, &l.Writeback,
-		&l.ConvertPDF, &l.OriginalsKeepDays, &l.NamingTemplate, &l.NamingTemplateNoSeries, &l.SeriesCount, &l.BookCount)
+		&l.ConvertPDF, &l.OriginalsKeepDays, &l.NamingTemplate, &l.NamingTemplateNoSeries, &l.NamingAuthor, &l.SeriesCount, &l.BookCount)
 	if err == nil {
 		l.Scan = a.scans.Status(l.ID)
 		if a.organise != nil {
@@ -325,7 +329,11 @@ func normalizeNaming(w http.ResponseWriter, in ...*string) ([2]string, bool) {
 		if p == nil {
 			continue
 		}
-		n, err := library.NormalizeTemplate(*p)
+		norm := library.NormalizeTemplate
+		if i == 1 {
+			norm = library.NormalizeNoSeriesTemplate
+		}
+		n, err := norm(*p)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, fields[i]+": "+err.Error())
 			return out, false
@@ -333,6 +341,16 @@ func normalizeNaming(w http.ResponseWriter, in ...*string) ([2]string, bool) {
 		out[i] = n
 	}
 	return out, true
+}
+
+// validAuthorOrder checks the naming_author of a request (nil: not sent). It answers 400 and returns
+// false if the value is unknown.
+func validAuthorOrder(w http.ResponseWriter, in *string) bool {
+	if in != nil && *in != library.AuthorNatural && *in != library.AuthorSorted {
+		writeError(w, http.StatusBadRequest, "naming_author must be natural or sorted")
+		return false
+	}
+	return true
 }
 
 // checkPaths validates the folders of a library and returns them cleaned. self is the library being
@@ -413,6 +431,7 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		KeepDays     *int     `json:"originals_keep_days"` // default 30
 		Naming       *string  `json:"naming_template"`
 		NamingNoSer  *string  `json:"naming_template_noseries"`
+		NamingAuthor *string  `json:"naming_author"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -452,6 +471,13 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !validAuthorOrder(w, in.NamingAuthor) {
+		return
+	}
+	authorOrder := library.AuthorNatural
+	if in.NamingAuthor != nil && in.Kind == "book" {
+		authorOrder = *in.NamingAuthor
+	}
 	paths, status, msg := a.checkPaths(r.Context(), in.Paths, 0)
 	if status != 0 {
 		writeError(w, status, msg)
@@ -472,10 +498,10 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	err = tx.QueryRowContext(r.Context(),
 		`INSERT INTO libraries (name, root_path, kind, mode, target_format, writeback, convert_pdf, originals_keep_days,
-		                        naming_template, naming_template_noseries)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		                        naming_template, naming_template_noseries, naming_author)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		in.Name, paths[0], in.Kind, in.Mode, target, writeback, in.ConvertPDF != nil && *in.ConvertPDF, keepDays,
-		nullIfEmpty(naming[0]), nullIfEmpty(naming[1])).Scan(&id)
+		nullIfEmpty(naming[0]), nullIfEmpty(naming[1]), authorOrder).Scan(&id)
 	if err == nil {
 		err = setPaths(r.Context(), tx, id, paths)
 	}
@@ -516,12 +542,16 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		KeepDays     *int      `json:"originals_keep_days"`
 		Naming       *string   `json:"naming_template"`
 		NamingNoSer  *string   `json:"naming_template_noseries"`
+		NamingAuthor *string   `json:"naming_author"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
 	naming, ok := normalizeNaming(w, in.Naming, in.NamingNoSer)
 	if !ok {
+		return
+	}
+	if !validAuthorOrder(w, in.NamingAuthor) {
 		return
 	}
 	if in.KeepDays != nil {
@@ -626,6 +656,9 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.NamingNoSer != nil {
 		exec(`UPDATE libraries SET naming_template_noseries = ? WHERE id = ?`, nullIfEmpty(naming[1]), id)
+	}
+	if in.NamingAuthor != nil && kind == "book" {
+		exec(`UPDATE libraries SET naming_author = ? WHERE id = ?`, *in.NamingAuthor, id)
 	}
 	if pathsChanged && err == nil {
 		err = setPaths(ctx, tx, id, paths)

@@ -92,3 +92,41 @@ func TestParsePathNumberExplicit(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorName(t *testing.T) {
+	for _, c := range []struct {
+		author, hint, order, want string
+	}{
+		// Natural flips "Last, First" and leaves everything else alone.
+		{"Tolkien, J. R. R.", "", "", "J. R. R. Tolkien"},
+		{"Tolkien, J. R. R.", "", AuthorNatural, "J. R. R. Tolkien"},
+		{"J. R. R. Tolkien", "Tolkien, J. R. R.", AuthorNatural, "J. R. R. Tolkien"},
+		{"Frank Herbert", "", AuthorNatural, "Frank Herbert"},
+		{"Voltaire", "", AuthorNatural, "Voltaire"},
+		{"King, Jr.", "", AuthorNatural, "King, Jr."},
+		{"Martin Luther King, Jr.", "", AuthorNatural, "Martin Luther King, Jr."},
+		{"Doe, John, Jr.", "", AuthorNatural, "Doe, John, Jr."},
+		{"Doe,", "", AuthorNatural, "Doe,"},
+		{"  Tolkien ,  J. R. R. ", "", AuthorNatural, "J. R. R. Tolkien"},
+		{"", "", AuthorNatural, ""},
+		// Sorted derives, never double-flips, prefers the stored sort name.
+		{"Frank Herbert", "", AuthorSorted, "Herbert, Frank"},
+		{"J. R. R. Tolkien", "", AuthorSorted, "Tolkien, J. R. R."},
+		{"Tolkien, J. R. R.", "", AuthorSorted, "Tolkien, J. R. R."},
+		{"Tolkien, J. R. R.", "Tolkien, John", AuthorSorted, "Tolkien, John"},
+		{"Terry Pratchett", "Pratchett, Terry", AuthorSorted, "Pratchett, Terry"},
+		{"Terry Pratchett", "Terry Pratchett", AuthorSorted, "Pratchett, Terry"}, // not a sort form
+		{"Voltaire", "Voltaire", AuthorSorted, "Voltaire"},
+		{"Voltaire", "", AuthorSorted, "Voltaire"},
+		{"Robert Downey Jr.", "", AuthorSorted, "Downey Jr., Robert"},
+		{"Jr. Smith", "", AuthorSorted, "Smith, Jr."},
+		{"Doe, John, Jr.", "", AuthorSorted, "Doe, John, Jr."},
+	} {
+		if got := AuthorName(c.author, c.hint, c.order); got != c.want {
+			t.Errorf("AuthorName(%q, %q, %q) = %q, want %q", c.author, c.hint, c.order, got, c.want)
+		}
+	}
+	if !ValidAuthorOrder("") || !ValidAuthorOrder("sorted") || ValidAuthorOrder("x") {
+		t.Error("ValidAuthorOrder")
+	}
+}

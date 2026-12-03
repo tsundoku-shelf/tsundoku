@@ -91,16 +91,17 @@ func (p *Plan) Filter(kind string) []Item {
 func (p *Plan) Actionable() int { return p.Counts.Rename + p.Counts.Convert }
 
 type libInfo struct {
-	ID         int64
-	Name       string
-	Kind       library.Kind
-	Mode       string
-	Target     string
-	ConvertPDF bool
-	With       string
-	Without    string
-	KeepDays   int
-	Roots      []string
+	ID          int64
+	Name        string
+	Kind        library.Kind
+	Mode        string
+	Target      string
+	ConvertPDF  bool
+	With        string
+	Without     string
+	AuthorOrder string
+	KeepDays    int
+	Roots       []string
 }
 
 // Errors of the service; the HTTP layer maps them to status codes.
@@ -115,9 +116,9 @@ func (s *Service) loadLibrary(ctx context.Context, id int64) (libInfo, error) {
 	var kind string
 	var target, with, without sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT id, name, kind, mode, target_format, convert_pdf, naming_template, naming_template_noseries, originals_keep_days
+		SELECT id, name, kind, mode, target_format, convert_pdf, naming_template, naming_template_noseries, naming_author, originals_keep_days
 		FROM libraries WHERE id = ?`, id).
-		Scan(&l.ID, &l.Name, &kind, &l.Mode, &target, &l.ConvertPDF, &with, &without, &l.KeepDays)
+		Scan(&l.ID, &l.Name, &kind, &l.Mode, &target, &l.ConvertPDF, &with, &without, &l.AuthorOrder, &l.KeepDays)
 	if errors.Is(err, sql.ErrNoRows) {
 		return l, ErrNotFound
 	}
@@ -227,7 +228,7 @@ func (s *Service) token(ctx context.Context, l libInfo) (string, error) {
 	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(id), 0) FROM conversions WHERE library_id = ? AND status IN ('queued', 'running')`, l.ID).Scan(&cn, &cmax); err != nil {
 		return "", err
 	}
-	return fmt.Sprint(bn, "|", bmax, "|", bl, "|", sn, "|", sl, "|", cn, "|", cmax, "|", l.Kind, "|", l.Mode, "|", l.Target, "|", l.ConvertPDF, "|", l.With, "|", l.Without, "|", strings.Join(l.Roots, ":")), nil
+	return fmt.Sprint(bn, "|", bmax, "|", bl, "|", sn, "|", sl, "|", cn, "|", cmax, "|", l.Kind, "|", l.Mode, "|", l.Target, "|", l.ConvertPDF, "|", l.With, "|", l.Without, "|", l.AuthorOrder, "|", strings.Join(l.Roots, ":")), nil
 }
 
 const planTTL = 2 * time.Minute
@@ -274,7 +275,7 @@ type agg struct {
 // compute builds the plan in one pass over the books. Only the targets of books that change are
 // looked at on disk.
 func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
-	namer, err := library.NewNamer(l.Kind, l.With, l.Without)
+	namer, err := library.NewNamer(l.Kind, l.With, l.Without, l.AuthorOrder)
 	if err != nil {
 		return nil, err
 	}

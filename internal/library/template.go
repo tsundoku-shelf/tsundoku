@@ -28,6 +28,8 @@ import (
 //   - A bracket group "( ... )" or "[ ... ]" that contains tokens disappears, brackets included, when
 //     all its tokens are empty: "{title} ({year})" is "{title}" without a year.
 //   - A folder that ends up empty is left out; an empty file name makes the book unplaceable.
+//   - {author} is written as the library's author order says ("J. R. R. Tolkien" or "Tolkien, J. R. R.");
+//     {author_sort} is always "Tolkien, J. R. R.".
 //   - Every piece goes through SafeName, so values never add folders or reserved characters.
 
 // Template token names (canonical, English).
@@ -44,8 +46,8 @@ const (
 	TokISBN       = "isbn"
 )
 
-// TemplateTokens lists the canonical tokens, in the order a UI shows them. {series_year} is only
-// meaningful for comics.
+// TemplateTokens lists the canonical tokens, in the order a UI shows them. {series_year} is the
+// year the series started (series.year); comics without one use the year of the volume.
 var TemplateTokens = []string{TokAuthor, TokAuthorSort, TokSeries, TokNumber, TokTitle, TokYear, TokPublisher, TokLanguage, TokISBN, TokSeriesYear}
 
 // tokenAliases maps the lower-case, underscore-joined spelling of a token to its canonical name.
@@ -278,6 +280,25 @@ func NormalizeTemplate(s string) (string, error) {
 	return t.String(), nil
 }
 
+// NormalizeNoSeriesTemplate is NormalizeTemplate for the template of books without a series, which
+// must not contain {number} or {series_year}: without a series there is neither.
+func NormalizeNoSeriesTemplate(s string) (string, error) {
+	if strings.TrimSpace(s) == "" {
+		return "", nil
+	}
+	t, err := ParseTemplate(s)
+	if err != nil {
+		return "", err
+	}
+	if t.toks[TokNumber] {
+		return "", tplErr("number_without_series", TokNumber, "the template for books without a series must not use {number}")
+	}
+	if t.toks[TokSeriesYear] {
+		return "", tplErr("series_year_without_series", TokSeriesYear, "the template for books without a series must not use {series_year}")
+	}
+	return t.String(), nil
+}
+
 // Render names a volume. Dir is "" for the library root. ok is false if the file name comes out empty
 // (folders alone do not name a file).
 func (t *Template) Render(v Volume) (p Placement, ok bool) {
@@ -391,9 +412,9 @@ func tokenValue(n node, v Volume) string {
 func DefaultTemplates(kind Kind) (with, without string) {
 	switch kind {
 	case KindManga:
-		return "{series}/{series} v{number:00}", "{title}/{title} v{number:00}"
+		return "{series}/{series} v{number:00}", "{title}/{title}"
 	case KindComic:
-		return "{series} ({series_year})/{series} #{number:000} ({year})", "{title} ({year})/{title} #{number:000} ({year})"
+		return "{series} ({series_year})/{series} #{number:000} ({year})", "{title} ({year})/{title} ({year})"
 	}
 	return "{author}/{series}/{number:00} - {title}", "{author}/{title} ({year})"
 }
@@ -403,11 +424,17 @@ type Namer struct {
 	Kind    Kind
 	With    *Template // for books of a series
 	Without *Template // for books without one
+	// AuthorOrder is AuthorNatural (default) or AuthorSorted: how {author} and the Standard author
+	// folder are written. {author_sort} is always sorted.
+	AuthorOrder string
 }
 
 // NewNamer parses the stored templates of a library; "" means standard.
-func NewNamer(kind Kind, with, without string) (Namer, error) {
-	n := Namer{Kind: kind}
+func NewNamer(kind Kind, with, without, authorOrder string) (Namer, error) {
+	if !ValidAuthorOrder(authorOrder) {
+		return Namer{}, fmt.Errorf("naming_author: unknown order %q", authorOrder)
+	}
+	n := Namer{Kind: kind, AuthorOrder: authorOrder}
 	var err error
 	if strings.TrimSpace(with) != "" {
 		if n.With, err = ParseTemplate(with); err != nil {
@@ -425,12 +452,27 @@ func NewNamer(kind Kind, with, without string) (Namer, error) {
 // Place names a volume: with the library's template if it has one for this case, else like Place.
 // It returns Name == "" if the volume cannot be named.
 func (n Namer) Place(v Volume) Placement {
+	noSeries := false
+	if strings.TrimSpace(v.Series) == "" {
+		v.Number = nil // without a series there is no volume number, whatever a stored template says
+		noSeries = true
+	}
+	if n.Kind == KindBook {
+		// {author_sort} stays sorted whatever the order of {author}.
+		v.AuthorSort = AuthorName(v.Author, v.AuthorSort, AuthorSorted)
+		v.Author = AuthorName(v.Author, v.AuthorSort, n.AuthorOrder)
+	}
 	t := n.Without
 	if strings.TrimSpace(v.Series) != "" {
 		t = n.With
 	}
 	if t == nil {
 		return Place(n.Kind, v)
+	}
+	// {series_year} is the year the series started: only comics fall back to the year of the volume
+	// (like Place), and without a series there is none.
+	if noSeries || (n.Kind != KindComic && v.SeriesYear == 0) {
+		v.SeriesYear = -1
 	}
 	p, _ := t.Render(v)
 	return p

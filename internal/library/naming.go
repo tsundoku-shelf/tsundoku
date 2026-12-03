@@ -145,9 +145,18 @@ func splitYear(s string) (string, int) {
 	return strings.TrimSpace(s), 0
 }
 
+// nameSuffixes are generational suffixes ("Jr."); they belong to the surname, not to the given names.
+var nameSuffixes = map[string]bool{"jr": true, "sr": true, "ii": true, "iii": true, "iv": true}
+
+func isNameSuffix(w string) bool {
+	return nameSuffixes[strings.ToLower(strings.TrimRight(w, ".,"))]
+}
+
 // sortName turns "Terry Pratchett" into "Pratchett, Terry". Names that already contain a comma,
-// or consist of one word, are returned unchanged.
+// or consist of one word, are returned unchanged. A trailing suffix stays with the surname:
+// "Robert Downey Jr." becomes "Downey Jr., Robert".
 func sortName(name string) string {
+	name = strings.TrimSpace(name)
 	if strings.Contains(name, ",") {
 		return name
 	}
@@ -155,7 +164,50 @@ func sortName(name string) string {
 	if len(f) < 2 {
 		return name
 	}
-	return f[len(f)-1] + ", " + strings.Join(f[:len(f)-1], " ")
+	cut := len(f) - 1
+	if cut >= 2 && isNameSuffix(f[cut]) {
+		cut--
+	}
+	return strings.Join(f[cut:], " ") + ", " + strings.Join(f[:cut], " ")
+}
+
+// naturalName turns "Tolkien, J. R. R." into "J. R. R. Tolkien". Names without a comma, with more
+// than one comma ("Last, First, Jr.") or with only a suffix after the comma ("King, Jr.") are
+// returned unchanged.
+func naturalName(name string) string {
+	name = strings.TrimSpace(name)
+	if strings.Count(name, ",") != 1 {
+		return name
+	}
+	last, first, _ := strings.Cut(name, ",")
+	last, first = strings.TrimSpace(last), strings.TrimSpace(first)
+	if last == "" || first == "" || isNameSuffix(first) {
+		return name
+	}
+	return first + " " + last
+}
+
+// Author name order of a library's file names.
+const (
+	AuthorNatural = "natural" // "J. R. R. Tolkien"
+	AuthorSorted  = "sorted"  // "Tolkien, J. R. R."
+)
+
+// ValidAuthorOrder reports whether s is a known author order; "" counts as natural.
+func ValidAuthorOrder(s string) bool { return s == "" || s == AuthorNatural || s == AuthorSorted }
+
+// AuthorName writes an author for file names in the given order. sortedHint is the stored sort name
+// of the author (authors.sort_name), used for the sorted form when present and when it looks like one
+// ("Last, First", or a single word); else the sorted form is derived from author. Either input may be in either form.
+func AuthorName(author, sortedHint, order string) string {
+	author = strings.TrimSpace(author)
+	if order == AuthorSorted {
+		if h := strings.TrimSpace(sortedHint); h != "" && (strings.Contains(h, ",") || !strings.Contains(h, " ")) {
+			return h
+		}
+		return sortName(author)
+	}
+	return naturalName(author)
 }
 
 // sortTitle drops leading articles so that "The Expanse" sorts under E.

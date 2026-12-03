@@ -66,10 +66,33 @@ func TestOrganiseAPI(t *testing.T) {
 	admin.mustDo("PATCH", base, `{"naming_template":"../{title}"}`, http.StatusBadRequest)
 	admin.mustDo("PATCH", base, `{"naming_template":"/abs/{title}"}`, http.StatusBadRequest)
 	admin.mustDo("PATCH", base, `{"naming_template_noseries":"{author}"}`, http.StatusBadRequest)
+	admin.mustDo("PATCH", base, `{"naming_template_noseries":"{title} {number}"}`, http.StatusBadRequest)
+	admin.mustDo("PATCH", base, `{"naming_template":"{series} {number} {title}"}`, 200)
 	admin.mustDo("POST", "/api/v1/libraries", `{"name":"Bad","kind":"book","naming_template":"{x}","paths":`+quoteJSON(t.TempDir())+`}`, http.StatusBadRequest)
 	rec = admin.mustDo("PATCH", base, `{"naming_template":""}`, 200)
 	if !strings.Contains(rec.Body.String(), `"naming_template":null`) {
 		t.Errorf("empty means standard: %s", rec.Body)
+	}
+
+	// Author order: natural by default, validated, saved, listed.
+	if !strings.Contains(rec.Body.String(), `"naming_author":"natural"`) {
+		t.Errorf("default order: %s", rec.Body)
+	}
+	rec = admin.mustDo("PATCH", base, `{"naming_author":"sorted"}`, 200)
+	if !strings.Contains(rec.Body.String(), `"naming_author":"sorted"`) {
+		t.Errorf("PATCH: %s", rec.Body)
+	}
+	admin.mustDo("PATCH", base, `{"naming_author":"backwards"}`, http.StatusBadRequest)
+	admin.mustDo("POST", "/api/v1/libraries", `{"name":"Bad","kind":"book","naming_author":"x","paths":`+quoteJSON(t.TempDir())+`}`, http.StatusBadRequest)
+	rec = admin.mustDo("PATCH", base, `{"naming_template":"{author}/{title}"}`, 200)
+	if !strings.Contains(rec.Body.String(), `"naming_author":"sorted"`) {
+		t.Errorf("other settings keep the order: %s", rec.Body)
+	}
+	admin.mustDo("PATCH", base, `{"naming_template":"","naming_author":"natural"}`, 200)
+	// Only books use it: a manga library says natural whatever is sent.
+	mg := admin.mustDo("POST", "/api/v1/libraries", `{"name":"M","kind":"manga","naming_author":"sorted","paths":`+quoteJSON(t.TempDir())+`}`, http.StatusCreated)
+	if !strings.Contains(mg.Body.String(), `"naming_author":"natural"`) {
+		t.Errorf("manga: %s", mg.Body)
 	}
 
 	// Changing settings touches no file.
@@ -199,13 +222,18 @@ func TestNamingPreviewAPI(t *testing.T) {
 		} `json:"errors"`
 	}
 	json.Unmarshal(admin.mustDo("POST", url, `{"naming_template":"{Serie} {Nummer:000} {Titel}","naming_template_noseries":""}`, 200).Body.Bytes(), &res)
-	if len(res.Examples) != 3 || len(res.Errors) != 0 || res.Examples[0].Path != "Dune 001 Dune.epub" || res.Examples[0].Sample || !res.Examples[1].Sample {
+	if len(res.Examples) != 2 || len(res.Errors) != 0 || res.Examples[0].Path != "Dune 001 Dune.epub" || res.Examples[0].Sample || !res.Examples[1].Sample {
 		t.Errorf("%+v", res)
 	}
 	json.Unmarshal(admin.mustDo("POST", url, `{"naming_template":"{author}/{bogus}","naming_template_noseries":"{author}"}`, 200).Body.Bytes(), &res)
 	if res.Errors["naming_template"].Code != "unknown_token" || res.Errors["naming_template_noseries"].Code != "missing_title" || res.Errors["naming_template"].Message == "" {
 		t.Errorf("%+v", res.Errors)
 	}
+	json.Unmarshal(admin.mustDo("POST", url, `{"naming_template":"","naming_template_noseries":"","naming_author":"sorted"}`, 200).Body.Bytes(), &res)
+	if len(res.Examples) != 2 || res.Examples[0].Path != "Herbert, Frank/Dune/01 - Dune.epub" || res.Examples[1].Path != "Tolkien, J. R. R/The Hobbit (1937).epub" {
+		t.Errorf("sorted: %+v", res)
+	}
+	admin.mustDo("POST", url, `{"naming_author":"x"}`, http.StatusBadRequest)
 	admin.mustDo("POST", "/api/v1/libraries/999/naming/preview", `{}`, 404)
 }
 
