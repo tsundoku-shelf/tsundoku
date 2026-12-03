@@ -1482,13 +1482,25 @@
       "previewNew": "The preview appears once the library has been created.",
       "previewFailed": "The preview could not be loaded.",
       "noName": "(no file name)",
-      "withSeriesChip": "with series",
-      "noSeriesChip": "without series",
+      "author": {
+        "title": "Author in the name",
+        "natural": "First Last",
+        "sorted": "Last, First",
+        "hint": "Applies to the Standard scheme and to {author} in your own schemes. {author_sort} is always “Last, First”."
+      },
+      "case": {
+        "series": "with series",
+        "noseries": "without series",
+        "author": "other author",
+        "fraction": "volume {{n}}"
+      },
       "samples": "Some examples are made up because the library has no suitable book yet."
     },
     "tplErr": {
       "empty": "Enter a template.",
       "unknown_token": "Unknown placeholder {{token}}.",
+      "number_without_series": "Books without a series have no number. Remove the number placeholder here.",
+      "series_year_without_series": "Books without a series have no series year. Remove the series year placeholder here.",
       "missing_title": "The template needs a title, or a series and a number.",
       "absolute_path": "Use a path relative to the library folder, with / between folders.",
       "parent_path": "“..” is not allowed.",

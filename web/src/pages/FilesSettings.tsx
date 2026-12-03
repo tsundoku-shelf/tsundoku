@@ -19,12 +19,13 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
 
   // Live preview: the server names real books of the library with what is typed, shortly after typing stops.
   useEffect(() => {
-    if (f.naming !== 'custom' || libraryId === undefined) return
+    if ((f.naming !== 'custom' && kind !== 'book') || libraryId === undefined) return
     let stale = false
     const timer = window.setTimeout(() => {
       api<NamingPreview>('POST', `/libraries/${libraryId}/naming/preview`, {
-        naming_template: toCanonical(f.withSeries, (id) => t(`libraries.tokens.${id}`)),
-        naming_template_noseries: toCanonical(f.noSeries, (id) => t(`libraries.tokens.${id}`)),
+        naming_template: f.naming === 'custom' ? toCanonical(f.withSeries, (id) => t(`libraries.tokens.${id}`)) : '',
+        naming_template_noseries: f.naming === 'custom' ? toCanonical(f.noSeries, (id) => t(`libraries.tokens.${id}`)) : '',
+        ...(kind === 'book' ? { naming_author: f.author } : {}),
       }).then(
         (p) => {
           if (stale) return
@@ -38,7 +39,7 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
       stale = true
       window.clearTimeout(timer)
     }
-  }, [f.naming, f.withSeries, f.noSeries, libraryId, t])
+  }, [f.naming, f.withSeries, f.noSeries, f.author, kind, libraryId, t])
 
   const insert = (id: TokenId) => {
     const withField = last.current === 'with'
@@ -56,6 +57,29 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
 
   const errText = (e?: TemplateError) => (e ? t(`libraries.tplErr.${e.code}`, { token: e.token, defaultValue: e.message }) : '')
   const ex = preview?.examples ?? []
+
+  const previewBlock = (
+    <div className="cv-preview" aria-live="polite">
+      <span className="cv-preview-head">{t('libraries.naming.preview')}</span>
+      {libraryId === undefined && <span className="cv-pv-note">{t('libraries.naming.previewNew')}</span>}
+      {libraryId !== undefined && failed && <span className="cv-pv-note">{t('libraries.naming.previewFailed')}</span>}
+      {libraryId !== undefined && !preview && !failed && <span className="cv-pv-note">{t('libraries.browse.loading')}</span>}
+      {ex.map((e, i) => {
+        const cut = e.path.lastIndexOf('/')
+        return (
+          <div key={i} className="cv-pv">
+            <span className="cv-pv-path">
+              {e.path === '' ? <span className="cv-dim">{t('libraries.naming.noName')}</span> : null}
+              {cut >= 0 && <span className="cv-dim">{e.path.slice(0, cut + 1)}</span>}
+              {e.path.slice(cut + 1)}
+            </span>
+            <span className="cv-pv-tag">{t(`libraries.naming.case.${e.case}`, { n: e.number })}</span>
+          </div>
+        )
+      })}
+      {ex.some((e) => e.sample) && <span className="cv-pv-note">{t('libraries.naming.samples')}</span>}
+    </div>
+  )
 
   return (
     <>
@@ -92,6 +116,25 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
         {f.naming === 'std' && <span className="row-hint">{t(`libraries.naming.stdHint.${kind}`)}</span>}
       </div>
 
+      {kind === 'book' && (
+        <div className="cv-field">
+          <span className="row-title" id="cv-author">
+            {t('libraries.naming.author.title')}
+          </span>
+          <div className="seg" style={segStyle(2, f.author === 'natural' ? 0 : 1)} role="group" aria-labelledby="cv-author">
+            <button type="button" aria-pressed={f.author === 'natural'} onClick={() => onChange({ author: 'natural' })}>
+              {t('libraries.naming.author.natural')}
+            </button>
+            <button type="button" aria-pressed={f.author === 'sorted'} onClick={() => onChange({ author: 'sorted' })}>
+              {t('libraries.naming.author.sorted')}
+            </button>
+          </div>
+          <span className="row-hint">{t('libraries.naming.author.hint')}</span>
+        </div>
+      )}
+
+      {f.naming === 'std' && kind === 'book' && previewBlock}
+
       {f.naming === 'custom' && (
         <div className="cv-tpl">
           <label className="cv-tpl-field">
@@ -114,26 +157,7 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
               ))}
             </div>
           </div>
-          <div className="cv-preview" aria-live="polite">
-            <span className="cv-preview-head">{t('libraries.naming.preview')}</span>
-            {libraryId === undefined && <span className="cv-pv-note">{t('libraries.naming.previewNew')}</span>}
-            {libraryId !== undefined && failed && <span className="cv-pv-note">{t('libraries.naming.previewFailed')}</span>}
-            {libraryId !== undefined && !preview && !failed && <span className="cv-pv-note">{t('libraries.browse.loading')}</span>}
-            {ex.map((e, i) => {
-              const cut = e.path.lastIndexOf('/')
-              return (
-                <div key={i} className="cv-pv">
-                  <span className="cv-pv-path">
-                    {e.path === '' ? <span className="cv-dim">{t('libraries.naming.noName')}</span> : null}
-                    {cut >= 0 && <span className="cv-dim">{e.path.slice(0, cut + 1)}</span>}
-                    {e.path.slice(cut + 1)}
-                  </span>
-                  <span className="cv-pv-tag">{t(e.with_series ? 'libraries.naming.withSeriesChip' : 'libraries.naming.noSeriesChip')}</span>
-                </div>
-              )
-            })}
-            {ex.some((e) => e.sample) && <span className="cv-pv-note">{t('libraries.naming.samples')}</span>}
-          </div>
+          {previewBlock}
         </div>
       )}
     </>

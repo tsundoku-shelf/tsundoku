@@ -66,7 +66,7 @@ export function LibrarySheet(props: {
     paths: d.folders,
     target_format: d.mode === 'managed' ? d.format : '',
     // Conversion and naming settings only mean something for managed libraries; the others keep what they have.
-    ...(d.mode === 'managed' ? filesBody(d.files, label) : {}),
+    ...(d.mode === 'managed' ? filesBody(d.files, label, d.kind) : {}),
   })
   const save = useMutation({
     mutationFn: async () => {
