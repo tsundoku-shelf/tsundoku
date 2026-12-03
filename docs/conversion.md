@@ -100,12 +100,19 @@ paths (`source_path`, `backup_path`, `output_path`) are only shown to admins; ev
 | Request | Description |
 |---|---|
 | `POST /api/v1/books/{id}/convert` | queue one book; 202 with the job. 400: library read-only, or the file needs no conversion. 409: already queued |
-| `GET /api/v1/conversions?library=&status=&limit=&cursor=` | jobs, newest first: `{"items": [...], "next_cursor": id or null}`. `status`: `queued`, `running`, `done`, `failed`, `restored`. `limit` defaults to 50, at most 200; pass `next_cursor` as `cursor` for the next page |
+| `GET /api/v1/conversions?library=&status=&limit=&cursor=` | jobs: `{"items": [...], "next_cursor": cursor or null, "counts": {queued, running, done, failed, restored}}`. `status`: one or several of `queued`, `running`, `done`, `failed`, `restored`, separated by commas. Running, queued and failed jobs come first, then done and restored ones, newest first in each group. `limit` defaults to 50, at most 200; pass `next_cursor` as `cursor` for the next page (the cursor is opaque: a keyset over the job ID, so paging stays cheap and stable on large tables). `counts` follow the library filter and the caller's libraries, not `status` |
 | `POST /api/v1/conversions/{id}/retry` | queue a failed job again for the book's current file; 409 if it is not failed |
+| `POST /api/v1/conversions/retry-failed?library=` | retry every failed job the caller can see (optionally of one library): `{"count": retried, "skipped": n}`; jobs that cannot be retried (read-only library, book gone, nothing to convert, already queued) are skipped |
+| `GET /api/v1/books/{id}/conversion` | the book's file for the edit sheet: `format`, `file_name`, `managed`, `target_format`, `needs_conversion` and `job` (the latest job: `id`, `status`, `error_headline` if failed or null) |
 | `POST /api/v1/conversions/{id}/restore` | put the original back (see above) |
 
 A job: `id`, `book_id`, `book_title`, `library_id`, `source_name`, `source_format`, `target_format`,
-`status`, `error`, `created_at`, `started_at`, `finished_at`, `can_restore`.
+`status`, `error`, `created_at`, `started_at`, `finished_at`, `can_restore`, and for the history `series_title`,
+`number`, `cover_url` (the book's cover, "" if none) and `backup_until` (when the kept original expires:
+`finished_at` plus the library's `originals_keep_days`; null if it is kept for ever, was not kept, or the
+backup file is gone; in the list `can_restore` also checks that the file exists).
+
+`GET /api/v1/libraries` adds `conversions: {failed, queued, running}` to every managed library (one grouped query).
 
 Library settings (`POST /api/v1/libraries`, `PATCH /api/v1/libraries/{id}`, returned by `GET`; admin; the naming templates are described [below](#naming-templates)):
 `convert_pdf` (bool, default `false`) and `originals_keep_days` (`-1`, `0` or up to 3650; default `30`).
@@ -204,6 +211,17 @@ recreates the series from the folders. Starting the apply again plans what is le
 
 Admins and librarians (for their libraries) may plan and apply; the preview needs an admin.
 
+## Conversion history (web UI)
+
+The page **Conversions** lives at `/conversions` (not under `/admin`, because librarians use it too; it shows
+the libraries of the signed-in user, admins see all). It has the summary per status, a status filter and a
+library filter (`?status=failed&library=3`; the status can be `all`, `active`, `failed`, `done`, `restored`),
+retry per job and for all failed jobs, details of a failure (the end of the tool output; the list itself
+only says the file could not be converted), and "restore original" with a confirmation. It refreshes
+every few seconds while a job is queued or running and the tab is visible. Entry points: the
+"Conversions" button and the status chips of managed libraries on the Libraries page, and the "File"
+section of the volume edit sheet (format, target, "convert to ...", "view history").
+
 ## Configuration
 
 | Variable | Default | Meaning |
@@ -216,7 +234,6 @@ it fail with a message and are retried by hand (`retry`) once it is installed.
 
 ## Not yet
 
-- A list of conversion jobs in the web UI (the API has it); a failed conversion is retried with the API.
 - Backups of a deleted library are left on disk.
 - A crash in the middle of the swap (between the rename and the database update) can leave the converted
   file next to its original; the next scan then lists it as a new book.

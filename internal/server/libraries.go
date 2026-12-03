@@ -71,10 +71,72 @@ type libraryJSON struct {
 	NamingTemplate         *string          `json:"naming_template"`
 	NamingTemplateNoSeries *string          `json:"naming_template_noseries"`
 	Organise               *organise.Status `json:"organise,omitempty"` // only while an organise runs
-	LastScanAt             *string          `json:"last_scan_at"`
-	SeriesCount            int              `json:"series_count"`
-	BookCount              int              `json:"book_count"`
-	Scan                   library.Status   `json:"scan"`
+	// Conversions counts the open conversion jobs of a managed library (the history page links to them).
+	Conversions *conversionSummary `json:"conversions,omitempty"`
+	LastScanAt  *string            `json:"last_scan_at"`
+	SeriesCount int                `json:"series_count"`
+	BookCount   int                `json:"book_count"`
+	Scan        library.Status     `json:"scan"`
+}
+
+// conversionSummary counts the jobs of a library that are failed or still to do.
+type conversionSummary struct {
+	Failed  int `json:"failed"`
+	Queued  int `json:"queued"`
+	Running int `json:"running"`
+}
+
+// fillConversions adds the conversion summary to the managed libraries, with one grouped query for all.
+func (a *libraryAPI) fillConversions(ctx context.Context, libs []libraryJSON) error {
+	managed := false
+	for _, l := range libs {
+		managed = managed || l.Mode == "managed"
+	}
+	if !managed {
+		return nil
+	}
+	rows, err := a.db.QueryContext(ctx, `SELECT library_id, status, COUNT(*) FROM conversions
+		WHERE status IN ('failed', 'queued', 'running') GROUP BY library_id, status`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	by := map[int64]*conversionSummary{}
+	for rows.Next() {
+		var id int64
+		var st string
+		var n int
+		if err := rows.Scan(&id, &st, &n); err != nil {
+			return err
+		}
+		c := by[id]
+		if c == nil {
+			c = &conversionSummary{}
+			by[id] = c
+		}
+		switch st {
+		case "failed":
+			c.Failed = n
+		case "queued":
+			c.Queued = n
+		case "running":
+			c.Running = n
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range libs {
+		if libs[i].Mode != "managed" {
+			continue
+		}
+		c := by[libs[i].ID]
+		if c == nil {
+			c = &conversionSummary{}
+		}
+		libs[i].Conversions = c
+	}
+	return nil
 }
 
 // librarySelect returns the query for the libraries u may see, with counts of what u may see in
@@ -193,6 +255,10 @@ func (a *libraryAPI) listLibraries(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 	if err := a.fillPaths(r.Context(), u, out); err != nil {
+		serverError(w, err)
+		return
+	}
+	if err := a.fillConversions(r.Context(), out); err != nil {
 		serverError(w, err)
 		return
 	}

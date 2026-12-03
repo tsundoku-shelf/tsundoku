@@ -971,7 +971,7 @@ func TestListPaging(t *testing.T) {
 	var seen []int64
 	var cursor int64
 	for {
-		jobs, next, err := e.svc.List(ctx, convert.ListFilter{LibraryID: e.libID, Status: "queued", Limit: 2, Cursor: cursor})
+		jobs, next, err := e.svc.List(ctx, convert.ListFilter{LibraryID: e.libID, Statuses: []string{"queued"}, Limit: 2, Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -986,7 +986,7 @@ func TestListPaging(t *testing.T) {
 	if len(seen) != 5 || seen[0] != 5 || seen[4] != 1 {
 		t.Errorf("paged ids: %v", seen)
 	}
-	if jobs, _, _ := e.svc.List(ctx, convert.ListFilter{Status: "done"}); len(jobs) != 0 {
+	if jobs, _, _ := e.svc.List(ctx, convert.ListFilter{Statuses: []string{"done"}}); len(jobs) != 0 {
 		t.Errorf("done: %d", len(jobs))
 	}
 }
@@ -1178,5 +1178,183 @@ func TestSwapWaitsForRunningScan(t *testing.T) {
 	<-done
 	if e.job(j.ID).Status != "done" {
 		t.Errorf("job: %+v", e.job(j.ID))
+	}
+}
+
+// insertJob adds a job row directly, for tests of the list.
+func (e *env) insertJob(book int64, status string) int64 {
+	e.t.Helper()
+	var id int64
+	var bk any
+	if book != 0 {
+		bk = book
+	}
+	if err := e.db.QueryRow(`INSERT INTO conversions (book_id, library_id, source_path, source_format, target_format, status, error)
+		VALUES (?, ?, '/x/a.mobi', 'mobi', 'epub', ?, 'first line' || char(10) || 'second line') RETURNING id`, bk, e.libID, status).Scan(&id); err != nil {
+		e.t.Fatal(err)
+	}
+	return id
+}
+
+func TestListOrderAndCursor(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	ctx := context.Background()
+	// Jobs by ID with their status: the "all" view lists running, queued and failed first, newest first,
+	// then done and restored, newest first. The jobs have no book, so the unique index on active jobs does not apply.
+	statuses := []string{"done", "failed", "done", "queued", "restored", "running", "done", "failed", "done", "done"}
+	for _, st := range statuses {
+		e.insertJob(0, st)
+	}
+	want := []int64{8, 6, 4, 2, 10, 9, 7, 5, 3, 1}
+	for _, limit := range []int{1, 2, 3, 4, 10} {
+		var got []int64
+		var cursor int64
+		for i := 0; i < 20; i++ {
+			jobs, next, err := e.svc.List(ctx, convert.ListFilter{Limit: limit, Cursor: cursor})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, j := range jobs {
+				got = append(got, j.ID)
+			}
+			if next == 0 {
+				break
+			}
+			if !convert.ValidCursor(next) {
+				t.Fatalf("cursor %d is not valid", next)
+			}
+			cursor = next
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("limit %d: %v, want %v", limit, got, want)
+		}
+	}
+	// A filter keeps to its statuses, in the same order; several statuses are allowed.
+	jobs, next, err := e.svc.List(ctx, convert.ListFilter{Statuses: []string{"queued", "running"}})
+	if err != nil || next != 0 || len(jobs) != 2 || jobs[0].ID != 6 || jobs[1].ID != 4 {
+		t.Errorf("active: %v %d %v", jobs, next, err)
+	}
+	jobs, _, _ = e.svc.List(ctx, convert.ListFilter{Statuses: []string{"done", "restored"}, Limit: 2})
+	if len(jobs) != 2 || jobs[0].ID != 10 {
+		t.Errorf("finished: %v", jobs)
+	}
+	// A plain job ID (the old cursor) still pages a filter of finished jobs.
+	jobs, _, _ = e.svc.List(ctx, convert.ListFilter{Statuses: []string{"done"}, Cursor: 7})
+	if len(jobs) != 2 || jobs[0].ID != 3 || jobs[1].ID != 1 {
+		t.Errorf("old cursor: %v", jobs)
+	}
+	// Counts ignore the status filter and respect the library.
+	c, err := e.svc.Counts(ctx, convert.ListFilter{Statuses: []string{"failed"}, LibraryID: e.libID})
+	if err != nil || c["done"] != 5 || c["failed"] != 2 || c["queued"] != 1 || c["running"] != 1 || c["restored"] != 1 {
+		t.Errorf("counts: %v %v", c, err)
+	}
+	c, _ = e.svc.Counts(ctx, convert.ListFilter{LibraryID: e.libID + 1})
+	if len(c) != 5 || c["done"] != 0 {
+		t.Errorf("other library: %v", c)
+	}
+}
+
+func TestJobDetailsAndBackupUntil(t *testing.T) {
+	e := newEnv(t, library.KindManga, "managed", "cbz")
+	ctx := context.Background()
+	p := mediatest.PNG(8, 8, red)
+	src := e.write("Berserk/Berserk v03.cbr", mediatest.RAR(mediatest.File{Name: "1.png", Data: p}))
+	e.doScan()
+	id := e.bookID(src)
+	e.db.Exec(`UPDATE books SET number = 3, has_cover = 1 WHERE id = ?`, id)
+	j, err := e.svc.EnqueueBook(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runAll()
+	if j = e.job(j.ID); j.Status != "done" {
+		t.Fatalf("job: %+v", j)
+	}
+	list, _, err := e.svc.List(ctx, convert.ListFilter{})
+	if err != nil || len(list) != 1 {
+		t.Fatal(list, err)
+	}
+	got := list[0]
+	if got.SeriesTitle == nil || *got.SeriesTitle != "Berserk" || got.Number == nil || *got.Number != 3 || !got.HasCover {
+		t.Errorf("book details: %+v", got)
+	}
+	if !got.CanRestore || got.BackupUntil == nil {
+		t.Fatalf("backup: %+v", got)
+	}
+	fin, _ := time.ParseInLocation("2006-01-02 15:04:05", *got.FinishedAt, time.UTC)
+	if want := fin.AddDate(0, 0, 30).Format("2006-01-02 15:04:05"); *got.BackupUntil != want {
+		t.Errorf("backup_until %s, want %s", *got.BackupUntil, want)
+	}
+	// Kept for ever: no end.
+	e.db.Exec(`UPDATE libraries SET originals_keep_days = -1`)
+	list, _, _ = e.svc.List(ctx, convert.ListFilter{})
+	if !list[0].CanRestore || list[0].BackupUntil != nil {
+		t.Errorf("forever: %+v", list[0])
+	}
+	// The backup file is gone (removed by hand): no restore is offered.
+	if err := os.Remove(j.BackupPath); err != nil {
+		t.Fatal(err)
+	}
+	list, _, _ = e.svc.List(ctx, convert.ListFilter{})
+	if list[0].CanRestore || list[0].BackupUntil != nil {
+		t.Errorf("missing backup: %+v", list[0])
+	}
+}
+
+func TestRetryFailed(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	ctx := context.Background()
+	for i := 1; i <= 3; i++ {
+		e.write(fmt.Sprintf("A/Dune %d.mobi", i), mobi())
+	}
+	e.doScan()
+	var books []int64
+	for i := 1; i <= 3; i++ {
+		books = append(books, e.bookID(filepath.Join(e.root, fmt.Sprintf("A/Dune %d.mobi", i))))
+	}
+	for _, b := range books {
+		e.insertJob(b, "failed")
+	}
+	// Book 3 has been converted by hand since: its failed job cannot be retried.
+	e.db.Exec(`UPDATE books SET path = path || '.x', format = 'epub' WHERE id = ?`, books[2])
+	e.db.Exec(`UPDATE books SET path = replace(path, '.mobi.x', '.epub') WHERE id = ?`, books[2])
+	n, skipped, err := e.svc.RetryFailed(ctx, convert.ListFilter{LibraryID: e.libID})
+	if err != nil || n != 2 || skipped != 1 {
+		t.Fatalf("retried %d skipped %d: %v", n, skipped, err)
+	}
+	if e.count(`SELECT COUNT(*) FROM conversions WHERE status = 'queued'`) != 2 || e.count(`SELECT COUNT(*) FROM conversions WHERE status = 'failed'`) != 1 {
+		t.Error("statuses after retry")
+	}
+	// Nothing left to retry in another library.
+	if n, _, _ := e.svc.RetryFailed(ctx, convert.ListFilter{LibraryID: e.libID + 1}); n != 0 {
+		t.Errorf("other library: %d", n)
+	}
+}
+
+func TestBookFileInfo(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	ctx := context.Background()
+	src := e.write("A/Dune.mobi", mobi())
+	ok := e.write("A/Done.epub", mediatest.EPUB(mediatest.EPUBOptions{Title: "Done"}))
+	e.doScan()
+	id := e.bookID(src)
+	f, err := e.svc.BookFileInfo(ctx, id)
+	if err != nil || f.Format != "mobi" || f.FileName != "Dune.mobi" || !f.Managed || f.TargetFormat != "epub" || !f.NeedsConversion || f.Job != nil {
+		t.Fatalf("file: %+v %v", f, err)
+	}
+	if f, _ = e.svc.BookFileInfo(ctx, e.bookID(ok)); f.NeedsConversion || f.Format != "epub" {
+		t.Errorf("epub: %+v", f)
+	}
+	jid := e.insertJob(id, "failed")
+	f, _ = e.svc.BookFileInfo(ctx, id)
+	if f.Job == nil || f.Job.ID != jid || f.Job.Status != "failed" || f.Job.ErrorHeadline != "first line" {
+		t.Errorf("job: %+v", f.Job)
+	}
+	e.db.Exec(`UPDATE libraries SET mode = 'readonly'`)
+	if f, _ = e.svc.BookFileInfo(ctx, id); f.Managed || f.NeedsConversion {
+		t.Errorf("read-only: %+v", f)
+	}
+	if _, err := e.svc.BookFileInfo(ctx, 9999); !errors.Is(err, convert.ErrNotFound) {
+		t.Errorf("missing: %v", err)
 	}
 }
