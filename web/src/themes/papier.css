@@ -320,6 +320,17 @@
   --account-drop-radius: 14px;
   --account-pick-on-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent);
   --account-pick-on-shift: 0 0;
+
+  /* Gaps on a series shelf (requests, stage 5): missing, requested (being fetched), announced */
+  --slot-miss-bg: color-mix(in srgb, var(--surface) 55%, transparent);
+  --slot-miss-border: 2px dashed color-mix(in srgb, var(--fg) 30%, transparent);
+  --slot-miss-fg: var(--muted);
+  --slot-load-bg: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --slot-load-border: 2px solid var(--accent);
+  --slot-load-fg: var(--accent);
+  --slot-soon-bg: transparent;
+  --slot-soon-border: 2px dotted color-mix(in srgb, var(--fg) 28%, transparent);
+  --slot-soon-fg: var(--muted);
 }
 
 /* Dark mode: a warm night reading room. Lines and shadows are re-tinted, the accent turns lighter.

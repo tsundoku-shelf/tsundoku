@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { Link } from 'react-router'
 import { PencilIcon } from '../icons'
 import type { Book, Series } from '../../api'
+import { formatRelease, type RequestStatus } from '../../requests'
 import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
@@ -74,5 +75,58 @@ export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => v
       readCover(book, t)
     ),
     tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent },
+  }
+}
+
+/** A place on a series shelf for a volume that is not there (yet). */
+export type VolumeSlot =
+  | { kind: 'missing'; number: number }
+  | { kind: 'requested'; number: number; status: RequestStatus; progress: number | null }
+  | { kind: 'announced'; number: number; date: string; fetch: boolean }
+
+/** Text on a slot, and the state it stands for. */
+function slotLabel(slot: VolumeSlot, t: TFunction, lang: string): string {
+  switch (slot.kind) {
+    case 'missing':
+      return t('req.vol.missing')
+    case 'requested':
+      if (slot.status === 'downloading') return t('req.vol.downloading', { percent: Math.round((slot.progress ?? 0) * 100) })
+      if (slot.status === 'importing') return t('req.vol.importing')
+      return t(slot.status === 'pending' ? 'req.vol.pending' : 'req.vol.queued')
+    case 'announced': {
+      const date = formatRelease(slot.date, lang)
+      if (!date) return t(slot.fetch ? 'req.vol.announcedFetch' : 'req.vol.announced')
+      return t(slot.fetch ? 'req.vol.outFetch' : 'req.vol.out', { date })
+    }
+  }
+}
+
+/** A dashed slot for a missing volume (with a Request button under the board), a slot with progress for one that is
+ * being fetched, a dotted one for a volume that is announced. */
+export function slotEntry(slot: VolumeSlot, t: TFunction, lang: string, onRequest?: (number: number) => void): ShelfEntry {
+  const number = volumeNumber(slot.number) ?? ''
+  const label = slotLabel(slot, t, lang)
+  const tone = slot.kind === 'missing' ? 'miss' : slot.kind === 'requested' ? 'load' : 'soon'
+  const progress = slot.kind === 'requested' && slot.status === 'downloading' ? slot.progress : null
+  return {
+    key: `slot${slot.number}`,
+    width: COVER_WIDTH,
+    node: (
+      <div className={`slot slot-${tone}`} role="group" aria-label={t('req.vol.slotAria', { number, state: label })}>
+        <span className="slot-no">{number}</span>
+        <span className="slot-label">{label}</span>
+        {progress !== null && (
+          <span className="bar slot-bar" aria-hidden="true">
+            <span style={{ width: `${Math.round(progress * 100)}%` }} />
+          </span>
+        )}
+      </div>
+    ),
+    below:
+      slot.kind === 'missing' && onRequest ? (
+        <button type="button" className="btn slot-btn" aria-label={t('req.vol.requestAria', { number })} onClick={() => onRequest(slot.number)}>
+          {t('req.vol.request')}
+        </button>
+      ) : undefined,
   }
 }

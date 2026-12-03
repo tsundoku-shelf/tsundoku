@@ -23,3 +23,25 @@
   .series-summary { grid-column: 1 / -1; grid-row: 2; font-size: 14px; }
   .series-card .chips { grid-column: 2; grid-row: 1; align-self: end; }
 }
+
+/* Missing volumes: summary, the switch for new volumes and the button that requests the gaps (requests, stage 5) */
+.vol-bar {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; padding: 16px 22px; min-width: 0;
+  color: var(--fg); background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+}
+.vol-bar-text { display: grid; gap: 2px; min-width: 0; font-size: 15px; }
+.vol-bar-ctl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 14px 24px; min-width: 0; }
+.vol-watch { display: flex; align-items: center; gap: 14px; font-size: 14px; font-weight: 600; }
+.vol-watch-text { display: grid; gap: 2px; max-width: 34ch; }
+.vol-watch-text .small { font-weight: 400; line-height: 1.35; }
+.vol-watch-note { margin: 0; }
+.vol-bar-status { grid-column: 1 / -1; margin: 0; font-size: 13px; text-align: right; }
+.vol-bar-status:empty { display: none; }
+@media (max-width: 720px) {
+  .vol-bar { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; gap: 10px; }
+  .vol-bar-ctl { display: grid; justify-content: stretch; gap: 12px; }
+  .vol-watch { justify-content: space-between; }
+  .vol-watch-text { max-width: none; }
+  .vol-bar-ctl .btn { width: 100%; height: 46px; }
+  .vol-bar-status { text-align: left; }
+}

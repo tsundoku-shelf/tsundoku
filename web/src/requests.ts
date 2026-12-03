@@ -290,3 +290,60 @@ export function relativeTime(iso: string, lang: string, now = Date.now()): strin
   }
   return rtf.format(0, 'second')
 }
+
+// ---------- Missing volumes and watched series (stage 5) ----------
+
+/** GET /series/{id}/volumes-status */
+export type VolumesStatus = {
+  series_id: number
+  /** Volumes of the series according to the metadata; null if unknown. */
+  total: number | null
+  checked_at: string | null
+  owned: number[]
+  /** Released volumes that are neither on the shelf nor requested. */
+  missing: number[]
+  requested: { number: number; request_id: number; status: RequestStatus; progress: number | null; mine: boolean }[]
+  announced: { number: number; date: string }[]
+  watched: boolean
+  /** Only for librarians and admins. */
+  watched_by?: string
+  can_watch: boolean
+  /** The state a request of this user starts in. */
+  request_status: RequestStatus
+}
+
+export const volumesKey = (seriesId: number) => ['series', seriesId, 'volumes'] as const
+
+/** An entry of GET /requests/watched (librarians and admins). */
+export type WatchedSeries = {
+  series_id: number
+  library_id: number
+  title: string
+  author: string
+  media_type: RequestKind
+  cover_url: string
+  watched_by: string
+  next: { number: number; date: string } | null
+  missing: number
+  checked_at: string | null
+}
+
+export const watchedKey = ['requests', 'watched'] as const
+
+/** The statuses of a requested volume that change by themselves, so the page keeps asking. */
+export const isActiveVolume = (s: RequestStatus) => s === 'approved' || s === 'searching' || s === 'downloading' || s === 'importing'
+
+/**
+ * A release date as the UI shows it: "6 Jan." (the year too when it is not this one), "Mar 2027" for a month, "2027"
+ * for a year. Empty if there is none.
+ */
+export function formatRelease(date: string, lang: string, now = new Date()): string {
+  const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(date)
+  if (!m) return ''
+  const year = Number(m[1])
+  if (!m[2]) return String(year)
+  const month = Number(m[2]) - 1
+  if (!m[3]) return new Intl.DateTimeFormat(lang, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month, 1)))
+  const d = new Date(Date.UTC(year, month, Number(m[3])))
+  return new Intl.DateTimeFormat(lang, year === now.getFullYear() ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d)
+}

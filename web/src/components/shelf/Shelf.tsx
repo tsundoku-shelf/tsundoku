@@ -9,11 +9,13 @@ export type ShelfEntry = {
   width: string
   node: ReactNode
   tag?: ShelfTag
+  /** Something under the board instead of or next to the tag, such as a button. */
+  below?: ReactNode
 }
 
 /** One row of items standing on a board, with a small tag under each item. Scrolls sideways on overflow. */
 export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; height?: number; label?: string }) {
-  const hasTags = entries.some((e) => e.tag)
+  const hasTags = entries.some((e) => e.tag || e.below)
   return (
     <div className="shelf" style={height ? ({ '--shelf-h': `${height}px` } as CSSProperties) : undefined}>
       {/* A scroll container must be keyboard reachable. */}
@@ -39,6 +41,7 @@ export function Shelf({ entries, height, label }: { entries: ShelfEntry[]; heigh
                       <span style={{ width: `${Math.round(e.tag.progress * 100)}%` }} />
                     </span>
                   )}
+                  {e.below}
                 </div>
               ))}
             </div>

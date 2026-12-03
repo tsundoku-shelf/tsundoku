@@ -10,6 +10,7 @@ import { segStyle } from '../components/seg'
 import { Cover } from '../components/shelf/Cover'
 import {
   downloadsStatusKey,
+  formatRelease,
   formatDuration,
   formatSize,
   formatSpeed,
@@ -29,6 +30,8 @@ import {
   type RequestList,
   type RequestStatus,
   type SearchResult,
+  type WatchedSeries,
+  watchedKey,
 } from '../requests'
 import { errorText } from './errors'
 
@@ -124,7 +127,12 @@ export default function Requests({ user }: { user: User }) {
 
         {searched ? <Results search={searched} onClose={() => setSearched(null)} /> : <RequestsList staff={staff} />}
       </main>
-      {staff && <DownloadsAside admin={admin} />}
+      {staff && (
+        <aside className="req-aside">
+          <DownloadsCard admin={admin} />
+          <WatchedCard />
+        </aside>
+      )}
     </div>
   )
 }
@@ -823,7 +831,7 @@ function RemoveSheet({ item, onClose, onDone }: { item: RequestItem; onClose: ()
 }
 
 /** The download clients and what they are doing now; refreshed every few seconds while the page is visible. */
-function DownloadsAside({ admin }: { admin: boolean }) {
+function DownloadsCard({ admin }: { admin: boolean }) {
   const { t, i18n } = useTranslation()
   const q = useQuery({
     queryKey: downloadsStatusKey,
@@ -838,7 +846,7 @@ function DownloadsAside({ admin }: { admin: boolean }) {
     return `${t('req.downloads.active', { count: c.active })} · ↓ ${formatSpeed(c.speed, i18n.language)}`
   }
   return (
-    <aside className="req-aside">
+    <>
       <section className="card" aria-label={t('req.downloads.title')}>
         <div className="card-head">
           <h2>{t('req.downloads.title')}</h2>
@@ -862,6 +870,39 @@ function DownloadsAside({ admin }: { admin: boolean }) {
           </Link>
         )}
       </section>
-    </aside>
+    </>
+  )
+}
+
+/** The series whose new volumes are fetched automatically, with the volume that is expected next. */
+function WatchedCard() {
+  const { t, i18n } = useTranslation()
+  const q = useQuery({
+    queryKey: watchedKey,
+    queryFn: () => api<{ items: WatchedSeries[] }>('GET', '/requests/watched'),
+    refetchInterval: 60_000,
+    retry: false,
+  })
+  return (
+    <section className="card" aria-label={t('req.watched.title')}>
+      <div className="card-head">
+        <h2>{t('req.watched.title')}</h2>
+      </div>
+      {q.isPending && <p className="muted small req-aside-note">{t('req.watched.loading')}</p>}
+      {q.isError && <p className="error small req-aside-note">{errorText(t, q.error)}</p>}
+      {q.data?.items.length === 0 && <p className="muted small req-aside-note">{t('req.watched.none')}</p>}
+      {q.data?.items.map((w) => {
+        const date = w.next ? formatRelease(w.next.date, i18n.language) : ''
+        return (
+          <Link key={w.series_id} to={`/series/${w.series_id}`} className="req-watch">
+            <strong>{w.title}</strong>
+            <span className="small muted">
+              {w.next ? (date ? t('req.watched.next', { number: w.next.number, date }) : t('req.vol.announced')) : t('req.watched.nextNone')}
+              {w.missing > 0 && ` · ${t('req.watched.missing', { count: w.missing })}`}
+            </span>
+          </Link>
+        )
+      })}
+    </section>
   )
 }
