@@ -96,14 +96,107 @@ export type RequestItem = {
   series_id: number | null
   status: RequestStatus
   status_detail: string
+  /** While downloading or importing. Librarians and admins also get the client, the speed and the release. */
+  download: Download | null
+  /** When the worker looks for a release again, while searching. */
+  next_search_at: string | null
+  last_search_at: string | null
+  search_attempts: number
   requested_by: string
   mine: boolean
   can_approve: boolean
   can_deny: boolean
   can_cancel: boolean
+  can_pick: boolean
+  can_control: boolean
+  can_remove: boolean
   decided_at: string | null
   created_at: string
   updated_at: string
+}
+
+export type DownloadState = 'queued' | 'downloading' | 'seeding' | 'paused' | 'checking' | 'processing' | 'completed' | 'error' | ''
+
+export type Download = {
+  state: DownloadState
+  /** 0 to 1 */
+  progress: number
+  /** Seconds left; -1 if unknown. */
+  eta: number
+  speed?: number
+  client?: string
+  client_kind?: ClientKind
+  release?: string
+  indexer?: string
+  protocol?: Protocol
+  size?: number
+}
+
+/** A release found by the indexers (GET /requests/{id}/releases), with how well it fits. */
+export type Release = {
+  guid: string
+  title: string
+  indexer: string
+  protocol: Protocol
+  size: number
+  seeders: number | null
+  leechers: number | null
+  publish_date: string | null
+  age_days: number | null
+  info_url?: string
+  format: string
+  /** "de", "en" ... "multi", or "" if the name tells none */
+  language: string
+  score: number
+  breakdown: { name: string; points: number }[]
+  /** Why it is out of the question; empty if it is not. */
+  rejected?: string
+  recommended: boolean
+}
+
+export type ReleaseList = { items: Release[]; wanted_language: string }
+
+/** GET /requests/downloads/status */
+export type ClientStatus = {
+  id: number
+  name: string
+  kind: ClientKind
+  protocol: Protocol
+  enabled: boolean
+  reachable: boolean
+  error?: string
+  active: number
+  /** bytes per second */
+  speed: number
+}
+
+export type DownloadsStatus = { clients: ClientStatus[]; active: number; speed: number }
+
+export const downloadsStatusKey = ['requests', 'downloads', 'status'] as const
+
+/** The statuses in which the page keeps asking the server for news. */
+export const isMoving = (s: RequestStatus) => s === 'approved' || s === 'searching' || s === 'downloading' || s === 'importing'
+
+/** Bytes per second as "4.1 MB/s". */
+export function formatSpeed(bytes: number, lang: string): string {
+  return `${formatSize(bytes, lang)}/s`
+}
+
+/** Bytes as "1.2 MB". */
+export function formatSize(bytes: number, lang: string): string {
+  const units: [string, number][] = [
+    ['gigabyte', 1024 ** 3],
+    ['megabyte', 1024 ** 2],
+    ['kilobyte', 1024],
+  ]
+  const [unit, size] = units.find(([, s]) => bytes >= s) ?? ['byte', 1]
+  return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: bytes >= 1024 ** 2 ? 1 : 0 }).format(bytes / size)
+}
+
+/** Seconds as "1 min", "2 hr" in the UI language (rounded to the biggest unit). */
+export function formatDuration(secs: number, lang: string): string {
+  const [unit, size]: [string, number] = secs >= 86400 ? ['day', 86400] : secs >= 3600 ? ['hour', 3600] : secs >= 60 ? ['minute', 60] : ['second', 1]
+  return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 0 }).format(Math.max(1, Math.round(secs / size)))
 }
 
 export type RequestList = { items: RequestItem[]; counts: Record<RequestFilter, number> }

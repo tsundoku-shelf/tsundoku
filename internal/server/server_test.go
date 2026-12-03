@@ -19,6 +19,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
+	"github.com/Jeansy91/tsundoku/internal/requests"
 	"github.com/Jeansy91/tsundoku/internal/secrets"
 )
 
@@ -36,6 +37,7 @@ type testServer struct {
 	box   *secrets.Box
 	guard *auth.Guard
 	meta  *metadata.Service
+	dl    *requests.Service // the downloads worker; tests run it step by step
 }
 
 func (ts *testServer) dist() fstest.MapFS {
@@ -61,12 +63,12 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	guard := auth.NewGuard()
 	guard.IPBurst = 1000 // all test requests come from one address; per-address limits are tested in package auth
 	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now(),
-		box: box, guard: guard, meta: meta}
+		box: box, guard: guard, meta: meta, dl: &requests.Service{Store: &requests.Store{DB: conn, Box: box}}}
 	ts.h = New(Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
 		Scans: scans, Metadata: meta, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
 		Now:   func() time.Time { return ts.now },
-		Guard: guard,
+		Guard: guard, Downloads: ts.dl,
 	})
 	return ts
 }

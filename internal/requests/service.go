@@ -1,0 +1,799 @@
+package requests
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Jeansy91/tsundoku/internal/metadata"
+)
+
+// Errors of the download service.
+var (
+	// ErrNoIndexer: Prowlarr is not set up or switched off.
+	ErrNoIndexer = errors.New("Prowlarr is not configured")
+	// ErrNoClient: no enabled download client for the protocol of a release.
+	ErrNoClient = errors.New("no download client for this protocol")
+	// ErrBadRelease: a release that cannot be handed over (no address, an address of another host).
+	ErrBadRelease = errors.New("the release cannot be downloaded")
+	// ErrNoDownload: the request has no download in a client.
+	ErrNoDownload = errors.New("the request has no download in a client")
+)
+
+// Service searches for approved requests, hands releases to download clients and follows the
+// downloads. See docs/requests.md.
+type Service struct {
+	Store *Store
+	// Now replaces the clock (tests).
+	Now func() time.Time
+	// HTTP replaces the HTTP client for Prowlarr and the download clients (tests).
+	HTTP *http.Client
+
+	// Intervals; the zero value means the default.
+	SearchEvery time.Duration // how often the worker looks for requests to search for (default 30 s)
+	PollActive  time.Duration // between polls while downloads run (default 15 s)
+	PollIdle    time.Duration // between polls while none runs (default 60 s)
+
+	mu       sync.Mutex // grabs and changes of downloads
+	kick     chan struct{}
+	pollKick chan struct{}
+	missMu   sync.Mutex
+	misses   map[int64]int // polls in a row that did not find the item of a request
+	cacheMu  sync.Mutex
+	clients  map[int64]cachedClient
+	rels     map[int64]cachedReleases
+	status   statusCache
+}
+
+type cachedClient struct {
+	stamp string
+	c     DownloadClient
+}
+
+type cachedReleases struct {
+	at   time.Time
+	list []Release
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func orDefault(d, def time.Duration) time.Duration {
+	if d > 0 {
+		return d
+	}
+	return def
+}
+
+// wake returns the channel in *ch, made on first use.
+func (s *Service) wake(ch *chan struct{}) chan struct{} {
+	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
+	if *ch == nil {
+		*ch = make(chan struct{}, 1)
+	}
+	return *ch
+}
+
+func signal(ch chan struct{}) {
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
+}
+
+// Kick wakes the search worker, for instance after a request was approved. Safe on a nil Service.
+func (s *Service) Kick() {
+	if s == nil {
+		return
+	}
+	signal(s.wake(&s.kick))
+}
+
+// Run searches and polls until ctx is done.
+func (s *Service) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		s.searchLoop(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		s.pollLoop(ctx)
+	}()
+	wg.Wait()
+}
+
+func sleep(ctx context.Context, d time.Duration, wake <-chan struct{}) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+	case <-t.C:
+	case <-wake:
+	}
+}
+
+func (s *Service) searchLoop(ctx context.Context) {
+	for ctx.Err() == nil {
+		s.SearchDue(ctx)
+		sleep(ctx, orDefault(s.SearchEvery, 30*time.Second), s.wake(&s.kick))
+	}
+}
+
+func (s *Service) pollLoop(ctx context.Context) {
+	for ctx.Err() == nil {
+		active := s.Poll(ctx)
+		d := orDefault(s.PollIdle, time.Minute)
+		if active {
+			d = orDefault(s.PollActive, 15*time.Second)
+		}
+		sleep(ctx, d, s.wake(&s.pollKick))
+	}
+}
+
+// ---- search ----
+
+// Wanted describes what a request is looking for. The language is the request's, else its series'.
+func (s *Service) Wanted(ctx context.Context, r *Request) Wanted {
+	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Language: r.Language}
+	if w.Language == "" && r.SeriesID != nil {
+		var lang sql.NullString
+		if err := s.Store.DB.QueryRowContext(ctx, `SELECT language FROM series WHERE id = ?`, *r.SeriesID).Scan(&lang); err == nil {
+			w.Language = lang.String
+		}
+	}
+	return w
+}
+
+// Queries are the search terms for a request, the most specific first.
+func Queries(w Wanted) []string {
+	var qs []string
+	add := func(q string) {
+		q = strings.Join(strings.Fields(q), " ")
+		if q != "" && !slices.Contains(qs, q) {
+			qs = append(qs, q)
+		}
+	}
+	switch w.MediaType {
+	case metadata.MediaBook:
+		add(w.Title + " " + firstAuthor(w.Author))
+		add(w.Title)
+	default:
+		if w.Volume != nil {
+			add(w.Title + " " + strconv.FormatFloat(*w.Volume, 'f', -1, 64))
+		}
+		add(w.Title)
+	}
+	return qs
+}
+
+func (c *IndexerConfig) categoriesFor(mt metadata.MediaType) []int {
+	switch mt {
+	case metadata.MediaBook:
+		return c.Categories.Book
+	case metadata.MediaManga:
+		return c.Categories.Manga
+	}
+	return c.Categories.Comic
+}
+
+func (s *Service) prowlarr(ctx context.Context) (*Prowlarr, *IndexerConfig, error) {
+	cfg, err := s.Store.Indexer(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if cfg == nil || !cfg.Enabled || cfg.APIKey == "" {
+		return nil, nil, ErrNoIndexer
+	}
+	return &Prowlarr{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey, HTTP: s.HTTP}, cfg, nil
+}
+
+// Releases searches Prowlarr for a request now and returns every release found with its score, the
+// best first. A search that fails for all queries returns the error.
+func (s *Service) Releases(ctx context.Context, r *Request) ([]Scored, error) {
+	p, cfg, err := s.prowlarr(ctx)
+	if err != nil {
+		return nil, err
+	}
+	w := s.Wanted(ctx, r)
+	var all []Release
+	seen := map[string]bool{}
+	var firstErr error
+	ok := false
+	for _, q := range Queries(w) {
+		rs, err := p.Search(ctx, q, cfg.categoriesFor(r.MediaType))
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		ok = true
+		for _, rel := range rs {
+			key := rel.GUID
+			if key == "" {
+				key = rel.Title + "\x00" + rel.Indexer
+			}
+			if !seen[key] {
+				seen[key] = true
+				all = append(all, rel)
+			}
+		}
+	}
+	if !ok && firstErr != nil {
+		return nil, firstErr
+	}
+	s.cacheMu.Lock()
+	if s.rels == nil {
+		s.rels = map[int64]cachedReleases{}
+	}
+	for id, c := range s.rels {
+		if s.now().Sub(c.at) > 30*time.Minute {
+			delete(s.rels, id)
+		}
+	}
+	s.rels[r.ID] = cachedReleases{at: s.now(), list: all}
+	s.cacheMu.Unlock()
+	return Rank(w, all, s.now()), nil
+}
+
+// SearchDue searches for every request that is due, one after the other.
+func (s *Service) SearchDue(ctx context.Context) {
+	due, err := s.Store.Due(ctx, s.now(), 20)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("requests: listing due searches failed", "err", err)
+		}
+		return
+	}
+	for _, r := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		s.searchOne(ctx, r)
+	}
+}
+
+func (s *Service) searchOne(ctx context.Context, r *Request) {
+	now := s.now()
+	if r.Status == StatusApproved {
+		if _, err := s.Store.Transition(ctx, r.ID, []Status{StatusApproved}, StatusSearching, nil, ""); err != nil {
+			return // changed in the meantime
+		}
+	}
+	ranked, err := s.Releases(ctx, r)
+	var rel *Scored
+	if err == nil && len(ranked) > 0 && ranked[0].Recommended {
+		rel = &ranked[0]
+	}
+	switch {
+	case ctx.Err() != nil:
+		return
+	case errors.Is(err, ErrNoIndexer):
+		s.searchDone(ctx, r, DetailNoProwlarr, now, now.Add(RetryService), false)
+	case err != nil:
+		s.searchDone(ctx, r, DetailProwlarrDown+": "+err.Error(), now, now.Add(RetryService), false)
+	case rel == nil:
+		n := r.SearchAttempts + 1
+		s.searchDone(ctx, r, DetailNoRelease, now, now.Add(RetryDelay(n)), true)
+	default:
+		_, err := s.Grab(ctx, r.ID, rel.Release, []Status{StatusSearching})
+		switch {
+		case err == nil, errors.Is(err, ErrConflict), ctx.Err() != nil:
+		case errors.Is(err, ErrNoClient):
+			s.searchDone(ctx, r, DetailNoClient+" "+rel.Release.Protocol, now, now.Add(RetryService), false)
+		default:
+			s.searchDone(ctx, r, DetailGrabFailed+": "+err.Error(), now, now.Add(RetryService), false)
+		}
+	}
+}
+
+func (s *Service) searchDone(ctx context.Context, r *Request, detail string, now, next time.Time, count bool) {
+	if err := s.Store.SearchDone(ctx, r.ID, detail, now, next, count); err != nil && !errors.Is(err, ErrConflict) && ctx.Err() == nil {
+		slog.Warn("requests: recording a search failed", "request", r.ID, "err", err)
+	}
+}
+
+// ---- clients ----
+
+func (s *Service) client(rec *ClientRecord) (DownloadClient, error) {
+	stamp := rec.UpdatedAt
+	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
+	if s.clients == nil {
+		s.clients = map[int64]cachedClient{}
+	}
+	if c, ok := s.clients[rec.ID]; ok && c.stamp == stamp {
+		return c.c, nil
+	}
+	cfg := rec.Config()
+	cfg.HTTP = s.HTTP
+	c, err := NewClient(cfg)
+	if err != nil {
+		return nil, err
+	}
+	s.clients[rec.ID] = cachedClient{stamp: stamp, c: c}
+	return c, nil
+}
+
+// clientFor returns the stored client and a connection to it.
+func (s *Service) clientFor(ctx context.Context, id int64) (*ClientRecord, DownloadClient, error) {
+	rec, err := s.Store.Client(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	c, err := s.client(rec)
+	return rec, c, err
+}
+
+// downloadAddress is what a client is given for a release.
+func downloadAddress(r Release) string {
+	if r.Protocol == string(Torrent) && r.MagnetURL != "" {
+		return r.MagnetURL
+	}
+	if r.DownloadURL != "" {
+		return r.DownloadURL
+	}
+	return r.MagnetURL
+}
+
+// Grab hands a release to the enabled download client of its protocol that comes first by priority
+// (the next one if a client refuses) and moves the request from one of the states in from to
+// "downloading". Grabs are serialized, so a request is handed over once.
+func (s *Service) Grab(ctx context.Context, id int64, rel Release, from []Status) (*Request, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur, err := s.Store.Request(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(from, cur.Status) {
+		return nil, ErrConflict
+	}
+	addr := downloadAddress(rel)
+	if addr == "" {
+		return nil, ErrBadRelease
+	}
+	proto := Protocol(rel.Protocol)
+	if proto != Torrent && proto != Usenet {
+		return nil, ErrBadRelease
+	}
+	recs, err := s.Store.Clients(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var lastErr error
+	tried := false
+	for _, rec := range recs {
+		if !rec.Enabled || rec.Kind.Protocol() != proto {
+			continue
+		}
+		tried = true
+		c, err := s.client(rec)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		itemID, err := c.Add(ctx, AddRequest{URL: addr, Title: rel.Title, Category: rec.Category})
+		if err != nil {
+			lastErr = fmt.Errorf("%s: %w", rec.Name, err)
+			continue
+		}
+		out, err := s.Store.MarkGrabbed(ctx, id, from, Grabbed{ReleaseTitle: rel.Title, Indexer: rel.Indexer, Protocol: rel.Protocol,
+			Size: rel.Size, ClientID: rec.ID, ClientItemID: itemID, At: s.now()})
+		if err != nil && itemID != "" {
+			_ = c.Remove(context.WithoutCancel(ctx), itemID, true) // the request moved on; do not leave a stray download
+		}
+		if err == nil {
+			signal(s.wake(&s.pollKick)) // look at the new download soon, not after the idle wait
+		}
+		return out, err
+	}
+	if !tried {
+		return nil, ErrNoClient
+	}
+	return nil, lastErr
+}
+
+// GrabByGUID hands over a release of the last search for the request (searching again if the list
+// is gone), identified by its GUID.
+func (s *Service) GrabByGUID(ctx context.Context, r *Request, guid string, from []Status) (*Request, error) {
+	rel, err := s.findRelease(ctx, r, guid)
+	if err != nil {
+		return nil, err
+	}
+	return s.Grab(ctx, r.ID, *rel, from)
+}
+
+// ErrUnknownRelease: the release is not in the results of a search for the request.
+var ErrUnknownRelease = errors.New("unknown release")
+
+func (s *Service) findRelease(ctx context.Context, r *Request, guid string) (*Release, error) {
+	find := func(list []Release) *Release {
+		for i := range list {
+			if list[i].GUID == guid {
+				return &list[i]
+			}
+		}
+		return nil
+	}
+	s.cacheMu.Lock()
+	c, ok := s.rels[r.ID]
+	s.cacheMu.Unlock()
+	if ok {
+		if rel := find(c.list); rel != nil {
+			return rel, nil
+		}
+	}
+	if _, err := s.Releases(ctx, r); err != nil {
+		return nil, err
+	}
+	s.cacheMu.Lock()
+	c = s.rels[r.ID]
+	s.cacheMu.Unlock()
+	if rel := find(c.list); rel != nil {
+		return rel, nil
+	}
+	return nil, ErrUnknownRelease
+}
+
+// CheckAddress allows a magnet link or an address on the Prowlarr server, nothing else: the download
+// client fetches what it is given, so it must not be pointed anywhere.
+func (s *Service) CheckAddress(ctx context.Context, raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ErrBadRelease
+	}
+	if u.Scheme == "magnet" {
+		return nil
+	}
+	cfg, err := s.Store.Indexer(ctx)
+	if err != nil {
+		return err
+	}
+	if cfg == nil {
+		return ErrNoIndexer
+	}
+	base, err := url.Parse(cfg.BaseURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !strings.EqualFold(u.Host, base.Host) {
+		return ErrBadRelease
+	}
+	return nil
+}
+
+// ---- control ----
+
+// item returns the client and the ID of a request's download.
+func (s *Service) item(ctx context.Context, r *Request) (*ClientRecord, DownloadClient, string, error) {
+	if r.ClientID == nil || r.ClientItemID == "" {
+		return nil, nil, "", ErrNoDownload
+	}
+	rec, c, err := s.clientFor(ctx, *r.ClientID)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return rec, c, r.ClientItemID, nil
+}
+
+// Pause pauses the download of a request.
+func (s *Service) Pause(ctx context.Context, r *Request) error {
+	if r.Status != StatusDownloading {
+		return ErrConflict
+	}
+	_, c, id, err := s.item(ctx, r)
+	if err != nil {
+		return err
+	}
+	if err := c.Pause(ctx, id); err != nil {
+		return err
+	}
+	return s.Store.SetPaused(ctx, r.ID, true)
+}
+
+// Resume resumes the download of a request.
+func (s *Service) Resume(ctx context.Context, r *Request) error {
+	if r.Status != StatusDownloading {
+		return ErrConflict
+	}
+	_, c, id, err := s.item(ctx, r)
+	if err != nil {
+		return err
+	}
+	if err := c.Resume(ctx, id); err != nil {
+		return err
+	}
+	return s.Store.SetPaused(ctx, r.ID, false)
+}
+
+// Remove takes the download out of its client (with its files if deleteFiles) and puts the request
+// back to "approved" (search again) or, if cancel is set, to "cancelled".
+func (s *Service) Remove(ctx context.Context, r *Request, deleteFiles, cancel bool) (*Request, error) {
+	if r.Status != StatusDownloading && r.Status != StatusImporting {
+		return nil, ErrConflict
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.removeFromClient(ctx, r, deleteFiles); err != nil {
+		return nil, err
+	}
+	to := StatusApproved
+	if cancel {
+		to = StatusCancelled
+	}
+	out, err := s.Store.ReleaseGrab(ctx, r.ID, to)
+	if err == nil && to == StatusApproved {
+		s.Kick()
+	}
+	return out, err
+}
+
+// removeFromClient removes the download of a request; nothing to do if it has none or its client is gone.
+func (s *Service) removeFromClient(ctx context.Context, r *Request, deleteFiles bool) error {
+	if r.ClientID == nil || r.ClientItemID == "" {
+		return nil
+	}
+	_, c, id, err := s.item(ctx, r)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return c.Remove(ctx, id, deleteFiles)
+}
+
+// ForgetDownload removes the download of a request that is cancelled by other means, best effort.
+func (s *Service) ForgetDownload(ctx context.Context, r *Request) {
+	if r.Status != StatusDownloading && r.Status != StatusImporting {
+		return
+	}
+	if err := s.removeFromClient(ctx, r, false); err != nil {
+		slog.Warn("requests: removing a cancelled download failed", "request", r.ID, "err", err)
+	}
+}
+
+// ---- progress ----
+
+func (s *Service) missed(id int64, miss bool) int {
+	s.missMu.Lock()
+	defer s.missMu.Unlock()
+	if s.misses == nil {
+		s.misses = map[int64]int{}
+	}
+	if !miss {
+		delete(s.misses, id)
+		return 0
+	}
+	s.misses[id]++
+	return s.misses[id]
+}
+
+// Poll updates the requests that are downloading from their clients. It reports whether any
+// download is still running.
+func (s *Service) Poll(ctx context.Context) bool {
+	reqs, err := s.Store.Downloading(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("requests: listing downloads failed", "err", err)
+		}
+		return false
+	}
+	byClient := map[int64][]*Request{}
+	for _, r := range reqs {
+		if r.ClientID == nil {
+			_ = s.Store.Fail(ctx, r.ID, DetailClientRemoved)
+			continue
+		}
+		byClient[*r.ClientID] = append(byClient[*r.ClientID], r)
+	}
+	for cid, rs := range byClient {
+		s.pollClient(ctx, cid, rs)
+	}
+	n, err := s.Store.Downloading(ctx)
+	return err == nil && len(n) > 0
+}
+
+func (s *Service) pollClient(ctx context.Context, cid int64, rs []*Request) {
+	rec, c, err := s.clientFor(ctx, cid)
+	if errors.Is(err, ErrNotFound) {
+		for _, r := range rs {
+			_ = s.Store.Fail(ctx, r.ID, DetailClientRemoved)
+		}
+		return
+	}
+	var items []Item
+	if err == nil {
+		lctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		items, err = c.List(lctx, rec.Category)
+		cancel()
+	}
+	if err != nil {
+		if ctx.Err() == nil {
+			for _, r := range rs {
+				_ = s.Store.SetDetail(ctx, r.ID, rec.Name+": "+DetailClientDown)
+			}
+		}
+		return
+	}
+	claimed := map[string]bool{}
+	for _, r := range rs {
+		if r.ClientItemID != "" {
+			claimed[r.ClientItemID] = true
+		}
+	}
+	for _, r := range rs {
+		s.apply(ctx, r, rec, items, claimed)
+	}
+}
+
+func findItem(items []Item, id string) *Item {
+	for i := range items {
+		if items[i].ID == id {
+			return &items[i]
+		}
+	}
+	return nil
+}
+
+// sameName tells whether a client's name for a download is the name of the release.
+func sameName(item, release string) bool {
+	a, b := strings.Join(fold(trimExt(item)), " "), strings.Join(fold(trimExt(release)), " ")
+	return a != "" && b != "" && (a == b || strings.HasPrefix(a, b) || strings.HasPrefix(b, a))
+}
+
+func trimExt(s string) string {
+	for _, e := range []string{".nzb", ".torrent"} {
+		s = strings.TrimSuffix(s, e)
+	}
+	return s
+}
+
+// adoptWait is how long the poller waits for a download to show up in its client when the client
+// did not tell its ID.
+const adoptWait = 10 * time.Minute
+
+func (s *Service) apply(ctx context.Context, r *Request, rec *ClientRecord, items []Item, claimed map[string]bool) {
+	var it *Item
+	if r.ClientItemID != "" {
+		it = findItem(items, r.ClientItemID)
+	} else {
+		for i := range items {
+			if !claimed[items[i].ID] && sameName(items[i].Name, r.ReleaseTitle) {
+				it = &items[i]
+				claimed[it.ID] = true
+				if err := s.Store.SetItemID(ctx, r.ID, it.ID); err != nil {
+					return
+				}
+				break
+			}
+		}
+	}
+	if it == nil {
+		waited := r.GrabbedAt != nil && s.now().Sub(*r.GrabbedAt) < adoptWait
+		switch {
+		case r.ClientItemID == "" && waited:
+		case r.ClientItemID == "":
+			_ = s.Store.Fail(ctx, r.ID, DetailNotListed)
+		case s.missed(r.ID, true) >= 2:
+			s.missed(r.ID, false)
+			_ = s.Store.Fail(ctx, r.ID, DetailItemGone)
+		}
+		return
+	}
+	s.missed(r.ID, false)
+	switch it.State {
+	case StateError:
+		_ = s.Store.Fail(ctx, r.ID, DetailClientError+" ("+rec.Name+")")
+	case StateCompleted, StateSeeding:
+		if it.Progress >= 1 || it.State == StateCompleted {
+			_ = s.Store.Complete(ctx, r.ID, rec.Mapping.Map(contentPath(rec.Kind, *it)))
+			return
+		}
+		fallthrough
+	default:
+		_ = s.Store.SetProgress(ctx, r.ID, Progress{State: it.State, Fraction: it.Progress, Speed: it.Speed, ETA: it.ETA})
+	}
+}
+
+// contentPath is where the files of a finished download are, as the client sees it: torrents live
+// in a folder named after the content; usenet clients report the finished folder itself.
+func contentPath(k Kind, it Item) string {
+	if k.Protocol() == Usenet || it.Name == "" {
+		return it.SavePath
+	}
+	if strings.Contains(it.SavePath, `\`) && !strings.Contains(it.SavePath, "/") {
+		return strings.TrimRight(it.SavePath, `\`) + `\` + it.Name
+	}
+	return path.Join(it.SavePath, it.Name)
+}
+
+// ---- status of the clients ----
+
+// ClientStatus is what the Downloads card shows.
+type ClientStatus struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Kind      Kind   `json:"kind"`
+	Protocol  string `json:"protocol"`
+	Enabled   bool   `json:"enabled"`
+	Reachable bool   `json:"reachable"`
+	Error     string `json:"error,omitempty"`
+	Active    int    `json:"active"` // downloads that are running or waiting
+	Speed     int64  `json:"speed"`  // bytes per second, all downloads
+	Version   string `json:"version,omitempty"`
+}
+
+type statusCache struct {
+	at   time.Time
+	list []ClientStatus
+}
+
+// statusTTL keeps several browsers from hitting the clients at once.
+const statusTTL = 4 * time.Second
+
+// Status asks every download client how it is doing.
+func (s *Service) Status(ctx context.Context) ([]ClientStatus, error) {
+	s.cacheMu.Lock()
+	if s.status.list != nil && s.now().Sub(s.status.at) < statusTTL {
+		out := slices.Clone(s.status.list)
+		s.cacheMu.Unlock()
+		return out, nil
+	}
+	s.cacheMu.Unlock()
+	recs, err := s.Store.Clients(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ClientStatus, len(recs))
+	var wg sync.WaitGroup
+	for i, rec := range recs {
+		out[i] = ClientStatus{ID: rec.ID, Name: rec.Name, Kind: rec.Kind, Protocol: string(rec.Kind.Protocol()), Enabled: rec.Enabled}
+		if !rec.Enabled {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c, err := s.client(rec)
+			if err == nil {
+				var items []Item
+				cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+				defer cancel()
+				items, err = c.List(cctx, rec.Category)
+				for _, it := range items {
+					switch it.State {
+					case StateDownloading, StateQueued, StateChecking, StateProcessing:
+						out[i].Active++
+						out[i].Speed += it.Speed
+					}
+				}
+			}
+			if err != nil {
+				out[i].Error = string(CodeOf(err))
+				return
+			}
+			out[i].Reachable = true
+		}()
+	}
+	wg.Wait()
+	s.cacheMu.Lock()
+	s.status = statusCache{at: s.now(), list: slices.Clone(out)}
+	s.cacheMu.Unlock()
+	return out, nil
+}

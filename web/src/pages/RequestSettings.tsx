@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
+import { ClientLogo } from '../components/ClientLogo'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { Sheet } from '../components/Sheet'
 import { TestStatus } from '../components/TestStatus'
@@ -164,15 +165,9 @@ function ProwlarrForm({ stored, saved, setSaved }: { stored: ProwlarrSettings; s
   )
 }
 
-/** A short mark for a kind of client; the protocol decides its colour. */
+/** The logo of a kind of client. */
 function KindIcon({ kind }: { kind: ClientKind }) {
-  const { t } = useTranslation()
-  const mark: Record<ClientKind, string> = { qbittorrent: 'qB', transmission: 'Tr', deluge: 'De', sabnzbd: 'SAB', nzbget: 'NZB' }
-  return (
-    <span className={`kind-tile ${protocolOf(kind)}`} role="img" aria-label={t(`requests.kind.${kind}`)}>
-      {mark[kind]}
-    </span>
-  )
+  return <ClientLogo kind={kind} />
 }
 
 function Clients() {

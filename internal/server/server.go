@@ -44,6 +44,9 @@ type Deps struct {
 	OIDC *config.OIDC
 	// OIDCClient replaces the HTTP client for talking to the provider (tests).
 	OIDCClient *http.Client
+	// Downloads searches for approved requests and follows their downloads. The server only uses it
+	// to answer; main runs it (Downloads.Run).
+	Downloads *requests.Service
 	// Now replaces the clock in tests.
 	Now func() time.Time
 }
@@ -71,7 +74,11 @@ func New(d Deps) http.Handler {
 		d.Metadata = metadata.NewService(d.DB, d.DataDir, d.Box)
 	}
 	meta := &metadataAPI{db: d.DB, svc: d.Metadata, libs: libs}
-	reqs := &requestsAPI{store: &requests.Store{DB: d.DB, Box: d.Box}, db: d.DB, meta: d.Metadata, box: d.Box}
+	reqStore := &requests.Store{DB: d.DB, Box: d.Box}
+	if d.Downloads == nil {
+		d.Downloads = &requests.Service{Store: reqStore}
+	}
+	reqs := &requestsAPI{store: reqStore, db: d.DB, meta: d.Metadata, box: d.Box, dl: d.Downloads}
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), middleware.Logger, middleware.Recoverer, securityHeaders)

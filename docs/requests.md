@@ -10,7 +10,7 @@ right library. This page describes the plan and, in detail, the part that exists
 |-------|------|-------|
 | 1 | **Settings**: connections to Prowlarr and to download clients, tested and stored (admins) | done |
 | 2 | **Requests page**: users file requests, see their state; admins approve (users with `auto_approve_requests` skip that) | done |
-| 3 | **Search and download**: search Prowlarr per media type, rank releases, hand the best one to a client, follow its progress | planned |
+| 3 | **Search and download**: search Prowlarr per media type, rank releases, hand the best one to a client, follow its progress | done |
 | 4 | **Import**: take the finished download (through the path mapping), name it as the library does, scan, match metadata, mark the request as done | planned |
 | 5 | **Series monitoring**: watch a series and fetch new volumes when they appear | later |
 
@@ -132,7 +132,9 @@ enabled) and `failed` (names of providers that did not answer).
 |--------|---------|
 | `pending` | waits for approval |
 | `approved` | queued for the search; stage 3 picks these up |
-| `searching`, `downloading`, `importing` | set by stages 3 and 4 |
+| `searching` | the worker looked and found nothing suitable (or could not search); it tries again later |
+| `downloading` | a download client works on it |
+| `importing` | the download is complete, its path is stored; stage 4 imports it |
 | `available` | in the library |
 | `failed` | nothing found or the download failed; `status_detail` says why |
 | `denied` | a librarian or admin said no; `status_detail` may hold the reason |
@@ -171,3 +173,78 @@ HTTP 200 and `created: false`; a new one answers 201.
 Each item also says what the caller may do (`can_approve`, `can_deny`, `can_cancel`). Table
 `requests` is in migration `0014_request_items.sql`; `decided_by` and `decided_at` record who approved or
 denied.
+
+## Stage 3: search and download
+
+A worker starts with the server (`requests.Service.Run`, started in `cmd/tsundoku`). It runs two
+loops: the **search** (every 30 s, and at once when a request is approved) and the **poller**.
+
+### Search
+
+For every `approved` request, and every `searching` one whose `next_search_at` has come, the worker asks
+Prowlarr (`Prowlarr.Search`, with the categories of the media type). Queries: books `title author`
+then `title`; manga and comics `title volume` (if a volume is set) then `title`. Hits are merged by GUID.
+
+**Scoring** (`requests.ScoreRelease`, a pure function; weights are constants in `score.go`):
+
+| Part | Points |
+|------|--------|
+| title words found in the release | up to 40; below 75 % the release is rejected |
+| author words found | up to 15; a short book title without any author word is rejected |
+| words that belong to neither (noise such as epub, German, numbers excluded) | up to -12 |
+| format, books | EPUB 30, AZW3 22, MOBI 14, PDF 6 |
+| format, manga and comics | CBZ 30, CBR 22, CB7 14, PDF 8, EPUB 4 |
+| language: match or multi / untagged English / untagged other / other language | +20 / +5 / -5 / -60 |
+| volume (manga, comics): exact / inside a range or "complete" / none named | +25 / +10 / -10; another volume is rejected |
+| no volume wanted: a pack / a single volume | +10 / -10 |
+| torrent seeders | up to 15 (log scale); 0 seeders is rejected |
+| usenet age | 10 (30 days), 8 (a year), 5, 2 |
+| size inside the usual range | +5; implausible sizes are rejected |
+
+Languages are read from tags (German, Deutsch, GER, DE, English, EN and more; two and three letter codes
+count only in capitals). The wanted language is the request's, else its series'. Audiobooks are rejected.
+The best release with at least **50** points is *recommended*; the worker grabs it. A release in the wrong
+language can never reach 50.
+
+### Retries
+
+Nothing suitable: status `searching`, detail `no suitable release`, `search_attempts` +1, `last_search_at`,
+`next_search_at` = now + 6 h, doubling per attempt up to 24 h. Prowlarr not set up (`Prowlarr is not
+configured`), unreachable (`Prowlarr is not reachable: ...`), no client for the protocol or a client that
+refuses: the detail says so and the worker tries again after 15 minutes (not counted as an attempt).
+
+### Grab
+
+The first enabled client of the release's protocol by priority gets the magnet link (torrents, if the
+release has one) or the download address Prowlarr gave (it already carries the API key and is proxied
+through Prowlarr, so the client must be able to reach Prowlarr under that address). Category or label is
+the client's. If a client refuses, the next one is tried. The request stores `release_title`,
+`release_indexer`, `release_protocol`, `release_size`, `client_id`, `client_item_id` (hash, nzo_id ...),
+`grabbed_at`, and becomes `downloading`. When a client does not tell the ID (a `.torrent` address), the
+poller finds the download by its name (up to 10 minutes) and stores the ID.
+
+### Poller
+
+Every 15 s while downloads run (60 s otherwise, and right after a grab) it lists each client's category and
+stores state, progress, speed and ETA. Complete: status `importing`, `download_path` = path as the client
+sees it (torrents: save path + name; usenet: the finished folder) through the client's path mapping.
+Stage 4 imports from there. Failures: the client reports an error, the item vanished (two polls in a row),
+or its client was deleted: `failed` with a detail. An unreachable client leaves the request downloading
+with a note.
+
+### API (librarians and admins; readers get 403)
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `GET /requests/{id}/releases` | search now; `items` with `score`, `breakdown`, `rejected`, `format`, `language`, `recommended`, best first. 503 `not_configured`, 502 with the client's error code |
+| `POST /requests/{id}/grab` | `{"guid"}` (from the last search), or `{"download_url", "protocol", "title"}` for a magnet link or an address on the Prowlarr host; from approved, searching, failed |
+| `POST /requests/{id}/search` | back to `approved`; the worker searches now |
+| `POST /requests/{id}/pause`, `/resume` | while downloading |
+| `POST /requests/{id}/remove` | `{"delete_files": bool, "cancel": bool}`; removes the download from the client; the request goes back to `approved`, or `cancelled` |
+| `GET /requests/downloads/status` | per client `name`, `kind`, `enabled`, `reachable`, `active`, `speed`, plus the totals |
+
+Requests carry `download` (state, progress, ETA for everyone; speed, client, release, indexer, size only
+for librarians and admins), `next_search_at` and the flags `can_pick`, `can_control`, `can_remove`. Cancelling a
+downloading request as staff also removes it from the client. Migration `0015_request_downloads.sql`.
+The Requests page polls every 5 s while a request is on the move and the Downloads card every 5 s; both
+stop in a hidden tab.

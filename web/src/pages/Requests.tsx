@@ -1,19 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { api, type User } from '../api'
+import { ApiError, api, type User } from '../api'
+import { ClientLogo } from '../components/ClientLogo'
 import { Sheet } from '../components/Sheet'
 import { Cover } from '../components/shelf/Cover'
 import {
-  clientsKey,
-  protocolOf,
+  downloadsStatusKey,
+  formatDuration,
+  formatSize,
+  formatSpeed,
+  isMoving,
   relativeTime,
   repeatBody,
   requestBody,
   requestsKey,
-  type DownloadClient,
+  type ClientStatus,
+  type DownloadsStatus,
   type Hit,
+  type Release,
+  type ReleaseList,
   type RequestFilter,
   type RequestItem,
   type RequestKind,
@@ -37,6 +45,10 @@ const PATH = {
   book: 'M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5zM12 6v13.5',
   redo: 'M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7',
   down: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  pause: 'M9 5v14M15 5v14',
+  play: 'M7 5l12 7-12 7z',
+  trash: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',
 }
 
 function Svg({ d, size = 16 }: { d: string; size?: number }) {
@@ -76,7 +88,7 @@ export default function Requests({ user }: { user: User }) {
   }
 
   return (
-    <div className={`req-page${admin ? ' with-aside' : ''}`}>
+    <div className={`req-page${staff ? ' with-aside' : ''}`}>
       <main className="req-main">
         <div className="page-head">
           <div className="page-head-text">
@@ -111,7 +123,7 @@ export default function Requests({ user }: { user: User }) {
 
         {searched ? <Results search={searched} onClose={() => setSearched(null)} /> : <RequestsList staff={staff} />}
       </main>
-      {admin && <DownloadsAside />}
+      {staff && <DownloadsAside admin={admin} />}
     </div>
   )
 }
@@ -200,7 +212,8 @@ function RequestsList({ staff }: { staff: boolean }) {
   const q = useQuery({
     queryKey: [...requestsKey, filter],
     queryFn: () => api<RequestList>('GET', `/requests?filter=${filter}`),
-    refetchInterval: 15_000,
+    // Quicker while something is on the move; TanStack Query does not poll in a hidden tab.
+    refetchInterval: (query) => (query.state.data?.items.some((i) => isMoving(i.status)) ? 5_000 : 15_000),
   })
   const counts = q.data?.counts
   const tabs: RequestFilter[] = staff ? ['open', 'pending', 'done'] : ['open', 'done']
@@ -225,7 +238,7 @@ function RequestsList({ staff }: { staff: boolean }) {
       <ul className="req-rows">
         {q.data?.items.map((r) => (
           <li key={r.id}>
-            <RequestRow item={r} />
+            <RequestRow item={r} staff={staff} />
           </li>
         ))}
       </ul>
@@ -233,16 +246,108 @@ function RequestsList({ staff }: { staff: boolean }) {
   )
 }
 
-function RequestRow({ item: r }: { item: RequestItem }) {
+/** The text under the status chip for what the worker wrote as status detail (English, stable text of the server). */
+function detailText(t: TFunction, r: RequestItem, lang: string): string {
+  const d = r.status_detail
+  const known: [string, string][] = [
+    ['no suitable release', 'noRelease'],
+    ['Prowlarr is not configured', 'noProwlarr'],
+    ['Prowlarr is not reachable', 'prowlarrDown'],
+    ['no download client set up for', 'noClient'],
+    ['the download client was removed', 'clientRemoved'],
+    ['the download is gone from the client', 'itemGone'],
+    ['the download client reports an error', 'clientError'],
+    ['the download client does not list the download', 'notListed'],
+    ['the download client did not accept the release', 'grabFailed'],
+  ]
+  let text = ''
+  if (d.endsWith('download client is not reachable')) text = t('req.detail.clientDown')
+  else {
+    const hit = known.find(([p]) => d.startsWith(p))
+    if (hit) text = t(`req.detail.${hit[1]}`)
+  }
+  if (!text) {
+    text = d || (r.status === 'pending' && r.requested_by && !r.mine ? t('req.detail.pendingFor', { name: r.requested_by }) : t(`req.detail.${r.status}`))
+  }
+  if (r.status === 'searching' && r.next_search_at) text += ' ' + t('req.detail.next', { when: relativeTime(r.next_search_at, lang) })
+  return text
+}
+
+/** An API error with a message in the user's language where the server gave a code. */
+function requestErrorText(t: TFunction, err: unknown): string {
+  if (err instanceof ApiError && err.code && ['not_configured', 'no_client', 'bad_release', 'unknown_release', 'no_download', 'unreachable', 'unauthorized', 'not_found', 'bad_response', 'failed'].includes(err.code)) {
+    return t(`req.error.${err.code}`)
+  }
+  return errorText(t, err)
+}
+
+function Progress({ value, paused }: { value: number; paused: boolean }) {
+  const pct = Math.round(Math.min(Math.max(value, 0), 1) * 100)
+  return (
+    <span className={`req-bar${paused ? ' paused' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <span className="req-bar-fill" style={{ width: `${pct}%` }} />
+    </span>
+  )
+}
+
+/** A button with a short list of actions below it. */
+function RowMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+  return (
+    <span className="req-menu-wrap" ref={root}>
+      <button type="button" className="btn icon" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Svg d={PATH.more} />
+      </button>
+      {open && (
+        <div className="req-menu" role="menu" aria-label={label}>
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </span>
+  )
+}
+
+function MenuItem({ icon, onClick, children, danger }: { icon: string; onClick: () => void; children: ReactNode; danger?: boolean }) {
+  return (
+    <button type="button" role="menuitem" className={`req-menu-item${danger ? ' danger' : ''}`} onClick={onClick}>
+      <Svg d={icon} />
+      {children}
+    </button>
+  )
+}
+
+function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const [denying, setDenying] = useState(false)
   const [details, setDetails] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const done = () => qc.invalidateQueries({ queryKey: requestsKey })
   const approve = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/approve`), onSuccess: done })
   const cancel = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/cancel`), onSuccess: done })
   const again = useMutation({ mutationFn: () => api('POST', '/requests', repeatBody(r)), onSuccess: done })
-  const error = approve.error ?? cancel.error ?? again.error
+  const dl = r.download
+  const paused = dl?.state === 'paused'
+  const pause = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/${paused ? 'resume' : 'pause'}`), onSuccess: done })
+  const search = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/search`), onSuccess: done })
+  const error = approve.error ?? cancel.error ?? again.error ?? pause.error ?? search.error
 
   const by = r.mine ? t('req.by.me') : r.requested_by ? t('req.by.name', { name: r.requested_by }) : ''
   const meta = [
@@ -255,7 +360,19 @@ function RequestRow({ item: r }: { item: RequestItem }) {
     .filter(Boolean)
     .join(' · ')
 
-  const detail = r.status_detail || (r.status === 'pending' && r.requested_by && !r.mine ? t('req.detail.pendingFor', { name: r.requested_by }) : t(`req.detail.${r.status}`))
+  const percent = dl ? Math.round(dl.progress * 100) : 0
+  const running = r.status === 'downloading' && dl
+  // "qBittorrent · 4.1 MB/s · 1 min left" for librarians and admins, "1 min left" for the requester.
+  const stateLine = running
+    ? [
+        dl.client,
+        paused ? t('req.dl.state.paused') : dl.state === 'downloading' && dl.speed ? formatSpeed(dl.speed, i18n.language) : dl.state !== 'downloading' ? t(`req.dl.state.${dl.state}`, { defaultValue: '' }) : '',
+        !paused && dl.state === 'downloading' && dl.eta >= 0 ? t('req.dl.left', { time: formatDuration(dl.eta, i18n.language) }) : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
+  const detail = running ? (r.status_detail ? detailText(t, r, i18n.language) : '') : detailText(t, r, i18n.language)
 
   let main: ReactNode = null
   let side: ReactNode = null
@@ -263,6 +380,49 @@ function RequestRow({ item: r }: { item: RequestItem }) {
     <button type="button" className="btn icon" aria-label={t('req.action.details')} title={t('req.action.details')} onClick={() => setDetails(true)}>
       <Svg d={PATH.more} />
     </button>
+  )
+  const mainCancel = r.can_cancel && !r.can_approve && !r.can_control && !r.can_pick
+  // The more menu of librarians and admins; readers get the details button.
+  const menu = staff && (r.can_pick || r.can_remove || (r.can_cancel && !mainCancel))
+  const moreBtn = menu ? (
+    <RowMenu label={t('req.action.more')}>
+      {(close) => (
+        <>
+          <MenuItem icon={PATH.more} onClick={() => {
+              close()
+              setDetails(true)
+            }}>
+            {t('req.action.details')}
+          </MenuItem>
+          {r.can_pick && (
+            <MenuItem icon={PATH.redo} onClick={() => {
+                close()
+                search.mutate()
+              }}>
+              {t('req.action.searchAgain')}
+            </MenuItem>
+          )}
+          {r.can_remove && (
+            <MenuItem icon={PATH.trash} danger onClick={() => {
+                close()
+                setRemoving(true)
+              }}>
+              {t('req.action.removeDownload')}
+            </MenuItem>
+          )}
+          {r.can_cancel && !mainCancel && (
+            <MenuItem icon={PATH.x} danger onClick={() => {
+                close()
+                cancel.mutate()
+              }}>
+              {t('req.action.cancelRequest')}
+            </MenuItem>
+          )}
+        </>
+      )}
+    </RowMenu>
+  ) : (
+    detailsBtn
   )
   if (r.can_approve) {
     main = (
@@ -276,6 +436,22 @@ function RequestRow({ item: r }: { item: RequestItem }) {
         <Svg d={PATH.x} />
       </button>
     )
+  } else if (r.can_control) {
+    main = (
+      <button type="button" className="btn" disabled={pause.isPending} onClick={() => pause.mutate()}>
+        <Svg d={paused ? PATH.play : PATH.pause} />
+        {t(paused ? 'req.action.resume' : 'req.action.pause')}
+      </button>
+    )
+    side = moreBtn
+  } else if (r.can_pick) {
+    main = (
+      <button type="button" className="btn primary" onClick={() => setPicking(true)}>
+        <Svg d={PATH.list} />
+        {t('req.action.pick')}
+      </button>
+    )
+    side = moreBtn
   } else if (r.can_cancel) {
     main = (
       <button type="button" className="btn" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
@@ -283,7 +459,7 @@ function RequestRow({ item: r }: { item: RequestItem }) {
         {t('req.action.cancel')}
       </button>
     )
-    side = detailsBtn
+    side = moreBtn
   } else if (r.status === 'available') {
     main = (
       <Link to={r.series_id ? `/series/${r.series_id}` : '/library'} className="btn">
@@ -301,7 +477,7 @@ function RequestRow({ item: r }: { item: RequestItem }) {
     )
     side = detailsBtn
   } else {
-    side = detailsBtn
+    side = moreBtn
   }
 
   return (
@@ -314,10 +490,11 @@ function RequestRow({ item: r }: { item: RequestItem }) {
         <span className="req-meta">{meta}</span>
       </div>
       <div className="req-row-state">
-        <span className={`chip ${TONE[r.status]}`}>{t(`req.status.${r.status}`)}</span>
-        {/* The progress bar of a running download goes here once downloads report their progress. */}
-        <span className="req-meta small">{detail}</span>
-        {error && <span className="error small">{errorText(t, error)}</span>}
+        <span className={`chip ${TONE[r.status]}`}>{running ? `${t('req.status.downloading')} · ${percent} %` : t(`req.status.${r.status}`)}</span>
+        {running && <Progress value={dl.progress} paused={paused} />}
+        {stateLine && <span className="req-meta small">{stateLine}</span>}
+        {detail && <span className="req-meta small">{detail}</span>}
+        {error && <span className="error small">{requestErrorText(t, error)}</span>}
       </div>
       <div className="req-row-actions">
         <span className="req-main-slot">{main}</span>
@@ -325,6 +502,8 @@ function RequestRow({ item: r }: { item: RequestItem }) {
       </div>
       {denying && <DenySheet item={r} onClose={() => setDenying(false)} onDone={done} />}
       {details && <DetailsSheet item={r} onClose={() => setDetails(false)} />}
+      {picking && <ReleaseSheet item={r} onClose={() => setPicking(false)} onDone={done} />}
+      {removing && <RemoveSheet item={r} onClose={() => setRemoving(false)} onDone={done} />}
     </article>
   )
 }
@@ -377,6 +556,7 @@ function DenySheet({ item, onClose, onDone }: { item: RequestItem; onClose: () =
 
 function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose: () => void }) {
   const { t, i18n } = useTranslation()
+  const dl = r.download
   const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
   const rows: [string, string][] = [
     [t('req.details.type'), t(`kinds.${r.media_type}`)],
@@ -388,6 +568,11 @@ function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose: () => 
     [t('req.details.requestedBy'), r.mine ? t('req.by.you') : r.requested_by],
     [t('req.details.requestedAt'), when.format(new Date(r.created_at))],
     [t('req.details.decidedAt'), r.decided_at ? when.format(new Date(r.decided_at)) : ''],
+    [t('req.details.release'), dl?.release ?? ''],
+    [t('req.details.indexer'), dl?.indexer ?? ''],
+    [t('req.details.client'), dl?.client ?? ''],
+    [t('req.details.size'), dl?.size ? formatSize(dl.size, i18n.language) : ''],
+    [t('req.details.lastSearch'), r.last_search_at ? when.format(new Date(r.last_search_at)) : ''],
   ]
   return (
     <Sheet open title={r.title} subtitle={t(`req.status.${r.status}`)} onClose={onClose}>
@@ -396,7 +581,7 @@ function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose: () => 
           <span className="thumb req-hit-cover">
             <Cover src={r.cover} title={r.title} placeholder />
           </span>
-          <p className="req-sheet-detail">{r.status_detail || t(`req.detail.${r.status}`)}</p>
+          <p className="req-sheet-detail">{detailText(t, r, i18n.language)}</p>
         </div>
         {r.description && <p className="req-desc">{r.description}</p>}
       </section>
@@ -416,33 +601,229 @@ function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose: () => 
   )
 }
 
-/** The download clients Tsundoku uses; live status follows with the download stage. */
-function DownloadsAside() {
+const REASONS: [string, string][] = [
+  ['the title does not match', 'title'],
+  ['the author does not match', 'author'],
+  ['audiobook', 'audiobook'],
+  ['no seeders', 'seeders'],
+  ['too small', 'small'],
+  ['too large', 'large'],
+  ['another volume', 'volume'],
+  ['format', 'format'],
+  ['unknown protocol', 'protocol'],
+]
+
+const reasonText = (t: TFunction, why: string) => t(`req.releases.reason.${REASONS.find(([p]) => why.startsWith(p))?.[1] ?? 'other'}`)
+
+/** The releases the indexers have for a request, best first; the librarian or admin picks one. */
+function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: () => void; onDone: () => void }) {
+  const { t, i18n } = useTranslation()
+  const q = useQuery({
+    queryKey: ['requests', 'releases', item.id],
+    queryFn: () => api<ReleaseList>('GET', `/requests/${item.id}/releases`),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const [filters, setFilters] = useState<{ kind: 'format' | 'lang' | 'protocol'; value: string }[]>([])
+  const [showBad, setShowBad] = useState(false)
+  const grab = useMutation({
+    mutationFn: (guid: string) => api('POST', `/requests/${item.id}/grab`, { guid }),
+    onSuccess: () => {
+      onDone()
+      onClose()
+    },
+  })
+  const all = q.data?.items ?? []
+  const bad = all.filter((r) => r.rejected).length
+  const pool = all.filter((r) => showBad || !r.rejected)
+  const options = (kind: 'format' | 'lang' | 'protocol') => [...new Set(pool.map((r) => (kind === 'format' ? r.format : kind === 'lang' ? r.language : r.protocol)).filter(Boolean))]
+  const active = (kind: string, value: string) => filters.some((f) => f.kind === kind && f.value === value)
+  const toggle = (kind: 'format' | 'lang' | 'protocol', value: string) => setFilters(active(kind, value) ? filters.filter((f) => !(f.kind === kind && f.value === value)) : [...filters, { kind, value }])
+  const pass = (r: Release) =>
+    (['format', 'lang', 'protocol'] as const).every((kind) => {
+      const picked = filters.filter((f) => f.kind === kind).map((f) => f.value)
+      return picked.length === 0 || picked.includes(kind === 'format' ? r.format : kind === 'lang' ? r.language : r.protocol)
+    })
+  const shown = pool.filter(pass)
+  const langName = (code: string) => t(`req.releases.lang.${code}`, { defaultValue: code.toUpperCase() })
+  const chips = [
+    ...options('format').map((v) => ({ kind: 'format' as const, value: v, label: v.toUpperCase() })),
+    ...options('lang').map((v) => ({ kind: 'lang' as const, value: v, label: langName(v) })),
+    ...options('protocol').map((v) => ({ kind: 'protocol' as const, value: v, label: t(`req.releases.${v}`) })),
+  ]
+  return (
+    <Sheet open title={t('req.releases.title')} subtitle={q.data ? `${item.title} · ${t('req.releases.subtitle', { count: all.length })}` : item.title} onClose={onClose} className="req-release-sheet">
+      <section className="sheet-sec req-rel-filters" aria-label={t('req.releases.filters')}>
+        <div className="chips">
+          {chips.map((c) => (
+            <button key={`${c.kind}:${c.value}`} type="button" className="chip" aria-pressed={active(c.kind, c.value)} onClick={() => toggle(c.kind, c.value)}>
+              {c.label}
+            </button>
+          ))}
+          {bad > 0 && (
+            <button type="button" className="chip" aria-pressed={showBad} onClick={() => setShowBad(!showBad)}>
+              {t('req.releases.unsuitable', { count: bad })}
+            </button>
+          )}
+        </div>
+      </section>
+      {q.isPending && (
+        <p className="muted sheet-sec" role="status">
+          {t('req.releases.searching')}
+        </p>
+      )}
+      {q.isError && <p className="error sheet-sec">{requestErrorText(t, q.error)}</p>}
+      {grab.isError && <p className="error sheet-sec">{requestErrorText(t, grab.error)}</p>}
+      {q.data && all.length === 0 && <p className="muted sheet-sec">{t('req.releases.none')}</p>}
+      {q.data && all.length > 0 && shown.length === 0 && <p className="muted sheet-sec">{t('req.releases.hidden')}</p>}
+      <ul className="req-rels">
+        {shown.map((r) => (
+          <li key={r.guid || r.title + r.indexer}>
+            <ReleaseRow release={r} lang={i18n.language} busy={grab.isPending} onGrab={() => grab.mutate(r.guid)} />
+          </li>
+        ))}
+      </ul>
+      {q.data && all.length > 0 && <p className="muted small sheet-sec req-rel-foot">{t('req.releases.footer')}</p>}
+    </Sheet>
+  )
+}
+
+function ReleaseRow({ release: r, lang, busy, onGrab }: { release: Release; lang: string; busy: boolean; onGrab: () => void }) {
   const { t } = useTranslation()
-  const q = useQuery({ queryKey: clientsKey, queryFn: () => api<DownloadClient[]>('GET', '/requests/download-clients') })
-  const mark: Record<string, string> = { qbittorrent: 'qB', transmission: 'Tr', deluge: 'De', sabnzbd: 'SAB', nzbget: 'NZB' }
+  const info = [
+    r.size > 0 ? formatSize(r.size, lang) : '',
+    t(`req.releases.${r.protocol}`),
+    r.protocol === 'torrent' && r.seeders != null ? t('req.releases.seeders', { count: r.seeders }) : '',
+    r.indexer,
+    r.publish_date ? relativeTime(r.publish_date, lang) : '',
+  ].filter(Boolean)
+  const score = r.breakdown.map((p) => `${p.name} ${p.points > 0 ? '+' : ''}${p.points}`).join(', ')
+  return (
+    <article className={`req-rel${r.rejected ? ' bad' : ''}`}>
+      <div className="req-rel-main">
+        <div className="req-rel-title">
+          {r.recommended && <span className="chip accent">{t('req.releases.recommended')}</span>}
+          <span className="req-rel-name" title={r.title}>
+            {r.title}
+          </span>
+        </div>
+        <div className="req-rel-meta">
+          {r.format && <span className="chip rel-fmt">{r.format.toUpperCase()}</span>}
+          {r.language && (
+            <span className="chip rel-fmt" title={t(`req.releases.lang.${r.language}`, { defaultValue: r.language.toUpperCase() })}>
+              {r.language.toUpperCase()}
+            </span>
+          )}
+          <span className="req-rel-info" title={score || t('req.releases.scoreHint')}>
+            {info.join(' · ')}
+          </span>
+          <span className="req-rel-score" title={score || t('req.releases.scoreHint')}>
+            {r.rejected ? <span className="req-rel-why">{reasonText(t, r.rejected)}</span> : t('req.releases.score', { n: Math.round(r.score) })}
+          </span>
+        </div>
+      </div>
+      <button type="button" className={`btn${r.recommended ? ' primary' : ''}`} disabled={busy} onClick={onGrab} aria-label={t('req.releases.download')} title={t('req.releases.download')}>
+        <Svg d={PATH.down} />
+        <span className="req-rel-btn">{t('req.releases.download')}</span>
+      </button>
+    </article>
+  )
+}
+
+/** Take a download out of its client; the request goes back to the search or is cancelled. */
+function RemoveSheet({ item, onClose, onDone }: { item: RequestItem; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation()
+  const [deleteFiles, setDeleteFiles] = useState(false)
+  const [cancel, setCancel] = useState(false)
+  const remove = useMutation({
+    mutationFn: () => api('POST', `/requests/${item.id}/remove`, { delete_files: deleteFiles, cancel }),
+    onSuccess: () => {
+      onDone()
+      onClose()
+    },
+  })
+  return (
+    <Sheet
+      open
+      title={t('req.remove.title')}
+      subtitle={item.title}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            {t('actions.cancel')}
+          </button>
+          <button type="submit" form="remove-form" className="btn primary danger" disabled={remove.isPending}>
+            {t('req.remove.confirm')}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="remove-form"
+        className="form sheet-sec"
+        onSubmit={(e) => {
+          e.preventDefault()
+          remove.mutate()
+        }}
+      >
+        <p className="req-sheet-detail">{t('req.remove.hint', { client: item.download?.client || t('req.downloads.title') })}</p>
+        <label className="check-row">
+          <input type="checkbox" className="chk" checked={deleteFiles} onChange={(e) => setDeleteFiles(e.target.checked)} />
+          {t('req.remove.deleteFiles')}
+        </label>
+        <label className="check-row">
+          <input type="checkbox" className="chk" checked={cancel} onChange={(e) => setCancel(e.target.checked)} />
+          {t('req.remove.cancel')}
+        </label>
+        <small className="muted">{t('req.remove.cancelHint')}</small>
+        {remove.isError && <p className="error">{requestErrorText(t, remove.error)}</p>}
+      </form>
+    </Sheet>
+  )
+}
+
+/** The download clients and what they are doing now; refreshed every few seconds while the page is visible. */
+function DownloadsAside({ admin }: { admin: boolean }) {
+  const { t, i18n } = useTranslation()
+  const q = useQuery({
+    queryKey: downloadsStatusKey,
+    queryFn: () => api<DownloadsStatus>('GET', '/requests/downloads/status'),
+    refetchInterval: 5_000,
+    retry: false,
+  })
+  const line = (c: ClientStatus) => {
+    if (!c.enabled) return t('req.downloads.off')
+    if (!c.reachable) return t('req.downloads.unreachable')
+    if (c.active === 0) return t('req.downloads.idle')
+    return `${t('req.downloads.active', { count: c.active })} · ↓ ${formatSpeed(c.speed, i18n.language)}`
+  }
   return (
     <aside className="req-aside">
       <section className="card" aria-label={t('req.downloads.title')}>
         <div className="card-head">
           <h2>{t('req.downloads.title')}</h2>
         </div>
-        {q.data?.length === 0 && <p className="muted small req-aside-note">{t('req.downloads.none')}</p>}
-        {q.data?.map((c) => (
+        {q.isPending && <p className="muted small req-aside-note">{t('req.downloads.loading')}</p>}
+        {q.isError && <p className="error small req-aside-note">{errorText(t, q.error)}</p>}
+        {q.data?.clients.length === 0 && <p className="muted small req-aside-note">{t('req.downloads.none')}</p>}
+        {q.data?.clients.map((c) => (
           <div key={c.id} className={`req-client${c.enabled ? '' : ' off'}`}>
-            <span className={`kind-tile ${protocolOf(c.kind)}`} aria-hidden="true">
-              {mark[c.kind]}
-            </span>
+            <ClientLogo kind={c.kind} />
             <span className="req-client-text">
               <strong>{c.name}</strong>
-              <span className="muted small">{c.enabled ? t(`requests.protocol.${c.protocol}`) : t('req.downloads.off')}</span>
+              <span className={`small ${c.enabled && !c.reachable ? 'req-bad' : 'muted'}`}>{line(c)}</span>
             </span>
           </div>
         ))}
-        <p className="muted small req-aside-note">{t('req.downloads.later')}</p>
-        <Link to="/admin/downloads" className="btn req-aside-btn">
-          {t('req.downloads.manage')}
-        </Link>
+        <p className="muted small req-aside-note">{t('req.downloads.note')}</p>
+        {admin && (
+          <Link to="/admin/downloads" className="btn req-aside-btn">
+            {t('req.downloads.manage')}
+          </Link>
+        )}
       </section>
     </aside>
   )

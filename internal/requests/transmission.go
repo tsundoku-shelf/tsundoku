@@ -113,7 +113,7 @@ func (t *transmission) Add(ctx context.Context, r AddRequest) (string, error) {
 
 func (t *transmission) List(ctx context.Context, category string) ([]Item, error) {
 	args, err := t.rpc(ctx, "torrent-get", map[string]any{"fields": []string{
-		"hashString", "name", "percentDone", "status", "downloadDir", "totalSize", "error", "labels"}})
+		"hashString", "name", "percentDone", "status", "downloadDir", "totalSize", "error", "labels", "rateDownload", "eta"}})
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +126,8 @@ func (t *transmission) List(ctx context.Context, category string) ([]Item, error
 		Size    int64    `json:"totalSize"`
 		Error   int      `json:"error"`
 		Labels  []string `json:"labels"`
+		Rate    int64    `json:"rateDownload"`
+		ETA     int64    `json:"eta"`
 	}
 	if err := json.Unmarshal(args["torrents"], &raw); err != nil {
 		return nil, newErr(CodeBadResponse, "unexpected answer to torrent-get")
@@ -148,7 +150,7 @@ func (t *transmission) List(ctx context.Context, category string) ([]Item, error
 		if !match {
 			continue
 		}
-		it := Item{ID: x.Hash, Name: x.Name, Progress: x.Percent, SavePath: x.Dir, Size: x.Size, Category: cat}
+		it := Item{ID: x.Hash, Name: x.Name, Progress: x.Percent, SavePath: x.Dir, Size: x.Size, Category: cat, Speed: x.Rate, ETA: etaOrUnknown(x.ETA)}
 		switch {
 		case x.Error != 0:
 			it.State = StateError

@@ -96,19 +96,23 @@ func (s *sabnzbd) List(ctx context.Context, category string) ([]Item, error) {
 		return nil, err
 	}
 	var queue struct {
-		Slots []struct {
+		KBPerSec string `json:"kbpersec"`
+		Slots    []struct {
 			ID     string `json:"nzo_id"`
 			Name   string `json:"filename"`
 			Pct    string `json:"percentage"`
 			Status string `json:"status"`
 			MB     string `json:"mb"`
 			Cat    string `json:"cat"`
+			Left   string `json:"timeleft"`
 		} `json:"slots"`
 	}
 	if err := json.Unmarshal(out["queue"], &queue); err != nil {
 		return nil, newErr(CodeBadResponse, "unexpected answer to the queue request")
 	}
 	items := []Item{}
+	kbps, _ := strconv.ParseFloat(queue.KBPerSec, 64)
+	speedGiven := false
 	for _, sl := range queue.Slots {
 		if category != "" && sl.Cat != category {
 			continue
@@ -122,7 +126,14 @@ func (s *sabnzbd) List(ctx context.Context, category string) ([]Item, error) {
 		case "queued", "grabbing", "fetching", "propagating":
 			st = StateQueued
 		}
-		items = append(items, Item{ID: sl.ID, Name: sl.Name, Progress: pct / 100, State: st, Size: int64(mb * 1024 * 1024), Category: sl.Cat})
+		it := Item{ID: sl.ID, Name: sl.Name, Progress: pct / 100, State: st, Size: int64(mb * 1024 * 1024), Category: sl.Cat, ETA: -1}
+		if st == StateDownloading {
+			it.ETA = parseTimeLeft(sl.Left)
+			if !speedGiven { // SABnzbd only tells the speed of the whole queue
+				it.Speed, speedGiven = int64(kbps*1024), true
+			}
+		}
+		items = append(items, it)
 	}
 	out, err = s.api(ctx, url.Values{"mode": {"history"}, "limit": {"100"}})
 	if err != nil {
@@ -145,7 +156,7 @@ func (s *sabnzbd) List(ctx context.Context, category string) ([]Item, error) {
 		if category != "" && sl.Cat != category {
 			continue
 		}
-		it := Item{ID: sl.ID, Name: sl.Name, SavePath: sl.Storage, Size: sl.Bytes, Category: sl.Cat, Progress: 1}
+		it := Item{ID: sl.ID, Name: sl.Name, SavePath: sl.Storage, Size: sl.Bytes, Category: sl.Cat, Progress: 1, ETA: -1}
 		switch strings.ToLower(sl.Status) {
 		case "completed":
 			it.State = StateCompleted
@@ -185,4 +196,28 @@ func (s *sabnzbd) Remove(ctx context.Context, id string, deleteFiles bool) error
 		}
 	}
 	return nil
+}
+
+// parseTimeLeft reads SABnzbd's "H:MM:SS" (or "D:HH:MM:SS") into seconds; -1 if it is not one.
+func parseTimeLeft(s string) int64 {
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	if len(parts) < 2 || len(parts) > 4 {
+		return -1
+	}
+	var total int64
+	for _, p := range parts {
+		n, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || n < 0 {
+			return -1
+		}
+		total = total*60 + n
+	}
+	if len(parts) == 4 { // days are not base 60
+		d, _ := strconv.ParseInt(parts[0], 10, 64)
+		h, _ := strconv.ParseInt(parts[1], 10, 64)
+		m, _ := strconv.ParseInt(parts[2], 10, 64)
+		sec, _ := strconv.ParseInt(parts[3], 10, 64)
+		total = ((d*24+h)*60+m)*60 + sec
+	}
+	return total
 }

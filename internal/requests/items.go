@@ -71,6 +71,26 @@ type Request struct {
 	DecidedAt    *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+
+	// The search (stage 3).
+	SearchAttempts int
+	LastSearchAt   *time.Time
+	NextSearchAt   *time.Time
+	// The release handed to a download client and how the download stands.
+	ReleaseTitle     string
+	ReleaseIndexer   string
+	ReleaseProtocol  string
+	ReleaseSize      int64
+	ClientID         *int64
+	ClientName       string
+	ClientKind       Kind
+	ClientItemID     string
+	GrabbedAt        *time.Time
+	DownloadState    State
+	DownloadProgress float64 // 0 to 1
+	DownloadSpeed    int64   // bytes per second
+	DownloadETA      int64   // seconds; -1 unknown
+	DownloadPath     string  // where the files are on this machine, once complete
 }
 
 // NewRequest is the input of Create.
@@ -97,21 +117,27 @@ var createMu sync.Mutex
 
 const requestCols = `r.id, r.user_id, COALESCE(NULLIF(u.display_name, ''), u.username), r.media_type, r.title, r.author, r.volume,
 	COALESCE(r.year, 0), COALESCE(r.isbn, ''), r.provider, r.provider_id, r.cover_url, r.description, r.language, r.series_id,
-	r.status, r.status_detail, r.decided_by, r.decided_at, r.created_at, r.updated_at`
+	r.status, r.status_detail, r.decided_by, r.decided_at, r.created_at, r.updated_at,
+	r.search_attempts, r.last_search_at, r.next_search_at, r.release_title, r.release_indexer, r.release_protocol,
+	r.release_size, r.client_id, COALESCE(c.name, ''), COALESCE(c.kind, ''), r.client_item_id, r.grabbed_at,
+	r.download_state, r.download_progress, r.download_speed, r.download_eta, r.download_path`
 
-const requestFrom = ` FROM requests r JOIN users u ON u.id = r.user_id`
+const requestFrom = ` FROM requests r JOIN users u ON u.id = r.user_id LEFT JOIN download_clients c ON c.id = r.client_id`
 
 type scanner interface{ Scan(...any) error }
 
 func scanRequest(s scanner) (*Request, error) {
 	var r Request
 	var mt, st, created, updated string
-	var decidedAt sql.NullString
+	var decidedAt, lastSearch, nextSearch, grabbed sql.NullString
 	var volume sql.NullFloat64
-	var seriesID, decidedBy sql.NullInt64
+	var seriesID, decidedBy, clientID sql.NullInt64
+	var kind, dlState string
 	if err := s.Scan(&r.ID, &r.UserID, &r.UserName, &mt, &r.Title, &r.Author, &volume, &r.Year, &r.ISBN, &r.Provider,
 		&r.ProviderID, &r.CoverURL, &r.Description, &r.Language, &seriesID, &st, &r.StatusDetail, &decidedBy,
-		&decidedAt, &created, &updated); err != nil {
+		&decidedAt, &created, &updated, &r.SearchAttempts, &lastSearch, &nextSearch, &r.ReleaseTitle, &r.ReleaseIndexer,
+		&r.ReleaseProtocol, &r.ReleaseSize, &clientID, &r.ClientName, &kind, &r.ClientItemID, &grabbed, &dlState,
+		&r.DownloadProgress, &r.DownloadSpeed, &r.DownloadETA, &r.DownloadPath); err != nil {
 		return nil, err
 	}
 	r.MediaType, r.Status = metadata.MediaType(mt), Status(st)
@@ -129,6 +155,19 @@ func scanRequest(s scanner) (*Request, error) {
 		r.DecidedAt = &t
 	}
 	r.CreatedAt, r.UpdatedAt = parseTime(created), parseTime(updated)
+	r.ClientKind, r.DownloadState = Kind(kind), State(dlState)
+	if clientID.Valid {
+		r.ClientID = &clientID.Int64
+	}
+	for _, p := range []struct {
+		from sql.NullString
+		to   **time.Time
+	}{{lastSearch, &r.LastSearchAt}, {nextSearch, &r.NextSearchAt}, {grabbed, &r.GrabbedAt}} {
+		if p.from.Valid {
+			t := parseTime(p.from.String)
+			*p.to = &t
+		}
+	}
 	return &r, nil
 }
 

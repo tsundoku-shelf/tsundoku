@@ -718,11 +718,23 @@
       "approved": "Freigegeben. Wartet auf die Suche.",
       "searching": "Ein Release wird gesucht.",
       "downloading": "Ein Download-Client lädt es herunter.",
-      "importing": "Wird in die Bibliothek verschoben.",
+      "importing": "Download fertig. Wartet auf den Import.",
       "available": "Es ist jetzt in der Bibliothek.",
       "failed": "Es ließ sich nichts herunterladen.",
       "denied": "Der Request wurde abgelehnt.",
-      "cancelled": "Der Request wurde abgebrochen."
+      "cancelled": "Der Request wurde abgebrochen.",
+      "noRelease": "Noch kein passendes Release. Tsundoku sucht weiter.",
+      "next": "Nächster Versuch {{when}}.",
+      "noProwlarr": "Prowlarr ist noch nicht eingerichtet, deshalb kann nichts gesucht werden.",
+      "prowlarrDown": "Prowlarr antwortet nicht. Es wird bald erneut versucht.",
+      "noClient": "Für diese Art von Release ist kein Download-Client eingerichtet.",
+      "clientDown": "Der Download-Client antwortet nicht.",
+      "clientRemoved": "Der Download-Client wurde entfernt.",
+      "itemGone": "Der Download ist im Client nicht mehr vorhanden.",
+      "clientError": "Der Download-Client meldet einen Fehler.",
+      "notListed": "Der Download-Client hat den Download nie aufgeführt.",
+      "grabFailed": "Der Download-Client hat das Release nicht angenommen. Es wird bald erneut versucht.",
+      "paused": "Pausiert"
     },
     "action": {
       "approve": "Freigeben",
@@ -731,7 +743,14 @@
       "details": "Details",
       "read": "Lesen",
       "library": "In der Bibliothek",
-      "again": "Erneut anfragen"
+      "again": "Erneut anfragen",
+      "pick": "Release wählen",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "searchAgain": "Erneut suchen",
+      "removeDownload": "Download entfernen",
+      "more": "Weitere Aktionen",
+      "cancelRequest": "Request abbrechen"
     },
     "deny": {
       "title": "Request ablehnen",
@@ -747,14 +766,101 @@
       "source": "Quelle",
       "requestedBy": "Angefragt von",
       "requestedAt": "Angefragt",
-      "decidedAt": "Entschieden"
+      "decidedAt": "Entschieden",
+      "release": "Release",
+      "indexer": "Indexer",
+      "client": "Download-Client",
+      "size": "Größe",
+      "lastSearch": "Letzte Suche"
     },
     "downloads": {
       "title": "Downloads",
       "manage": "Download-Einstellungen",
       "none": "Es ist noch kein Download-Client eingerichtet.",
       "off": "Aus",
-      "later": "Der Live-Status kommt mit der Download-Stufe. Fertige Downloads landen dann von selbst in der passenden Bibliothek."
+      "note": "Tsundoku verfolgt die Downloads und zeigt ihren Fortschritt bei den Requests.",
+      "idle": "Bereit",
+      "active_one": "{{count}} aktiv",
+      "active_other": "{{count}} aktiv",
+      "unreachable": "Nicht erreichbar",
+      "loading": "Die Clients werden gefragt…",
+      "total": "Gesamt"
+    },
+    "dl": {
+      "left": "noch {{time}}",
+      "state": {
+        "queued": "In der Warteschlange",
+        "paused": "Pausiert",
+        "checking": "Wird geprüft",
+        "processing": "Wird entpackt",
+        "seeding": "Fertig",
+        "completed": "Fertig",
+        "error": "Fehler"
+      }
+    },
+    "remove": {
+      "title": "Download entfernen",
+      "hint": "Der Download wird aus {{client}} entfernt.",
+      "deleteFiles": "Heruntergeladene Dateien auch löschen",
+      "cancel": "Den Request auch abbrechen",
+      "cancelHint": "Sonst geht er zurück in die Suche.",
+      "confirm": "Entfernen"
+    },
+    "releases": {
+      "title": "Release wählen",
+      "subtitle": "{{count}} Treffer bei den Indexern",
+      "searching": "Die Indexer werden gefragt…",
+      "none": "Nichts gefunden. Versuche es später noch einmal oder prüfe die Such-Kategorien.",
+      "recommended": "Empfohlen",
+      "download": "Laden",
+      "filters": "Releases filtern",
+      "torrent": "Torrent",
+      "usenet": "Usenet",
+      "unsuitable": "Unpassend ({{count}})",
+      "hidden": "Nichts passt zu den Filtern.",
+      "seeders_one": "{{count}} Seeder",
+      "seeders_other": "{{count}} Seeder",
+      "score": "Wertung {{n}}",
+      "scoreHint": "Wie gut es passt: Format, Sprache, Titel, Band, Verfügbarkeit.",
+      "footer": "Empfohlen nach Formatwunsch, Sprache, Titeltreffer und Verfügbarkeit. Unpassende lädt Tsundoku nicht von selbst, du kannst sie aber trotzdem wählen.",
+      "reason": {
+        "title": "Titel passt nicht",
+        "author": "Autor passt nicht",
+        "audiobook": "Hörbuch",
+        "seeders": "Keine Seeder",
+        "small": "Zu klein",
+        "large": "Zu groß",
+        "volume": "Anderer Band",
+        "format": "Format unerwünscht",
+        "protocol": "Unbekanntes Protokoll",
+        "other": "Nicht geeignet"
+      },
+      "lang": {
+        "de": "Deutsch",
+        "en": "Englisch",
+        "fr": "Französisch",
+        "es": "Spanisch",
+        "it": "Italienisch",
+        "ja": "Japanisch",
+        "nl": "Niederländisch",
+        "pt": "Portugiesisch",
+        "ru": "Russisch",
+        "pl": "Polnisch",
+        "multi": "Mehrsprachig"
+      },
+      "info": "Infoseite"
+    },
+    "error": {
+      "not_configured": "Prowlarr ist nicht eingerichtet oder ausgeschaltet. Ein Admin kann das unter Download-Einstellungen ändern.",
+      "no_client": "Für diese Art von Release (Torrent oder Usenet) ist kein Download-Client eingeschaltet.",
+      "bad_release": "Dieses Release lässt sich nicht herunterladen.",
+      "unknown_release": "Dieses Release ist nicht mehr in den Ergebnissen. Suche erneut.",
+      "no_download": "Dieser Request hat keinen Download in einem Client.",
+      "unreachable": "Der Dienst antwortet nicht.",
+      "unauthorized": "Der Dienst hat die Anmeldung abgelehnt. Prüfe die Einstellungen.",
+      "not_found": "Unter der Adresse wurde der Dienst nicht gefunden.",
+      "bad_response": "Der Dienst hat eine unverständliche Antwort geschickt.",
+      "failed": "Der Dienst meldet einen Fehler."
     }
   },
   "metadata": {

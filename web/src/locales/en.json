@@ -718,11 +718,23 @@
       "approved": "Approved. Waits for the search.",
       "searching": "Looking for a release.",
       "downloading": "A download client is fetching it.",
-      "importing": "Moving it into the library.",
+      "importing": "Download finished. Waits for the import.",
       "available": "It is in the library now.",
       "failed": "Nothing could be fetched.",
       "denied": "The request was denied.",
-      "cancelled": "The request was cancelled."
+      "cancelled": "The request was cancelled.",
+      "noRelease": "No suitable release yet. Tsundoku keeps looking.",
+      "next": "Next try {{when}}.",
+      "noProwlarr": "Prowlarr is not set up yet, so nothing can be searched.",
+      "prowlarrDown": "Prowlarr does not answer. Trying again soon.",
+      "noClient": "No download client is set up for this kind of release.",
+      "clientDown": "The download client does not answer.",
+      "clientRemoved": "The download client was removed.",
+      "itemGone": "The download is gone from the client.",
+      "clientError": "The download client reports an error.",
+      "notListed": "The download client never listed the download.",
+      "grabFailed": "The download client did not accept the release. Trying again soon.",
+      "paused": "Paused"
     },
     "action": {
       "approve": "Approve",
@@ -731,7 +743,14 @@
       "details": "Details",
       "read": "Read",
       "library": "In the library",
-      "again": "Request again"
+      "again": "Request again",
+      "pick": "Pick release",
+      "pause": "Pause",
+      "resume": "Resume",
+      "searchAgain": "Search again",
+      "removeDownload": "Remove download",
+      "more": "More actions",
+      "cancelRequest": "Cancel request"
     },
     "deny": {
       "title": "Deny request",
@@ -747,14 +766,101 @@
       "source": "Source",
       "requestedBy": "Requested by",
       "requestedAt": "Requested",
-      "decidedAt": "Decided"
+      "decidedAt": "Decided",
+      "release": "Release",
+      "indexer": "Indexer",
+      "client": "Download client",
+      "size": "Size",
+      "lastSearch": "Last search"
     },
     "downloads": {
       "title": "Downloads",
       "manage": "Download settings",
       "none": "No download client is set up yet.",
       "off": "Off",
-      "later": "Live status follows with the download stage. Finished downloads will land in the matching library on their own."
+      "note": "Tsundoku follows the downloads and shows their progress with the requests.",
+      "idle": "Idle",
+      "active_one": "{{count}} active",
+      "active_other": "{{count}} active",
+      "unreachable": "Not reachable",
+      "loading": "Asking the clients…",
+      "total": "Total"
+    },
+    "dl": {
+      "left": "{{time}} left",
+      "state": {
+        "queued": "Queued",
+        "paused": "Paused",
+        "checking": "Checking",
+        "processing": "Unpacking",
+        "seeding": "Done",
+        "completed": "Done",
+        "error": "Error"
+      }
+    },
+    "remove": {
+      "title": "Remove download",
+      "hint": "The download is taken out of {{client}}.",
+      "deleteFiles": "Also delete the downloaded files",
+      "cancel": "Cancel the request too",
+      "cancelHint": "Otherwise it goes back to the search.",
+      "confirm": "Remove"
+    },
+    "releases": {
+      "title": "Pick a release",
+      "subtitle": "{{count}} hits at the indexers",
+      "searching": "Asking the indexers…",
+      "none": "Nothing found. Try again later or check the search categories.",
+      "recommended": "Recommended",
+      "download": "Download",
+      "filters": "Filter releases",
+      "torrent": "Torrent",
+      "usenet": "Usenet",
+      "unsuitable": "Unsuitable ({{count}})",
+      "hidden": "Nothing fits the filters.",
+      "seeders_one": "{{count}} seeder",
+      "seeders_other": "{{count}} seeders",
+      "score": "Score {{n}}",
+      "scoreHint": "How well it fits: format, language, title, volume, availability.",
+      "footer": "Recommended by format preference, language, title match and availability. Unsuitable ones would not be fetched by themselves, but you may still pick them.",
+      "reason": {
+        "title": "Title does not match",
+        "author": "Author does not match",
+        "audiobook": "Audiobook",
+        "seeders": "No seeders",
+        "small": "Too small",
+        "large": "Too large",
+        "volume": "Another volume",
+        "format": "Format not wanted",
+        "protocol": "Unknown protocol",
+        "other": "Not suitable"
+      },
+      "lang": {
+        "de": "German",
+        "en": "English",
+        "fr": "French",
+        "es": "Spanish",
+        "it": "Italian",
+        "ja": "Japanese",
+        "nl": "Dutch",
+        "pt": "Portuguese",
+        "ru": "Russian",
+        "pl": "Polish",
+        "multi": "Multi"
+      },
+      "info": "Info page"
+    },
+    "error": {
+      "not_configured": "Prowlarr is not set up or switched off. An admin can do that under Download settings.",
+      "no_client": "No download client is switched on for this kind of release (torrent or usenet).",
+      "bad_release": "This release cannot be downloaded.",
+      "unknown_release": "That release is no longer in the results. Search again.",
+      "no_download": "This request has no download in a client.",
+      "unreachable": "The service does not answer.",
+      "unauthorized": "The service refused the login. Check the settings.",
+      "not_found": "The service was not found at its address.",
+      "bad_response": "The service sent an answer that makes no sense.",
+      "failed": "The service reported an error."
     }
   },
   "metadata": {
