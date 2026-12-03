@@ -18,11 +18,12 @@ type LibraryRef struct {
 	// Naming templates of the library ("" = standard).
 	Naming        string `json:"-"`
 	NamingNoSerie string `json:"-"`
+	AuthorOrder   string `json:"-"` // "natural" or "sorted"
 }
 
 // ManagedLibraries returns the managed libraries of a media type: the ones that can receive imports.
 func (s *Store) ManagedLibraries(ctx context.Context, mt metadata.MediaType) ([]LibraryRef, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, root_path, kind, COALESCE(naming_template, ''), COALESCE(naming_template_noseries, '') FROM libraries WHERE mode = 'managed' AND kind = ? ORDER BY name, id`, string(mt))
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, root_path, kind, COALESCE(naming_template, ''), COALESCE(naming_template_noseries, ''), COALESCE(naming_author, 'natural') FROM libraries WHERE mode = 'managed' AND kind = ? ORDER BY name, id`, string(mt))
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +31,7 @@ func (s *Store) ManagedLibraries(ctx context.Context, mt metadata.MediaType) ([]
 	out := []LibraryRef{}
 	for rows.Next() {
 		var l LibraryRef
-		if err := rows.Scan(&l.ID, &l.Name, &l.Root, &l.Kind, &l.Naming, &l.NamingNoSerie); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.Root, &l.Kind, &l.Naming, &l.NamingNoSerie, &l.AuthorOrder); err != nil {
 			return nil, err
 		}
 		out = append(out, l)

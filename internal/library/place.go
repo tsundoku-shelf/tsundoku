@@ -28,10 +28,14 @@ type Volume struct {
 	ISBN       string
 }
 
-// seriesYear is the year of the series folder of a comic: its own, else the volume's.
+// seriesYear is the year of the series folder of a comic: its own, else the volume's. A negative
+// SeriesYear says "none, and no fallback" (see Namer.Place).
 func (v Volume) seriesYear() int {
 	if v.SeriesYear > 0 {
 		return v.SeriesYear
+	}
+	if v.SeriesYear < 0 {
+		return 0
 	}
 	return v.Year
 }
@@ -56,6 +60,10 @@ func (p Placement) Path(ext string) string {
 //	Books:  {Author}/{Series}/{Number} - {Title}   or   {Author}/{Title} ({Year})
 //	Manga:  {Series}/{Series} v01
 //	Comics: {Series} ({Year})/{Series} #001 ({Year})
+//
+// A volume without a series gets no number in its name: books are named {Author}/{Title} ({Year}),
+// manga {Title}/{Title} and comics {Title} ({Year})/{Title} ({Year}). Series is the series title; callers
+// that name manga or comics of an unknown series pass the title as the series.
 func Place(kind Kind, v Volume) Placement {
 	clean := SafeName
 	switch kind {
@@ -78,14 +86,14 @@ func Place(kind Kind, v Volume) Placement {
 	case KindManga:
 		s := clean(firstNonEmpty(v.Series, v.Title))
 		name := s
-		if v.Number != nil {
+		if v.Number != nil && strings.TrimSpace(v.Series) != "" { // no series, no number
 			name += " v" + FormatNumber(*v.Number, 2)
 		}
 		return Placement{Dir: s, Name: name}
 	default:
 		s := clean(firstNonEmpty(v.Series, v.Title))
 		dir, name := s, s
-		if v.Number != nil {
+		if v.Number != nil && strings.TrimSpace(v.Series) != "" { // no series, no number
 			name += " #" + FormatNumber(*v.Number, 3)
 		}
 		if y := v.seriesYear(); y > 0 {

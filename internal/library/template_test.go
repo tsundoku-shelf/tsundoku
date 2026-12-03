@@ -2,6 +2,7 @@ package library
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -207,7 +208,7 @@ func TestDefaultTemplatesEqualPlace(t *testing.T) {
 }
 
 func TestNamerStandardIsPlace(t *testing.T) {
-	n, err := NewNamer(KindBook, "", "")
+	n, err := NewNamer(KindBook, "", "", "")
 	if err != nil || !n.IsDefault() {
 		t.Fatal(err)
 	}
@@ -221,7 +222,7 @@ func TestNamerStandardIsPlace(t *testing.T) {
 		}
 	}
 	// One custom template: the other case stays standard.
-	n, _ = NewNamer(KindBook, "{series}/{number:00} {title}", "")
+	n, _ = NewNamer(KindBook, "{series}/{number:00} {title}", "", "")
 	v := Volume{Title: "Dune", Author: "Frank Herbert", Year: 1965}
 	if got := n.Place(v); got != Place(KindBook, v) {
 		t.Errorf("series-less books keep the standard: %+v", got)
@@ -229,15 +230,145 @@ func TestNamerStandardIsPlace(t *testing.T) {
 	if got := n.Place(Volume{Title: "Messiah", Series: "Dune", Number: fnum(2)}); got.Path(".epub") != "Dune/02 Messiah.epub" {
 		t.Errorf("custom: %q", got.Path(".epub"))
 	}
-	if _, err := NewNamer(KindBook, "{foo}", ""); err == nil {
+	if _, err := NewNamer(KindBook, "{foo}", "", ""); err == nil {
 		t.Error("an invalid stored template must be reported")
 	}
 }
 
 func TestComicSeriesYearFolder(t *testing.T) {
 	// Place: the folder uses the series year, the name the issue year.
-	got := Place(KindComic, Volume{Title: "Saga", Number: fnum(7), Year: 2013, SeriesYear: 2012}).Path(".cbz")
+	got := Place(KindComic, Volume{Title: "Saga", Series: "Saga", Number: fnum(7), Year: 2013, SeriesYear: 2012}).Path(".cbz")
 	if want := "Saga (2012)/Saga #007 (2013).cbz"; got != want {
 		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+func TestNamerAuthorOrder(t *testing.T) {
+	tol := Volume{Title: "The Hobbit", Author: "Tolkien, J. R. R.", Year: 1937}
+	dune := Volume{Title: "Dune Messiah", Author: "Frank Herbert", AuthorSort: "Herbert, Frank", Series: "Dune", Number: fnum(2)}
+	for _, c := range []struct {
+		with, without, order string
+		v                    Volume
+		want                 string
+	}{
+		// Standard. (SafeName drops a trailing dot, so "R." ends up as "R" at the end of a folder name.)
+		{"", "", "", tol, "J. R. R. Tolkien/The Hobbit (1937).epub"},
+		{"", "", AuthorNatural, tol, "J. R. R. Tolkien/The Hobbit (1937).epub"},
+		{"", "", AuthorSorted, tol, "Tolkien, J. R. R/The Hobbit (1937).epub"},
+		{"", "", AuthorNatural, dune, "Frank Herbert/Dune/02 - Dune Messiah.epub"},
+		{"", "", AuthorSorted, dune, "Herbert, Frank/Dune/02 - Dune Messiah.epub"},
+		// Custom: {author} follows the setting, {author_sort} stays sorted.
+		{"{author}/{title}", "", AuthorNatural, dune, "Frank Herbert/Dune Messiah.epub"},
+		{"{author}/{title}", "", AuthorSorted, dune, "Herbert, Frank/Dune Messiah.epub"},
+		{"{author_sort}/{title}", "", AuthorNatural, dune, "Herbert, Frank/Dune Messiah.epub"},
+		{"{author_sort}/{title}", "", AuthorSorted, dune, "Herbert, Frank/Dune Messiah.epub"},
+		{"", "{author} - {title}", AuthorNatural, tol, "J. R. R. Tolkien - The Hobbit.epub"},
+		{"", "{author} - {title}", AuthorSorted, tol, "Tolkien, J. R. R - The Hobbit.epub"},
+		{"", "{author_sort} - {title}", AuthorNatural, tol, "Tolkien, J. R. R - The Hobbit.epub"},
+		{"", "{author} {author_sort} {title}", AuthorNatural, Volume{Title: "x", Author: "A B"}, "A B B, A x.epub"},
+	} {
+		n, err := NewNamer(KindBook, c.with, c.without, c.order)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := n.Place(c.v).Path(".epub"); got != c.want {
+			t.Errorf("%q %q %q: %q, want %q", c.with, c.without, c.order, got, c.want)
+		}
+	}
+	// Manga and comics ignore the setting.
+	m, _ := NewNamer(KindManga, "", "", AuthorSorted)
+	if got := m.Place(Volume{Title: "Berserk", Series: "Berserk", Author: "Kentaro Miura", Number: fnum(3)}).Path(".cbz"); got != "Berserk/Berserk v03.cbz" {
+		t.Errorf("manga: %q", got)
+	}
+	if _, err := NewNamer(KindBook, "", "", "sideways"); err == nil {
+		t.Error("an unknown order must be reported")
+	}
+}
+
+func TestNoSeriesHasNoNumber(t *testing.T) {
+	// The defaults for books without a series never mention a number.
+	for _, k := range []Kind{KindBook, KindManga, KindComic} {
+		if _, without := DefaultTemplates(k); strings.Contains(without, "number") {
+			t.Errorf("%v: %q", k, without)
+		}
+	}
+	// A custom template for books without a series must not use {number}.
+	for _, bad := range []string{"{title} {number}", "{author}/{title} ({Nummer:00})", "{title} v{number:00}"} {
+		_, err := NormalizeNoSeriesTemplate(bad)
+		var te *TemplateError
+		if !errors.As(err, &te) || te.Code != "number_without_series" {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if got, err := NormalizeNoSeriesTemplate("{Autor}/{Titel} ({Jahr})"); err != nil || got != "{author}/{title} ({year})" {
+		t.Errorf("%q %v", got, err)
+	}
+	if got, err := NormalizeNoSeriesTemplate(" "); err != nil || got != "" {
+		t.Errorf("%q %v", got, err)
+	}
+	// Standard and a stored template that still has {number}: a book without a series gets none.
+	v := Volume{Title: "Loose", Author: "A B", Number: fnum(3), Year: 2001}
+	for _, c := range []struct {
+		kind    Kind
+		without string
+		want    string
+	}{
+		{KindBook, "", "A B/Loose (2001).epub"},
+		{KindBook, "{author}/{number:00} - {title} ({year})", "A B/Loose (2001).epub"},
+		{KindManga, "", "Loose/Loose.epub"},
+		{KindManga, "{title}/{title} v{number:00}", "Loose/Loose.epub"},
+		{KindComic, "", "Loose (2001)/Loose (2001).epub"},
+	} {
+		n, err := NewNamer(c.kind, "", c.without, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := n.Place(v).Path(".epub"); got != c.want {
+			t.Errorf("%v %q: %q, want %q", c.kind, c.without, got, c.want)
+		}
+	}
+	// With a series the number stays.
+	v.Series = "Saga"
+	n, _ := NewNamer(KindBook, "", "", "")
+	if got := n.Place(v).Path(".epub"); got != "A B/Saga/03 - Loose.epub" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestSeriesYearToken(t *testing.T) {
+	book := func(tpl string, v Volume) string {
+		n, err := NewNamer(KindBook, tpl, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n.Place(v).Path(".epub")
+	}
+	dune := Volume{Title: "Dune Messiah", Author: "Frank Herbert", Series: "Dune", Number: fnum(2), Year: 1969}
+	// Books: the series year is the year of the series, never the year of the volume.
+	if got := book("{author}/{series} ({series_year})/{number:00} - {title}", dune); got != "Frank Herbert/Dune/02 - Dune Messiah.epub" {
+		t.Errorf("unknown series year collapses its group: %q", got)
+	}
+	dune.SeriesYear = 1965
+	if got := book("{author}/{series} ({series_year})/{number:00} - {title}", dune); got != "Frank Herbert/Dune (1965)/02 - Dune Messiah.epub" {
+		t.Errorf("known series year: %q", got)
+	}
+	if got := book("{Serienjahr} {serienjahr} {Titel}", dune); got != "1965 1965 Dune Messiah.epub" {
+		t.Errorf("German names: %q", got)
+	}
+	// Comics keep falling back to the year of the volume.
+	c, _ := NewNamer(KindComic, "", "", "")
+	if got := c.Place(Volume{Title: "Saga", Series: "Saga", Number: fnum(7), Year: 2013}).Path(".cbz"); got != "Saga (2013)/Saga #007 (2013).cbz" {
+		t.Errorf("comic: %q", got)
+	}
+	// Without a series there is none, even in a stored template.
+	n, _ := NewNamer(KindBook, "", "{title} ({series_year})", "")
+	if got := n.Place(Volume{Title: "Loose", Author: "A B", SeriesYear: 1999, Year: 2001}).Path(".epub"); got != "Loose.epub" {
+		t.Errorf("no series: %q", got)
+	}
+	// ... and a new no-series template is rejected.
+	_, err := NormalizeNoSeriesTemplate("{title} ({Serienjahr})")
+	var te *TemplateError
+	if !errors.As(err, &te) || te.Code != "series_year_without_series" {
+		t.Errorf("%v", err)
 	}
 }

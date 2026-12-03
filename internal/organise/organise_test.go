@@ -186,6 +186,29 @@ func TestPlanUsesTemplatesAndCaches(t *testing.T) {
 	}
 }
 
+func TestPlanFollowsTheAuthorOrder(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.books()
+	e.epub("misc/hobbit.epub", "The Hobbit 2", "Tolkien, J. R. R.")
+	e.scanAll()
+	p1 := e.plan()
+	if it := byFrom(p1)["misc/hobbit.epub"]; it.To != "J. R. R. Tolkien/The Hobbit 2.epub" {
+		t.Errorf("natural flips a stored sort form: %+v", it)
+	}
+	e.exec(`UPDATE libraries SET naming_author = 'sorted' WHERE id = ?`, e.libID)
+	p2 := e.plan()
+	if p2 == p1 {
+		t.Fatal("a changed author order must give a new plan")
+	}
+	by := byFrom(p2)
+	if it := by["misc/dune.epub"]; it.To != "Herbert, Frank/Dune.epub" {
+		t.Errorf("sorted: %+v", it)
+	}
+	if it := by["misc/hobbit.epub"]; it.To != "Tolkien, J. R. R/The Hobbit 2.epub" {
+		t.Errorf("sorted does not flip twice: %+v", it)
+	}
+}
+
 func TestPlanConflicts(t *testing.T) {
 	e := newEnv(t, library.KindBook, "managed", "epub")
 	// Two books for the same target, one that is already there, and one blocked by a stray file.
@@ -479,18 +502,35 @@ func TestPreview(t *testing.T) {
 	e := newEnv(t, library.KindBook, "managed", "epub")
 	ctx := context.Background()
 	// Empty library: samples.
-	res, err := e.svc.Preview(ctx, e.libID, "{author}/{series}/{number:00} {title}", "")
-	if err != nil || len(res.Examples) != 3 || !res.Examples[0].Sample || res.Examples[0].Path != "Frank Herbert/Dune/02 Dune Messiah.epub" {
+	res, err := e.svc.Preview(ctx, e.libID, "{author}/{series}/{number:00} {title}", "", "")
+	if err != nil || len(res.Examples) != 4 || !res.Examples[0].Sample || res.Examples[0].Path != "Frank Herbert/Dune/02 Dune Messiah.epub" {
 		t.Fatalf("%+v %v", res, err)
 	}
 	if res.Examples[1].Path != "J. R. R. Tolkien/The Hobbit (1937).epub" || res.Examples[1].WithSeries {
 		t.Errorf("standard: %+v", res.Examples[1])
 	}
+	if c := []string{res.Examples[0].Case, res.Examples[1].Case, res.Examples[2].Case, res.Examples[3].Case}; strings.Join(c, ",") != "series,noseries,author,fraction" ||
+		res.Examples[2].Path != "Douglas Adams/The Salmon of Doubt (2002).epub" || res.Examples[3].Number == nil || *res.Examples[3].Number != 10.5 {
+		t.Errorf("sample cases: %+v", res.Examples)
+	}
+	// The unsaved author order applies; "" means the saved one (natural).
+	res, err = e.svc.Preview(ctx, e.libID, "", "", "sorted")
+	if err != nil || res.Examples[0].Path != "Herbert, Frank/Dune/02 - Dune Messiah.epub" || res.Examples[1].Path != "Tolkien, J. R. R/The Hobbit (1937).epub" {
+		t.Fatalf("sorted: %+v %v", res, err)
+	}
+	e.exec(`UPDATE libraries SET naming_author = 'sorted' WHERE id = ?`, e.libID)
+	if res, _ = e.svc.Preview(ctx, e.libID, "", "", ""); res.Examples[1].Path != "Tolkien, J. R. R/The Hobbit (1937).epub" {
+		t.Errorf("saved order: %+v", res.Examples[1])
+	}
+	if res, _ = e.svc.Preview(ctx, e.libID, "", "", "natural"); res.Examples[1].Path != "J. R. R. Tolkien/The Hobbit (1937).epub" {
+		t.Errorf("natural: %+v", res.Examples[1])
+	}
+	e.exec(`UPDATE libraries SET naming_author = 'natural' WHERE id = ?`, e.libID)
 	// Real books: one with series, one without; unsaved templates with German tokens work.
 	e.epub("Frank Herbert/Dune/01 - Dune.epub", "Dune", "Frank Herbert")
 	e.epub("Loose Ends.epub", "Loose Ends", "Some One")
 	e.scanAll()
-	res, err = e.svc.Preview(ctx, e.libID, "{Autor}/{Serie} {Nummer} {Titel}", "{Titel} by {Autor}")
+	res, err = e.svc.Preview(ctx, e.libID, "{Autor}/{Serie} {Nummer} {Titel}", "{Titel} by {Autor}", "")
 	if err != nil || len(res.Errors) != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -501,12 +541,12 @@ func TestPreview(t *testing.T) {
 		t.Errorf("no-series example: %+v", ex)
 	}
 	// Errors per field; the standard is used meanwhile.
-	res, err = e.svc.Preview(ctx, e.libID, "{nope}/{title}", "{author}")
+	res, err = e.svc.Preview(ctx, e.libID, "{nope}/{title}", "{author}", "")
 	if err != nil || res.Errors["naming_template"] == nil || res.Errors["naming_template"].Code != "unknown_token" ||
 		res.Errors["naming_template_noseries"] == nil || res.Errors["naming_template_noseries"].Code != "missing_title" {
 		t.Errorf("%+v %v", res.Errors, err)
 	}
-	if len(res.Examples) != 3 {
+	if len(res.Examples) != 2 {
 		t.Errorf("examples: %+v", res.Examples)
 	}
 }
@@ -589,5 +629,102 @@ func TestPlanWithFractionalVolumeNumbers(t *testing.T) {
 	e.exec(`UPDATE books SET number = 10.25 WHERE library_id = ?`, e.libID)
 	if e.plan() == p1 {
 		t.Error("a changed fractional number must give a new plan")
+	}
+}
+
+func TestPreviewPicksDifferentCases(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	ctx := context.Background()
+	// One author, one series: the second volume, the fractional one and the other one of the same
+	// series are the same case. What the library has no case for is left out or comes from a sample.
+	e.epub("Andy Weir/Reihe 0/01 - Eins.epub", "Eins", "Andy Weir")
+	e.epub("Andy Weir/Reihe 0/02 - Zwei.epub", "Zwei", "Andy Weir")
+	e.epub("Andy Weir/Reihe 0/10.5 - Halb.epub", "Halb", "Andy Weir")
+	e.scanAll()
+	res, err := e.svc.Preview(ctx, e.libID, "", "", "")
+	if err != nil || len(res.Examples) != 2 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if ex := res.Examples[0]; ex.Case != "series" || ex.Sample || ex.Series != "Reihe 0" {
+		t.Errorf("series: %+v", ex)
+	}
+	if ex := res.Examples[1]; ex.Case != "noseries" || !ex.Sample {
+		t.Errorf("a core case without data is a sample: %+v", ex)
+	}
+
+	// More data: one example per case, none twice from a series or an author.
+	e.epub("Andy Weir/Solo (2011).epub", "Solo", "Andy Weir")
+	e.epub("Tolkien, J. R. R./Hobbit.epub", "Hobbit", "Tolkien, J. R. R.")
+	e.epub("Second One/Saga/10.5 - Fract.epub", "Fract", "Second One")
+	e.epub("Second One/Saga/11 - Elf.epub", "Elf", "Second One")
+	e.scanAll()
+	res, err = e.svc.Preview(ctx, e.libID, "", "", "sorted")
+	if err != nil || len(res.Examples) != 4 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	var cases, paths []string
+	series := map[string]bool{}
+	for _, ex := range res.Examples {
+		cases, paths = append(cases, ex.Case), append(paths, ex.Path)
+		if ex.Sample {
+			t.Errorf("real data is used: %+v", ex)
+		}
+		if ex.Series != "" && series[ex.Series] {
+			t.Errorf("series %q twice: %+v", ex.Series, res.Examples)
+		}
+		series[ex.Series] = true
+	}
+	if got := strings.Join(cases, ","); got != "series,noseries,author,fraction" {
+		t.Errorf("cases: %s", got)
+	}
+	if res.Examples[0].Series != "Reihe 0" || res.Examples[1].Title != "Solo" || res.Examples[2].Title != "Hobbit" || res.Examples[3].Series != "Saga" {
+		t.Errorf("%+v", res.Examples)
+	}
+	if res.Examples[2].Path != "Tolkien, J. R. R/Hobbit.epub" {
+		t.Errorf("the stored sort form is shown: %q", paths)
+	}
+	if n := res.Examples[3].Number; n == nil || *n != 10.5 {
+		t.Errorf("fraction: %+v", res.Examples[3])
+	}
+}
+
+func TestPlanNamesBooksWithoutSeriesWithoutNumber(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.epub("misc/loose.epub", "Loose Ends", "Some One")
+	e.scanAll()
+	e.exec(`UPDATE books SET number = 3, year = 2001 WHERE series_id IS NULL`)
+	if it := byFrom(e.plan())["misc/loose.epub"]; it.To != "Some One/Loose Ends (2001).epub" {
+		t.Errorf("standard: %+v", it)
+	}
+	// An old stored template with {number} collapses it away.
+	e.exec(`UPDATE libraries SET naming_template_noseries = '{number:00} - {author}/{title}' WHERE id = ?`, e.libID)
+	if it := byFrom(e.plan())["misc/loose.epub"]; it.To != "Some One/Loose Ends.epub" {
+		t.Errorf("stored template: %+v", it)
+	}
+	// The preview reports a template with {number} for books without a series.
+	res, err := e.svc.Preview(context.Background(), e.libID, "", "{title} {number}", "")
+	if err != nil || res.Errors["naming_template_noseries"] == nil || res.Errors["naming_template_noseries"].Code != "number_without_series" {
+		t.Errorf("%+v %v", res, err)
+	}
+}
+
+func TestPlanFillsTheSeriesYearForBooks(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.epub("Frank Herbert/Dune/01 - Dune.epub", "Dune", "Frank Herbert")
+	e.scanAll()
+	e.exec(`UPDATE series SET year = NULL`)
+	e.exec(`UPDATE books SET year = 1999`)
+	e.exec(`UPDATE libraries SET naming_template = '{author}/{series} ({series_year})/{number:00} - {title}' WHERE id = ?`, e.libID)
+	if it, ok := byFrom(e.plan())["Frank Herbert/Dune/01 - Dune.epub"]; ok {
+		t.Errorf("an unknown series year collapses, the book stays: %+v", it)
+	}
+	e.exec(`UPDATE series SET year = 1965`)
+	it := byFrom(e.plan())["Frank Herbert/Dune/01 - Dune.epub"]
+	if it.To != "Frank Herbert/Dune (1965)/01 - Dune.epub" {
+		t.Errorf("series year: %+v", it)
+	}
+	res, err := e.svc.Preview(context.Background(), e.libID, "", "{title} ({series_year})", "")
+	if err != nil || res.Errors["naming_template_noseries"] == nil || res.Errors["naming_template_noseries"].Code != "series_year_without_series" {
+		t.Errorf("%+v %v", res, err)
 	}
 }

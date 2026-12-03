@@ -1482,13 +1482,25 @@
       "previewNew": "Die Vorschau erscheint, sobald die Bibliothek angelegt ist.",
       "previewFailed": "Die Vorschau konnte nicht geladen werden.",
       "noName": "(kein Dateiname)",
-      "withSeriesChip": "mit Serie",
-      "noSeriesChip": "ohne Serie",
+      "author": {
+        "title": "Autor im Namen",
+        "natural": "Vorname Nachname",
+        "sorted": "Nachname, Vorname",
+        "hint": "Gilt für das Standardschema und für {Autor} in eigenen Schemata. {Autor sortiert} ist immer „Nachname, Vorname“."
+      },
+      "case": {
+        "series": "mit Serie",
+        "noseries": "ohne Serie",
+        "author": "anderer Autor",
+        "fraction": "Band {{n}}"
+      },
       "samples": "Einige Beispiele sind erfunden, weil die Bibliothek noch kein passendes Buch enthält."
     },
     "tplErr": {
       "empty": "Gib ein Schema ein.",
       "unknown_token": "Unbekannter Platzhalter {{token}}.",
+      "number_without_series": "Bücher ohne Serie haben keine Nummer. Entferne hier den Platzhalter für die Nummer.",
+      "series_year_without_series": "Bücher ohne Serie haben kein Serienjahr. Entferne hier den Platzhalter für das Serienjahr.",
       "missing_title": "Das Schema braucht einen Titel oder eine Serie mit Nummer.",
       "absolute_path": "Nimm einen Pfad relativ zum Bibliotheksordner, mit / zwischen den Ordnern.",
       "parent_path": "„..“ ist nicht erlaubt.",

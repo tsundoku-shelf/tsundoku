@@ -258,7 +258,10 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		}
 	}
 
-	namer, err := library.NewNamer(kind, lib.Naming, lib.NamingNoSerie)
+	if kind != library.KindBook && vol.Series == "" {
+		vol.Series = vol.Title // manga and comics of an unknown series are volumes of a series named like them
+	}
+	namer, err := library.NewNamer(kind, lib.Naming, lib.NamingNoSerie, lib.AuthorOrder)
 	if err != nil {
 		return nil, fail("the naming template of the library %s is not valid: %v", lib.Name, err)
 	}

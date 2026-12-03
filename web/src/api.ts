@@ -90,6 +90,8 @@ export type Library = {
   /** Naming templates in canonical form (English tokens); null means standard. */
   naming_template?: string | null
   naming_template_noseries?: string | null
+  /** How the author is written in names of a book library: "natural" (First Last, default) or "sorted" (Last, First). */
+  naming_author?: AuthorOrder
   /** Present only while an organise of the library runs. */
   organise?: OrganiseStatus
   /** Open conversion jobs of a managed library. */
@@ -146,9 +148,10 @@ export type OrganisePage = {
   next_cursor: number | null
 }
 
+export type AuthorOrder = 'natural' | 'sorted'
 export type TemplateError = { code: string; token?: string; message: string }
 export type NamingPreview = {
-  examples: { title: string; series?: string; with_series: boolean; sample: boolean; current?: string; path: string }[]
+  examples: { case: 'series' | 'noseries' | 'author' | 'fraction'; number?: number; title: string; series?: string; with_series: boolean; sample: boolean; current?: string; path: string }[]
   errors: { naming_template?: TemplateError; naming_template_noseries?: TemplateError }
 }
 

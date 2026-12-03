@@ -127,17 +127,28 @@ without one. `null` (the UI's "Standard") means the layout Tsundoku has always u
 | Type | With series | Without series |
 |---|---|---|
 | Books | `{author}/{series}/{number:00} - {title}` | `{author}/{title} ({year})` |
-| Manga | `{series}/{series} v{number:00}` | `{title}/{title} v{number:00}` |
-| Comics | `{series} ({series_year})/{series} #{number:000} ({year})` | `{title} ({year})/{title} #{number:000} ({year})` |
+| Manga | `{series}/{series} v{number:00}` | `{title}/{title}` |
+| Comics | `{series} ({series_year})/{series} #{number:000} ({year})` | `{title} ({year})/{title} ({year})` |
+
+**Without a series there is no number.** A book, volume or issue without a series is named without a
+number, whatever the database holds: `Namer.Place` drops the number before it renders, `Place` does the
+same, and the importer names manga and comics of an unknown series after their title as the series. The
+template for books without a series therefore must not contain `{number}` or `{series_year}`; saving or
+previewing one answers `number_without_series` or `series_year_without_series` (400 on save). A template saved earlier that still has `{number}` keeps working,
+the number simply collapses away.
 
 (For books the default needs an author; without one Place drops the series. Tests pin both to each other.)
 
 `/` separates folders, the extension is added. Tokens are written in English and are case-insensitive:
-`{author}`, `{author_sort}` (Pratchett, Terry), `{series}`, `{series_year}` (comics), `{number}`,
+`{author}`, `{author_sort}` (Pratchett, Terry), `{series}`, `{series_year}` (year the series started), `{number}`,
 `{number:00}` / `{number:000}` (integer part padded, a fraction is kept: 1.5 becomes `01.5`), `{title}`,
 `{year}`, `{publisher}`, `{language}`, `{isbn}`. German names (`{Autor}`, `{Autor sortiert}`, `{Serie}`,
-`{Nummer}`, `{Titel}`, `{Jahr}`, `{Verlag}`, `{Sprache}`) are accepted and stored as the English ones; the
+`{Serienjahr}`, `{Nummer}`, `{Titel}`, `{Jahr}`, `{Verlag}`, `{Sprache}`) are accepted and stored as the English ones; the
 web UI shows the names in the user's language.
+
+`{series_year}` is `series.year` for every kind and is empty where the series has no year, so an optional
+`{series} ({series_year})` loses its brackets. Only comics fall back to the year of the volume (the default
+comic folder); books and manga never do.
 
 **Empty values collapse**, so one template serves books with and without a year or number:
 
@@ -158,11 +169,47 @@ stable `code` (`unknown_token`, `missing_title`, `absolute_path`, `parent_path`,
 The scanner derives series and number from the folders (see [scanning](scanning.md)), so a template should
 keep the series as a folder (`{author}/{series}/...`) for a later full rescan to find it again.
 
-The request importer uses the templates for new files (an existing series folder still wins). Saving a
-template touches no file. `POST /api/v1/libraries/{id}/naming/preview` (admin) takes
-`{"naming_template", "naming_template_noseries"}` and answers `{"examples": [...], "errors": {...}}`: three
-books of the library named with the unsaved templates (one with a series, one without, from real books where
-there are some, else built-in samples marked `sample`), and an error per field.
+**Author name order.** Book libraries have a third setting, `naming_author` (`"natural"`, the default, or
+`"sorted"`; migration 0023, sent and returned by `GET`, `POST` and `PATCH` of a library, validated with 400,
+ignored for manga and comic libraries, which always report `"natural"`). It decides how the author is written
+in file and folder names:
+
+| `naming_author` | Standard scheme and `{author}` | `{author_sort}` |
+|---|---|---|
+| `natural` | `J. R. R. Tolkien/The Hobbit (1937)` | always `Tolkien, J. R. R.` |
+| `sorted` | `Tolkien, J. R. R./The Hobbit (1937)` | always `Tolkien, J. R. R.` |
+
+So the setting is the one place to choose the form of `{author}`, and `{author_sort}` stays explicitly
+sorted. Authors are stored in either form (file metadata often has `Tolkien, J. R. R.`), so the names are
+normalised first (`library.AuthorName`):
+
+- *natural* flips a name with exactly one comma into `First Last`. Names without a comma, with more than one
+  comma (`Doe, John, Jr.`) or with only a suffix after the comma (`King, Jr.`) stay as they are.
+- *sorted* never flips twice: a name that already has a comma stays. Else the stored sort name of the author
+  (`authors.sort_name`) is used if it looks like one (`Last, First` or a single word), else the name is
+  derived (`Frank Herbert` becomes `Herbert, Frank`; a trailing `Jr.`, `Sr.`, `II`, `III`, `IV` stays with the
+  surname: `Downey Jr., Robert`). Single-word names stay.
+- A trailing dot at the end of a folder name is removed by `SafeName` (`Tolkien, J. R. R`), as for any name.
+
+Saved folders are read back by the scanner as they are, so a library in the *sorted* form shows authors as
+`Tolkien, J. R. R.` after a full rescan; organise with the *natural* setting flips them back.
+The setting is part of the organise plan's cache token, so changing it gives a new plan.
+
+The request importer uses the templates and the author order for new files (an existing series folder still
+wins). Saving a template or the order touches no file. `POST /api/v1/libraries/{id}/naming/preview` (admin)
+takes `{"naming_template", "naming_template_noseries", "naming_author"}` (the last one optional: omitted or
+`""` means the saved order, anything but `natural` and `sorted` is a 400) and answers
+`{"examples": [...], "errors": {...}}`: examples named with the unsaved values, and an error per field.
+
+The examples show different cases, at most four, never two from the same series or with the same result.
+`case` names the case: `series` (a numbered volume of a series; comics prefer one with a series year),
+`noseries` (a book without a series, with a year if there is one), `author` (books only: a different author,
+preferably one stored as `Last, First`, so the author order is visible) and `fraction` (a volume like 10.5;
+`number` carries it). They come from real books of the library. A core case (`series`, `noseries`) the
+library has no book for is shown with a built-in sample marked `sample`; the optional ones (`author`,
+`fraction`) are left out, unless the library has no books at all, then all samples are shown. Manga:
+`series`, `fraction`, `noseries`; comics: `series`, `noseries`. The web UI labels each row with its case and,
+for books, also shows the preview under the Standard scheme.
 
 ## Organise a library
 
