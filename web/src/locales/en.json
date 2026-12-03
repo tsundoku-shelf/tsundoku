@@ -542,6 +542,18 @@
         "justifyNote": "Even right edge, like in print.",
         "hyphenNote": "Splits long words at the line end.",
         "edgeNote": "Draws the spine and page edges of a book."
+      },
+      "ink": {
+        "label": "Text colour",
+        "auto": "Automatic (follows the paper)",
+        "black": "Black",
+        "graphite": "Graphite",
+        "brown": "Brown",
+        "navy": "Navy",
+        "forest": "Forest",
+        "wine": "Wine",
+        "chalk": "Chalk",
+        "custom": "Custom colour"
       }
     },
     "pdf": {
@@ -553,6 +565,13 @@
       "selectHint": "Select text: page turning is paused until you switch this off",
       "searchPage": "Page {{n}}",
       "dirNote": "Which way the pages turn. Spreads with landscape pages are shown across both sides."
+    },
+    "picker": {
+      "sv": "Saturation and brightness",
+      "hue": "Hue",
+      "hex": "Colour as hex value",
+      "done": "Done",
+      "recent": "Recent"
     }
   },
   "requests": {
