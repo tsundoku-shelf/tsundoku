@@ -103,7 +103,7 @@ paths (`source_path`, `backup_path`, `output_path`) are only shown to admins; ev
 | `GET /api/v1/conversions?library=&status=&limit=&cursor=` | jobs: `{"items": [...], "next_cursor": cursor or null, "counts": {queued, running, done, failed, restored}}`. `status`: one or several of `queued`, `running`, `done`, `failed`, `restored`, separated by commas. Running, queued and failed jobs come first, then done and restored ones, newest first in each group. `limit` defaults to 50, at most 200; pass `next_cursor` as `cursor` for the next page (the cursor is opaque: a keyset over the job ID, so paging stays cheap and stable on large tables). `counts` follow the library filter and the caller's libraries, not `status` |
 | `POST /api/v1/conversions/{id}/retry` | queue a failed job again for the book's current file; 409 if it is not failed |
 | `POST /api/v1/conversions/retry-failed?library=` | retry every failed job the caller can see (optionally of one library): `{"count": retried, "skipped": n}`; jobs that cannot be retried (read-only library, book gone, nothing to convert, already queued) are skipped |
-| `GET /api/v1/books/{id}/conversion` | the book's file for the edit sheet: `format`, `file_name`, `managed`, `target_format`, `needs_conversion` and `job` (the latest job: `id`, `status`, `error_headline` if failed or null) |
+| `GET /api/v1/books/{id}/conversion` | the book's file for the edit sheet: `format`, `file_name`, `managed`, `target_format`, `needs_conversion`, `keep_days` and `job` (the latest job: `id`, `status`, `error_headline` if failed or null) |
 | `POST /api/v1/conversions/{id}/restore` | put the original back (see above) |
 
 A job: `id`, `book_id`, `book_title`, `library_id`, `source_name`, `source_format`, `target_format`,

@@ -302,13 +302,16 @@ func (s *Service) RetryFailed(ctx context.Context, f ListFilter) (retried, skipp
 
 // BookFile describes the file of a book for the edit sheet.
 type BookFile struct {
-	Format string `json:"format"` // as FormatOf sees it: epub, kepub, mobi, cbr ...
+	LibraryID int64  `json:"library_id"`
+	Format    string `json:"format"` // as FormatOf sees it: epub, kepub, mobi, cbr ...
 	// FileName is the file's name without folders.
 	FileName     string `json:"file_name"`
 	Managed      bool   `json:"managed"`
 	TargetFormat string `json:"target_format"` // "" if the library has none
 	// NeedsConversion: the library is managed and the file is not in the target format.
 	NeedsConversion bool `json:"needs_conversion"`
+	// KeepDays is how long the library keeps the original of a converted file (-1: for ever, 0: not at all).
+	KeepDays int `json:"keep_days"`
 	// Job is the latest conversion of the book, if any.
 	Job *BookFileJob `json:"job"`
 }
@@ -330,8 +333,11 @@ func (s *Service) BookFileInfo(ctx context.Context, bookID int64) (*BookFile, er
 	if err != nil {
 		return nil, err
 	}
-	out := &BookFile{Format: FormatOf(b.path), FileName: filepath.Base(b.path), Managed: b.mode == "managed",
+	out := &BookFile{LibraryID: b.libID, Format: FormatOf(b.path), FileName: filepath.Base(b.path), Managed: b.mode == "managed",
 		TargetFormat: b.target, NeedsConversion: b.needs()}
+	if err := s.DB.QueryRowContext(ctx, `SELECT originals_keep_days FROM libraries WHERE id = ?`, b.libID).Scan(&out.KeepDays); err != nil {
+		return nil, err
+	}
 	var j BookFileJob
 	var msg string
 	err = s.DB.QueryRowContext(ctx, `SELECT id, status, error FROM conversions WHERE book_id = ? ORDER BY id DESC LIMIT 1`, bookID).

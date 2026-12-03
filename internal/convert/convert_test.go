@@ -1339,7 +1339,7 @@ func TestBookFileInfo(t *testing.T) {
 	e.doScan()
 	id := e.bookID(src)
 	f, err := e.svc.BookFileInfo(ctx, id)
-	if err != nil || f.Format != "mobi" || f.FileName != "Dune.mobi" || !f.Managed || f.TargetFormat != "epub" || !f.NeedsConversion || f.Job != nil {
+	if err != nil || f.Format != "mobi" || f.FileName != "Dune.mobi" || !f.Managed || f.TargetFormat != "epub" || !f.NeedsConversion || f.Job != nil || f.KeepDays != 30 {
 		t.Fatalf("file: %+v %v", f, err)
 	}
 	if f, _ = e.svc.BookFileInfo(ctx, e.bookID(ok)); f.NeedsConversion || f.Format != "epub" {
