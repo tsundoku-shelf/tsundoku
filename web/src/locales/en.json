@@ -1168,8 +1168,6 @@
       "localSeries_other": "Series in your library: {{count}} volumes"
     },
     "cand": {
-      "more": "More",
-      "less": "Less",
       "view": "View at provider",
       "isbn": "ISBN",
       "publisher": "Publisher",
@@ -1178,7 +1176,14 @@
       "volumes_one": "{{count}} volume",
       "volumes_other": "{{count}} volumes",
       "volume": "Volume {{index}}",
-      "volumeOf": "Volume {{index}} of {{count}}"
+      "volumeOf": "Volume {{index}} of {{count}}",
+      "details": "Details",
+      "detailsFor": "Details of {{title}}",
+      "format": "Format",
+      "year": "Year",
+      "series": "Series",
+      "provider": "Source",
+      "summary": "Summary"
     }
   },
   "libraries": {

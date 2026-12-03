@@ -7,8 +7,7 @@ import { base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntr
 import { errorText } from '../../pages/errors'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
-import { Cover } from '../shelf/Cover'
-import { CandidateDetails } from './CandidateDetails'
+import { CandidateRow } from './CandidateDetails'
 import { segStyle } from '../seg'
 
 /**
@@ -114,23 +113,30 @@ export function IdentifyDialog({
       {items && items.length > 0 && (
         <ul className="candidates">
           {items.map((c, i) => (
-            <motion.li key={`${c.provider}-${c.external_id}`} className="candidate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: Math.min(i, 8) * 0.03 }}>
-              <div className="cand-cover">
-                <Cover src={c.cover_proxy} title={c.title} />
-              </div>
-              <div className="cand-side">
-                <CandidateDetails c={c} kind={type} provider={names.get(c.provider)} />
-                <div className="cand-actions">
-                  <button type="button" className="btn primary" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
+            <motion.li key={`${c.provider}-${c.external_id}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: Math.min(i, 8) * 0.03 }}>
+              <CandidateRow
+                c={c}
+                kind={type}
+                provider={names.get(c.provider)}
+                stacked
+                actions={
+                  <button type="button" className="btn primary small" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
                     {t('metadata.identify.use')}
                   </button>
-                  {c.cover_url && (
-                    <button type="button" className="btn" disabled={cover.isPending} onClick={() => cover.mutate(c)}>
-                      {t('metadata.identify.useCover')}
+                }
+                sheetActions={(close) => (
+                  <>
+                    {c.cover_url && (
+                      <button type="button" className="btn" disabled={cover.isPending} onClick={() => { close(); cover.mutate(c) }}>
+                        {t('metadata.identify.useCover')}
+                      </button>
+                    )}
+                    <button type="button" className="btn primary" disabled={choose.isPending} onClick={() => { close(); choose.mutate(c) }}>
+                      {t('metadata.identify.use')}
                     </button>
-                  )}
-                </div>
-              </div>
+                  </>
+                )}
+              />
             </motion.li>
           ))}
         </ul>

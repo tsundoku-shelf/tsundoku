@@ -6,7 +6,7 @@ import { Navigate, useParams } from 'react-router'
 import { api, type Library, type Paged } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { IdentifyDialog } from '../components/metadata/IdentifyDialog'
-import { CandidateDetails } from '../components/metadata/CandidateDetails'
+import { CandidateRow } from '../components/metadata/CandidateDetails'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { CloseIcon, PencilIcon, SearchIcon } from '../components/icons'
 import { Cover } from '../components/shelf/Cover'
@@ -145,14 +145,22 @@ function Item({ item, onDecide, onSearch, onEdit, busy }: { item: ReviewItem; on
       </div>
       <ol className="review-cands" aria-label={t('metadata.review.candidates')}>
         {shown.map((c, i) => (
-          <li key={c.external_id} className={i === 0 && top ? 'cand best' : 'cand'}>
-            <div className="cand-cover small">
-              <Cover src={c.cover_proxy} title={c.title} />
-            </div>
-            <CandidateDetails c={c} kind={item.target_type} />
-            <button type="button" className={i === 0 ? 'btn primary' : 'btn'} disabled={busy} onClick={() => onDecide('confirm', c)} aria-label={t('metadata.review.confirmFor', { title: c.title })}>
-              {t(i === 0 ? 'metadata.review.confirm' : 'metadata.review.pick')}
-            </button>
+          <li key={c.external_id}>
+            <CandidateRow
+              c={c}
+              kind={item.target_type}
+              best={i === 0 && !!top}
+              actions={
+                <button type="button" className={i === 0 ? 'btn primary small' : 'btn small'} disabled={busy} onClick={() => onDecide('confirm', c)} aria-label={t('metadata.review.confirmFor', { title: c.title })}>
+                  {t(i === 0 ? 'metadata.review.confirm' : 'metadata.review.pick')}
+                </button>
+              }
+              sheetActions={(close) => (
+                <button type="button" className="btn primary" disabled={busy} onClick={() => { close(); onDecide('confirm', c) }}>
+                  {t(i === 0 ? 'metadata.review.confirm' : 'metadata.review.pick')}
+                </button>
+              )}
+            />
           </li>
         ))}
         {!showAll && others.length > 2 && (

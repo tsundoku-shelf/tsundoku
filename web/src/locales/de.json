@@ -1168,8 +1168,6 @@
       "localSeries_other": "Reihe in deiner Bibliothek: {{count}} Bände"
     },
     "cand": {
-      "more": "Mehr",
-      "less": "Weniger",
       "view": "Beim Anbieter ansehen",
       "isbn": "ISBN",
       "publisher": "Verlag",
@@ -1178,7 +1176,14 @@
       "volumes_one": "{{count}} Band",
       "volumes_other": "{{count}} Bände",
       "volume": "Band {{index}}",
-      "volumeOf": "Band {{index}} von {{count}}"
+      "volumeOf": "Band {{index}} von {{count}}",
+      "details": "Details",
+      "detailsFor": "Details zu {{title}}",
+      "format": "Format",
+      "year": "Jahr",
+      "series": "Reihe",
+      "provider": "Quelle",
+      "summary": "Zusammenfassung"
     }
   },
   "libraries": {
