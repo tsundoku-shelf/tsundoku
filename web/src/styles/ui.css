@@ -1,0 +1,173 @@
+/* Shared UI components: page head, buttons, segmented control, chips, switch, card, rows, side
+   sheet, icon tiles and swatches. Imported once (main.tsx). Everything visual comes from the theme
+   tokens (--ui-*, plus the general ones), so both themes and their dark mode work without a single
+   per-theme selector. See docs/themes.md.
+
+   Selection rule: a selected item is never marked with a coloured border or ring (it bends around
+   the border radius). It gets a tinted fill (--ui-sel-bg) with accent text, or a check mark. In the
+   Tusche theme the token is solid signal orange with black text. */
+
+.page-head, .btn, .seg, .chip, .switch, .card, .row, .sheet, .tile, .swatch { box-sizing: border-box; }
+
+/* ---------- Page head: back button, title, button group on the right (filled button last) ---------- */
+.page-head { display: flex; align-items: center; gap: 18px; min-height: 52px; }
+.page-head-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.page-title { margin: 0; font-family: var(--font-display); font-size: 36px; line-height: 1.08; font-weight: var(--title-weight); letter-spacing: var(--logo-track); text-transform: var(--caps); overflow-wrap: anywhere; }
+.page-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.page-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.page-actions .btn.primary { order: 99; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  height: 42px; min-height: 0; padding: 0 16px; font: inherit; font-size: 14px; font-weight: max(600, var(--btn-weight));
+  color: var(--fg); background: var(--surface); border: var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow);
+  text-transform: var(--btn-caps); letter-spacing: var(--btn-track); text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background 0.15s, translate 0.12s, box-shadow 0.12s, filter 0.15s;
+}
+.btn:hover:not(:disabled) { background: var(--surface-2); translate: var(--ui-shift-hover); box-shadow: var(--ui-shadow-hover); }
+.btn:active:not(:disabled) { translate: var(--ui-shift-active); box-shadow: none; }
+.btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.primary { color: var(--on-accent); background: var(--accent); border: var(--ui-primary-border); box-shadow: var(--ui-primary-shadow); }
+.btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); box-shadow: var(--ui-primary-shadow-hover); }
+.btn.icon { width: 42px; padding: 0; }
+.btn.danger { color: var(--danger); border-color: var(--danger); }
+.btn.primary.danger { color: var(--bg); background: var(--danger); border-color: var(--danger); }
+.btn.wide { min-width: 132px; }
+.page-head > .btn.icon { width: 44px; height: 44px; }
+
+/* ---------- Segmented control (replaces pills) ---------- */
+.seg {
+  display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: var(--seg-pad);
+  background: var(--seg-bg); border: var(--ui-seg-border); border-radius: var(--ui-seg-radius); box-shadow: var(--ui-seg-shadow);
+}
+.seg > button, .seg > .seg-item {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; margin: 0;
+  font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--seg-fg); background: none; border: 0;
+  border-radius: var(--ui-seg-item-radius); box-shadow: none; text-transform: var(--caps); letter-spacing: var(--nav-track); cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.seg > button + button { border-left: var(--ui-seg-divider); }
+.seg > button:hover { color: var(--fg); }
+.seg > button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.seg > button:is(.on, [aria-pressed='true'], [aria-checked='true']) { background: var(--seg-active-bg); color: var(--seg-active-fg); box-shadow: var(--seg-shadow); }
+.seg .n { font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.seg > button:is(.on, [aria-pressed='true'], [aria-checked='true']) .n { color: inherit; }
+.seg.fill { display: grid; width: 100%; }
+
+/* ---------- Chips: small, never pills ---------- */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  color: var(--ui-chip-fg); background: var(--ui-chip-bg); border: var(--ui-chip-border); border-radius: var(--ui-chip-radius);
+  text-transform: var(--caps); letter-spacing: var(--nav-track);
+}
+.chip.accent { background: var(--ui-chip-accent-bg); color: var(--ui-chip-accent-fg); }
+.chip.warn { background: var(--ui-chip-warn-bg); color: var(--ui-chip-warn-fg); }
+button.chip { cursor: pointer; }
+.chip.on, .chip[aria-pressed='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Switch: <button class="switch" role="switch" aria-checked="true"> ---------- */
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; cursor: pointer; }
+.switch {
+  position: relative; flex: none; width: 44px; height: 26px; padding: 0; cursor: pointer;
+  background: var(--ui-switch-off); border: var(--ui-border); border-radius: var(--ui-switch-radius); box-shadow: none; transition: background 0.2s;
+}
+.switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: var(--ui-switch-radius);
+  background: var(--ui-knob); box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.switch[aria-checked='true'], .switch.on { background: var(--accent); }
+.switch[aria-checked='true']::after, .switch.on::after { transform: translateX(18px); }
+.switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.switch:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- Card ---------- */
+.card { min-width: 0; padding: 4px 24px 8px; color: var(--fg); background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); }
+.card-head { display: grid; gap: 4px; padding: 20px 0 12px; }
+.card-head h2 { margin: 0; font-size: 22px; font-weight: var(--title-weight); text-transform: var(--caps); letter-spacing: var(--logo-track); }
+.card-head p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- Rows: text on the left, actions in a fixed-width column on the right ---------- */
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: center; gap: 6px 20px; padding: 16px 0; border-top: var(--ui-line); }
+.row:first-child { border-top: 0; }
+.row-text { display: grid; gap: 3px; min-width: 0; }
+.row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.row-hint { font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
+/* Boxed variant for lists outside a card; the Tusche theme gives each row a small offset shadow. */
+.row.box { padding: 14px 16px; border: var(--ui-line); border-radius: var(--ui-radius); background: var(--surface); box-shadow: var(--ui-row-shadow); margin-top: 10px; }
+.row.box:first-child { margin-top: 0; border-top: var(--ui-line); }
+
+/* ---------- Side sheet (desktop) / bottom sheet (phone) with scrim ---------- */
+.sheet-scrim { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; background: var(--backdrop); animation: uiFade 200ms ease backwards; }
+.sheet {
+  display: flex; flex-direction: column; width: 480px; max-width: 100%; height: 100%; color: var(--fg);
+  background: var(--surface); border-left: var(--ui-sheet-border); box-shadow: var(--ui-sheet-shadow); outline: none;
+  animation: uiSlide 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.sheet-head { display: flex; align-items: center; gap: 14px; padding: 22px 24px 16px; border-bottom: var(--ui-line); }
+.sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: var(--title-weight); text-transform: var(--caps); }
+.sheet-body { flex: 1; display: grid; align-content: start; gap: 4px; padding: 8px 24px 24px; overflow-y: auto; }
+.sheet-sec { display: grid; gap: 12px; padding: 18px 0; border-top: var(--ui-line); }
+.sheet-sec:first-child { border-top: 0; }
+.sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 20px; border-top: var(--ui-line); }
+
+/* ---------- Icon tiles (a choice with an icon and a label) ---------- */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile {
+  display: grid; justify-items: center; gap: 6px; padding: 12px 6px 10px; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--fg); background: var(--surface); border: var(--ui-line); border-radius: var(--account-tile-radius); box-shadow: none; cursor: pointer;
+  text-transform: var(--caps); letter-spacing: var(--nav-track); transition: background 0.15s, color 0.15s, translate 0.12s, box-shadow 0.12s;
+}
+.tile:hover { background: var(--surface-2); }
+.tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tile:is(.on, [aria-pressed='true'], [aria-checked='true']) { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+.tile svg { flex: none; }
+
+/* ---------- Swatches (colour choices). The selected one carries a check mark badge. ---------- */
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch {
+  position: relative; width: 38px; height: 38px; padding: 0; cursor: pointer; background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--fg) 28%, transparent); border-radius: var(--avatar-radius); box-shadow: none; transition: transform 0.15s;
+}
+.swatch:hover { transform: scale(1.08); }
+.swatch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.swatch:is(.on, [aria-pressed='true'], [aria-checked='true'])::after {
+  content: ''; position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border-radius: var(--avatar-radius); background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.swatch:is(.on, [aria-pressed='true'], [aria-checked='true'])::before {
+  content: ''; position: absolute; right: 1px; bottom: 3px; z-index: 1; width: 7px; height: 4px; border: solid var(--on-accent); border-width: 0 0 2px 2px; rotate: -45deg;
+}
+
+@keyframes uiFade { from { opacity: 0; } }
+@keyframes uiSlide { from { transform: translateX(40px); opacity: 0; } }
+@keyframes uiRise { from { transform: translateY(100%); } }
+
+/* ---------- Phones: stacked rows, full-width head actions, bottom sheet ---------- */
+@media (max-width: 720px) {
+  .page-head { flex-wrap: wrap; gap: 12px; min-height: 0; }
+  .page-head > .btn.icon { width: 40px; height: 40px; }
+  .page-title { font-size: 28px; }
+  .page-actions { width: 100%; }
+  .page-actions .btn { flex: 1; height: 46px; }
+  .page-actions .btn.icon { flex: none; width: 46px; }
+  .seg.stretch { display: grid; width: 100%; }
+  .seg > button { padding: 0 6px; font-size: 12.5px; }
+  .card { padding: 2px 16px 6px; }
+  .row { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
+  .row-actions { justify-content: flex-start; }
+  .sheet-scrim { align-items: flex-end; }
+  .sheet { width: 100%; height: 88dvh; border-left: 0; border-top: var(--ui-sheet-border); border-radius: var(--ui-sheet-radius) var(--ui-sheet-radius) 0 0; box-shadow: var(--ui-sheet-shadow-bottom); animation-name: uiRise; }
+  .sheet::before { content: ''; display: var(--ui-sheet-grip-display); flex: none; width: 40px; height: 4px; margin: 10px auto 0; border-radius: 4px; background: var(--border); }
+  .sheet-foot { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .sheet-foot .btn { flex: 1; height: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-scrim, .sheet { animation: none !important; }
+  .btn, .switch, .switch::after, .tile, .swatch, .seg > button { transition: none !important; }
+  .btn:hover:not(:disabled), .swatch:hover { translate: none; transform: none; }
+}

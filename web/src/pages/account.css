@@ -118,9 +118,9 @@
 
 /* Theme cards */
 .ac-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 4px 0 24px; }
-.ac-theme { padding: 0; border: 2px solid transparent; border-radius: var(--account-theme-radius); background: none; box-shadow: none; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: transform 0.15s; }
+.ac-theme { padding: 6px; border: 0; border-radius: var(--account-theme-radius); background: none; box-shadow: none; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: transform 0.15s; }
 .ac-theme:hover { transform: translateY(-2px); }
-.ac-theme[aria-pressed='true'] { border-color: var(--account-theme-on-border); box-shadow: var(--account-theme-on-shadow); }
+.ac-theme[aria-pressed='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .ac-tp { display: block; position: relative; height: 130px; overflow: hidden; border-radius: calc(var(--account-theme-radius) - 2px); border: var(--card-border); background-color: var(--bg); background-image: var(--pattern); background-size: var(--pattern-size); color: var(--fg); }
 .ac-tp-bar { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 12px; background: var(--header-bg); color: var(--header-fg); border-bottom: var(--header-border); }
 .ac-tp-logo { font-family: var(--font-logo); font-weight: var(--logo-weight); font-size: 13px; text-transform: var(--caps); letter-spacing: var(--logo-track); }
@@ -130,6 +130,11 @@
 .ac-tp-board { position: absolute; left: 10px; right: 10px; bottom: 8px; height: min(var(--board-h), 10px); background: var(--board); border-radius: var(--board-radius); }
 .ac-theme-name { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px 2px; font-size: 14px; font-weight: 600; }
 .ac-check { width: 22px; height: 22px; display: grid; place-items: center; border-radius: var(--avatar-radius); background: var(--accent); color: var(--on-accent); border: var(--avatar-img-border); }
+
+/* Light/dark/system control under the theme cards (shared .seg from styles/ui.css) */
+.ac-mode { display: grid; gap: 10px; padding: 0 0 24px; max-width: 460px; }
+.ac-mode h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ac-mode p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
 
 /* Modal dialogs (avatar picker, password confirmation, recovery codes): a sheet on phones */
 .ac-dim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--backdrop); }

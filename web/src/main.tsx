@@ -11,10 +11,12 @@ import { ApiError } from './api'
 import App from './App.tsx'
 import './i18n'
 import './index.css'
-import { applyTheme, cachedTheme } from './themes'
+import './styles/ui.css'
+import { applyColorMode, applyTheme, cachedColorMode, cachedTheme } from './themes'
 
 // Before the first render, so the login page already wears the last used theme.
 applyTheme(cachedTheme())
+applyColorMode(cachedColorMode())
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,6 +45,7 @@ type User struct {
 	Username     string  `json:"username"`
 	DisplayName  *string `json:"display_name"`
 	Theme        string  `json:"theme"`          // theme id of the web UI
+	ColorMode    string  `json:"color_mode"`     // "system", "light" or "dark"
 	Avatar       string  `json:"avatar"`         // "" initials, "m1".."m11" motif, "upload" own image
 	AvatarVer    int64   `json:"avatar_version"` // changes with every avatar update (cache busting)
 	Role         Role    `json:"role"`
@@ -73,7 +75,7 @@ var (
 
 const userSelect = `
 	SELECT id, username, display_name, role, disabled, auto_approve_requests, max_age_rating,
-	       allow_unrated, created_at, last_login_at, password_hash, theme, avatar, avatar_version,
+	       allow_unrated, created_at, last_login_at, password_hash, theme, color_mode, avatar, avatar_version,
 	       EXISTS (SELECT 1 FROM totp t WHERE t.user_id = users.id AND t.confirmed = 1)
 	         OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = users.id),
 	       EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = users.id)
@@ -82,7 +84,7 @@ const userSelect = `
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Disabled, &u.AutoApprove,
-		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.Avatar, &u.AvatarVer, &u.MFAEnabled, &u.SSO)
+		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.ColorMode, &u.Avatar, &u.AvatarVer, &u.MFAEnabled, &u.SSO)
 	u.HasPassword = u.passwordHash != ""
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
@@ -281,6 +283,18 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, n NewUser) (*User, err
 // SetDisplayName lets users change their own display name.
 func (s *Store) SetDisplayName(ctx context.Context, id int64, name *string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE users SET display_name = ? WHERE id = ?`, name, id)
+	return err
+}
+
+// ColorModes lists the accepted values of the colour mode preference.
+var ColorModes = []string{"system", "light", "dark"}
+
+// SetColorMode stores the light/dark preference of the web UI.
+func (s *Store) SetColorMode(ctx context.Context, id int64, mode string) error {
+	if !slices.Contains(ColorModes, mode) {
+		return errors.New("invalid color mode")
+	}
+	_, err := s.DB.ExecContext(ctx, `UPDATE users SET color_mode = ? WHERE id = ?`, mode, id)
 	return err
 }
 

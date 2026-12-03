@@ -55,6 +55,65 @@ serves it to every signed-in user.
    `[data-theme='<id>']`. Keep every token; the file lists them all.
 2. Import it and add `{ id: '<id>', labelKey: 'themes.<id>' }` in `web/src/themes/index.ts`.
 3. Add the name to `themes.<id>` in `web/src/locales/*.json`.
-4. Define the `--avatar-*` and `--account-*` tokens (the copy of `papier.css` has them).
+4. Define the `--avatar-*`, `--account-*` and `--ui-*` tokens (the copy of `papier.css` has them).
+5. Add the dark tokens (see below).
 
 Theme ids match `^[a-z][a-z0-9-]{0,31}$`. Unknown ids fall back to `papier`.
+
+## Dark mode
+
+Every user also picks **light, dark or system** (Account → Appearance, and the avatar menu). It is
+independent of the theme: `users.color_mode` is `'system'` (default), `'light'` or `'dark'`, changed with
+`PATCH /api/v1/auth/me {"color_mode": "dark"}` (400 for any other value) and returned by `GET /api/v1/auth/me`.
+
+`web/src/themes/index.ts` (`applyColorMode`) sets `data-mode="dark"` on `<html>` next to `data-theme`, or
+removes it. `system` follows `matchMedia('(prefers-color-scheme: dark)')` and reacts to changes live. The
+last mode is cached in `localStorage` (`tsundoku.mode`) and applied before the first paint by the external
+`web/public/theme-init.js` (the CSP has no `'unsafe-inline'`, so never inline it). The `theme-color` meta
+follows `--header-bg` of the active theme and mode.
+
+A theme adds its dark values at the end of its file, in a second block that only overrides tokens:
+
+```css
+[data-theme='<id>'][data-mode='dark'],
+[data-mode='dark'] [data-theme='<id>'] { color-scheme: dark; --bg: ...; --surface: ...; }
+```
+
+The second selector makes nested previews (theme picker) follow the page mode. Every token that hardcodes
+a light colour (`--card-border: 1px solid #e3dfd6`, shadows, `--pill-*`, `--account-on-*`, ...) needs a
+dark value; tokens written as `var(--surface)` follow automatically. `papier.css` lists every override
+explicitly. `tusche.css` is written with two helper tokens, `--ink` (lines, text, offset shadows) and
+`--paper` (text on ink fills); dark mode swaps them (`#f4f1ea` and `#111111`), so borders and hard shadows
+turn into chalk without further changes, and only background fills, patterns and the header are overridden.
+Text on the signal colour uses `--on-accent`, which stays black.
+
+Component CSS must use tokens only. Hardcoded light colours that remain on purpose: the white QR-code
+background, the white knob and glints on spines, and the reader's own paper colours
+(`web/src/reader/book/style.ts`), which have their own light/dark set.
+
+## Shared component classes (`web/src/styles/ui.css`)
+
+Imported once in `main.tsx`; token-only, so all themes and modes work without per-theme selectors. New and
+migrated pages use these instead of page-specific classes (`.ac-*` on the account page is the older set).
+
+| Class | Use |
+|---|---|
+| `.page-head` | back button (`.btn.icon`), `.page-head-text` (`.page-title`, `.page-meta`), `.page-actions` on the right. The filled `.btn.primary` is always rightmost (`order`). Actions go full width on phones. |
+| `.btn` | button; `.primary` (accent, soft shadow in Paper, offset shadow in Ink), `.icon` (square), `.danger`, `.wide` |
+| `.seg` | segmented control, replaces pills: `<div class="seg"><button class="on">..</button></div>`; selected via `.on`, `aria-pressed` or `aria-checked`; `.fill` stretches it; `.n` is a count |
+| `.chip` | small label (5px radius in Paper, square in Ink); `.accent`, `.warn`; `button.chip.on` for a selected filter |
+| `.switch` | toggle: `<button class="switch" role="switch" aria-checked="true">`; `.toggle` is the row wrapper |
+| `.card` | surface with `.card-head` (h2 and hint) |
+| `.row` | list row: `.row-text` (`.row-title`, `.row-hint`) and `.row-actions` in a fixed 260px column; stacks on phones. `.row.box` is a bordered variant (Ink: 3px offset shadow) |
+| `.sheet-scrim` + `.sheet` | side sheet (480px) on desktop, bottom sheet on phones; `.sheet-head`, `.sheet-body`, `.sheet-sec`, `.sheet-foot` |
+| `.tiles` / `.tile` | icon tiles (a choice with icon and label) |
+| `.swatches` / `.swatch` | colour choices; the selected one gets a check badge |
+
+Selection rule: a selected item is never marked with a coloured border or ring, because it bends around the
+border radius. Use a tinted fill (`--ui-sel-bg`, `color-mix(in srgb, var(--accent) 16%, var(--surface))`)
+with accent text (`--ui-sel-fg`), or a check mark. In Ink the selected item is solid signal orange with black
+text. Animations stop under `prefers-reduced-motion`.
+
+The `--ui-*` tokens (radius, `--ui-border`, `--ui-line`, shadows and hover shifts, primary button, chip,
+segmented control, selection, switch, sheet) are defined in each theme file; the dark block overrides the
+colour ones.

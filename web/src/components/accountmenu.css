@@ -90,6 +90,8 @@
   cursor: pointer;
 }
 .am-opt.on { background: var(--seg-active-bg); color: var(--seg-active-fg); box-shadow: var(--seg-shadow); }
+.am-mode { margin: 4px 6px 6px; }
+.am-mode .seg > button { padding: 0 4px; gap: 5px; font-size: 12.5px; }
 .am-swatch { width: 12px; height: 12px; border-radius: var(--r-pill); background: var(--accent); border: var(--account-swatch-border); }
 @media (max-width: 720px) {
   .account-menu { margin-left: auto; }

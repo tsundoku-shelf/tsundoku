@@ -7,6 +7,7 @@ import { api, type User } from '../api'
 import { useResetSession, useSetTheme } from '../auth'
 import { themes } from '../themes'
 import { Avatar } from './Avatar'
+import { ColorModeControl } from './ColorModeControl'
 import { DownloadIcon, LogoutIcon, TagIcon, UserIcon, UsersIcon } from './icons'
 import './accountmenu.css'
 
@@ -129,13 +130,18 @@ export function AccountMenu({ user }: { user: User }) {
                   aria-checked={theme === th.id}
                   tabIndex={-1}
                   className={theme === th.id ? 'am-opt on' : 'am-opt'}
-                 
                   onClick={() => theme !== th.id && setTheme.mutate(th.id)}
                 >
                   <span className="am-swatch" data-theme={th.id} aria-hidden="true" />
                   {t(th.labelKey)}
                 </button>
               ))}
+            </div>
+            <div className="am-label" id="am-colormode">
+              {t('colorMode.label')}
+            </div>
+            <div className="am-mode">
+              <ColorModeControl user={user} menu labelledBy="am-colormode" />
             </div>
             {admin && (
               <>
