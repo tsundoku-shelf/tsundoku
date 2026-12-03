@@ -553,3 +553,32 @@ func TestFileNameNumberBeatsWrongComicInfo(t *testing.T) {
 		t.Errorf("rescan 064 (locked): number = %q, want 10", got)
 	}
 }
+
+func TestSeriesNameWithNumberIsNotTakenAsVolume(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	png := mediatest.File{Name: "01.png", Data: mediatest.PNG(20, 30, color.RGBA{B: 255, A: 255})}
+	for _, n := range []string{"001 - Band 1", "002 - Band 2", "010 - Band 10"} {
+		e.write("Kaiju No. 8 (2021)/Kaiju No. 8 - "+n+".cbz", mediatest.Zip(png))
+	}
+	e.scan(false)
+	q := `SELECT number FROM books WHERE path LIKE ?`
+	for _, c := range []struct{ file, want string }{{"%001 - Band 1.cbz", "1"}, {"%002 - Band 2.cbz", "2"}, {"%010 - Band 10.cbz", "10"}} {
+		if got := e.str(q, c.file); got != c.want {
+			t.Errorf("%s: number = %q, want %q", c.file, got, c.want)
+		}
+	}
+
+	// A wrong number stored by the buggy parser (8 everywhere) is repaired by a normal rescan.
+	e.db.Exec(`UPDATE books SET number = 8`)
+	if res := e.scan(false); res.Unchanged != 3 {
+		t.Fatalf("unchanged = %d, want 3", res.Unchanged)
+	}
+	for _, c := range []struct{ file, want string }{{"%001 - Band 1.cbz", "1"}, {"%002 - Band 2.cbz", "2"}, {"%010 - Band 10.cbz", "10"}} {
+		if got := e.str(q, c.file); got != c.want {
+			t.Errorf("rescan %s: number = %q, want %q", c.file, got, c.want)
+		}
+	}
+	if n := e.count(`SELECT COUNT(*) FROM metadata_field_sources WHERE field = 'number'`); n != 0 {
+		t.Errorf("the repair must not record a number origin, got %d", n)
+	}
+}

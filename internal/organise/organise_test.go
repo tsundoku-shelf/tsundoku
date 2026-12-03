@@ -728,3 +728,23 @@ func TestPlanFillsTheSeriesYearForBooks(t *testing.T) {
 		t.Errorf("%+v %v", res, err)
 	}
 }
+
+func TestPlanKeepsNumbersOfSeriesWithDigits(t *testing.T) {
+	e := newEnv(t, library.KindManga, "managed", "cbz")
+	cbz := mediatest.Zip(mediatest.File{Name: "001.png", Data: mediatest.PNG(20, 30, color.RGBA{R: 200, A: 255})})
+	mediatest.Write(t, e.root, "Kaiju No. 8 (2021)/Kaiju No. 8 - 001 - Band 1.cbz", cbz)
+	mediatest.Write(t, e.root, "Kaiju No. 8 (2021)/Kaiju No. 8 - 010 - Band 10.cbz", cbz)
+	mediatest.Write(t, e.root, "Dr. STONE Reboot - Byakuya/Dr. STONE Reboot - Byakuya.cbz", cbz)
+	e.scanAll()
+	// A number stored by the buggy parser is repaired by the next scan, before the plan is made.
+	e.exec(`UPDATE books SET number = 8 WHERE path LIKE '%Kaiju%'`)
+	e.scanAll()
+	by := byFrom(e.plan())
+	if it := by["Kaiju No. 8 (2021)/Kaiju No. 8 - 001 - Band 1.cbz"]; it.To != "Kaiju No. 8/Kaiju No. 8 v01.cbz" {
+		t.Errorf("001: %+v", it)
+	}
+	if it := by["Kaiju No. 8 (2021)/Kaiju No. 8 - 010 - Band 10.cbz"]; it.To != "Kaiju No. 8/Kaiju No. 8 v10.cbz" {
+		t.Errorf("010: %+v", it)
+	}
+	t.Logf("single volume: %+v", by["Dr. STONE Reboot - Byakuya/Dr. STONE Reboot - Byakuya.cbz"])
+}
