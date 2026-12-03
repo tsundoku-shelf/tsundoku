@@ -92,7 +92,7 @@ func New(d Deps) http.Handler {
 		d.Convert = &convert.Service{DB: d.DB, DataDir: d.DataDir}
 	}
 	if d.Organise == nil {
-		d.Organise = &organise.Service{DB: d.DB, Convert: d.Convert}
+		d.Organise = &organise.Service{DB: d.DB, Convert: d.Convert, DataDir: d.DataDir}
 	}
 	libs.organise = d.Organise
 	conv := &conversionsAPI{db: d.DB, svc: d.Convert, libs: libs}

@@ -905,3 +905,35 @@ func TestPlanTrimsLongTitles(t *testing.T) {
 		t.Errorf("%+v", it)
 	}
 }
+
+func TestApplyDetachesAuthorNamedSeries(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.epub("_oneshots/Angie Thomas/On the Come Up.epub", "On the Come Up", "Angie Thomas")
+	e.epub("misc/Dune.epub", "Dune", "Frank Herbert")
+	e.scanAll()
+	// What an old scan left behind: a series named after the author, with the book in it.
+	e.exec(`INSERT INTO series (library_id, scan_key, title, sort_title) VALUES (?, 'old', 'Angie Thomas', 'Angie Thomas')`, e.libID)
+	e.exec(`UPDATE books SET series_id = (SELECT id FROM series WHERE scan_key = 'old'), number = 1 WHERE path LIKE '%Come Up.epub'`)
+	if _, err := e.svc.Start(context.Background(), e.libID); err != nil {
+		t.Fatal(err)
+	}
+	if st := e.wait(); st.Error != "" {
+		t.Fatalf("%+v", st)
+	}
+	if !e.exists("Angie Thomas/On the Come Up.epub") {
+		t.Fatal("not moved")
+	}
+	var sid sql.NullInt64
+	var num sql.NullFloat64
+	if err := e.db.QueryRow(`SELECT series_id, number FROM books WHERE path LIKE '%Come Up.epub'`).Scan(&sid, &num); err != nil {
+		t.Fatal(err)
+	}
+	if sid.Valid || num.Valid {
+		t.Errorf("book still has series %v number %v", sid, num)
+	}
+	var n int
+	e.db.QueryRow(`SELECT COUNT(*) FROM series`).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d series left", n)
+	}
+}

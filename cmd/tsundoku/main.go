@@ -100,7 +100,7 @@ func run() error {
 		return err
 	}
 	// Organising a library (files moved to their template names, conversions queued) is started by hand.
-	org := &organise.Service{DB: database, Gate: gate, Convert: conv, Context: ctx}
+	org := &organise.Service{DB: database, DataDir: cfg.DataDir, Gate: gate, Convert: conv, Context: ctx}
 	// Approved requests are searched at the indexers, their releases handed to the download clients
 	// and the downloads followed. Watched series get their new volumes requested once metadata says they are out.
 	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv}

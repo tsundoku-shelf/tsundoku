@@ -76,6 +76,13 @@ folder starting with `_` (`_oneshots`, `_misc`) only groups author folders and i
 creators of a book, the organiser takes the first one with the role author (`aut`, or no role, or writer)
 in file order, before illustrators, translators and editors.
 
+Series that earlier scans made of such folders are repaired at the end of every scan of a book library
+(so also at startup, where unchanged files are not read again): a series whose title is the name of an
+author of every one of its books is dissolved. The books lose series and number and show as standalone
+books; the empty series is removed. A series with a watch or in a collection is left alone, and so is a
+series with books by other authors or a genuine one that merely contains a name ("Rick Riordan's Percy
+Jackson"). Organising does the same for the books it moves and for the series left empty.
+
 An unchanged file is not read again, so a normal scan does not repair series rows an older version
 made from such folders. A full rescan (force) does, and the organise plan treats a series named like an
 author of the book as no series in any case.

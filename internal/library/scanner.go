@@ -382,6 +382,15 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		os.Remove(BookOriginalCoverPath(s.DataDir, e.id))
 		res.Removed++
 	}
+	// Series earlier scans made of author folders ("_oneshots/Author/Title") go, also when the files did
+	// not change and so were not read again.
+	if lib.Kind == KindBook {
+		if n, rm, err := RepairAuthorSeries(ctx, w.tx, s.DataDir, lib.ID); err != nil {
+			return res, err
+		} else if n > 0 {
+			s.log().Info("scan: books taken out of author-named series", "library", lib.ID, "books", n, "series", rm)
+		}
+	}
 	if err := w.removeOrphans(ctx); err != nil {
 		return res, err
 	}
