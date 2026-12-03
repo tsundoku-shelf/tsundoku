@@ -37,7 +37,6 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
   const custom = paperOf({ paper: 'custom', customPaper: s.customPaper }, ink)
   const current = paperOf(s, ink)
   const inkNames = Object.keys(INK_DEFS) as Exclude<Ink, 'auto' | 'custom'>[]
-  const textColor = s.ink === 'auto' ? current.fg : s.ink === 'custom' ? s.customInk : INK_DEFS[s.ink]
   const paperName = t(`reader.book.paper.${s.paper}`)
   const toggle = (which: Exclude<Picking, null>) => setPicking((p) => (p === which ? null : which))
 
@@ -130,9 +129,6 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
           </button>
         </div>
         {picking === 'ink' && <ColorPicker value={s.customInk} onChange={(customInk) => set({ ink: 'custom', customInk })} onDone={() => setPicking(null)} />}
-        <span className="rd-sample" style={{ background: current.bg, color: textColor }}>
-          Aa — {t(`reader.book.font.${s.font}`)}
-        </span>
       </Section>
       )}
 
