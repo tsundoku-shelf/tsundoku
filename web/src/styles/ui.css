@@ -51,14 +51,14 @@
 /* ---------- Segmented control (replaces pills) ---------- */
 .seg {
   position: relative; isolation: isolate;
-  display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: var(--seg-pad);
+  display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ui-seg-gap, 4px); padding: var(--seg-pad);
   background: var(--seg-bg); border: var(--ui-seg-border); border-radius: var(--ui-seg-radius); box-shadow: var(--ui-seg-shadow);
 }
-/* One sliding indicator per control. --n (options) and --i (active index) come from segStyle(); --seg-on hides it when nothing is active. */
+/* --ui-seg-bleed lets the indicator overlap the same-coloured dividers/border by a pixel so no sub-pixel seam shows (Tusche). One sliding indicator per control. --n (options) and --i (active index) come from segStyle(); --seg-on hides it when nothing is active. */
 .seg::before {
-  content: ''; position: absolute; z-index: 0; top: var(--seg-pad); bottom: var(--seg-pad); left: var(--seg-pad);
-  width: calc((100% - 2 * var(--seg-pad) - (var(--n, 1) - 1) * 4px) / var(--n, 1));
-  translate: calc(var(--i, 0) * (100% + 4px)) 0;
+  content: ''; position: absolute; z-index: 0; top: var(--seg-pad); bottom: var(--seg-pad); left: calc(var(--seg-pad) - var(--ui-seg-bleed, 0px));
+  width: calc((100% - 2 * var(--seg-pad) - (var(--n, 1) - 1) * var(--ui-seg-gap, 4px)) / var(--n, 1) + 2 * var(--ui-seg-bleed, 0px));
+  translate: calc(var(--i, 0) * (100% - 2 * var(--ui-seg-bleed, 0px) + var(--ui-seg-gap, 4px))) 0;
   background: var(--seg-active-bg); box-shadow: var(--seg-shadow); border-radius: var(--ui-seg-item-radius);
   opacity: var(--seg-on, 0); pointer-events: none;
   transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s;

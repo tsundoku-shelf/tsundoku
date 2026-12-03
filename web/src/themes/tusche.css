@@ -91,6 +91,8 @@
   --chip-active-fg: var(--paper);
   --seg-bg: var(--surface);
   --seg-pad: 0px;
+  --ui-seg-gap: 0px;
+  --ui-seg-bleed: 1px;
   --seg-fg: var(--ink);
   --seg-active-bg: var(--ink);
   --seg-active-fg: var(--paper);

@@ -92,6 +92,7 @@
   --chip-active-fg: #f7f5f0;
   --seg-bg: #ece8df;
   --seg-pad: 4px;
+  --ui-seg-gap: 4px;
   --seg-fg: #5f5b53;
   --seg-active-bg: #ffffff;
   --seg-active-fg: #22211f;
