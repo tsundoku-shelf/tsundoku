@@ -56,6 +56,18 @@ export type Session = {
   current: boolean
 }
 
+export type AppPassword = {
+  id: number
+  kind: 'opds' | 'kobo'
+  name: string
+  /** Last 4 characters of the secret. */
+  hint: string
+  created_at: string
+  last_used_at: string | null
+  last_ip: string
+  libraries: number[]
+}
+
 export type Library = {
   id: number
   name: string

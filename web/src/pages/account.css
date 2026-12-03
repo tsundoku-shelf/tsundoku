@@ -195,3 +195,23 @@
   .ac-dialog { width: 100%; max-height: 92dvh; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); border-radius: var(--account-sheet-radius); border-width: var(--account-sheet-border-width); box-shadow: var(--account-sheet-shadow); }
   .ac-dialog-foot .ac-btn { flex: 1; height: 48px; }
 }
+
+/* App passwords: row tail and the add / result sheet */
+.ap-tail { font-family: ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.04em; }
+.ap-form, .ap-result { display: grid; gap: 18px; }
+.ap-note { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.ap-result .ap-note { margin: 0; }
+.ap-warn { margin: 0; padding: 12px 14px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-radius: 10px; }
+.ap-field { display: grid; gap: 6px; min-width: 0; }
+.ap-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ap-copy { display: flex; gap: 8px; min-width: 0; }
+.ap-copy .btn { flex: none; }
+.ap-val { flex: 1; min-width: 0; height: 42px; box-sizing: border-box; padding: 0 12px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line, transparent); border-radius: 8px; text-overflow: ellipsis; }
+.ap-val.strong { font-weight: 700; }
+.ap-val.wrap { height: auto; padding: 10px 12px; line-height: 1.5; resize: none; overflow-wrap: anywhere; }
+.ap-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
+.ap-val.wrap { field-sizing: content; }
+.ap-copy { align-items: flex-start; }
+@media (max-width: 720px) {
+  .ap-copy .btn { height: 42px; padding: 0 12px; }
+}

@@ -168,3 +168,20 @@ export const ConvertIcon = ({ size = 18 }: S) => (
     <path d="M4 8h13l-3-3M20 16H7l3 3" />
   </Icon>
 )
+export const PlusIcon = ({ size = 16 }: S) => (
+  <Icon size={size}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+)
+export const CopyIcon = ({ size = 16 }: S) => (
+  <Icon size={size}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+  </Icon>
+)
+export const EreaderIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <rect x="5" y="2.5" width="14" height="19" rx="2" />
+    <path d="M9 7h6M9 10.5h6M9 14h3" />
+  </Icon>
+)

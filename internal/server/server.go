@@ -96,6 +96,7 @@ func New(d Deps) http.Handler {
 	conv := &conversionsAPI{db: d.DB, svc: d.Convert, libs: libs}
 	org := &organiseAPI{svc: d.Organise, libs: libs}
 	reqs := &requestsAPI{store: reqStore, db: d.DB, meta: d.Metadata, box: d.Box, dl: d.Downloads}
+	opds := newOPDSAPI(d.DB, reader, d.DataDir)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), middleware.Logger, middleware.Recoverer, securityHeaders)
@@ -135,6 +136,12 @@ func New(d Deps) http.Handler {
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotFound, "not found")
 		})
+	})
+
+	// OPDS catalogs for reading apps: session cookie or HTTP Basic with an OPDS app password.
+	r.Route("/opds", func(r chi.Router) {
+		r.Use(authn.opdsAuth)
+		opds.routes(r)
 	})
 
 	r.Handle("/*", spaHandler(d.Dist))

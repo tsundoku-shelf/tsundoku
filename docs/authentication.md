@@ -120,6 +120,24 @@ the redirect URI as above, and *PKCE method* S256 under advanced settings. For g
 *Group Membership* mapper with the token claim name `groups` and *Full group path* off.
 `TSUNDOKU_OIDC_ISSUER=https://keycloak.example.com/realms/<realm>`.
 
+## App passwords
+
+E-readers and reading apps cannot do passkeys, TOTP or single sign-on. For them, each user creates
+a separate secret per device (an app password) in their account settings.
+
+- Two kinds: `opds` for OPDS readers and `kobo` for Kobo devices. A Kobo app password can be
+  limited to some of the libraries you may see.
+- The secret is shown once, when you create it. Only a hash is stored, so a lost secret cannot be
+  recovered: revoke it and create a new one. The list shows the name, the last four characters,
+  and when and from where it was last used.
+- Revoking one stops only that device. App passwords have the same rights as their owner (library
+  access, age limit) and stop working when the account is disabled or deleted.
+- OPDS readers sign in with HTTP Basic auth: your username and the app password, never your
+  account password. The secret looks like `abcd-efgh-...` and may be typed in any case, with or
+  without the dashes. Kobo devices carry the secret in their device URL.
+- Failed attempts are throttled per username and address, like password sign-in.
+- At most 50 app passwords per user.
+
 ## Lost admin password
 
 ```sh
@@ -184,6 +202,7 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 | `POST /api/v1/auth/logout` | anyone |
 | `GET/PATCH /api/v1/auth/me`, `POST /api/v1/auth/password` `{current_password, new_password}` | signed in |
 | `GET/DELETE /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}` | signed in (own sessions) |
+| `GET/POST /api/v1/auth/app-passwords` `{kind, name, libraries?}`, `DELETE /api/v1/auth/app-passwords/{id}` | signed in (own app passwords; the secret is only in the `POST` answer) |
 | `POST /api/v1/auth/login/mfa` `{method: totp\|recovery, code}`, `POST /api/v1/auth/login/mfa/passkey/{begin,finish}` | after a correct password |
 | `POST /api/v1/auth/passkey/{begin,finish}` | anyone: sign-in with a passkey alone |
 | `GET /api/v1/auth/mfa`, `GET /api/v1/auth/passkeys`, `PATCH /api/v1/auth/passkeys/{id}` | signed in |
@@ -195,7 +214,3 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 | `POST /api/v1/libraries/{id}/scan` | librarian |
 | `POST /api/v1/libraries`, `DELETE /api/v1/libraries/{id}` | admin |
 | `GET/POST /api/v1/users`, `GET/PUT/DELETE /api/v1/users/{id}`, `POST /api/v1/users/{id}/password` | admin |
-
-## Planned
-
-1. App passwords per device for OPDS readers, Kobo sync and scripts

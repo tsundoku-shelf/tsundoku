@@ -58,6 +58,7 @@ func (a *authAPI) userRoutes(r chi.Router) {
 	r.Get("/auth/sessions", a.listSessions)
 	r.Delete("/auth/sessions", a.deleteOtherSessions)
 	r.Delete("/auth/sessions/{id}", a.deleteSession)
+	a.appPasswordRoutes(r)
 	a.mfaUserRoutes(r)
 }
 
@@ -437,7 +438,7 @@ func userError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, auth.ErrUsernameTaken), errors.Is(err, auth.ErrLastAdmin):
 		writeError(w, http.StatusConflict, err.Error())
-	case errors.Is(err, auth.ErrInvalidUsername):
+	case errors.Is(err, auth.ErrInvalidUsername), errors.Is(err, auth.ErrInvalidAppPassword):
 		writeError(w, http.StatusBadRequest, err.Error())
 	default:
 		serverError(w, err)

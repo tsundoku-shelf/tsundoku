@@ -147,6 +147,55 @@
     "languageHint": "The language of the interface on this device.",
     "languageAuto": "Automatic (browser)"
   },
+  "appPasswords": {
+    "title": "Reader apps and e-readers",
+    "hint": "E-readers and reading apps get their own password per device. It only works for the catalog (OPDS) or Kobo sync and never to sign in. If a device is lost, revoke its password here.",
+    "kind": {
+      "opds": "OPDS",
+      "kobo": "Kobo"
+    },
+    "created": "created {{when}}",
+    "lastUsed": "last used {{when}} from {{ip}}",
+    "neverUsed": "never used",
+    "empty": "No devices yet. Add your e-reader or reading app to read from your library.",
+    "addHint": "One password per device, so you can revoke each one on its own.",
+    "add": "Add device",
+    "revoke": "Revoke",
+    "revokeSure": "Really revoke?",
+    "addTitle": "Add device",
+    "resultTitle": "Device added",
+    "type": "Type of device",
+    "typeLabel": {
+      "opds": "Reading app (OPDS)",
+      "kobo": "Kobo e-reader"
+    },
+    "typeHint": {
+      "opds": "For apps like KOReader, Foliate, Moon+ Reader or Librera that can open an OPDS catalog.",
+      "kobo": "Your Kobo syncs EPUB books straight from Tsundoku, including reading progress."
+    },
+    "name": "Name",
+    "namePlaceholder": {
+      "opds": "KOReader on Pocketbook",
+      "kobo": "Kobo Libra"
+    },
+    "libraries": "Libraries",
+    "librariesAll": "All your book libraries are synced. Pick some to limit it.",
+    "librariesSome_one": "{{count}} library selected.",
+    "librariesSome_other": "{{count}} libraries selected.",
+    "create": "Create",
+    "done": "Done",
+    "once": "Copy the password now. It is shown only once and cannot be displayed again.",
+    "opdsSteps": "Add a new catalog in your app and enter these details.",
+    "catalogUrl": "Catalog address (OPDS 1.2)",
+    "catalogUrl2": "Catalog address (OPDS 2)",
+    "password": "Password",
+    "koboLine": "Line for the Kobo configuration",
+    "koboStep1": "Connect the Kobo to your computer with a USB cable.",
+    "koboStep2": "Open the file .kobo/Kobo/Kobo eReader.conf in a text editor.",
+    "koboStep3": "In the section [OneStoreServices], replace the api_endpoint line with the line above.",
+    "koboStep4": "Eject the Kobo safely and start a sync.",
+    "https": "Use an HTTPS address if you can, because the password is part of the address."
+  },
   "users": {
     "summary_one": "{{count}} account · {{disabled}} disabled",
     "summary_other": "{{count}} accounts · {{disabled}} disabled",
