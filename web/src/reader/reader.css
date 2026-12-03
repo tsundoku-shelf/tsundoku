@@ -173,12 +173,12 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .rd-dir { display: flex; align-items: center; gap: 6px; width: 150px; color: var(--muted); text-transform: var(--caps); letter-spacing: var(--nav-track); font-weight: 600; }
 .rd-pct { width: 150px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rd-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.rd-thumbs { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: 10px; }
+.rd-thumbs { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: var(--thumb-gap, 10px); width: 100%; }
 .reader[data-dir='rtl'] .rd-thumbs { flex-direction: row-reverse; }
 .reader[data-dir='rtl'] .rd-thumbs button { flex-direction: row-reverse; }
-.reader .rd-thumbs button { display: flex; gap: 1px; min-height: 0; padding: 3px; border: 0; background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: var(--ui-seg-item-radius); box-shadow: none; cursor: pointer; }
+.reader .rd-thumbs button { display: flex; gap: var(--thumb-page-gap, 1px); min-height: 0; padding: var(--thumb-pad, 3px); border: 0; background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: var(--ui-seg-item-radius); box-shadow: none; cursor: pointer; }
 .reader .rd-thumbs button[aria-current='page'] { background: var(--ui-sel-bg); }
-.rd-thumb { display: block; width: 18px; height: 26px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--fg) 20%, transparent); }
+.rd-thumb { display: block; width: var(--thumb-w, 18px); height: var(--thumb-h, 26px); overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--fg) 20%, transparent); }
 .rd-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* Progress track and sliders: a round handle with a soft ring (a square one with a hard shadow in Tusche). */

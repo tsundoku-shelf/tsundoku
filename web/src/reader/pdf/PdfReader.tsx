@@ -18,6 +18,7 @@ import type { ComicSettings } from '../settings'
 import { readerType } from '../settings'
 import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
 import type { EngineProps, PageInfo } from '../types'
+import { ThumbStrip } from '../ThumbStrip'
 import { useSize } from '../useSize'
 import { PdfContext, type PdfCtx } from './context'
 import { PdfDoc } from './document'
@@ -582,22 +583,14 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
                   {t(`reader.direction.${rtl ? 'rtl' : 'ltr'}`)}
                 </span>
                 <div className="rd-mid">
-                  <ul className="rd-thumbs" aria-label={t('reader.thumbnails')}>
-                    {spreads.slice(Math.max(0, index - 5), index + 6).map((sp, k) => {
-                      const i = Math.max(0, index - 5) + k
-                      return (
-                        <li key={sp.first}>
-                          <button type="button" aria-label={t('reader.goToPage', { n: sp.first })} aria-current={i === index ? 'page' : undefined} onClick={() => turner.current?.goTo(i)}>
-                            {sp.pages.map((p) => (
-                              <span key={p.n} className="rd-thumb">
-                                <PdfThumb n={p.n} />
-                              </span>
-                            ))}
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <ThumbStrip
+                    spreads={spreads}
+                    index={index}
+                    label={t('reader.thumbnails')}
+                    goToLabel={(n) => t('reader.goToPage', { n })}
+                    onGo={(i) => turner.current?.goTo(i)}
+                    renderThumb={(n) => <PdfThumb n={n} />}
+                  />
                   <div className="pdf-track">
                     <input
                       type="range"
