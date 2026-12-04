@@ -241,6 +241,35 @@ Further statuses: `confirmed` (a person chose a candidate or entered an ID, or a
 `rejected` ("none of these"; never searched automatically again, a manual `set` overrides it).
 A match is stored per entry **and provider**, so several providers can contribute to one series.
 
+## Series through book search
+
+In book libraries only Hardcover has a series search. For every other book provider (Open Library,
+DNB, Google Books, ISBNdb, Goodreads, Amazon, Kobo) the registry wraps the provider
+(`internal/metadata/seriesfallback.go`), so the series search of the matcher, the identify dialog and
+the review queue work with all of them. The capability list then says `series_search: true` and
+`series_via_books: true`; the identify dialog shows a short note for such a provider. Native series
+search is unchanged and used where it exists (manga, comics, Hardcover).
+
+- **Search.** One book search with the series title (and authors, year, language), nothing more.
+  Results that carry a series name (Goodreads, DNB 490/830, Open Library, Amazon "Book 1 of 7: X",
+  Kobo "Buch 1 - X") are grouped by the normalized series name into one candidate per series: title =
+  series name; cover, year, authors and summary from the lowest-numbered volume found; volume count
+  where a result says it. A result without a series name becomes a candidate for a one-volume series
+  titled like the book (`from_book`). At most 10 candidates.
+- **IDs.** `series:<name>|book:<book id>` or `book:<book id>` (the name is a hint, cut at 80
+  characters). It is stored as the provider ID of the series and confirmed, set by hand and
+  refreshed like any other ID.
+- **Fetch (`GetSeries`).** One `GetBook` call for the book in the ID. Title = series name (from the ID,
+  else the book's own series name) or the book title; authors, genres, publisher, language, year and
+  cover from the book. The **summary is the first volume's**, because there is no series-level text;
+  the total number of volumes and the volume list are unknown. The external IDs of the book at other
+  services are not copied to the series.
+- **Scoring.** A series candidate scores like any series by its title. A `from_book` candidate's score
+  is multiplied by 0.95, so it is applied automatically only when its title is nearly identical
+  (base score of 0.95 or more against the 0.90 limit); otherwise it goes to review.
+- **Jobs.** Libraries with such providers get series match jobs. Volumes inside series are still
+  matched one by one unless a provider with a native series search is enabled.
+
 ## Editing by hand
 
 Librarians and admins can correct metadata in the web UI: **Edit metadata** on a series page, and the
@@ -278,8 +307,9 @@ because the page's CSP allows images from our own origin only.
 **Identify.** A live search at one enabled provider (the query defaults to what the matcher uses).
 Choosing a candidate stores the match (`set`) and queues a high priority refresh. That fills fields
 that are empty or provider-owned; values from files, the NFO or manual edits stay, so reset a field
-first if the provider should replace it. A provider without series search (Open Library) cannot be
-used to identify a series.
+first if the provider should replace it. Every enabled provider of the library's media type is listed,
+also for a series (see "Series through book search"); with more than three providers the picker is a
+row of chips that scrolls sideways.
 
 **Review queue.** `/library/{id}/review` lists the pending matches with the entry's cover next to its
 candidates (cover, title, year, people, provider, score as a bar). Actions: confirm the best one,

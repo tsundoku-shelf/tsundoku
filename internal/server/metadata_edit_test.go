@@ -229,3 +229,29 @@ func TestMetadataCoverUpload(t *testing.T) {
 }
 
 func sleepMs(n int) { time.Sleep(time.Duration(n) * time.Millisecond) }
+
+func TestMetadataIdentifyListsAllBookProvidersForSeries(t *testing.T) {
+	ts, admin, librarian, _, _ := metadataFixture(t)
+	for _, id := range []string{"openlibrary", "goodreads", "dnb"} {
+		f := metadatatest.New(id)
+		f.Media = []metadata.MediaType{metadata.MediaBook}
+		f.Caps = metadata.Capabilities{BookSearch: true}
+		ts.meta.Registry.Register(f.Factory())
+		admin.mustDo("PUT", "/api/v1/metadata/providers/"+id, `{"enabled":true}`, http.StatusOK)
+	}
+	for _, url := range []string{"/api/v1/series/2/metadata", "/api/v1/books/2/metadata"} {
+		var e struct {
+			SearchProviders []metadata.ProviderRef `json:"search_providers"`
+		}
+		rec := librarian.mustDo("GET", url, "", http.StatusOK)
+		if err := json.Unmarshal(rec.Body.Bytes(), &e); err != nil || len(e.SearchProviders) != 3 {
+			t.Fatalf("%s: %v %s", url, err, rec.Body)
+		}
+		for _, p := range e.SearchProviders {
+			if p.SeriesViaBooks != strings.Contains(url, "series") {
+				t.Errorf("%s: %+v", url, p)
+			}
+		}
+	}
+	librarian.mustDo("GET", "/api/v1/series/2/metadata/search?provider=goodreads&q=Discworld", "", http.StatusOK)
+}

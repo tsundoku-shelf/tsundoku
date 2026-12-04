@@ -72,8 +72,16 @@ func Score(q Query, c Candidate) float64 {
 	if title < 0.5 {
 		s = min(s, title)
 	}
+	if c.FromBook {
+		// A single book standing in for a series must match the title nearly exactly to be applied.
+		s *= fromBookFactor
+	}
 	return s
 }
+
+// fromBookFactor scales the score of a standalone book found by series search: with Auto at 0.90
+// the title has to be about 95% similar.
+const fromBookFactor = 0.95
 
 func isbnMatch(q Query, c Candidate) bool {
 	if q.ISBN == "" {

@@ -27,6 +27,9 @@ type Capabilities struct {
 	BookSearch   bool `json:"book_search"`   // SearchBook / GetBook (single volumes or books)
 	ISBNLookup   bool `json:"isbn_lookup"`   // SearchBook honors Query.ISBN
 	VolumeCovers bool `json:"volume_covers"` // series metadata lists volumes with their own cover
+	// SeriesViaBooks is set by the registry (never by a provider) on a book provider whose
+	// SeriesSearch is emulated with its book search; see seriesfallback.go.
+	SeriesViaBooks bool `json:"series_via_books"`
 }
 
 // Rate is a token bucket: PerSecond requests on average, bursts up to Burst.
@@ -186,6 +189,9 @@ type Candidate struct {
 	// SeriesCount is the number of volumes: of the series itself for series candidates, of the series
 	// a book belongs to for book candidates. Zero when the provider does not say.
 	SeriesCount int `json:"series_count,omitempty"`
+	// FromBook marks a series candidate that is a single book without series name (series search
+	// through book search); Score rates it lower.
+	FromBook bool `json:"from_book,omitempty"`
 	// Score is set by the matcher, 0..1.
 	Score float64 `json:"score"`
 }

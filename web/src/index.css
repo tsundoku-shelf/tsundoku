@@ -426,7 +426,9 @@ ol.codes li { padding: 0.2rem 0; }
 .authors { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; }
 .author-row { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem auto; gap: 8px; width: 100%; }
 
-.identify-form { display: flex; flex-direction: column; gap: 12px; }
+.identify-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.identify-providers { display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 4px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.identify-providers .chip { flex: none; height: 32px; cursor: pointer; }
 .shelf-item { position: relative; }
 .vol-edit { position: absolute; left: 4px; top: 4px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: var(--badge-bg); color: var(--badge-fg); border: var(--badge-border); border-radius: var(--r-pill); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
 .shelf-item:hover .vol-edit, .vol-edit:focus-visible { opacity: 1; }

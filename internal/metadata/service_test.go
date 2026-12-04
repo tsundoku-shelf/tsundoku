@@ -629,7 +629,7 @@ func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
 		`SELECT publisher FROM books WHERE id = 1`:                                 "Pub",
 		`SELECT year FROM books WHERE id = 1`:                                      "2001",
 		`SELECT has_cover FROM books WHERE id = 1`:                                 "1",
-		`SELECT status FROM metadata_matches`:                                      "auto",
+		`SELECT status FROM metadata_matches WHERE target_type = 'book'`:           "auto",
 		`SELECT value FROM book_provider_ids WHERE provider='ol'`:                  "OL1",
 		`SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id`: "Jane Doe",
 	} {
@@ -644,8 +644,8 @@ func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
 	if got := e.str(`SELECT isbn FROM books WHERE id = 1`); got != "3-16-148410-X" {
 		t.Errorf("isbn %q", got)
 	}
-	// The series of this library was not queued: the provider cannot match series, so only books are.
-	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE target_type = 'series'`); n != 0 {
+	// The provider has no series search of its own; the series is matched through its book search.
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE target_type = 'series'`); n != 1 {
 		t.Errorf("%d series matches", n)
 	}
 }

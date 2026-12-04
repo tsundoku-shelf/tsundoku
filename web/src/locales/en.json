@@ -1246,6 +1246,7 @@
       "useCover": "Use cover only",
       "open": "Open at provider",
       "scraper": "This provider reads a web page. Searching can be slow.",
+      "viaBooks": "This provider has no series search. The series is looked up through its books: the first volume found stands in for it.",
       "noProvider": "No provider is switched on for this kind of library. An admin can switch one on under Metadata.",
       "score": "Match {{percent}}%"
     },

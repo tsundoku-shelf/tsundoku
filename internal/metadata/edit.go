@@ -734,6 +734,8 @@ type ProviderRef struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Scraper bool   `json:"scraper"`
+	// SeriesViaBooks: series are searched through the book search of the provider.
+	SeriesViaBooks bool `json:"series_via_books,omitempty"`
 }
 
 // SearchProviders lists the enabled providers that can search for this series or book, in priority order.
@@ -749,7 +751,8 @@ func (s *Service) SearchProviders(ctx context.Context, t Target) ([]ProviderRef,
 	out := []ProviderRef{}
 	for _, a := range active {
 		if (t.Type == TargetSeries && a.Info.Capabilities.SeriesSearch) || (t.Type == TargetBook && a.Info.Capabilities.BookSearch) {
-			out = append(out, ProviderRef{ID: a.Info.ID, Name: a.Info.Name, Scraper: a.Info.Scraper})
+			out = append(out, ProviderRef{ID: a.Info.ID, Name: a.Info.Name, Scraper: a.Info.Scraper,
+				SeriesViaBooks: t.Type == TargetSeries && a.Info.Capabilities.SeriesViaBooks})
 		}
 	}
 	return out, nil

@@ -1246,6 +1246,7 @@
       "useCover": "Nur das Cover nehmen",
       "open": "Beim Anbieter öffnen",
       "scraper": "Dieser Anbieter liest eine Webseite aus. Die Suche kann dauern.",
+      "viaBooks": "Dieser Anbieter hat keine Serien-Suche. Die Serie wird über ihre Bücher gesucht, der erste gefundene Band steht stellvertretend für sie.",
       "noProvider": "Für diese Art von Bibliothek ist kein Anbieter eingeschaltet. Ein Admin kann unter Metadaten einen einschalten.",
       "score": "Übereinstimmung {{percent}} %"
     },

@@ -10,7 +10,7 @@ export const base = (type: TargetType, id: number) => `/${type === 'series' ? 's
 
 export type Person = { name: string; role: string }
 
-export type SearchProviderRef = { id: string; name: string; scraper: boolean }
+export type SearchProviderRef = { id: string; name: string; scraper: boolean; series_via_books?: boolean }
 
 /** GET/PATCH /series|books/{id}/metadata: values with the origin and lock of every field. */
 export type MetadataEntry = {

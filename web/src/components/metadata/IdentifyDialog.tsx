@@ -93,13 +93,24 @@ export function IdentifyDialog({
         <>
           <p className="muted small">{t('metadata.identify.intro')}</p>
           <form className="identify-form" onSubmit={submit}>
-            <div className="seg" style={segStyle(providers.length, providers.findIndex((p) => p.id === provider))} role="group" aria-label={t('metadata.identify.provider')}>
-              {providers.map((p) => (
-                <button key={p.id} type="button" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
-                  {p.name}
-                </button>
-              ))}
-            </div>
+            {providers.length > 3 ? (
+              // Many providers: a row of chips that scrolls sideways instead of overflowing the sheet.
+              <div className="identify-providers" role="group" aria-label={t('metadata.identify.provider')}>
+                {providers.map((p) => (
+                  <button key={p.id} type="button" className="chip" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="seg" style={segStyle(providers.length, providers.findIndex((p) => p.id === provider))} role="group" aria-label={t('metadata.identify.provider')}>
+                {providers.map((p) => (
+                  <button key={p.id} type="button" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="identify-search">
               <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.identify.query')} placeholder={t('metadata.identify.placeholder')} enterKeyHint="search" />
               <button type="submit" className="btn primary" disabled={!text.trim() || search.isFetching}>
@@ -107,6 +118,7 @@ export function IdentifyDialog({
                 <span>{t('metadata.identify.search')}</span>
               </button>
             </div>
+            {providers.find((p) => p.id === provider)?.series_via_books && <p className="muted small">{t('metadata.identify.viaBooks')}</p>}
             {providers.find((p) => p.id === provider)?.scraper && <p className="muted small">{t('metadata.identify.scraper')}</p>}
           </form>
         </>

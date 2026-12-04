@@ -281,12 +281,15 @@ func (s *Service) libraryJobs(ctx context.Context, kind MediaType) (LibraryJobs,
 		return LibraryJobs{}, false, err
 	}
 	var j LibraryJobs
+	native := false
 	for _, a := range active {
-		j.Series = j.Series || a.Info.Capabilities.SeriesSearch
-		j.Books = j.Books || a.Info.Capabilities.BookSearch
+		c := a.Info.Capabilities
+		j.Series = j.Series || c.SeriesSearch
+		native = native || (c.SeriesSearch && !c.SeriesViaBooks)
+		j.Books = j.Books || c.BookSearch
 	}
-	// Without a provider for series, the volumes of series are matched one by one.
-	j.BooksInSeries = j.Books && !j.Series
+	// Without a provider with real series search, the volumes of series are matched one by one too.
+	j.BooksInSeries = j.Books && !native
 	return j, j.Series || j.Books, nil
 }
 
