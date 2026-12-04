@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ColorPicker } from '../ColorPicker'
 import { FONTS, type BookSettings, type Desk, type Ink, type Paper, type Scope } from '../settings'
@@ -41,6 +41,26 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
   const inkNames = Object.keys(INK_DEFS) as Exclude<Ink, 'auto' | 'custom'>[]
   const deskNames = Object.keys(DESK_DEFS) as Exclude<Desk, 'auto' | 'custom'>[]
   const paperName = t(`reader.book.paper.${s.paper}`)
+  // The one-row font strip fades out at the edge(s) where more cards are hidden.
+  const strip = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState('end')
+  useEffect(() => {
+    const el = strip.current
+    if (!el || !essentials) return
+    const update = () => {
+      const more = el.scrollWidth - el.clientWidth
+      const next = more <= 2 ? 'none' : el.scrollLeft <= 2 ? 'end' : el.scrollLeft >= more - 2 ? 'start' : 'both'
+      setFade(next)
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+  }, [essentials])
   const toggle = (which: Exclude<Picking, null>) => setPicking((p) => (p === which ? null : which))
 
   return (
@@ -57,7 +77,7 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
       )}
 
       <Section label={t('reader.book.font.label')} value={t(`reader.book.font.${s.font}`)}>
-        <div className={essentials ? 'rd-fonts scroll' : 'rd-fonts'}>
+        <div ref={strip} className={essentials ? 'rd-fonts scroll' : 'rd-fonts'} data-fade={essentials ? fade : undefined}>
           {FONTS.map((f) => (
             <button key={f} type="button" className="rd-font" aria-pressed={s.font === f} aria-label={t(`reader.book.font.${f}`)} title={t(`reader.book.font.${f}`)} onClick={() => set({ font: f })}>
               <span className="aa" style={{ fontFamily: FONT_DEFS[f].family || 'Georgia, serif' }}>Aa</span>

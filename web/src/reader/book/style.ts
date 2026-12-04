@@ -163,7 +163,9 @@ export function paperOf(s: Pick<BookSettings, 'paper' | 'customPaper'>, ink: boo
 export const FONT_SIZES = [15, 17, 19, 21, 24, 27]
 export const LINE_HEIGHTS = { tight: 1.4, normal: 1.6, wide: 1.85 }
 /** Horizontal page margins in px at a page width of 640 px (smaller pages scale down). */
-export const MARGINS = { narrow: 72, normal: 120, wide: 180 }
+export const MARGINS = { narrow: 38, normal: 120, wide: 180 }
+/** Horizontal page margins on the phone in px (not scaled; the book edge adds a little on top). */
+export const PHONE_MARGINS = { narrow: 14, normal: 26, wide: 42 }
 /** Width of the text column when scrolling. */
 export const MEASURE = { narrow: 760, normal: 680, wide: 600 }
 

@@ -48,6 +48,11 @@ function Cover({ url, start }: { url: string; start: boolean }) {
 export type LookProps = {
   /** Phone layout: a single right-hand page with a book edge instead of a gutter. */
   phone: boolean
+  /** Phone: width in px of the book-edge shading at the left, so it ends before the text. */
+  spine: number
+  /** Room beside the text at the left and right edge (page-edge stacks); the numbers centre between them. */
+  inL: number
+  inR: number
   cols: 1 | 2
   rtl: boolean
   gutter: boolean
@@ -95,12 +100,12 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
   const two = look.cols === 2
   const cover = ctl.coverOf(id)
   return (
-    <div className="bk-spread" data-cover={cover ? '' : undefined} style={{ '--sl': `${look.rtl ? rest : read}px`, '--sr': `${look.rtl ? read : rest}px`, ...(ctl.active(id) ? null : { visibility: 'hidden' }) } as CSSProperties}>
+    <div className="bk-spread" data-cover={cover ? '' : undefined} style={{ '--il': `${look.inL}px`, '--ir': `${look.inR}px`, '--sl': `${look.rtl ? rest : read}px`, '--sr': `${look.rtl ? read : rest}px`, ...(ctl.active(id) ? null : { visibility: 'hidden' }) } as CSSProperties}>
       <div ref={host} className="bk-host" />
       {cover && <Cover url={cover} start={two} />}
       {!cover && look.phone && look.gutter && (
         <>
-          <div className="bk-spine" aria-hidden="true">
+          <div className="bk-spine" aria-hidden="true" style={{ '--spine': `${look.spine}px` } as CSSProperties}>
             {look.ink && (look.dark ? EDGE_DARK : EDGE_LIGHT).map((d, i) => <span key={i} className="bk-dot" style={{ width: d.w, background: d.background }} />)}
           </div>
           <span className="bk-edge r" aria-hidden="true" style={{ width: rest }} />
@@ -135,7 +140,7 @@ export function BackFace({ ctl, to, side, pageW, look }: { ctl: BookController; 
     <div className={cover ? 'bk-back bk-back-cover' : look.cols === 1 ? 'bk-back bk-see-through' : 'bk-back'}>
       <div ref={host} className="bk-host" />
       {cover && <Cover url={cover} start={look.cols === 2} />}
-      {num ? <span className={`bk-num bk-num-${side === 'left' ? 'l' : 'r'} bk-num-face`}>{num}</span> : null}
+      {num ? <span className={`bk-num bk-num-${side === 'left' ? 'l' : 'r'} bk-num-face`} style={side === 'left' ? { left: look.inL, width: `calc(100% - ${look.inL}px)` } : { left: 0, width: `calc(100% - ${look.inR}px)` }}>{num}</span> : null}
     </div>
   )
 }

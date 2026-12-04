@@ -20,6 +20,9 @@ export type Geometry = {
   /** Side margin of a page and the margin above and below the text. */
   padX: number
   padY: number
+  /** Room kept free beside the text at the left and right edge of the spread (page-edge stacks, book edge). */
+  inL: number
+  inR: number
   /** Width of the text column when scrolling. */
   measure: number
 }
@@ -311,13 +314,15 @@ export class BookController {
     const { wrap, el } = s
     if (g.mode === 'pages') {
       const C = g.cols * g.pageW
+      // The text lives between the insets; the wrap keeps the full page so turning lines up.
+      const Ct = C - g.inL - g.inR
       const gap = 2 * g.padX
-      const share = gap / (C + gap)
+      const share = gap / (Ct + gap)
       // Foliate keeps its text area (a grid) narrower than the element by the share of the gap, so the element
       // is made wider by exactly that and centred over the spread.
-      const W = C / (1 - share) + 2
+      const W = Ct / (1 - share) + 2
       wrap.style.cssText = `position:absolute;left:${wrap.style.left || '0px'};top:0;width:${C}px;height:${g.pageH}px;overflow:hidden;`
-      el.style.cssText = `position:absolute;top:0;width:${W}px;height:${g.pageH}px;left:${-(W - C) / 2}px;`
+      el.style.cssText = `position:absolute;top:0;width:${W}px;height:${g.pageH}px;left:${g.inL - (W - Ct) / 2}px;`
       el.removeAttribute('flow')
       el.setAttribute('gap', `${(share * 100).toFixed(4)}%`)
       el.setAttribute('margin', `${g.padY}px`)
