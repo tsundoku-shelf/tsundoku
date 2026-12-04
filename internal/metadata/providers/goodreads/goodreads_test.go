@@ -48,7 +48,25 @@ func newServer(t *testing.T) *server {
 		switch {
 		case r.URL.Path == "/book/auto_complete":
 			w.Header().Set("Content-Type", "application/json")
+			if strings.Contains(r.URL.Query().Get("q"), "Harry Potter Series") {
+				_, _ = w.Write(fixture(t, "autocomplete-series.json"))
+				return
+			}
 			_, _ = w.Write(fixture(t, "autocomplete.json"))
+		case r.URL.Path == "/book/show/3":
+			_, _ = w.Write(fixture(t, "book-hp2.html"))
+		case r.URL.Path == "/series/45175-harry-potter" || r.URL.Path == "/series/45175":
+			_, _ = w.Write(fixture(t, "series.html"))
+		case r.URL.Path == "/series/7-big":
+			if r.URL.Query().Get("page") == "2" {
+				_, _ = w.Write(fixture(t, "series-page2.html"))
+			} else {
+				_, _ = w.Write(fixture(t, "series-page1.html"))
+			}
+		case r.URL.Path == "/series/8-consent":
+			_, _ = w.Write(fixture(t, "series-consent.html"))
+		case r.URL.Path == "/series/9-gone":
+			http.NotFound(w, r)
 		case r.URL.Path == "/book/isbn/9783551551672":
 			http.Redirect(w, r, "/book/show/60407403-harry-potter-und-der-stein-der-weisen", http.StatusFound)
 		case strings.HasPrefix(r.URL.Path, "/book/isbn/"):
@@ -72,7 +90,7 @@ func provider(s *server) *goodreads.Provider {
 func TestInfo(t *testing.T) {
 	i := goodreads.Info()
 	if !i.Scraper || i.DefaultEnabled || i.RequiresCredentials || !i.Supports(metadata.MediaBook) || i.Supports(metadata.MediaManga) ||
-		!i.Capabilities.ISBNLookup || i.Rate.PerSecond > 0.34 {
+		!i.Capabilities.ISBNLookup || !i.Capabilities.SeriesSearch || !i.Capabilities.BookSearch || i.Rate.PerSecond > 0.34 {
 		t.Fatalf("%+v", i)
 	}
 }

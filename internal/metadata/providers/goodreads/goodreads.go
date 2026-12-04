@@ -5,7 +5,9 @@
 //   - a search uses /book/auto_complete?format=json&q=, a small JSON answer;
 //   - the details come from /book/show/{id}: the page embeds its data as an Apollo cache in
 //     <script id="__NEXT_DATA__">; the schema.org Book in <script type="application/ld+json"> is the
-//     fallback.
+//     fallback;
+//   - series are real: the page of a series (/series/{id}-{slug}, see series.go) lists its books, and a
+//     series search finds the series through the first series of the books the search returns.
 //
 // This is against Goodreads' terms of use and breaks when the site changes, so the provider is off
 // by default. Pages that are not what we expect (sign-in or consent walls, a bot check, a changed
@@ -44,8 +46,8 @@ const (
 func Info() metadata.Info {
 	return metadata.Info{
 		ID: ID, Name: "Goodreads", MediaTypes: []metadata.MediaType{metadata.MediaBook},
-		Capabilities: metadata.Capabilities{BookSearch: true, ISBNLookup: true},
-		Description:  "Reads goodreads.com: very good summaries, series and genres. Off by default; can break when the site changes and may be against its terms.",
+		Capabilities: metadata.Capabilities{SeriesSearch: true, BookSearch: true, ISBNLookup: true},
+		Description:  "Reads goodreads.com: summaries, real series with their volumes, and genres. Off by default; can break when the site changes and may be against its terms.",
 		Scraper:      true,
 		Rate:         metadata.Rate{PerSecond: 1.0 / 3, Burst: 1},
 		CacheTTL:     30 * 24 * time.Hour,
@@ -78,16 +80,6 @@ func New(c *metadata.Client, baseURL string) *Provider {
 // Info implements metadata.Provider.
 func (p *Provider) Info() metadata.Info { return Info() }
 
-// SearchSeries implements metadata.Provider.
-func (p *Provider) SearchSeries(context.Context, metadata.Query) ([]metadata.Candidate, error) {
-	return nil, metadata.ErrUnsupported
-}
-
-// GetSeries implements metadata.Provider.
-func (p *Provider) GetSeries(context.Context, string) (*metadata.SeriesMetadata, error) {
-	return nil, metadata.ErrUnsupported
-}
-
 func blocked(reason string) error { return scrape.Blocked("Goodreads", reason, pause) }
 
 // check refuses 2xx answers that are not what the endpoint sends, before they are cached.
@@ -100,6 +92,10 @@ func check(r *metadata.Response) error {
 		case strings.HasPrefix(u.Path, "/book/auto_complete"):
 			if b := strings.TrimSpace(string(r.Body[:min(len(r.Body), 64)])); !strings.HasPrefix(b, "[") && !strings.HasPrefix(b, "{") {
 				return blocked("the search answered with a web page instead of JSON")
+			}
+		case strings.HasPrefix(u.Path, "/series/"):
+			if !scrape.Contains(r.Body, `ReactComponents.SeriesHeader`, `ReactComponents.SeriesList`) {
+				return blocked("the series page has none of its embedded components (bot check, consent wall or changed layout)")
 			}
 		case strings.HasPrefix(u.Path, "/book/"):
 			if !scrape.Contains(r.Body, `id="__NEXT_DATA__"`, `application/ld+json`) {
@@ -127,20 +123,48 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 	if len(q.Authors) > 0 {
 		query += " " + q.Authors[0]
 	}
-	var hits []struct {
-		BookID       string `json:"bookId"`
-		BookURL      string `json:"bookUrl"`
-		ImageURL     string `json:"imageUrl"`
-		Title        string `json:"title"`
-		BookTitleBar string `json:"bookTitleBare"`
-		NumPages     int    `json:"numPages"`
-		Author       struct {
-			Name string `json:"name"`
-		} `json:"author"`
-		Description struct {
-			HTML string `json:"html"`
-		} `json:"description"`
+	hits, err := p.autoComplete(ctx, query, maxResults)
+	if err != nil {
+		return nil, err
 	}
+	var out []metadata.Candidate
+	for _, h := range hits {
+		c := metadata.Candidate{Provider: ID, ExternalID: h.BookID, Title: h.title(), CoverURL: scrape.StripSize(h.ImageURL),
+			Summary: metadata.Excerpt(metadata.PlainText(h.Description.HTML), 300), URL: p.base + "/book/show/" + h.BookID}
+		if a := strings.TrimSpace(h.Author.Name); a != "" {
+			c.Authors = []string{a}
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// autoHit is one result of the auto-complete endpoint.
+type autoHit struct {
+	BookID       string `json:"bookId"`
+	BookURL      string `json:"bookUrl"`
+	ImageURL     string `json:"imageUrl"`
+	Title        string `json:"title"`
+	BookTitleBar string `json:"bookTitleBare"`
+	NumPages     int    `json:"numPages"`
+	Author       struct {
+		Name string `json:"name"`
+	} `json:"author"`
+	Description struct {
+		HTML string `json:"html"`
+	} `json:"description"`
+}
+
+func (h autoHit) title() string {
+	if t := strings.TrimSpace(h.BookTitleBar); t != "" {
+		return t
+	}
+	return stripSeries(h.Title)
+}
+
+// autoComplete runs the search endpoint and returns up to limit usable hits (with a numeric ID and a title).
+func (p *Provider) autoComplete(ctx context.Context, query string, limit int) ([]autoHit, error) {
+	var hits []autoHit
 	u := p.base + "/book/auto_complete?format=json&q=" + url.QueryEscape(query)
 	req := metadata.Request{URL: u, TTL: p.c.SearchTTL(), Header: header("application/json")}
 	if err := p.c.GetJSON(ctx, req, &hits); err != nil {
@@ -149,23 +173,13 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		}
 		return nil, err
 	}
-	var out []metadata.Candidate
+	var out []autoHit
 	for _, h := range hits {
-		t := strings.TrimSpace(h.BookTitleBar)
-		if t == "" {
-			t = stripSeries(h.Title)
-		}
-		if !reID.MatchString(h.BookID) || t == "" {
-			continue
-		}
-		c := metadata.Candidate{Provider: ID, ExternalID: h.BookID, Title: t, CoverURL: scrape.StripSize(h.ImageURL),
-			Summary: metadata.Excerpt(metadata.PlainText(h.Description.HTML), 300), URL: p.base + "/book/show/" + h.BookID}
-		if a := strings.TrimSpace(h.Author.Name); a != "" {
-			c.Authors = []string{a}
-		}
-		out = append(out, c)
-		if len(out) == maxResults {
-			break
+		if reID.MatchString(h.BookID) && h.title() != "" {
+			out = append(out, h)
+			if len(out) == limit {
+				break
+			}
 		}
 	}
 	return out, nil
@@ -303,7 +317,8 @@ func parsePage(body []byte, id, base string) (*metadata.BookMetadata, error) {
 	return nil, blocked("the book page has no data for this book (changed layout or consent wall)")
 }
 
-func fromApollo(doc *html.Node, id string) *metadata.BookMetadata {
+// apolloState returns the Apollo cache embedded in a book page, nil if there is none.
+func apolloState(doc *html.Node) map[string]json.RawMessage {
 	script := scrape.Find(doc, scrape.Tag("script"), scrape.ID("__NEXT_DATA__"))
 	if script == nil || script.FirstChild == nil {
 		return nil
@@ -318,7 +333,14 @@ func fromApollo(doc *html.Node, id string) *metadata.BookMetadata {
 	if json.Unmarshal([]byte(script.FirstChild.Data), &next) != nil {
 		return nil
 	}
-	state := next.Props.PageProps.ApolloState
+	return next.Props.PageProps.ApolloState
+}
+
+func fromApollo(doc *html.Node, id string) *metadata.BookMetadata {
+	state := apolloState(doc)
+	if state == nil {
+		return nil
+	}
 	var bk *apolloBook
 	var raw map[string]json.RawMessage
 	for key, v := range state {
