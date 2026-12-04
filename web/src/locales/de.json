@@ -1043,6 +1043,9 @@
       "retrying_other": "Der letzte Versuch ist fehlgeschlagen. Neuer Versuch in {{count}} Sekunden.",
       "retry": "Erneut versuchen",
       "unknownError": "Der Anbieter hat nicht geantwortet. Später erneut versuchen.",
+      "finish": "Fertig",
+      "background": "Im Hintergrund weiter",
+      "chip": { "running": "Wird geholt", "done": "Fertig", "failed": "Fehlgeschlagen", "open": "Fortschritt des Treffers anzeigen" },
       "fresh": "neu",
       "freshTitle": "Neu von {{provider}}"
     },

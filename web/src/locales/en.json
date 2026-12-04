@@ -1043,6 +1043,9 @@
       "retrying_other": "The last attempt failed. Trying again in {{count}} seconds.",
       "retry": "Try again",
       "unknownError": "The provider did not answer. Try again later.",
+      "finish": "Done",
+      "background": "Continue in background",
+      "chip": { "running": "Fetching", "done": "Done", "failed": "Failed", "open": "Show match progress" },
       "fresh": "new",
       "freshTitle": "New from {{provider}}"
     },

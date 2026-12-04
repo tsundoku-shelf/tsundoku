@@ -21,16 +21,17 @@ export function EditSheet({ type, id, title, onClose, stacked = false }: { type:
   const { t } = useTranslation()
   const entry = useEntry(type, id)
   const guard = useRef<() => boolean>(() => true)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   return (
-    <Sheet open title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} stacked={stacked} onClose={() => guard.current() && onClose()}>
+    <Sheet open headerExtra={<span ref={setSlot} className="sheet-head-slot" />} title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} stacked={stacked} onClose={() => guard.current() && onClose()}>
       {entry.isPending && <p className="muted" aria-busy>{t('library.loading')}</p>}
       {entry.isError && <p className="error">{errorText(t, entry.error)}</p>}
-      {entry.data && <EditForm type={type} id={id} title={title} initial={entry.data} onClose={onClose} guardRef={guard} />}
+      {entry.data && <EditForm type={type} id={id} title={title} initial={entry.data} onClose={onClose} guardRef={guard} slot={slot} />}
     </Sheet>
   )
 }
 
-function EditForm({ type, id, title, initial, onClose, guardRef }: { type: TargetType; id: number; title: string; initial: MetadataEntry; onClose: () => void; guardRef: RefObject<() => boolean> }) {
+function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type: TargetType; id: number; title: string; initial: MetadataEntry; onClose: () => void; guardRef: RefObject<() => boolean>; slot: HTMLElement | null }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const key = entryKey(type, id)
@@ -185,13 +186,13 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
           id={id}
           run={run}
           result={result}
+          slot={slot}
           onResult={matched}
           onRetry={() => {
             refresh.mutate()
             setResult(null)
             setRun({ ...run, nonce: run.nonce + 1 })
           }}
-          onDismiss={() => setRun(null)}
         />
       )}
 
