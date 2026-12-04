@@ -2,8 +2,8 @@
 
 Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
 This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
-Nationalbibliothek, Google Books, Hardcover, ISBNdb, AniList, MangaDex, MangaUpdates, ComicVine, Metron,
-and the web page providers Goodreads, Amazon and Kobo) are all there, see the tables below. Metadata is written to the **database**; in *managed* libraries it is also written back into the files, see "Writing metadata to files".
+Nationalbibliothek, Google Books, Hardcover, ISBNdb, Wikipedia, AniList, MangaDex, MangaUpdates, ComicVine, Metron,
+and the web page providers Goodreads, Thalia, Amazon and Kobo) are all there, see the tables below. Metadata is written to the **database**; in *managed* libraries it is also written back into the files, see "Writing metadata to files".
 
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
 provider, so the web UI stays fast however large the library is.
@@ -23,7 +23,7 @@ by ISBN, per-volume covers. Admins configure each provider:
   needs a user name and a password, the admin page shows both inputs, and the credentials are stored
   as the JSON object `{"username": "...", "password": "..."}`.
 - **settings**: rate limit and cache overrides (below) and options of the provider. Options with a
-  fixed list of values (MangaDex `language`, Amazon `domain`, Kobo `store`) are declared by the provider
+  fixed list of values (MangaDex and Wikipedia `language`, Amazon `domain`, Kobo `store`) are declared by the provider
   (`setting_fields`), shown as selects on the admin page and checked by the server (400 for a value
   that is not listed).
 - **priority per media type**: the order in which providers are consulted. Providers not listed come
@@ -38,9 +38,14 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Google Books | `googlebooks` | optional, strongly recommended; off by default | no | Google APIs / Google Books API terms apply |
 | Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
 | ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
-| Goodreads | `goodreads` | none; off by default | first series of the book, with position | reads web pages, see "Web page providers" |
+| Goodreads | `goodreads` | none; off by default | **native**: series search through the books' first series, series page with title, description, volume count and volumes with numbers and covers (see "Goodreads series") | reads web pages, see "Web page providers" |
+| Thalia | `thalia` | none; off by default | "(X 1)" at the end of the title and the "Band 1" badge | reads web pages, see "Web page providers" and "Thalia" |
 | Amazon | `amazon` | none; off by default | "Book 1 of 7 : X" and "(X 1)" in titles | reads web pages, see "Web page providers" |
 | Kobo | `kobo` | none; off by default | "Book 1 - X" | reads web pages, see "Web page providers" |
+
+| Wikipedia | `wikipedia` | none; **on by default**, last in the default order | series items of Wikidata with their parts as volumes; see "Wikipedia" | Wikipedia text CC BY-SA 4.0 (attribution kept), Wikidata CC0; about 1 request/s |
+
+Wikipedia is also a manga and comic provider (same row semantics, see "Wikipedia").
 
 ### Manga providers
 
@@ -135,18 +140,132 @@ on 2026-12-02, with shortened strings; the Google quota answer) and partly writt
 documented formats (all of the manga and comic providers); the test files say which. Field names are
 the part to check against the real services.
 
+## Plot summaries and blurbs
+
+A summary has a **kind** (`Common.SummaryKind`, `Fields.SummaryKind`): `plot` says what happens in the
+story, `blurb` (also: unset) is the text a publisher or shop prints about the book. Only Wikipedia
+delivers plots; every other provider delivers blurbs.
+
+- **Preference.** The global setting `prefer_plot_summaries` (default **on**; admin page "Prefer plot
+  summaries", `GET`/`PUT /api/v1/metadata/settings` with `{"prefer_plot_summaries": bool}`, table
+  `metadata_settings`) lets the merge take the first provider that has a **plot** summary even if a
+  provider with a higher priority has a blurb. Without a plot (the article has no plot section, no
+  article was found) the usual priority applies; with the setting off the priority always decides.
+  Locked fields and local or manual values still win over every provider. Applies to series and to books.
+- **Blurb filter.** `metadata.CleanBlurb(text, lang)` runs on every blurb before the merge (in
+  `Common.fields`, so for all providers, the identify dialog's apply and refresh alike). It works on
+  sentences and paragraphs of the plain text and removes (German and English):
+  - bestseller claims ("SPIEGEL-Bestseller", "Der Nr. 1 ...", "#1 New York Times bestselling author",
+    "Millionen (von) Leser*innen", "millions of readers"), "Das Buch zur Serie/zum Film", "Now a major
+    motion picture", "Jetzt als ...", "Includes a bonus ...", "Für Fans von ...", "For fans of ...";
+  - series boilerplate: "Dies ist der erste/zweite ... Band", "Band 2 der ...-Reihe", "Book 2 of the ...
+    series", "Die ...-Serie ist abgeschlossen." and the list that follows "Alle Bände der Serie:" /
+    "All the books in the series:" (heading and the title paragraphs up to the next running text);
+  - review quotes: a quote in quotation marks followed by a dash and a source ("... " - The Times,
+    „...“ – DIE ZEIT, "..." — Kirkus), as paragraph or at the end of a paragraph;
+  - ISBN and price lines;
+  - shop phrases glued to the text: "(Detailreiche und prachtvoll veredelte) Neugestaltung aller sieben
+    Bände", "Ein generationenübergreifender Fantasy-Klassiker" (Thalia).
+
+  It is conservative: it only cuts whole sentences or paragraphs that match a pattern, treats
+  abbreviations ("Nr.", "Dr.", initials) as no sentence end, and **returns the original text when
+  nothing would be left or more than 70% would go**. `lang` (the language of the metadata, may be
+  empty) only switches off the patterns of the other language. Plot summaries are not filtered.
+
+## Wikipedia
+
+Provider `wikipedia`: book, manga and comic; no key; on by default, last in the default order (its
+plot still wins, see above). It needs no scraping: it uses the MediaWiki API of the language wiki and
+the Wikidata API (`wbgetentities`).
+
+- **Search.** In the wiki of the language: the provider's `language` setting (select: empty, `de`,
+  `en`, `fr`, `es`, `it`, `ja`, `pt`, `nl`, `ko`, `zh`), else the library language, else German. The five
+  best hits are looked up in Wikidata with one request and accepted only by their `P31`: written
+  works (literary work, written work, novel, book, novella, short story, graphic novel, light novel,
+  manga, comics) for book search; series (book series, novel series, literary series, manga series,
+  comic book series) for series search. Films, TV series, anime series and games are always rejected
+  (the first hit for a book is often its film). Manga and comic libraries also accept the other
+  group, because a manga has one article, not one per volume. The ID is the **Wikidata item**
+  (`Q43361`).
+- **Summary.** The plot section of the article (headings, by language: de Handlung, Inhalt,
+  Inhaltsangabe, Zusammenfassung ...; en Plot, Plot summary, Synopsis, Summary, Premise; ja あらすじ,
+  ストーリー; also fr, es, it, pt, nl, ko, zh) up to the next heading of the same or a higher level;
+  sub-headings are dropped, paragraphs kept; cut at a paragraph boundary at 4000 characters (a single
+  longer paragraph at a sentence end). If the article of the language has none (or the item has no
+  article there) the provider follows the sitelinks of the item to the **English** article. The summary
+  kind is `plot`. `GetBook` and `GetSeries` have no library language (only the ID is known), so they use
+  the `language` setting, else German, then English.
+- **Series.** `GetSeries` takes a Wikidata series item: title, authors (P50), first publication year
+  (P577, earliest), genres (P136, at most 4), original title (P1476, else the English article title; the
+  Japanese one for manga), and the **volume list** from the parts (P527; at most 50): the number is the
+  ordinal (P1545) of the P527 statement or, if missing, of the part's own P179 statement that points
+  back to the series; only whole numbers; parts that are films and so on are skipped; `total_volumes` is
+  the number of accepted parts. No per-volume summaries are fetched here; `GetBook` of a volume item
+  reads that volume's article. A book gets its series name and index from P179.
+- **No covers** (the article images are logos and SVG files), no ISBN (work items have none), no
+  publisher.
+- **Attribution and licence.** Wikipedia text is CC BY-SA 4.0. The provider stores the link to the
+  article (`Links`: "Wikipedia" and "Wikidata"), and the edit sheet shows "Source: Wikipedia (CC BY-SA)"
+  as the origin of a summary written by Wikipedia (instead of just "Wikipedia"). Wikidata data is CC0.
+  A summary of ours that is copied from an article stays under CC BY-SA, which is why the origin is
+  kept in `metadata_field_sources` and the link is stored. Requests: about 1 per second, 30 days
+  cache, the descriptive Tsundoku User-Agent (as the Wikimedia User-Agent policy asks).
+- **Live structure** (captured 2026-12-04): search `list=search&srsearch=` answers
+  `query.search[].title`; `prop=extracts&explaintext=1&exsectionformat=wiki` answers
+  `query.pages[0].extract` with headings as `== Handlung ==`; `wbgetentities&sites=dewiki&titles=` and
+  `&ids=` answer `entities.{Q}.claims|sitelinks|labels`. The tests use trimmed fixtures of those
+  answers (Q43361 book, Q8337 series, Q102438 film); other IDs in them are placeholders.
+
+## Goodreads series
+
+Goodreads has real series since the series page was captured (2026-12-04; old-style, server-rendered,
+no `__NEXT_DATA__`; data in `data-react-props`). Its capabilities now say `series_search: true`, so
+the book-search fallback is no longer used for Goodreads.
+
+- **ID.** What follows `/series/` in the address: `45175-harry-potter` (the slug is optional).
+- **Search.** `auto_complete` with the series title, then the pages of the **first 3 books** (at most 4
+  requests); the first `bookSeries` of each (the real series first, odd editions after) gives name and
+  address; candidates are deduplicated by the series address. Books without a series give none.
+- **GetSeries.** `ReactComponents.SeriesHeader`: title without the trailing " Series", description
+  (HTML to plain text; kind blurb, so the filter applies), "N primary works" = `total_volumes`.
+  `ReactComponents.SeriesList` blocks (several per page, concatenated) with `seriesHeaders`
+  ("Book 1") give the volumes: only whole numbers "Book N"; box sets ("Book 1-7") and novellas ("Book
+  0.5", "Book 1.5") are skipped, the first entry of a number wins. Volume title = bare title, date =
+  publication date as printed (year), pages, cover without the size suffix. Series cover, year and
+  author are the first volume's. `FullPagePaginationControls` (`numWorks`, `perPage`): further pages
+  `?page=N`, at most 5. Pages without the components are "blocked" errors (see below).
+- Still off by default (a web page provider).
+
+## Thalia
+
+Provider `thalia` (book; web page provider; off by default; one request per 3 seconds). Search
+`/suche?sq=` (result items `li[data-productpage]` with `dl-product` attributes, the "Band N" badge) and
+the product page (`ld+json` Book plus the details table). Only books and e-books are taken
+(category starts with `Buch` or `eBook`); audio books, toys, calendars are skipped.
+
+- **Never the edition.** Thalia shows the *current* edition, which is usually not the library's. So
+  `GetBook` fills summary (blurb, filtered), cover (the 2000 px image), authors, translator,
+  illustrator, original title, language and **series** (the "(Harry Potter 1)" title suffix, the
+  suffix is removed from the title) but **not** ISBN, release date, publisher or page count.
+- **Exception: ISBN match.** When the book is searched by ISBN, the first hit's product page must show
+  that ISBN; then the candidate has it (score 1) and the ID is `A1074644331:<isbn>`. `GetBook` with such an
+  ID fills ISBN, date, publisher and pages too (if the page still shows that ISBN). Without a match the
+  title and first author are searched and the candidates carry no ISBN.
+- Blocked pages (no schema.org Book, no result markers, HTTP 403) pause the provider for an hour and
+  are not cached.
+
 ## Web page providers
 
-Goodreads, Amazon and Kobo have no usable API. Like Calibre's metadata sources, these providers read
+Goodreads, Thalia, Amazon and Kobo have no usable API. Like Calibre's metadata sources, these providers read
 the sites' **web pages**. The admin page marks them with a "Web page" badge and the note "Reads the
 website. Off by default; can break when the site changes and may be against the site's terms."
 (`Info.Scraper`, `scraper` in the API). Please read that note seriously:
 
 - They are **off by default** and nobody should switch them on without knowing the terms of the site.
-  Reading pages automatically is against the conditions of use of all three sites.
+  Reading pages automatically is against the conditions of use of all of these sites.
 - They **break when the site changes** its pages. The parsers follow the structure of the pages as
-  seen in a desktop browser on 2026-12-02 (the tests use trimmed fixtures of exactly that structure).
-- They are **slow on purpose**: Goodreads and Kobo about one request per 3 seconds, Amazon one per
+  seen in a desktop browser on 2026-12-02 (Goodreads series and Thalia: 2026-12-04; the tests use trimmed fixtures of exactly that structure).
+- They are **slow on purpose**: Goodreads, Thalia and Kobo about one request per 3 seconds, Amazon one per
   5 seconds. Responses are cached for 30 days like everywhere else.
 - They send a **desktop browser User-Agent** (only these providers; API providers keep the Tsundoku
   one), because the sites serve little but a bot check to unknown clients.
@@ -243,8 +362,8 @@ A match is stored per entry **and provider**, so several providers can contribut
 
 ## Series through book search
 
-In book libraries only Hardcover has a series search. For every other book provider (Open Library,
-DNB, Google Books, ISBNdb, Goodreads, Amazon, Kobo) the registry wraps the provider
+In book libraries Hardcover, Goodreads and Wikipedia have a native series search. For every other book provider (Open Library,
+DNB, Google Books, ISBNdb, Thalia, Amazon, Kobo) the registry wraps the provider
 (`internal/metadata/seriesfallback.go`), so the series search of the matcher, the identify dialog and
 the review queue work with all of them. The capability list then says `series_search: true` and
 `series_via_books: true`; the identify dialog shows a short note for such a provider. Native series
@@ -387,6 +506,7 @@ Per field, highest first:
    write is never overwritten. This includes the title the folder name gave a series.
 3. **Providers**, in the configured priority for the media type: the first non-empty value wins per
    field. Lists (genres, tags, alternative titles, authors) are taken whole from that provider.
+   Exception: the summary, see "Plot summaries and blurbs" (a plot summary comes first).
 
 Who wrote a value is recorded in `metadata_field_sources` (entry, field, provider). A field with a
 value and **no row there is treated as local**. Only fields with a row can be replaced on refresh,
@@ -473,6 +593,7 @@ Admin only:
 | `GET /api/v1/metadata/providers` | providers with `id`, `name`, `media_types`, `capabilities`, `enabled`, `requires_credentials`, `description`, `key_url`, `paid`, `default_enabled`, `credentials_set`, `credential_fields` (`name`, `label`, `secret`), `scraper` (reads web pages), `setting_fields` (`name`, `default`, `options` with `value` and `label`), `settings`, `default_rate` and `priority` (position per media type, 0 = first). Never the credentials |
 | `PUT /api/v1/metadata/providers/{id}` | `{"enabled"?, "settings"?, "credentials"?}`; omitted fields stay, `"credentials": ""` removes them. For a provider with several credential fields `credentials` is a JSON object (as a string) with all of them, else 400 |
 | `PUT /api/v1/metadata/priority/{book\|manga\|comic}` | `{"providers": ["anilist", "mangadex"]}` |
+| `GET /api/v1/metadata/settings`, `PUT /api/v1/metadata/settings` | `{"prefer_plot_summaries": bool}` (default true), admin only |
 
 Admin and librarian (only for libraries they may see; others answer 404):
 

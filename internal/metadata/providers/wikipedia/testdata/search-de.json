@@ -1,0 +1,34 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "searchinfo": {
+   "totalhits": 3
+  },
+  "search": [
+   {
+    "ns": 0,
+    "title": "Harry Potter und der Stein der Weisen (Film)",
+    "pageid": 1101525,
+    "size": 60000,
+    "wordcount": 7000,
+    "timestamp": "2026-11-01T10:00:00Z"
+   },
+   {
+    "ns": 0,
+    "title": "Harry Potter und der Stein der Weisen",
+    "pageid": 40927,
+    "size": 50000,
+    "wordcount": 6000,
+    "timestamp": "2026-11-02T10:00:00Z"
+   },
+   {
+    "ns": 0,
+    "title": "Harry Potter",
+    "pageid": 1382078,
+    "size": 90000,
+    "wordcount": 12000,
+    "timestamp": "2026-11-03T10:00:00Z"
+   }
+  ]
+ }
+}

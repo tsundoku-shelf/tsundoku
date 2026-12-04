@@ -1,0 +1,72 @@
+{
+ "entities": {
+  "Q102438": {
+   "type": "item",
+   "id": "Q102438",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Harry Potter und der Stein der Weisen"
+    },
+    "en": {
+     "language": "en",
+     "value": "Harry Potter and the Philosopher's Stone"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q11424",
+         "numeric-id": 11424
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "time": "+2001-11-04T00:00:00Z",
+         "precision": 11,
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "Harry Potter und der Stein der Weisen (Film)",
+     "badges": []
+    },
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Harry Potter and the Philosopher's Stone (film)",
+     "badges": []
+    }
+   }
+  }
+ },
+ "success": 1
+}

@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -52,6 +53,8 @@ func TestMetadataRoleChecks(t *testing.T) {
 		{"GET", "/api/v1/metadata/providers", ""},
 		{"PUT", "/api/v1/metadata/providers/fake", `{"enabled":true}`},
 		{"PUT", "/api/v1/metadata/priority/manga", `{"providers":["fake"]}`},
+		{"GET", "/api/v1/metadata/settings", ""},
+		{"PUT", "/api/v1/metadata/settings", `{"prefer_plot_summaries":false}`},
 	}
 	librarianUp := []struct{ method, path, body string }{
 		{"GET", "/api/v1/metadata/jobs", ""},
@@ -155,6 +158,29 @@ func TestMetadataProviderConfig(t *testing.T) {
 	}
 	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["nope"]}`, http.StatusBadRequest)
 	admin.mustDo("PUT", "/api/v1/metadata/priority/audio", `{"providers":[]}`, http.StatusNotFound)
+
+	// Instance-wide options: plot summaries are preferred until an admin says otherwise.
+	var st struct {
+		Prefer bool `json:"prefer_plot_summaries"`
+	}
+	read := func(rec *httptest.ResponseRecorder) {
+		t.Helper()
+		if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(admin.mustDo("GET", "/api/v1/metadata/settings", "", http.StatusOK))
+	if !st.Prefer {
+		t.Fatal("default must be true")
+	}
+	read(admin.mustDo("PUT", "/api/v1/metadata/settings", `{"prefer_plot_summaries":false}`, http.StatusOK))
+	if st.Prefer {
+		t.Fatal("not stored")
+	}
+	read(admin.mustDo("GET", "/api/v1/metadata/settings", "", http.StatusOK))
+	if st.Prefer {
+		t.Fatal("not persisted")
+	}
 }
 
 func withCredentials(id string) metadata.Factory {
@@ -352,7 +378,7 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 		}
 	}
 	// Web page providers are marked, off, and declare their select options.
-	for id, field := range map[string]string{"goodreads": "", "amazon": "domain", "kobo": "store"} {
+	for id, field := range map[string]string{"goodreads": "", "amazon": "domain", "kobo": "store", "thalia": ""} {
 		p, ok := list[byID[id]], false
 		if _, ok = byID[id]; !ok || !p.Scraper || p.Enabled || p.RequiresCredentials {
 			t.Errorf("%s: %+v", id, p)
@@ -367,6 +393,13 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 	if f := list[byID["mangadex"]].SettingFields; len(f) != 1 || f[0].Name != "language" {
 		t.Errorf("mangadex: %+v", f)
 	}
+	// Wikipedia needs no key, is on, serves all media types and has a language option ("" = library language).
+	if p, ok := byID["wikipedia"]; !ok || !list[p].Enabled || list[p].Scraper || list[p].RequiresCredentials ||
+		len(list[p].SettingFields) != 1 || list[p].SettingFields[0].Name != "language" || list[p].SettingFields[0].Default != "" {
+		t.Errorf("wikipedia: %+v", list[byID["wikipedia"]])
+	}
+	admin.mustDo("PUT", "/api/v1/metadata/providers/wikipedia", `{"settings":{"language":"en"}}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/metadata/providers/wikipedia", `{"settings":{"language":"xx"}}`, http.StatusBadRequest)
 	admin.mustDo("PUT", "/api/v1/metadata/providers/amazon", `{"settings":{"domain":"amazon.de"}}`, http.StatusOK)
 	admin.mustDo("PUT", "/api/v1/metadata/providers/amazon", `{"settings":{"domain":"example.com"}}`, http.StatusBadRequest)
 	if p := list[byID["isbndb"]]; !p.Paid || p.KeyURL == "" || !p.RequiresCredentials {
@@ -416,8 +449,8 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 		t.Errorf("comicvine first for manga: %v", o)
 	}
 	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["mangadex","anilist"]}`, http.StatusOK)
-	if o, last := mangaPrio(), len(mangaPrio())-1; o["mangadex"] != 0 || o["anilist"] != 1 || o["comicvine"] != last {
-		t.Errorf("a saved manga order without comicvine lists it last: %v", o)
+	if o, last := mangaPrio(), len(mangaPrio())-1; o["mangadex"] != 0 || o["anilist"] != 1 || o["comicvine"] != last-1 || o["wikipedia"] != last {
+		t.Errorf("a saved manga order without comicvine lists it after the others, in registration order (Wikipedia is registered last): %v", o)
 	}
 	// A keyed provider cannot be switched on without its key; with one it can.
 	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true}`, http.StatusBadRequest)

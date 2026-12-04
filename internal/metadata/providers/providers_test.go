@@ -40,7 +40,7 @@ func TestFactories(t *testing.T) {
 			t.Errorf("%s: several credential fields without required credentials", i.ID)
 		}
 	}
-	for _, id := range []string{"openlibrary", "dnb", "googlebooks", "hardcover", "isbndb", "goodreads", "amazon", "kobo", "anilist", "mangadex", "mangaupdates", "comicvine", "metron"} {
+	for _, id := range []string{"openlibrary", "dnb", "googlebooks", "hardcover", "isbndb", "goodreads", "amazon", "kobo", "thalia", "wikipedia", "anilist", "mangadex", "mangaupdates", "comicvine", "metron"} {
 		if !seen[id] {
 			t.Errorf("%s missing", id)
 		}
@@ -56,9 +56,9 @@ func TestDefaultPriority(t *testing.T) {
 		}
 	}
 	want := map[metadata.MediaType][]string{
-		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "googlebooks", "isbndb", "goodreads", "amazon", "kobo"},
-		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates", "comicvine"},
-		metadata.MediaComic: {"metron", "comicvine"},
+		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "googlebooks", "isbndb", "goodreads", "thalia", "amazon", "kobo", "wikipedia"},
+		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates", "comicvine", "wikipedia"},
+		metadata.MediaComic: {"metron", "comicvine", "wikipedia"},
 	}
 	for m, w := range want {
 		if !slices.Equal(order[m], w) {
