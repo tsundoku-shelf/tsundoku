@@ -104,6 +104,47 @@ export function candidateMeta(c: Candidate, providerName: string) {
 }
 
 
+/** GET .../metadata/job: the lookup job of one entry (what a chosen match sets going). */
+export type TargetJob = {
+  state: 'none' | 'queued' | 'running' | 'retrying' | 'failed'
+  kind?: string
+  attempts?: number
+  error?: string
+  retry_in?: number
+}
+
+/** Follows the job of an entry once a second while it is pending. */
+export function useTargetJob(type: TargetType, id: number, nonce: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['metadata', 'job', type, id, nonce],
+    queryFn: () => api<TargetJob>('GET', `${base(type, id)}/metadata/job`),
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: (q) => {
+      const s = q.state.data?.state
+      return s === 'none' || s === 'failed' ? false : 1000
+    },
+  })
+}
+
+const isEmpty = (v: unknown) => v == null || v === '' || v === 0 || (Array.isArray(v) && v.length === 0)
+
+/** What a lookup changed: fields (and the cover) whose value or origin differs between two states of an entry. */
+export function entryChanges(before: MetadataEntry, after: MetadataEntry) {
+  const filled: string[] = []
+  const changed: string[] = []
+  for (const f of Object.keys(after.values)) {
+    const a = after.values[f]
+    const b = before.values[f]
+    if (JSON.stringify(a) === JSON.stringify(b) && after.origins[f] === before.origins[f]) continue
+    if (isEmpty(a)) continue
+    ;(isEmpty(b) ? filled : changed).push(f)
+  }
+  const cover = after.origins.cover !== before.origins.cover
+  return { filled, changed, cover, all: [...filled, ...changed] }
+}
+
 /** Providers' display names, for the labels; unknown IDs are shown capitalised. */
 export function providerName(id: string) {
   const names: Record<string, string> = {

@@ -21,6 +21,16 @@ export function Origin({ origin, providers, field }: { origin?: string; provider
   )
 }
 
+/** Marks a value a provider has just delivered; the title names the provider. */
+export function FreshMark({ provider }: { provider: string }) {
+  const { t } = useTranslation()
+  return (
+    <span className="fresh-mark" title={t('metadata.match.freshTitle', { provider })}>
+      {t('metadata.match.fresh')}
+    </span>
+  )
+}
+
 /** One input of the edit form with its origin label, lock toggle and reset button. */
 export function FieldRow({
   def,
@@ -34,6 +44,7 @@ export function FieldRow({
   resetting,
   error,
   roles,
+  fresh,
 }: {
   def: FieldDef
   value: FormValue
@@ -46,15 +57,18 @@ export function FieldRow({
   resetting?: boolean
   error?: string
   roles: string[]
+  /** Name of the provider that has just filled or changed this field. */
+  fresh?: string
 }) {
   const { t } = useTranslation()
   const id = useId()
   const label = t(`metadata.edit.field.${def.name}`)
   return (
-    <div className={`fld${def.kind === 'area' || def.kind === 'authors' || def.kind === 'list' ? ' wide' : ''}`}>
+    <div className={`fld${def.kind === 'area' || def.kind === 'authors' || def.kind === 'list' ? ' wide' : ''}${fresh ? ' fld-fresh' : ''}`}>
       <div className="fld-head">
         <label htmlFor={id} title={label}>{label}</label>
         <Origin origin={origin} providers={providers} field={def.name} />
+        {fresh && <FreshMark provider={fresh} />}
         {locked && <span className="lock-note" title={t('metadata.edit.locked')}>{t('metadata.edit.locked')}</span>}
         <span className="fld-tools">
           {onReset && (

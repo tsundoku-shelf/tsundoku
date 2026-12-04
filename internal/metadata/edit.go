@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -672,8 +671,9 @@ func (s *Service) SetCoverURL(ctx context.Context, t Target, provider, rawURL st
 	return s.SetCoverImage(ctx, t, data)
 }
 
-// FetchImage downloads an image through the (rate limited) client of the provider it came from.
-// Only http(s) URLs of public hosts are fetched, and only if the answer is an image.
+// FetchImage downloads a candidate cover with the image fetcher (images.go), not through the rate
+// limited client of the provider, and caches it. Only http(s) URLs of public hosts are fetched, and
+// only if the answer is an image.
 func (s *Service) FetchImage(ctx context.Context, t Target, provider, rawURL string) ([]byte, error) {
 	info, err := loadInfo(ctx, s.DB, t)
 	if err != nil {
@@ -687,34 +687,8 @@ func (s *Service) fetchImage(ctx context.Context, info *targetInfo, provider, ra
 	if err != nil {
 		return nil, err
 	}
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return nil, bad("url", "the cover URL must be an http or https address")
-	}
-	if !s.AllowPrivateHosts {
-		if err := publicHost(ctx, u.Hostname()); err != nil {
-			return nil, err
-		}
-	}
-	resp, err := a.Client.Do(ctx, Request{URL: u.String(), NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
-	if err != nil {
-		var he *HTTPError
-		if errors.As(err, &he) && he.Status >= 400 && he.Status < 500 && he.Status != http.StatusRequestTimeout && he.Status != http.StatusTooManyRequests {
-			// The provider refuses the image (placeholder, removed): there is no cover to show.
-			return nil, fmt.Errorf("download cover (HTTP %d): %w", he.Status, ErrNotFound)
-		}
-		return nil, fmt.Errorf("download cover: %w", err)
-	}
-	if resp.Status == http.StatusNotFound || resp.Status == http.StatusGone {
-		return nil, fmt.Errorf("download cover (HTTP %d): %w", resp.Status, ErrNotFound)
-	}
-	if resp.Status != http.StatusOK {
-		return nil, bad("url", "the cover could not be downloaded (HTTP %d)", resp.Status)
-	}
-	if !IsImage(resp.Body) {
-		return nil, bad("url", "the address does not deliver a JPEG, PNG or WebP image")
-	}
-	return resp.Body, nil
+	s.images.init(s)
+	return s.images.fetch(ctx, a.Provider, rawURL)
 }
 
 // IsImage reports whether data is a JPEG, PNG or WebP image.

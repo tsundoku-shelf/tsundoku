@@ -1024,6 +1024,28 @@
     }
   },
   "metadata": {
+    "match": {
+      "title": "Match progress",
+      "working": "Fetching from {{provider}}",
+      "from": "New data from {{provider}}",
+      "failed": "{{provider}} could not be queried",
+      "step": {
+        "requested": "Requested",
+        "asking": "Asking provider",
+        "applying": "Applying fields",
+        "done": "Done"
+      },
+      "nothing": "Nothing to add: every field was already set from files or your own edits.",
+      "fields_one": "{{count}} field filled",
+      "fields_other": "{{count}} fields filled",
+      "cover": "cover taken over",
+      "retrying_one": "The last attempt failed. Trying again in {{count}} second.",
+      "retrying_other": "The last attempt failed. Trying again in {{count}} seconds.",
+      "retry": "Try again",
+      "unknownError": "The provider did not answer. Try again later.",
+      "fresh": "new",
+      "freshTitle": "New from {{provider}}"
+    },
     "providersHeading": "Providers",
     "mediaType": "Media type",
     "title": "Metadata providers",
@@ -1161,10 +1183,10 @@
       "resetHint": "Remove this value so providers can fill it in again",
       "resetConfirm": "This value comes from your files. Remove it so providers can fill it in?",
       "resetDone": "Reset. A provider may fill it in again in a moment.",
-      "matchQueued": "Match taken. The provider is being asked and fills what files and your own edits left empty.",
       "refreshQueued": "Queued. New values show up in a moment.",
       "discard": "Discard your changes?",
       "saving": "Saving…",
+      "done": "Done",
       "unset": "Not set",
       "addEntry": "Type and press Enter",
       "removeEntry": "Remove {{name}}",

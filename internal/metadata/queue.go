@@ -3,6 +3,7 @@ package metadata
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"time"
@@ -337,6 +338,41 @@ func (q *Queue) Counts(ctx context.Context) (JobCounts, error) {
 		       COALESCE(SUM(kind = 'writeback' AND state != 'failed'), 0)
 		FROM metadata_jobs`, q.now().Unix(), q.now().Unix()).Scan(&c.Queued, &c.Delayed, &c.Running, &c.Failed, &c.Writeback)
 	return c, err
+}
+
+// TargetJob is the state of the lookup job of one series or book, for the progress display.
+type TargetJob struct {
+	// State is "none" (no lookup job: nothing waits, or it finished), "queued", "running", "retrying"
+	// (an attempt failed, the next one waits) or "failed" (gave up).
+	State    string `json:"state"`
+	Kind     string `json:"kind,omitempty"`
+	Attempts int    `json:"attempts,omitempty"`
+	Error    string `json:"error,omitempty"`
+	// RetryIn is the wait until the next attempt in seconds.
+	RetryIn int `json:"retry_in,omitempty"`
+}
+
+// TargetJob returns the match or refresh job of the target. Write-back jobs do not count.
+func (q *Queue) TargetJob(ctx context.Context, t Target) (TargetJob, error) {
+	var j TargetJob
+	var errText sql.NullString
+	var notBefore int64
+	err := q.DB.QueryRowContext(ctx, `
+		SELECT kind, state, attempts, last_error, not_before FROM metadata_jobs
+		WHERE target_type = ? AND target_id = ? AND kind != 'writeback'`, string(t.Type), t.ID).
+		Scan(&j.Kind, &j.State, &j.Attempts, &errText, &notBefore)
+	if errors.Is(err, sql.ErrNoRows) {
+		return TargetJob{State: "none"}, nil
+	}
+	if err != nil {
+		return j, err
+	}
+	j.Error = errText.String
+	if j.State == "queued" && j.Attempts > 0 {
+		j.State = "retrying"
+		j.RetryIn = max(0, int(notBefore-q.now().Unix()))
+	}
+	return j, nil
 }
 
 // PruneFailed deletes parked jobs older than maxAge.

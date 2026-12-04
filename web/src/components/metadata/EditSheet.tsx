@@ -8,7 +8,8 @@ import { errorText } from '../../pages/errors'
 import '../../pages/conversions.css'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
-import { FieldRow, Origin } from './FieldRow'
+import { FieldRow, FreshMark, Origin } from './FieldRow'
+import { MatchProgress, type MatchResult, type MatchRun } from './MatchProgress'
 import { applyPatch, diff, GROUPS, toForm, validate, type Form, type FormValue } from './form'
 import { IdentifyDialog } from './IdentifyDialog'
 
@@ -43,6 +44,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [identify, setIdentify] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [run, setRun] = useState<MatchRun | null>(null)
+  const [result, setResult] = useState<MatchResult | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const entry = cached
 
@@ -131,6 +134,18 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
     }
   })
 
+  /** The match job is done: take over what it filled, except where the user has typed meanwhile. */
+  const matched = (r: MatchResult) => {
+    setResult(r)
+    const untouched = r.all.filter((f) => JSON.stringify(form[f]) === JSON.stringify(baseForm[f]))
+    sync(r.entry, untouched)
+    if (r.cover) bustCover(r.entry.cover_url)
+    invalidate()
+  }
+  const freshOf = (f: string) => {
+    const o = result?.entry.origins[f]
+    return run && result?.all.includes(f) && o && !['file', 'nfo', 'manual'].includes(o) ? run.providerName : undefined
+  }
   const toggle = (f: string) => setLocked((l) => (l.includes(f) ? l.filter((x) => x !== f) : [...l, f]))
   const set = (name: string, v: FormValue) => {
     setForm((f) => ({ ...f, [name]: v }))
@@ -163,6 +178,23 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
         {refresh.error instanceof ApiError && refresh.error.status === 409 && <span className="error small">{t('metadata.noProvider')}</span>}
       </div>
 
+      {run && (
+        <MatchProgress
+          key={run.nonce}
+          type={type}
+          id={id}
+          run={run}
+          result={result}
+          onResult={matched}
+          onRetry={() => {
+            refresh.mutate()
+            setResult(null)
+            setRun({ ...run, nonce: run.nonce + 1 })
+          }}
+          onDismiss={() => setRun(null)}
+        />
+      )}
+
       {type === 'book' && <FileSection id={id} />}
 
       <section className="edit-cover" aria-labelledby="edit-cover-h">
@@ -173,6 +205,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
           <div className="fld-head">
             <h3 id="edit-cover-h">{t('metadata.edit.cover')}</h3>
             <Origin origin={entry.origins.cover} providers={entry.search_providers} />
+            {result?.cover && run && <FreshMark provider={run.providerName} />}
           </div>
           <div className="edit-cover-buttons">
             <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = '' }} />
@@ -219,6 +252,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
                   onReset={canReset(d.name) ? () => askReset(d.name) : undefined}
                   resetting={reset.isPending}
                   error={errors[d.name]}
+                  fresh={freshOf(d.name)}
                   roles={entry.roles}
                 />
               ))}
@@ -232,8 +266,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
         <button type="button" className="btn" onClick={() => guardRef.current() && onClose()}>
           {t('actions.cancel')}
         </button>
-        <button type="button" className="btn primary" onClick={submit} disabled={!dirty || save.isPending}>
-          {save.isPending ? t('metadata.edit.saving') : t('actions.save')}
+        <button type="button" className="btn primary" onClick={dirty ? submit : onClose} disabled={save.isPending}>
+          {save.isPending ? t('metadata.edit.saving') : dirty ? t('actions.save') : t('metadata.edit.done')}
         </button>
       </div>
       {identify && (
@@ -244,7 +278,11 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
           providers={entry.search_providers}
           onClose={() => setIdentify(false)}
           onCover={() => setNote(null)}
-          onChosen={() => setNote(t('metadata.edit.matchQueued'))}
+          onChosen={(c, providerName) => {
+            setNote(null)
+            setResult(null)
+            setRun({ candidate: c, providerName, snapshot: entry, nonce: 0 })
+          }}
         />
       )}
     </>
