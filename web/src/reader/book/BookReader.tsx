@@ -137,7 +137,10 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const box = useRef<HTMLDivElement>(null)
   const park = useRef<HTMLDivElement>(null)
   const turner = useRef<TurnerHandle>(null)
+  const root = useRef<HTMLDivElement>(null)
   const { w, h } = useSize(box)
+  // The whole screen. Unlike the stage it does not shrink under an open settings sheet.
+  const screen = useSize(root)
   // Height of the whole screen (the stage shrinks while a settings sheet is open).
   const viewH = typeof window === 'undefined' ? h : window.innerHeight
   const s = settings.values
@@ -160,7 +163,9 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   // ---- layout ----
   const paged = s.view === 'pages'
   // The phone layout: a narrow portrait screen. This is the only place that decides it.
-  const phone = w > 0 && w < 700 && h >= w
+  // Judged by the whole screen, not the stage: a half sheet shrinks the stage below its width, which
+  // would flip the layout (and close the sheet) in a loop.
+  const phone = w > 0 && w < 700 && screen.h >= w
   let cols: 1 | 2 = s.columns === 'two' ? 2 : s.columns === 'one' ? 1 : w >= 900 && w > h ? 2 : 1
   if (phone || !paged) cols = 1
   // foliate switches to one column in a portrait box; do not ask for two there.
@@ -318,7 +323,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   }
 
   return (
-    <div className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
+    <div ref={root} className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
       <div ref={box} className="rd-stage bk-stage" onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
         <div ref={park} className="bk-park" aria-hidden="true" />
         {!started && <div className="bk-opening" aria-busy="true" />}
