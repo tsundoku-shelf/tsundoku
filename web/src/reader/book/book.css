@@ -51,9 +51,9 @@
 
 /* Numbers sit under the pages and are part of the spread, so they turn with it. */
 .bk-num { position: absolute; z-index: 2; bottom: 20px; width: 50%; text-align: center; font: 12px var(--font); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--rd-ink) 55%, var(--rd-page)); pointer-events: none; transition: opacity 0.25s ease; }
-.bk-num-l { left: 0; }
-.bk-num-r { left: 50%; }
-.bk-num-one { left: 0; width: 100%; }
+.bk-num-l { left: var(--il, 0px); width: calc(50% - var(--il, 0px)); }
+.bk-num-r { left: 50%; width: calc(50% - var(--ir, 0px)); }
+.bk-num-one { left: var(--il, 0px); width: calc(100% - var(--il, 0px) - var(--ir, 0px)); }
 .bk-num-face { left: 0; width: 100%; }
 .bk[data-chrome='true'] .bk-spread .bk-num { opacity: 0; }
 
