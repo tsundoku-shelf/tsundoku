@@ -393,6 +393,47 @@ ol.codes li { padding: 0.2rem 0; }
 .edit-cover-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .edit-cover-buttons .btn { max-width: 100%; height: auto; min-height: 42px; padding-block: 6px; white-space: normal; text-align: center; line-height: 1.25; }
 .edit-form { display: flex; flex-direction: column; gap: 14px; }
+
+/* Progress of a chosen match: provider, cover preview, four steps, then what changed. */
+.match-card { --match-c: var(--accent); display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; background: var(--surface); border: var(--card-border); border-left: 4px solid var(--match-c); border-radius: var(--card-radius); box-shadow: var(--card-shadow); }
+.match-card.match-done { --match-c: var(--ok); }
+.match-card.match-failed { --match-c: var(--danger); }
+.match-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.match-cover { flex: none; width: 40px; height: 60px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; box-shadow: 0 2px 6px rgb(0 0 0 / 0.18); }
+.match-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.match-text { flex: 1; min-width: 0; }
+.match-text p { margin: 0; }
+.match-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-sub { overflow-wrap: anywhere; }
+.match-head .tool { flex: none; align-self: flex-start; }
+.match-track { height: 4px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.match-fill { display: block; width: 100%; height: 100%; background: var(--match-c); border-radius: inherit; transform-origin: 0 50%; }
+.match-busy .match-fill { background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent); background-size: 60% 100%; background-repeat: no-repeat; background-color: var(--match-c); animation: matchShimmer 1.4s linear infinite; }
+@keyframes matchShimmer { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.match-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.match-step { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; font-size: 0.72rem; line-height: 1.25; color: var(--muted); }
+.match-label { overflow-wrap: anywhere; hyphens: auto; }
+.match-dot { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); font-size: 0.75rem; font-weight: 700; color: var(--muted); background: var(--surface); }
+.match-step.done { color: var(--fg); }
+.match-step.done .match-dot { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.match-step.active { color: var(--fg); font-weight: 700; }
+.match-step.active .match-dot { border-color: var(--accent); color: var(--accent); }
+.match-step.active .match-dot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: matchPulse 1.6s ease-out infinite; }
+.match-step.failed { color: var(--danger); font-weight: 700; }
+.match-step.failed .match-dot { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+@keyframes matchPulse { 0% { transform: scale(0.7); opacity: 0.7; } 100% { transform: scale(1.25); opacity: 0; } }
+.match-card p { margin: 0; }
+.match-summary { font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+.match-fail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.match-fail .error { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+
+/* A field a provider has just filled: brief tint, and a small marker that stays until the sheet closes. */
+.fld-fresh { border-radius: var(--card-radius); animation: freshTint 2.6s ease-out; }
+@keyframes freshTint {
+  0%, 35% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 28%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  100% { box-shadow: 0 0 0 6px transparent; background: transparent; }
+}
+.fresh-mark { flex: none; padding: 1px 7px; border-radius: var(--r-pill); background: var(--ok); color: var(--surface); font-size: 0.68rem; font-weight: 700; line-height: 1.5; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
 .edit-group { padding: 14px; background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); gap: 14px; min-width: 0; }
 .edit-group legend { font-family: var(--font-display); font-weight: var(--title-weight); font-size: 1.05rem; padding: 0 6px; text-transform: var(--caps); }
 .edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 14px; align-items: start; }

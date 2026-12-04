@@ -33,6 +33,7 @@ func (a *metadataAPI) editRoutes(lib chi.Router) {
 		cover := strings.TrimSuffix(p, "/metadata") + "/cover"
 		lib.Put(cover, a.putCover(typ))
 		lib.Get(p+"/candidate-cover", a.candidateCover(typ))
+		lib.Get(p+"/job", a.targetJob(typ))
 	}
 }
 
@@ -317,6 +318,28 @@ func withCoverProxy(t metadata.Target, cs []metadata.Candidate) []candidateJSON 
 		out[i] = candidateJSON{Candidate: c, CoverProxy: coverProxy(t, c)}
 	}
 	return out
+}
+
+// targetJob reports the state of the lookup job of one entry, so the edit sheet can show the
+// progress of a chosen match.
+func (a *metadataAPI) targetJob(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		j, err := a.svc.Queue.TargetJob(r.Context(), t)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, j)
+	}
 }
 
 // candidateCover shows the cover of a candidate with the image fetcher (cached, not throttled by the provider's page rate limit).

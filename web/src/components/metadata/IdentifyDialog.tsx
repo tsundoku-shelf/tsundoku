@@ -31,7 +31,7 @@ export function IdentifyDialog({
   /** Called after the cover of a candidate was stored. */
   onCover?: (entry: MetadataEntry) => void
   /** Called after a candidate was taken as the match. */
-  onChosen?: () => void
+  onChosen?: (c: Candidate, providerName: string) => void
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -61,9 +61,9 @@ export function IdentifyDialog({
   }
   const choose = useMutation({
     mutationFn: (c: Candidate) => api('POST', `${base(type, id)}/metadata/match`, { provider: c.provider, action: 'set', external_id: c.external_id }),
-    onSuccess: () => {
+    onSuccess: (_m, c) => {
       done()
-      onChosen?.()
+      onChosen?.(c, names.get(c.provider) ?? c.provider)
       onClose()
     },
   })
