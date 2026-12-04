@@ -270,10 +270,17 @@ and queues a refresh; a title goes back to the folder or file name and becomes r
 a cover removes it (a series gets `cover.jpg` of its folder back at the next scan).
 
 **Cover.** An uploaded image (JPEG, PNG or WebP, 10 MiB at most, checked by content) or a candidate's
-cover is stored like provider covers and becomes a manual value. A candidate's cover is fetched
-through the provider's rate limited client, only from http(s) hosts that do not resolve to private
-addresses. Candidate covers shown in the UI are loaded through our server too (`candidate-cover`),
-because the page's CSP allows images from our own origin only.
+cover is stored like provider covers and becomes a manual value. Candidate covers shown in the UI
+are loaded through our server (`candidate-cover`), because the page's CSP allows images from our own
+origin only. They are not fetched through the provider's rate limited page/API client (a result list
+would load serially) but by a dedicated image fetcher: own HTTP client (15 s timeout, browser User-Agent),
+5 requests/s per host (burst 10), at most 8 downloads at once, 10 MiB at most. Only enabled providers
+may ask, only http(s) hosts that do not resolve to private addresses are fetched, and every redirect
+hop is checked again. Only JPEG, PNG and WebP are accepted (by content). Images are cached in
+`metadata_cache` (pseudo provider `images`, keyed by URL) for 7 days, missing ones (4xx) for 1 hour;
+expired rows are deleted by the regular cache cleanup. Simultaneous requests for one URL share a
+download. The same fetcher serves the covers of the requests page. A provider whose images need
+extra headers can implement `ImageHeaderProvider`.
 
 **Identify.** A live search at one enabled provider (the query defaults to what the matcher uses).
 Choosing a candidate stores the match (`set`) and queues a high priority refresh. That fills fields

@@ -1157,6 +1157,7 @@
       "refreshQueued": "Queued. New values show up in a moment.",
       "discard": "Discard your changes?",
       "saving": "Saving…",
+      "done": "Done",
       "unset": "Not set",
       "addEntry": "Type and press Enter",
       "removeEntry": "Remove {{name}}",

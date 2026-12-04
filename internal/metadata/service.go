@@ -57,7 +57,8 @@ type Service struct {
 	Log                *slog.Logger
 	Now                func() time.Time
 
-	wg sync.WaitGroup
+	images imageFetcher
+	wg     sync.WaitGroup
 }
 
 // NewService creates a Service with an empty provider registry.

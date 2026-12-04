@@ -139,8 +139,8 @@ func (s *Service) Lookup(ctx context.Context, mt MediaType, q string) (*LookupRe
 	return res, nil
 }
 
-// FetchLookupImage downloads the cover of a lookup hit through the client of the provider it came
-// from, with the same limits as FetchImage.
+// FetchLookupImage downloads the cover of a lookup hit with the image fetcher (images.go),
+// with the same limits as FetchImage.
 func (s *Service) FetchLookupImage(ctx context.Context, mt MediaType, provider, rawURL string) ([]byte, error) {
 	return s.fetchImage(ctx, &targetInfo{Media: mt}, provider, rawURL)
 }

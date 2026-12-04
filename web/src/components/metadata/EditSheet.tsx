@@ -232,8 +232,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef }: { type: Targe
         <button type="button" className="btn" onClick={() => guardRef.current() && onClose()}>
           {t('actions.cancel')}
         </button>
-        <button type="button" className="btn primary" onClick={submit} disabled={!dirty || save.isPending}>
-          {save.isPending ? t('metadata.edit.saving') : t('actions.save')}
+        <button type="button" className="btn primary" onClick={dirty ? submit : onClose} disabled={save.isPending}>
+          {save.isPending ? t('metadata.edit.saving') : dirty ? t('actions.save') : t('metadata.edit.done')}
         </button>
       </div>
       {identify && (

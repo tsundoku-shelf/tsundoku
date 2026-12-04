@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -317,7 +319,7 @@ func withCoverProxy(t metadata.Target, cs []metadata.Candidate) []candidateJSON 
 	return out
 }
 
-// candidateCover shows the cover of a candidate through the provider's rate limited client.
+// candidateCover shows the cover of a candidate with the image fetcher (cached, not throttled by the provider's page rate limit).
 func (a *metadataAPI) candidateCover(typ metadata.TargetType) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r)
@@ -334,8 +336,21 @@ func (a *metadataAPI) candidateCover(typ metadata.TargetType) http.HandlerFunc {
 			metadataError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", metadata.ImageType(data))
-		w.Header().Set("Cache-Control", "private, max-age=86400")
-		w.Write(data)
+		writeCoverImage(w, r, data)
 	}
+}
+
+// writeCoverImage sends a candidate cover with a day of private caching and an ETag, so a reopened
+// dialog revalidates with a 304 at most.
+func writeCoverImage(w http.ResponseWriter, r *http.Request, data []byte) {
+	sum := sha256.Sum256(data)
+	etag := `"` + hex.EncodeToString(sum[:12]) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", metadata.ImageType(data))
+	w.Write(data)
 }

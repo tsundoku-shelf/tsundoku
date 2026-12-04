@@ -1157,6 +1157,7 @@
       "refreshQueued": "Eingeplant. Neue Werte erscheinen gleich.",
       "discard": "Änderungen verwerfen?",
       "saving": "Speichern …",
+      "done": "Fertig",
       "unset": "Nicht gesetzt",
       "addEntry": "Eintippen und Enter drücken",
       "removeEntry": "{{name}} entfernen",
