@@ -396,7 +396,7 @@ ol.codes li { padding: 0.2rem 0; }
 
 /* Progress of a chosen match: a centred modal above the sheet, and a chip in the sheet header while minimised. */
 .match-scrim { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: var(--backdrop); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
-.match-modal { --match-c: var(--accent); display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; padding: 24px 20px 20px; color: var(--fg); background: var(--surface); border: var(--card-border); border-top: 4px solid var(--match-c); border-radius: var(--card-radius); box-shadow: 0 24px 60px rgb(0 0 0 / 0.35), var(--card-shadow); outline: none; }
+.match-modal { --match-c: var(--accent); display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; padding: 24px 20px 20px; color: var(--fg); background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); box-shadow: 0 24px 60px rgb(0 0 0 / 0.35), var(--card-shadow); outline: none; }
 .match-modal.match-done { --match-c: var(--ok); }
 .match-modal.match-failed { --match-c: var(--danger); }
 .match-modal p, .match-modal h2 { margin: 0; }
