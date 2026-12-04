@@ -42,6 +42,7 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/libraries/{id}/series", a.listSeries)
 	r.Get("/series/{id}", a.getSeries)
 	r.Get("/series/{id}/cover", a.seriesCover)
+	r.Put("/series/{id}/read", a.putSeriesRead)
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)
 	r.Get("/books/continue", a.continueBooks)
@@ -1077,6 +1078,67 @@ func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"series": s, "books": books})
 }
 
+// putSeriesRead marks every visible book of a series as read or unread for the current user in one
+// transaction and answers {"changed": n}. Unread keeps zeroed rows (see readerAPI.putRead).
+func (a *libraryAPI) putSeriesRead(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Read *bool `json:"read"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Read == nil {
+		writeError(w, http.StatusBadRequest, "read must be true or false")
+		return
+	}
+	u := currentUser(r)
+	sv, sargs := seriesVisible(u)
+	var one int
+	err := a.db.QueryRowContext(r.Context(), `SELECT 1 FROM series s WHERE s.id = ? AND `+sv,
+		append([]any{id}, sargs...)...).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "series not found")
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	bv, bargs := bookVisible(u)
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer tx.Rollback()
+	var res sql.Result
+	if *in.Read {
+		res, err = tx.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
+			SELECT ?, b.id, '', 1, 1, datetime('now') FROM books b WHERE b.series_id = ? AND `+bv+`
+			ON CONFLICT (user_id, book_id) DO UPDATE SET percent = 1, completed = 1, updated_at = excluded.updated_at
+			WHERE read_progress.completed = 0`, append([]any{u.ID, id}, bargs...)...)
+	} else {
+		res, err = tx.ExecContext(r.Context(), `UPDATE read_progress SET locator = '', percent = 0, completed = 0,
+			updated_at = datetime('now') WHERE user_id = ? AND (percent <> 0 OR completed <> 0)
+			AND book_id IN (SELECT b.id FROM books b WHERE b.series_id = ? AND `+bv+`)`,
+			append([]any{u.ID, id}, bargs...)...)
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	n, _ := res.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"changed": n})
+}
+
 // queryBooks runs bookSelect with extra joins/conditions and returns the books with authors.
 // tail follows the select (joins, WHERE, ORDER BY, LIMIT).
 func (a *libraryAPI) queryBooks(r *http.Request, tail string, args []any) ([]bookJSON, error) {
@@ -1159,7 +1221,7 @@ func (a *libraryAPI) continueBooks(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	bv, bargs := bookVisible(u)
 	books, err := a.queryBooks(r, ` JOIN read_progress rp ON rp.book_id = b.id AND rp.user_id = ?
-		WHERE rp.completed = 0 AND `+bv+` ORDER BY rp.updated_at DESC, b.id DESC LIMIT ?`,
+		WHERE rp.completed = 0 AND rp.percent > 0 AND `+bv+` ORDER BY rp.updated_at DESC, b.id DESC LIMIT ?`,
 		append(append([]any{u.ID}, bargs...), limitParam(r, 6)))
 	if err != nil {
 		serverError(w, err)
@@ -1210,7 +1272,7 @@ func (a *libraryAPI) newVolumes(w http.ResponseWriter, r *http.Request) {
 	books, err := a.queryBooks(r, ` WHERE b.series_id IS NOT NULL AND `+bv+` AND b.created_at > datetime(
 			(SELECT MIN(o.created_at) FROM books o WHERE o.series_id = b.series_id AND o.id <> b.id), '+1 hour')
 		ORDER BY EXISTS (SELECT 1 FROM read_progress rp JOIN books pb ON pb.id = rp.book_id
-			WHERE rp.user_id = ? AND pb.series_id = b.series_id) DESC, b.created_at DESC, b.id DESC LIMIT ?`,
+			WHERE rp.user_id = ? AND pb.series_id = b.series_id AND (rp.percent > 0 OR rp.completed = 1)) DESC, b.created_at DESC, b.id DESC LIMIT ?`,
 		append(append([]any{}, bargs...), u.ID, limitParam(r, 5)))
 	if err != nil {
 		serverError(w, err)
@@ -1235,12 +1297,13 @@ func (a *libraryAPI) spotlight(w http.ResponseWriter, r *http.Request) {
 			FROM series s
 			WHERE ` + sv + ` AND NOT EXISTS (
 				SELECT 1 FROM read_progress rp JOIN books pb ON pb.id = rp.book_id
-				WHERE rp.user_id = ? AND pb.series_id = s.id)
+				WHERE rp.user_id = ? AND pb.series_id = s.id AND (rp.percent > 0 OR rp.completed = 1))
 		) WHERE fv IS NOT NULL
 		UNION ALL
 		SELECT b.id FROM books b
 		WHERE b.series_id IS NULL AND ` + bv + ` AND NOT EXISTS (
-			SELECT 1 FROM read_progress rp WHERE rp.user_id = ? AND rp.book_id = b.id)`
+			SELECT 1 FROM read_progress rp WHERE rp.user_id = ? AND rp.book_id = b.id
+				AND (rp.percent > 0 OR rp.completed = 1))`
 	args := slices.Concat(bargs, sargs, []any{u.ID}, bargs, []any{u.ID})
 
 	var n int64

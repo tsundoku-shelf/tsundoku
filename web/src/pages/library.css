@@ -113,3 +113,12 @@
   .book-actions .book-nav { margin-left: 0; flex: 1 1 100%; }
   .book-actions .book-nav .btn { flex: 1; }
 }
+
+/* Mark-all button under the facts of the series card. */
+.series-read { padding-top: 14px; }
+.series-read .btn { max-width: 100%; }
+@media (max-width: 720px) {
+  .series-read { min-width: 0; }
+  .series-read .btn { width: 100%; min-width: 0; height: auto; min-height: 46px; padding-block: 6px; justify-content: center; white-space: normal; text-align: center; line-height: 1.2; }
+  .series-read .confirm { width: 100%; }
+}

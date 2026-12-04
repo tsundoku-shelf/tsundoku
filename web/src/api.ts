@@ -342,3 +342,13 @@ export type BookFile = {
   keep_days: number
   job: { id: number; status: ConversionStatus; error_headline?: string } | null
 }
+
+/** PUT /books/{id}/read: marks a book as read or unread; answers with the new stored progress (null if unread without any). */
+export function markRead(bookId: number, read: boolean) {
+  return api<{ percent: number; completed: boolean; locator: string; updated_at: string } | null>('PUT', `/books/${bookId}/read`, { read })
+}
+
+/** PUT /series/{id}/read: the same for every volume of the series the user can see; `changed` is how many volumes were touched. */
+export function markSeriesRead(seriesId: number, read: boolean) {
+  return api<{ changed: number }>('PUT', `/series/${seriesId}/read`, { read })
+}

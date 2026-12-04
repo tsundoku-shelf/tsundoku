@@ -82,7 +82,8 @@ function Session({ book, settingsData, progress, onExit }: { book: Book; setting
   const { t } = useTranslation()
   // A finished book starts again from the beginning.
   // A position that is not an EPUB CFI (a Kobo e-reader stores its own kind) opens by percent instead.
-  const stored = progress && !progress.completed ? progress.locator : null
+  // An empty locator is a book marked as unread: start from the beginning.
+  const stored = progress && !progress.completed && progress.locator !== '' ? progress.locator : null
   const locator = stored !== null && engine === 'epub' && !stored.startsWith('epubcfi(') ? `fraction:${progress?.percent ?? 0}` : stored
 
   return (

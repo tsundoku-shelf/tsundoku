@@ -5,6 +5,7 @@ import { Link, type To } from 'react-router'
 import type { Book } from '../api'
 import { formatRelease, formatSize } from '../requests'
 import { PencilIcon } from './icons'
+import { useMarkRead } from './readState'
 import { Cover } from './shelf/Cover'
 import { volumeNumber } from './shelf/entries'
 import { neighbours } from './bookMeta'
@@ -31,6 +32,33 @@ export function ReadButton({ book }: { book: Book }) {
       </svg>
       {t(started ? 'book.resume' : finished ? 'book.again' : 'book.read')}
     </Link>
+  )
+}
+
+/**
+ * Toggle between read and unread. The check mark in the circle draws itself in when the book becomes read.
+ * The short label is shown on phones in page headers (see .lbl-short); the full one is the accessible name.
+ */
+export function ReadToggle({ book }: { book: Book }) {
+  const { t } = useTranslation()
+  const reduce = useReducedMotion()
+  const mark = useMarkRead(book)
+  const finished = (book.progress?.percent ?? 0) >= 0.999
+  const label = t(finished ? 'book.markUnread' : 'book.markRead')
+  return (
+    <button type="button" className="btn" aria-pressed={finished} aria-label={label} disabled={mark.isPending} onClick={() => mark.mutate(!finished)}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <motion.path
+          d="M7.5 12.5l3 3 6-6.5"
+          initial={false}
+          animate={{ pathLength: finished ? 1 : 0, opacity: finished ? 1 : 0 }}
+          transition={reduce ? { duration: 0 } : { pathLength: { duration: 0.28, ease: [0.3, 0.7, 0.3, 1] }, opacity: { duration: 0.08 } }}
+        />
+      </svg>
+      <span className="lbl-long">{label}</span>
+      <span className="lbl-short">{t(finished ? 'book.markUnreadShort' : 'book.markReadShort')}</span>
+    </button>
   )
 }
 
@@ -164,6 +192,7 @@ export function BookDetail({
           {factList}
           <div className="book-actions">
             <ReadButton book={book} />
+            <ReadToggle book={book} />
             {onEdit && (
               <button type="button" className="btn" onClick={onEdit}>
                 <PencilIcon />

@@ -348,6 +348,9 @@
     "tusche": "Ink"
   },
   "library": {
+    "markAllRead": "Mark all as read",
+    "markAllUnread": "Mark all as unread",
+    "markAllUnreadAsk": "Discard the reading progress of all volumes?",
     "title": "Library",
     "filter": "Media type",
     "all": "All",
@@ -1716,6 +1719,10 @@
     "failedHint": "The original files stay as they are. Failed conversions can be retried later."
   },
   "book": {
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "markReadShort": "Mark read",
+    "markUnreadShort": "Mark unread",
     "read": "Read",
     "resume": "Continue reading",
     "again": "Read again",
