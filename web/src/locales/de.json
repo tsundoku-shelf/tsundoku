@@ -348,6 +348,9 @@
     "tusche": "Tusche"
   },
   "library": {
+    "markAllRead": "Alle als gelesen markieren",
+    "markAllUnread": "Alle als ungelesen markieren",
+    "markAllUnreadAsk": "Lesefortschritt aller Bände verwerfen?",
     "title": "Bibliothek",
     "filter": "Medientyp",
     "all": "Alle",
@@ -1682,6 +1685,10 @@
     "failedHint": "Die Originaldateien bleiben unverändert. Fehlgeschlagene Konvertierungen lassen sich später wiederholen."
   },
   "book": {
+    "markRead": "Als gelesen markieren",
+    "markUnread": "Als ungelesen markieren",
+    "markReadShort": "Gelesen",
+    "markUnreadShort": "Ungelesen",
     "read": "Lesen",
     "resume": "Weiterlesen",
     "again": "Nochmal lesen",

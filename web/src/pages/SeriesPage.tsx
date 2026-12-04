@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
+import { ConfirmButton } from '../components/ConfirmButton'
+import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { Cover } from '../components/shelf/Cover'
@@ -12,7 +14,7 @@ import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../compon
 import { Shelf } from '../components/shelf/Shelf'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
-import { PencilIcon } from '../components/icons'
+import { CheckIcon, PencilIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
@@ -147,6 +149,8 @@ export default function SeriesPage() {
   }, [band === null])
   const next = useMemo(() => (books ? nextToRead(books) : null), [books])
   const read = books?.filter((b) => (b.progress?.percent ?? 0) >= 0.999).length ?? 0
+  const markAll = useMarkSeriesRead(id)
+  const allRead = !!books && books.length > 0 && read === books.length
 
   /** Heading of a board: the numbers of its first and last numbered volume, as the tags show them. */
   const rangeLabel = (row: ShelfItem[]) => {
@@ -265,6 +269,23 @@ export default function SeriesPage() {
                           </div>
                         ))}
                       </dl>
+                      {books && books.length > 0 && (
+                        <div className="series-read">
+                          {allRead ? (
+                            <ConfirmButton
+                              label={t('library.markAllUnread')}
+                              question={t('library.markAllUnreadAsk')}
+                              disabled={markAll.isPending}
+                              onConfirm={() => markAll.mutate(false)}
+                            />
+                          ) : (
+                            <button type="button" className="btn" disabled={markAll.isPending} onClick={() => markAll.mutate(true)}>
+                              <CheckIcon />
+                              {t('library.markAllRead')}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                   {vs && (

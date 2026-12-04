@@ -68,6 +68,7 @@ func (a *readerAPI) routes(r chi.Router) {
 	r.Get("/books/{id}/progress", a.getProgress)
 	r.Put("/books/{id}/progress", a.putProgress)
 	r.Delete("/books/{id}/progress", a.deleteProgress)
+	r.Put("/books/{id}/read", a.putRead)
 	r.Get("/reader/settings", a.getSettings)
 	r.Put("/reader/settings/{scope}", a.putSettings)
 	r.Delete("/reader/settings/{scope}", a.deleteSettings)
@@ -710,9 +711,14 @@ func (a *readerAPI) getProgress(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	a.writeProgress(w, r, b.id)
+}
+
+// writeProgress answers with the current user's progress of the book, or null without a row.
+func (a *readerAPI) writeProgress(w http.ResponseWriter, r *http.Request, bookID int64) {
 	var p bookProgressJSON
 	err := a.db.QueryRowContext(r.Context(), `SELECT locator, percent, completed, updated_at
-		FROM read_progress WHERE user_id = ? AND book_id = ?`, currentUser(r).ID, b.id).
+		FROM read_progress WHERE user_id = ? AND book_id = ?`, currentUser(r).ID, bookID).
 		Scan(&p.Locator, &p.Percent, &p.Completed, &p.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, http.StatusOK, nil)
@@ -723,6 +729,43 @@ func (a *readerAPI) getProgress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, p)
+}
+
+// putRead marks a book as read or unread for the current user and answers with the new progress
+// (null when unread without a row). Unread keeps a zeroed row instead of deleting it so that the
+// Kobo sync, which only sends rows changed since its cursor, can propagate the change.
+func (a *readerAPI) putRead(w http.ResponseWriter, r *http.Request) {
+	b, ok := a.lookupBook(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Read *bool `json:"read"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Read == nil {
+		writeError(w, http.StatusBadRequest, "read must be true or false")
+		return
+	}
+	var err error
+	if *in.Read {
+		// The locator of an existing row is kept so that re-reading can still resume if wanted.
+		_, err = a.db.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
+			VALUES (?, ?, '', 1, 1, datetime('now'))
+			ON CONFLICT (user_id, book_id) DO UPDATE SET percent = 1, completed = 1, updated_at = excluded.updated_at
+			WHERE read_progress.completed = 0`, currentUser(r).ID, b.id)
+	} else {
+		_, err = a.db.ExecContext(r.Context(), `UPDATE read_progress SET locator = '', percent = 0, completed = 0,
+			updated_at = datetime('now') WHERE user_id = ? AND book_id = ? AND (percent <> 0 OR completed <> 0)`,
+			currentUser(r).ID, b.id)
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	a.writeProgress(w, r, b.id)
 }
 
 func (a *readerAPI) putProgress(w http.ResponseWriter, r *http.Request) {

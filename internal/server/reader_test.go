@@ -258,3 +258,99 @@ func TestReaderSettings(t *testing.T) {
 }
 
 var _ = color.Black
+
+func TestMarkBookRead(t *testing.T) {
+	ts, _, reader, _ := readerFixture(t)
+	get := func() bookProgressJSON {
+		var p bookProgressJSON
+		json.Unmarshal(reader.mustDo("GET", "/api/v1/books/1/progress", "", 200).Body.Bytes(), &p)
+		return p
+	}
+	reader.mustDo("PUT", "/api/v1/books/1/read", `{}`, http.StatusBadRequest)
+	reader.mustDo("PUT", "/api/v1/books/4/read", `{"read":true}`, http.StatusNotFound)
+
+	// Unread without a row does not create one.
+	if got := strings.TrimSpace(reader.mustDo("PUT", "/api/v1/books/1/read", `{"read":false}`, 200).Body.String()); got != "null" {
+		t.Errorf("unread without row: %s", got)
+	}
+
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"3","percent":0.5}`, http.StatusNoContent)
+	var p bookProgressJSON
+	json.Unmarshal(reader.mustDo("PUT", "/api/v1/books/1/read", `{"read":true}`, 200).Body.Bytes(), &p)
+	if !p.Completed || p.Percent != 1 || p.Locator != "3" {
+		t.Errorf("read: %+v", p)
+	}
+	if g := get(); g != p {
+		t.Errorf("get after read: %+v", g)
+	}
+	// An already finished book is not touched again.
+	ts.db.Exec(`UPDATE read_progress SET updated_at = '2000-01-01 00:00:00'`)
+	reader.mustDo("PUT", "/api/v1/books/1/read", `{"read":true}`, 200)
+	if g := get(); g.UpdatedAt != "2000-01-01 00:00:00" {
+		t.Errorf("updated_at bumped: %+v", g)
+	}
+
+	json.Unmarshal(reader.mustDo("PUT", "/api/v1/books/1/read", `{"read":false}`, 200).Body.Bytes(), &p)
+	if p.Completed || p.Percent != 0 || p.Locator != "" || p.UpdatedAt == "2000-01-01 00:00:00" {
+		t.Errorf("unread: %+v", p)
+	}
+	if body := strings.TrimSpace(reader.mustDo("GET", "/api/v1/books/continue", "", 200).Body.String()); body != "[]" {
+		t.Errorf("continue after unread: %s", body)
+	}
+	// Marking read without a row inserts one with an empty locator.
+	reader.mustDo("DELETE", "/api/v1/books/1/progress", "", http.StatusNoContent)
+	json.Unmarshal(reader.mustDo("PUT", "/api/v1/books/1/read", `{"read":true}`, 200).Body.Bytes(), &p)
+	if !p.Completed || p.Percent != 1 || p.Locator != "" {
+		t.Errorf("read without row: %+v", p)
+	}
+}
+
+func TestMarkSeriesRead(t *testing.T) {
+	ts, admin, reader, dir := readerFixture(t)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := ts.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Two more volumes in series 1, one of them in a library the reader cannot see.
+	exec(`INSERT INTO libraries (id, name, root_path, kind) VALUES (3, 'hidden', '/lib/h', 'comic')`)
+	exec(`INSERT INTO books (id, series_id, library_id, path, format, title, size_bytes) VALUES
+		(10, 1, 1, ?, 'cbz', 'Vol 2', 1), (11, 1, 3, ?, 'cbz', 'Vol 3 hidden', 1)`, dir+"/x.cbz", dir+"/y.cbz")
+	reader.mustDo("PUT", "/api/v1/books/10/progress", `{"locator":"2","percent":0.3}`, http.StatusNoContent)
+
+	changed := func(c *client, id, body string, want int) int {
+		var out struct{ Changed int }
+		json.Unmarshal(c.mustDo("PUT", "/api/v1/series/"+id+"/read", body, want).Body.Bytes(), &out)
+		return out.Changed
+	}
+	if n := changed(reader, "1", `{"read":true}`, 200); n != 2 {
+		t.Errorf("changed: %d", n)
+	}
+	if n := changed(reader, "1", `{"read":true}`, 200); n != 0 {
+		t.Errorf("second call changed: %d", n)
+	}
+	var cnt int
+	ts.db.QueryRow(`SELECT COUNT(*) FROM read_progress WHERE completed = 1 AND book_id IN (1, 10, 11)`).Scan(&cnt)
+	if cnt != 2 {
+		t.Errorf("completed rows: %d (hidden book must stay untouched)", cnt)
+	}
+	if n := changed(reader, "1", `{"read":false}`, 200); n != 2 {
+		t.Errorf("unread changed: %d", n)
+	}
+	if n := changed(reader, "1", `{"read":false}`, 200); n != 0 {
+		t.Errorf("second unread changed: %d", n)
+	}
+	if body := strings.TrimSpace(reader.mustDo("GET", "/api/v1/books/continue", "", 200).Body.String()); body != "[]" {
+		t.Errorf("continue after series unread: %s", body)
+	}
+	changed(reader, "1", `{}`, http.StatusBadRequest)
+	changed(reader, "99", `{"read":true}`, http.StatusNotFound)
+
+	// A series in a library the user cannot access is a 404.
+	exec(`INSERT INTO series (id, library_id, title) VALUES (2, 3, 'Hidden')`)
+	changed(reader, "2", `{"read":true}`, http.StatusNotFound)
+	if n := changed(admin, "2", `{"read":true}`, 200); n != 0 {
+		t.Errorf("empty series changed: %d", n)
+	}
+}

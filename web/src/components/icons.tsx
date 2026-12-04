@@ -26,6 +26,12 @@ export const PencilIcon = () => (
     <path d="M13.5 6.5l4 4" />
   </Icon>
 )
+export const CheckIcon = () => (
+  <Icon size={16}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M7.5 12.5l3 3 6-6.5" />
+  </Icon>
+)
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6L6 18" />

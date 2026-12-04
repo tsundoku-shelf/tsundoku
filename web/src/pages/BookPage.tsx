@@ -6,7 +6,7 @@ import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { PencilIcon } from '../components/icons'
-import { BookDetail, ReadButton } from '../components/BookDetail'
+import { BookDetail, ReadButton, ReadToggle } from '../components/BookDetail'
 import { bookMeta } from '../components/bookMeta'
 import { BackButton } from './BackButton'
 
@@ -45,6 +45,7 @@ export default function BookPage() {
                 <span className="lbl-short">{t('actions.edit')}</span>
               </button>
             )}
+            <ReadToggle book={book} />
             <ReadButton book={book} />
           </div>
         )}

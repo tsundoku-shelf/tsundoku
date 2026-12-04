@@ -198,7 +198,7 @@ func (o *opdsAPI) catalog(r *http.Request, v opdsVer) (*opdsFeed, error) {
 	}
 	if v == opdsV2 {
 		u := currentUser(r)
-		cont, _, err := o.bookPage(r.Context(), u, "rp.completed = 0", nil, "rp.updated_at DESC, b.id DESC", 1, 6)
+		cont, _, err := o.bookPage(r.Context(), u, "rp.completed = 0 AND rp.percent > 0", nil, "rp.updated_at DESC, b.id DESC", 1, 6)
 		if err != nil {
 			return nil, err
 		}
@@ -393,7 +393,7 @@ func (o *opdsAPI) continueFeed(r *http.Request, v opdsVer) (*opdsFeed, error) {
 	b := v.base()
 	f := &opdsFeed{id: "urn:tsundoku:opds:continue", title: "Continue reading", path: b + "/continue", up: b + "/catalog",
 		acq: true, paged: true, page: page}
-	f.books, f.total, err = o.bookPage(r.Context(), currentUser(r), "rp.completed = 0", nil, "rp.updated_at DESC, b.id DESC", page, opdsPageSize)
+	f.books, f.total, err = o.bookPage(r.Context(), currentUser(r), "rp.completed = 0 AND rp.percent > 0", nil, "rp.updated_at DESC, b.id DESC", page, opdsPageSize)
 	return f, err
 }
 
