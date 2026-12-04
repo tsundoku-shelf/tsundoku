@@ -48,6 +48,8 @@ function Cover({ url, start }: { url: string; start: boolean }) {
 export type LookProps = {
   /** Phone layout: a single right-hand page with a book edge instead of a gutter. */
   phone: boolean
+  /** Phone: width in px of the book-edge shading at the left, so it ends before the text. */
+  spine: number
   cols: 1 | 2
   rtl: boolean
   gutter: boolean
@@ -100,7 +102,7 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
       {cover && <Cover url={cover} start={two} />}
       {!cover && look.phone && look.gutter && (
         <>
-          <div className="bk-spine" aria-hidden="true">
+          <div className="bk-spine" aria-hidden="true" style={{ '--spine': `${look.spine}px` } as CSSProperties}>
             {look.ink && (look.dark ? EDGE_DARK : EDGE_LIGHT).map((d, i) => <span key={i} className="bk-dot" style={{ width: d.w, background: d.background }} />)}
           </div>
           <span className="bk-edge r" aria-hidden="true" style={{ width: rest }} />

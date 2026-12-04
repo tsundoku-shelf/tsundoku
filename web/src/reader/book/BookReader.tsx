@@ -17,7 +17,7 @@ import { loadFoliate } from './foliate'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { bookCss, MARGINS, MEASURE, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
+import { bookCss, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -168,7 +168,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const canColumns = !phone
   const pageW = Math.floor(Math.min(w / cols, cols === 2 ? MAX_PAGE : MAX_PAGE + 40))
   // On the phone the book edge takes a little room on the left.
-  const padX = Math.round(MARGINS[s.margins] * Math.min(1, pageW / 640)) + (phone && s.gutter && paged ? 6 : 0)
+  const padX = phone ? PHONE_MARGINS[s.margins] + (s.gutter && paged ? 6 : 0) : Math.round(MARGINS[s.margins] * Math.min(1, pageW / 640))
   const padY = paged ? Math.min(80, Math.max(36, Math.round(h * 0.1))) : 24
   const geo: Geometry | null = useMemo(
     () => (w > 0 && h > 0 ? { mode: paged ? 'pages' : 'scroll', cols, pageW, pageH: h, padX, padY, measure: Math.min(MEASURE[s.margins], Math.max(200, w - 2 * 16)) } : null),
@@ -292,8 +292,8 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     [s.statusLine, pct, t],
   )
   const look: LookProps = useMemo(
-    () => ({ phone, cols, rtl, gutter: s.gutter, ink, dark: paper.dark, status: s.statusLine, statusText }),
-    [phone, cols, rtl, s.gutter, ink, paper.dark, s.statusLine, statusText],
+    () => ({ phone, spine: Math.max(0, padX - 2), cols, rtl, gutter: s.gutter, ink, dark: paper.dark, status: s.statusLine, statusText }),
+    [phone, padX, cols, rtl, s.gutter, ink, paper.dark, s.statusLine, statusText],
   )
   const pageLabel =
     info.totalPages > 0 ? (info.pageEnd > info.page ? t('reader.book.pageTwo', { a: info.page, b: info.pageEnd, total: info.totalPages }) : t('reader.book.pageOne', { n: info.page, total: info.totalPages })) : ''
