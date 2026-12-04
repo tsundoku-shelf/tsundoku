@@ -42,7 +42,8 @@
 .cand-act .btn { width: 100%; height: auto; min-height: 34px; padding: 4px 10px; font-size: 13px; gap: 6px; justify-content: center; }
 .cand-details svg { width: 14px; height: 14px; }
 .cand.best .cand-details { color: inherit; }
-.cand-link { font-weight: 600; text-decoration: underline; }
+.cand-link { justify-self: start; }
+@media (max-width: 520px) { .cand-link { justify-self: stretch; } }
 
 /* The details sheet */
 .cand-sheet .sheet-body { padding-top: 20px; display: grid; gap: 18px; align-content: start; }

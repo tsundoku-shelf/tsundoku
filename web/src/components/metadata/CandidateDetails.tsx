@@ -1,7 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { providerName, type Candidate, type TargetType } from '../../metadata'
-import { InfoIcon } from '../icons'
+import { ExternalIcon, InfoIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
 
@@ -152,7 +152,8 @@ export function CandidateSheet({ c, kind, provider, stacked, onClose, footer }: 
         </section>
       )}
       {safeUrl && (
-        <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="cand-link">
+        <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="btn cand-link">
+          <ExternalIcon />
           {t('metadata.cand.view')}
         </a>
       )}

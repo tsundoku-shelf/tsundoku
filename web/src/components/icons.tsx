@@ -106,6 +106,13 @@ export const LinkIcon = ({ size = 18 }: S) => (
     <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </Icon>
 )
+export const ExternalIcon = ({ size = 16 }: S) => (
+  <Icon size={size}>
+    <path d="M14 4h6v6" />
+    <path d="M20 4l-9 9" />
+    <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </Icon>
+)
 export const UsersIcon = ({ size = 18 }: S) => (
   <Icon size={size}>
     <circle cx="9" cy="8" r="3.5" />
