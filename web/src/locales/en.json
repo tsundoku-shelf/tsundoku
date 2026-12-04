@@ -144,7 +144,7 @@
     "revokeOthersHint": "End all other sessions at once.",
     "activeNow": "active now",
     "language": "Language",
-    "languageHint": "The language of the interface on this device.",
+    "languageHint": "Language of summaries (and covers); empty follows the library's language, otherwise German, then English.",
     "languageAuto": "Automatic (browser)"
   },
   "appPasswords": {
@@ -1024,6 +1024,31 @@
     }
   },
   "metadata": {
+    "match": {
+      "title": "Match progress",
+      "working": "Fetching from {{provider}}",
+      "from": "New data from {{provider}}",
+      "failed": "{{provider}} could not be queried",
+      "step": {
+        "requested": "Requested",
+        "asking": "Asking provider",
+        "applying": "Applying fields",
+        "done": "Done"
+      },
+      "nothing": "Nothing to add: every field was already set from files or your own edits.",
+      "fields_one": "{{count}} field filled",
+      "fields_other": "{{count}} fields filled",
+      "cover": "cover taken over",
+      "retrying_one": "The last attempt failed. Trying again in {{count}} second.",
+      "retrying_other": "The last attempt failed. Trying again in {{count}} seconds.",
+      "retry": "Try again",
+      "unknownError": "The provider did not answer. Try again later.",
+      "finish": "Done",
+      "background": "Continue in background",
+      "chip": { "running": "Fetching", "done": "Done", "failed": "Failed", "open": "Show match progress" },
+      "fresh": "new",
+      "freshTitle": "New from {{provider}}"
+    },
     "providersHeading": "Providers",
     "mediaType": "Media type",
     "title": "Metadata providers",
@@ -1094,9 +1119,11 @@
       "mangaupdates": "Manga, manhwa and manhua with summaries, genres, voted tags, authors and volume counts. No key needed.",
       "comicvine": "Western comics and manga in Western editions: series, issues/volumes with covers and dates, creators. Needs a free API key; non-commercial use.",
       "metron": "Community comic database with series, issues, credits, covers, ISBN and page counts. Needs a free account.",
-      "goodreads": "Reads goodreads.com: very good plot summaries, series and genres.",
+      "goodreads": "Reads goodreads.com: summaries, real series with their volumes, and genres.",
       "amazon": "Reads the Amazon book store: covers, summaries, publisher and series. Amazon often shows a captcha to servers; the provider then pauses for hours.",
-      "kobo": "Reads the Kobo store: summaries, categories, series and covers of e-books. Never sets the ISBN, as the e-book has its own."
+      "kobo": "Reads the Kobo store: summaries, categories, series and covers of e-books. Never sets the ISBN, as the e-book has its own.",
+      "thalia": "Reads thalia.de: German blurbs, covers and series of the current edition. Never sets the ISBN or date of another edition.",
+      "wikipedia": "Plot summaries from Wikipedia articles (CC BY-SA), plus series, authors and year from Wikidata. No key needed."
     },
     "keyMissingMulti": "Credentials needed",
     "keySetMulti": "Credentials stored",
@@ -1127,7 +1154,13 @@
       "languageHint": "Language of summaries and covers; empty means German, then English."
     },
     "about": "About this series",
+    "plot": {
+      "title": "Summaries",
+      "label": "Prefer plot summaries",
+      "hint": "A summary of the story (from Wikipedia) is used instead of the publisher's blurb, even if a blurb provider is ranked higher. Your own edits and locked fields are never replaced."
+    },
     "origin": {
+      "wikipedia": "Source: Wikipedia (CC BY-SA)",
       "title": "Where this value comes from",
       "file": "File",
       "nfo": "NFO",
@@ -1153,10 +1186,10 @@
       "resetHint": "Remove this value so providers can fill it in again",
       "resetConfirm": "This value comes from your files. Remove it so providers can fill it in?",
       "resetDone": "Reset. A provider may fill it in again in a moment.",
-      "matchQueued": "Match taken. The provider is being asked and fills what files and your own edits left empty.",
       "refreshQueued": "Queued. New values show up in a moment.",
       "discard": "Discard your changes?",
       "saving": "Saving…",
+      "done": "Done",
       "unset": "Not set",
       "addEntry": "Type and press Enter",
       "removeEntry": "Remove {{name}}",
@@ -1246,6 +1279,7 @@
       "useCover": "Use cover only",
       "open": "Open at provider",
       "scraper": "This provider reads a web page. Searching can be slow.",
+      "viaBooks": "This provider has no series search. The series is looked up through its books: the first volume found stands in for it.",
       "noProvider": "No provider is switched on for this kind of library. An admin can switch one on under Metadata.",
       "score": "Match {{percent}}%"
     },

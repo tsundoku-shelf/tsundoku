@@ -406,7 +406,11 @@ func (r *Registry) Active(ctx context.Context, mt MediaType) ([]Active, error) {
 		if lp == nil || lp.err != nil {
 			continue
 		}
-		out = append(out, lp.Active)
+		a := lp.Active
+		if needsSeriesFallback(a.Info, mt) {
+			a = withSeriesFallback(a)
+		}
+		out = append(out, a)
 	}
 	return out, nil
 }

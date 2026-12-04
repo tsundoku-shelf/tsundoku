@@ -1,0 +1,13 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 13,
+    "ns": 0,
+    "title": "Harry Potter",
+    "extract": "Harry Potter is a series of seven fantasy novels written by J. K. Rowling.\n\n\n== Plot ==\n=== Philosopher's Stone ===\nHarry Potter, an orphan raised by his unpleasant aunt and uncle, learns on his eleventh birthday that he is a wizard.\nHe attends Hogwarts School of Witchcraft and Wizardry.\n\n=== Chamber of Secrets ===\nA monster attacks students at Hogwarts.\n\n\n== Publication ==\nThe books were published from 1997.\n"
+   }
+  ]
+ }
+}

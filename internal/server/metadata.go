@@ -28,6 +28,8 @@ func (a *metadataAPI) routes(r chi.Router) {
 	admin.Get("/metadata/providers", a.listProviders)
 	admin.Put("/metadata/providers/{provider}", a.updateProvider)
 	admin.Put("/metadata/priority/{mediaType}", a.setPriority)
+	admin.Get("/metadata/settings", a.getSettings)
+	admin.Put("/metadata/settings", a.putSettings)
 
 	lib := r.With(requireRole(auth.RoleLibrarian))
 	lib.Get("/metadata/jobs", a.jobs)
@@ -223,6 +225,37 @@ func (a *metadataAPI) setPriority(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"media_type": mt, "providers": order})
+}
+
+func (a *metadataAPI) getSettings(w http.ResponseWriter, r *http.Request) {
+	st, err := a.svc.Settings(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (a *metadataAPI) putSettings(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		PreferPlotSummaries *bool `json:"prefer_plot_summaries"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	st, err := a.svc.Settings(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if in.PreferPlotSummaries != nil {
+		st.PreferPlotSummaries = *in.PreferPlotSummaries
+	}
+	if err := a.svc.SetSettings(r.Context(), st); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
 }
 
 func (a *metadataAPI) jobs(w http.ResponseWriter, r *http.Request) {

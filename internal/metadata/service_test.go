@@ -629,7 +629,7 @@ func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
 		`SELECT publisher FROM books WHERE id = 1`:                                 "Pub",
 		`SELECT year FROM books WHERE id = 1`:                                      "2001",
 		`SELECT has_cover FROM books WHERE id = 1`:                                 "1",
-		`SELECT status FROM metadata_matches`:                                      "auto",
+		`SELECT status FROM metadata_matches WHERE target_type = 'book'`:           "auto",
 		`SELECT value FROM book_provider_ids WHERE provider='ol'`:                  "OL1",
 		`SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id`: "Jane Doe",
 	} {
@@ -644,8 +644,8 @@ func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
 	if got := e.str(`SELECT isbn FROM books WHERE id = 1`); got != "3-16-148410-X" {
 		t.Errorf("isbn %q", got)
 	}
-	// The series of this library was not queued: the provider cannot match series, so only books are.
-	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE target_type = 'series'`); n != 0 {
+	// The provider has no series search of its own; the series is matched through its book search.
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE target_type = 'series'`); n != 1 {
 		t.Errorf("%d series matches", n)
 	}
 }
@@ -698,5 +698,42 @@ func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
 	}
 	if hooked.Load() != 1 {
 		t.Errorf("hook ran %d times", hooked.Load())
+	}
+}
+
+func TestPlotSummaryWinsUnlessSwitchedOff(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	blurb := metadatatest.New("a").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "1", Title: "Berserk",
+		Summary: "SPIEGEL-Bestseller. Guts zieht mit seinem Schwert durch das Land und kämpft gegen Dämonen.", SummaryKind: metadata.SummaryBlurb}})
+	plot := metadatatest.New("b").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "9", Title: "Berserk",
+		Summary: "Guts wird als Kind von Söldnern aufgezogen.", SummaryKind: metadata.SummaryPlot}})
+	e.enable(blurb)
+	e.enable(plot)
+	ctx := context.Background()
+	if err := e.svc.Registry.SetPriority(ctx, metadata.MediaManga, []string{"a", "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := e.svc.Settings(ctx); err != nil || !st.PreferPlotSummaries {
+		t.Fatalf("default must prefer plots: %+v %v", st, err)
+	}
+	e.start()
+	e.svc.Queue.Enqueue(ctx, metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+	if got := e.str(`SELECT summary FROM series`); got != "Guts wird als Kind von Söldnern aufgezogen." {
+		t.Errorf("the plot summary wins over the blurb of the higher priority: %q", got)
+	}
+	if got := e.str(`SELECT provider FROM metadata_field_sources WHERE field = 'summary'`); got != "b" {
+		t.Errorf("owner %q", got)
+	}
+
+	// Switched off, the priority decides again; the blurb is cleaned on its way in.
+	if err := e.svc.SetSettings(ctx, metadata.Settings{PreferPlotSummaries: false}); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Refresh(ctx, metadata.Target{Type: metadata.TargetSeries, ID: 1})
+	e.idle()
+	if got := e.str(`SELECT summary FROM series`); got != "Guts zieht mit seinem Schwert durch das Land und kämpft gegen Dämonen." {
+		t.Errorf("summary with the setting off: %q", got)
 	}
 }

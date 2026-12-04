@@ -161,6 +161,9 @@ export type CredentialField = { name: string; label: string; secret: boolean }
 /** A choice of a provider (a store, a language), rendered as a select. An empty value means "default". */
 export type SettingField = { name: string; default: string; options: { value: string; label: string }[] }
 
+/** GET/PUT /metadata/settings (admin): options of the metadata service as a whole. */
+export type MetadataSettings = { prefer_plot_summaries: boolean }
+
 /** An entry of GET /metadata/providers (admin). The key itself is never sent, only whether one is stored. */
 export type MetadataProvider = {
   id: string

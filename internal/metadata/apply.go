@@ -238,6 +238,8 @@ type entry struct {
 	Target  Target
 	Fields  []Field  // fields to consider
 	Sources []Source // in priority order
+	// PreferPlot is the setting prefer_plot_summaries.
+	PreferPlot bool
 }
 
 // merge computes what would change for the entry.
@@ -247,7 +249,7 @@ func (e *entry) merge(ctx context.Context, q queryer) (entryState, MergeResult, 
 		return st, MergeResult{}, err
 	}
 	return st, Merge(MergeInput{Current: st.Current, Owners: st.Owners, Locked: st.Locked,
-		Providers: e.Sources, Fields: e.Fields}), nil
+		Providers: e.Sources, Fields: e.Fields, PreferPlot: e.PreferPlot}), nil
 }
 
 // coverImages is a downloaded cover: the thumbnail for the UI and the image as delivered, which is

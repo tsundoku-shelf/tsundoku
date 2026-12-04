@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,6 +33,7 @@ func (a *metadataAPI) editRoutes(lib chi.Router) {
 		cover := strings.TrimSuffix(p, "/metadata") + "/cover"
 		lib.Put(cover, a.putCover(typ))
 		lib.Get(p+"/candidate-cover", a.candidateCover(typ))
+		lib.Get(p+"/job", a.targetJob(typ))
 	}
 }
 
@@ -317,7 +320,29 @@ func withCoverProxy(t metadata.Target, cs []metadata.Candidate) []candidateJSON 
 	return out
 }
 
-// candidateCover shows the cover of a candidate through the provider's rate limited client.
+// targetJob reports the state of the lookup job of one entry, so the edit sheet can show the
+// progress of a chosen match.
+func (a *metadataAPI) targetJob(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		j, err := a.svc.Queue.TargetJob(r.Context(), t)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, j)
+	}
+}
+
+// candidateCover shows the cover of a candidate with the image fetcher (cached, not throttled by the provider's page rate limit).
 func (a *metadataAPI) candidateCover(typ metadata.TargetType) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r)
@@ -334,8 +359,21 @@ func (a *metadataAPI) candidateCover(typ metadata.TargetType) http.HandlerFunc {
 			metadataError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", metadata.ImageType(data))
-		w.Header().Set("Cache-Control", "private, max-age=86400")
-		w.Write(data)
+		writeCoverImage(w, r, data)
 	}
+}
+
+// writeCoverImage sends a candidate cover with a day of private caching and an ETag, so a reopened
+// dialog revalidates with a 304 at most.
+func writeCoverImage(w http.ResponseWriter, r *http.Request, data []byte) {
+	sum := sha256.Sum256(data)
+	etag := `"` + hex.EncodeToString(sum[:12]) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", metadata.ImageType(data))
+	w.Write(data)
 }

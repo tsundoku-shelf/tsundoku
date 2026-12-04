@@ -144,7 +144,7 @@
     "revokeOthersHint": "Alle anderen Sitzungen auf einmal beenden.",
     "activeNow": "gerade aktiv",
     "language": "Sprache",
-    "languageHint": "Die Sprache der Oberfläche auf diesem Gerät.",
+    "languageHint": "Sprache von Zusammenfassungen (und Covern); leer folgt der Sprache der Bibliothek, sonst Deutsch, dann Englisch.",
     "languageAuto": "Automatisch (Browser)"
   },
   "appPasswords": {
@@ -1024,6 +1024,31 @@
     }
   },
   "metadata": {
+    "match": {
+      "title": "Fortschritt des Treffers",
+      "working": "Daten von {{provider}} werden geholt",
+      "from": "Neue Daten von {{provider}}",
+      "failed": "{{provider}} konnte nicht abgefragt werden",
+      "step": {
+        "requested": "Angefragt",
+        "asking": "Anbieter wird abgefragt",
+        "applying": "Felder werden übernommen",
+        "done": "Fertig"
+      },
+      "nothing": "Nichts zu ergänzen: Alle Felder waren schon aus Dateien oder eigenen Änderungen gesetzt.",
+      "fields_one": "{{count}} Feld gefüllt",
+      "fields_other": "{{count}} Felder gefüllt",
+      "cover": "Cover übernommen",
+      "retrying_one": "Der letzte Versuch ist fehlgeschlagen. Neuer Versuch in {{count}} Sekunde.",
+      "retrying_other": "Der letzte Versuch ist fehlgeschlagen. Neuer Versuch in {{count}} Sekunden.",
+      "retry": "Erneut versuchen",
+      "unknownError": "Der Anbieter hat nicht geantwortet. Später erneut versuchen.",
+      "finish": "Fertig",
+      "background": "Im Hintergrund weiter",
+      "chip": { "running": "Wird geholt", "done": "Fertig", "failed": "Fehlgeschlagen", "open": "Fortschritt des Treffers anzeigen" },
+      "fresh": "neu",
+      "freshTitle": "Neu von {{provider}}"
+    },
     "providersHeading": "Anbieter",
     "mediaType": "Medientyp",
     "title": "Metadaten-Anbieter",
@@ -1094,9 +1119,11 @@
       "mangaupdates": "Manga, Manhwa und Manhua mit Zusammenfassungen, Genres, bewerteten Tags, Autoren und Bandzahlen. Kein Schlüssel nötig.",
       "comicvine": "Westliche Comics und Manga in westlichen Ausgaben: Reihen, Hefte/Bände mit Covern und Daten, Mitwirkende. Braucht einen kostenlosen API-Schlüssel; nur nicht-kommerzielle Nutzung.",
       "metron": "Comic-Datenbank der Community mit Reihen, Heften, Mitwirkenden, Covern, ISBN und Seitenzahlen. Braucht ein kostenloses Konto.",
-      "goodreads": "Liest goodreads.com aus: sehr gute Handlungsbeschreibungen, Reihen und Genres.",
+      "goodreads": "Liest goodreads.com aus: Zusammenfassungen, echte Reihen mit ihren Bänden und Genres.",
       "amazon": "Liest den Amazon-Buchshop aus: Cover, Zusammenfassungen, Verlag und Reihe. Amazon zeigt Servern oft ein Captcha; der Anbieter pausiert dann für Stunden.",
-      "kobo": "Liest den Kobo-Shop aus: Zusammenfassungen, Kategorien, Reihen und Cover von E-Books. Setzt nie die ISBN, da das E-Book eine eigene hat."
+      "kobo": "Liest den Kobo-Shop aus: Zusammenfassungen, Kategorien, Reihen und Cover von E-Books. Setzt nie die ISBN, da das E-Book eine eigene hat.",
+      "thalia": "Liest thalia.de aus: deutsche Klappentexte, Cover und Reihen der aktuellen Ausgabe. Setzt nie ISBN oder Datum einer anderen Ausgabe.",
+      "wikipedia": "Handlungszusammenfassungen aus Wikipedia-Artikeln (CC BY-SA), dazu Reihen, Autoren und Jahr aus Wikidata. Kein Schlüssel nötig."
     },
     "keyMissingMulti": "Zugangsdaten nötig",
     "keySetMulti": "Zugangsdaten gespeichert",
@@ -1127,7 +1154,13 @@
       "languageHint": "Sprache von Zusammenfassungen und Covern; leer heißt Deutsch, dann Englisch."
     },
     "about": "Über diese Reihe",
+    "plot": {
+      "title": "Zusammenfassungen",
+      "label": "Handlungszusammenfassungen bevorzugen",
+      "hint": "Eine Zusammenfassung der Handlung (aus Wikipedia) wird statt des Klappentextes verwendet, auch wenn ein Klappentext-Anbieter höher gereiht ist. Eigene Änderungen und gesperrte Felder werden nie ersetzt."
+    },
     "origin": {
+      "wikipedia": "Quelle: Wikipedia (CC BY-SA)",
       "title": "Woher dieser Wert stammt",
       "file": "Datei",
       "nfo": "NFO",
@@ -1153,10 +1186,10 @@
       "resetHint": "Wert entfernen, damit Anbieter ihn wieder eintragen können",
       "resetConfirm": "Dieser Wert stammt aus deinen Dateien. Entfernen, damit Anbieter ihn eintragen können?",
       "resetDone": "Zurückgesetzt. Ein Anbieter kann das Feld gleich wieder füllen.",
-      "matchQueued": "Treffer übernommen. Der Anbieter wird abgefragt und füllt, was Dateien und eigene Änderungen leer ließen.",
       "refreshQueued": "Eingeplant. Neue Werte erscheinen gleich.",
       "discard": "Änderungen verwerfen?",
       "saving": "Speichern …",
+      "done": "Fertig",
       "unset": "Nicht gesetzt",
       "addEntry": "Eintippen und Enter drücken",
       "removeEntry": "{{name}} entfernen",
@@ -1246,6 +1279,7 @@
       "useCover": "Nur das Cover nehmen",
       "open": "Beim Anbieter öffnen",
       "scraper": "Dieser Anbieter liest eine Webseite aus. Die Suche kann dauern.",
+      "viaBooks": "Dieser Anbieter hat keine Serien-Suche. Die Serie wird über ihre Bücher gesucht, der erste gefundene Band steht stellvertretend für sie.",
       "noProvider": "Für diese Art von Bibliothek ist kein Anbieter eingeschaltet. Ein Admin kann unter Metadaten einen einschalten.",
       "score": "Übereinstimmung {{percent}} %"
     },

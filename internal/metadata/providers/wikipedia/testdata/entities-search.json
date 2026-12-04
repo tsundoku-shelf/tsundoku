@@ -1,0 +1,426 @@
+{
+ "entities": {
+  "Q102438": {
+   "type": "item",
+   "id": "Q102438",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Harry Potter und der Stein der Weisen"
+    },
+    "en": {
+     "language": "en",
+     "value": "Harry Potter and the Philosopher's Stone"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q11424",
+         "numeric-id": 11424
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "time": "+2001-11-04T00:00:00Z",
+         "precision": 11,
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "Harry Potter und der Stein der Weisen (Film)",
+     "badges": []
+    },
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Harry Potter and the Philosopher's Stone (film)",
+     "badges": []
+    }
+   }
+  },
+  "Q43361": {
+   "type": "item",
+   "id": "Q43361",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Harry Potter und der Stein der Weisen"
+    },
+    "en": {
+     "language": "en",
+     "value": "Harry Potter and the Philosopher's Stone"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q7725634",
+         "numeric-id": 7725634
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P50": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q34660",
+         "numeric-id": 34660
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q8253",
+         "numeric-id": 8253
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q8337",
+         "numeric-id": 8337
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "datatype": "string",
+         "datavalue": {
+          "type": "string",
+          "value": "1"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "time": "+1997-06-30T00:00:00Z",
+         "precision": 11,
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "time": "+1998-07-01T00:00:00Z",
+         "precision": 11,
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "Harry Potter und der Stein der Weisen",
+     "badges": []
+    },
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Harry Potter and the Philosopher's Stone",
+     "badges": []
+    },
+    "jawiki": {
+     "site": "jawiki",
+     "title": "ハリー・ポッターと賢者の石",
+     "badges": []
+    }
+   }
+  },
+  "Q8337": {
+   "type": "item",
+   "id": "Q8337",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Harry Potter"
+    },
+    "en": {
+     "language": "en",
+     "value": "Harry Potter"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q614101",
+         "numeric-id": 614101
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q1667921",
+         "numeric-id": 1667921
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P50": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q34660",
+         "numeric-id": 34660
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q8253",
+         "numeric-id": 8253
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P527": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q43361",
+         "numeric-id": 43361
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q47209",
+         "numeric-id": 47209
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q102225",
+         "numeric-id": 102225
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "datatype": "string",
+         "datavalue": {
+          "type": "string",
+          "value": "3"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q9999999",
+         "numeric-id": 9999999
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "time": "+1997-06-30T00:00:00Z",
+         "precision": 11,
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "Harry Potter",
+     "badges": []
+    },
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Harry Potter",
+     "badges": []
+    }
+   }
+  }
+ },
+ "success": 1
+}

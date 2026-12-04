@@ -61,24 +61,21 @@ func (a *requestsAPI) cover(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "invalid cover signature")
 		return
 	}
-	// A cover that does not come quickly is not worth the retries of the provider client: the page
-	// shows a placeholder instead, and a page of results asks for many covers at once.
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// A cover that does not come in time is not worth waiting for: the page shows a placeholder.
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	data, err := a.meta.FetchLookupImage(ctx, mt, q.Get("provider"), q.Get("url"))
 	var inv *metadata.InvalidError
 	switch {
 	case err == nil:
-	case errors.As(err, &inv), errors.Is(err, metadata.ErrUnknownProvider):
+	case errors.As(err, &inv), errors.Is(err, metadata.ErrUnknownProvider), errors.Is(err, metadata.ErrNotFound):
 		metadataError(w, err)
 		return
 	default:
 		writeError(w, http.StatusBadGateway, "the cover could not be fetched")
 		return
 	}
-	w.Header().Set("Content-Type", metadata.ImageType(data))
-	w.Header().Set("Cache-Control", "private, max-age=86400")
-	w.Write(data)
+	writeCoverImage(w, r, data)
 }
 
 // hitJSON is a search result.

@@ -1,0 +1,47 @@
+{
+ "entities": {
+  "Q34660": {
+   "type": "item",
+   "id": "Q34660",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "J. K. Rowling"
+    },
+    "en": {
+     "language": "en",
+     "value": "J. K. Rowling"
+    }
+   }
+  },
+  "Q8253": {
+   "type": "item",
+   "id": "Q8253",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "fantasy literature"
+    },
+    "de": {
+     "language": "de",
+     "value": "Fantasyliteratur"
+    }
+   }
+  },
+  "Q8337": {
+   "type": "item",
+   "id": "Q8337",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Harry Potter"
+    },
+    "en": {
+     "language": "en",
+     "value": "Harry Potter"
+    }
+   }
+  }
+ },
+ "success": 1
+}

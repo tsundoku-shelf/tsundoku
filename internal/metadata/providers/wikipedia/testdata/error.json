@@ -1,0 +1,8 @@
+{
+ "error": {
+  "code": "ratelimited",
+  "info": "You've exceeded your rate limit. Please wait some time and try again.",
+  "docref": "x"
+ },
+ "servedby": "mw"
+}

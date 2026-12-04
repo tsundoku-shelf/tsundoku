@@ -234,7 +234,11 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	}
 
 	// Fetch metadata of the matched entries.
-	ent := entry{Target: t, Fields: BookFields}
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	ent := entry{Target: t, Fields: BookFields, PreferPlot: settings.PreferPlotSummaries}
 	if isSeries {
 		ent.Fields = SeriesFields
 	}
@@ -293,7 +297,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 				rows.Close()
 				return err
 			}
-			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldPageCount, FieldCover}}
+			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldPageCount, FieldCover}, PreferPlot: settings.PreferPlotSummaries}
 			for _, v := range vols {
 				for _, vm := range v.list {
 					if vm.Number != n {

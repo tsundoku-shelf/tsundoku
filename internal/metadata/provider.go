@@ -27,6 +27,9 @@ type Capabilities struct {
 	BookSearch   bool `json:"book_search"`   // SearchBook / GetBook (single volumes or books)
 	ISBNLookup   bool `json:"isbn_lookup"`   // SearchBook honors Query.ISBN
 	VolumeCovers bool `json:"volume_covers"` // series metadata lists volumes with their own cover
+	// SeriesViaBooks is set by the registry (never by a provider) on a book provider whose
+	// SeriesSearch is emulated with its book search; see seriesfallback.go.
+	SeriesViaBooks bool `json:"series_via_books"`
 }
 
 // Rate is a token bucket: PerSecond requests on average, bursts up to Burst.
@@ -186,6 +189,9 @@ type Candidate struct {
 	// SeriesCount is the number of volumes: of the series itself for series candidates, of the series
 	// a book belongs to for book candidates. Zero when the provider does not say.
 	SeriesCount int `json:"series_count,omitempty"`
+	// FromBook marks a series candidate that is a single book without series name (series search
+	// through book search); Score rates it lower.
+	FromBook bool `json:"from_book,omitempty"`
 	// Score is set by the matcher, 0..1.
 	Score float64 `json:"score"`
 }
@@ -227,6 +233,12 @@ const (
 	StatusCancelled = "cancelled"
 )
 
+// Kinds of a summary.
+const (
+	SummaryPlot  = "plot"  // what happens in the story (Wikipedia)
+	SummaryBlurb = "blurb" // text about the book: back cover, shop description
+)
+
 // Common is what series and single volumes share. Empty means unknown.
 type Common struct {
 	ExternalID    string
@@ -235,16 +247,19 @@ type Common struct {
 	OriginalTitle string // title in the original language and script
 	AltTitles     []string
 	Summary       string
-	Publisher     string
-	ReleaseDate   string // YYYY, YYYY-MM or YYYY-MM-DD
-	Year          int
-	Language      string // ISO 639-1
-	Genres        []string
-	Tags          []string
-	AgeRating     string
-	Authors       []Person
-	CoverURLs     []string // best first
-	Links         []Link
+	// SummaryKind says what Summary is: SummaryPlot for a summary of the story, SummaryBlurb (or empty)
+	// for the publisher's or shop's text about the book. See CleanBlurb and Merge.
+	SummaryKind string
+	Publisher   string
+	ReleaseDate string // YYYY, YYYY-MM or YYYY-MM-DD
+	Year        int
+	Language    string // ISO 639-1
+	Genres      []string
+	Tags        []string
+	AgeRating   string
+	Authors     []Person
+	CoverURLs   []string // best first
+	Links       []Link
 	// ExternalIDs are IDs of the same work at other services, e.g. {"mal": "13"}; stored as provider IDs.
 	ExternalIDs map[string]string
 }

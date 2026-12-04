@@ -1,5 +1,7 @@
 package metadata
 
+import "slices"
+
 // Merge precedence, per field, highest first:
 //
 //  1. Locked fields (series_locked_fields / book_locked_fields, e.g. from <lockedfield> in
@@ -10,6 +12,11 @@ package metadata
 //  3. Providers, in the configured priority for the media type: the first one with a non-empty
 //     value wins. Values written by a provider are replaced on refresh, so a provider that is
 //     moved up in the priority list takes over.
+//
+// Summaries come in two kinds (Fields.SummaryKind): a plot summary of the story and a blurb, the
+// publisher's text about the book. With MergeInput.PreferPlot the first provider with a plot summary
+// wins even if a provider with a higher priority has a blurb; without a plot summary the usual order
+// applies. Locked and local values win as before.
 //
 // Lists (genres, tags, alternative titles, authors) are taken whole from the winning provider, not
 // combined.
@@ -30,6 +37,8 @@ type MergeInput struct {
 	Locked map[Field]bool
 	// Providers in priority order, highest priority first.
 	Providers []Source
+	// PreferPlot lets a plot summary win over blurbs of providers with higher priority.
+	PreferPlot bool
 	// Fields to consider; nil means all. Series and books use different sets.
 	Fields []Field
 }
@@ -66,8 +75,16 @@ func Merge(in MergeInput) MergeResult {
 		if !owned && !in.Current.IsEmpty(f) {
 			continue // local value
 		}
-		for i := range in.Providers {
-			src := &in.Providers[i]
+		order := in.Providers
+		if f == FieldSummary && in.PreferPlot {
+			// Stable: plot summaries first, each group in priority order.
+			order = slices.Clone(order)
+			slices.SortStableFunc(order, func(a, b Source) int {
+				return plotRank(a.Fields) - plotRank(b.Fields)
+			})
+		}
+		for i := range order {
+			src := &order[i]
 			if src.Fields.IsEmpty(f) {
 				continue
 			}
@@ -82,4 +99,12 @@ func Merge(in MergeInput) MergeResult {
 		}
 	}
 	return res
+}
+
+// plotRank is 0 for a source with a plot summary, 1 otherwise.
+func plotRank(f Fields) int {
+	if f.Summary != "" && f.SummaryKind == SummaryPlot {
+		return 0
+	}
+	return 1
 }

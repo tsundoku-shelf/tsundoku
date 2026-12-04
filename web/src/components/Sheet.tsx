@@ -14,6 +14,7 @@ export function Sheet({
   open,
   title,
   subtitle,
+  headerExtra,
   onClose,
   children,
   footer,
@@ -23,6 +24,8 @@ export function Sheet({
   open: boolean
   title: string
   subtitle?: string
+  /** Shown between the title and the close button. */
+  headerExtra?: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
@@ -31,10 +34,10 @@ export function Sheet({
   className?: string
 }) {
   // In the body, so a transformed page transition above cannot become the containing block.
-  return createPortal(<AnimatePresence>{open && <Panel title={title} subtitle={subtitle} onClose={onClose} footer={footer} stacked={stacked} className={className}>{children}</Panel>}</AnimatePresence>, document.body)
+  return createPortal(<AnimatePresence>{open && <Panel title={title} subtitle={subtitle} headerExtra={headerExtra} onClose={onClose} footer={footer} stacked={stacked} className={className}>{children}</Panel>}</AnimatePresence>, document.body)
 }
 
-function Panel({ title, subtitle, onClose, children, footer, stacked, className }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; stacked: boolean; className: string }) {
+function Panel({ title, subtitle, headerExtra, onClose, children, footer, stacked, className }: { title: string; subtitle?: string; headerExtra?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; stacked: boolean; className: string }) {
   const { t } = useTranslation()
   const root = useRef<HTMLDivElement>(null)
   const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches
@@ -97,6 +100,7 @@ function Panel({ title, subtitle, onClose, children, footer, stacked, className 
             <h2>{title}</h2>
             {subtitle && <span className="meta">{subtitle}</span>}
           </div>
+          {headerExtra}
           <button type="button" className="btn icon" onClick={onClose} aria-label={t('actions.close')}>
             <CloseIcon />
           </button>
