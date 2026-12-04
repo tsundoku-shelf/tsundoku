@@ -18,6 +18,8 @@ import (
 // required.
 type Service struct {
 	DB *sql.DB
+	// DataDir is where series covers live; it lets the apply remove those of series it removes. May be empty.
+	DataDir string
 	// Gate must be the one the library.Scanner and the conversion service use: files are moved while
 	// holding it, so a scan never sees a file half way.
 	Gate *library.Gate
