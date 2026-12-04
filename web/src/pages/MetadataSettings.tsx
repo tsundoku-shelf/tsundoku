@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@
 import { motion, Reorder, useDragControls } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider, type SettingField } from '../api'
+import { api, type CredentialField, type Library, type MediaKind, type MetadataJobs, type MetadataProvider, type MetadataSettings as MetadataOptions, type SettingField } from '../api'
 import { Select } from '../components/Select'
 import { Sheet } from '../components/Sheet'
 import { settingOptions } from '../components/stores'
@@ -33,6 +33,7 @@ export default function MetadataSettings() {
         </div>
       </div>
       <Jobs />
+      <PlotSetting />
       {providers.isError && <p className="error">{t('errors.network')}</p>}
       <div className={`meta-cards${providers.data && libs.data && libs.data.length > 0 ? ' two' : ''}`}>
       {providers.data && (
@@ -78,6 +79,48 @@ export default function MetadataSettings() {
       )}
       </div>
     </div>
+  )
+}
+
+/** Instance-wide option: plot summaries win over blurbs. Saved at once. */
+function PlotSetting() {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const key = ['metadata', 'settings']
+  const settings = useQuery({ queryKey: key, queryFn: () => api<MetadataOptions>('GET', '/metadata/settings') })
+  const save = useMutation({
+    mutationFn: (v: boolean) => api<MetadataOptions>('PUT', '/metadata/settings', { prefer_plot_summaries: v }),
+    onSuccess: (data) => qc.setQueryData(key, data),
+  })
+  if (settings.isError) return <p className="error">{t('errors.network')}</p>
+  if (!settings.data) return null
+  const on = settings.data.prefer_plot_summaries
+  return (
+    <section className="card" aria-labelledby="meta-plot">
+      <div className="row">
+        <div className="row-text">
+          <span className="row-title" id="meta-plot">
+            {t('metadata.plot.label')}
+          </span>
+          <span className="row-hint" id="meta-plot-hint">
+            {t('metadata.plot.hint')}
+          </span>
+        </div>
+        <div className="row-actions">
+          <button
+            type="button"
+            className="switch"
+            role="switch"
+            aria-checked={on}
+            aria-labelledby="meta-plot"
+            aria-describedby="meta-plot-hint"
+            disabled={save.isPending}
+            onClick={() => save.mutate(!on)}
+          />
+        </div>
+      </div>
+      {save.isError && <p className="error small">{errorText(t, save.error)}</p>}
+    </section>
   )
 }
 

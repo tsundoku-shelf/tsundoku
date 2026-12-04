@@ -7,14 +7,16 @@ import { LockIcon, ResetIcon } from '../icons'
 import type { FieldDef, FormValue } from './form'
 
 /** Where a value came from, as a small label. Providers show their name. */
-export function Origin({ origin, providers }: { origin?: string; providers: SearchProviderRef[] }) {
+export function Origin({ origin, providers, field }: { origin?: string; providers: SearchProviderRef[]; field?: string }) {
   const { t } = useTranslation()
   if (!origin) return null
   const kind = origin === 'file' || origin === 'nfo' || origin === 'manual' ? origin : 'provider'
   const label = originLabel(t, origin, providers)
+  // Wikipedia texts are CC BY-SA: the summary says where it comes from.
+  const attribution = origin === 'wikipedia' && field === 'summary' ? t('metadata.origin.wikipedia') : ''
   return (
-    <span className={`origin origin-${kind}`} title={`${t('metadata.origin.title')}: ${label}`}>
-      {label}
+    <span className={`origin origin-${kind}`} title={`${t('metadata.origin.title')}: ${attribution || label}`}>
+      {attribution || label}
     </span>
   )
 }
@@ -52,7 +54,7 @@ export function FieldRow({
     <div className={`fld${def.kind === 'area' || def.kind === 'authors' || def.kind === 'list' ? ' wide' : ''}`}>
       <div className="fld-head">
         <label htmlFor={id} title={label}>{label}</label>
-        <Origin origin={origin} providers={providers} />
+        <Origin origin={origin} providers={providers} field={def.name} />
         {locked && <span className="lock-note" title={t('metadata.edit.locked')}>{t('metadata.edit.locked')}</span>}
         <span className="fld-tools">
           {onReset && (

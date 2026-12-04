@@ -144,7 +144,7 @@
     "revokeOthersHint": "Alle anderen Sitzungen auf einmal beenden.",
     "activeNow": "gerade aktiv",
     "language": "Sprache",
-    "languageHint": "Die Sprache der Oberfläche auf diesem Gerät.",
+    "languageHint": "Sprache von Zusammenfassungen (und Covern); leer folgt der Sprache der Bibliothek, sonst Deutsch, dann Englisch.",
     "languageAuto": "Automatisch (Browser)"
   },
   "appPasswords": {
@@ -1094,9 +1094,11 @@
       "mangaupdates": "Manga, Manhwa und Manhua mit Zusammenfassungen, Genres, bewerteten Tags, Autoren und Bandzahlen. Kein Schlüssel nötig.",
       "comicvine": "Westliche Comics und Manga in westlichen Ausgaben: Reihen, Hefte/Bände mit Covern und Daten, Mitwirkende. Braucht einen kostenlosen API-Schlüssel; nur nicht-kommerzielle Nutzung.",
       "metron": "Comic-Datenbank der Community mit Reihen, Heften, Mitwirkenden, Covern, ISBN und Seitenzahlen. Braucht ein kostenloses Konto.",
-      "goodreads": "Liest goodreads.com aus: sehr gute Handlungsbeschreibungen, Reihen und Genres.",
+      "goodreads": "Liest goodreads.com aus: Zusammenfassungen, echte Reihen mit ihren Bänden und Genres.",
       "amazon": "Liest den Amazon-Buchshop aus: Cover, Zusammenfassungen, Verlag und Reihe. Amazon zeigt Servern oft ein Captcha; der Anbieter pausiert dann für Stunden.",
-      "kobo": "Liest den Kobo-Shop aus: Zusammenfassungen, Kategorien, Reihen und Cover von E-Books. Setzt nie die ISBN, da das E-Book eine eigene hat."
+      "kobo": "Liest den Kobo-Shop aus: Zusammenfassungen, Kategorien, Reihen und Cover von E-Books. Setzt nie die ISBN, da das E-Book eine eigene hat.",
+      "thalia": "Liest thalia.de aus: deutsche Klappentexte, Cover und Reihen der aktuellen Ausgabe. Setzt nie ISBN oder Datum einer anderen Ausgabe.",
+      "wikipedia": "Handlungszusammenfassungen aus Wikipedia-Artikeln (CC BY-SA), dazu Reihen, Autoren und Jahr aus Wikidata. Kein Schlüssel nötig."
     },
     "keyMissingMulti": "Zugangsdaten nötig",
     "keySetMulti": "Zugangsdaten gespeichert",
@@ -1127,7 +1129,13 @@
       "languageHint": "Sprache von Zusammenfassungen und Covern; leer heißt Deutsch, dann Englisch."
     },
     "about": "Über diese Reihe",
+    "plot": {
+      "title": "Zusammenfassungen",
+      "label": "Handlungszusammenfassungen bevorzugen",
+      "hint": "Eine Zusammenfassung der Handlung (aus Wikipedia) wird statt des Klappentextes verwendet, auch wenn ein Klappentext-Anbieter höher gereiht ist. Eigene Änderungen und gesperrte Felder werden nie ersetzt."
+    },
     "origin": {
+      "wikipedia": "Quelle: Wikipedia (CC BY-SA)",
       "title": "Woher dieser Wert stammt",
       "file": "Datei",
       "nfo": "NFO",

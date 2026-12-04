@@ -71,6 +71,7 @@ type Fields struct {
 	OriginalTitle string
 	AltTitles     []string
 	Summary       string
+	SummaryKind   string // SummaryPlot or SummaryBlurb ("" = blurb); only the merge looks at it
 	Publisher     string
 	ReleaseDate   string
 	Year          int
@@ -189,7 +190,7 @@ func (f *Fields) set(field Field, src *Fields) {
 	case FieldAltTitles:
 		f.AltTitles = slices.Clone(src.AltTitles)
 	case FieldSummary:
-		f.Summary = src.Summary
+		f.Summary, f.SummaryKind = src.Summary, src.SummaryKind
 	case FieldPublisher:
 		f.Publisher = src.Publisher
 	case FieldReleaseDate:
@@ -250,10 +251,14 @@ func (c *Common) fields() Fields {
 	f := Fields{
 		Title: strings.TrimSpace(c.Title), SortTitle: strings.TrimSpace(c.SortTitle),
 		OriginalTitle: strings.TrimSpace(c.OriginalTitle), AltTitles: cleanList(c.AltTitles),
-		Summary: strings.TrimSpace(c.Summary), Publisher: strings.TrimSpace(c.Publisher),
+		Summary: strings.TrimSpace(c.Summary), SummaryKind: c.SummaryKind, Publisher: strings.TrimSpace(c.Publisher),
 		ReleaseDate: strings.TrimSpace(c.ReleaseDate), Year: c.Year,
 		Language: strings.ToLower(strings.TrimSpace(c.Language)),
 		Genres:   cleanList(c.Genres), Tags: cleanList(c.Tags), AgeRating: strings.TrimSpace(c.AgeRating),
+	}
+	if f.SummaryKind != SummaryPlot {
+		f.SummaryKind = SummaryBlurb
+		f.Summary = CleanBlurb(f.Summary, f.Language)
 	}
 	if f.Year == 0 && len(f.ReleaseDate) >= 4 {
 		f.Year = atoiPrefix(f.ReleaseDate[:4])

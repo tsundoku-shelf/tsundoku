@@ -233,6 +233,12 @@ const (
 	StatusCancelled = "cancelled"
 )
 
+// Kinds of a summary.
+const (
+	SummaryPlot  = "plot"  // what happens in the story (Wikipedia)
+	SummaryBlurb = "blurb" // text about the book: back cover, shop description
+)
+
 // Common is what series and single volumes share. Empty means unknown.
 type Common struct {
 	ExternalID    string
@@ -241,16 +247,19 @@ type Common struct {
 	OriginalTitle string // title in the original language and script
 	AltTitles     []string
 	Summary       string
-	Publisher     string
-	ReleaseDate   string // YYYY, YYYY-MM or YYYY-MM-DD
-	Year          int
-	Language      string // ISO 639-1
-	Genres        []string
-	Tags          []string
-	AgeRating     string
-	Authors       []Person
-	CoverURLs     []string // best first
-	Links         []Link
+	// SummaryKind says what Summary is: SummaryPlot for a summary of the story, SummaryBlurb (or empty)
+	// for the publisher's or shop's text about the book. See CleanBlurb and Merge.
+	SummaryKind string
+	Publisher   string
+	ReleaseDate string // YYYY, YYYY-MM or YYYY-MM-DD
+	Year        int
+	Language    string // ISO 639-1
+	Genres      []string
+	Tags        []string
+	AgeRating   string
+	Authors     []Person
+	CoverURLs   []string // best first
+	Links       []Link
 	// ExternalIDs are IDs of the same work at other services, e.g. {"mal": "13"}; stored as provider IDs.
 	ExternalIDs map[string]string
 }

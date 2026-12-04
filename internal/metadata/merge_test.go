@@ -138,3 +138,32 @@ func equal(a, b any) bool {
 	}
 	return a == b
 }
+
+func TestMergePrefersPlotSummary(t *testing.T) {
+	blurb := metadata.Source{Provider: "dnb", Fields: metadata.Fields{Summary: "back cover text", SummaryKind: metadata.SummaryBlurb}}
+	unmarked := metadata.Source{Provider: "kobo", Fields: metadata.Fields{Summary: "shop text"}}
+	plot := metadata.Source{Provider: "wikipedia", Fields: metadata.Fields{Summary: "Harry learns he is a wizard.", SummaryKind: metadata.SummaryPlot}}
+	emptyPlot := metadata.Source{Provider: "wikipedia", Fields: metadata.Fields{SummaryKind: metadata.SummaryPlot}}
+	run := func(prefer bool, cur metadata.Fields, owners map[metadata.Field]string, locked map[metadata.Field]bool, src ...metadata.Source) metadata.MergeResult {
+		return metadata.Merge(metadata.MergeInput{Current: cur, Owners: owners, Locked: locked, Providers: src,
+			Fields: metadata.BookFields, PreferPlot: prefer})
+	}
+	if r := run(true, metadata.Fields{}, nil, nil, blurb, unmarked, plot); r.Values.Summary != plot.Fields.Summary || r.Owners[metadata.FieldSummary] != "wikipedia" {
+		t.Fatalf("plot should win: %+v", r)
+	}
+	if r := run(false, metadata.Fields{}, nil, nil, blurb, plot); r.Values.Summary != "back cover text" {
+		t.Fatalf("priority without the setting: %+v", r)
+	}
+	if r := run(true, metadata.Fields{}, nil, nil, blurb, emptyPlot, unmarked); r.Values.Summary != "back cover text" {
+		t.Fatalf("no plot available: %+v", r)
+	}
+	if r := run(true, metadata.Fields{Summary: "mine"}, nil, nil, blurb, plot); r.Values.Summary != "mine" {
+		t.Fatalf("local value must stay: %+v", r)
+	}
+	if r := run(true, metadata.Fields{Summary: "old"}, map[metadata.Field]string{metadata.FieldSummary: "dnb"}, map[metadata.Field]bool{metadata.FieldSummary: true}, plot); r.Values.Summary != "old" {
+		t.Fatalf("locked value must stay: %+v", r)
+	}
+	if r := run(true, metadata.Fields{Summary: "back cover text"}, map[metadata.Field]string{metadata.FieldSummary: "dnb"}, nil, blurb, plot); r.Values.Summary != plot.Fields.Summary {
+		t.Fatalf("provider-owned blurb is replaced: %+v", r)
+	}
+}
