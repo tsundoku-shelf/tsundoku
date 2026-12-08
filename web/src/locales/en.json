@@ -1800,6 +1800,7 @@
       "notFound": "No entry found for “{{word}}”.",
       "notInstalled": "The {{language}} dictionary is not installed.",
       "askAdmin": "Ask an administrator to install it.",
+      "unsupported": "There is no dictionary for {{language}} yet.",
       "manage": "Manage dictionaries",
       "error": "The lookup failed.",
       "retry": "Try again",

@@ -56,6 +56,12 @@ export type TurnerProps = {
   inplace?: boolean
   /** Called first for a tap (before the page zones); return true when it was handled (a link). */
   onTap?: (e: { clientX: number; clientY: number }) => boolean
+  /** A touch or pen stayed on the same spot for `longPressMs`; return true when it was handled (the tap is then dropped). */
+  onLongPress?: (e: { clientX: number; clientY: number }) => boolean
+  longPressMs?: number
+  /** Mouse only: a double click. `isWord` says whether a click lands on something that double-click picks, so that its first click can wait for the second. */
+  onDoubleTap?: (e: { clientX: number; clientY: number }) => boolean
+  isWord?: (e: { clientX: number; clientY: number }) => boolean
   /** Shade near the spine on curl faces (matches the gutter of the resting spread). */
   gutter: boolean
   /** Tap in the middle 40 %. */
@@ -318,6 +324,19 @@ export function PageTurner(props: TurnerProps) {
   )
 
   // ---- pointer input ----
+  const press = useRef(0)
+  const lastTap = useRef<{ t: number; x: number; y: number; timer: number } | null>(null)
+  const stopPress = () => {
+    window.clearTimeout(press.current)
+    press.current = 0
+  }
+  useLayoutEffect(
+    () => () => {
+      stopPress()
+      window.clearTimeout(lastTap.current?.timer)
+    },
+    [],
+  )
   const down = (e: ReactPointerEvent) => {
     if (busy.current || drag.current || P.current.inputOff || (e.pointerType === 'mouse' && e.button !== 0)) return
     if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return
@@ -332,6 +351,17 @@ export function PageTurner(props: TurnerProps) {
       id: e.pointerId, x: e.clientX, y: e.clientY, rect: r.getBoundingClientRect(), phase: 'pending',
       sg: 1, delta: 1, follow: true, edge: false, vx: 0, lastX: e.clientX, lastT: e.timeStamp, dx: 0,
     }
+    stopPress()
+    const g = drag.current
+    const at = { clientX: e.clientX, clientY: e.clientY }
+    if (e.pointerType !== 'mouse' && P.current.onLongPress && !P.current.blocked) {
+      press.current = window.setTimeout(() => {
+        press.current = 0
+        // Only a press that has not turned into a drag, a page turn or a tap yet.
+        if (drag.current !== g || g.phase !== 'pending') return
+        if (P.current.onLongPress?.(at)) g.phase = 'ignore'
+      }, P.current.longPressMs ?? 450)
+    }
   }
 
   const move = (e: ReactPointerEvent) => {
@@ -339,6 +369,7 @@ export function PageTurner(props: TurnerProps) {
     if (!g || g.id !== e.pointerId || g.phase === 'ignore') return
     const dx = e.clientX - g.x
     const dy = e.clientY - g.y
+    if (press.current && Math.hypot(dx, dy) > MOVE_SLOP) stopPress()
     const dt = e.timeStamp - g.lastT
     if (dt > 0) g.vx = 0.6 * g.vx + 0.4 * ((e.clientX - g.lastX) / dt)
     g.lastX = e.clientX
@@ -389,15 +420,32 @@ export function PageTurner(props: TurnerProps) {
     if (!g || g.id !== e.pointerId) return
     const p = P.current
     const canceled = e.type === 'pointercancel'
+    stopPress()
     if (g.phase === 'pending' && !canceled) {
       drag.current = null
       if (p.blocked) return p.onBlockedTap?.()
-      if (p.onTap?.({ clientX: e.clientX, clientY: e.clientY })) return
-      const f = (e.clientX - g.rect.left) / g.rect.width
-      if (f >= 0.3 && f <= 0.7) return p.onMiddleTap()
-      const right = f > 0.7
-      const y = e.clientY - g.rect.top + (root.current?.scrollTop ?? 0) - (p.top ?? (content.current!.clientHeight - p.pageH) / 2)
-      return turn((right !== p.rtl ? 1 : -1), true, y > p.pageH / 2)
+      const pt = { clientX: e.clientX, clientY: e.clientY }
+      const tap = () => {
+        if (P.current.onTap?.(pt)) return
+        const f = (pt.clientX - g.rect.left) / g.rect.width
+        if (f >= 0.3 && f <= 0.7) return P.current.onMiddleTap()
+        const right = f > 0.7
+        const y = pt.clientY - g.rect.top + (root.current?.scrollTop ?? 0) - (P.current.top ?? (content.current!.clientHeight - P.current.pageH) / 2)
+        return turn((right !== P.current.rtl ? 1 : -1), true, y > P.current.pageH / 2)
+      }
+      if (e.pointerType === 'mouse' && p.onDoubleTap && p.isWord?.(pt)) {
+        // A click on a word waits a moment: a second click picks the word instead of turning the page twice.
+        const prev = lastTap.current
+        window.clearTimeout(prev?.timer)
+        if (prev && e.timeStamp - prev.t < 400 && Math.hypot(pt.clientX - prev.x, pt.clientY - prev.y) < MOVE_SLOP) {
+          lastTap.current = null
+          if (p.onDoubleTap(pt)) return
+          return tap()
+        }
+        lastTap.current = { t: e.timeStamp, x: pt.clientX, y: pt.clientY, timer: window.setTimeout(() => { lastTap.current = null; tap() }, 280) }
+        return
+      }
+      return tap()
     }
     cancelAnimationFrame(frame.current)
     frame.current = 0

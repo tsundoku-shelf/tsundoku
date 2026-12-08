@@ -1,0 +1,212 @@
+import { useQuery } from '@tanstack/react-query'
+import { motion, useReducedMotion, type PanInfo } from 'motion/react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { api, ApiError, type DictionaryResult } from '../../api'
+import { ExternalIcon } from '../../components/icons'
+import { IconClose } from '../icons'
+import type { WordHit } from './controller'
+
+const SHOWN = 3
+const GAP = 10
+const MARGIN = 8
+const WIDTH = 380
+
+/** Two-letter code of the language to look in: the book's, or else the interface language. */
+function dictionaryLang(book: string, ui: string) {
+  return (book || ui || 'en').toLowerCase().split(/[-_]/)[0]
+}
+
+type Place = { left: number; top: number; above: boolean; origin: string }
+
+/** Puts the card above or below the word, whichever has room, and keeps it on screen. */
+function place(rect: WordHit['rect'], w: number, h: number): Place {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const cx = (rect.left + rect.right) / 2
+  const left = Math.max(MARGIN, Math.min(cx - w / 2, vw - w - MARGIN))
+  const roomAbove = rect.top - GAP - MARGIN
+  const roomBelow = vh - rect.bottom - GAP - MARGIN
+  const above = h <= roomAbove || roomAbove > roomBelow
+  const top = above ? Math.max(MARGIN, rect.top - GAP - h) : Math.min(vh - h - MARGIN, rect.bottom + GAP)
+  return { left, top: Math.max(MARGIN, top), above, origin: `${Math.round(cx - left)}px ${above ? '100%' : '0%'}` }
+}
+
+/**
+ * The dictionary card of a picked word: a popover anchored to the word, a bottom sheet on phones. It does not take the
+ * focus, so the reader's keys keep working; outside taps, Escape and page turns close it (the reader handles those).
+ */
+export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: WordHit; bookLang: string; admin: boolean; phone: boolean; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const reduce = useReducedMotion() ?? false
+  const lang = dictionaryLang(bookLang, i18n.language)
+  const q = useQuery({
+    queryKey: ['dictionary', lang, hit.word.toLowerCase()],
+    queryFn: () => api<DictionaryResult>('GET', `/dictionary/lookup?lang=${encodeURIComponent(lang)}&word=${encodeURIComponent(hit.word)}&sentence=${encodeURIComponent(hit.sentence.slice(0, 500))}`),
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  const [more, setMore] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<Place | null>(null)
+
+  // Measure after every change of content so that the card flips and stays on screen.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || phone) return
+    const measure = () => setPos(place(hit.rect, el.offsetWidth, el.offsetHeight))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [hit, phone, q.status, more])
+
+  const language = new Intl.DisplayNames([i18n.language], { type: 'language' }).of(lang) ?? lang
+  const err = q.error instanceof ApiError ? q.error : null
+  const missing = err?.code === 'not_installed' || err?.code === 'unsupported_language'
+  const res = q.data
+
+  const senses = (res?.entries ?? []).flatMap((e, ei) => e.senses.map((s, si) => ({ s, ei, si })))
+  const shown = more ? senses : senses.slice(0, SHOWN)
+  const rest = senses.length - shown.length
+  const head = res?.entries[0]
+
+  const body = (
+    <>
+      <div className="bk-dict-head">
+        <div className="bk-dict-title">
+          <span className="bk-dict-word" lang={lang}>
+            {res?.found ? res.word : hit.word}
+          </span>
+          {res?.found && head && <span className="bk-dict-pos">{[...new Set(res.entries.map((e) => e.pos))].join(' · ')}</span>}
+        </div>
+        {!phone && (
+          <button type="button" className="btn icon rd-ib bk-dict-x" aria-label={t('dictionary.card.close')} onClick={onClose}>
+            <IconClose />
+          </button>
+        )}
+      </div>
+      {q.isPending && (
+        <p className="bk-dict-note" role="status">
+          <span className="bk-dict-dots" aria-hidden="true" />
+          {t('dictionary.card.loading')}
+        </p>
+      )}
+      {missing && (
+        <div className="bk-dict-note" role="status">
+          <p>{err?.code === 'unsupported_language' ? t('dictionary.card.unsupported', { language }) : t('dictionary.card.notInstalled', { language })}</p>
+          {err?.code === 'not_installed' &&
+            (admin ? (
+              <Link className="btn bk-dict-link" to="/admin/dictionaries">
+                {t('dictionary.card.manage')}
+              </Link>
+            ) : (
+              <p className="bk-dict-sub">{t('dictionary.card.askAdmin')}</p>
+            ))}
+        </div>
+      )}
+      {q.isError && !missing && (
+        <div className="bk-dict-note" role="alert">
+          <p>{t('dictionary.card.error')}</p>
+          <button type="button" className="btn bk-dict-link" onClick={() => void q.refetch()}>
+            {t('dictionary.card.retry')}
+          </button>
+        </div>
+      )}
+      {res && !res.found && (
+        <p className="bk-dict-note" role="status">
+          {t('dictionary.card.notFound', { word: hit.word })}
+        </p>
+      )}
+      {res?.found && (
+        <>
+          {res.form_of && (
+            <p className="bk-dict-form">
+              {t('dictionary.card.formOf', { lemma: res.form_of.lemma })}
+              {res.form_of.tags && res.form_of.tags.length > 0 && <span className="bk-dict-tags"> · {res.form_of.tags.slice(0, 4).join(', ')}</span>}
+            </p>
+          )}
+          {res.compound && (
+            <p className="bk-dict-form">{t('dictionary.card.compound', { parts: res.compound.parts.join(' + ') })}</p>
+          )}
+          <div className="bk-dict-senses">
+            {res.entries.map((e, ei) => {
+              const mine = shown.filter((x) => x.ei === ei)
+              if (mine.length === 0) return null
+              return (
+                <section key={ei}>
+                  {res.entries.length > 1 && <h3 className="bk-dict-pos-h">{e.pos}</h3>}
+                  <ol start={1}>
+                    {mine.map(({ s, si }) => (
+                      <li key={si}>
+                        <span className="bk-dict-gloss">
+                          {s.tags && s.tags.filter((x) => x !== 'form-of').length > 0 && <span className="bk-dict-tag">{s.tags.filter((x) => x !== 'form-of').slice(0, 2).join(', ')} </span>}
+                          {s.gloss}
+                        </span>
+                        {s.example && <span className="bk-dict-ex">{s.example}</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )
+            })}
+          </div>
+          {(rest > 0 || more) && senses.length > SHOWN && (
+            <button type="button" className="bk-dict-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+              {more ? t('dictionary.card.fewer') : t('dictionary.card.more', { count: rest })}
+            </button>
+          )}
+          {res.attribution && (
+            <a className="bk-dict-src" href={res.attribution.url} target="_blank" rel="noopener noreferrer">
+              {t('dictionary.card.source', { license: res.attribution.license })}
+              <ExternalIcon size={12} />
+            </a>
+          )}
+        </>
+      )}
+    </>
+  )
+
+  if (phone) {
+    const end = (_: unknown, info: PanInfo) => {
+      if (info.offset.y > 70 || info.velocity.y > 500) onClose()
+    }
+    return (
+      <motion.div
+        ref={box}
+        className="bk-dict bk-dict-sheet"
+        role="dialog"
+        aria-label={t('dictionary.card.label')}
+        initial={reduce ? { opacity: 0 } : { y: '100%' }}
+        animate={reduce ? { opacity: 1 } : { y: 0 }}
+        exit={reduce ? { opacity: 0 } : { y: '100%' }}
+        transition={reduce ? { duration: 0.12 } : { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 }}
+        drag={reduce ? false : 'y'}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.5 }}
+        onDragEnd={end}
+      >
+        <button type="button" className="bk-dict-grab" aria-label={t('dictionary.card.close')} onClick={onClose} />
+        {body}
+      </motion.div>
+    )
+  }
+  const dy = pos?.above === false ? -6 : 6
+  return (
+    <motion.div
+      ref={box}
+      className="bk-dict bk-dict-pop"
+      role="dialog"
+      aria-label={t('dictionary.card.label')}
+      data-above={pos?.above}
+      style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, width: Math.min(WIDTH, window.innerWidth - 2 * MARGIN), transformOrigin: pos?.origin, visibility: pos ? 'visible' : 'hidden' }}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: dy, scale: 0.97 }}
+      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, y: dy / 2, scale: 0.98 }}
+      transition={reduce ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }}
+    >
+      {body}
+    </motion.div>
+  )
+}

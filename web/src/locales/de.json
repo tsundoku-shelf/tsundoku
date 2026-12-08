@@ -1800,6 +1800,7 @@
       "notFound": "Kein Eintrag für „{{word}}“ gefunden.",
       "notInstalled": "Das Wörterbuch {{language}} ist nicht installiert.",
       "askAdmin": "Bitte einen Administrator, es zu installieren.",
+      "unsupported": "Für {{language}} gibt es noch kein Wörterbuch.",
       "manage": "Wörterbücher verwalten",
       "error": "Das Nachschlagen ist fehlgeschlagen.",
       "retry": "Noch einmal versuchen",

@@ -46,6 +46,10 @@ export type Info = {
 
 const EMPTY_INFO: Info = { ready: false, chapter: null, chapterId: null, fraction: 0, page: 0, pageEnd: 0, totalPages: 0, minutesChapter: null, minutesBook: null }
 
+/** A press that stays this long (ms) within this many pixels picks a word. */
+export const LONG_PRESS_MS = 450
+export const LONG_PRESS_SLOP = 8
+
 const BPM_KEY = 'tsundoku.reader.bytesPerMinute'
 const DEFAULT_BPM = 1600 // markup bytes per minute, foliate's own default for "one time unit"
 
@@ -84,6 +88,19 @@ class Slot {
   }
 }
 
+/** A word picked in the text (double-click, long press) with what the dictionary needs and where to anchor the card. */
+export type WordHit = {
+  word: string
+  sentence: string
+  /** Language of the book (two letters when known). */
+  lang: string
+  /** On screen, in viewport coordinates. */
+  rect: { left: number; top: number; right: number; bottom: number }
+  /** Highlights the word in the page until `clear` is called. */
+  mark: () => void
+  clear: () => void
+}
+
 export type SearchHit = { cfi: string; excerpt: { pre: string; match: string; post: string } }
 export type SearchGroup = { label: string; index: number; hits: SearchHit[] }
 
@@ -94,6 +111,8 @@ type Options = {
   onLink: (href: string, external: boolean) => void
   onKey: (e: KeyboardEvent) => void
   onTap: () => void
+  /** A word was picked inside a scrolled section (paged spreads use `wordAt`). */
+  onWord?: (hit: WordHit) => void
 }
 
 export class BookController {
@@ -266,6 +285,157 @@ export class BookController {
       this.followLink(index, a.getAttribute('href') ?? '')
     })
     doc.addEventListener('keydown', (e) => this.opts.onKey(e))
+    this.wireWords(doc, index)
+  }
+
+  /** Language of the book as a two-letter code ("de-DE" becomes "de"), or "" if the book does not say. */
+  bookLang(): string {
+    const l = this.book.metadata?.language
+    const first = (Array.isArray(l) ? l[0] : l) ?? ''
+    return first.trim().toLowerCase().split(/[-_]/)[0]
+  }
+
+  /**
+   * Scrolled sections receive the pointer inside their own document: a double-click (mouse) or a long press (touch, pen)
+   * picks the word. Paged spreads are covered by a shield, so the page turner calls `wordAt` there.
+   */
+  private wireWords(doc: Document, index: number) {
+    const pick = (x: number, y: number) => {
+      if (this.geo?.mode !== 'scroll') return false
+      const hit = this.hitAt(doc, index, x, y)
+      if (hit) this.opts.onWord?.(hit)
+      return !!hit
+    }
+    doc.addEventListener('dblclick', (e) => {
+      if (pick(e.clientX, e.clientY)) doc.getSelection()?.removeAllRanges()
+    })
+    let press: { id: number; x: number; y: number; timer: number } | null = null
+    let fired = false
+    const stop = () => {
+      if (press) window.clearTimeout(press.timer)
+      press = null
+    }
+    doc.addEventListener('pointerdown', (e) => {
+      stop()
+      fired = false
+      if (e.pointerType === 'mouse' || !e.isPrimary) return
+      const { clientX: x, clientY: y } = e
+      press = {
+        id: e.pointerId, x, y,
+        timer: window.setTimeout(() => {
+          press = null
+          if (pick(x, y)) {
+            fired = true
+            doc.getSelection()?.removeAllRanges()
+          }
+        }, LONG_PRESS_MS),
+      }
+    })
+    doc.addEventListener('pointermove', (e) => {
+      if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > LONG_PRESS_SLOP) stop()
+    })
+    for (const type of ['pointerup', 'pointercancel']) doc.addEventListener(type, stop)
+    // The browser's own menu / selection after a long press would cover the card.
+    doc.addEventListener('contextmenu', (e) => {
+      if (fired) e.preventDefault()
+    })
+    doc.addEventListener('selectstart', (e) => {
+      if (press === null && fired) e.preventDefault()
+    })
+  }
+
+  /** The word under a screen point of a paged spread, if any. */
+  wordAt(clientX: number, clientY: number): WordHit | null {
+    const contents = this.cur.el.getContents()[0]
+    const frame = contents?.doc.defaultView?.frameElement
+    if (!contents || !frame) return null
+    const r = frame.getBoundingClientRect()
+    return this.hitAt(contents.doc, contents.index, clientX - r.left, clientY - r.top)
+  }
+
+  /** Finds the word at a point in the viewport of a section's document (the point is relative to its iframe). */
+  private hitAt(doc: Document, _index: number, x: number, y: number): WordHit | null {
+    const frame = doc.defaultView?.frameElement
+    if (!frame) return null
+    let node: Node | null = null
+    let offset = 0
+    const d = doc as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null }
+    if (d.caretPositionFromPoint) {
+      const p = d.caretPositionFromPoint(x, y)
+      node = p?.offsetNode ?? null
+      offset = p?.offset ?? 0
+    } else if (doc.caretRangeFromPoint) {
+      const c = doc.caretRangeFromPoint(x, y)
+      node = c?.startContainer ?? null
+      offset = c?.startOffset ?? 0
+    }
+    if (!node || node.nodeType !== Node.TEXT_NODE) return null
+    const text = (node as Text).data
+    const lang = doc.documentElement.lang || this.bookLang() || undefined
+    let words: Intl.Segmenter
+    let sentences: Intl.Segmenter
+    try {
+      words = new Intl.Segmenter(lang, { granularity: 'word' })
+      sentences = new Intl.Segmenter(lang, { granularity: 'sentence' })
+    } catch {
+      words = new Intl.Segmenter(undefined, { granularity: 'word' })
+      sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' })
+    }
+    let seg: Intl.SegmentData | null = null
+    for (const w of words.segment(text)) {
+      if (!w.isWordLike) continue
+      // The caret sits between characters: at the end of a word it belongs to that word.
+      if (offset >= w.index && offset <= w.index + w.segment.length && (seg === null || offset < w.index + w.segment.length)) seg = w
+    }
+    if (!seg) return null
+    const range = doc.createRange()
+    range.setStart(node, seg.index)
+    range.setEnd(node, seg.index + seg.segment.length)
+    // The caret lands on the nearest text even for a tap in empty space; only a tap on the word itself counts.
+    const slop = 4
+    const onWord = Array.from(range.getClientRects()).some((q) => x >= q.left - slop && x <= q.right + slop && y >= q.top - slop && y <= q.bottom + slop)
+    if (!onWord) return null
+
+    // The sentence: the text of the enclosing block, cut at sentence ends.
+    const block = (node.parentElement?.closest('p, li, blockquote, dd, dt, td, th, figcaption, h1, h2, h3, h4, h5, h6, div, section, article') ?? doc.body) as Element
+    const pre = doc.createRange()
+    pre.selectNodeContents(block)
+    pre.setEnd(node, seg.index)
+    const at = pre.toString().length
+    const full = block.textContent ?? ''
+    let sentence = seg.segment
+    for (const sn of sentences.segment(full)) {
+      if (at >= sn.index && at < sn.index + sn.segment.length) {
+        sentence = sn.segment
+        break
+      }
+    }
+    sentence = sentence.replace(/\s+/g, ' ').trim().slice(0, 600)
+
+    const fr = frame.getBoundingClientRect()
+    const b = range.getBoundingClientRect()
+    const key = 'dict-word'
+    const slotOf = () => this.spareList().find((sl) => sl.overlay?.doc === doc)?.overlay
+    return {
+      word: seg.segment,
+      sentence,
+      lang: this.bookLang(),
+      rect: { left: fr.left + b.left, top: fr.top + b.top, right: fr.left + b.right, bottom: fr.top + b.bottom },
+      mark: () => {
+        try {
+          slotOf()?.overlayer.add(key, range, this.foliate.Overlayer.highlight, { color: '#f5c542' })
+        } catch {
+          // the section was unloaded
+        }
+      },
+      clear: () => {
+        try {
+          slotOf()?.overlayer.remove(key)
+        } catch {
+          // the section was unloaded
+        }
+      },
+    }
   }
 
   /** The link under a screen point of a paged spread, if any. */
