@@ -56,6 +56,10 @@ layers are updated (no re-render of the page content), and no CSS `filter` is us
 Tap zones: left 30 %, middle 40 % (chrome), right 30 %. For right-to-left content the sides
 swap meaning.
 
+## Dictionary
+
+Double-click (mouse) or press and hold (touch) a word to see its meaning from an offline Wiktionary dictionary; see [Dictionary](dictionary.md).
+
 ## Settings
 
 Settings are stored **per type** (books, manga, comics) and can be **overridden per book or
