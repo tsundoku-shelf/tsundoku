@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
 )
@@ -174,6 +175,49 @@ func TestReaderCacheTrim(t *testing.T) {
 	}
 	if _, err := os.Stat(api.bookDir(2)); err != nil {
 		t.Errorf("book 2 should stay: %v", err)
+	}
+}
+
+func TestReaderProgressUpdatedAt(t *testing.T) {
+	ts, _, reader, _ := readerFixture(t)
+	get := func() bookProgressJSON {
+		var p bookProgressJSON
+		json.Unmarshal(reader.mustDo("GET", "/api/v1/books/1/progress", "", 200).Body.Bytes(), &p)
+		return p
+	}
+	for _, bad := range []string{"yesterday", "2024-01-02 03:04:05", ""} {
+		reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"1","percent":0.1,"updated_at":"`+bad+`"}`, http.StatusBadRequest)
+	}
+	// A reading from the past is stored with its own time, in the format of the column.
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"5","percent":0.5,"updated_at":"2030-01-01T10:00:00+02:00"}`, http.StatusNoContent)
+	// A first row is created even from an old time.
+	reader.mustDo("DELETE", "/api/v1/books/1/progress", "", http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"5","percent":0.5,"updated_at":"2020-01-01T10:00:00+02:00"}`, http.StatusNoContent)
+	if p := get(); p.Locator != "5" || p.UpdatedAt != "2020-01-01 08:00:00" {
+		t.Fatalf("stored: %+v", p)
+	}
+	// An older reading never replaces a newer one ...
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"2","percent":0.2,"updated_at":"2019-12-31T23:00:00Z"}`, http.StatusNoContent)
+	if p := get(); p.Locator != "5" {
+		t.Errorf("stale position won: %+v", p)
+	}
+	// ... a newer one does ...
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"7","percent":0.7,"updated_at":"2020-01-02T00:00:00Z"}`, http.StatusNoContent)
+	if p := get(); p.Locator != "7" || p.UpdatedAt != "2020-01-02 00:00:00" {
+		t.Errorf("newer position lost: %+v", p)
+	}
+	// ... and a time in the future is clamped to now.
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"8","percent":0.8,"updated_at":"2999-01-01T00:00:00Z"}`, http.StatusNoContent)
+	p := get()
+	at, err := time.Parse("2006-01-02 15:04:05", p.UpdatedAt)
+	if p.Locator != "8" || err != nil || time.Since(at) > time.Minute || time.Until(at) > time.Minute {
+		t.Errorf("clamped: %+v", p)
+	}
+	// Without updated_at the position is saved as before, whatever is stored.
+	ts.db.Exec(`UPDATE read_progress SET updated_at = '2999-01-01 00:00:00'`)
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"9","percent":0.9}`, http.StatusNoContent)
+	if p := get(); p.Locator != "9" {
+		t.Errorf("plain save refused: %+v", p)
 	}
 }
 

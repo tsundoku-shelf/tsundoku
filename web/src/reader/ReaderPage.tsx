@@ -8,6 +8,7 @@ import { lazy, Suspense, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api, ApiError, type Book, type Progress } from '../api'
+import { flushProgress } from '../offline/progressQueue'
 import './reader.css'
 import { engineFor, type BookSettings, type ComicSettings, type SettingsResponse } from './settings'
 import type { ReaderSettingsApi } from './useReaderSettings'
@@ -25,19 +26,27 @@ export default function ReaderPage() {
   const { t } = useTranslation()
   const id = Number(useParams().bookId)
   const navigate = useNavigate()
-  const book = useQuery({ queryKey: ['book', id], queryFn: () => api<Book>('GET', `/books/${id}`) })
+  // 'always': a downloaded book opens without a connection (the service worker answers from the offline
+  // cache); react-query would otherwise wait for the network to come back.
+  const book = useQuery({ queryKey: ['book', id], queryFn: () => api<Book>('GET', `/books/${id}`), networkMode: 'always' })
   // Always fresh: the session below seeds its local state from these once.
   const settings = useQuery({
     queryKey: ['reader', 'settings', id],
     queryFn: () => api<SettingsResponse>('GET', `/reader/settings?book=${id}`),
     gcTime: 0,
     staleTime: 0,
+    networkMode: 'always',
   })
   const progress = useQuery({
     queryKey: ['reader', 'progress', id],
-    queryFn: () => api<StoredProgress | null>('GET', `/books/${id}/progress`),
+    queryFn: async () => {
+      // Positions read offline go first, so the book resumes where the reading really stopped.
+      if (navigator.onLine) await Promise.race([flushProgress(), new Promise((r) => setTimeout(r, 3000))])
+      return api<StoredProgress | null>('GET', `/books/${id}/progress`)
+    },
     gcTime: 0,
     staleTime: 0,
+    networkMode: 'always',
   })
 
   // Full-bleed: no page scroll or pull-to-refresh behind the reader.

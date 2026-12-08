@@ -30,6 +30,7 @@ export default function ComicReader(props: EngineProps<ComicSettings>) {
     queryFn: () => api<{ pages: PageInfo[] }>('GET', `/books/${book.id}/pages`),
     staleTime: Infinity,
     gcTime: 5 * 60_000,
+    networkMode: 'always',
   })
   if (q.isPending) {
     return (

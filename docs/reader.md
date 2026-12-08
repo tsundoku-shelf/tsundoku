@@ -257,5 +257,9 @@ never loaded.
   pages of the whole book is extrapolated from the sections laid out so far (bytes per page), and the
   reading speed is learned from the time between page turns (stored in `localStorage`).
 - Position is saved as the CFI of the start of the visible range plus the progress at the end of the page.
+- Saving the position (all readers): debounced while reading, at once when the page is hidden or the
+  reader is left. A position that cannot be sent (offline, server unreachable) is kept on the device and
+  sent later with the time it was read at; the server keeps the newer of two readings. See
+  [offline.md](offline.md#reading-progress-sync).
 - Not done yet: bookmarks, notes and highlights (the buttons and tabs are stubs), footnote popups, fixed
   layout EPUB (shows a message and the download link).
