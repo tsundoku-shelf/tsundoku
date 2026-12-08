@@ -161,7 +161,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
   const double = !narrow && (s.pages === 'double' || (s.pages === 'auto' && ratio <= 1 && w > h && w >= 900))
   const spreads = useMemo(() => buildSpreads(layout, double, s.coverAlone, undefined, rtl), [layout, double, s.coverAlone, rtl])
   const index = spreadIndexOf(spreads, page)
-  const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit)
+  const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit, s.pageNumbers)
   // Spreads (whole double-page artworks) always slide.
   const nearArt = narrow && [index - 1, index, index + 1].some((i) => spreads[i] && isArt(spreads[i]))
   const mode = nearArt ? 'slide' : s.pageTurn

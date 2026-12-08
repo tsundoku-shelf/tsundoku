@@ -21,6 +21,8 @@ type Props = {
   done: number
   /** Phone: the page fills the screen; a double-page artwork sits whole on the background. */
   phone?: boolean
+  /** Page numbers under (phone: on) the pages; on by default. */
+  numbers?: boolean
   /** Draws one page (or one half of a wide page); the comic image by default, PDF pages for the PDF engine. */
   renderPage?: (page: PageInfo, half?: 'left' | 'right') => ReactNode
 }
@@ -29,8 +31,8 @@ type Props = {
  * A resting spread. Two pages meet exactly at the spine (no gap, no line); the gutter is only a
  * very light shade over them. Page-edge stacks at the outer edges grow with the reading progress.
  */
-export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done, phone, renderPage }: Props) {
-  const draw = renderPage ?? ((p: PageInfo, half?: 'left' | 'right') => <ComicPage bookId={bookId} page={p} half={half} />)
+export const ComicSpread = memo(function ComicSpread({ bookId, spread, rtl, gutter, done, phone, numbers = true, renderPage }: Props) {
+  const draw = renderPage ?? ((p: PageInfo, half?: 'left' | 'right') => <ComicPage bookId={bookId} page={p} half={half} numbers={numbers} />)
   const two = spread.slots === 2 && !spread.blank
   const ordered = spread.pages.length === 2 && rtl ? [spread.pages[1], spread.pages[0]] : spread.pages
   const read = Math.round(2 + done * 12)

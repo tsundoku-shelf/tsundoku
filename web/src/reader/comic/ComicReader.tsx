@@ -89,7 +89,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
   const spreads = useMemo(() => buildSpreads(pages, double, s.coverAlone, split ? { rtl } : undefined, rtl), [pages, double, s.coverAlone, split, rtl])
   const index = spreadIndexOf(spreads, page, split ? sub : 0)
   const ratio = useMemo(() => pageRatio(pages), [pages])
-  const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit)
+  const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit, s.pageNumbers)
   // Spreads (whole double-page artworks) always slide.
   const nearArt = narrow && [index - 1, index, index + 1].some((i) => spreads[i] && isArt(spreads[i]))
   const mode = nearArt ? 'slide' : s.pageTurn
@@ -240,17 +240,17 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, pages }: E
               pageH={dim.pageH}
               contentH={dim.contentH}
               top={dim.top}
-              renderSpread={(i) => <ComicSpread bookId={book.id} spread={spreads[i]} rtl={rtl} gutter={s.gutter} done={(spreads[i].first - 1) / total} phone={narrow} />}
+              renderSpread={(i) => <ComicSpread bookId={book.id} spread={spreads[i]} rtl={rtl} gutter={s.gutter} done={(spreads[i].first - 1) / total} phone={narrow} numbers={s.pageNumbers} />}
               renderFace={(i, side) => {
                 const sp = spreads[i]
-                if (sp.half) return <ComicPage bookId={book.id} page={sp.pages[0]} half={sp.half} />
-                if (sp.wide) return <ComicPage bookId={book.id} page={sp.pages[0]} half={side} />
-                if (sp.blank) return side === sp.blank ? <span className="curl-void" /> : <ComicPage bookId={book.id} page={sp.pages[0]} />
+                if (sp.half) return <ComicPage bookId={book.id} page={sp.pages[0]} half={sp.half} numbers={s.pageNumbers} />
+                if (sp.wide) return <ComicPage bookId={book.id} page={sp.pages[0]} half={side} numbers={s.pageNumbers} />
+                if (sp.blank) return side === sp.blank ? <span className="curl-void" /> : <ComicPage bookId={book.id} page={sp.pages[0]} numbers={s.pageNumbers} />
                 if (sp.pages.length === 2) {
                   const screen = rtl ? [sp.pages[1], sp.pages[0]] : sp.pages
-                  return <ComicPage bookId={book.id} page={screen[side === 'left' ? 0 : 1]} />
+                  return <ComicPage bookId={book.id} page={screen[side === 'left' ? 0 : 1]} numbers={s.pageNumbers} />
                 }
-                return <ComicPage bookId={book.id} page={sp.pages[0]} />
+                return <ComicPage bookId={book.id} page={sp.pages[0]} numbers={s.pageNumbers} />
               }}
               gutter={s.gutter}
               onMiddleTap={narrow ? delayedToggle : toggleChrome}
