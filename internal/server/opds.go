@@ -667,7 +667,7 @@ func (o *opdsAPI) file(w http.ResponseWriter, r *http.Request) {
 }
 
 // downloadName builds "<title>.<ext>" with a name that is valid on every file system, as the library
-// names its files (Windows-forbidden characters become their fullwidth look-alikes).
+// names its files (Windows-forbidden characters become look-alikes).
 func downloadName(title, format string) string {
 	title = library.SafeName(title)
 	if title == "" {
@@ -676,9 +676,13 @@ func downloadName(title, format string) string {
 	return title + "." + format
 }
 
-// asciiLookalikes maps the fullwidth look-alikes of SafeName to a sensible ASCII fallback.
+// asciiLookalikes maps the look-alikes of SafeName to a sensible ASCII fallback. The fullwidth ones
+// are what older versions made, files may still be named with them.
 var asciiLookalikes = map[rune]string{
-	'／': "-", '＼': "-", '：': " -", '＊': "_", '？': "_", '＂': "'", '＜': "_", '＞': "_", '｜': "-",
+	'\uFE61': "_", '\uA789': " -", '\u01C0': "-", '\u2033': "'", '\u2215': "-", '\u29F5': "-",
+	// ＜ ＞ ？ are the same in both generations.
+	'＜': "_", '＞': "_", '？': "_",
+	'／': "-", '＼': "-", '：': " -", '＊': "_", '＂': "'", '｜': "-",
 }
 
 // contentDisposition returns an attachment header with an ASCII fallback and the RFC 5987 name.

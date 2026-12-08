@@ -151,14 +151,15 @@ func FormatNumber(n float64, width int) string {
 	return ip
 }
 
-// fullwidth maps the characters Windows does not allow in a file name to their fullwidth look-alikes.
-var fullwidth = map[rune]rune{
-	'/': '\uFF0F', '\\': '\uFF3C', ':': '\uFF1A', '*': '\uFF0A', '?': '\uFF1F',
-	'"': '\uFF02', '<': '\uFF1C', '>': '\uFF1E', '|': '\uFF5C',
+// lookalikes maps the characters Windows does not allow in a file name to look-alike characters that it
+// does. "/" gets blanks around it, as the slash is also what separates words ("AC/DC" -> "AC ∕ DC").
+var lookalikes = map[rune]string{
+	'*': "\uFE61", ':': "\uA789", '<': "\uFF1C", '>': "\uFF1E", '?': "\uFF1F",
+	'|': "\u01C0", '"': "\u2033", '/': " \u2215 ", '\\': "\u29F5",
 }
 
 // SafeName makes s usable as one file or folder name on any file system, Windows included: characters
-// Windows forbids become their fullwidth look-alikes ("/" -> "／", ":" -> "："), control characters go,
+// Windows forbids become look-alikes ("/" -> " ∕ ", ":" -> "꞉", "?" -> "？"), control characters go,
 // reserved device names (CON, NUL, COM1, ...) get a "_" appended, there are no leading or trailing dots
 // and blanks, and at most 120 characters.
 func SafeName(s string) string { return safeName(s, 120) }
@@ -167,8 +168,8 @@ func SafeName(s string) string { return safeName(s, 120) }
 func safeName(s string, max int) string {
 	var b strings.Builder
 	for _, r := range s {
-		if f, ok := fullwidth[r]; ok {
-			b.WriteRune(f)
+		if f, ok := lookalikes[r]; ok {
+			b.WriteString(f)
 		} else if !unicode.IsControl(r) {
 			b.WriteRune(r)
 		}
@@ -198,8 +199,8 @@ func cutWords(r []rune, max int) string {
 }
 
 // danglingTail is what a name must not end in: separators and punctuation that lead into more text
-// (also as fullwidth characters, which SafeName makes of ":").
-const danglingTail = " .,;:_-–—，；：、－"
+// (also as the look-alikes SafeName makes of ":", old fullwidth ones included).
+const danglingTail = " .,;:_-–—，；：꞉、－"
 
 const openBrackets, closeBrackets = "([{（［｛", ")]}）］｝"
 
@@ -236,7 +237,7 @@ func shortTitle(s string) string {
 		return s
 	}
 	cut := -1
-	for _, sep := range []string{":", "：", " - ", " – ", " — "} {
+	for _, sep := range []string{":", "꞉", "：", " - ", " – ", " — "} {
 		i := strings.Index(s, sep)
 		if sep == ":" && i >= 0 && !strings.HasPrefix(s[i+1:], " ") {
 			i = -1 // "3:30" is no separator
@@ -275,7 +276,8 @@ func avoidReserved(s string) string {
 func nameKey(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		// "ǀ" (U+01C0) is a letter, but only stands in for "|".
+		if (unicode.IsLetter(r) && r != '\u01C0') || unicode.IsDigit(r) {
 			b.WriteRune(r)
 		}
 	}
