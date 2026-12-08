@@ -7,6 +7,8 @@ import { api, type Book, type Library as Lib, type Paged, type Series } from '..
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { Shelves } from '../components/shelf/Shelf'
 import { segStyle } from '../components/seg'
+import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
+import { useLibrarySearch } from '../components/useLibrarySearch'
 
 const KINDS: Lib['kind'][] = ['book', 'manga', 'comic']
 const PREVIEW = 24
@@ -18,6 +20,7 @@ export default function Library() {
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Lib[]>('GET', '/libraries') })
   const [filter, setFilter] = useState<'all' | Lib['kind']>('all')
   const kinds = KINDS.filter((k) => libs.data?.some((l) => l.kind === k))
+  const search = useLibrarySearch()
   const shown = libs.data?.filter((l) => filter === 'all' || l.kind === filter) ?? []
 
   return (
@@ -26,6 +29,7 @@ export default function Library() {
         <div className="page-head-text">
           <h1 className="page-title">{t('library.title')}</h1>
         </div>
+        <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={t('search.placeholder')} />
         {kinds.length > 1 && (
           <div className="page-actions">
             <div role="group" aria-label={t('library.filter')} className="seg" style={segStyle(kinds.length + 1, ['all', ...kinds].indexOf(filter))}>
@@ -50,13 +54,21 @@ export default function Library() {
           )}
         </p>
       )}
-      <div className="shelves">
-        {shown.map((l) => (
-          <section key={l.id} aria-labelledby={`lib-${l.id}`}>
-            <LibraryShelf library={l} />
-          </section>
-        ))}
-      </div>
+      {search.q ? (
+        <Fade id="results">
+          <SearchResults q={search.q} kind={filter === 'all' ? undefined : filter} />
+        </Fade>
+      ) : (
+        <Fade id="shelves">
+          <div className="shelves">
+            {shown.map((l) => (
+              <section key={l.id} aria-labelledby={`lib-${l.id}`}>
+                <LibraryShelf library={l} />
+              </section>
+            ))}
+          </div>
+        </Fade>
+      )}
     </div>
   )
 }

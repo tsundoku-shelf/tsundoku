@@ -347,6 +347,16 @@
     "papier": "Paper",
     "tusche": "Ink"
   },
+  "search": {
+    "label": "Search",
+    "clear": "Clear search",
+    "placeholder": "Search the library …",
+    "placeholderIn": "Search {{name}} …",
+    "series": "Series",
+    "books": "Volumes",
+    "none": "No results for “{{q}}”",
+    "summary": "{{series}} series, {{books}} volumes found"
+  },
   "library": {
     "markAllRead": "Mark all as read",
     "markAllUnread": "Mark all as unread",

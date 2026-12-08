@@ -40,6 +40,7 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/libraries/{id}", a.getLibrary)
 	r.Get("/libraries/{id}/scan", a.scanStatus)
 	r.Get("/libraries/{id}/series", a.listSeries)
+	r.Get("/search", a.search)
 	r.Get("/series/{id}", a.getSeries)
 	r.Get("/series/{id}/cover", a.seriesCover)
 	r.Put("/series/{id}/read", a.putSeriesRead)

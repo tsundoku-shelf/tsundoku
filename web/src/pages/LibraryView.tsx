@@ -8,6 +8,8 @@ import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { Shelves } from '../components/shelf/Shelf'
+import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
+import { useLibrarySearch } from '../components/useLibrarySearch'
 import { useLoadMore } from '../components/useLoadMore'
 import { BackButton } from './BackButton'
 
@@ -22,6 +24,7 @@ export default function LibraryView() {
   const canRefresh = atLeast(useAuth().data?.user?.role, 'librarian')
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const lib = libs.data?.find((l) => l.id === id)
+  const search = useLibrarySearch()
 
   const q = useInfiniteQuery({
     queryKey: ['library', id, 'items'],
@@ -44,7 +47,7 @@ export default function LibraryView() {
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data])
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = q
-  const sentinel = useLoadMore(() => void fetchNextPage(), !!hasNextPage && !isFetchingNextPage)
+  const sentinel = useLoadMore(() => void fetchNextPage(), !!hasNextPage && !isFetchingNextPage && !search.q)
 
   if (libs.data && !lib) return <Navigate to="/library" replace />
 
@@ -60,6 +63,7 @@ export default function LibraryView() {
             </span>
           )}
         </div>
+        <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={lib ? t('search.placeholderIn', { name: lib.name }) : t('search.placeholder')} />
         {canRefresh && lib && (
           <div className="page-actions">
             <ReviewLink libraryId={lib.id} />
@@ -67,11 +71,19 @@ export default function LibraryView() {
           </div>
         )}
       </div>
-      {q.isError && <p className="error">{t('errors.network')}</p>}
-      {q.isSuccess && items.length === 0 && !hasNextPage && <p className="muted">{t('library.empty')}</p>}
-      <Shelves items={items} size={itemSize} keyOf={itemKey} entry={entry} />
-      <div ref={sentinel} className="sentinel" aria-hidden="true" />
-      {isFetchingNextPage && <p className="muted" aria-busy>{t('library.loading')}</p>}
+      {search.q ? (
+        <Fade id="results">
+          <SearchResults q={search.q} library={id} />
+        </Fade>
+      ) : (
+        <Fade id="shelves">
+          {q.isError && <p className="error">{t('errors.network')}</p>}
+          {q.isSuccess && items.length === 0 && !hasNextPage && <p className="muted">{t('library.empty')}</p>}
+          <Shelves items={items} size={itemSize} keyOf={itemKey} entry={entry} />
+          <div ref={sentinel} className="sentinel" aria-hidden="true" />
+          {isFetchingNextPage && <p className="muted" aria-busy>{t('library.loading')}</p>}
+        </Fade>
+      )}
     </div>
   )
 }
