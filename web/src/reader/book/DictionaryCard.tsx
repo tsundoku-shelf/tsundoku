@@ -7,6 +7,7 @@ import { api, ApiError, type DictionaryResult } from '../../api'
 import { ExternalIcon } from '../../components/icons'
 import { IconClose } from '../icons'
 import type { WordHit } from './controller'
+import { posLabel, tagLabel } from './dictionaryLabels'
 
 const SHOWN = 3
 const GAP = 10
@@ -79,7 +80,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
           <span className="bk-dict-word" lang={lang}>
             {res?.found ? res.word : hit.word}
           </span>
-          {res?.found && head && <span className="bk-dict-pos">{[...new Set(res.entries.map((e) => e.pos))].join(' · ')}</span>}
+          {res?.found && head && <span className="bk-dict-pos">{[...new Set(res.entries.map((e) => posLabel(t, e.pos)))].join(' · ')}</span>}
         </div>
         {!phone && (
           <button type="button" className="btn icon rd-ib bk-dict-x" aria-label={t('dictionary.card.close')} onClick={onClose}>
@@ -124,7 +125,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
           {res.form_of && (
             <p className="bk-dict-form">
               {t('dictionary.card.formOf', { lemma: res.form_of.lemma })}
-              {res.form_of.tags && res.form_of.tags.length > 0 && <span className="bk-dict-tags"> · {res.form_of.tags.slice(0, 4).join(', ')}</span>}
+              {res.form_of.tags && res.form_of.tags.length > 0 && <span className="bk-dict-tags"> · {res.form_of.tags.slice(0, 4).map((x) => tagLabel(t, x)).join(', ')}</span>}
             </p>
           )}
           {res.compound && (
@@ -136,12 +137,12 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
               if (mine.length === 0) return null
               return (
                 <section key={ei}>
-                  {res.entries.length > 1 && <h3 className="bk-dict-pos-h">{e.pos}</h3>}
+                  {res.entries.length > 1 && <h3 className="bk-dict-pos-h">{posLabel(t, e.pos)}</h3>}
                   <ol start={1}>
                     {mine.map(({ s, si }) => (
                       <li key={si}>
                         <span className="bk-dict-gloss">
-                          {s.tags && s.tags.filter((x) => x !== 'form-of').length > 0 && <span className="bk-dict-tag">{s.tags.filter((x) => x !== 'form-of').slice(0, 2).join(', ')} </span>}
+                          {s.tags && s.tags.filter((x) => x !== 'form-of').length > 0 && <span className="bk-dict-tag">{s.tags.filter((x) => x !== 'form-of').slice(0, 2).map((x) => tagLabel(t, x)).join(', ')} </span>}
                           {s.gloss}
                         </span>
                         {s.example && <span className="bk-dict-ex">{s.example}</span>}
