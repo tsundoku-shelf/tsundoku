@@ -70,7 +70,6 @@ function ProwlarrForm({ stored, saved, setSaved }: { stored: ProwlarrSettings; s
   const tree = useQuery({
     queryKey: [...categoriesKey, stored.base_url, stored.has_api_key],
     queryFn: () => api<CategoryTree>('POST', '/requests/prowlarr/categories', {}),
-    enabled: stored.configured,
     staleTime: 5 * 60_000,
     retry: false,
   })
