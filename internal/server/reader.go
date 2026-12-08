@@ -777,6 +777,8 @@ func (a *readerAPI) putProgress(w http.ResponseWriter, r *http.Request) {
 		Locator   string   `json:"locator"`
 		Percent   *float64 `json:"percent"`
 		Completed *bool    `json:"completed"`
+		// UpdatedAt (RFC 3339) is when the position was read; set by a client that was offline.
+		UpdatedAt *string `json:"updated_at"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -793,11 +795,27 @@ func (a *readerAPI) putProgress(w http.ResponseWriter, r *http.Request) {
 	if in.Completed != nil {
 		completed = *in.Completed
 	}
+	// Without updated_at the position is stored as of now and always wins. With it (an offline
+	// client catching up) a time ahead of the server clock is clamped to now and the row is only replaced by a newer reading.
+	var at any
+	if in.UpdatedAt != nil {
+		t, err := time.Parse(time.RFC3339, *in.UpdatedAt)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "updated_at must be an RFC 3339 time")
+			return
+		}
+		now := time.Now().UTC()
+		if t.After(now) {
+			t = now
+		}
+		at = t.UTC().Format("2006-01-02 15:04:05")
+	}
 	_, err := a.db.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
-		VALUES (?, ?, ?, ?, ?, datetime('now'))
+		VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
 		ON CONFLICT (user_id, book_id) DO UPDATE SET locator = excluded.locator, percent = excluded.percent,
-			completed = excluded.completed, updated_at = excluded.updated_at`,
-		currentUser(r).ID, b.id, in.Locator, *in.Percent, completed)
+			completed = excluded.completed, updated_at = excluded.updated_at
+		WHERE ? IS NULL OR excluded.updated_at >= read_progress.updated_at`,
+		currentUser(r).ID, b.id, in.Locator, *in.Percent, completed, at, at)
 	if err != nil {
 		serverError(w, err)
 		return
