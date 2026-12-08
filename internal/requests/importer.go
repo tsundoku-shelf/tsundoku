@@ -155,6 +155,7 @@ func (s *Service) ImportOne(ctx context.Context, r *Request) {
 			return
 		}
 		s.afterImport(ctx, r)
+		s.cleanupDownload(ctx, r)
 	}
 }
 
