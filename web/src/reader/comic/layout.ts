@@ -87,24 +87,25 @@ export type Dimensions = {
   top?: number
 }
 
-/** Height of the strip under each page that holds the page number. */
+/** Height of the strip under each page that holds the page number (none when numbers are off). */
 export const NUM_H = 22
 
 /** Size of one page box so that a spread of `slots` pages fits (fit height) or fills the width (fit width). */
-export function pageDimensions(w: number, h: number, ratio: number, slots: 1 | 2, fit: 'height' | 'width'): Dimensions {
+export function pageDimensions(w: number, h: number, ratio: number, slots: 1 | 2, fit: 'height' | 'width', numbers = true): Dimensions {
+  const numH = numbers ? NUM_H : 0
   const padX = w < 700 ? 0 : 24
   const padY = Math.round(Math.min(28, Math.max(8, h * 0.03)))
   const fitW = (w - 2 * padX) / slots
   if (fit === 'width') {
     const pageW = Math.max(120, Math.floor(fitW))
-    const pageH = Math.round(pageW / ratio) + NUM_H
+    const pageH = Math.round(pageW / ratio) + numH
     return pageH + 48 > h ? { pageW, pageH, contentH: pageH + 48, top: 24 } : { pageW, pageH }
   }
   const availH = Math.max(160, h - 2 * padY)
-  let pageW = Math.floor((availH - NUM_H) * ratio)
+  let pageW = Math.floor((availH - numH) * ratio)
   if (pageW > fitW) pageW = Math.floor(fitW)
   pageW = Math.max(80, pageW)
-  return { pageW, pageH: Math.round(pageW / ratio) + NUM_H }
+  return { pageW, pageH: Math.round(pageW / ratio) + numH }
 }
 
 /** One page per screen on a phone: fitted to the width, or to the height when the page is taller than the screen. The page number lies on the page. */

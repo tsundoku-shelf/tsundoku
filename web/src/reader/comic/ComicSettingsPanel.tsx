@@ -94,10 +94,6 @@ export function ComicSettingsPanel({ api, type, pdf }: { api: ReaderSettingsApi<
         <div className="rd-switches">
           {s.pages !== 'single' && <Switch label={t('reader.coverAlone')} checked={s.coverAlone} onChange={(coverAlone) => set({ coverAlone })} />}
           <Switch label={t('reader.gutter')} checked={s.gutter} onChange={(gutter) => set({ gutter })} />
-        </div>
-      )}
-      {pdf && (
-        <div className="rd-switches">
           <Switch label={t('reader.pageNumbers')} checked={s.pageNumbers} onChange={(pageNumbers) => set({ pageNumbers })} />
         </div>
       )}
