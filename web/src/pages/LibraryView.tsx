@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth, atLeast } from '../auth'
@@ -44,9 +44,34 @@ export default function LibraryView() {
     },
   })
 
-  const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data])
+  // Offset paging shifts when a scan adds or removes entries between two pages: a row can then come twice (the
+  // duplicate is dropped here) or be skipped (see the refetch below).
+  const items = useMemo(() => {
+    const seen = new Set<string>()
+    return (q.data?.pages.flatMap((p) => p.items) ?? []).filter((it) => {
+      const k = itemKey(it)
+      return !seen.has(k) && !!seen.add(k)
+    })
+  }, [q.data])
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = q
+  // Once everything is loaded the counts must match what the server last reported; if not (data moved while we
+  // paged), reload all pages from the start once, which gives a consistent snapshot.
+  const repairs = useRef({ id, n: 0 })
+  useEffect(() => {
+    if (repairs.current.id !== id) repairs.current = { id, n: 0 }
+    if (!q.data || hasNextPage || q.isFetching || repairs.current.n >= 2) return
+    const count = (type: LibraryItem['type']) => items.filter((it) => it.type === type).length
+    const last = (phase: Param['phase']) => q.data.pages.findLast((p) => p.param.phase === phase)
+    const bad = (phase: Param['phase'], type: LibraryItem['type']) => {
+      const p = last(phase)
+      return !!p && count(type) !== p.total
+    }
+    if (bad('series', 'series') || bad('books', 'book')) {
+      repairs.current.n++
+      void q.refetch()
+    }
+  }, [q, id, items, hasNextPage])
   const sentinel = useLoadMore(() => void fetchNextPage(), !!hasNextPage && !isFetchingNextPage && !search.q)
 
   if (libs.data && !lib) return <Navigate to="/library" replace />

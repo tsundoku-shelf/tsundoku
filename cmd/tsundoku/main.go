@@ -138,7 +138,7 @@ func run() error {
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
-			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org,
+			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org, Gate: gate,
 			DisableKoboStoreProxy: !cfg.KoboStoreProxy,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

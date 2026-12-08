@@ -234,6 +234,8 @@
   --ui-primary-shadow-hover: 6px 6px 0 var(--ink);
   --ui-row-shadow: 3px 3px 0 var(--ink);
   --ui-chip-radius: 0;
+  --ui-chk-border: var(--ink);
+  --ui-chk-shadow: 2px 2px 0 var(--ink);
   --ui-chip-border: 2px solid var(--ink);
   --ui-chip-bg: var(--surface);
   --ui-chip-fg: var(--ink);

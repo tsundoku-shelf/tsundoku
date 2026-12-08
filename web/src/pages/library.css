@@ -4,6 +4,8 @@
 .page-wide .shelves { gap: 4px; }
 .page-wide .section-head { margin-bottom: 4px; }
 .section-head .meta { font-size: 13px; color: var(--muted); }
+/* Overview shelves show only a preview; this button leads to the whole library. */
+.shelf-more { max-width: 100%; height: auto; min-height: 42px; margin: 6px 0 0; padding: 8px 16px; white-space: normal; text-align: center; }
 
 /* Series card: cover, summary, facts */
 .series-card {

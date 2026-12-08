@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -121,6 +122,17 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 		return id, nil
 	}
 
+	if it.pi.SeriesDir != "" {
+		// A series made by hand ("manual:<title>") that now has a folder of its own, after organising moved
+		// its books there, becomes the series of that folder instead of a second one.
+		if id, err := w.adoptManualSeries(ctx, key, title, folder); err != nil {
+			return 0, err
+		} else if id != 0 {
+			w.seriesIDs[key] = id
+			return id, nil
+		}
+	}
+
 	var authorID any
 	if it.pi.Author != "" {
 		id, err := w.authorID(ctx, it.pi.Author)
@@ -160,6 +172,37 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	return id, nil
 }
 
+// adoptManualSeries gives the folder key to a hand-made series of the library with the same title (case,
+// punctuation and spacing aside), unless the folder already has a series. It returns 0 if none was adopted.
+func (w *writer) adoptManualSeries(ctx context.Context, key, title, folder string) (int64, error) {
+	var n int
+	if err := w.tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM series WHERE library_id = ? AND scan_key = ?`, w.lib.ID, key).Scan(&n); err != nil || n > 0 {
+		return 0, err
+	}
+	rows, err := w.tx.QueryContext(ctx, `SELECT id, title FROM series WHERE library_id = ? AND scan_key LIKE 'manual:%' ORDER BY id`, w.lib.ID)
+	if err != nil {
+		return 0, err
+	}
+	var found int64
+	for rows.Next() {
+		var id int64
+		var t string
+		if err := rows.Scan(&id, &t); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if found == 0 && nameKey(t) == nameKey(title) && nameKey(t) != "" {
+			found = id
+		}
+	}
+	rows.Close()
+	if found == 0 {
+		return 0, nil
+	}
+	_, err = w.tx.ExecContext(ctx, `UPDATE series SET scan_key = ?, folder = ? WHERE id = ?`, key, nullStr(folder), found)
+	return found, err
+}
+
 // seriesIsAuthor reports whether the embedded series is just the name of an author of the book.
 func (it *item) seriesIsAuthor() bool {
 	names := []string{it.pi.Author}
@@ -179,14 +222,31 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 			WHERE id = ?`, it.size, it.mtime, nullStr(it.hash), it.bookID)
 		return it.bookID, err
 	}
-	seriesID, err := w.seriesFor(ctx, &it)
-	if err != nil {
-		return 0, err
+	// A person chose the series (or none) and the number of this book: that stays, whatever the file says.
+	var pinned bool
+	var pinnedSeries sql.NullInt64
+	var pinnedNumber sql.NullFloat64
+	if it.bookID != 0 {
+		if err := w.tx.QueryRowContext(ctx, `SELECT series_manual, series_id, number FROM books WHERE id = ?`, it.bookID).
+			Scan(&pinned, &pinnedSeries, &pinnedNumber); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return 0, err
+		}
 	}
 	var series any
-	if seriesID != 0 {
-		series = seriesID
+	if pinned {
+		if pinnedSeries.Valid {
+			series = pinnedSeries.Int64
+		}
+	} else {
+		seriesID, err := w.seriesFor(ctx, &it)
+		if err != nil {
+			return 0, err
+		}
+		if seriesID != 0 {
+			series = seriesID
+		}
 	}
+	var err error
 
 	m := it.meta
 	title := m.Title
@@ -203,6 +263,13 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 		w.s.log().Info("scan: embedded number disagrees with the file name, using the file name",
 			"path", it.path, "embedded", *number, "file_name", *it.pi.Number)
 		number = it.pi.Number
+	}
+	if pinned {
+		number = nil
+		if pinnedNumber.Valid {
+			n := pinnedNumber.Float64
+			number = &n
+		}
 	}
 	year := m.Year
 	if year == 0 {
@@ -256,6 +323,13 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 		// The file's values replaced everything a metadata provider had written for this volume.
 		if _, err := w.tx.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = 'book' AND target_id = ?`, it.bookID); err != nil {
 			return 0, err
+		}
+		if pinned && pinnedNumber.Valid {
+			if _, err := w.tx.ExecContext(ctx, `
+				INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES ('book', ?, 'number', '', 'manual')`,
+				it.bookID); err != nil {
+				return 0, err
+			}
 		}
 	}
 

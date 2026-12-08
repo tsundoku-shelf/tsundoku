@@ -217,6 +217,11 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		}
 	}
 
+	excl, err := s.loadExclusions(ctx, lib.ID)
+	if err != nil {
+		return res, err
+	}
+
 	// 1. Walk the folders and find new and changed files.
 	progress("walking", 0, 0)
 	var jobs []job
@@ -265,6 +270,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			info, err := d.Info()
 			if err != nil {
 				return nil
+			}
+			if excl.paths[p] {
+				return nil // deleted by hand from a read-only library: stays on disk, stays hidden
 			}
 			seen[p] = true
 			if len(seen)%1000 == 0 {
@@ -351,6 +359,15 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			}
 		}
 		isNew := it.bookID == 0
+		if isNew && it.hash != "" && excl.hashes[it.hash] {
+			// A hidden file that was renamed or moved: remember the new path, so later scans skip it unread.
+			if _, err := w.tx.ExecContext(ctx, `
+				INSERT OR IGNORE INTO book_exclusions (library_id, path, file_hash) VALUES (?, ?, ?)`,
+				lib.ID, it.path, it.hash); err != nil {
+				return res, err
+			}
+			continue
+		}
 		id, err := w.store(ctx, it)
 		if err != nil {
 			return res, fmt.Errorf("store %s: %w", it.path, err)
@@ -443,6 +460,7 @@ type numberFix struct {
 // edited by hand, locked, or written by a provider are left alone.
 func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error {
 	const free = `
+		  AND series_manual = 0
 		  AND NOT EXISTS (SELECT 1 FROM book_locked_fields WHERE book_id = books.id AND field = ?)
 		  AND NOT EXISTS (SELECT 1 FROM metadata_field_sources WHERE target_type = 'book' AND target_id = books.id AND field = ?)`
 	for _, f := range fixes {
@@ -470,6 +488,32 @@ func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error
 		}
 	}
 	return nil
+}
+
+// exclusions are the files of a library that a person deleted from Tsundoku (book_exclusions).
+type exclusions struct {
+	paths  map[string]bool
+	hashes map[string]bool
+}
+
+func (s *Scanner) loadExclusions(ctx context.Context, libID int64) (exclusions, error) {
+	ex := exclusions{paths: map[string]bool{}, hashes: map[string]bool{}}
+	rows, err := s.DB.QueryContext(ctx, `SELECT path, COALESCE(file_hash, '') FROM book_exclusions WHERE library_id = ?`, libID)
+	if err != nil {
+		return ex, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p, h string
+		if err := rows.Scan(&p, &h); err != nil {
+			return ex, err
+		}
+		ex.paths[p] = true
+		if h != "" {
+			ex.hashes[h] = true
+		}
+	}
+	return ex, rows.Err()
 }
 
 func (s *Scanner) loadBooks(ctx context.Context, libID int64) (map[string]*existingBook, error) {

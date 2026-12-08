@@ -236,6 +236,7 @@ export default function SeriesPage() {
                     replace
                     onEdit={canEdit ? () => setEditing({ type: 'book', id: detail.id, title: detail.title }) : undefined}
                     onClose={closeDetail}
+                    manage={canEdit}
                   />
                 </motion.div>
               ) : (

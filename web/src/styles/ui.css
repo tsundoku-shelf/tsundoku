@@ -99,14 +99,24 @@ button.chip { cursor: pointer; }
 
 /* ---------- Checkbox: <input type="checkbox" class="chk">. Checked is a filled box with a check mark, never a coloured ring. ---------- */
 .chk {
-  appearance: none; position: relative; flex: none; width: 22px; height: 22px; margin: 0; padding: 0; cursor: pointer;
-  background: var(--surface); border: var(--ui-border); border-radius: var(--ui-chip-radius); transition: background 0.15s;
+  appearance: none; position: relative; flex: none; display: inline-block; box-sizing: border-box; width: 22px; height: 22px; margin: 0; padding: 0; cursor: pointer;
+  background: var(--surface); border: var(--ui-border); border-radius: var(--ui-chip-radius); box-shadow: var(--ui-chk-shadow, none);
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.12s, translate 0.12s;
 }
-.chk:checked { background: var(--accent); }
-.chk:checked::after { content: ''; position: absolute; left: 5px; top: 5px; width: 9px; height: 5px; border: solid var(--on-accent); border-width: 0 0 2.5px 2.5px; rotate: -45deg; }
+/* The check mark is always there and fades and scales in; it is centred by the box, not by pixel offsets. */
+.chk::after {
+  content: ''; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 11px; height: 6px;
+  border: solid var(--on-accent); border-width: 0 0 2.5px 2.5px; opacity: 0;
+  translate: -50% -68%; rotate: -45deg; scale: 0.5; transition: opacity 0.12s, scale 0.16s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.chk:hover:not(:disabled, :checked) { border-color: var(--accent); background: var(--surface-2); }
+.chk:checked { background: var(--accent); border-color: var(--ui-chk-border, var(--accent)); }
+.chk:checked::after { opacity: 1; scale: 1; }
+.chk:checked:hover:not(:disabled) { filter: brightness(1.06); }
 .chk:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .chk:disabled { opacity: 0.45; cursor: default; }
-.check-row, .form label.check-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 14.5px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .chk, .chk::after { transition: none; } }
+.check-row, .form label.check-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 14.5px; line-height: 1.35; cursor: pointer; }
 
 /* ---------- Switch: <button class="switch" role="switch" aria-checked="true"> ---------- */
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; cursor: pointer; }
