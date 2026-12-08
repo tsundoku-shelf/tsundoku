@@ -901,7 +901,7 @@ func TestPlanTrimsLongTitles(t *testing.T) {
 	if it := m["x/Beikost.epub"]; it.To != "Anna Autor/Breifrei oder Löffel.epub" {
 		t.Errorf("%+v", it)
 	}
-	if it := m["x/Garen.epub"]; it.To != "Anna Autor/Garen： First Shield.epub" {
+	if it := m["x/Garen.epub"]; it.To != "Anna Autor/Garen꞉ First Shield.epub" {
 		t.Errorf("%+v", it)
 	}
 }

@@ -66,7 +66,7 @@ func TestReconcileAuthors(t *testing.T) {
 
 func TestSafeNameEndings(t *testing.T) {
 	for in, want := range map[string]string{
-		"Garen: First Shield":            "Garen： First Shield",
+		"Garen: First Shield":            "Garen꞉ First Shield",
 		"Trailing comma,":                "Trailing comma",
 		"Dash -":                         "Dash",
 		"Title (Das Grundlagenbuch für,": "Title",
@@ -74,7 +74,7 @@ func TestSafeNameEndings(t *testing.T) {
 		"Who Am I?":                      "Who Am I？",
 		"Ends with colon:":               "Ends with colon",
 		"Open [bracket and: ":            "Open",
-		"a   b  \\ c":                    "a b ＼ c",
+		"a   b  \\ c":                    "a b ⧵ c",
 	} {
 		if got := SafeName(in); got != want {
 			t.Errorf("SafeName(%q) = %q, want %q", in, got, want)
@@ -90,7 +90,7 @@ func TestSafeNameEndings(t *testing.T) {
 func TestTitleNameDropsLongSubtitles(t *testing.T) {
 	long := "Breifrei oder Löffel: Das Grundlagenbuch für den Beikoststart, mit vielen Rezepten und Tipps für Eltern"
 	for in, want := range map[string]string{
-		"Short: Subtitle": "Short： Subtitle",
+		"Short: Subtitle": "Short꞉ Subtitle",
 		long:              "Breifrei oder Löffel",
 		"Der lange Titel - Ein sehr langer Untertitel, der über das Limit hinausgeht und nicht endet, nie":  "Der lange Titel",
 		"Ein langer Titel：Mit fullwidth Untertitel, der weit über das erlaubte Limit hinausgeht und weiter": "Ein langer Titel",

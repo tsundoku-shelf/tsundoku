@@ -567,13 +567,13 @@ func TestOPDSDownload(t *testing.T) {
 
 	// file names
 	got := contentDisposition(downloadName(`Ä/ö: "q"?`, "epub"))
-	if !strings.Contains(got, `filename="_-_ - 'q'_.epub"`) || !strings.Contains(got, "filename*=UTF-8''%C3%84%EF%BC%8F") {
+	if !strings.Contains(got, `filename="_ - _ - 'q'_.epub"`) || !strings.Contains(got, "filename*=UTF-8''%C3%84%20%E2%88%95%20") {
 		t.Errorf("name: %q", got)
 	}
 	if got := downloadName("CON", "epub"); got != "CON_.epub" {
 		t.Errorf("name %q", got)
 	}
-	if got := downloadName("../..", "pdf"); got != "／.pdf" {
+	if got := downloadName("../..", "pdf"); got != "∕.pdf" {
 		t.Errorf("name %q", got)
 	}
 }
@@ -626,5 +626,19 @@ func TestOPDSPages(t *testing.T) {
 	var n int
 	if err := e.db.QueryRow(`SELECT COUNT(*) FROM read_progress`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("fetching pages wrote progress: %d %v", n, err)
+	}
+}
+
+func TestContentDispositionLookalikeFallbacks(t *testing.T) {
+	for in, want := range map[string]string{
+		"a*b": "a_b", "a:b": "a -b", "a<b>c": "a_b_c", "a?b": "a_b", "a|b": "a-b", `a"b`: "a'b",
+		"a/b": "a - b", `a\b`: "a-b", "AC/DC": "AC - DC",
+		// Names made by older versions.
+		"a／b": "a-b", "a：b": "a -b", "a＊b": "a_b", "a｜b": "a-b", "a＂b": "a'b", "a＼b": "a-b",
+	} {
+		got := contentDisposition(downloadName(in, "epub"))
+		if !strings.HasPrefix(got, `attachment; filename="`+want+`.epub"`) {
+			t.Errorf("%q: %s, want fallback %q", in, got, want)
+		}
 	}
 }
