@@ -1,12 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../api'
+import { updateCachedProgress } from '../offline/cache'
+import { queueProgress } from '../offline/progressQueue'
 
 const DELAY = 1000
 
 /**
  * Saves the reading position: debounced while reading, immediately when the page is hidden or
  * closed (keepalive fetch) and on leaving the reader. Lists that show progress are refreshed on exit.
+ * A position that cannot be sent (offline, server unreachable) goes to the offline queue and is sent
+ * later (offline/sync.ts); a downloaded book also keeps it for reopening offline.
  */
 export function useProgressSaver(bookId: number) {
   const qc = useQueryClient()
@@ -22,6 +26,10 @@ export function useProgressSaver(bookId: number) {
       if (!p || p.locator === sent.current) return Promise.resolve()
       sent.current = p.locator
       const body = { locator: p.locator, percent: Math.min(1, Math.max(0, p.percent)) }
+      const readAt = new Date().toISOString()
+      void updateCachedProgress(bookId, body.locator, body.percent, readAt)
+      const later = () => queueProgress({ bookId, locator: body.locator, percent: body.percent, updatedAt: readAt })
+      if (!navigator.onLine) return later()
       if (keepalive) {
         return fetch(`/api/v1/books/${bookId}/progress`, {
           method: 'PUT',
@@ -29,9 +37,11 @@ export function useProgressSaver(bookId: number) {
           keepalive: true,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        }).then(() => {}, () => {})
+        }).then(() => {}, later)
       }
-      return api('PUT', `/books/${bookId}/progress`, body).catch(() => {
+      return api('PUT', `/books/${bookId}/progress`, body).catch((e) => {
+        // A refusal by the server is not retried; only a connection that failed.
+        if (e instanceof TypeError) return later()
         sent.current = null
       })
     },

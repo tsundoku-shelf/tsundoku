@@ -4,6 +4,7 @@ import { useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, type Book, type Library, type User } from '../api'
+import { InstallHint } from '../pwa/InstallHint'
 import { NewVolumes } from '../components/NewVolumes'
 import { Spotlight } from '../components/Spotlight'
 import { Cover } from '../components/shelf/Cover'
@@ -70,6 +71,8 @@ export default function Home({ user }: { user: User }) {
           <ShelfBoard />
         </div>
       </section>
+
+      <InstallHint />
 
       <div className="home-grid">
         <div ref={main} className="home-main">

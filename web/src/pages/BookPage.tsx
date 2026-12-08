@@ -7,6 +7,7 @@ import { atLeast, useAuth } from '../auth'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { PencilIcon } from '../components/icons'
 import { BookDetail, ReadButton, ReadToggle } from '../components/BookDetail'
+import { OfflineButton } from '../components/OfflineButton'
 import { bookMeta } from '../components/bookMeta'
 import { BackButton } from './BackButton'
 
@@ -46,6 +47,7 @@ export default function BookPage() {
               </button>
             )}
             <ReadToggle book={book} />
+            <OfflineButton book={book} />
             <ReadButton book={book} />
           </div>
         )}

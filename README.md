@@ -21,7 +21,7 @@ that runs in the browser as an **installable PWA**.
 - **Kobo sync**: EPUB books as KEPUB, covers and reading progress, both ways ([how](docs/kobo.md))
 - **Multiple users** with roles, their own reading progress and reader settings
 - **Multiple languages** in the UI
-- **PWA**: installable, read offline
+- **PWA**: install on your phone's home screen, save several books for offline reading ([how](docs/offline.md))
 - **OPDS** catalog for e-reader and comic apps, including page streaming ([how](docs/opds.md))
 - later: Kobo sync
 

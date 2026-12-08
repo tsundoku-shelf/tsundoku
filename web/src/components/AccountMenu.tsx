@@ -5,10 +5,13 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { api, type User } from '../api'
 import { atLeast, useResetSession, useSetTheme } from '../auth'
+import { forgetUser } from '../offline/session'
+import { installable, promptInstall, useInstall } from '../pwa/install'
+import { InstallSheet } from '../pwa/InstallSheet'
 import { themes } from '../themes'
 import { Avatar } from './Avatar'
 import { ColorModeControl } from './ColorModeControl'
-import { ConvertIcon, DownloadIcon, LibrariesIcon, LogoutIcon, TagIcon, UserIcon, UsersIcon } from './icons'
+import { ConvertIcon, DownloadIcon, LibrariesIcon, LogoutIcon, OfflineIcon, PhoneIcon, TagIcon, UserIcon, UsersIcon } from './icons'
 import './accountmenu.css'
 
 /** The avatar in the header and the menu below it: account, theme switch, admin links, sign out. */
@@ -17,7 +20,14 @@ export function AccountMenu({ user }: { user: User }) {
   const reduce = useReducedMotion()
   const { pathname } = useLocation()
   const reset = useResetSession()
-  const logout = useMutation({ mutationFn: () => api('POST', '/auth/logout'), onSettled: reset })
+  // Signing out also deletes the books saved on this device (shared devices).
+  const logout = useMutation({
+    mutationFn: () => api('POST', '/auth/logout'),
+    onSuccess: forgetUser,
+    onSettled: reset,
+  })
+  const install = useInstall()
+  const [steps, setSteps] = useState(false)
   const setTheme = useSetTheme()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -118,6 +128,26 @@ export function AccountMenu({ user }: { user: User }) {
               <UserIcon />
               {t('nav.myAccount')}
             </Link>
+            <Link to="/offline" className="am-item" role="menuitem" tabIndex={-1} onClick={() => close(false)}>
+              <OfflineIcon size={18} />
+              {t('nav.onDevice')}
+            </Link>
+            {installable(install) && (
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="am-item"
+                onClick={() => {
+                  close(false)
+                  if (install.canPrompt) void promptInstall()
+                  else setSteps(true)
+                }}
+              >
+                <PhoneIcon />
+                {t('nav.install')}
+              </button>
+            )}
             {atLeast(user.role, 'librarian') && (
               <Link to="/conversions" className="am-item" role="menuitem" tabIndex={-1} onClick={() => close(false)}>
                 <ConvertIcon />
@@ -179,6 +209,7 @@ export function AccountMenu({ user }: { user: User }) {
           </motion.div>
         )}
       </AnimatePresence>
+      <InstallSheet open={steps} onClose={() => setSteps(false)} />
     </div>
   )
 }

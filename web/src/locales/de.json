@@ -15,7 +15,9 @@
     "myAccount": "Mein Konto",
     "admin": "Verwaltung",
     "requests": "Requests",
-    "libraries": "Bibliotheken"
+    "libraries": "Bibliotheken",
+    "onDevice": "Auf diesem Gerät",
+    "install": "App installieren"
   },
   "fields": {
     "username": "Benutzername",
@@ -1058,7 +1060,12 @@
       "unknownError": "Der Anbieter hat nicht geantwortet. Später erneut versuchen.",
       "finish": "Fertig",
       "background": "Im Hintergrund weiter",
-      "chip": { "running": "Wird geholt", "done": "Fertig", "failed": "Fehlgeschlagen", "open": "Fortschritt des Treffers anzeigen" },
+      "chip": {
+        "running": "Wird geholt",
+        "done": "Fertig",
+        "failed": "Fehlgeschlagen",
+        "open": "Fortschritt des Treffers anzeigen"
+      },
       "fresh": "neu",
       "freshTitle": "Neu von {{provider}}"
     },
@@ -1761,5 +1768,69 @@
       "language": "Sprache",
       "ageRating": "Altersfreigabe"
     }
+  },
+  "install": {
+    "hintTitle": "Tsundoku installieren",
+    "hintText": "Leg die App auf deinen Home-Bildschirm: Vollbild, schneller Start, und gespeicherte Bücher kannst du offline lesen.",
+    "action": "Installieren",
+    "how": "So geht’s",
+    "dismiss": "Ausblenden",
+    "ios": {
+      "title": "Auf iPhone oder iPad installieren",
+      "intro": "Safari hat keinen Installieren-Knopf. So legst du Tsundoku auf den Home-Bildschirm:",
+      "step1": "Tippe in der Safari-Leiste auf „Teilen“.",
+      "step2": "Scrolle nach unten und wähle „Zum Home-Bildschirm“.",
+      "step3": "Tippe auf „Hinzufügen“. Tsundoku öffnet sich jetzt wie eine App.",
+      "note": "Du siehst „Teilen“ nicht? Öffne diese Seite in Safari."
+    }
+  },
+  "offline": {
+    "title": "Auf diesem Gerät",
+    "meta_one": "{{count}} Buch · {{size}}",
+    "meta_other": "{{count}} Bücher · {{size}}",
+    "save": "Offline speichern",
+    "saveShort": "Offline",
+    "update": "Offline-Kopie aktualisieren",
+    "updateShort": "Aktualisieren",
+    "saving": "Lädt … {{percent}} %",
+    "queued": "Wartet …",
+    "cancel": "Download abbrechen",
+    "saved": "Auf dem Gerät",
+    "savedShort": "Gespeichert",
+    "remove": "Vom Gerät entfernen",
+    "removeBook": "{{title}} vom Gerät entfernen",
+    "failed": {
+      "quota": "Nicht genug Speicherplatz auf diesem Gerät.",
+      "network": "Der Download wurde unterbrochen: keine Verbindung.",
+      "unsupported": "Dieses Format lässt sich offline nicht lesen.",
+      "failed": "Der Download ist fehlgeschlagen."
+    },
+    "series": {
+      "save": "Ungelesene Bände offline speichern",
+      "saving": "Lädt … {{percent}} %",
+      "done": "Ungelesene Bände auf dem Gerät"
+    },
+    "downloads": "Downloads",
+    "removeAll": "Alle entfernen",
+    "removeAllAsk": "Alle gespeicherten Bücher von diesem Gerät entfernen?",
+    "storage": {
+      "title": "Speicher",
+      "of": "{{used}} belegt von etwa {{quota}} verfügbar",
+      "books": "Gespeicherte Bücher: {{size}}",
+      "note": "Dein Browser kann den Speicher einer Seite freigeben, die lange nicht benutzt wurde. Öffne die App auf dem iPhone deshalb ab und zu."
+    },
+    "sync": {
+      "title": "Synchronisierung",
+      "done": "Alles synchronisiert",
+      "pending_one": "{{count}} Fortschritt wartet auf Synchronisierung",
+      "pending_other": "{{count}} Fortschritte warten auf Synchronisierung",
+      "now": "Jetzt synchronisieren"
+    },
+    "empty": {
+      "title": "Noch nichts gespeichert",
+      "text": "Öffne ein Buch oder eine Reihe und wähle „Offline speichern“. Gespeicherte Bücher lassen sich ohne Verbindung lesen, und dein Fortschritt wird abgeglichen, sobald du wieder online bist.",
+      "action": "Zur Bibliothek"
+    },
+    "banner": "Du bist offline. Auf diesem Gerät gespeicherte Bücher kannst du weiterlesen."
   }
 }
