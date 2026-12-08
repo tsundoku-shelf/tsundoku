@@ -352,3 +352,33 @@ export function markRead(bookId: number, read: boolean) {
 export function markSeriesRead(seriesId: number, read: boolean) {
   return api<{ changed: number }>('PUT', `/series/${seriesId}/read`, { read })
 }
+
+/** GET /dictionaries: one offline dictionary per language. */
+export type DictionaryStatus = {
+  lang: string
+  name: string
+  state: 'not_installed' | 'installing' | 'installed' | 'failed'
+  bytes_read?: number
+  bytes_total?: number
+  entries: number
+  forms: number
+  size_bytes?: number
+  source: string
+  installed_at?: string
+  error?: string
+  license: string
+}
+
+export type DictionarySense = { gloss: string; example?: string; tags?: string[] }
+export type DictionaryEntry = { word: string; pos: string; senses: DictionarySense[]; url: string }
+/** GET /dictionary/lookup. `found` is false for an unknown word. */
+export type DictionaryResult = {
+  lang: string
+  query: string
+  found: boolean
+  word?: string
+  entries: DictionaryEntry[]
+  form_of?: { form: string; lemma: string; tags?: string[] }
+  compound?: { parts: string[]; head: string }
+  attribution?: { source: string; license: string; url: string }
+}

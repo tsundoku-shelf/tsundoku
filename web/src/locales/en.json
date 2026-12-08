@@ -15,7 +15,8 @@
     "myAccount": "My account",
     "admin": "Administration",
     "requests": "Requests",
-    "libraries": "Libraries"
+    "libraries": "Libraries",
+    "dictionaries": "Dictionaries"
   },
   "fields": {
     "username": "Username",
@@ -1760,6 +1761,54 @@
       "isbn": "ISBN",
       "language": "Language",
       "ageRating": "Age rating"
+    }
+  },
+  "dictionary": {
+    "title": "Dictionaries",
+    "intro": "Offline dictionaries for the reader: tap and hold or double-click a word in a book to see what it means. They are built from Wiktionary and stored on this server.",
+    "languages": "Languages",
+    "licence": "Content from Wiktionary (via kaikki.org / Wiktextract), licensed CC BY-SA 4.0. The download is large and the import takes a few minutes.",
+    "lang": {
+      "de": "German",
+      "en": "English"
+    },
+    "state": {
+      "not_installed": "Not installed",
+      "installing": "Installing",
+      "installed": "Installed",
+      "failed": "Failed"
+    },
+    "facts": "{{entries}} entries · {{size}} on disk",
+    "installedOn": "installed {{date}}",
+    "notInstalledHint": "Not installed. Words in books in this language cannot be looked up yet.",
+    "progress": "Installing the {{name}} dictionary",
+    "working": "Downloading and importing…",
+    "downloading": "{{percent}} % · {{read}} of {{total}}",
+    "importing": "{{entries}} entries imported",
+    "failed": "Installation failed: {{error}}",
+    "source": "Source",
+    "install": "Install",
+    "update": "Reinstall",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "remove": "Remove",
+    "removeQuestion": "Remove the {{name}} dictionary?",
+    "card": {
+      "label": "Dictionary",
+      "close": "Close dictionary",
+      "loading": "Looking up…",
+      "notFound": "No entry found for “{{word}}”.",
+      "notInstalled": "The {{language}} dictionary is not installed.",
+      "askAdmin": "Ask an administrator to install it.",
+      "manage": "Manage dictionaries",
+      "error": "The lookup failed.",
+      "retry": "Try again",
+      "formOf": "Form of {{lemma}}",
+      "compound": "Compound: {{parts}}",
+      "more_one": "{{count}} more meaning",
+      "more_other": "{{count}} more meanings",
+      "fewer": "Show fewer",
+      "source": "Wiktionary, {{license}}"
     }
   }
 }

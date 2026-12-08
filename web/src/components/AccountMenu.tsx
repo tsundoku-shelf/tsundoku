@@ -8,7 +8,7 @@ import { atLeast, useResetSession, useSetTheme } from '../auth'
 import { themes } from '../themes'
 import { Avatar } from './Avatar'
 import { ColorModeControl } from './ColorModeControl'
-import { ConvertIcon, DownloadIcon, LibrariesIcon, LogoutIcon, TagIcon, UserIcon, UsersIcon } from './icons'
+import { ConvertIcon, DictionaryIcon, DownloadIcon, LibrariesIcon, LogoutIcon, TagIcon, UserIcon, UsersIcon } from './icons'
 import './accountmenu.css'
 
 /** The avatar in the header and the menu below it: account, theme switch, admin links, sign out. */
@@ -164,6 +164,10 @@ export function AccountMenu({ user }: { user: User }) {
                 <Link to="/admin/metadata" className="am-item" role="menuitem" tabIndex={-1} onClick={() => close(false)}>
                   <TagIcon />
                   {t('nav.metadata')}
+                </Link>
+                <Link to="/admin/dictionaries" className="am-item" role="menuitem" tabIndex={-1} onClick={() => close(false)}>
+                  <DictionaryIcon />
+                  {t('nav.dictionaries')}
                 </Link>
                 <Link to="/admin/downloads" className="am-item" role="menuitem" tabIndex={-1} onClick={() => close(false)}>
                   <DownloadIcon />

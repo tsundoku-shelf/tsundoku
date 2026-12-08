@@ -198,3 +198,10 @@ export const EreaderIcon = ({ size = 18 }: S) => (
     <path d="M9 7h6M9 10.5h6M9 14h3" />
   </Icon>
 )
+export const DictionaryIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15z" />
+    <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" />
+    <path d="M9 8h6M9 11.5h4" />
+  </Icon>
+)

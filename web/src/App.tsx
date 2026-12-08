@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { atLeast, useAuth } from './auth'
 import Account from './pages/Account'
 import Conversions from './pages/Conversions'
+import DictionarySettings from './pages/DictionarySettings'
 import Home from './pages/Home'
 import Layout from './pages/Layout'
 import Libraries from './pages/Libraries'
@@ -73,6 +74,7 @@ export default function App() {
         {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
         {user.role === 'admin' && <Route path="admin/libraries" element={<Libraries />} />}
         {user.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
+        {user.role === 'admin' && <Route path="admin/dictionaries" element={<DictionarySettings />} />}
         {user.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
