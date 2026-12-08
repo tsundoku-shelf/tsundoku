@@ -176,6 +176,7 @@ func (s *Service) pollLoop(ctx context.Context) {
 // Wanted describes what a request is looking for. The language is the request's, else its series'.
 func (s *Service) Wanted(ctx context.Context, r *Request) Wanted {
 	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Language: r.Language}
+	w.Prefer, _ = s.Store.PreferredProtocol(ctx)
 	if w.Language == "" && r.SeriesID != nil {
 		var lang sql.NullString
 		if err := s.Store.DB.QueryRowContext(ctx, `SELECT language FROM series WHERE id = ?`, *r.SeriesID).Scan(&lang); err == nil {
