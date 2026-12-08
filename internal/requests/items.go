@@ -39,13 +39,15 @@ func (s Status) IsActive() bool { return slices.Contains(Active, s) }
 const (
 	FilterOpen    = "open"    // active requests
 	FilterPending = "pending" // waiting for approval
-	FilterDone    = "done"    // available, failed, denied, cancelled
+	FilterDone    = "done"    // available, denied, cancelled
+	FilterFailed  = "failed"  // failed searches, downloads and imports
 )
 
 var filterStatuses = map[string][]Status{
 	FilterOpen:    Active,
 	FilterPending: {StatusPending},
-	FilterDone:    {StatusAvailable, StatusFailed, StatusDenied, StatusCancelled},
+	FilterDone:    {StatusAvailable, StatusDenied, StatusCancelled},
+	FilterFailed:  {StatusFailed},
 }
 
 // Request is what a user asked for.
@@ -338,7 +340,7 @@ func (s *Store) query(ctx context.Context, where string, args ...any) ([]*Reques
 	return out, rows.Err()
 }
 
-// List returns the requests of a filter ("open", "pending", "done"), newest first; onlyUser limits
+// List returns the requests of a filter ("open", "pending", "done", "failed"), newest first; onlyUser limits
 // them to one user's.
 func (s *Store) List(ctx context.Context, filter string, onlyUser *int64) ([]*Request, error) {
 	st, ok := filterStatuses[filter]
