@@ -57,6 +57,12 @@ func newServer(t *testing.T) *server {
 			ids, props := q.Get("ids"), q.Get("props")
 			switch {
 			case q.Get("titles") != "":
+				// As the real API: normalize is only allowed with exactly one title.
+				if q.Has("normalize") && strings.Contains(q.Get("titles"), "|") {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(`{"error":{"code":"params-illegal","info":"Normalize is only allowed if exactly one site and one page have been given"}}`))
+					return
+				}
 				send("entities-search.json")
 			case props == "labels":
 				send("labels.json")

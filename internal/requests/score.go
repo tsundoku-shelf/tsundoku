@@ -20,6 +20,8 @@ type Wanted struct {
 	Author    string
 	Volume    *float64 // volume or issue; nil for a whole book or series
 	Language  string   // "de", "German" ...; empty if it does not matter
+	// Prefer is the protocol that gets a bonus: "usenet", "torrent" or "" / "none".
+	Prefer string
 }
 
 // MinScore is the lowest score the worker grabs without a person looking at the release.
@@ -38,8 +40,14 @@ const (
 	wVolPack     = 10.0 // a range or "complete" holds the volume, but also a lot more
 	wVolMissing  = -10.0
 	wVolSingle   = -10.0 // wanted everything, got one volume
-	wSeedersMax  = 15.0
-	wSize        = 5.0
+	wSeedersMax  = 5.0
+	// wPrefer is the bonus of the preferred protocol. Availability (seeders of a torrent, age of a
+	// usenet post) is worth 0.75 to 5 points for both protocols, usenet 2 to 5. With 3.5 points the
+	// preferred protocol wins at equal format and language (worst case 2+3.5 against 5), but never
+	// against a better format (the smallest step between two formats is 8 points; best case 5+3.5
+	// against 0.75 stays below that) or the right language (20 points).
+	wPrefer = 3.5
+	wSize   = 5.0
 )
 
 // Format points per media type, from the best to the worst.
@@ -202,17 +210,22 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 			days := now.Sub(r.PublishDate).Hours() / 24
 			switch {
 			case days <= 30:
-				sc.add("age", 10)
-			case days <= 365:
-				sc.add("age", 8)
-			case days <= 1500:
 				sc.add("age", 5)
+			case days <= 365:
+				sc.add("age", 4)
+			case days <= 1500:
+				sc.add("age", 3)
 			default:
 				sc.add("age", 2) // may be gone from the providers
 			}
 		}
 	default:
 		return reject("unknown protocol")
+	}
+
+	// Preferred protocol.
+	if w.Prefer != "" && w.Prefer != PreferNone && Protocol(r.Protocol) == Protocol(w.Prefer) {
+		sc.add("preferred protocol", wPrefer)
 	}
 
 	// Size.

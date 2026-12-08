@@ -175,17 +175,36 @@
 .admin-page .card-title { display: grid; gap: 4px; min-width: 0; }
 .admin-page .card-title h2 { margin: 0; }
 .admin-page .card-title p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 70ch; }
+/* Cards side by side from 1100px: Prowlarr and the clients; further cards span both columns. */
+.dl-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
+@media (min-width: 1100px) {
+  .dl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .dl-grid > .dl-span { grid-column: 1 / -1; }
+}
+.admin-page.req-wide { max-width: none; }
 .set-form { padding-bottom: 20px; }
 .set-form > * + * { margin-top: 14px; }
-.admin-page.req-wide { max-width: none; }
+/* Card header: title and text on the left, the switch (or button) beside them, level with the title. */
+.dl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dl-head > .card-title { flex: 1; }
+.dl-head > .switch, .dl-head > .btn { margin-top: 2px; }
 .req-hit-body .req-meta { max-width: 70ch; }
-.set-fields { display: grid; gap: 16px; max-width: 640px; }
+.set-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 20px; }
+.set-fields .set-wide { grid-column: 1 / -1; }
 .set-fields label, .set-group label, .req-adv-body label, .sheet-sec .test-row { font-size: 13.5px; }
-.set-fields label, .set-group label, .req-adv-body label { display: grid; gap: 6px; font-weight: 600; }
+.set-fields label, .set-group label, .req-adv-body label { display: grid; gap: 6px; font-weight: 600; align-content: start; }
 .set-fields label small, .req-adv-body label small { font-weight: 400; }
-.set-group { display: grid; gap: 8px; }
+.set-group { display: grid; gap: 8px; min-width: 0; }
 .set-group p { margin: 0; }
-.cat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.set-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.set-reload { min-height: 32px; }
+.set-reload:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px 16px; }
+.cat-field { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.cat-label { font-size: 13.5px; font-weight: 600; }
+.set-prefer { display: grid; gap: 8px; justify-items: start; padding: 4px 0 16px; border-bottom: var(--ui-line); margin-bottom: 4px; }
+.set-prefer .seg { max-width: 100%; }
+.set-prefer .seg > button { height: 38px; }
 .set-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 16px; border-top: var(--ui-line); }
 .set-foot-end { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
 .test-fail { display: grid; gap: 2px; }
@@ -198,7 +217,8 @@
 .kind-chips .chip { height: 36px; padding: 0 14px; cursor: pointer; }
 .sheet-sec.test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .sheet-sec.test-row .test-fail, .sheet-sec.test-row p { margin: 0; }
-.import-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-bottom: 6px; }
+.import-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 340px)); gap: 16px 20px; padding-bottom: 6px; }
+@media (max-width: 1100px) { .import-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 340px)); } }
 .import-field { display: grid; align-content: start; gap: 6px; font-size: 13.5px; font-weight: 600; min-width: 0; }
 .import-field small { font-weight: 400; }
 .import-warn { color: var(--danger); }
@@ -245,7 +265,9 @@
   .req-rel { grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; }
   .req-rel .btn { height: 44px; padding: 0; }
   .req-rel-btn { display: none; }
-  .cat-grid, .import-grid { grid-template-columns: minmax(0, 1fr); }
+  .import-grid { grid-template-columns: minmax(0, 1fr); }
+  .set-prefer .seg { display: grid; width: 100%; }
+  .dl-grid { gap: 16px; }
   .set-foot { flex-direction: column; align-items: stretch; }
   .set-foot-end { margin-left: 0; }
   .set-foot .btn, .set-foot-end .btn { flex: 1; height: 46px; }

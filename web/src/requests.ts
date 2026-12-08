@@ -73,16 +73,17 @@ export const DEFAULT_URL: Record<ClientKind, string> = {
   nzbget: 'http://localhost:6789',
 }
 
-/** "7020, 7030" to [7020, 7030]; anything that is not a number is dropped. */
-export function parseCategories(s: string): number[] {
-  return s
-    .split(/[\s,;]+/)
-    .map((p) => p.trim())
-    .filter((p) => /^\d+$/.test(p))
-    .map(Number)
-}
+/** A Newznab category with its children (POST /requests/prowlarr/categories). */
+export type CategoryNode = { id: number; name: string; children: CategoryNode[] }
 
-export const formatCategories = (c: number[]) => c.join(', ')
+/** Prowlarr's category tree, or the standard Newznab list (`source` "default") if Prowlarr could not be asked. */
+export type CategoryTree = { source: 'prowlarr' | 'default'; items: CategoryNode[]; error?: string }
+
+export const categoriesKey = ['requests', 'prowlarr', 'categories'] as const
+
+export type PreferredProtocol = 'usenet' | 'torrent' | 'none'
+export type RequestSettings = { preferred_protocol: PreferredProtocol }
+export const requestSettingsKey = ['requests', 'settings'] as const
 
 // ---------- The requests page (all users) ----------
 
@@ -90,8 +91,8 @@ export type RequestKind = 'book' | 'manga' | 'comic'
 
 export type RequestStatus = 'pending' | 'approved' | 'searching' | 'downloading' | 'importing' | 'available' | 'failed' | 'denied' | 'cancelled'
 
-/** Which list of the page: active requests, those waiting for approval, finished ones. */
-export type RequestFilter = 'open' | 'pending' | 'done'
+/** Which list of the page: active requests, those waiting for approval, finished ones, failed ones. */
+export type RequestFilter = 'open' | 'pending' | 'done' | 'failed'
 
 /** An entry of GET /requests. `requested_by` is only sent to librarians and admins. */
 export type RequestItem = {

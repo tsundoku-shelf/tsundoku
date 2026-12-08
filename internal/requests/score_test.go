@@ -193,3 +193,41 @@ func TestWrongLanguageIsNeverAutomatic(t *testing.T) {
 		t.Fatal("recommended")
 	}
 }
+
+func TestPreferredProtocol(t *testing.T) {
+	old := scoreNow.AddDate(-6, 0, 0) // the weakest age points a usenet release gets
+	nzb := func(title string, published time.Time) Release {
+		return Release{Title: title, Protocol: "usenet", Size: 2 << 20, PublishDate: published}
+	}
+	base := Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert", Language: "de"}
+	score := func(prefer string, r Release) float64 {
+		w := base
+		w.Prefer = prefer
+		sc := ScoreRelease(w, r, scoreNow)
+		if sc.Rejected != "" {
+			t.Fatalf("rejected: %+v", sc)
+		}
+		return sc.Total
+	}
+	same := "Dune - Frank Herbert DE epub"
+	// Usenet wins over a well seeded torrent of the same format and language, even when it is old.
+	if u, tr := score(PreferUsenet, nzb(same, old)), score(PreferUsenet, torrent(same, 2<<20, 5000)); u <= tr {
+		t.Errorf("usenet %v should beat torrent %v", u, tr)
+	}
+	// Without a preference the torrent wins here.
+	if u, tr := score(PreferNone, nzb(same, old)), score(PreferNone, torrent(same, 2<<20, 5000)); u >= tr {
+		t.Errorf("without preference torrent %v should beat old usenet %v", tr, u)
+	}
+	// Torrent preferred: the torrent wins over fresh usenet.
+	if u, tr := score(PreferTorrent, nzb(same, scoreNow.AddDate(0, 0, -1))), score(PreferTorrent, torrent(same, 2<<20, 5)); tr <= u {
+		t.Errorf("torrent %v should beat usenet %v", tr, u)
+	}
+	// A better format still wins over the preferred protocol.
+	if u, tr := score(PreferUsenet, nzb("Dune - Frank Herbert DE azw3", scoreNow.AddDate(0, 0, -1))), score(PreferUsenet, torrent(same, 2<<20, 5)); tr <= u {
+		t.Errorf("torrent epub %v should beat usenet azw3 %v", tr, u)
+	}
+	// The right language still wins.
+	if u, tr := score(PreferUsenet, nzb("Dune - Frank Herbert EN epub", scoreNow.AddDate(0, 0, -1))), score(PreferUsenet, torrent(same, 2<<20, 5)); tr <= u {
+		t.Errorf("german torrent %v should beat english usenet %v", tr, u)
+	}
+}

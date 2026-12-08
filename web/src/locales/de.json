@@ -101,6 +101,14 @@
       "volume": "{{series}}, Band {{number}}"
     }
   },
+  "searching": {
+    "elapsed_one": "seit {{count}} s",
+    "elapsed_other": "seit {{count}} s"
+  },
+  "catpick": {
+    "add": "Weitere hinzufügen",
+    "remove": "{{name}} entfernen"
+  },
   "kinds": {
     "book": "Bücher",
     "manga": "Manga",
@@ -697,7 +705,12 @@
       "enable": "Prowlarr verwenden",
       "keyHint": "In Prowlarr unter Settings, General, API Key.",
       "categories": "Suchkategorien",
-      "categoriesHint": "Newznab-Kategorie-IDs, durch Kommas getrennt. 7020 steht für E-Books, 7030 für Comics. Leer lassen, um überall zu suchen.",
+      "categoriesHint": "Wähle die Kategorien deiner Indexer, in denen für jeden Typ gesucht wird. Eine Gruppe wählt alle ihre Unterkategorien mit. Leer lassen, um überall zu suchen.",
+      "categoriesAll": "Alle Kategorien",
+      "categoriesLoading": "Die Kategorien werden von Prowlarr geladen …",
+      "categoriesDefault": "Das ist die Standardliste. Speichere Adresse und Schlüssel und lade dann neu, um die Kategorien deines Prowlarr zu bekommen.",
+      "reload": "Von Prowlarr neu laden",
+      "reloading": "Lädt …",
       "remove": "Prowlarr entfernen",
       "removeConfirm": "Verbindung entfernen?"
     },
@@ -733,6 +746,13 @@
     "protocol": {
       "torrent": "Torrent",
       "usenet": "Usenet"
+    },
+    "prefer": {
+      "title": "Bevorzugtes Protokoll",
+      "usenet": "Usenet",
+      "torrent": "Torrent",
+      "none": "Egal",
+      "hint": "Sind zwei Releases sonst gleich gut, gewinnt das bevorzugte Protokoll. Ein besseres Format oder die richtige Sprache zählen weiterhin mehr."
     },
     "clients": {
       "title": "Download-Clients",
@@ -773,12 +793,14 @@
     "tab": {
       "open": "Offen",
       "pending": "Freigabe",
-      "done": "Erledigt"
+      "done": "Erledigt",
+      "failed": "Fehlgeschlagen"
     },
     "empty": {
       "open": "Keine offenen Requests",
       "pending": "Nichts wartet auf Freigabe",
       "done": "Noch nichts erledigt",
+      "failed": "Nichts ist fehlgeschlagen",
       "hint": "Such oben nach einem Titel, um ihn anzufragen."
     },
     "results": {
@@ -1054,8 +1076,14 @@
       "fields_one": "{{count}} Feld gefüllt",
       "fields_other": "{{count}} Felder gefüllt",
       "cover": "Cover übernommen",
-      "retrying_one": "Der letzte Versuch ist fehlgeschlagen. Neuer Versuch in {{count}} Sekunde.",
-      "retrying_other": "Der letzte Versuch ist fehlgeschlagen. Neuer Versuch in {{count}} Sekunden.",
+      "retrying": {
+        "title": "Das hat nicht geklappt. Tsundoku versucht es gleich noch einmal.",
+        "in_one": "Neuer Versuch in {{count}} Sekunde",
+        "in_other": "Neuer Versuch in {{count}} Sekunden"
+      },
+      "details": "Details",
+      "failedTitle": "Der Anbieter war nicht erreichbar",
+      "failedHint": "Du kannst es jetzt oder später noch einmal versuchen.",
       "retry": "Erneut versuchen",
       "unknownError": "Der Anbieter hat nicht geantwortet. Später erneut versuchen.",
       "finish": "Fertig",

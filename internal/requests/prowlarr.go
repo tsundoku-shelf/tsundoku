@@ -65,6 +65,66 @@ func (p *Prowlarr) Test(ctx context.Context) (string, error) {
 	return st.Version, nil
 }
 
+// Category is a Newznab category with its children, as Prowlarr's category tree lists them.
+type Category struct {
+	ID       int        `json:"id"`
+	Name     string     `json:"name"`
+	Children []Category `json:"children"`
+}
+
+// DefaultCategoryTree is the standard Newznab list for books (and audio), used when Prowlarr cannot
+// be asked.
+func DefaultCategoryTree() []Category {
+	return []Category{
+		{ID: 3000, Name: "Audio", Children: []Category{{ID: 3030, Name: "Audio/Audiobook", Children: []Category{}}}},
+		{ID: 7000, Name: "Books", Children: []Category{
+			{ID: 7010, Name: "Books/Mags", Children: []Category{}},
+			{ID: 7020, Name: "Books/EBook", Children: []Category{}},
+			{ID: 7030, Name: "Books/Comics", Children: []Category{}},
+			{ID: 7040, Name: "Books/Technical", Children: []Category{}},
+			{ID: 7050, Name: "Books/Other", Children: []Category{}},
+			{ID: 7060, Name: "Books/Foreign", Children: []Category{}},
+		}},
+	}
+}
+
+// Categories returns Prowlarr's category tree (GET /api/v1/indexer/categories). Only the groups that
+// can hold books are of use here: Audio and Books, plus custom groups of the indexers.
+func (p *Prowlarr) Categories(ctx context.Context) ([]Category, error) {
+	var raw []struct {
+		ID            int    `json:"id"`
+		Name          string `json:"name"`
+		SubCategories []struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		} `json:"subCategories"`
+	}
+	if err := p.get(ctx, "/api/v1/indexer/categories", nil, &raw); err != nil {
+		return nil, err
+	}
+	out := []Category{}
+	for _, c := range raw {
+		if c.ID <= 0 {
+			continue
+		}
+		// Prowlarr lists the Newznab groups 1000 to 8000; only audio and books matter for reading.
+		if c.ID < 100000 && c.ID != 3000 && c.ID != 7000 {
+			continue
+		}
+		cat := Category{ID: c.ID, Name: c.Name, Children: []Category{}}
+		for _, sc := range c.SubCategories {
+			if sc.ID > 0 {
+				cat.Children = append(cat.Children, Category{ID: sc.ID, Name: sc.Name, Children: []Category{}})
+			}
+		}
+		out = append(out, cat)
+	}
+	if len(out) == 0 {
+		return nil, newErr(CodeBadResponse, "Prowlarr returned no categories")
+	}
+	return out, nil
+}
+
 // Release is one search result of an indexer.
 type Release struct {
 	GUID        string    `json:"guid"`

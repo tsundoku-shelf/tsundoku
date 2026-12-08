@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ApiError, api, type User } from '../api'
 import { ClientLogo } from '../components/ClientLogo'
+import { Searching } from '../components/Searching'
 import { Sheet } from '../components/Sheet'
 import { segStyle } from '../components/seg'
 import { Cover } from '../components/shelf/Cover'
@@ -241,11 +242,7 @@ function Results({ search, onClose }: { search: { q: string; type: TypeChoice };
           {t('req.results.back')}
         </button>
       </div>
-      {q.isPending && (
-        <p className="muted" role="status">
-          {t('req.results.searching')}
-        </p>
-      )}
+      {q.isPending && <Searching label={t('req.results.searching')} shape="hit" rows={6} />}
       {q.isError && <p className="error">{errorText(t, q.error)}</p>}
       {data && data.providers === 0 && <p className="muted">{t('req.results.noProviders')}</p>}
       {data && data.providers > 0 && data.items.length === 0 && <p className="muted">{t('req.results.none', { q: search.q })}</p>}
@@ -414,15 +411,15 @@ function RequestsList({ staff }: { staff: boolean }) {
     refetchInterval: (query) => (query.state.data?.items.some((i) => isMoving(i.status)) ? 5_000 : 15_000),
   })
   const counts = q.data?.counts
-  const tabs: RequestFilter[] = staff ? ['open', 'pending', 'done'] : ['open', 'done']
+  const tabs: RequestFilter[] = staff ? ['open', 'pending', 'done', 'failed'] : ['open', 'done', 'failed']
   return (
     <section className="req-list" aria-label={t('req.title')}>
       <div className="seg req-tabs" style={segStyle(tabs.length, tabs.indexOf(filter))} role="group" aria-label={t('req.filter')}>
         {tabs.map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
             {t(`req.tab.${f}`)}
-            {counts && f === 'pending' && <span className="count">{counts.pending}</span>}
-            {counts && f !== 'pending' && <span className="n">{counts[f]}</span>}
+            {counts && (f === 'pending' || f === 'failed') && counts[f] > 0 && <span className="count">{counts[f]}</span>}
+            {counts && !((f === 'pending' || f === 'failed') && counts[f] > 0) && <span className="n">{counts[f]}</span>}
           </button>
         ))}
       </div>
@@ -904,9 +901,9 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
         </div>
       </section>
       {q.isPending && (
-        <p className="muted sheet-sec" role="status">
-          {t('req.releases.searching')}
-        </p>
+        <section className="sheet-sec">
+          <Searching label={t('req.releases.searching')} shape="release" rows={5} />
+        </section>
       )}
       {q.isError && <p className="error sheet-sec">{requestErrorText(t, q.error)}</p>}
       {grab.isError && <p className="error sheet-sec">{requestErrorText(t, grab.error)}</p>}
