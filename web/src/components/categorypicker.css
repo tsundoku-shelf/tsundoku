@@ -1,0 +1,41 @@
+/* Category multi-select (CategoryPicker.tsx). The field looks like the select trigger; the list reuses the
+   select panel (select.css). Selected = tinted fill and a check mark, a group that is only partly
+   selected shows a dash. Theme tokens only. */
+.catpick { min-width: 0; }
+.catpick-field {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 42px; padding: 5px 8px 5px 8px; box-sizing: border-box;
+  background: var(--input-bg); border: var(--auth-field-border); border-radius: var(--auth-field-radius); cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s, translate 0.15s;
+}
+.catpick-field:focus-within, .catpick-field.open { border-color: var(--focus); box-shadow: var(--auth-field-focus-shadow); translate: var(--auth-field-focus-shift); }
+.catpick-chip {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 28px; padding: 0 3px 0 10px; box-sizing: border-box;
+  font-size: 13px; font-weight: 600; color: var(--ui-sel-fg); background: var(--ui-sel-bg); border-radius: var(--ui-chip-radius);
+}
+.catpick-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catpick-x {
+  flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; margin: 0; color: inherit; cursor: pointer;
+  background: transparent; border: 0; border-radius: 50%; box-shadow: none; opacity: 0.8;
+}
+.catpick-x:hover:not(:disabled) { background: rgb(0 0 0 / 0.16); opacity: 1; }
+.catpick-x:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
+.catpick-trigger {
+  flex: 1 1 90px; display: flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 4px; margin: 0; text-align: left;
+  font: inherit; font-size: 14px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); cursor: pointer;
+  background: transparent; border: 0; border-radius: var(--ui-chip-radius); box-shadow: none; outline: none; transform: none;
+}
+.catpick-trigger:active:not(:disabled) { transform: none; }
+.catpick-trigger:hover:not(:disabled) { background: transparent; color: var(--fg); }
+.catpick-ph { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catpick-trigger .sel-chevron { flex: none; color: var(--muted); transition: transform 0.16s ease; }
+.catpick-field.open .sel-chevron { transform: rotate(180deg); }
+
+.catpick-panel { padding: 6px; }
+.catpick-opt.group { font-weight: 700; }
+.catpick-opt.child { padding-left: 30px; font-weight: 500; }
+.catpick-opt .sel-hint { font-variant-numeric: tabular-nums; }
+.catpick-opt.part .sel-check { visibility: visible; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .catpick-field, .catpick-trigger .sel-chevron { transition: none; }
+}

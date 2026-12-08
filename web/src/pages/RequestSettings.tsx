@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
+import { CategoryPicker } from '../components/CategoryPicker'
 import { ClientLogo } from '../components/ClientLogo'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { Select } from '../components/Select'
+import { segStyle } from '../components/seg'
 import { Sheet } from '../components/Sheet'
 import { TestStatus } from '../components/TestStatus'
 import {
@@ -12,15 +14,18 @@ import {
   DEFAULT_URL,
   clientsKey,
   fieldsOf,
-  formatCategories,
+  categoriesKey,
   importTargetsKey,
-  parseCategories,
   protocolOf,
   prowlarrKey,
+  requestSettingsKey,
+  type CategoryTree,
   type ClientKind,
   type DownloadClient,
   type ImportTargets,
+  type PreferredProtocol,
   type ProwlarrSettings,
+  type RequestSettings as RequestSettingsData,
   type TestResult,
 } from '../requests'
 import { errorText } from './errors'
@@ -36,9 +41,11 @@ export default function RequestSettings() {
           <span className="page-meta">{t('requests.intro')}</span>
         </div>
       </div>
-      <ProwlarrCard />
-      <Clients />
-      <ImportCard />
+      <div className="dl-grid">
+        <ProwlarrCard />
+        <Clients />
+        <ImportCard />
+      </div>
     </div>
   )
 }
@@ -59,10 +66,18 @@ function ProwlarrForm({ stored, saved, setSaved }: { stored: ProwlarrSettings; s
   const [url, setUrl] = useState(stored.base_url)
   const [key, setKey] = useState('')
   const [enabled, setEnabled] = useState(stored.enabled)
-  const [cats, setCats] = useState({
-    book: formatCategories(stored.categories.book),
-    manga: formatCategories(stored.categories.manga),
-    comic: formatCategories(stored.categories.comic),
+  const [cats, setCats] = useState(stored.categories)
+  const tree = useQuery({
+    queryKey: [...categoriesKey, stored.base_url, stored.has_api_key],
+    queryFn: () => api<CategoryTree>('POST', '/requests/prowlarr/categories', {}),
+    enabled: stored.configured,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  // The list for the address and key as typed now, before they are saved.
+  const reload = useMutation({
+    mutationFn: () => api<CategoryTree>('POST', '/requests/prowlarr/categories', { base_url: url.trim(), api_key: key.trim() }),
+    onSuccess: (data) => qc.setQueryData([...categoriesKey, stored.base_url, stored.has_api_key], data),
   })
   const save = useMutation({
     mutationFn: () =>
@@ -71,12 +86,13 @@ function ProwlarrForm({ stored, saved, setSaved }: { stored: ProwlarrSettings; s
         base_url: url.trim(),
         api_key: key.trim(),
         enabled,
-        categories: { book: parseCategories(cats.book), manga: parseCategories(cats.manga), comic: parseCategories(cats.comic) },
+        categories: cats,
       }),
     onSuccess: (data) => {
       setKey('')
       setSaved(true)
       qc.setQueryData(prowlarrKey, data)
+      qc.invalidateQueries({ queryKey: categoriesKey })
     },
   })
   const test = useMutation({ mutationFn: () => api<TestResult>('POST', '/requests/prowlarr/test', { base_url: url.trim(), api_key: key.trim() }) })
@@ -98,7 +114,7 @@ function ProwlarrForm({ stored, saved, setSaved }: { stored: ProwlarrSettings; s
 
   return (
     <form className="card set-form" onSubmit={submit} aria-labelledby="req-prowlarr">
-      <div className="card-head split">
+      <div className="card-head dl-head">
         <div className="card-title">
           <h2 id="req-prowlarr">Prowlarr</h2>
           <p>{t('requests.prowlarr.intro')}</p>
@@ -132,17 +148,32 @@ function ProwlarrForm({ stored, saved, setSaved }: { stored: ProwlarrSettings; s
           />
           <small className="muted">{stored.has_api_key ? t('requests.keepSecret') : t('requests.prowlarr.keyHint')}</small>
         </label>
-        <div className="set-group">
-          <span className="sheet-label">{t('requests.prowlarr.categories')}</span>
-          <p className="muted small">{t('requests.prowlarr.categoriesHint')}</p>
-          <div className="cat-grid">
-            {(['book', 'manga', 'comic'] as const).map((k) => (
-              <label key={k}>
-                {t(`kinds.${k}`)}
-                <input inputMode="numeric" autoComplete="off" spellCheck={false} placeholder="7020" value={cats[k]} onChange={(e) => setCats({ ...cats, [k]: e.target.value })} />
-              </label>
-            ))}
+        <div className="set-group set-wide">
+          <div className="set-group-head">
+            <span className="sheet-label">{t('requests.prowlarr.categories')}</span>
+            <button type="button" className="req-link set-reload" disabled={reload.isPending || url.trim() === '' || (key.trim() === '' && !stored.has_api_key)} onClick={() => reload.mutate()}>
+              {reload.isPending ? t('requests.prowlarr.reloading') : t('requests.prowlarr.reload')}
+            </button>
           </div>
+          <p className="muted small">{t('requests.prowlarr.categoriesHint')}</p>
+          {(() => {
+            const data = reload.data ?? tree.data
+            const items = data?.items ?? []
+            if (!data && stored.configured && tree.isPending) return <p className="muted small" role="status">{t('requests.prowlarr.categoriesLoading')}</p>
+            return (
+              <>
+                <div className="cat-grid">
+                  {(['book', 'manga', 'comic'] as const).map((k) => (
+                    <div key={k} className="cat-field">
+                      <span className="cat-label">{t(`kinds.${k}`)}</span>
+                      <CategoryPicker label={`${t('requests.prowlarr.categories')}: ${t(`kinds.${k}`)}`} value={cats[k]} tree={items} placeholder={t('requests.prowlarr.categoriesAll')} onChange={(v) => setCats({ ...cats, [k]: v })} />
+                    </div>
+                  ))}
+                </div>
+                {(!data || data.source === 'default') && <p className="muted small">{t('requests.prowlarr.categoriesDefault')}</p>}
+              </>
+            )
+          })()}
         </div>
       </div>
       <TestStatus pending={test.isPending} result={test.data} error={test.error} />
@@ -190,7 +221,7 @@ function Clients() {
 
   return (
     <section className="card" aria-labelledby="req-clients">
-      <div className="card-head split">
+      <div className="card-head dl-head">
         <div className="card-title">
           <h2 id="req-clients">{t('requests.clients.title')}</h2>
           <p>{t('requests.clients.intro')}</p>
@@ -202,6 +233,7 @@ function Clients() {
           {t('requests.clients.add')}
         </button>
       </div>
+      <PreferredProtocolSetting />
       {list.isError && <p className="error">{t('errors.network')}</p>}
       {toggle.isError && <p className="error">{errorText(t, toggle.error)}</p>}
       {list.data && list.data.length === 0 && <p className="muted prov-empty">{t('requests.clients.empty')}</p>}
@@ -237,6 +269,37 @@ function Clients() {
       </ul>
       {editing && <ClientSheet key={editing === 'new' ? 'new' : editing.id} client={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
+  )
+}
+
+const PREFERRED: PreferredProtocol[] = ['usenet', 'torrent', 'none']
+
+/** Which protocol wins when two releases are otherwise equal (a bonus in the score, not a filter). */
+function PreferredProtocolSetting() {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: requestSettingsKey, queryFn: () => api<RequestSettingsData>('GET', '/requests/settings') })
+  const save = useMutation({
+    mutationFn: (p: PreferredProtocol) => api<RequestSettingsData>('PUT', '/requests/settings', { preferred_protocol: p }),
+    onSuccess: (data) => qc.setQueryData(requestSettingsKey, data),
+    onSettled: () => qc.invalidateQueries({ queryKey: requestSettingsKey }),
+  })
+  const current = save.isPending ? save.variables : q.data?.preferred_protocol
+  return (
+    <div className="set-prefer">
+      <span className="sheet-label" id="req-prefer">
+        {t('requests.prefer.title')}
+      </span>
+      <div className="seg" style={segStyle(PREFERRED.length, current ? PREFERRED.indexOf(current) : -1)} role="group" aria-labelledby="req-prefer">
+        {PREFERRED.map((p) => (
+          <button key={p} type="button" aria-pressed={current === p} disabled={!q.data} onClick={() => current !== p && save.mutate(p)}>
+            {t(`requests.prefer.${p}`)}
+          </button>
+        ))}
+      </div>
+      <small className="muted">{t('requests.prefer.hint')}</small>
+      {(q.isError || save.isError) && <p className="error">{errorText(t, save.error ?? q.error)}</p>}
+    </div>
   )
 }
 
@@ -473,7 +536,7 @@ function ImportCard() {
     onSettled: () => qc.invalidateQueries({ queryKey: importTargetsKey }),
   })
   return (
-    <section className="card" aria-labelledby="req-import">
+    <section className="card dl-span" aria-labelledby="req-import">
       <div className="card-head">
         <div className="card-title">
           <h2 id="req-import">{t('requests.import.title')}</h2>
