@@ -405,7 +405,18 @@
     "readVolume": "Read {{title}}",
     "continueReading": "Continue reading",
     "startReading": "Start reading",
-    "openVolume": "Details for {{title}}"
+    "openVolume": "Details for {{title}}",
+    "sort": {
+      "label": "Sort",
+      "title": "Title",
+      "author": "Author",
+      "added": "Recently added",
+      "read": "Recently read",
+      "year": "Release year",
+      "reverse": "Reverse order",
+      "ascTitle": "Ascending – click to reverse",
+      "descTitle": "Descending – click to reverse"
+    }
   },
   "reader": {
     "loading": "Opening…",
