@@ -559,6 +559,7 @@ func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]
 		return h
 	}
 	memo := map[string]string{}
+	easyMemo := map[string]float64{}
 	out := make([]string, len(toks))
 	for i, tk := range toks {
 		n := norms[i]
@@ -584,6 +585,19 @@ func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]
 			if r.lemma != n && r.known {
 				known = true
 				z = max(z, r.z)
+			}
+		}
+		if len(rs) > 0 && (!known || z < limit) {
+			// Rare but easy: made of common words or a common stem and an affix.
+			for _, w := range append([]string{n}, lemmas[n]...) {
+				e, ok := easyMemo[w]
+				if !ok {
+					e = s.easyZipf(ctx, w)
+					easyMemo[w] = e
+				}
+				if e > 0 {
+					known, z = true, max(z, e)
+				}
 			}
 		}
 		h := ""

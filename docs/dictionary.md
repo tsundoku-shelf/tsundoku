@@ -128,6 +128,27 @@ The language is the book's, as for look-ups.
 The numbers are `HintLevels` in `internal/dictionary/hints.go`. Words that are not in the frequency list at all
 (Zipf below 1) are hinted only if they have a hint and at least four letters.
 
+### Effective difficulty
+
+Rarity alone is not difficulty: "raincoat" is rare but made of two easy words. When reading, a word below the level's
+threshold is compared with an **effective frequency** instead (`internal/dictionary/effective.go`): the higher of its own
+Zipf value and
+
+- for a **transparent compound**: the lowest Zipf value of its parts minus 0.5. The word splits into parts of at least
+  three letters that are dictionary headwords (or forms) with Zipf of at least 4.0 ("rain|coat", "book|shelf"; German
+  also with a Fugen letter, "Regen|mantel", "Arbeit|s|zimmer", up to three parts);
+- for a **transparent derivation**: the Zipf value of the stem minus 0.5, if the stem is a headword with Zipf of at
+  least 4.0. English prefixes un-, re- and suffixes -ness, -less, -ful, -able, -ish, -ly, -er; German un- and -ung,
+  -heit, -keit, -lich, -los, -bar, -chen, -lein, -er, -erin. The stem may be spelled differently ("happi" is "happy",
+  "runn" is "run", "Häus" is "Haus", "Rett" is "retten"); affixes can be stacked ("unhappiness").
+
+Words whose every sense is tagged idiomatic or figurative are not treated as transparent. A compound with its own
+unrelated meaning cannot be told apart, so it is treated as easy too. Inflected forms use the frequency of their lemma
+as before. It is computed from the frequency list and the headwords on every request, so it also applies to
+dictionaries installed earlier (no reinstall needed for this part). No learner word list is used, as the common ones
+(Oxford 3000, English Vocabulary Profile, Goethe, Kelly) are not freely licensed; a free CEFR list could be plugged in
+later as another source of easy words.
+
 ### Where the hints come from
 
 While installing, each headword (proper names are skipped; of several entries of a word the first that is no name
