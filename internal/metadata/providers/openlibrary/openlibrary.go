@@ -220,6 +220,9 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 			}
 			if id := firstCover(e.Covers); id > 0 {
 				c.CoverURL = p.coverID(id)
+			} else {
+				// The edition lists no cover, but a picture may still be filed under the ISBN.
+				c.CoverURL = p.cover + "/b/isbn/" + isbn + "-L.jpg?default=false"
 			}
 			return []metadata.Candidate{c}, nil
 		}

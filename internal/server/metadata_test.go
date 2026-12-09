@@ -378,7 +378,7 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 		}
 	}
 	// Web page providers are marked, off, and declare their select options.
-	for id, field := range map[string]string{"goodreads": "", "amazon": "domain", "kobo": "store", "thalia": ""} {
+	for id, field := range map[string]string{"goodreads": "", "amazon": "domain", "kobo": "store", "thalia": "", "buecherserien": ""} {
 		p, ok := list[byID[id]], false
 		if _, ok = byID[id]; !ok || !p.Scraper || p.Enabled || p.RequiresCredentials {
 			t.Errorf("%s: %+v", id, p)

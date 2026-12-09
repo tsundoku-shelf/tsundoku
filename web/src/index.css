@@ -550,3 +550,6 @@ ol.codes li { padding: 0.2rem 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+.identify-providers .chip .spinner, .identify-providers .chip svg { width: 13px; height: 13px; }
+.prov-count { min-width: 18px; padding: 0 5px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border-radius: 9px; background: color-mix(in srgb, currentColor 16%, transparent); font-variant-numeric: tabular-nums; }
+.chip.prov-err { color: var(--danger); }

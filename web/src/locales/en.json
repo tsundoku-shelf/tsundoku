@@ -1254,6 +1254,7 @@
       "amazon": "Reads the Amazon book store: covers, summaries, publisher and series. Amazon often shows a captcha to servers; the provider then pauses for hours.",
       "kobo": "Reads the Kobo store: summaries, categories, series and covers of e-books. Never sets the ISBN, as the e-book has its own.",
       "thalia": "Reads thalia.de: German blurbs, covers and series of the current edition. Never sets the ISBN or date of another edition.",
+      "buecherserien": "Reads buecherserien.de: German book series in reading order with the German volume titles and years, plus publisher, pages, ISBN and a summary per book. Has no series status.",
       "wikipedia": "Plot summaries from Wikipedia articles (CC BY-SA), plus series, authors and year from Wikidata. No key needed."
     },
     "keyMissingMulti": "Credentials needed",
@@ -1305,7 +1306,7 @@
       "identify": "Identify",
       "cover": "Cover",
       "upload": "Upload image",
-      "coverFromCandidates": "Pick from search results",
+      "coverFromCandidates": "Find covers at all providers",
       "resetCover": "Remove cover",
       "uploadHint": "JPEG, PNG or WebP, up to 10 MB. Providers will not replace a cover you set.",
       "banner": {
@@ -1415,9 +1416,22 @@
         "long": "This is too long (at most {{max}} characters)."
       }
     },
+    "covers": {
+      "title": "Find covers",
+      "intro": "Asks every provider at once. The covers appear as the answers arrive, the largest first. Click one to use it.",
+      "searching": "Searching {{count}} providers…",
+      "none": "No covers found.",
+      "use": "Use cover from {{label}}"
+    },
     "identify": {
+      "all": "All providers",
+      "searchingMore": "Still searching…",
+      "hits_one": "1 hit",
+      "hits_other": "{{count}} hits",
+      "failed": "Failed",
+      "someFailed": "Not answered: {{names}}.",
       "title": "Identify",
-      "intro": "Search a provider by hand. The match you choose is remembered; its metadata fills in what your files and edits left empty.",
+      "intro": "Search all providers by hand, or pick one. The best hits come first. The match you choose is remembered; its metadata fills in what your files and edits left empty.",
       "provider": "Provider",
       "query": "Search text",
       "placeholder": "Title or ISBN",
@@ -1474,7 +1488,15 @@
       "year": "Year",
       "series": "Series",
       "provider": "Source",
-      "summary": "Summary"
+      "summary": "Summary",
+      "author_one": "Author",
+      "author_other": "Authors",
+      "volumesLabel": "Volumes",
+      "statusLabel": "Status",
+      "volumeList": "Volumes",
+      "allVolumes": "Show all {{count}} volumes",
+      "fewerVolumes": "Show fewer",
+      "status": { "ongoing": "Ongoing", "ended": "Completed", "hiatus": "On hiatus", "cancelled": "Cancelled" }
     }
   },
   "libraries": {

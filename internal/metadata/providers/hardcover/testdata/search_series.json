@@ -4,7 +4,7 @@
       "results": {
         "found": 1,
         "hits": [
-          {"document": {"id": "1001", "name": "The Lord of the Rings", "slug": "the-lord-of-the-rings", "author_name": "J.R.R. Tolkien", "books_count": 7, "books": ["The Fellowship of the Ring"]}}
+          {"document": {"id": "1001", "name": "The Lord of the Rings", "slug": "the-lord-of-the-rings", "author_name": "J.R.R. Tolkien", "books_count": 7, "is_completed": true, "books": ["The Fellowship of the Ring"]}}
         ]
       }
     }

@@ -153,7 +153,7 @@ type media struct {
 const searchQuery = `query ($search: String!, $perPage: Int!) {
   Page(page: 1, perPage: $perPage) {
     media(search: $search, type: MANGA, format_in: [MANGA, ONE_SHOT], sort: SEARCH_MATCH) {
-      id title { romaji english native } synonyms startDate { year } siteUrl format volumes
+      id title { romaji english native } synonyms startDate { year } siteUrl format volumes status
       coverImage { large }
       staff(perPage: 4, sort: RELEVANCE) { edges { role node { name { full } } } }
     }
@@ -188,6 +188,7 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		if m.Volumes != nil {
 			c.SeriesCount = *m.Volumes
 		}
+		c.Status = status(m.Status)
 		c.Format = map[string]string{"MANGA": "Manga", "ONE_SHOT": "One-Shot"}[m.Format]
 		for _, pp := range people(m.Staff.Edges) {
 			if pp.Role == metadata.RoleWriter || pp.Role == metadata.RoleAuthor {

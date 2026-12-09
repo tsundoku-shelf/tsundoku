@@ -93,6 +93,9 @@ func TestSearchSeries(t *testing.T) {
 		!slices.Equal(c.Authors, []string{"Kiyohiko Azuma"}) || !strings.HasSuffix(c.CoverURL, "bx30013.jpg") || c.URL != "https://anilist.co/manga/30013" {
 		t.Errorf("%+v", c)
 	}
+	if c.Status != metadata.StatusOngoing || c.SeriesCount != 17 || got[1].Status != "" {
+		t.Errorf("status %q count %d", c.Status, c.SeriesCount)
+	}
 	if !slices.Equal(c.AltTitles, []string{"よつばと!", "Yotsuba to!", "Yotsubato!"}) {
 		t.Errorf("alt titles %v", c.AltTitles)
 	}

@@ -12,7 +12,7 @@ import { EditSheet } from '../components/metadata/EditSheet'
 import { CloseIcon, PencilIcon, SearchIcon } from '../components/icons'
 import { Cover } from '../components/shelf/Cover'
 import { useLoadMore } from '../components/useLoadMore'
-import { base, reviewKey, useEntry, type Candidate, type ReviewItem } from '../metadata'
+import { base, isScraper, reviewKey, useEntry, type Candidate, type ReviewItem } from '../metadata'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
 
@@ -153,6 +153,7 @@ function Item({ item, onDecide, onSearch, onEdit, busy }: { item: ReviewItem; on
               kind={item.target_type}
               targetId={item.target_id}
               best={i === 0 && !!top}
+              prefetch={item.target_type === 'series' && i < 3 && !isScraper(c.provider)}
               actions={
                 <button type="button" className={i === 0 ? 'btn primary small' : 'btn small'} disabled={busy} onClick={() => onDecide('confirm', c)} aria-label={t('metadata.review.confirmFor', { title: c.title })}>
                   {t(i === 0 ? 'metadata.review.confirm' : 'metadata.review.pick')}

@@ -14,6 +14,7 @@ import { BannerSection } from './BannerSection'
 import { FieldRow, FreshMark, Origin } from './FieldRow'
 import { MatchProgress, type MatchResult, type MatchRun } from './MatchProgress'
 import { applyPatch, diff, GROUPS, toForm, validate, type Form, type FormValue } from './form'
+import { CoverPicker } from './CoverPicker'
 import { IdentifyDialog } from './IdentifyDialog'
 
 /**
@@ -47,6 +48,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
   const [locked, setLocked] = useState<string[]>(initial.locked)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [identify, setIdentify] = useState(false)
+  const [covers, setCovers] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [run, setRun] = useState<MatchRun | null>(null)
   const [result, setResult] = useState<MatchResult | null>(null)
@@ -219,7 +221,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
             <button type="button" disabled={upload.isPending} onClick={() => file.current?.click()}>
               {t('metadata.edit.upload')}
             </button>
-            <button type="button" className="btn" onClick={() => setIdentify(true)}>
+            <button type="button" className="btn" onClick={() => setCovers(true)}>
               {t('metadata.edit.coverFromCandidates')}
             </button>
             {entry.origins.cover && entry.origins.cover !== 'file' && (
@@ -280,6 +282,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
           {save.isPending ? t('metadata.edit.saving') : dirty ? t('actions.save') : t('metadata.edit.done')}
         </button>
       </div>
+      {covers && <CoverPicker type={type} id={id} title={String(form.title || title)} providers={entry.search_providers} onClose={() => setCovers(false)} onPicked={() => setNote(null)} />}
       {identify && (
         <IdentifyDialog
           type={type}

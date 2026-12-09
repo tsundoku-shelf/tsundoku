@@ -1254,6 +1254,7 @@
       "amazon": "Liest den Amazon-Buchshop aus: Cover, Zusammenfassungen, Verlag und Reihe. Amazon zeigt Servern oft ein Captcha; der Anbieter pausiert dann für Stunden.",
       "kobo": "Liest den Kobo-Shop aus: Zusammenfassungen, Kategorien, Reihen und Cover von E-Books. Setzt nie die ISBN, da das E-Book eine eigene hat.",
       "thalia": "Liest thalia.de aus: deutsche Klappentexte, Cover und Reihen der aktuellen Ausgabe. Setzt nie ISBN oder Datum einer anderen Ausgabe.",
+      "buecherserien": "Liest buecherserien.de aus: deutsche Buchreihen in Lesereihenfolge mit den deutschen Bandtiteln und Jahren, dazu Verlag, Seitenzahl, ISBN und Inhaltsangabe je Buch. Kennt keinen Reihenstatus.",
       "wikipedia": "Handlungszusammenfassungen aus Wikipedia-Artikeln (CC BY-SA), dazu Reihen, Autoren und Jahr aus Wikidata. Kein Schlüssel nötig."
     },
     "keyMissingMulti": "Zugangsdaten nötig",
@@ -1305,7 +1306,7 @@
       "identify": "Identifizieren",
       "cover": "Cover",
       "upload": "Bild hochladen",
-      "coverFromCandidates": "Aus Suchergebnissen wählen",
+      "coverFromCandidates": "Cover bei allen Anbietern suchen",
       "resetCover": "Cover entfernen",
       "uploadHint": "JPEG, PNG oder WebP, bis 10 MB. Anbieter ersetzen ein Cover, das du gesetzt hast, nicht.",
       "banner": {
@@ -1415,9 +1416,22 @@
         "long": "Das ist zu lang (höchstens {{max}} Zeichen)."
       }
     },
+    "covers": {
+      "title": "Cover suchen",
+      "intro": "Fragt alle Anbieter gleichzeitig. Die Cover erscheinen, sobald sie antworten, die größten zuerst. Ein Klick übernimmt es.",
+      "searching": "{{count}} Anbieter werden gefragt …",
+      "none": "Keine Cover gefunden.",
+      "use": "Cover von {{label}} verwenden"
+    },
     "identify": {
+      "all": "Alle Anbieter",
+      "searchingMore": "Suche läuft noch …",
+      "hits_one": "1 Treffer",
+      "hits_other": "{{count}} Treffer",
+      "failed": "Fehlgeschlagen",
+      "someFailed": "Keine Antwort von: {{names}}.",
       "title": "Identifizieren",
-      "intro": "Durchsuche einen Anbieter von Hand. Die gewählte Zuordnung wird gemerkt; ihre Metadaten füllen, was deine Dateien und Änderungen leer ließen.",
+      "intro": "Durchsuche alle Anbieter von Hand oder wähle einen. Die besten Treffer stehen oben. Die gewählte Zuordnung wird gemerkt; ihre Metadaten füllen, was deine Dateien und Änderungen leer ließen.",
       "provider": "Anbieter",
       "query": "Suchtext",
       "placeholder": "Titel oder ISBN",
@@ -1474,7 +1488,15 @@
       "year": "Jahr",
       "series": "Reihe",
       "provider": "Quelle",
-      "summary": "Zusammenfassung"
+      "summary": "Zusammenfassung",
+      "author_one": "Autor",
+      "author_other": "Autoren",
+      "volumesLabel": "Bände",
+      "statusLabel": "Status",
+      "volumeList": "Bände",
+      "allVolumes": "Alle {{count}} Bände anzeigen",
+      "fewerVolumes": "Weniger anzeigen",
+      "status": { "ongoing": "laufend", "ended": "abgeschlossen", "hiatus": "pausiert", "cancelled": "abgebrochen" }
     }
   },
   "libraries": {

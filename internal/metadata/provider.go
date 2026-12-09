@@ -200,11 +200,22 @@ type Candidate struct {
 	// SeriesCount is the number of volumes: of the series itself for series candidates, of the series
 	// a book belongs to for book candidates. Zero when the provider does not say.
 	SeriesCount int `json:"series_count,omitempty"`
+	// Status of a series candidate (ongoing, ended, hiatus, cancelled), empty when unknown.
+	Status string `json:"status,omitempty"`
+	// Volumes lists the volumes of a series candidate; only filled by Service.CandidateDetails.
+	Volumes []CandidateVolume `json:"volumes,omitempty"`
 	// FromBook marks a series candidate that is a single book without series name (series search
 	// through book search); Score rates it lower.
 	FromBook bool `json:"from_book,omitempty"`
 	// Score is set by the matcher, 0..1.
 	Score float64 `json:"score"`
+}
+
+// CandidateVolume is one volume of a series candidate.
+type CandidateVolume struct {
+	Number float64 `json:"number"`
+	Title  string  `json:"title,omitempty"`
+	Year   int     `json:"year,omitempty"`
 }
 
 // Roles of a Person.

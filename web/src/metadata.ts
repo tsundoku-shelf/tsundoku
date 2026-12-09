@@ -65,8 +65,14 @@ export type Candidate = {
   series_index?: number
   /** Volumes of the series (a series hit) or of the series a book belongs to. */
   series_count?: number
+  /** Series hits: ongoing, ended, hiatus or cancelled where the provider says. */
+  status?: string
+  /** Series details: the volumes the provider lists. */
+  volumes?: CandidateVolume[]
   score: number
 }
+
+export type CandidateVolume = { number: number; title?: string; year?: number }
 
 export type ReviewItem = {
   target_type: TargetType
@@ -188,9 +194,13 @@ export function useCandidateDetails(type: TargetType, id: number, c: Candidate, 
 export function withDetails(c: Candidate, d: Candidate | undefined): Candidate {
   if (!d) return c
   const out: Candidate = { ...c }
-  for (const k of ['alt_titles', 'authors', 'isbns', 'summary', 'url', 'publisher', 'language', 'pages', 'year', 'series', 'series_index', 'series_count', 'cover_url', 'cover_proxy'] as const) {
+  for (const k of ['alt_titles', 'authors', 'isbns', 'summary', 'url', 'publisher', 'language', 'pages', 'year', 'series', 'series_index', 'series_count', 'status', 'volumes', 'cover_url', 'cover_proxy'] as const) {
     const v = d[k]
     if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0) && v !== 0) (out as Record<string, unknown>)[k] = v
   }
   return out
 }
+
+/** Providers that read web pages (slow, rate limited); mirrors `Scraper` in the provider infos. For lists that do not carry the flag. */
+const scrapers = new Set(['amazon', 'buecherserien', 'goodreads', 'kobo', 'thalia'])
+export const isScraper = (id: string) => scrapers.has(id)
