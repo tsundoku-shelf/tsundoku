@@ -118,4 +118,13 @@
 .dict-bar.indeterminate > i { width: 35%; animation: dict-slide 1.4s ease-in-out infinite; }
 @keyframes dict-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .dict-bar > i { transition: none; } .dict-bar.indeterminate > i { animation: none; width: 100%; opacity: 0.4; } }
-@media (max-width: 720px) { .dict-row { grid-template-columns: minmax(0, 1fr); } }
+/* Removing asks in its own block: question on top, both answers side by side,
+   and the install button steps aside so nothing sits next to the question. */
+.dict-row .row-actions:has(> .confirm) > .btn { display: none; }
+.dict-row .confirm { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, auto); justify-content: end; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); border-radius: var(--ui-radius); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.dict-row .confirm-q { grid-column: 1 / -1; font-size: 14px; font-weight: 600; }
+@media (max-width: 720px) {
+  .dict-row { grid-template-columns: minmax(0, 1fr); }
+  .dict-row .confirm { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
+  .dict-row .confirm .btn { width: 100%; justify-content: center; }
+}
