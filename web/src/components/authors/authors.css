@@ -15,13 +15,16 @@
 .mono-ini[data-len='1'] { font-size: min(62cqw, 48cqh); }
 
 /* ---------- Tile on a shelf ---------- */
-.au-tile { position: relative; display: block; width: 100%; height: var(--shelf-h); color: inherit; text-decoration: none; cursor: pointer; --pw: calc(var(--shelf-h) * 0.7); --ch: calc(var(--shelf-h) * 0.8); --cw: calc(var(--ch) * 2 / 3); }
+.au-tile { position: relative; display: block; width: 100%; height: var(--shelf-h); color: inherit; text-decoration: none; cursor: pointer; --pw: calc(var(--shelf-h) * 0.7); --ch: calc(var(--shelf-h) * 0.74); --cw: calc(var(--ch) * 2 / 3); --lift: 2px; }
 .au-group { position: absolute; inset: 0; display: block; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .au-plate { position: absolute; left: 0; bottom: 0; z-index: 4; width: var(--pw); height: calc(var(--shelf-h) * 0.92); }
+/* The fan stands behind the plate on the board: a little smaller (--lift keeps them just above the board top; a tilted corner that would dip is cut by the wrapper).
+   The wrapper cuts everything at the board's top edge (shadows included, nothing grows downwards), so the board's front edge stays in front. */
+.au-fan { position: absolute; inset: 0; z-index: 1; clip-path: inset(-140px -40px 0 -40px); }
 /* The covers lean behind the plate, each one a little further right and more upright to the right: a small fan inside the tile. */
 .au-cv {
   --step: calc((var(--tile-w, 176px) - var(--pw) * 0.5 - var(--cw) - 12px) / 2);
-  position: absolute; bottom: 0; z-index: calc(3 - var(--k)); width: var(--cw); height: calc(var(--ch) * (1 - var(--k) * 0.05));
+  position: absolute; bottom: var(--lift); z-index: calc(3 - var(--k)); width: var(--cw); height: calc(var(--ch) * (1 - var(--k) * 0.05));
   left: calc(var(--pw) * 0.5 + var(--k) * var(--step)); transform-origin: 50% 100%; rotate: calc(-5deg + var(--k) * 6deg);
 }
 .au-cv .cover { height: 100%; }
@@ -39,7 +42,7 @@
 .au-years { font-size: 12.5px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .au-counts { font-size: 12.5px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 @media (max-width: 720px) {
-  .au-tile { --pw: calc(var(--shelf-h) * 0.62); --ch: calc(var(--shelf-h) * 0.7); }
+  .au-tile { --pw: calc(var(--shelf-h) * 0.62); --ch: calc(var(--shelf-h) * 0.64); --lift: 1px; }
   .au-cv { --step: calc((var(--tile-w, 118px) - var(--pw) * 0.5 - var(--cw) - 8px) / 2); }
   .au-cap { padding: 2px 0 0; }
   .au-name { font-size: 12.5px; line-height: 1.2; }

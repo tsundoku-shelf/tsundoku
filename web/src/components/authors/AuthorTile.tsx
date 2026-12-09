@@ -15,11 +15,13 @@ function Portrait({ author }: { author: AuthorSummary }) {
   return (
     <Link to={`/author/${author.id}`} className="au-tile" tabIndex={-1} aria-hidden="true">
       <span className="au-group">
-        {author.covers.map((c, k) => (
-          <span key={k} className="au-cv" style={{ '--k': k } as CSSProperties}>
-            <Cover src={c.cover_url} title={c.title} style={c.cover_color ? { background: c.cover_color } : undefined} />
-          </span>
-        ))}
+        <span className="au-fan">
+          {author.covers.map((c, k) => (
+            <span key={k} className="au-cv" style={{ '--k': k } as CSSProperties}>
+              <Cover src={c.cover_url} title={c.title} style={c.cover_color ? { background: c.cover_color } : undefined} />
+            </span>
+          ))}
+        </span>
         <Monogram name={author.name} className="au-plate" />
       </span>
     </Link>
