@@ -266,7 +266,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		var f Fields
 		var common *Common
 		if isSeries {
-			md, err := a.Provider.GetSeries(ctx, a.externalID)
+			md, err := a.Provider.GetSeries(WithLanguage(ctx, preferredLanguage(ctx, s.DB, info)), a.externalID)
 			if err := s.fetchError(ctx, a, t, err); errors.Is(err, errSkip) {
 				continue
 			} else if err != nil {
