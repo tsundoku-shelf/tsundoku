@@ -446,8 +446,9 @@ Signals that are unknown on either side are left out and the rest scaled up. An 
 manual search falls back to the UI language (`lang` parameter of `.../metadata/search`). If it and the
 candidate's `language` (ISO 639-1) are both known and differ, the score is multiplied by 0.85, so the
 edition in the right language ranks first and an exact title in another language drops below the
-auto-apply threshold, but stays far above unrelated titles. An unknown language on either side changes
-nothing. Every hit row in the Identify dialog shows the language as a tag (highlighted when it is the
+auto-apply threshold, but stays far above unrelated titles. A candidate of unknown language is scaled by
+0.95 when the query language is known: it is not certain, so it never shows as 100 % and ranks below a
+confirmed match, but a lone exact title is still applied. Without a query language nothing changes. Every hit row in the Identify dialog shows the language as a tag (highlighted when it is the
 searched language) and the publisher.
 
 Which providers know the language of a hit: Google Books (`volumeInfo.language`), Open Library (the

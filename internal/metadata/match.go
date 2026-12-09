@@ -72,10 +72,15 @@ func Score(q Query, c Candidate) float64 {
 	if title < 0.5 {
 		s = min(s, title)
 	}
-	if ql, cl := LanguageCode(q.Language), LanguageCode(c.Language); ql != "" && cl != "" && ql != cl {
+	if ql, cl := LanguageCode(q.Language), LanguageCode(c.Language); ql != "" && cl != ql {
 		// The same title in another language is another edition: it ranks below the one in the
-		// library's language, but far above unrelated titles. Unknown on either side changes nothing.
-		s *= languageMismatchFactor
+		// library's language, but far above unrelated titles. A candidate of unknown language is
+		// not certain either: it stays below a confirmed match, so it never shows as 100 %.
+		if cl == "" {
+			s *= languageUnknownFactor
+		} else {
+			s *= languageMismatchFactor
+		}
 	}
 	if c.FromBook {
 		// A single book standing in for a series must match the title nearly exactly to be applied.
@@ -88,6 +93,11 @@ func Score(q Query, c Candidate) float64 {
 // query. It keeps an exact title (1.0) below the auto-apply threshold of 0.90, so that a hit in the
 // right language wins or the person decides, but above the "none" threshold.
 const languageMismatchFactor = 0.85
+
+// languageUnknownFactor scales the score of a candidate whose language is unknown while the query's
+// is known. It stays above the auto-apply threshold, so a lone exact title is still applied, but a
+// confirmed match in the right language ranks above it.
+const languageUnknownFactor = 0.95
 
 // fromBookFactor scales the score of a standalone book found by series search: with Auto at 0.90
 // the title has to be about 95% similar.

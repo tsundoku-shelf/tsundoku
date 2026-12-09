@@ -98,7 +98,7 @@ func TestScoreLanguage(t *testing.T) {
 	de, en, unknown := cand("de", "Bleach", 2006), cand("en", "Bleach", 2006), cand("x", "Bleach", 2006)
 	de.Language, en.Language = "de", "en"
 	sd, se, su := metadata.Score(q, de), metadata.Score(q, en), metadata.Score(q, unknown)
-	if sd != 1 || su != 1 || se >= sd || se < 0.8 {
+	if sd != 1 || su >= sd || su < 0.9 || se >= su || se < 0.8 {
 		t.Errorf("de %.2f en %.2f unknown %.2f", sd, se, su)
 	}
 	if other := metadata.Score(q, cand("o", "Naruto", 2006)); other >= se {
