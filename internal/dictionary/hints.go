@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/cases"
+
+	"github.com/Jeansy91/tsundoku/internal/dictionary/postag"
 )
 
 // Word hints: a short explanation for rare words, shown above them in the reader ("Word Wise").
@@ -387,7 +389,7 @@ func (s *inStmt) run(ctx context.Context, args []any, fn func(a, b string, z flo
 	return rows.Err()
 }
 
-type hintStmts struct{ freq, hint, forms *inStmt }
+type hintStmts struct{ freq, hint, forms, pos *inStmt }
 
 func (s *Store) prepareHints() {
 	var ok int
@@ -403,6 +405,9 @@ func (s *Store) prepareHints() {
 		return
 	}
 	if h.forms, err = prepareIn(s.db, `SELECT form_norm, lemma_norm FROM forms WHERE form_norm IN (?)`); err != nil {
+		return
+	}
+	if h.pos, err = prepareIn(s.db, `SELECT word_norm, pos FROM entries WHERE word_norm IN (?)`); err != nil {
 		return
 	}
 	s.hints = &h
@@ -435,10 +440,18 @@ type reading struct {
 	hint  string // "" if the reading has none (or only a useless one)
 	z     float64
 	known bool
+	pos   []string // parts of speech of the entries of the lemma (see posMatches)
+}
+
+// HintToken is a word of a sentence with the part of speech the tagger gave it ("" if unknown).
+type HintToken struct {
+	Word string
+	Tag  string // UPOS tag, see internal/dictionary/postag
 }
 
 // Hints returns a short explanation for each of the words that is rarer than the threshold of level
-// (1..5, see HintLevels). The keys of the result are the words as given.
+// (1..5, see HintLevels). The keys of the result are the words as given. Without a sentence there is
+// no part-of-speech tagging; see HintsInContext for the better variant, which is what the reader uses.
 //
 // A word can have several readings: it is a headword itself ("weiß", the colour) and a form of other
 // lemmas ("weiß" of "wissen"). Without part-of-speech tagging the reading is chosen by frequency: the
@@ -450,20 +463,90 @@ func (s *Store) Hints(ctx context.Context, words []string, level int) (map[strin
 	if s.hints == nil {
 		return nil, ErrNoHints
 	}
-	level = max(1, min(level, len(HintLevels)))
-	limit := HintLevels[level-1]
 	if len(words) > MaxHintWords {
 		words = words[:MaxHintWords]
 	}
+	toks := make([]HintToken, len(words))
+	for i, w := range words {
+		toks[i].Word = w
+	}
+	res, err := s.hintTokens(ctx, toks, level)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for i, h := range res {
+		if h != "" {
+			out[words[i]] = h
+		}
+	}
+	return out, nil
+}
+
+// PositionedHint is a hint for token Token of sentence Sentence.
+type PositionedHint struct {
+	Sentence, Token int
+	Hint            string
+}
+
+// MaxHintTokens is how many tokens one request may contain.
+const MaxHintTokens = 20000
+
+// HintsInContext is Hints for whole sentences. Every sentence is the list of its tokens in order: the
+// words and the punctuation marks (no whitespace), as a text segmenter produces them. The sentences
+// are tagged with the part-of-speech tagger of the language (when there is one), and a word's reading
+// is chosen among the readings of the right part of speech. Tokens without letters are only context.
+func (s *Store) HintsInContext(ctx context.Context, sentences [][]string, level int) ([]PositionedHint, error) {
+	if s.hints == nil {
+		return nil, ErrNoHints
+	}
+	tagger, _ := postag.Load(s.lang)
+	var toks []HintToken
+	type pos struct{ s, t int }
+	var at []pos
+	for si, sent := range sentences {
+		var tags []string
+		if tagger != nil {
+			tags = tagger.Tag(sent)
+		}
+		for ti, w := range sent {
+			if len(toks) >= MaxHintTokens {
+				break
+			}
+			tok := HintToken{Word: w}
+			if tags != nil {
+				tok.Tag = tags[ti]
+			}
+			toks = append(toks, tok)
+			at = append(at, pos{si, ti})
+		}
+	}
+	res, err := s.hintTokens(ctx, toks, level)
+	if err != nil {
+		return nil, err
+	}
+	out := []PositionedHint{}
+	for i, h := range res {
+		if h != "" {
+			out = append(out, PositionedHint{at[i].s, at[i].t, h})
+		}
+	}
+	return out, nil
+}
+
+// hintTokens returns the hint of every token ("" for none).
+func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]string, error) {
+	level = max(1, min(level, len(HintLevels)))
+	limit := HintLevels[level-1]
 	folder := cases.Fold()
-	norms := make([]string, len(words))
+	norms := make([]string, len(toks))
 	uniq := map[string]bool{}
 	var keys []string
-	for i, w := range words {
-		if len(w) > 100 {
+	for i, tk := range toks {
+		if len(tk.Word) > 100 {
 			continue
 		}
-		n := Normalize(w)
+		n := Normalize(tk.Word)
 		if utf8.RuneCountInString(n) < 3 || !hasLetter(n) {
 			continue
 		}
@@ -476,6 +559,7 @@ func (s *Store) Hints(ctx context.Context, words []string, level int) (map[strin
 	zipf := map[string]float64{}
 	hint := map[string]string{}
 	lemmas := map[string][]string{}
+	poses := map[string][]string{}
 	hs := s.hints
 	// zipfOf is the frequency under the word's own key or its casefolded one, whichever is higher.
 	zipfOf := func(n string) (float64, bool) {
@@ -518,6 +602,14 @@ func (s *Store) Hints(ctx context.Context, words []string, level int) (map[strin
 	if err := hs.hint.each(ctx, lemmaKeys, func(a, b string, _ float64) { hint[a] = b }); err != nil {
 		return nil, err
 	}
+	// The parts of speech of the entries decide between readings once the tagger has spoken.
+	tagged := slices.ContainsFunc(toks, func(t HintToken) bool { return t.Tag != "" })
+	if tagged {
+		add := func(a, b string, _ float64) { poses[a] = append(poses[a], b) }
+		if err := hs.pos.each(ctx, append(slices.Clone(keys), lemmaKeys...), add); err != nil {
+			return nil, err
+		}
+	}
 
 	usable := func(h string) string {
 		if isWeakHint(h) {
@@ -525,51 +617,84 @@ func (s *Store) Hints(ctx context.Context, words []string, level int) (map[strin
 		}
 		return h
 	}
-	out := map[string]string{}
-	for i, w := range words {
+	memo := map[string]string{}
+	out := make([]string, len(toks))
+	for i, tk := range toks {
 		n := norms[i]
 		if n == "" {
+			continue
+		}
+		key := n + "\x00" + tk.Tag
+		if h, ok := memo[key]; ok {
+			out[i] = h
 			continue
 		}
 		var rs []reading
 		z, known := zipfOf(n)
 		if h, ok := hint[n]; ok {
-			rs = append(rs, reading{n, usable(h), z, known})
+			rs = append(rs, reading{n, usable(h), z, known, poses[n]})
 		}
 		for _, l := range lemmas[n] {
 			lz, lk := zipfOf(l)
-			rs = append(rs, reading{l, usable(hint[l]), lz, lk})
-			if lk {
+			rs = append(rs, reading{l, usable(hint[l]), lz, lk, poses[l]})
+		}
+		rs = preferTagged(rs, tk.Tag)
+		for _, r := range rs {
+			if r.lemma != n && r.known {
 				known = true
-				z = max(z, lz)
+				z = max(z, r.z)
 			}
 		}
-		if len(rs) == 0 {
-			continue
+		h := ""
+		if len(rs) > 0 {
+			h = pickHint(rs, n, z, known, limit)
 		}
-		if known {
-			if z >= limit {
-				continue
-			}
-		} else if utf8.RuneCountInString(n) < minUnknownLen {
-			continue
-		}
-		slices.SortStableFunc(rs, func(a, b reading) int { return cmp.Compare(b.z, a.z) })
-		best := rs[0]
-		if best.hint == "" {
-			continue
-		}
-		ambiguous := false
-		for _, r := range rs[1:] {
-			if r.hint != best.hint && best.z-r.z <= ambiguityMargin {
-				ambiguous = true
-			}
-		}
-		if !ambiguous {
-			out[w] = best.hint
-		}
+		memo[key] = h
+		out[i] = h
 	}
 	return out, nil
+}
+
+// preferTagged keeps the readings whose part of speech fits the tag; if none does (or there is no tag)
+// all readings stay.
+func preferTagged(rs []reading, tag string) []reading {
+	if tag == "" {
+		return rs
+	}
+	var fit []reading
+	for _, r := range rs {
+		if posFits(tag, r.pos) {
+			fit = append(fit, r)
+		}
+	}
+	if len(fit) == 0 {
+		return rs
+	}
+	return fit
+}
+
+// pickHint applies the frequency and ambiguity rules to the readings of the word n, whose own
+// frequency (the highest among its readings) is z.
+func pickHint(rs []reading, n string, z float64, known bool, limit float64) string {
+	if known {
+		if z >= limit {
+			return ""
+		}
+	} else if utf8.RuneCountInString(n) < minUnknownLen {
+		return ""
+	}
+	rs = slices.Clone(rs)
+	slices.SortStableFunc(rs, func(a, b reading) int { return cmp.Compare(b.z, a.z) })
+	best := rs[0]
+	if best.hint == "" {
+		return ""
+	}
+	for _, r := range rs[1:] {
+		if r.hint != best.hint && best.z-r.z <= ambiguityMargin {
+			return ""
+		}
+	}
+	return best.hint
 }
 
 func hasLetter(s string) bool {

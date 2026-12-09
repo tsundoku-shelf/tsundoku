@@ -92,6 +92,32 @@ func TestDictionaryAPI(t *testing.T) {
 	reader.mustDo("POST", "/api/v1/dictionary/hints", big, http.StatusBadRequest)
 	anon.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach"],"level":2}`, http.StatusUnauthorized)
 
+	// Hints for sentences: by position [sentence, token, hint]; punctuation is context only.
+	rec = reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","level":2,"sentences":[["Das","Obdach","war","kalt","."],[],["„","Hund","“","Obdach","."]]}`, http.StatusOK)
+	var pr struct{ Hints [][3]any }
+	json.Unmarshal(rec.Body.Bytes(), &pr)
+	if len(pr.Hints) != 2 || pr.Hints[0] != [3]any{0.0, 1.0, "Unterkunft"} || pr.Hints[1] != [3]any{2.0, 3.0, "Unterkunft"} {
+		t.Errorf("positional hints %s", rec.Body)
+	}
+	rec = reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","level":2,"sentences":[]}`, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"hints":[]`) {
+		t.Errorf("empty %s", rec.Body)
+	}
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","level":9,"sentences":[["a"]]}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"xx","level":2,"sentences":[["a"]]}`, http.StatusBadRequest)
+	manyTokens := `{"lang":"de","level":2,"sentences":[[` + strings.Repeat(`"a",`, 20000) + `"a"]]}`
+	reader.mustDo("POST", "/api/v1/dictionary/hints", manyTokens, http.StatusBadRequest)
+	anon.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","level":2,"sentences":[["Obdach"]]}`, http.StatusUnauthorized)
+
+	// Look-up with the position of the word in its sentence.
+	rec = reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=de&word=ging&sentence=Er+ging+heim.&offset=3", "", http.StatusOK)
+	json.Unmarshal(rec.Body.Bytes(), &res)
+	if !res.Found || res.Word != "gehen" {
+		t.Errorf("lookup with offset %s", rec.Body)
+	}
+	reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=de&word=ging&sentence=Er+ging.&offset=x", "", http.StatusBadRequest)
+	reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=de&word=ging&sentence=Er+ging.&offset=-2", "", http.StatusBadRequest)
+
 	// Translations: English words into German need only the German dictionary for the card.
 	rec = reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=en&target=de&word=go", "", http.StatusOK)
 	if !strings.Contains(rec.Body.String(), `"translations":[{"pos":"verb","glosses":["gehen, fahren"`) || !strings.Contains(rec.Body.String(), "de.wiktionary.org") {

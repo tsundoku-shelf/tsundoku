@@ -47,10 +47,13 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
   const dicts = useDictionaries()
   const target = targetLang(lang, i18n.language)
   const wantTarget = target && translationsReady(dicts.data, target) ? target : ''
+  // The sentence (and where the word is in it) tells which reading of the word is meant.
+  const sentence = hit.sentence.slice(0, 500)
+  const offset = hit.offset >= 0 && hit.offset < 500 ? hit.offset : -1
   const q = useQuery({
-    queryKey: ['dictionary', lang, wantTarget, hit.word.toLowerCase()],
+    queryKey: ['dictionary', lang, wantTarget, hit.word.toLowerCase(), sentence, offset],
     enabled: !dicts.isPending,
-    queryFn: () => api<DictionaryResult>('GET', `/dictionary/lookup?lang=${encodeURIComponent(lang)}${wantTarget ? `&target=${encodeURIComponent(wantTarget)}` : ''}&word=${encodeURIComponent(hit.word)}&sentence=${encodeURIComponent(hit.sentence.slice(0, 500))}`),
+    queryFn: () => api<DictionaryResult>('GET', `/dictionary/lookup?lang=${encodeURIComponent(lang)}${wantTarget ? `&target=${encodeURIComponent(wantTarget)}` : ''}&word=${encodeURIComponent(hit.word)}&sentence=${encodeURIComponent(sentence)}${offset >= 0 ? `&offset=${offset}` : ''}`),
     retry: false,
     staleTime: 5 * 60_000,
   })
@@ -169,8 +172,13 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
               const mine = shown.filter((x) => x.ei === ei)
               if (mine.length === 0) return null
               return (
-                <section key={ei}>
-                  {res.entries.length > 1 && <h3 className="bk-dict-pos-h">{posLabel(t, e.pos)}</h3>}
+                <section key={ei} className={e.other ? 'bk-dict-other' : undefined}>
+                  {res.entries.length > 1 && (
+                    <h3 className="bk-dict-pos-h">
+                      {posLabel(t, e.pos)}
+                      {e.other && <span lang={lang}> · {e.word}</span>}
+                    </h3>
+                  )}
                   <ol start={1}>
                     {mine.map(({ s, si }) => (
                       <li key={si}>

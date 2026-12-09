@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -61,7 +62,17 @@ func (a *dictionaryAPI) lookup(w http.ResponseWriter, r *http.Request) {
 	if len(sentence) > 2000 {
 		sentence = sentence[:2000]
 	}
-	res, err := a.svc.LookupTarget(r.Context(), q.Get("lang"), q.Get("target"), word, sentence)
+	// offset: the position of the word in the sentence in characters (code points); optional.
+	offset := -1
+	if v := q.Get("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 2000 {
+			writeError(w, http.StatusBadRequest, "offset must be a position in the sentence")
+			return
+		}
+		offset = n
+	}
+	res, err := a.svc.LookupTargetAt(r.Context(), q.Get("lang"), q.Get("target"), word, sentence, offset)
 	if err != nil {
 		dictionaryError(w, err)
 		return
@@ -70,21 +81,49 @@ func (a *dictionaryAPI) lookup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
-// hints answers which of the words of a book section get a short explanation. The body is limited to
-// 256 KiB (up to 2000 words).
+// hints answers which words get a short explanation. The request is either
+//
+//	{"lang": "de", "level": 2, "sentences": [["Oh", ",", "ich", "weiß"], ...]}
+//
+// the sentences of a text, each as its tokens in order (words and punctuation marks, no whitespace; at
+// most 20000 tokens in all), answered with {"hints": [[sentence, token, hint], ...]} by position, or
+// the older bag of words {"lang": "de", "level": 2, "words": ["Obdach"]} (at most 2000), answered with
+// {"hints": {"Obdach": "Unterkunft"}}. The body is limited to 1 MiB.
 func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Lang  string   `json:"lang"`
-		Words []string `json:"words"`
-		Level int      `json:"level"`
+		Lang      string     `json:"lang"`
+		Words     []string   `json:"words"`
+		Sentences [][]string `json:"sentences"`
+		Level     int        `json:"level"`
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err := dec.Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
 	if req.Level < 1 || req.Level > len(dictionary.HintLevels) {
 		writeError(w, http.StatusBadRequest, "level must be 1 to 5")
+		return
+	}
+	if req.Sentences != nil {
+		n := 0
+		for _, s := range req.Sentences {
+			n += len(s)
+		}
+		if n > dictionary.MaxHintTokens {
+			writeError(w, http.StatusBadRequest, "too many tokens (at most 20000)")
+			return
+		}
+		hints, err := a.svc.HintsInContext(r.Context(), req.Lang, req.Sentences, req.Level)
+		if err != nil {
+			dictionaryError(w, err)
+			return
+		}
+		out := make([][3]any, len(hints))
+		for i, h := range hints {
+			out[i] = [3]any{h.Sentence, h.Token, h.Hint}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"hints": out})
 		return
 	}
 	if len(req.Words) > dictionary.MaxHintWords {

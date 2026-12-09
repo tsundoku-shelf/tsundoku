@@ -8,9 +8,11 @@
 import { dictionaryHints, type DictionaryStatus } from '../../api'
 import type { Overlayer } from './foliate'
 
-export const MAX_WORDS = 2000
+/** Tokens per request; the server takes up to 20000, but a smaller request answers (and draws) sooner. */
+export const CHUNK_TOKENS = 3000
+/** A sentence longer than this many tokens is split, so that one request always has room for it. */
+const MAX_SENTENCE_TOKENS = 400
 const OVERLAY_KEY = 'ts-hints'
-const MIN_LETTERS = 3
 /** Hint text is this share of the size of the word it explains. */
 const SCALE = 0.56
 const SLICE_MS = 8
@@ -25,16 +27,12 @@ export type HintConfig = {
 }
 
 /** Elements whose text is not prose to be explained. */
+const BLOCK = 'p, li, blockquote, dd, dt, td, th, figcaption, h1, h2, h3, h4, h5, h6, div, section, article'
 const SKIP = 'a, code, pre, kbd, samp, rt, rp, script, style, svg, math, [aria-hidden="true"]'
 
-// Hints are asked for once per language, level and word; "" remembers a word without hint.
-const cache = new Map<string, Map<string, string>>()
-const cacheOf = (lang: string, level: number) => {
-  const key = `${lang}:${level}`
-  let m = cache.get(key)
-  if (!m) cache.set(key, (m = new Map()))
-  return m
-}
+// The hints of a sentence are asked for once per language, level and sentence text: [token index, hint] pairs.
+const cache = new Map<string, [number, string][]>()
+const CACHE_MAX = 20000
 
 /** Whether hints can be made for this language: the dictionary is installed and has the frequency data. */
 export function hintsReady(list: DictionaryStatus[] | undefined, lang: string) {
@@ -49,7 +47,10 @@ const idle = () =>
     else setTimeout(resolve, 16)
   })
 
-type Occurrence = { node: Text; start: number; end: number; word: string }
+type Pos = { node: Text; offset: number }
+type Token = { text: string; start: Pos; end: Pos }
+/** A sentence of one block of text: all its tokens (words and punctuation, no spaces) in order. */
+type Sentence = { tokens: Token[]; key: string }
 type Placed = { range: Range; hint: string; size: number }
 
 let canvas: CanvasRenderingContext2D | null = null
@@ -102,72 +103,139 @@ export class HintRun {
   }
 
   async start() {
-    const occ = await this.collect()
-    if (this.dead || occ.length === 0) return
-    const cache = cacheOf(this.cfg.lang, this.cfg.level)
-    const unknown = [...new Set(occ.map((o) => o.word))].filter((w) => !cache.has(w))
-    for (let i = 0; i < unknown.length; i += MAX_WORDS) {
-      const batch = unknown.slice(i, i + MAX_WORDS)
-      let got: Record<string, string>
-      try {
-        got = await dictionaryHints(this.cfg.lang, batch, this.cfg.level)
-      } catch {
-        return // dictionary missing or the server is away: no hints, no retry loop
+    const sentences = await this.collect()
+    if (this.dead || sentences.length === 0) return
+    const prefix = `${this.cfg.lang}:${this.cfg.level}:`
+    // Requests of a few thousand tokens each, in reading order; the hints of a chunk are drawn when it is answered.
+    for (let i = 0; i < sentences.length; ) {
+      const chunk: Sentence[] = []
+      let n = 0
+      for (; i < sentences.length && (chunk.length === 0 || n + sentences[i].tokens.length <= CHUNK_TOKENS); i++) {
+        chunk.push(sentences[i])
+        n += sentences[i].tokens.length
       }
-      if (this.dead) return
-      for (const w of batch) cache.set(w, got[w] ?? '')
-    }
-    // Ranges for the hinted words, a slice at a time.
-    let t0 = performance.now()
-    for (const o of occ) {
-      const hint = cache.get(o.word)
-      if (!hint) continue
-      try {
-        const range = this.doc.createRange()
-        range.setStart(o.node, o.start)
-        range.setEnd(o.node, o.end)
-        this.placed.push({ range, hint, size: 0 })
-      } catch {
-        // the text changed under us
-      }
-      if (performance.now() - t0 > SLICE_MS) {
-        await idle()
+      const unknown = new Map<string, Sentence>()
+      for (const s of chunk) if (!cache.has(prefix + s.key)) unknown.set(s.key, s)
+      if (unknown.size > 0) {
+        const list = [...unknown.values()]
+        let got: [number, number, string][]
+        try {
+          got = await dictionaryHints(this.cfg.lang, list.map((s) => s.tokens.map((t) => t.text)), this.cfg.level)
+        } catch {
+          return // dictionary missing or the server is away: no hints, no retry loop
+        }
         if (this.dead) return
-        t0 = performance.now()
+        if (cache.size > CACHE_MAX) cache.clear()
+        const by = list.map((): [number, string][] => [])
+        for (const [si, ti, hint] of got) by[si]?.push([ti, hint])
+        list.forEach((s, k) => cache.set(prefix + s.key, by[k]))
       }
+      // Ranges for the hinted words, a slice at a time.
+      let t0 = performance.now()
+      for (const s of chunk) {
+        for (const [ti, hint] of cache.get(prefix + s.key) ?? []) {
+          const tok = s.tokens[ti]
+          if (!tok) continue
+          try {
+            const range = this.doc.createRange()
+            range.setStart(tok.start.node, tok.start.offset)
+            range.setEnd(tok.end.node, tok.end.offset)
+            this.placed.push({ range, hint, size: 0 })
+          } catch {
+            // the text changed under us
+          }
+        }
+        if (performance.now() - t0 > SLICE_MS) {
+          await idle()
+          if (this.dead) return
+          t0 = performance.now()
+        }
+      }
+      this.draw()
     }
-    this.draw()
   }
 
-  /** The words of the section, in reading order, found a slice at a time. */
-  private async collect(): Promise<Occurrence[]> {
+  /**
+   * The sentences of the section, in reading order, found a slice at a time. The text nodes of one block (a paragraph,
+   * a list item...) are joined, so that a sentence can run across inline elements (italics, spans); the block's text is cut
+   * into sentences and words with Intl.Segmenter, and every token remembers where it is in the DOM.
+   */
+  private async collect(): Promise<Sentence[]> {
     const doc = this.doc
     if (!doc.body) return []
-    let seg: Intl.Segmenter
-    try {
-      seg = new Intl.Segmenter(doc.documentElement.lang || this.cfg.lang, { granularity: 'word' })
-    } catch {
-      seg = new Intl.Segmenter(this.cfg.lang, { granularity: 'word' })
+    const lang = doc.documentElement.lang || this.cfg.lang
+    const segmenter = (granularity: 'word' | 'sentence') => {
+      try {
+        return new Intl.Segmenter(lang, { granularity })
+      } catch {
+        return new Intl.Segmenter(this.cfg.lang, { granularity })
+      }
     }
+    const words = segmenter('word')
+    const sents = segmenter('sentence')
     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (n.parentElement?.closest(SKIP) ? NodeFilter.FILTER_REJECT : /\S/.test((n as Text).data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
     })
-    const out: Occurrence[] = []
+    const out: Sentence[] = []
+    let group: Text[] = []
+    let block: Element | null = null
+    const flush = () => {
+      if (group.length) this.sentencesOf(group, words, sents, out)
+      group = []
+    }
     let t0 = performance.now()
     for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
-      for (const s of seg.segment(n.data)) {
-        if (!s.isWordLike) continue
-        const word = s.segment
-        if (word.length < MIN_LETTERS || /^[\d\s.,'’-]+$/.test(word)) continue
-        out.push({ node: n, start: s.index, end: s.index + word.length, word })
+      const b = n.parentElement?.closest(BLOCK) ?? doc.body
+      if (b !== block) {
+        flush()
+        block = b
       }
+      group.push(n)
       if (performance.now() - t0 > SLICE_MS) {
         await idle()
         if (this.dead) return []
         t0 = performance.now()
       }
     }
+    flush()
     return out
+  }
+
+  /** Cuts the joined text of some text nodes into sentences of tokens. */
+  private sentencesOf(nodes: Text[], words: Intl.Segmenter, sents: Intl.Segmenter, out: Sentence[]) {
+    const starts: number[] = []
+    let full = ''
+    for (const n of nodes) {
+      starts.push(full.length)
+      full += n.data
+    }
+    // Position in the DOM of an index of `full`; an end index belongs to the node that holds the char before it.
+    const at = (idx: number, end: boolean): Pos => {
+      const probe = end ? idx - 1 : idx
+      let lo = 0
+      let hi = starts.length - 1
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1
+        if (starts[mid] <= probe) lo = mid
+        else hi = mid - 1
+      }
+      return { node: nodes[lo], offset: idx - starts[lo] }
+    }
+    const tokens: { text: string; index: number }[] = []
+    for (const w of words.segment(full)) if (/\S/.test(w.segment)) tokens.push({ text: w.segment, index: w.index })
+    let k = 0
+    for (const sn of sents.segment(full)) {
+      const end = sn.index + sn.segment.length
+      const toks: Token[] = []
+      for (; k < tokens.length && tokens[k].index < end; k++) {
+        const t = tokens[k]
+        toks.push({ text: t.text, start: at(t.index, false), end: at(t.index + t.text.length, true) })
+      }
+      for (let j = 0; j < toks.length; j += MAX_SENTENCE_TOKENS) {
+        const piece = toks.slice(j, j + MAX_SENTENCE_TOKENS)
+        if (piece.some((t) => /\p{L}/u.test(t.text))) out.push({ tokens: piece, key: piece.map((t) => t.text).join('\u241f') })
+      }
+    }
   }
 
   private fontSize(el: Element | null) {

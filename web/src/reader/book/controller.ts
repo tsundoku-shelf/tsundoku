@@ -97,6 +97,8 @@ class Slot {
 export type WordHit = {
   word: string
   sentence: string
+  /** Position of the word in `sentence` in characters (code points), or -1 if it was cut off. */
+  offset: number
   /** Language of the book (two letters when known). */
   lang: string
   /** On screen, in viewport coordinates. */
@@ -445,13 +447,20 @@ export class BookController {
     const at = pre.toString().length
     const full = block.textContent ?? ''
     let sentence = seg.segment
+    let before = 0 // where the word starts in the sentence, in UTF-16 units
     for (const sn of sentences.segment(full)) {
       if (at >= sn.index && at < sn.index + sn.segment.length) {
         sentence = sn.segment
+        before = at - sn.index
         break
       }
     }
-    sentence = sentence.replace(/\s+/g, ' ').trim().slice(0, 600)
+    // Whitespace is collapsed and trimmed: the position moves with it.
+    const squash = (x: string) => x.replace(/\s+/g, ' ')
+    const lead = squash(sentence).length - squash(sentence).trimStart().length
+    before = Math.max(0, squash(sentence.slice(0, before)).length - lead)
+    sentence = squash(sentence).trim().slice(0, 600)
+    const wordPos = before + seg.segment.length <= sentence.length ? Array.from(sentence.slice(0, before)).length : -1
 
     const fr = frame.getBoundingClientRect()
     const b = range.getBoundingClientRect()
@@ -460,6 +469,7 @@ export class BookController {
     return {
       word: seg.segment,
       sentence,
+      offset: wordPos,
       lang: this.bookLang(),
       rect: { left: fr.left + b.left, top: fr.top + b.top, right: fr.left + b.right, bottom: fr.top + b.bottom },
       mark: () => {
