@@ -1929,6 +1929,7 @@
       "frequencies": "Worthäufigkeitsliste wird heruntergeladen …",
       "hints": "Worthinweise werden erstellt …"
     },
+    "outdatedHints": "Die Worthinweise stammen aus einer älteren Version. Neu installieren für bessere Hinweise.",
     "noHints": "Ohne Worthinweise installiert. Neu installieren, um sie zu aktivieren.",
     "noTranslations": "Ohne Übersetzungen installiert. Neu installieren, um sie zu aktivieren.",
     "translationsNote": "Mit dem deutschen Wörterbuch werden auch Übersetzungen Englisch–Deutsch möglich, mit dem englischen Deutsch–Englisch.",

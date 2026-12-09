@@ -1929,6 +1929,7 @@
       "frequencies": "Downloading the word frequency list…",
       "hints": "Building word hints…"
     },
+    "outdatedHints": "Word hints were built by an older version. Reinstall for improved hints.",
     "noHints": "Installed without word hints. Reinstall to enable them.",
     "noTranslations": "Installed without translations. Reinstall to enable them.",
     "translationsNote": "Installing German also enables English to German translations, and installing English German to English ones.",
