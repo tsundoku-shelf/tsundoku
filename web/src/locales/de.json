@@ -1421,6 +1421,7 @@
       "placeholder": "Titel oder ISBN",
       "search": "Suchen",
       "searching": "Suche läuft …",
+      "searchingShort": "Sucht …",
       "none": "Nichts gefunden. Versuche einen anderen Titel oder Anbieter.",
       "use": "Diesen Treffer nehmen",
       "useCover": "Nur das Cover nehmen",

@@ -1421,6 +1421,7 @@
       "placeholder": "Title or ISBN",
       "search": "Search",
       "searching": "Searching…",
+      "searchingShort": "Searching…",
       "none": "Nothing found. Try another title or provider.",
       "use": "Use this match",
       "useCover": "Use cover only",

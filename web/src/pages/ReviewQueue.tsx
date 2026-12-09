@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, useParams } from 'react-router'
 import { api, type Library, type Paged } from '../api'
 import { atLeast, useAuth } from '../auth'
+import { useOnce } from '../components/useOnce'
 import { IdentifyDialog } from '../components/metadata/IdentifyDialog'
 import { CandidateRow } from '../components/metadata/CandidateDetails'
 import { EditSheet } from '../components/metadata/EditSheet'
@@ -47,6 +48,7 @@ export default function ReviewQueue() {
   const sentinel = useLoadMore(() => void q.fetchNextPage(), !!q.hasNextPage && !q.isFetchingNextPage)
 
   // Decisions take the entry off the list at once; a failure puts it back.
+  const once = useOnce()
   const decide = useMutation({
     mutationFn: ({ item, action, candidate }: { item: ReviewItem; action: 'confirm' | 'reject'; candidate?: Candidate }) =>
       api('POST', `${base(item.target_type, item.target_id)}/metadata/match`, { provider: item.provider, action, external_id: candidate?.external_id }),
@@ -91,7 +93,7 @@ export default function ReviewQueue() {
               exit={{ opacity: 0, transition: { duration: 0.16 } }}
               transition={{ duration: 0.2 }}
             >
-              <Item item={it} onDecide={(action, candidate) => decide.mutate({ item: it, action, candidate })} onSearch={() => setManual(it)} onEdit={() => setEditing(it)} busy={decide.isPending} />
+              <Item item={it} onDecide={(action, candidate) => { if (!decide.isPending) once(() => decide.mutateAsync({ item: it, action, candidate }).catch(() => undefined)) }} onSearch={() => setManual(it)} onEdit={() => setEditing(it)} busy={decide.isPending} />
             </motion.li>
           ))}
         </AnimatePresence>
