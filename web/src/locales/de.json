@@ -1175,7 +1175,7 @@
     "writePending_other": "{{count}} Schreibvorgänge in Dateien warten.",
     "provider": {
       "openlibrary": "Offener, von der Community gepflegter Bücherkatalog mit Covern. Kein Schlüssel nötig.",
-      "dnb": "Katalog der Deutschen Nationalbibliothek mit genauen Daten zu deutschen Ausgaben. Kein Schlüssel nötig.",
+      "dnb": "Katalog der Deutschen Nationalbibliothek mit genauen Daten und Inhaltstexten zu deutschen Ausgaben. Cover nur in der manuellen Suche. Kein Schlüssel nötig.",
       "googlebooks": "Großer Katalog mit Zusammenfassungen und Covern. Ein kostenloser API-Schlüssel wird dringend empfohlen: Ohne ist das gemeinsame anonyme Kontingent meist aufgebraucht. Standardmäßig aus.",
       "hardcover": "Bücher, Reihen mit Bandreihenfolge, Mitwirkende und Genres. Braucht ein kostenloses API-Token.",
       "isbndb": "Kommerzielle ISBN-Datenbank mit Verlagen, Seitenzahlen und Covern. Braucht einen kostenpflichtigen API-Schlüssel.",
