@@ -177,6 +177,11 @@
 .reader .bk-dict-more { align-self: flex-start; min-height: 32px; padding: 0 2px; border: 0; background: none; box-shadow: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 13px; text-transform: none; letter-spacing: 0; cursor: pointer; }
 .reader .bk-dict-more:hover { text-decoration: underline; }
 .bk-dict-src { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding-top: 8px; font-size: 12px; color: var(--muted); text-decoration: none; border-top: 1px solid color-mix(in srgb, var(--fg) 12%, transparent); width: 100%; box-sizing: border-box; }
+.bk-dict-trans { display: grid; gap: 4px; }
+.bk-dict-trans .bk-dict-pos-h { margin: 0; color: var(--accent); }
+.bk-dict-trans p { margin: 0; font-size: 17px; line-height: 1.35; font-family: var(--font-display); }
+.bk-dict-trans-pos { margin-right: 8px; font-family: var(--font-ui, inherit); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.bk-dict-src-2 { margin-top: -6px; padding-top: 0; border-top: 0; }
 .bk-dict-src:hover { color: var(--fg); text-decoration: underline; }
 [data-theme='tusche'] .bk-dict { box-shadow: var(--card-shadow); }
 @media (max-width: 600px) { .bk-dict-word { font-size: 22px; } }

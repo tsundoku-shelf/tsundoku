@@ -198,12 +198,14 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
 
   // Word hints: on if chosen and the dictionary of the book's language has the frequency data.
   const support = useHintSupport(ctl.bookLang())
-  const hintsOn = s.hints && support.state === 'ok'
+  const hintMode = effectiveMode(s.hintMode, support)
+  const hintsOn = s.hints && modeReady(s.hintMode, support)
   const hintLevel = s.hintLevel
   const hintInk = hintColor(paper)
+  const hintTarget = support.target
   useEffect(() => {
-    ctl.setHints(hintsOn ? { lang: support.lang, level: hintLevel, color: hintInk } : null)
-  }, [ctl, hintsOn, support.lang, hintLevel, hintInk])
+    ctl.setHints(hintsOn ? { lang: support.lang, level: hintLevel, mode: hintMode, target: hintTarget, color: hintInk } : null)
+  }, [ctl, hintsOn, support.lang, hintLevel, hintMode, hintTarget, hintInk])
 
   // Fonts are fetched on demand; until they arrive the previous font stays.
   const { font, fontSize, lineSpacing, justify, hyphenation } = s
@@ -211,9 +213,9 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     let dead = false
     const apply = (face: string) => {
       if (dead) return
+      ctl.setTopInset(hintsOn ? hintInset(fontSize) : 0)
       ctl.setStyles(bookCss({ font, fontSize, lineSpacing, justify, hyphenation } as BookSettings, paper, face, hintsOn))
       setStyled(true)
-      ctl.setTopInset(hintsOn ? hintInset(fontSize) : 0)
     }
     fontFaceCss(font).then(apply, () => apply(''))
     return () => {

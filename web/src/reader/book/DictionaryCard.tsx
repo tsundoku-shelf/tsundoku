@@ -8,6 +8,7 @@ import { ExternalIcon } from '../../components/icons'
 import { IconClose } from '../icons'
 import type { WordHit } from './controller'
 import { posLabel, tagLabel } from './dictionaryLabels'
+import { targetLang, translationsReady, useDictionaries } from './useHints'
 
 const SHOWN = 3
 const GAP = 10
@@ -42,9 +43,14 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
   const { t, i18n } = useTranslation()
   const reduce = useReducedMotion() ?? false
   const lang = dictionaryLang(bookLang, i18n.language)
+  // The translation into the interface language comes along when that differs from the book's language and its dictionary can do it.
+  const dicts = useDictionaries()
+  const target = targetLang(lang, i18n.language)
+  const wantTarget = target && translationsReady(dicts.data, target) ? target : ''
   const q = useQuery({
-    queryKey: ['dictionary', lang, hit.word.toLowerCase()],
-    queryFn: () => api<DictionaryResult>('GET', `/dictionary/lookup?lang=${encodeURIComponent(lang)}&word=${encodeURIComponent(hit.word)}&sentence=${encodeURIComponent(hit.sentence.slice(0, 500))}`),
+    queryKey: ['dictionary', lang, wantTarget, hit.word.toLowerCase()],
+    enabled: !dicts.isPending,
+    queryFn: () => api<DictionaryResult>('GET', `/dictionary/lookup?lang=${encodeURIComponent(lang)}${wantTarget ? `&target=${encodeURIComponent(wantTarget)}` : ''}&word=${encodeURIComponent(hit.word)}&sentence=${encodeURIComponent(hit.sentence.slice(0, 500))}`),
     retry: false,
     staleTime: 5 * 60_000,
   })
@@ -72,6 +78,8 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
   const shown = more ? senses : senses.slice(0, SHOWN)
   const rest = senses.length - shown.length
   const head = res?.entries[0]
+  const trans = res?.translations ?? []
+  const targetName = wantTarget ? (new Intl.DisplayNames([i18n.language], { type: 'language' }).of(wantTarget) ?? wantTarget) : ''
 
   const body = (
     <>
@@ -88,7 +96,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
           </button>
         )}
       </div>
-      {q.isPending && (
+      {(q.isPending || dicts.isPending) && (
         <p className="bk-dict-note" role="status">
           <span className="bk-dict-dots" aria-hidden="true" />
           {t('dictionary.card.loading')}
@@ -115,10 +123,29 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
           </button>
         </div>
       )}
-      {res && !res.found && (
+      {res && !res.found && trans.length === 0 && (
         <p className="bk-dict-note" role="status">
           {t('dictionary.card.notFound', { word: hit.word })}
         </p>
+      )}
+      {trans.length > 0 && (
+        <section className="bk-dict-trans" aria-label={t('dictionary.card.translation')}>
+          <h3 className="bk-dict-pos-h" lang={i18n.language}>
+            {t('dictionary.card.translation')} · {targetName}
+          </h3>
+          {trans.slice(0, 3).map((g, i) => (
+            <p key={i} lang={res?.target}>
+              {trans.length > 1 && <span className="bk-dict-trans-pos">{posLabel(t, g.pos)}</span>}
+              {g.glosses.slice(0, 3).join(' · ')}
+            </p>
+          ))}
+        </section>
+      )}
+      {res && !res.found && trans.length > 0 && res.translation_attribution && (
+        <a className="bk-dict-src" href={res.translation_attribution.url} target="_blank" rel="noopener noreferrer">
+          {t('dictionary.card.translationSource', { license: res.translation_attribution.license })}
+          <ExternalIcon size={12} />
+        </a>
       )}
       {res?.found && (
         <>
@@ -161,6 +188,12 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
           {res.attribution && (
             <a className="bk-dict-src" href={res.attribution.url} target="_blank" rel="noopener noreferrer">
               {t('dictionary.card.source', { license: res.attribution.license })}
+              <ExternalIcon size={12} />
+            </a>
+          )}
+          {trans.length > 0 && res.translation_attribution && (
+            <a className="bk-dict-src bk-dict-src-2" href={res.translation_attribution.url} target="_blank" rel="noopener noreferrer">
+              {t('dictionary.card.translationSource', { license: res.translation_attribution.license })}
               <ExternalIcon size={12} />
             </a>
           )}

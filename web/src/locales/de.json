@@ -597,6 +597,11 @@
         "note": "Kurze Erklärungen über seltenen Wörtern, aus dem Offline-Wörterbuch.",
         "missing": "Braucht das Wörterbuch {{language}}. Ein Administrator kann es unter Wörterbücher installieren.",
         "reinstall": "Das Wörterbuch {{language}} wurde vor den Hinweisen installiert. Ein Administrator muss es neu installieren.",
+        "language": "Hinweissprache",
+        "explain": "Erklärung ({{language}})",
+        "translate": "Übersetzung ({{language}})",
+        "languageNote": "Das Wort in der Sprache des Buchs erklären oder in die Oberflächensprache übersetzen.",
+        "translateReinstall": "Das Wörterbuch {{language}} wurde vor den Übersetzungen installiert. Ein Administrator muss es neu installieren.",
         "level": "Hinweisstufe",
         "few": "Wenige",
         "many": "Viele",
@@ -1856,6 +1861,8 @@
       "hints": "Worthinweise werden erstellt …"
     },
     "noHints": "Ohne Worthinweise installiert. Neu installieren, um sie zu aktivieren.",
+    "noTranslations": "Ohne Übersetzungen installiert. Neu installieren, um sie zu aktivieren.",
+    "translationsNote": "Mit dem deutschen Wörterbuch werden auch Übersetzungen Englisch–Deutsch möglich, mit dem englischen Deutsch–Englisch.",
     "freqSource": "Worthäufigkeiten",
     "failed": "Installation fehlgeschlagen: {{error}}",
     "source": "Quelle",
@@ -1881,7 +1888,9 @@
       "more_one": "{{count}} weitere Bedeutung",
       "more_other": "{{count}} weitere Bedeutungen",
       "fewer": "Weniger anzeigen",
-      "source": "Wiktionary, {{license}}"
+      "source": "Wiktionary, {{license}}",
+      "translation": "Übersetzung",
+      "translationSource": "Übersetzung: Wiktionary, {{license}}"
     }
   }
 }

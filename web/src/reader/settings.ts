@@ -52,6 +52,8 @@ export type BookSettings = {
   hints: boolean
   /** How many words get one, 1 (very rare ones only) to 5. */
   hintLevel: number
+  /** What a hint says: the word explained in the book's language, or translated into the interface language. */
+  hintMode: 'explain' | 'translate'
 }
 
 /** Fields for page-image readers: manga, comics, and fixed-layout files (PDF). */
@@ -100,6 +102,7 @@ export const BOOK_DEFAULTS: BookSettings = {
   gutter: true,
   hints: false,
   hintLevel: 2,
+  hintMode: 'explain',
 }
 
 const COMIC_DEFAULTS: ComicSettings = {
@@ -156,6 +159,7 @@ const BOOK_VALID: Validators<BookSettings> = {
   gutter: bool,
   hints: bool,
   hintLevel: (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 5,
+  hintMode: oneOf('explain', 'translate'),
 }
 
 const COMIC_VALID: Validators<ComicSettings> = {

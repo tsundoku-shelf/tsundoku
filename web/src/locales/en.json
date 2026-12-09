@@ -597,6 +597,11 @@
         "note": "Short explanations above rare words, from the offline dictionary.",
         "missing": "Needs the {{language}} dictionary. An administrator can install it under Dictionaries.",
         "reinstall": "The {{language}} dictionary was installed before hints existed. An administrator needs to reinstall it.",
+        "language": "Hint language",
+        "explain": "Explanation ({{language}})",
+        "translate": "Translation ({{language}})",
+        "languageNote": "Explain the word in the book's language, or translate it into the interface language.",
+        "translateReinstall": "The {{language}} dictionary was installed before translations existed. An administrator needs to reinstall it.",
         "level": "Hint level",
         "few": "Few",
         "many": "Many",
@@ -1856,6 +1861,8 @@
       "hints": "Building word hints…"
     },
     "noHints": "Installed without word hints. Reinstall to enable them.",
+    "noTranslations": "Installed without translations. Reinstall to enable them.",
+    "translationsNote": "Installing German also enables English to German translations, and installing English German to English ones.",
     "freqSource": "Word frequencies",
     "failed": "Installation failed: {{error}}",
     "source": "Source",
@@ -1881,7 +1888,9 @@
       "more_one": "{{count}} more meaning",
       "more_other": "{{count}} more meanings",
       "fewer": "Show fewer",
-      "source": "Wiktionary, {{license}}"
+      "source": "Wiktionary, {{license}}",
+      "translation": "Translation",
+      "translationSource": "Translation: Wiktionary, {{license}}"
     }
   }
 }

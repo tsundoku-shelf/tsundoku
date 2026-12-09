@@ -371,12 +371,14 @@ export type DictionaryStatus = {
   step?: 'dictionary' | 'frequencies' | 'hints'
   /** False for a dictionary installed before word hints existed (reinstall it). */
   hints: boolean
+  /** False for a dictionary installed before translations existed (reinstall it). */
+  translations?: boolean
   freq_source?: string
 }
 
 /** POST /dictionary/hints: a short explanation for each of the rarer words (by the word as sent). */
-export function dictionaryHints(lang: string, words: string[], level: number) {
-  return api<{ hints: Record<string, string> }>('POST', '/dictionary/hints', { lang, words, level }).then((r) => r.hints)
+export function dictionaryHints(lang: string, words: string[], level: number, mode: 'explain' | 'translate' = 'explain', target?: string) {
+  return api<{ hints: Record<string, string> }>('POST', '/dictionary/hints', { lang, words, level, mode, target }).then((r) => r.hints)
 }
 
 export type DictionarySense = { gloss: string; example?: string; tags?: string[] }
@@ -391,4 +393,8 @@ export type DictionaryResult = {
   form_of?: { form: string; lemma: string; tags?: string[] }
   compound?: { parts: string[]; head: string }
   attribution?: { source: string; license: string; url: string }
+  /** Set when a target language was asked for: the word translated into it. */
+  target?: string
+  translations?: { pos: string; glosses: string[] }[]
+  translation_attribution?: { source: string; license: string; url: string }
 }
