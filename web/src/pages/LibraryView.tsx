@@ -9,7 +9,7 @@ import { libraryAuthorsQuery } from '../components/authors/authors'
 import { segStyle } from '../components/seg'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
-import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { LibrarySort } from '../components/LibrarySort'
@@ -100,7 +100,7 @@ export default function LibraryView() {
         </Fade>
       ) : (
         <Fade id="shelves">
-          <VirtualShelves sections={sections} size={itemSize} keyOf={itemKey} entry={entry} restoreKey={`/library/${id}`} />
+          <VirtualShelves sections={sections} size={itemSize} fit={fitItem} keyOf={itemKey} entry={entry} restoreKey={`/library/${id}`} />
         </Fade>
       )}
     </div>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, type Book, type Library, type Paged, type Series } from '../api'
-import { itemKey, itemSize, libraryEntry, volumeEntry, type LibraryItem } from './shelf/entries'
+import { fitItem, itemKey, itemSize, libraryEntry, volumeEntry, type LibraryItem } from './shelf/entries'
 import { Shelves } from './shelf/Shelf'
 import type { ShelfEntry } from './shelf/Shelf'
 import { useLoadMore } from './useLoadMore'
@@ -148,7 +148,7 @@ export function SearchResults({ q, library, kind }: { q: string; library?: numbe
                 <h2 id="search-series" className="label">{t('search.series')}</h2>
                 <span className="meta">{last?.series.total}</span>
               </div>
-              <Shelves label={t('search.series')} items={series} size={itemSize} keyOf={itemKey} entry={seriesEntry} />
+              <Shelves label={t('search.series')} items={series} size={itemSize} fit={fitItem} keyOf={itemKey} entry={seriesEntry} />
             </section>
           )}
           {books.length > 0 && (

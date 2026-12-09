@@ -46,6 +46,7 @@ export function VirtualShelves<T>({
   entry,
   restoreKey,
   tile,
+  fit,
   handle,
   scrollPad = 0,
   onActive,
@@ -58,6 +59,8 @@ export function VirtualShelves<T>({
   /** Items are tiles of one width: `tile(compact)` is the least width in px. As many as fit stand on a board, each widened to
    * fill it (CSS: `var(--tile-w)`), so the boards are full and the columns line up. `size` is not used then. */
   tile?: (compact: boolean) => number
+  /** Adapts an item to the board width (a long series narrows its spines) before rows are packed. */
+  fit?: (item: T, width: number, compact: boolean) => T
   /** Filled with commands for the parent. */
   handle?: RefObject<ShelvesHandle | null>
   /** Height in px of what sticks to the top of the window above the rows (the jump bar), so a jump does not hide under it. */
@@ -88,10 +91,10 @@ export function VirtualShelves<T>({
       if (s.head) out.push({ kind: 'head', key: `h${s.key}`, node: s.head, first: i === 0 })
       if (s.note) out.push({ kind: 'note', key: `n${s.key}`, node: s.note })
       else if (!s.items) out.push({ kind: 'wait', key: `w${s.key}` })
-      else for (const row of splitRows(s.items, width, sizeOf, m.gap, m.pad)) out.push({ kind: 'shelf', key: `${s.key}:${keyOf(row[0])}`, label: s.label, items: row })
+      else for (const row of splitRows(fit ? s.items.map((it) => fit(it, width, compact)) : s.items, width, sizeOf, m.gap, m.pad)) out.push({ kind: 'shelf', key: `${s.key}:${keyOf(row[0])}`, label: s.label, items: row })
     })
     return out
-  }, [sections, width, compact, size, keyOf, tile])
+  }, [sections, width, compact, size, keyOf, tile, fit])
 
   // Where the list starts in the document (the page head above it can wrap differently per width).
   const [margin, setMargin] = useState(0)
