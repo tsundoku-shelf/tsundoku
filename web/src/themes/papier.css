@@ -166,6 +166,18 @@
   --hero-side-shadow: none;
   --hero-side-pad: 0;
 
+  /* Author monogram plates (authors.css): initials on a soft rounded plate, tinted with the accent. Dark mode follows the tokens it is made of. */
+  --mono-bg: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --mono-fg: color-mix(in srgb, var(--accent) 78%, var(--fg));
+  --mono-border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  --mono-radius: var(--ui-radius);
+  --mono-shadow: var(--cover-shadow);
+  --mono-shadow-hover: var(--cover-shadow);
+  --mono-pattern: none;
+  --mono-font: var(--font-display);
+  --mono-weight: 500;
+  --au-align: left;
+
   /* Shelf board */
   --board-h: 14px;
   --board: linear-gradient(180deg, #e8d9bf 0%, #dcc8a6 55%, #c9b08a 100%);

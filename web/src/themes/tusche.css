@@ -179,6 +179,19 @@
   --hero-side-shadow: 4px 4px 0 var(--ink);
   --hero-side-pad: 14px;
 
+  /* Author monogram plates (authors.css): square, inked, with the halftone dots of the reader gutter. */
+  --mono-bg: var(--accent); /* signal orange with black initials, in dark mode too */
+  --mono-fg: #111111;
+  --mono-border: 2px solid var(--ink);
+  --mono-radius: 0;
+  --mono-shadow: 4px 4px 0 var(--ink);
+  --mono-shadow-hover: 6px 6px 0 var(--ink);
+  --mono-pattern: radial-gradient(rgb(17 17 17 / 0.28) 1.2px, transparent 1.5px);
+  --mono-font: var(--font-display);
+  --mono-weight: 700;
+  --au-align: center;
+  --au-hero-clear: calc(34% + 8px); /* the author header keeps its text out of the picture strip */
+
   /* Shelf board */
   --board-h: 12px;
   --board: var(--ink);

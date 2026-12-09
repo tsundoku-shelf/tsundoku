@@ -46,6 +46,8 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/series/{id}/cover", a.seriesCover)
 	r.Get("/series/{id}/banner", a.seriesBanner)
 	r.Get("/libraries/{id}/items", a.listItems)
+	r.Get("/libraries/{id}/authors", a.listAuthors)
+	r.Get("/authors/{id}", a.getAuthor)
 	r.Put("/series/{id}/read", a.putSeriesRead)
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)
@@ -84,7 +86,9 @@ type libraryJSON struct {
 	LastScanAt  *string            `json:"last_scan_at"`
 	SeriesCount int                `json:"series_count"`
 	BookCount   int                `json:"book_count"`
-	Scan        library.Status     `json:"scan"`
+	// HasAuthors: some series or volume of the library has an author, so the authors view has something to show.
+	HasAuthors bool           `json:"has_authors"`
+	Scan       library.Status `json:"scan"`
 }
 
 // conversionSummary counts the jobs of a library that are failed or still to do.
@@ -158,7 +162,10 @@ func librarySelect(u *auth.User) (string, []any) {
 	       l.convert_pdf, l.originals_keep_days, l.naming_template, l.naming_template_noseries,
 	       CASE WHEN l.kind = 'book' THEN l.naming_author ELSE 'natural' END,
 	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id AND ` + sv + `),
-	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `)
+	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `),
+	       EXISTS (SELECT 1 FROM book_authors ba JOIN books b2 ON b2.id = ba.book_id WHERE b2.library_id = l.id)
+	         OR EXISTS (SELECT 1 FROM series s2 WHERE s2.library_id = l.id AND s2.author_id IS NOT NULL)
+	         OR EXISTS (SELECT 1 FROM series_authors sa JOIN series s3 ON s3.id = sa.series_id WHERE s3.library_id = l.id)
 	FROM libraries l WHERE ` + lv
 	return q, append(append(sargs, bargs...), largs...)
 }
@@ -166,7 +173,7 @@ func librarySelect(u *auth.User) (string, []any) {
 func (a *libraryAPI) scanLibrary(u *auth.User, row interface{ Scan(...any) error }) (libraryJSON, error) {
 	var l libraryJSON
 	err := row.Scan(&l.ID, &l.Name, &l.RootPath, &l.Kind, &l.Mode, &l.TargetFormat, &l.LastScanAt, &l.Writeback,
-		&l.ConvertPDF, &l.OriginalsKeepDays, &l.NamingTemplate, &l.NamingTemplateNoSeries, &l.NamingAuthor, &l.SeriesCount, &l.BookCount)
+		&l.ConvertPDF, &l.OriginalsKeepDays, &l.NamingTemplate, &l.NamingTemplateNoSeries, &l.NamingAuthor, &l.SeriesCount, &l.BookCount, &l.HasAuthors)
 	if err == nil {
 		l.Scan = a.scans.Status(l.ID)
 		if a.organise != nil {
@@ -804,6 +811,7 @@ type seriesJSON struct {
 	Title            string  `json:"title"`
 	SortTitle        *string `json:"sort_title"`
 	Author           *string `json:"author"`
+	AuthorID         *int64  `json:"author_id"` // the author the series is filed under; its name links to the author page
 	Year             *int    `json:"year"`
 	Publisher        *string `json:"publisher"`
 	Status           *string `json:"status"`
@@ -831,13 +839,13 @@ const seriesSelect = `
 	SELECT s.id, s.library_id, s.title, s.sort_title, a.name, s.year, s.publisher, s.status, s.language,
 	       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
 	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version,
-	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id)
+	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id), s.author_id
 	FROM series s LEFT JOIN authors a ON a.id = s.author_id`
 
 func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	var s seriesJSON
 	err := row.Scan(&s.ID, &s.LibraryID, &s.Title, &s.SortTitle, &s.Author, &s.Year, &s.Publisher,
-		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.LibraryKind)
+		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.LibraryKind, &s.AuthorID)
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
 }
@@ -1595,74 +1603,80 @@ func sortItems(items []itemJSON) {
 	})
 }
 
-// listItems returns everything a library shows on its shelves in one list: series (with the covers and colours of
-// their first volumes and the picture version) and standalone volumes (with the reader's progress), mixed and sorted
-// by title. It replaces two requests and a merge in the browser.
-func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	if !a.canSeeLibrary(w, r, id) {
-		return
-	}
+// itemScope says which entries shelfItems builds: all of one library (libraryID), or every work of one author across
+// the libraries the user may see (authorID). Exactly one is set.
+type itemScope struct{ libraryID, authorID int64 }
+
+// authorSeriesIDs selects the series an author is attached to: filed under them, credited on the series, or
+// containing a volume they are credited on. It takes the author id three times.
+const authorSeriesIDs = `
+	SELECT id FROM series WHERE author_id = ?
+	UNION SELECT series_id FROM series_authors WHERE author_id = ?
+	UNION SELECT b2.series_id FROM book_authors ba2 JOIN books b2 ON b2.id = ba2.book_id WHERE ba2.author_id = ? AND b2.series_id IS NOT NULL`
+
+// authorStandaloneIDs selects the standalone volumes an author is credited on. It takes the author id once.
+const authorStandaloneIDs = `
+	SELECT ba3.book_id FROM book_authors ba3 JOIN books b3 ON b3.id = ba3.book_id WHERE ba3.author_id = ? AND b3.series_id IS NULL`
+
+// shelfItems builds the shelf entries of a scope: series (with the covers and colours of their first volumes and the
+// picture version) and standalone volumes (with the reader's progress), mixed and sorted like a shelf. Only what the
+// user may see; the caller checks access to the library itself.
+func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, error) {
+	ctx := r.Context()
 	u := currentUser(r)
 	sv, sargs := seriesVisible(u)
-	rows, err := a.db.QueryContext(r.Context(), seriesSelect+` WHERE s.library_id = ? AND `+sv, append([]any{id}, sargs...)...)
+	cond, cargs := `s.library_id = ?`, []any{sc.libraryID}
+	if sc.authorID != 0 {
+		cond, cargs = `s.id IN (`+authorSeriesIDs+`)`, []any{sc.authorID, sc.authorID, sc.authorID}
+	}
+	rows, err := a.db.QueryContext(ctx, seriesSelect+` WHERE `+cond+` AND `+sv, append(cargs, sargs...)...)
 	if err != nil {
-		serverError(w, err)
-		return
+		return nil, err
 	}
 	items := []itemJSON{}
 	for rows.Next() {
 		s, err := scanSeries(rows)
 		if err != nil {
 			rows.Close()
-			serverError(w, err)
-			return
+			return nil, err
 		}
 		s.Summary = nil
 		items = append(items, itemJSON{Type: "series", Series: &s, key: itemKey(s.Title, s.SortTitle), id: s.ID})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		serverError(w, err)
-		return
+		return nil, err
 	}
-	covers, err := a.libraryVolumeCovers(r, id)
+	var covers map[int64][]volumeCover
+	if sc.authorID == 0 {
+		covers, err = a.libraryVolumeCovers(r, sc.libraryID)
+	} else {
+		ids := make([]int64, len(items))
+		for i, it := range items {
+			ids[i] = it.id
+		}
+		covers, err = a.volumeCovers(r, ids)
+	}
 	if err != nil {
-		serverError(w, err)
-		return
+		return nil, err
 	}
 	for i := range items {
 		items[i].Series.setVolumeCovers(covers[items[i].id])
 	}
 
 	bv, bargs := bookVisible(u)
-	books, err := a.queryBooks(r, ` WHERE b.library_id = ? AND `+bv+` AND b.series_id IS NULL`, append([]any{id}, bargs...))
+	bcond, bcargs := `b.library_id = ? AND b.series_id IS NULL`, []any{sc.libraryID}
+	if sc.authorID != 0 {
+		bcond, bcargs = `b.id IN (`+authorStandaloneIDs+`)`, []any{sc.authorID}
+	}
+	books, err := a.queryBooks(r, ` WHERE `+bcond+` AND `+bv, append(bcargs, bargs...))
 	if err != nil {
-		serverError(w, err)
-		return
+		return nil, err
 	}
-	prog := map[int64]progressJSON{}
-	prows, err := a.db.QueryContext(r.Context(), `
-		SELECT rp.book_id, rp.percent, rp.updated_at FROM read_progress rp JOIN books b ON b.id = rp.book_id
-		WHERE rp.user_id = ? AND b.library_id = ? AND b.series_id IS NULL`, u.ID, id)
+	prog, err := a.standaloneProgress(r, u.ID, sc, books)
 	if err != nil {
-		serverError(w, err)
-		return
+		return nil, err
 	}
-	for prows.Next() {
-		var bid int64
-		var p progressJSON
-		if err := prows.Scan(&bid, &p.Percent, &p.UpdatedAt); err != nil {
-			prows.Close()
-			serverError(w, err)
-			return
-		}
-		prog[bid] = p
-	}
-	prows.Close()
 	for i := range books {
 		b := &books[i]
 		if p, ok := prog[b.ID]; ok {
@@ -1671,5 +1685,65 @@ func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
 		items = append(items, itemJSON{Type: "book", Book: b, key: itemKey(b.Title, nil), id: b.ID})
 	}
 	sortItems(items)
+	return items, nil
+}
+
+// standaloneProgress returns the user's progress in the standalone volumes of a scope, by book id.
+func (a *libraryAPI) standaloneProgress(r *http.Request, userID int64, sc itemScope, books []bookJSON) (map[int64]progressJSON, error) {
+	prog := map[int64]progressJSON{}
+	collect := func(rows *sql.Rows, err error) error {
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var bid int64
+			var p progressJSON
+			if err := rows.Scan(&bid, &p.Percent, &p.UpdatedAt); err != nil {
+				return err
+			}
+			prog[bid] = p
+		}
+		return rows.Err()
+	}
+	if sc.authorID == 0 {
+		err := collect(a.db.QueryContext(r.Context(), `
+			SELECT rp.book_id, rp.percent, rp.updated_at FROM read_progress rp JOIN books b ON b.id = rp.book_id
+			WHERE rp.user_id = ? AND b.library_id = ? AND b.series_id IS NULL`, userID, sc.libraryID))
+		return prog, err
+	}
+	// An author's volumes are few; in chunks all the same, to stay below SQLite's variable limit.
+	const chunk = 500
+	for start := 0; start < len(books); start += chunk {
+		part := books[start:min(start+chunk, len(books))]
+		args := []any{userID}
+		for _, b := range part {
+			args = append(args, b.ID)
+		}
+		err := collect(a.db.QueryContext(r.Context(), `
+			SELECT book_id, percent, updated_at FROM read_progress
+			WHERE user_id = ? AND book_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")+`)`, args...))
+		if err != nil {
+			return nil, err
+		}
+	}
+	return prog, nil
+}
+
+// listItems returns everything a library shows on its shelves in one list: series and standalone volumes, mixed and
+// sorted by title. It replaces two requests and a merge in the browser.
+func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.canSeeLibrary(w, r, id) {
+		return
+	}
+	items, err := a.shelfItems(r, itemScope{libraryID: id})
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"total": len(items), "items": items})
 }

@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Book, Series } from '../api'
+import { AuthorLink } from './authors/AuthorLink'
 import { Cover } from './shelf/Cover'
 
 /**
@@ -17,7 +18,9 @@ export function SeriesHero({ series, books, read, back, actions, readAll }: { se
   const percent = total > 0 ? Math.round((read / total) * 100) : 0
   const status = series.status ? t(`metadata.edit.option.status.${series.status}`) : ''
   const chips = [series.year ? String(series.year) : '', series.publisher ?? '', ...(series.genres ?? [])].filter(Boolean)
-  const meta = [series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })].filter(Boolean).join(' · ')
+  const meta = [series.author && series.author_id ? <AuthorLink key="a" id={series.author_id} name={series.author} /> : series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
+    .filter(Boolean)
+    .map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>)
   return (
     <div className="series-top-in">
       <section className="series-hero" aria-label={t('metadata.about')}>

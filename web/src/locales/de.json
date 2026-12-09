@@ -368,7 +368,32 @@
     "none": "Keine Treffer für „{{q}}“",
     "summary": "{{series}} Serien, {{books}} Bände gefunden"
   },
+  "authors": {
+    "title": "Autor",
+    "back": "Zurück",
+    "open": "Autor {{name}} öffnen",
+    "empty": "In dieser Bibliothek gibt es keine Autoren.",
+    "notFound": "Diesen Autor gibt es nicht, oder du siehst keines seiner Werke.",
+    "jumpLabel": "Zu einem Buchstaben springen",
+    "jump": "Autoren mit {{letter}}",
+    "group": "Autoren mit {{letter}}",
+    "count_one": "{{count}} Autor",
+    "count_other": "{{count}} Autoren",
+    "about": "Über {{name}}",
+    "born": "Geboren {{date}}",
+    "died": "Gestorben {{date}}",
+    "sortedAs": "Einsortiert als {{name}}",
+    "noBio": "Keine Biografie.",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
+    "website": "Webseite"
+  },
   "library": {
+    "view": {
+      "label": "Ansicht",
+      "shelf": "Regal",
+      "authors": "Autoren"
+    },
     "heroRead": "{{read}} von {{total}} gelesen",
     "markAllRead": "Alle als gelesen markieren",
     "markAllUnread": "Alle als ungelesen markieren",

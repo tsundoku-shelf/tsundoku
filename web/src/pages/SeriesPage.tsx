@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
+import { AuthorLink } from '../components/authors/AuthorLink'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
@@ -219,9 +220,14 @@ export default function SeriesPage() {
             <h1 className="page-title">{series?.title}</h1>
             {series && (
               <span className="page-meta">
-                {[series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
+                {[series.author && series.author_id ? <AuthorLink key="a" id={series.author_id} name={series.author} /> : series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && ' · '}
+                      {part}
+                    </Fragment>
+                  ))}
               </span>
             )}
           </div>

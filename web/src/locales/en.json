@@ -368,7 +368,32 @@
     "none": "No results for “{{q}}”",
     "summary": "{{series}} series, {{books}} volumes found"
   },
+  "authors": {
+    "title": "Author",
+    "back": "Back",
+    "open": "Open author {{name}}",
+    "empty": "No authors in this library.",
+    "notFound": "This author does not exist, or you cannot see any of their works.",
+    "jumpLabel": "Jump to a letter",
+    "jump": "Authors starting with {{letter}}",
+    "group": "Authors starting with {{letter}}",
+    "count_one": "{{count}} author",
+    "count_other": "{{count}} authors",
+    "about": "About {{name}}",
+    "born": "Born {{date}}",
+    "died": "Died {{date}}",
+    "sortedAs": "Sorted as {{name}}",
+    "noBio": "No biography.",
+    "more": "Show more",
+    "less": "Show less",
+    "website": "Website"
+  },
   "library": {
+    "view": {
+      "label": "View",
+      "shelf": "Shelf",
+      "authors": "Authors"
+    },
     "heroRead": "{{read}} of {{total}} read",
     "markAllRead": "Mark all as read",
     "markAllUnread": "Mark all as unread",

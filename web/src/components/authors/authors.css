@@ -1,0 +1,104 @@
+/* Authors: the overview on shelves (tiles with a monogram plate and a fan of covers), the jump bar, the author page.
+   Loaded after index.css, ui.css and shelf.css (main.tsx). Looks come from theme tokens (--mono-*, --hero-*, --board*, --ui-*). */
+
+/* ---------- Monogram plate ---------- */
+.mono {
+  position: relative; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; container-type: size;
+  background: var(--mono-pattern) 0 0 / 8px 8px, var(--mono-bg); color: var(--mono-fg);
+  border: var(--mono-border); border-radius: var(--mono-radius); box-shadow: var(--mono-shadow);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
+}
+.mono-ini {
+  position: relative; font-family: var(--mono-font); font-weight: var(--mono-weight); line-height: 1; letter-spacing: 0.02em; user-select: none;
+  font-size: min(46cqw, 38cqh);
+}
+.mono-ini[data-len='1'] { font-size: min(62cqw, 48cqh); }
+
+/* ---------- Tile on a shelf ---------- */
+.au-tile { position: relative; display: block; width: 100%; height: var(--shelf-h); color: inherit; text-decoration: none; cursor: pointer; --pw: calc(var(--shelf-h) * 0.7); --ch: calc(var(--shelf-h) * 0.8); --cw: calc(var(--ch) * 2 / 3); }
+.au-group { position: absolute; inset: 0; display: block; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.au-plate { position: absolute; left: 0; bottom: 0; z-index: 4; width: var(--pw); height: calc(var(--shelf-h) * 0.92); }
+/* The covers lean behind the plate, each one a little further right and more upright to the right: a small fan inside the tile. */
+.au-cv {
+  --step: calc((var(--tile-w, 176px) - var(--pw) * 0.5 - var(--cw) - 12px) / 2);
+  position: absolute; bottom: 0; z-index: calc(3 - var(--k)); width: var(--cw); height: calc(var(--ch) * (1 - var(--k) * 0.05));
+  left: calc(var(--pw) * 0.5 + var(--k) * var(--step)); transform-origin: 50% 100%; rotate: calc(-5deg + var(--k) * 6deg);
+}
+.au-cv .cover { height: 100%; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .au-tile:hover .au-group { transform: translateY(-8px); }
+  .au-tile:hover .au-plate { box-shadow: var(--mono-shadow-hover); }
+}
+@media (prefers-reduced-motion: reduce) { .au-group, .mono { transition: none; } }
+
+/* Caption under the board: name, years, counts. One link, for keyboard and screen readers as well. */
+.au-cap { display: grid; gap: 2px; align-self: stretch; min-width: 0; padding: 2px 2px 0; color: inherit; text-decoration: none; text-align: var(--au-align, left); }
+.au-cap:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.au-cap:hover .au-name { text-decoration: underline; text-underline-offset: 3px; }
+.au-name { font-weight: 650; font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.au-years { font-size: 12.5px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-counts { font-size: 12.5px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+@media (max-width: 720px) {
+  .au-tile { --pw: calc(var(--shelf-h) * 0.62); --ch: calc(var(--shelf-h) * 0.7); }
+  .au-cv { --step: calc((var(--tile-w, 118px) - var(--pw) * 0.5 - var(--cw) - 8px) / 2); }
+  .au-cap { padding: 2px 0 0; }
+  .au-name { font-size: 12.5px; line-height: 1.2; }
+  .au-years, .au-counts { font-size: 11px; line-height: 1.25; }
+}
+
+/* ---------- Overview: letter heads and the jump bar ---------- */
+.au-view { min-width: 0; }
+/* Less headroom than the book shelves: tiles only lift a few pixels, nothing fans out above them. */
+.au-view .shelf-scroll { padding-top: 22px; }
+.au-letter { display: flex; align-items: baseline; gap: 12px; margin: 0; padding: 4px 4px 0; scroll-margin-top: 130px; }
+.au-letter-mark { font-family: var(--font-display); font-weight: var(--title-weight); font-size: 30px; line-height: 1; letter-spacing: var(--logo-track); text-transform: var(--caps); }
+.au-letter-count { font-size: 13px; color: var(--muted); }
+.au-jump { position: sticky; top: 64px; z-index: 10; box-sizing: border-box; margin: 0 -40px 6px; padding: 8px 40px; background: var(--bg); border-bottom: var(--ui-line); }
+.au-jump ul { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.au-jump ul::-webkit-scrollbar { display: none; }
+.au-jump li { flex: none; }
+.au-jump ul button {
+  box-sizing: border-box; display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px; font: inherit; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--fg); background: transparent; border: 0; border-radius: var(--ui-chip-radius); box-shadow: none; translate: none; cursor: pointer; text-transform: var(--caps);
+}
+.au-jump ul button:hover, .au-jump ul button[aria-current='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+.au-jump ul button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+@media (max-width: 720px) {
+  .au-jump { margin: 0 -16px 4px; padding: 6px 16px; }
+  .au-jump ul button { min-width: 38px; height: 38px; }
+  .au-letter-mark { font-size: 26px; }
+}
+
+/* ---------- Author page ---------- */
+.au-page { min-width: 0; }
+.series-hero.au-hero { align-items: flex-end; padding-right: calc(36px + var(--au-hero-clear, 0px)); }
+.au-hero-plate { --pw: 150px; flex: none; width: 150px; height: 200px; }
+.au-hero-text { min-width: 0; }
+.au-title { font-size: 48px; }
+.au-life { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.au-bio { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+.au-bio-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.au-bio-text.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+.au-more { height: 34px; padding: 0 12px; font-size: 13px; }
+.au-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
+.au-site { max-width: 100%; min-width: 0; height: 36px; font-size: 13px; }
+.au-host { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.au-section { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 0 4px; font-family: var(--font-display); font-weight: var(--title-weight); font-size: 24px; letter-spacing: var(--logo-track); text-transform: var(--caps); min-width: 0; }
+.au-section a { min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.au-section a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.au-section .meta { flex: none; font-family: var(--font); font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.author-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
+.author-link:hover { text-decoration-color: currentColor; }
+.author-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .series-hero.au-hero { flex-direction: column; align-items: flex-start; padding: 16px calc(14px + var(--hero-pic-w-phone, 0px)) 16px 14px; }
+  .au-hero-plate { --pw: 96px; width: 96px; height: 128px; }
+  .au-hero .hero-text { width: 100%; }
+  .au-title { font-size: 30px; }
+  .au-bio-text { -webkit-line-clamp: 5; }
+  .au-life { font-size: 13.5px; }
+  .au-hero .hero-summary { display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; }
+  .au-hero .hero-summary.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+  .au-hero .hero-chips .chip:nth-child(n + 4) { display: inline-flex; }
+  .au-section { font-size: 20px; }
+}

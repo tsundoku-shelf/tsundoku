@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth, atLeast } from '../auth'
 import { api, type Library } from '../api'
+import { AuthorsView } from '../components/authors/AuthorsView'
+import { libraryAuthorsQuery } from '../components/authors/authors'
+import { segStyle } from '../components/seg'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
@@ -13,7 +16,7 @@ import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
 import { useLibrarySearch } from '../components/useLibrarySearch'
 import { BackButton } from './BackButton'
 
-/** One library: all series bundles, then the standalone volumes, wrapped onto shelves. All of it is loaded at once and rendered virtually. */
+/** One library: series bundles and standalone volumes mixed, wrapped onto shelves (or, with ?view=authors, its authors on shelves). All of it is loaded at once and rendered virtually. */
 export default function LibraryView() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -22,6 +25,17 @@ export default function LibraryView() {
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const lib = libs.data?.find((l) => l.id === id)
   const search = useLibrarySearch()
+  // The view is in the address, so Back returns from the authors to the shelf.
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'authors' && lib?.has_authors ? 'authors' : 'shelf'
+  const views = ['shelf', 'authors'] as const
+  const setView = (v: (typeof views)[number]) =>
+    setParams((p) => {
+      if (v === 'authors') p.set('view', 'authors')
+      else p.delete('view')
+      return p
+    })
+  const authors = useQuery({ ...libraryAuthorsQuery(id), enabled: view === 'authors' })
 
   const q = useQuery(libraryItemsQuery(id))
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
@@ -51,16 +65,33 @@ export default function LibraryView() {
           )}
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={lib ? t('search.placeholderIn', { name: lib.name }) : t('search.placeholder')} />
-        {canRefresh && lib && (
+        {lib && (lib.has_authors || canRefresh) && (
           <div className="page-actions">
-            <ReviewLink libraryId={lib.id} />
-            <MetadataRefresh libraryId={lib.id} />
+            {lib.has_authors && (
+              <div className="seg" style={segStyle(views.length, views.indexOf(view))} role="group" aria-label={t('library.view.label')}>
+                {views.map((v) => (
+                  <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+                    {t(`library.view.${v}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {canRefresh && (
+              <>
+                <ReviewLink libraryId={lib.id} />
+                <MetadataRefresh libraryId={lib.id} />
+              </>
+            )}
           </div>
         )}
       </div>
       {search.q ? (
         <Fade id="results">
           <SearchResults q={search.q} library={id} />
+        </Fade>
+      ) : view === 'authors' ? (
+        <Fade id="authors">
+          <AuthorsView authors={authors.data} failed={authors.isError} restoreKey={`/library/${id}?view=authors`} />
         </Fade>
       ) : (
         <Fade id="shelves">
