@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Cover } from '../shelf/Cover'
 import type { ShelfEntry } from '../shelf/Shelf'
-import { lifeYears, type AuthorSummary } from './authors'
+import { displayName, lifeYears, type AuthorSummary } from './authors'
 import { Monogram } from './Monogram'
 
 /** Least width of a tile in px; the board widens the tiles to fill its width (see VirtualShelves `tile`). */
@@ -33,9 +33,9 @@ function Caption({ author, t }: { author: AuthorSummary; t: TFunction }) {
   const years = lifeYears(author.born, author.died)
   const counts = [author.series_count > 0 && t('library.series', { count: author.series_count }), author.book_count > 0 && t('library.volumes', { count: author.book_count })].filter(Boolean).join(' · ')
   return (
-    <Link to={`/author/${author.id}`} className="au-cap" aria-label={t('authors.open', { name: author.name })}>
-      <span className="au-name" title={author.name}>
-        {author.name}
+    <Link to={`/author/${author.id}`} className="au-cap" aria-label={t('authors.open', { name: displayName(author.name) })}>
+      <span className="au-name" title={displayName(author.name)}>
+        {displayName(author.name)}
       </span>
       {years && <span className="au-years">{years}</span>}
       {counts && <span className="au-counts">{counts}</span>}

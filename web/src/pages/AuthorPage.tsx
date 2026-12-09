@@ -6,7 +6,7 @@ import { ApiError } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { PencilIcon } from '../components/icons'
 import { PortraitSheet } from '../components/authors/PortraitSheet'
-import { authorQuery, lifeYears, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
+import { authorQuery, displayName, lifeYears, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
 import { Monogram } from '../components/authors/Monogram'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
@@ -78,7 +78,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
   const site = /^https?:\/\//i.test(author.website ?? '') ? author.website! : ''
   const host = site ? new URL(site).hostname.replace(/^www\./, '') : ''
   return (
-    <section className="series-hero au-hero" aria-label={t('authors.about', { name: author.name })}>
+    <section className="series-hero au-hero" aria-label={t('authors.about', { name: displayName(author.name) })}>
       {picture && failed !== picture && (
         <>
           <span className="hero-bg" aria-hidden="true">
@@ -102,7 +102,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
             {[total.series > 0 && t('library.series', { count: total.series }), total.books > 0 && t('library.volumes', { count: total.books })].filter(Boolean).join(' · ')}
           </span>
         </div>
-        <h1 className="hero-title au-title">{author.name}</h1>
+        <h1 className="hero-title au-title">{displayName(author.name)}</h1>
         {(hint || bits) && (
           <p className="au-life">
             {bits && <span>{bits}</span>}

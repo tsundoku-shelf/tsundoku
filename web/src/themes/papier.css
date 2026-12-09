@@ -162,7 +162,9 @@
   --hero-pic-filter: blur(26px) saturate(1.3);
   --hero-pic-scale: 1.15;
   --hero-pic-edge: 0;
-  --hero-veil: linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent) 0%, color-mix(in srgb, var(--bg) 72%, transparent) 55%, var(--bg) 100%);
+  /* A scrim from the left carries the text (about 90% of the page colour under it, fading out to the right), over the vertical fade into the page. */
+  --hero-veil: linear-gradient(90deg, color-mix(in srgb, var(--bg) 92%, transparent) 0%, color-mix(in srgb, var(--bg) 90%, transparent) 62%, color-mix(in srgb, var(--bg) 45%, transparent) 100%), linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 55%, var(--bg) 100%);
+  --hero-muted: color-mix(in srgb, var(--fg) 80%, var(--bg));
   --hero-veil-left: 0;
   --hero-text: var(--fg);
   --hero-side-bg: transparent;
