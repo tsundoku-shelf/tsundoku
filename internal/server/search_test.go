@@ -19,6 +19,7 @@ type searchEnv struct {
 	db    *sql.DB
 	h     http.Handler
 	users map[string]*auth.User
+	data  string // data directory of the API (covers, banners)
 }
 
 type searchResult struct {
@@ -70,7 +71,8 @@ func newSearchEnv(t *testing.T) *searchEnv {
 	ins(5, 3, 2, "Book One", 1, nil)
 	e.exec(`INSERT INTO book_authors (book_id, author_id, role) VALUES (4, 2, 'author')`)
 
-	api := &libraryAPI{db: conn, dataDir: t.TempDir()}
+	e.data = t.TempDir()
+	api := &libraryAPI{db: conn, dataDir: e.data}
 	r := chi.NewRouter()
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

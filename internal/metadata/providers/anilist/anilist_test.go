@@ -145,6 +145,9 @@ func TestGetSeries(t *testing.T) {
 	if len(m.CoverURLs) != 2 || !strings.Contains(m.CoverURLs[0], "/large/") || len(m.Volumes) != 0 {
 		t.Errorf("covers %v volumes %v", m.CoverURLs, m.Volumes)
 	}
+	if m.BannerURL != "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30013-abc.jpg" {
+		t.Errorf("banner %q", m.BannerURL)
+	}
 	if m.ExternalIDs["mal"] != "104" || len(m.Links) != 1 {
 		t.Errorf("%v %v", m.ExternalIDs, m.Links)
 	}

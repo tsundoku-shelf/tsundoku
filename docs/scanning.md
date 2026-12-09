@@ -164,3 +164,15 @@ removed.
 | `GET /api/v1/series/{id}/cover`, `GET /api/v1/books/{id}/cover` | thumbnails |
 
 These endpoints are not protected yet; access control follows with the login.
+
+## Series pictures and cover colours
+
+- **Series picture** (shown behind the series page header and across the spines of a series on the shelf): a file named
+  `banner.*`, `fanart.*` or `background.*` (jpg, jpeg, png, webp, in this order of preference) in the series folder. It is
+  scaled to 1600 px width and stored under `covers/banners/`. Removing the file removes the picture on the next scan. Without a
+  file, the AniList `bannerImage` is downloaded when AniList metadata is applied to a series (a file always wins). Served at
+  `GET /api/v1/series/{id}/banner?v=<banner>`; the series JSON carries `banner` (a version stamp, 0 = none).
+- **Cover colour**: a dominant, vibrant colour per volume (`cover_color`, `#rrggbb`) is computed once when the cover is stored
+  (scan, metadata, upload). Books scanned earlier get theirs in the background at startup. Series lists also carry
+  `volume_colors` next to `volume_covers`.
+- `GET /api/v1/libraries/{id}/items` returns series and standalone volumes mixed, sorted by title without leading articles.

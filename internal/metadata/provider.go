@@ -269,7 +269,9 @@ type SeriesMetadata struct {
 	Common
 	Status       string // ongoing, ended, hiatus, cancelled
 	TotalVolumes int
-	Volumes      []VolumeMetadata // per-volume details where the provider has them
+	// BannerURL is a wide picture of the series (AniList bannerImage), shown behind the series page header. Optional.
+	BannerURL string
+	Volumes   []VolumeMetadata // per-volume details where the provider has them
 }
 
 // VolumeMetadata is a volume listed inside SeriesMetadata.

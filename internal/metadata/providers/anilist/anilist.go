@@ -134,6 +134,7 @@ type media struct {
 	Genres    []string `json:"genres"`
 	IsAdult   bool     `json:"isAdult"`
 	SiteURL   string   `json:"siteUrl"`
+	Banner    string   `json:"bannerImage"`
 	CoverURLs struct {
 		ExtraLarge string `json:"extraLarge"`
 		Large      string `json:"large"`
@@ -265,7 +266,7 @@ const seriesQuery = `query ($id: Int!) {
   Media(id: $id, type: MANGA) {
     id idMal title { romaji english native } synonyms description(asHtml: false)
     status format startDate { year month day } volumes genres isAdult siteUrl
-    coverImage { extraLarge large }
+    bannerImage coverImage { extraLarge large }
     tags { name rank isMediaSpoiler isGeneralSpoiler }
     staff(perPage: 25, sort: RELEVANCE) { edges { role node { name { full } } } }
   }
@@ -322,6 +323,7 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 			m.CoverURLs = append(m.CoverURLs, u)
 		}
 	}
+	m.BannerURL = md.Banner
 	if md.SiteURL != "" {
 		m.Links = []metadata.Link{{Name: "AniList", URL: md.SiteURL}}
 	}

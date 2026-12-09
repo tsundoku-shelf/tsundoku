@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media"
 )
 
@@ -245,6 +246,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	var vols []providerVolumes
 	extIDs := map[string]string{}
 	var fetched []accepted
+	var banner bannerSource
 	for _, a := range use {
 		var f Fields
 		var common *Common
@@ -259,6 +261,9 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 				continue
 			}
 			f, common = md.Fields(), &md.Common
+			if banner.url == "" && md.BannerURL != "" {
+				banner = bannerSource{provider: a.Info.ID, url: md.BannerURL}
+			}
 			if len(md.Volumes) > 0 {
 				vols = append(vols, providerVolumes{provider: a.Info.ID, series: md.Title, list: md.Volumes})
 			}
@@ -335,6 +340,13 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		thumbs[i] = th
 	}
 
+	var bannerData []byte
+	if isSeries && banner.url != "" {
+		if bannerData, err = s.fetchBanner(ctx, t, banner); err != nil {
+			return err
+		}
+	}
+
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -387,6 +399,15 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	}
 	if isSeries && len(fetched) > 0 {
 		if err := saveKnownVolumes(ctx, tx, t.ID, vols); err != nil {
+			return err
+		}
+	}
+	if bannerData != nil {
+		if err := media.WriteFileAtomic(library.SeriesBannerPath(s.DataDir, t.ID), bannerData); err != nil {
+			return fmt.Errorf("write series picture: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE series SET banner_source = ?, banner_url = ?, banner_mtime = NULL,
+			banner_version = ? WHERE id = ?`, banner.provider, banner.url, time.Now().Unix(), t.ID); err != nil {
 			return err
 		}
 	}
@@ -449,4 +470,41 @@ func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string]coverIma
 		return nil, nil
 	}
 	return map[string]coverImages{url: {Thumb: thumb, Orig: resp.Body}}, nil
+}
+
+// bannerSource is the series picture a provider offers.
+type bannerSource struct{ provider, url string }
+
+// fetchBanner downloads the series picture of a provider and scales it down, unless the series has one from its
+// folder or this very picture was stored before. nil (and no error) means there is nothing to write; a failed
+// download only costs the picture.
+func (s *Service) fetchBanner(ctx context.Context, t Target, b bannerSource) ([]byte, error) {
+	var source string
+	var last sql.NullString
+	if err := s.DB.QueryRowContext(ctx, `SELECT banner_source, banner_url FROM series WHERE id = ?`, t.ID).Scan(&source, &last); err != nil {
+		return nil, err
+	}
+	if source == "file" || (source == b.provider && last.String == b.url) {
+		return nil, nil
+	}
+	client, err := s.Registry.ClientFor(ctx, b.provider)
+	if err != nil {
+		return nil, nil
+	}
+	resp, err := client.Do(ctx, Request{URL: b.url, NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
+	if err == nil && resp.Status != 200 {
+		err = fmt.Errorf("HTTP %d", resp.Status)
+	}
+	var data []byte
+	if err == nil {
+		data, err = media.ThumbnailAt(resp.Body, library.BannerWidth)
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		s.log().Warn("metadata: series picture download failed", "provider", b.provider, "target", t, "err", err)
+		return nil, nil
+	}
+	return data, nil
 }

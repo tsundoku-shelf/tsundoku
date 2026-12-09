@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -43,6 +44,8 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/search", a.search)
 	r.Get("/series/{id}", a.getSeries)
 	r.Get("/series/{id}/cover", a.seriesCover)
+	r.Get("/series/{id}/banner", a.seriesBanner)
+	r.Get("/libraries/{id}/items", a.listItems)
 	r.Put("/series/{id}/read", a.putSeriesRead)
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)
@@ -736,6 +739,7 @@ func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, s := range seriesIDs {
 		os.Remove(library.SeriesCoverPath(a.dataDir, s))
+		os.Remove(library.SeriesBannerPath(a.dataDir, s))
 	}
 	_, _ = a.db.ExecContext(r.Context(), `
 		DELETE FROM authors
@@ -813,31 +817,39 @@ type seriesJSON struct {
 	// VolumeCovers are the cover URLs of the first volumes (at most maxVolumeCovers, by volume number); "" where a
 	// volume has no cover. Only set in series lists.
 	VolumeCovers []string `json:"volume_covers,omitempty"`
-	Genres       []string `json:"genres,omitempty"`
-	Tags         []string `json:"tags,omitempty"`
+	// VolumeColors are the cover colours ("#rrggbb", "" if unknown) of the same volumes as VolumeCovers.
+	VolumeColors []string `json:"volume_colors,omitempty"`
+	// Banner is the version (Unix time) of the series picture, 0 if the series has none. The picture is
+	// GET /series/{id}/banner?v=<banner>.
+	Banner int64    `json:"banner"`
+	Genres []string `json:"genres,omitempty"`
+	Tags   []string `json:"tags,omitempty"`
 }
 
 const seriesSelect = `
 	SELECT s.id, s.library_id, s.title, s.sort_title, a.name, s.year, s.publisher, s.status, s.language,
 	       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
-	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id)
+	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version
 	FROM series s LEFT JOIN authors a ON a.id = s.author_id`
 
 func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	var s seriesJSON
 	err := row.Scan(&s.ID, &s.LibraryID, &s.Title, &s.SortTitle, &s.Author, &s.Year, &s.Publisher,
-		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount)
+		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner)
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
 }
 
 const maxVolumeCovers = 6
 
+// volumeCover is the cover URL and colour of one of the first volumes of a series.
+type volumeCover struct{ url, color string }
+
 // volumeCovers returns the cover URLs of the first volumes of the given series, in one query (window function over
 // the series_id index, so the cost follows the page size, not the library size).
-func (a *libraryAPI) volumeCovers(r *http.Request, ids []int64) (map[int64][]string, error) {
+func (a *libraryAPI) volumeCovers(r *http.Request, ids []int64) (map[int64][]volumeCover, error) {
 	if len(ids) == 0 {
-		return map[int64][]string{}, nil
+		return map[int64][]volumeCover{}, nil
 	}
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
 	args := make([]any, len(ids))
@@ -849,17 +861,17 @@ func (a *libraryAPI) volumeCovers(r *http.Request, ids []int64) (map[int64][]str
 
 // libraryVolumeCovers is volumeCovers for every series of a library in one query (the no-limit list), which stays
 // below SQLite's variable limit however many series there are. It runs on idx_books_library.
-func (a *libraryAPI) libraryVolumeCovers(r *http.Request, libraryID int64) (map[int64][]string, error) {
+func (a *libraryAPI) libraryVolumeCovers(r *http.Request, libraryID int64) (map[int64][]volumeCover, error) {
 	return a.volumeCoversWhere(r, `b.library_id = ? AND b.series_id IS NOT NULL`, []any{libraryID})
 }
 
-func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []any) (map[int64][]string, error) {
-	out := map[int64][]string{}
+func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []any) (map[int64][]volumeCover, error) {
+	out := map[int64][]volumeCover{}
 	bv, bargs := bookVisible(currentUser(r))
 	args := append(append(append([]any{}, condArgs...), bargs...), maxVolumeCovers)
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT series_id, id, has_cover FROM (
-			SELECT b.series_id, b.id, b.has_cover,
+		SELECT series_id, id, has_cover, color FROM (
+			SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, '') AS color,
 			       ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id) AS rn
 			FROM books b WHERE `+cond+` AND `+bv+`
 		) WHERE rn <= ? ORDER BY series_id, rn`, args...)
@@ -870,16 +882,24 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 	for rows.Next() {
 		var sid, bid int64
 		var has bool
-		if err := rows.Scan(&sid, &bid, &has); err != nil {
+		var color string
+		if err := rows.Scan(&sid, &bid, &has, &color); err != nil {
 			return nil, err
 		}
 		u := ""
 		if has {
 			u = fmt.Sprintf("/api/v1/books/%d/cover", bid)
 		}
-		out[sid] = append(out[sid], u)
+		out[sid] = append(out[sid], volumeCover{u, color})
 	}
 	return out, rows.Err()
+}
+
+func (s *seriesJSON) setVolumeCovers(list []volumeCover) {
+	for _, c := range list {
+		s.VolumeCovers = append(s.VolumeCovers, c.url)
+		s.VolumeColors = append(s.VolumeColors, c.color)
+	}
 }
 
 func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
@@ -916,7 +936,7 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows.Close()
-	var covers map[int64][]string
+	var covers map[int64][]volumeCover
 	if wantsAll(r) {
 		covers, err = a.libraryVolumeCovers(r, id)
 	} else {
@@ -931,7 +951,7 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for i := range out {
-		out[i].VolumeCovers = covers[out[i].ID]
+		out[i].setVolumeCovers(covers[out[i].ID])
 	}
 	var total int
 	_ = a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series s WHERE s.library_id = ? AND `+sv,
@@ -940,23 +960,25 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 }
 
 type bookJSON struct {
-	ID          int64        `json:"id"`
-	LibraryID   int64        `json:"library_id"`
-	SeriesID    *int64       `json:"series_id"`
-	Title       string       `json:"title"`
-	Number      *float64     `json:"number"`
-	Format      string       `json:"format"`
-	PageCount   *int         `json:"page_count"`
-	SizeBytes   int64        `json:"size_bytes"`
-	Year        *int         `json:"year"`
-	ReleaseDate *string      `json:"release_date"`
-	Publisher   *string      `json:"publisher"`
-	Language    *string      `json:"language"`
-	ISBN        *string      `json:"isbn"`
-	Summary     *string      `json:"summary,omitempty"`
-	Path        string       `json:"path,omitempty"` // librarians and admins only
-	ScanError   *string      `json:"scan_error,omitempty"`
-	CoverURL    string       `json:"cover_url"`
+	ID          int64    `json:"id"`
+	LibraryID   int64    `json:"library_id"`
+	SeriesID    *int64   `json:"series_id"`
+	Title       string   `json:"title"`
+	Number      *float64 `json:"number"`
+	Format      string   `json:"format"`
+	PageCount   *int     `json:"page_count"`
+	SizeBytes   int64    `json:"size_bytes"`
+	Year        *int     `json:"year"`
+	ReleaseDate *string  `json:"release_date"`
+	Publisher   *string  `json:"publisher"`
+	Language    *string  `json:"language"`
+	ISBN        *string  `json:"isbn"`
+	Summary     *string  `json:"summary,omitempty"`
+	Path        string   `json:"path,omitempty"` // librarians and admins only
+	ScanError   *string  `json:"scan_error,omitempty"`
+	CoverURL    string   `json:"cover_url"`
+	// CoverColor is the dominant colour of the cover as "#rrggbb"; "" if there is no cover or no colour yet.
+	CoverColor  string       `json:"cover_color"`
 	Authors     []authorJSON `json:"authors"`
 	SeriesTitle *string      `json:"series_title"` // null for standalone books
 	// AgeRating and Genres are only set by GET /books/{id}; books have no genres of their own, so these are the series' ones.
@@ -982,7 +1004,7 @@ type authorJSON struct {
 const bookSelect = `
 	SELECT b.id, b.library_id, b.series_id, b.title, b.number, b.format, b.page_count, b.size_bytes, b.year,
 	       b.release_date, b.publisher, b.language, b.isbn, b.summary, b.path, b.scan_error,
-	       sr.title, lb.kind
+	       sr.title, lb.kind, COALESCE(b.cover_color, '')
 	FROM books b
 	LEFT JOIN series sr ON sr.id = b.series_id
 	JOIN libraries lb ON lb.id = b.library_id`
@@ -991,7 +1013,7 @@ func scanBook(u *auth.User, row interface{ Scan(...any) error }) (bookJSON, erro
 	var b bookJSON
 	err := row.Scan(&b.ID, &b.LibraryID, &b.SeriesID, &b.Title, &b.Number, &b.Format, &b.PageCount,
 		&b.SizeBytes, &b.Year, &b.ReleaseDate, &b.Publisher, &b.Language, &b.ISBN, &b.Summary, &b.Path,
-		&b.ScanError, &b.SeriesTitle, &b.LibraryKind)
+		&b.ScanError, &b.SeriesTitle, &b.LibraryKind, &b.CoverColor)
 	b.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", b.ID)
 	if !u.Role.AtLeast(auth.RoleLibrarian) {
 		b.Path = ""
@@ -1470,6 +1492,23 @@ func (a *libraryAPI) seriesCover(w http.ResponseWriter, r *http.Request) {
 	serveCover(w, r, p)
 }
 
+// seriesBanner serves the series picture (banner.* / fanart.* from the series folder, or the one from AniList).
+// 404 if the series has none, or the user cannot see it.
+func (a *libraryAPI) seriesBanner(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	sv, sargs := seriesVisible(currentUser(r))
+	var version int64
+	if err := a.db.QueryRowContext(r.Context(), `SELECT s.banner_version FROM series s WHERE s.id = ? AND `+sv,
+		append([]any{id}, sargs...)...).Scan(&version); err != nil || version == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	serveCover(w, r, library.SeriesBannerPath(a.dataDir, id))
+}
+
 func serveCover(w http.ResponseWriter, r *http.Request, p string) {
 	f, err := os.Open(p)
 	if err != nil {
@@ -1521,4 +1560,114 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 func serverError(w http.ResponseWriter, err error) {
 	slog.Error("request failed", "err", err)
 	writeError(w, http.StatusInternalServerError, "internal server error")
+}
+
+// itemJSON is an entry of a library shelf: a series bundle or a standalone volume.
+type itemJSON struct {
+	Type   string      `json:"type"` // "series" or "book"
+	Series *seriesJSON `json:"series,omitempty"`
+	Book   *bookJSON   `json:"book,omitempty"`
+	key    string
+	id     int64
+}
+
+// itemKey is what the shelf sorts by: the sort title (leading articles moved to the end) without case.
+func itemKey(title string, sortTitle *string) string {
+	if sortTitle != nil && strings.TrimSpace(*sortTitle) != "" {
+		return strings.ToLower(strings.TrimSpace(*sortTitle))
+	}
+	return strings.ToLower(strings.TrimSpace(library.SortTitle(title)))
+}
+
+// sortItems orders shelf entries by title, series and standalone volumes mixed; ties go to series first, then by id.
+func sortItems(items []itemJSON) {
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if a.key != b.key {
+			return a.key < b.key
+		}
+		if a.Type != b.Type {
+			return a.Type == "series"
+		}
+		return a.id < b.id
+	})
+}
+
+// listItems returns everything a library shows on its shelves in one list: series (with the covers and colours of
+// their first volumes and the picture version) and standalone volumes (with the reader's progress), mixed and sorted
+// by title. It replaces two requests and a merge in the browser.
+func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.canSeeLibrary(w, r, id) {
+		return
+	}
+	u := currentUser(r)
+	sv, sargs := seriesVisible(u)
+	rows, err := a.db.QueryContext(r.Context(), seriesSelect+` WHERE s.library_id = ? AND `+sv, append([]any{id}, sargs...)...)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	items := []itemJSON{}
+	for rows.Next() {
+		s, err := scanSeries(rows)
+		if err != nil {
+			rows.Close()
+			serverError(w, err)
+			return
+		}
+		s.Summary = nil
+		items = append(items, itemJSON{Type: "series", Series: &s, key: itemKey(s.Title, s.SortTitle), id: s.ID})
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
+	covers, err := a.libraryVolumeCovers(r, id)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	for i := range items {
+		items[i].Series.setVolumeCovers(covers[items[i].id])
+	}
+
+	bv, bargs := bookVisible(u)
+	books, err := a.queryBooks(r, ` WHERE b.library_id = ? AND `+bv+` AND b.series_id IS NULL`, append([]any{id}, bargs...))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	prog := map[int64]progressJSON{}
+	prows, err := a.db.QueryContext(r.Context(), `
+		SELECT rp.book_id, rp.percent, rp.updated_at FROM read_progress rp JOIN books b ON b.id = rp.book_id
+		WHERE rp.user_id = ? AND b.library_id = ? AND b.series_id IS NULL`, u.ID, id)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	for prows.Next() {
+		var bid int64
+		var p progressJSON
+		if err := prows.Scan(&bid, &p.Percent, &p.UpdatedAt); err != nil {
+			prows.Close()
+			serverError(w, err)
+			return
+		}
+		prog[bid] = p
+	}
+	prows.Close()
+	for i := range books {
+		b := &books[i]
+		if p, ok := prog[b.ID]; ok {
+			b.Progress = &p
+		}
+		items = append(items, itemJSON{Type: "book", Book: b, key: itemKey(b.Title, nil), id: b.ID})
+	}
+	sortItems(items)
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(items), "items": items})
 }

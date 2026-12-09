@@ -671,6 +671,34 @@ func TestSeriesCoverFromProviderWhenNothingElse(t *testing.T) {
 	}
 }
 
+func TestSeriesBannerFromProvider(t *testing.T) {
+	var img bytes.Buffer
+	png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 40, 10)))
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1); w.Write(img.Bytes()) }))
+	defer srv.Close()
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	md := berserk()
+	md.BannerURL = srv.URL + "/banner.png"
+	e.enable(metadatatest.New("anilist").AddSeries(md))
+	e.start()
+	e.svc.AfterScan(context.Background(), 1)
+	e.idle()
+	if _, err := os.Stat(library.SeriesBannerPath(e.dir, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.str(`SELECT banner_source || ' ' || banner_url FROM series WHERE id = 1`); got != "anilist "+srv.URL+"/banner.png" {
+		t.Errorf("banner columns %q", got)
+	}
+	if got := e.str(`SELECT banner_version > 0 FROM series WHERE id = 1`); got != "1" {
+		t.Errorf("banner_version not set")
+	}
+	if hits.Load() != 1 {
+		t.Errorf("banner downloaded %d times", hits.Load())
+	}
+}
+
 func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
 	e := newEnv(t)
 	e.series(1, "Berserk", 1)

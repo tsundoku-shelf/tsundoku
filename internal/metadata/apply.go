@@ -303,7 +303,8 @@ func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResu
 			sets = append(sets, "cover_url = ?")
 			args = append(args, res.Values.Cover)
 			if t.Type == TargetBook {
-				sets = append(sets, "has_cover = 1")
+				sets = append(sets, "has_cover = 1", "cover_color = ?")
+				args = append(args, media.DominantColor(thumb[res.Values.Cover].Thumb))
 			}
 		}
 	}
