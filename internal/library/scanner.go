@@ -483,6 +483,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	if err := w.applySeriesNFOs(ctx, opt.Force); err != nil {
 		return res, err
 	}
+	if err := w.generateBanners(ctx); err != nil {
+		return res, err
+	}
 	if err := w.run(ctx, func() error {
 		if err := w.applyAuthorNFOs(ctx, authorNFOs, opt.Force); err != nil {
 			return err

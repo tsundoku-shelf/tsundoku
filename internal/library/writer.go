@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -473,10 +474,17 @@ type bannerState struct {
 }
 
 // applySeriesBanner stores the picture from the series folder as the series' banner, or drops a picture that came
-// from a file which is gone. A picture from a provider stays until a file replaces it.
+// from a file which is gone. An upload stays; a picture from a provider or one made from a cover is replaced.
 func (w *writer) applySeriesBanner(ctx context.Context, id int64, folder string, st bannerState, force bool) error {
+	return applyBannerFile(ctx, w.tx, w.s.DataDir, w.s.log(), id, folder, st, force)
+}
+
+func applyBannerFile(ctx context.Context, db bannerDB, dataDir string, log *slog.Logger, id int64, folder string, st bannerState, force bool) error {
+	if st.source == BannerUpload {
+		return nil
+	}
 	file, mt := FindSeriesBanner(folder)
-	dst := SeriesBannerPath(w.s.DataDir, id)
+	dst := SeriesBannerPath(dataDir, id)
 	switch {
 	case file != "":
 		if !force && st.source == "file" && st.mtime == mt {
@@ -490,19 +498,30 @@ func (w *writer) applySeriesBanner(ctx context.Context, id int64, folder string,
 			}
 		}
 		if err != nil {
-			w.s.log().Warn("scan: unusable series picture", "path", file, "err", err)
+			log.Warn("scan: unusable series picture", "path", file, "err", err)
 			return nil
 		}
-		_, err = w.tx.ExecContext(ctx, `UPDATE series SET banner_source = 'file', banner_mtime = ?, banner_url = NULL,
-			banner_version = ? WHERE id = ?`, mt, time.Now().Unix(), id)
+		_, err = db.ExecContext(ctx, `UPDATE series SET banner_source = 'file', banner_mtime = ?, banner_url = NULL,
+			banner_version = ? WHERE id = ?`, mt, bannerVersion(), id)
 		return err
 	case st.source == "file":
 		os.Remove(dst)
-		_, err := w.tx.ExecContext(ctx, `UPDATE series SET banner_source = '', banner_mtime = NULL, banner_url = NULL,
+		_, err := db.ExecContext(ctx, `UPDATE series SET banner_source = '', banner_mtime = NULL, banner_url = NULL,
 			banner_version = 0 WHERE id = ?`, id)
 		return err
 	}
 	return nil
+}
+
+// generateBanners makes pictures from the covers of manga and comic series that have none.
+func (w *writer) generateBanners(ctx context.Context) error {
+	if w.lib.Kind != KindManga && w.lib.Kind != KindComic {
+		return nil
+	}
+	_, err := generateBanners(ctx, w.s.DB, w.s.DataDir, w.lib.ID, w.s.log(), func(fn func(bannerDB) error) error {
+		return w.run(ctx, func() error { return fn(w.tx) })
+	})
+	return err
 }
 
 // applySeriesNFOs reads series.nfo and cover images of series folders that changed since the

@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 )
 
@@ -35,6 +36,74 @@ func (a *metadataAPI) editRoutes(lib chi.Router) {
 		lib.Get(p+"/candidate-cover", a.candidateCover(typ))
 		lib.Get(p+"/job", a.targetJob(typ))
 	}
+	// The series picture: upload (multipart "file"), remove, and make one from the cover of a volume.
+	lib.Post("/series/{id}/banner", a.postBanner)
+	lib.Delete("/series/{id}/banner", a.deleteBanner)
+	lib.Post("/series/{id}/banner/generate", a.generateBanner)
+}
+
+// bannerAction runs a change of the series picture and answers with the entry of the editor.
+func (a *metadataAPI) bannerAction(w http.ResponseWriter, r *http.Request, fn func(id int64) error) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	t := metadata.Target{Type: metadata.TargetSeries, ID: id}
+	if !a.canSeeTarget(w, r, t) {
+		return
+	}
+	if err := fn(id); err != nil {
+		metadataError(w, err)
+		return
+	}
+	e, err := a.entryView(r, t)
+	if err != nil {
+		metadataError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, e)
+}
+
+// postBanner takes the picture as multipart field "file" (or the raw body with an image content type).
+func (a *metadataAPI) postBanner(w http.ResponseWriter, r *http.Request) {
+	a.bannerAction(w, r, func(id int64) error {
+		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		data, err := readUpload(w, r, mt)
+		if err != nil {
+			var inv *metadata.InvalidError
+			if errors.As(err, &inv) {
+				inv.Field = "banner"
+			}
+			return err
+		}
+		return a.svc.SetBannerImage(r.Context(), id, data)
+	})
+}
+
+func (a *metadataAPI) deleteBanner(w http.ResponseWriter, r *http.Request) {
+	a.bannerAction(w, r, func(id int64) error { return a.svc.RemoveBanner(r.Context(), id) })
+}
+
+// generateBanner makes the picture from a volume's cover: {"book_id": 12}, or without a body the first volume.
+func (a *metadataAPI) generateBanner(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		BookID int64 `json:"book_id"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	a.bannerAction(w, r, func(id int64) error {
+		if in.BookID != 0 {
+			var n int
+			if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM books WHERE id = ? AND series_id = ?`, in.BookID, id).Scan(&n); err != nil {
+				return err
+			}
+			if n == 0 {
+				return &metadata.InvalidError{Msg: "the volume is not part of the series", Field: "banner"}
+			}
+		}
+		return a.svc.GenerateBanner(r.Context(), id, in.BookID)
+	})
 }
 
 // entryJSON is a series or book with the origin and lock of each value.
@@ -50,6 +119,21 @@ type entryJSON struct {
 	Fields     []metadata.Field  `json:"fields"` // fields that apply to this kind of entry
 	// SearchProviders can be asked for candidates (enabled, right media type and capability).
 	SearchProviders []metadata.ProviderRef `json:"search_providers"`
+	// Banner is the series picture (series only): source, version and the volumes a picture can be made from.
+	Banner *bannerJSON `json:"banner,omitempty"`
+}
+
+// bannerJSON describes the series picture in the editor.
+type bannerJSON struct {
+	library.BannerInfo
+	// Volumes are the volumes of the series with a cover, in order.
+	Volumes []bannerVolume `json:"volumes"`
+}
+
+type bannerVolume struct {
+	ID     int64    `json:"id"`
+	Number *float64 `json:"number"`
+	Title  string   `json:"title"`
 }
 
 func people(ps []metadata.Person) []metadata.Person {
@@ -103,7 +187,37 @@ func (a *metadataAPI) entryView(r *http.Request, t metadata.Target) (*entryJSON,
 	if e.SearchProviders, err = a.svc.SearchProviders(r.Context(), t); err != nil {
 		return nil, err
 	}
+	if t.Type == metadata.TargetSeries {
+		if e.Banner, err = a.bannerView(r, t.ID); err != nil {
+			return nil, err
+		}
+	}
 	return e, nil
+}
+
+func (a *metadataAPI) bannerView(r *http.Request, id int64) (*bannerJSON, error) {
+	info, err := a.svc.BannerInfo(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	b := &bannerJSON{BannerInfo: info, Volumes: []bannerVolume{}}
+	if !info.CanGenerate {
+		return b, nil
+	}
+	rows, err := a.db.QueryContext(r.Context(), `SELECT id, number, title FROM books WHERE series_id = ? AND has_cover = 1
+		ORDER BY number IS NULL, number, id LIMIT 1000`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v bannerVolume
+		if err := rows.Scan(&v.ID, &v.Number, &v.Title); err != nil {
+			return nil, err
+		}
+		b.Volumes = append(b.Volumes, v)
+	}
+	return b, rows.Err()
 }
 
 func sortStrings(s []string) {

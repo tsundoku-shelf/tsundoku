@@ -822,22 +822,25 @@ type seriesJSON struct {
 	VolumeColors []string `json:"volume_colors,omitempty"`
 	// Banner is the version (Unix time) of the series picture, 0 if the series has none. The picture is
 	// GET /series/{id}/banner?v=<banner>.
-	Banner int64    `json:"banner"`
-	Genres []string `json:"genres,omitempty"`
-	Tags   []string `json:"tags,omitempty"`
+	Banner int64 `json:"banner"`
+	// BannerSource says where the picture comes from: "upload", "file" (picture file in the folder), a provider ID
+	// ("anilist", "kitsu"), "generated" (cut from a cover) or "" (none).
+	BannerSource string   `json:"banner_source"`
+	Genres       []string `json:"genres,omitempty"`
+	Tags         []string `json:"tags,omitempty"`
 }
 
 const seriesSelect = `
 	SELECT s.id, s.library_id, s.title, s.sort_title, a.name, s.year, s.publisher, s.status, s.language,
 	       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
-	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version,
+	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version, s.banner_source,
 	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id)
 	FROM series s LEFT JOIN authors a ON a.id = s.author_id`
 
 func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	var s seriesJSON
 	err := row.Scan(&s.ID, &s.LibraryID, &s.Title, &s.SortTitle, &s.Author, &s.Year, &s.Publisher,
-		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.LibraryKind)
+		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.BannerSource, &s.LibraryKind)
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
 }
