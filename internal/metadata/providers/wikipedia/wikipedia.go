@@ -329,7 +329,10 @@ func (p *Provider) entities(ctx context.Context, byTitle bool, wikiLang string, 
 	if byTitle {
 		v.Set("sites", wikiLang+"wiki")
 		v.Set("titles", strings.Join(keys, "|"))
-		v.Set("normalize", "1")
+		// Wikidata only allows normalize with exactly one site and one title (params-illegal otherwise).
+		if len(keys) == 1 {
+			v.Set("normalize", "1")
+		}
 	} else {
 		v.Set("ids", strings.Join(keys, "|"))
 	}

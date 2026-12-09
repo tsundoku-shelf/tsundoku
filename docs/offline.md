@@ -1,0 +1,97 @@
+# Install on a phone and read offline
+
+Tsundoku is a progressive web app (PWA). You can put it on the home screen of a phone or tablet, save
+books on the device and read them without a connection. Reading progress made offline is sent to the
+server once the device is online again.
+
+## Installing
+
+| Platform | How |
+| --- | --- |
+| Android (Chrome, Edge, Samsung Internet) | Account menu, **Install app** (the browser then shows its own dialog), or the browser's menu, "Install app". On a phone the home page also shows a small hint card; dismissing it is remembered. |
+| iPhone and iPad (Safari) | Safari has no install dialog for web apps. **Install app** in the account menu (or **Show how** on the hint card) shows the steps: Share, then "Add to Home Screen", then Add. |
+| Desktop (Chrome, Edge) | The install icon in the address bar, or **Install app** in the account menu. |
+
+The menu entry and the hint disappear once the app is installed (opened from the home screen).
+The manifest sets `display: standalone`, the icons (including a maskable one and the 180 px
+`apple-touch-icon`) and a shortcut to **On this device**. The icons are rendered from
+`web/public/favicon.svg` by `web/scripts/make-icons.mjs`; the PNGs are committed.
+
+Installing needs HTTPS (or `localhost`), like every service worker. Behind a reverse proxy, serve Tsundoku
+over HTTPS and set `TSUNDOKU_PUBLIC_URL`.
+
+## Saving books for offline reading
+
+- **Book page**: **Save offline** next to Read. It shows the progress, can be cancelled, and then turns into
+  **On this device** with a button to remove the book from the device again. If the file on the server
+  changed since (size or page count), the button offers **Update offline copy**.
+- **Series page**: **Save unread volumes offline** downloads every volume that is not finished yet, with
+  one overall progress.
+- **On this device** (`/offline`, in the account menu): the saved books with cover, size and progress, remove
+  one or all, the storage used (and the browser's estimate of what is available), and the sync state.
+
+Downloads run one after another in the page. If the device is full, the download stops with a message and
+removes what it already stored.
+
+### What is stored
+
+Per book, in the Cache Storage cache `tsundoku-offline-v1`:
+
+| Book type | Stored |
+| --- | --- |
+| EPUB, MOBI, AZW3 | `GET /api/v1/books/{id}/file` |
+| PDF | the file, plus PDF.js (library chunk, worker and standard fonts), which the service worker keeps in its own cache |
+| CBZ, CBR, CB7 | the page list, every page image and every thumbnail |
+| all | the book record, the reader settings, the reading progress and the cover |
+
+An index of the saved books (title, series, size, user, download time) lives in IndexedDB
+(`tsundoku-offline`), next to the queue of reading positions that still wait to be sent.
+
+The service worker (`web/src/sw.ts`) answers requests for exactly these URLs from the cache: files, pages,
+thumbnails and covers cache first (with `Range` support, so PDFs open), the JSON network first with a 3 second
+timeout and the stored copy as fallback. It never stores anything by itself; only a download does. Everything else
+(the library, search, requests ...) needs a connection.
+
+### Starting without a connection
+
+When the app starts and the server cannot be reached (or the browser is offline), and the device holds books of
+the last signed-in user, Tsundoku opens a small offline shell: an "offline" notice, **On this device** and the
+reader. When the connection returns, the app loads normally again. Without saved books the usual error screen
+appears.
+
+### Privacy
+
+Signing out deletes all saved books, the index and unsent reading positions from the device. The same happens
+when a different user signs in on the device. Do not rely on offline copies on a shared device without signing out.
+
+## Reading progress sync
+
+While offline (or when a save fails because the server cannot be reached), the reader keeps the latest position
+of each book in the IndexedDB queue and in the stored progress of the book, so reopening it offline resumes there.
+The queue is sent when the app starts, when the browser goes online and when the app returns to the foreground:
+
+```
+PUT /api/v1/books/{id}/progress
+{"locator": "...", "percent": 0.42, "updated_at": "2026-05-01T08:15:00Z"}
+```
+
+`updated_at` is optional (RFC 3339). With it, the server stores that time (UTC, in the same format as for other
+saves) and **only replaces the stored position if it is not older**: the reading that happened last wins, so a
+stale offline position never overwrites newer reading on another device. A time in the future is clamped to
+now. Without `updated_at` a save works as before and always wins. The device's clock decides for offline readings,
+so a clock that is far off can make an offline position lose (or win) wrongly.
+
+## Limits
+
+- **iOS and Safari** limit and evict storage. A site that was not opened for about seven days can lose its data
+  (not for an app added to the home screen, but do not count on it). Open the app now and then, and check
+  **On this device** before a trip. `navigator.storage.persist()` is requested on the first download; browsers
+  may refuse.
+- The quota is a share of the free disk space and differs per browser. Large comic volumes can need hundreds of
+  megabytes; the page shows the usage.
+- Metadata edits, library browsing, search and requests need a connection. Reader settings changed offline are
+  not saved.
+- A book is saved in the form the server delivers it at that moment (a later conversion or metadata write-back is
+  not picked up until you update the offline copy).
+- Fonts and PDF.js data that were never used are not available offline (CJK fonts for PDFs, for example).
+- A new version of the app is picked up automatically (the service worker updates itself and the page reloads).

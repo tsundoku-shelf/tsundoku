@@ -8,6 +8,7 @@ import { atLeast, useAuth } from '../auth'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
+import { SeriesOffline } from '../components/SeriesOffline'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { Cover } from '../components/shelf/Cover'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
@@ -192,6 +193,7 @@ export default function SeriesPage() {
               <span className="lbl-short">{t('actions.edit')}</span>
             </button>
           )}
+          {books && <SeriesOffline books={books} />}
           {next && (
             <Link to={`/read/${next.book.id}`} className="btn primary" aria-label={t(next.resume ? 'library.continueReading' : 'library.startReading')}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

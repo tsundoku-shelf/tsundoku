@@ -159,10 +159,11 @@ comic folder); books and manga never do.
   are empty: `{title} ({year})` without a year is `{title}`.
 - A folder that comes out empty is left out. An empty file name makes the book unplaceable (it is skipped).
 - Every piece goes through `SafeName`, so values never add folders and names are valid on Windows:
-  `/ \ : * ? " < > |` become their fullwidth look-alikes (`／ ＼ ： ＊ ？ ＂ ＜ ＞ ｜`), reserved device names
+  these become look-alikes: `*` → `﹡`, `:` → `꞉`, `<` → `＜`, `>` → `＞`, `?` → `？`, `|` → `ǀ`, `"` → `″`,
+  `/` → ` ∕ ` (with blanks, so `AC/DC` is `AC ∕ DC`), `\` → `⧵`; reserved device names
   (CON, NUL, COM1, …) get a trailing `_`, no leading or trailing dots, 120 characters per value (cut at a
-  word boundary). A name never ends in `, ; : - _` (also fullwidth) or in an unclosed `(`/`[` group left by a
-  cut. A title longer than 80 characters loses its subtitle (everything after `: `, `：` or ` - `).
+  word boundary). A name never ends in `, ; : - _` (also as look-alikes) or in an unclosed `(`/`[` group left by a
+  cut. A title longer than 80 characters loses its subtitle (everything after `: `, `꞉`, `：` or ` - `).
 - A book whose series is named like one of its authors (an old scan of `_oneshots/Author/Title`) is named as a
   book without a series, without a number. The author of a name is the first creator with the role author, in
   file order; illustrators and translators come after. Applying also detaches the moved books from that

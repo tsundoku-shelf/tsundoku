@@ -1,0 +1,142 @@
+// Saves one book for offline reading: fetches everything the reader needs and stores the responses in
+// the offline cache (served later by the service worker, see sw.ts), then adds it to the index.
+import { ApiError, type Book } from '../api'
+import { engineFor } from '../reader/settings'
+import { deleteBookEntries, openOfflineCache } from './cache'
+import { idb, type OfflineBook } from './idb'
+import { bookUrl, fileUrl, pagesUrl, pageUrl, progressUrl, settingsUrl, thumbUrl } from './shared'
+
+/** Why a download stopped. `cancelled` is not an error. */
+export type DownloadFailure = 'quota' | 'unsupported' | 'network' | 'cancelled' | 'failed'
+
+export class DownloadError extends Error {
+  reason: DownloadFailure
+  constructor(reason: DownloadFailure) {
+    super(reason)
+    this.reason = reason
+  }
+}
+
+/** Size and page count of a book's file: when it changes the downloaded copy is outdated. */
+export const marker = (b: Pick<Book, 'size_bytes' | 'page_count'>) => `${b.size_bytes ?? 0}:${b.page_count ?? 0}`
+
+const PAGE_PARALLEL = 3
+
+async function get(url: string, signal: AbortSignal): Promise<Response> {
+  const res = await fetch(url, { credentials: 'same-origin', signal })
+  if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`)
+  return res
+}
+
+/**
+ * Downloads a book. `onProgress` gets a fraction between 0 and 1. On any failure (and on cancel)
+ * everything stored for the book so far is removed again.
+ */
+export async function downloadBook(bookId: number, userId: number, signal: AbortSignal, onProgress: (fraction: number) => void): Promise<OfflineBook> {
+  try {
+    return await run(bookId, userId, signal, onProgress)
+  } catch (e) {
+    await deleteBookEntries(bookId).catch(() => {})
+    await idb.del('books', bookId).catch(() => {})
+    throw classify(e, signal)
+  }
+}
+
+function classify(e: unknown, signal: AbortSignal): DownloadError {
+  if (e instanceof DownloadError) return e
+  if (signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return new DownloadError('cancelled')
+  if (e instanceof DOMException && e.name === 'QuotaExceededError') return new DownloadError('quota')
+  if (e instanceof TypeError) return new DownloadError('network')
+  return new DownloadError('failed')
+}
+
+async function run(bookId: number, userId: number, signal: AbortSignal, onProgress: (fraction: number) => void): Promise<OfflineBook> {
+  const cache = await openOfflineCache()
+  // Start clean: a repeated download replaces the old copy.
+  await deleteBookEntries(bookId)
+  void navigator.storage?.persist?.().catch(() => {})
+  let bytes = 0
+
+  /** Fetches a small response, stores it and returns its text. */
+  const keep = async (url: string): Promise<string> => {
+    const res = await get(url, signal)
+    const text = await res.text()
+    bytes += text.length
+    await cache.put(url, new Response(text, { headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'application/json' } }))
+    return text
+  }
+
+  const book = JSON.parse(await keep(bookUrl(bookId))) as Book
+  const engine = engineFor(book.format)
+  if (engine === 'unsupported') throw new DownloadError('unsupported')
+  await keep(settingsUrl(bookId))
+  await keep(progressUrl(bookId))
+  if (book.cover_url) {
+    try {
+      const res = await get(book.cover_url, signal)
+      const buf = await res.arrayBuffer()
+      bytes += buf.byteLength
+      await cache.put(book.cover_url, new Response(buf, { headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'image/jpeg' } }))
+    } catch (e) {
+      if (e instanceof DOMException || !(e instanceof ApiError)) throw e // a book without a cover is fine
+    }
+  }
+  onProgress(0.02)
+
+  if (engine === 'comic') {
+    const list = JSON.parse(await keep(pagesUrl(bookId))) as { pages: { n: number }[] }
+    const urls = list.pages.flatMap((p) => [pageUrl(bookId, p.n), thumbUrl(bookId, p.n)])
+    let done = 0
+    let next = 0
+    const worker = async () => {
+      while (next < urls.length) {
+        const url = urls[next++]
+        const res = await get(url, signal)
+        const buf = await res.arrayBuffer()
+        bytes += buf.byteLength
+        await cache.put(url, new Response(buf, { headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'image/jpeg' } }))
+        onProgress(0.02 + (0.98 * ++done) / urls.length)
+      }
+    }
+    await Promise.all(Array.from({ length: PAGE_PARALLEL }, worker))
+  } else {
+    if (engine === 'pdf') {
+      const { prefetchPdfjs } = await import('../reader/pdf/pdfjs')
+      await prefetchPdfjs().catch(() => {}) // the reader still loads it when online
+    }
+    const url = fileUrl(bookId)
+    const res = await get(url, signal)
+    const total = Number(res.headers.get('Content-Length')) || book.size_bytes || 0
+    // The copy goes into the cache while the other half of the stream is counted for the progress.
+    const stored = cache.put(url, res.clone())
+    const reader = res.body?.getReader()
+    let got = 0
+    if (reader) {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        got += value.byteLength
+        if (total > 0) onProgress(0.02 + 0.98 * Math.min(1, got / total))
+      }
+    }
+    await stored
+    bytes += got
+  }
+
+  const record: OfflineBook = {
+    bookId,
+    userId,
+    title: book.title,
+    series: book.series_title,
+    number: book.number,
+    cover: book.cover_url,
+    format: book.format,
+    engine,
+    bytes,
+    downloadedAt: new Date().toISOString(),
+    marker: marker(book),
+  }
+  await idb.put('books', record)
+  onProgress(1)
+  return record
+}

@@ -90,12 +90,19 @@ func TestImportSettingsAndRetryEndpoint(t *testing.T) {
 		Detail   string `json:"status_detail"`
 		CanRetry bool   `json:"can_retry_import"`
 	}
-	mine := decodeJSON[struct{ Items []view }](t, reader.mustDo("GET", "/api/v1/requests?filter=done", "", http.StatusOK)).Items
+	mine := decodeJSON[struct{ Items []view }](t, reader.mustDo("GET", "/api/v1/requests?filter=failed", "", http.StatusOK)).Items
 	if len(mine) != 1 || mine[0].CanRetry || mine[0].Detail != "import failed" {
 		t.Fatalf("reader view: %+v", mine)
 	}
+	counts := decodeJSON[struct{ Counts map[string]int }](t, reader.mustDo("GET", "/api/v1/requests?filter=done", "", http.StatusOK)).Counts
+	if counts["failed"] != 1 || counts["done"] != 0 {
+		t.Fatalf("a failed import counts as failed, not done: %+v", counts)
+	}
+	if n := len(decodeJSON[struct{ Items []view }](t, reader.mustDo("GET", "/api/v1/requests?filter=done", "", http.StatusOK)).Items); n != 0 {
+		t.Fatalf("done still lists the failed request: %d", n)
+	}
 	reader.mustDo("POST", "/api/v1/requests/"+rid+"/import", "", http.StatusForbidden)
-	staff := decodeJSON[struct{ Items []view }](t, librarian.mustDo("GET", "/api/v1/requests?filter=done", "", http.StatusOK)).Items
+	staff := decodeJSON[struct{ Items []view }](t, librarian.mustDo("GET", "/api/v1/requests?filter=failed", "", http.StatusOK)).Items
 	if len(staff) != 1 || !staff[0].CanRetry || staff[0].Detail != "The downloaded files are not at /data/x" {
 		t.Fatalf("staff view: %+v", staff)
 	}

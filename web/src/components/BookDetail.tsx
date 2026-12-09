@@ -5,6 +5,7 @@ import { Link, type To } from 'react-router'
 import type { Book } from '../api'
 import { formatRelease, formatSize } from '../requests'
 import { PencilIcon } from './icons'
+import { OfflineButton } from './OfflineButton'
 import { useMarkRead } from './readState'
 import { Cover } from './shelf/Cover'
 import { volumeNumber } from './shelf/entries'
@@ -197,6 +198,7 @@ export function BookDetail({
           <div className="book-actions">
             <ReadButton book={book} />
             <ReadToggle book={book} />
+            <OfflineButton book={book} />
             {onEdit && (
               <button type="button" className="btn" onClick={onEdit}>
                 <PencilIcon />

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { api, setUnauthorizedHandler, type AuthStatus, type Role, type User } from './api'
+import { api, ApiError, setUnauthorizedHandler, type AuthStatus, type Role, type User } from './api'
 import { applyColorMode, applyTheme } from './themes'
 
 const rank: Record<Role, number> = { reader: 1, librarian: 2, admin: 3 }
@@ -19,6 +19,11 @@ export function useAuth() {
     queryKey: ['auth'],
     queryFn: () => api<AuthStatus>('GET', '/auth/status'),
     staleTime: 60_000,
+    // Asked even without a connection (it fails at once): the app then starts as the offline shell.
+    networkMode: 'always',
+    // A failed first request is not repeated by every component that reads the state (the offline shell would flicker).
+    retryOnMount: false,
+    retry: (n, err) => navigator.onLine && n < 2 && !(err instanceof ApiError && err.status < 500),
   })
 }
 

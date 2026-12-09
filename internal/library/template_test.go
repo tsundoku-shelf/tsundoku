@@ -20,7 +20,7 @@ func render(t *testing.T, tpl string, v Volume) string {
 
 const (
 	fgoFolder = "Fate/Grand Order -Epic of Remnant- Pseudo-Singularity III: The Stage of Carnage, Shimousa - Seven Duels of Swordmasters"
-	fgoSafe   = "Fate／Grand Order -Epic of Remnant- Pseudo-Singularity III： The Stage of Carnage, Shimousa - Seven Duels of Swordmasters"
+	fgoSafe   = "Fate ∕ Grand Order -Epic of Remnant- Pseudo-Singularity III꞉ The Stage of Carnage, Shimousa - Seven Duels of"
 )
 
 func TestTemplateLongFullwidthNameFitsBytes(t *testing.T) {
@@ -68,7 +68,7 @@ func TestTemplateRender(t *testing.T) {
 		{"{publisher}/{author}/{title}", Volume{Title: "T"}, "T.epub"},
 		{"Books/{publisher}/{title}", Volume{Title: "T"}, "Books/T.epub"},
 		// Unsafe values stay inside their folder.
-		{"{author}/{title}", Volume{Title: "Who?", Author: "../A/B"}, "／A／B/Who？.epub"},
+		{"{author}/{title}", Volume{Title: "Who?", Author: "../A/B"}, "∕ A ∕ B/Who？.epub"},
 		{"{title}", Volume{Title: "CON"}, "CON_.epub"},
 		{"{series} ({series_year})/{series} - {title}", Volume{Series: fgoFolder, Title: "Vol 1", SeriesYear: 2021}, fgoSafe + " (2021)/" + fgoSafe + " - Vol 1.epub"},
 		{"{author}/{title}", Volume{Title: "..", Author: "x"}, "x.epub"}, // handled below: no name

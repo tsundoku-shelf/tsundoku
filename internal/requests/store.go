@@ -88,7 +88,7 @@ func checkCats(field string, c []int) error {
 		return invalid(field, "too many categories")
 	}
 	for _, n := range c {
-		if n < 1000 || n > 99999 {
+		if n < 1000 || n > 999999 {
 			return invalid(field, "%d is not a Newznab category ID (such as 7020)", n)
 		}
 	}
