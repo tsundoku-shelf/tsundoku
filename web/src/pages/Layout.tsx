@@ -1,7 +1,8 @@
 import { motion } from 'motion/react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
+import { recallScroll } from '../components/shelf/scrollMemory'
 import type { User } from '../api'
 import { AccountMenu } from '../components/AccountMenu'
 import { Logo } from '../components/Logo'
@@ -9,11 +10,16 @@ import { Logo } from '../components/Logo'
 export default function Layout({ user }: { user: User }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
+  const nav = useNavigationType()
 
   // Block body on purpose: newer browsers return a Promise from scrollTo, and React would call a
   // returned value as the effect's cleanup ("destroy is not a function" on every navigation).
+  // Back to a library page: its shelves put the scroll position back themselves.
   useEffect(() => {
+    if (nav === 'POP' && recallScroll(pathname) !== undefined) return
     window.scrollTo(0, 0)
+    // Only a new page scrolls to the top, not a change of the query string.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
   // A series belongs to the library, so keep that entry highlighted there too.

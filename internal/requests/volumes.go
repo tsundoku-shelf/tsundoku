@@ -29,6 +29,8 @@ type VolumeInfo struct {
 	Total int
 	// Known are the volumes the providers list, with dates.
 	Known []KnownVolume
+	// Titles are the cleaned titles of the known volumes by number; volumes without one are left out.
+	Titles map[float64]string
 	// Checked is true once a metadata job read the series from its providers, or a total is set.
 	Checked bool
 }
@@ -189,17 +191,24 @@ func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolum
 		return nil, err
 	}
 	out.Info.Total, out.Info.Checked, out.CheckedAt = int(total.Int64), checked.Valid, checked.String
-	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date, title FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var k KnownVolume
-		if err := rows.Scan(&k.Number, &k.Date); err != nil {
+		var title string
+		if err := rows.Scan(&k.Number, &k.Date, &title); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		out.Info.Known = append(out.Info.Known, k)
+		if title != "" {
+			if out.Info.Titles == nil {
+				out.Info.Titles = map[float64]string{}
+			}
+			out.Info.Titles[k.Number] = title
+		}
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

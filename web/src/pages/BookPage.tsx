@@ -58,6 +58,7 @@ export default function BookPage() {
           book={book}
           siblings={sq.data?.books ?? []}
           variant="page"
+          manage={canEdit}
           volumeTo={(b) => `/book/${b.id}`}
         />
       )}

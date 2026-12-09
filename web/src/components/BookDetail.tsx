@@ -10,6 +10,7 @@ import { useMarkRead } from './readState'
 import { Cover } from './shelf/Cover'
 import { volumeNumber } from './shelf/entries'
 import { neighbours } from './bookMeta'
+import { BookManage } from './BookManage'
 
 /** Language code ("en") as a name in the UI language; unknown codes are shown as they are. */
 function languageName(code: string, lang: string) {
@@ -75,6 +76,7 @@ export function BookDetail({
   replace = false,
   onEdit,
   onClose,
+  manage = false,
 }: {
   book: Book
   /** The volumes of the series in order; empty for a standalone book. */
@@ -88,6 +90,8 @@ export function BookDetail({
   onEdit?: () => void
   /** Card only: back to the series. */
   onClose?: () => void
+  /** Shows the series and delete actions; only given to librarians. */
+  manage?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -202,6 +206,7 @@ export function BookDetail({
               </button>
             )}
           </div>
+          {manage && <BookManage book={book} />}
         </div>
         {onClose && (
           <button type="button" className="btn book-back" onClick={onClose}>
@@ -218,6 +223,7 @@ export function BookDetail({
       <div className="book-meta series-text">
         {progress}
         {factList}
+        {manage && <BookManage book={book} />}
       </div>
       {nav}
     </section>

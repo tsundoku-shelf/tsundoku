@@ -5,10 +5,12 @@ import (
 	"crypto/sha1"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Jeansy91/tsundoku/internal/media"
 	"github.com/Jeansy91/tsundoku/internal/nfo"
@@ -18,53 +20,89 @@ import (
 // small enough that readers (the web UI) are not blocked for long.
 const batchSize = 200
 
+// seriesChunk is the number of series whose series.nfo and cover are applied per transaction (each one
+// touches the file system).
+const seriesChunk = 50
+
+// writeAttempts is how often a batch is tried when another writer keeps the database locked.
+const writeAttempts = 8
+
 // writer applies scan results to the database. It is used from a single goroutine.
+//
+// A transaction lives only while a batch that is already in memory is written: never while files are
+// read, because a write transaction holds the database's single write lock and busy_timeout (5 s) is all
+// the other writers (scans of other libraries, metadata jobs, the UI) get to wait for it.
 type writer struct {
 	s          *Scanner
 	lib        Library
 	authorDirs map[string]string // author folder (relative) -> library folder it was found in
-	tx         *sql.Tx
-	pending    int
+	tx         *sql.Tx           // the open transaction, only inside run
 
 	authorIDs map[string]int64 // name -> id
 	seriesIDs map[string]int64 // scan_key -> id
 }
 
-func (w *writer) begin(ctx context.Context) error {
+// isBusy reports whether err is SQLite telling that another connection holds the lock.
+func isBusy(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := err.Error()
+	return strings.Contains(m, "SQLITE_BUSY") || strings.Contains(m, "SQLITE_LOCKED") || strings.Contains(m, "database is locked")
+}
+
+// run executes fn in one transaction. Scans of all libraries take turns for the write lock (writeMu), so
+// they do not use up each other's busy_timeout; if the database is still locked by someone else
+// (SQLITE_BUSY), the whole transaction is rolled back and tried again. fn must therefore be repeatable.
+func (w *writer) run(ctx context.Context, fn func() error) error {
+	var err error
+	for attempt := 0; ; attempt++ {
+		err = w.runOnce(ctx, fn)
+		if err == nil || !isBusy(err) || attempt+1 >= writeAttempts {
+			return err
+		}
+		w.s.log().Warn("scan: database busy, trying the batch again", "library", w.lib.ID, "attempt", attempt+1, "err", err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 100 * time.Millisecond):
+		}
+	}
+}
+
+func (w *writer) runOnce(ctx context.Context, fn func() error) error {
+	w.s.writeMu.Lock()
+	defer w.s.writeMu.Unlock()
+	start := time.Now()
 	tx, err := w.s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	w.tx = tx
-	w.pending = 0
-	return nil
-}
-
-func (w *writer) commit() error {
-	if w.tx == nil {
-		return nil
-	}
-	err := w.tx.Commit()
-	w.tx = nil
-	return err
-}
-
-func (w *writer) rollback() {
-	if w.tx != nil {
-		w.tx.Rollback()
-		w.tx = nil
-	}
-}
-
-func (w *writer) maybeCommit(ctx context.Context) error {
-	w.pending++
-	if w.pending < batchSize {
-		return nil
-	}
-	if err := w.commit(); err != nil {
+	defer func() { w.tx = nil }()
+	if err := fn(); err != nil {
+		tx.Rollback()
+		// IDs handed out inside the rolled back transaction do not exist.
+		clear(w.authorIDs)
+		clear(w.seriesIDs)
 		return err
 	}
-	return w.begin(ctx)
+	if err := tx.Commit(); err != nil {
+		tx.Rollback()
+		clear(w.authorIDs)
+		clear(w.seriesIDs)
+		return err
+	}
+	// Leave the database free for half as long as it was held, before the next scan takes the turn (writeMu is
+	// still ours). Otherwise scans of several libraries pass the write lock on to each other without a gap
+	// and every other writer, which only polls for it (busy_timeout), starves until the scans are done.
+	if pause := min(time.Since(start)/2, 150*time.Millisecond); pause > 0 {
+		select {
+		case <-ctx.Done():
+		case <-time.After(pause):
+		}
+	}
+	return nil
 }
 
 func nullStr(s string) any {
@@ -121,6 +159,17 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 		return id, nil
 	}
 
+	if it.pi.SeriesDir != "" {
+		// A series made by hand ("manual:<title>") that now has a folder of its own, after organising moved
+		// its books there, becomes the series of that folder instead of a second one.
+		if id, err := w.adoptManualSeries(ctx, key, title, folder); err != nil {
+			return 0, err
+		} else if id != 0 {
+			w.seriesIDs[key] = id
+			return id, nil
+		}
+	}
+
 	var authorID any
 	if it.pi.Author != "" {
 		id, err := w.authorID(ctx, it.pi.Author)
@@ -160,6 +209,37 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	return id, nil
 }
 
+// adoptManualSeries gives the folder key to a hand-made series of the library with the same title (case,
+// punctuation and spacing aside), unless the folder already has a series. It returns 0 if none was adopted.
+func (w *writer) adoptManualSeries(ctx context.Context, key, title, folder string) (int64, error) {
+	var n int
+	if err := w.tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM series WHERE library_id = ? AND scan_key = ?`, w.lib.ID, key).Scan(&n); err != nil || n > 0 {
+		return 0, err
+	}
+	rows, err := w.tx.QueryContext(ctx, `SELECT id, title FROM series WHERE library_id = ? AND scan_key LIKE 'manual:%' ORDER BY id`, w.lib.ID)
+	if err != nil {
+		return 0, err
+	}
+	var found int64
+	for rows.Next() {
+		var id int64
+		var t string
+		if err := rows.Scan(&id, &t); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if found == 0 && nameKey(t) == nameKey(title) && nameKey(t) != "" {
+			found = id
+		}
+	}
+	rows.Close()
+	if found == 0 {
+		return 0, nil
+	}
+	_, err = w.tx.ExecContext(ctx, `UPDATE series SET scan_key = ?, folder = ? WHERE id = ?`, key, nullStr(folder), found)
+	return found, err
+}
+
 // seriesIsAuthor reports whether the embedded series is just the name of an author of the book.
 func (it *item) seriesIsAuthor() bool {
 	names := []string{it.pi.Author}
@@ -179,14 +259,31 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 			WHERE id = ?`, it.size, it.mtime, nullStr(it.hash), it.bookID)
 		return it.bookID, err
 	}
-	seriesID, err := w.seriesFor(ctx, &it)
-	if err != nil {
-		return 0, err
+	// A person chose the series (or none) and the number of this book: that stays, whatever the file says.
+	var pinned bool
+	var pinnedSeries sql.NullInt64
+	var pinnedNumber sql.NullFloat64
+	if it.bookID != 0 {
+		if err := w.tx.QueryRowContext(ctx, `SELECT series_manual, series_id, number FROM books WHERE id = ?`, it.bookID).
+			Scan(&pinned, &pinnedSeries, &pinnedNumber); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return 0, err
+		}
 	}
 	var series any
-	if seriesID != 0 {
-		series = seriesID
+	if pinned {
+		if pinnedSeries.Valid {
+			series = pinnedSeries.Int64
+		}
+	} else {
+		seriesID, err := w.seriesFor(ctx, &it)
+		if err != nil {
+			return 0, err
+		}
+		if seriesID != 0 {
+			series = seriesID
+		}
 	}
+	var err error
 
 	m := it.meta
 	title := m.Title
@@ -203,6 +300,13 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 		w.s.log().Info("scan: embedded number disagrees with the file name, using the file name",
 			"path", it.path, "embedded", *number, "file_name", *it.pi.Number)
 		number = it.pi.Number
+	}
+	if pinned {
+		number = nil
+		if pinnedNumber.Valid {
+			n := pinnedNumber.Float64
+			number = &n
+		}
 	}
 	year := m.Year
 	if year == 0 {
@@ -256,6 +360,13 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 		// The file's values replaced everything a metadata provider had written for this volume.
 		if _, err := w.tx.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = 'book' AND target_id = ?`, it.bookID); err != nil {
 			return 0, err
+		}
+		if pinned && pinnedNumber.Valid {
+			if _, err := w.tx.ExecContext(ctx, `
+				INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES ('book', ?, 'number', '', 'manual')`,
+				it.bookID); err != nil {
+				return 0, err
+			}
 		}
 	}
 
@@ -335,7 +446,7 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 		nfoMtime, coverMtime int64
 		nfoHash              string
 	}
-	rows, err := w.tx.QueryContext(ctx, `
+	rows, err := w.s.DB.QueryContext(ctx, `
 		SELECT id, scan_key, folder, COALESCE(nfo_mtime, 0), COALESCE(cover_mtime, 0), COALESCE(nfo_hash, '')
 		FROM series WHERE library_id = ? AND folder IS NOT NULL`, w.lib.ID)
 	if err != nil {
@@ -351,11 +462,40 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 		list = append(list, r)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 
-	for _, r := range list {
+	// In small transactions: every series touches the file system.
+	for len(list) > 0 {
+		chunk := list[:min(len(list), seriesChunk)]
+		list = list[len(chunk):]
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if err := w.run(ctx, func() error {
+			for _, r := range chunk {
+				if err := w.applySeriesNFOOf(ctx, r.id, r.key, r.folder, r.nfoMtime, r.coverMtime, r.nfoHash, force); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// applySeriesNFOOf applies series.nfo and the cover image of one series folder (inside a transaction).
+func (w *writer) applySeriesNFOOf(ctx context.Context, id int64, key, folder string, nfoMtime, coverMtime int64, nfoHash string, force bool) error {
+	r := struct {
+		id                   int64
+		key, folder          string
+		nfoMtime, coverMtime int64
+		nfoHash              string
+	}{id, key, folder, nfoMtime, coverMtime, nfoHash}
+	{
 		// series.nfo
 		var mt int64
 		if st, err := os.Stat(filepath.Join(r.folder, nfo.SeriesFile)); err == nil {
@@ -363,6 +503,9 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 		}
 		if force || mt != r.nfoMtime {
 			if err := w.applySeriesNFO(ctx, r.id, r.folder, mt, r.nfoHash); err != nil {
+				if isBusy(err) || ctx.Err() != nil {
+					return err
+				}
 				w.s.log().Warn("scan: invalid series.nfo", "folder", r.folder, "err", err)
 			}
 		}
@@ -377,7 +520,7 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 			}
 		}
 		if !force && cmt == r.coverMtime {
-			continue
+			return nil
 		}
 		dst := SeriesCoverPath(w.s.DataDir, r.id)
 		var stored any

@@ -20,7 +20,12 @@ Only new and changed files are opened, so rescanning a large library that did no
 little more than listing its folders (5,000 volumes: about 20 ms on a test machine).
 
 Files are read in parallel (one worker per CPU, at least 4) and written in batches of 200 per
-transaction, so the web UI stays responsive during a scan.
+transaction, so the web UI stays responsive during a scan. A write transaction is only open while a batch
+that has been read already is written, never while files are read. Scans of different libraries take
+turns for the database's write lock and leave it free for a moment after each batch, so other writers
+(metadata jobs, the UI) are not starved. A batch that still meets a locked database (`SQLITE_BUSY`) is
+tried again, and a scan that fails anyway is logged and run again (up to 4 attempts, with growing pauses);
+what it had written stays, so the retry only does the rest.
 
 - **Moved or renamed files** are recognized by a fingerprint (size plus the first and last 64 KiB)
   and keep their ID, so reading progress survives a rename.
@@ -98,6 +103,38 @@ Series folder metadata:
 - `cover.jpg`, `folder.jpg` or `poster.jpg` (also `.png`/`.webp`) in a series folder is used as the
   series cover; otherwise the cover of the first volume.
 
+## Managing books by hand
+
+Librarians and admins can change single books in the web UI (the server answers 403 to readers).
+
+**Series.** *Add to series* / *Change series* on a book opens a sheet: pick one of the library's series by
+title (search), or create a new one by name, and give a volume number (the next free one is suggested).
+*Remove from series* makes the book standalone. `PUT /api/v1/books/{id}/series` takes
+`{"series_id": 12, "number": 3}`, `{"new_title": "Saga", "number": 1}` (an existing series of that title
+is reused) or `{}` (leave the series). `GET /api/v1/libraries/{id}/series-picker?q=` lists series for the
+sheet with `next_number`.
+
+The choice is stored (`books.series_manual = 1`, the number gets origin *manual*) and **scans keep it**: the
+scanner does not take series or number from folders or file contents for such a book, also on a forced
+scan, and the file-name number correction skips it. A series left empty is removed like after a scan. A new
+series has no folder (`scan_key` `manual:<title>`). In managed libraries with write-back on the series and
+number are written into the file like other edits (after the usual delay), so *organise* moves the file into
+the series folder afterwards. Files already holding another series name keep it until rewritten (write-back is
+additive), the database wins in the UI.
+
+**Deleting.** `DELETE /api/v1/books/{id}` (librarian or admin).
+
+- *Managed library:* the file is moved to `<data dir>/trash/<library id>/<book id>-<time>/` (with `ORIGIN.txt`
+  holding its old path) and kept for the library's `originals_keep_days` (0: removed at once, -1: for ever),
+  like converted originals. Only files inside a folder of the library are touched; a symbolic link is removed
+  itself, never its target. Empty folders above it are removed up to the library folder. To restore, move the
+  file back into the library and scan.
+- *Read-only library:* Tsundoku never touches files. The book is hidden instead: the path and fingerprint go
+  into `book_exclusions`, and scans (also forced ones) skip that path and the same content under another
+  name. The file stays on disk.
+- Reading progress, matches, search entry, covers, and series and authors that are empty now are removed
+  with the row.
+
 ## Several folders per library
 
 A library can have several folders. They act as one library: a series folder with the same relative
@@ -121,6 +158,9 @@ removed.
 | `GET /api/v1/libraries/{id}/series?limit=&offset=` | series, sorted by sort title |
 | `GET /api/v1/series/{id}` | series with its volumes |
 | `GET /api/v1/books/{id}` | one volume |
+| `PUT /api/v1/books/{id}/series` | set or remove the series and number (librarian), see above |
+| `DELETE /api/v1/books/{id}` | delete a book (librarian) |
+| `GET /api/v1/libraries/{id}/series-picker?q=&limit=` | series by title for the series sheet (librarian) |
 | `GET /api/v1/series/{id}/cover`, `GET /api/v1/books/{id}/cover` | thumbnails |
 
 These endpoints are not protected yet; access control follows with the login.

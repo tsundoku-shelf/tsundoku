@@ -836,23 +836,32 @@ const maxVolumeCovers = 6
 // volumeCovers returns the cover URLs of the first volumes of the given series, in one query (window function over
 // the series_id index, so the cost follows the page size, not the library size).
 func (a *libraryAPI) volumeCovers(r *http.Request, ids []int64) (map[int64][]string, error) {
-	out := map[int64][]string{}
 	if len(ids) == 0 {
-		return out, nil
+		return map[int64][]string{}, nil
 	}
-	bv, bargs := bookVisible(currentUser(r))
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-	args := make([]any, 0, len(ids)+len(bargs)+1)
-	for _, id := range ids {
-		args = append(args, id)
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
 	}
-	args = append(args, bargs...)
-	args = append(args, maxVolumeCovers)
+	return a.volumeCoversWhere(r, `b.series_id IN (`+marks+`)`, args)
+}
+
+// libraryVolumeCovers is volumeCovers for every series of a library in one query (the no-limit list), which stays
+// below SQLite's variable limit however many series there are. It runs on idx_books_library.
+func (a *libraryAPI) libraryVolumeCovers(r *http.Request, libraryID int64) (map[int64][]string, error) {
+	return a.volumeCoversWhere(r, `b.library_id = ? AND b.series_id IS NOT NULL`, []any{libraryID})
+}
+
+func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []any) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	bv, bargs := bookVisible(currentUser(r))
+	args := append(append(append([]any{}, condArgs...), bargs...), maxVolumeCovers)
 	rows, err := a.db.QueryContext(r.Context(), `
 		SELECT series_id, id, has_cover FROM (
 			SELECT b.series_id, b.id, b.has_cover,
 			       ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id) AS rn
-			FROM books b WHERE b.series_id IN (`+marks+`) AND `+bv+`
+			FROM books b WHERE `+cond+` AND `+bv+`
 		) WHERE rn <= ? ORDER BY series_id, rn`, args...)
 	if err != nil {
 		return nil, err
@@ -907,11 +916,16 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows.Close()
-	ids := make([]int64, len(out))
-	for i, s := range out {
-		ids[i] = s.ID
+	var covers map[int64][]string
+	if wantsAll(r) {
+		covers, err = a.libraryVolumeCovers(r, id)
+	} else {
+		ids := make([]int64, len(out))
+		for i, s := range out {
+			ids[i] = s.ID
+		}
+		covers, err = a.volumeCovers(r, ids)
 	}
-	covers, err := a.volumeCovers(r, ids)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -987,34 +1001,42 @@ func scanBook(u *auth.User, row interface{ Scan(...any) error }) (bookJSON, erro
 }
 
 func (a *libraryAPI) authorsOf(r *http.Request, books []bookJSON) error {
-	if len(books) == 0 {
-		return nil
-	}
 	idx := map[int64]int{}
-	ph := make([]string, len(books))
-	args := make([]any, len(books))
 	for i, b := range books {
 		idx[b.ID] = i
-		ph[i] = "?"
-		args[i] = b.ID
 	}
-	rows, err := a.db.QueryContext(r.Context(), `
+	// In chunks, so a list of thousands of books stays below SQLite's variable limit.
+	const chunk = 500
+	for start := 0; start < len(books); start += chunk {
+		part := books[start:min(start+chunk, len(books))]
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")
+		args := make([]any, len(part))
+		for i, b := range part {
+			args[i] = b.ID
+		}
+		rows, err := a.db.QueryContext(r.Context(), `
 		SELECT ba.book_id, a.id, a.name, ba.role FROM book_authors ba JOIN authors a ON a.id = ba.author_id
-		WHERE ba.book_id IN (`+strings.Join(ph, ",")+`) ORDER BY ba.rowid`, args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var bookID int64
-		var au authorJSON
-		if err := rows.Scan(&bookID, &au.ID, &au.Name, &au.Role); err != nil {
+		WHERE ba.book_id IN (`+ph+`) ORDER BY ba.rowid`, args...)
+		if err != nil {
 			return err
 		}
-		i := idx[bookID]
-		books[i].Authors = append(books[i].Authors, au)
+		for rows.Next() {
+			var bookID int64
+			var au authorJSON
+			if err := rows.Scan(&bookID, &au.ID, &au.Name, &au.Role); err != nil {
+				rows.Close()
+				return err
+			}
+			i := idx[bookID]
+			books[i].Authors = append(books[i].Authors, au)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return err
+		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
@@ -1475,7 +1497,14 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
+// wantsAll reports ?limit=all: the whole list in one response (the library shelves are virtualised in the client).
+func wantsAll(r *http.Request) bool { return r.URL.Query().Get("limit") == "all" }
+
+// paging reads ?limit= and ?offset=. limit=all gives -1, which SQLite takes as no limit (offset is then ignored).
 func paging(r *http.Request) (limit, offset int) {
+	if wantsAll(r) {
+		return -1, 0
+	}
 	limit, _ = strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ = strconv.Atoi(r.URL.Query().Get("offset"))
 	if limit <= 0 {

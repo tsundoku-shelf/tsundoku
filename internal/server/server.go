@@ -57,6 +57,8 @@ type Deps struct {
 	// Organise plans and applies the organisation of managed libraries. nil creates a service without
 	// the shared library lock (tests); main passes the real one.
 	Organise *organise.Service
+	// Gate keeps scans and file moves apart; main passes the one the scanner uses. nil makes a private one (tests).
+	Gate *library.Gate
 	// Dictionaries serves the offline dictionaries of the reader; nil creates a service that downloads
 	// from the built-in sources.
 	Dictionaries *dictionary.Service
@@ -88,6 +90,11 @@ func New(d Deps) http.Handler {
 	if d.Metadata == nil {
 		d.Metadata = metadata.NewService(d.DB, d.DataDir, d.Box)
 	}
+	if d.Gate == nil {
+		d.Gate = &library.Gate{}
+	}
+	manage := &bookManageAPI{db: d.DB, meta: d.Metadata,
+		svc: &library.BookService{DB: d.DB, DataDir: d.DataDir, Gate: d.Gate}}
 	meta := &metadataAPI{db: d.DB, svc: d.Metadata, libs: libs}
 	reqStore := &requests.Store{DB: d.DB, Box: d.Box}
 	if d.Downloads == nil {
@@ -137,6 +144,7 @@ func New(d Deps) http.Handler {
 			}
 			libs.routes(r)
 			meta.routes(r)
+			manage.routes(r)
 			conv.routes(r)
 			org.routes(r)
 			reqs.routes(r)
