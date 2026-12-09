@@ -88,7 +88,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
         </>
       )}
       <div className="au-hero-portrait">
-        <Monogram name={author.name} portrait={author.portrait_url} years={lifeYears(author.born, author.died)} className="au-hero-plate" />
+        <Monogram name={author.name} sortName={author.sort_name} portrait={author.portrait_url} years={lifeYears(author.born, author.died)} className="au-hero-plate" />
         {canEdit && (
           <button type="button" className="btn au-portrait-edit" aria-label={t('authors.portrait.edit')} title={t('authors.portrait.edit')} onClick={() => setSheet(true)}>
             <PencilIcon />

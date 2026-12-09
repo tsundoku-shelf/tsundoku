@@ -109,11 +109,35 @@ export const removePortrait = (id: number) => api<PortraitState>('DELETE', `/aut
 
 export const refetchPortrait = (id: number) => api<PortraitState>('POST', `/authors/${id}/portrait/refetch`)
 
-const HUES = [8, 28, 44, 96, 160, 196, 224, 268, 322]
+/** Book cloths: oxblood, bottle green, navy, ochre, slate, plum, teal, sand, charcoal (hue, saturation %, lightness %). */
+const CLOTHS: [number, number, number][] = [
+  [352, 50, 27],
+  [152, 40, 24],
+  [220, 48, 27],
+  [38, 66, 42],
+  [205, 18, 38],
+  [300, 30, 28],
+  [184, 50, 25],
+  [38, 42, 70],
+  [30, 6, 23],
+]
 
-/** A calm hue (degrees) for the cover of an author, the same one every time. */
-export function hueOf(name: string): number {
+/** The cloth of an author's cover as CSS custom properties (Papier): the same one every time, and a cream or dark brown ink that reads on it. */
+export function clothOf(name: string): Record<string, string> {
   let h = 0
   for (const c of name) h = (h * 31 + (c.codePointAt(0) ?? 0)) >>> 0
-  return HUES[h % HUES.length]
+  const [hue, sat, lig] = CLOTHS[h % CLOTHS.length]
+  return { '--mh': String(hue), '--ms': `${sat}%`, '--ml': `${lig}%`, '--mi': lig < 50 ? '#efdfb4' : '#4a3512' }
+}
+
+/** What stands on a narrow cover: the family name. The part of the sort name before the comma ("Last, First") if there is one, else the last word
+ * of the name; parenthesised parts and a trailing "of Place" are dropped. */
+export function surnameOf(name: string, sortName = ''): string {
+  const clean = (s: string) => s.replace(/\([^)]*\)/g, ' ').replace(/\s+of\s+.+$/i, '').replace(/\s+/g, ' ').trim()
+  if (sortName.includes(',')) {
+    const before = clean(sortName.split(',')[0])
+    if (before) return before
+  }
+  const words = clean(name).split(' ').filter(Boolean)
+  return words[words.length - 1] ?? name
 }

@@ -4,17 +4,19 @@
 /* ---------- Author cover: a designed book cover with a round medallion (portrait or initials) ---------- */
 .mono {
   position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; overflow: hidden; container-type: size;
-  background: var(--mono-bg); color: var(--mono-fg); border: var(--mono-border); border-radius: var(--mono-radius); box-shadow: var(--mono-shadow);
+  background: var(--mono-cloth-use, color-mix(in srgb, hsl(var(--mh, 30) var(--ms, 30%) var(--ml, 40%)) var(--mono-cloth-amount, 100%), var(--mono-cloth-under, transparent))); color: var(--mono-fg-use, var(--mi, #4a3512)); border: var(--mono-border); border-radius: var(--mono-radius); box-shadow: var(--mono-shadow);
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
 }
 .mono::before { content: ''; position: absolute; inset: 0; background: var(--mono-spine); pointer-events: none; z-index: 3; }
-.mono-frame { position: absolute; inset: 5cqw; border: var(--mono-rule); border-radius: var(--mono-frame-radius); pointer-events: none; }
+.mono-frame { position: absolute; inset: 5cqw; border: var(--mono-rule-use, 1px solid color-mix(in srgb, var(--mi, #b58d3c) 70%, transparent)); border-radius: var(--mono-frame-radius); pointer-events: none; }
 .mono-medal {
   position: relative; flex: none; box-sizing: border-box; width: 56cqw; aspect-ratio: 1; margin-top: min(15cqh, 24cqw); border-radius: 50%; display: grid; place-items: center; overflow: visible;
-  background: var(--mono-medal-bg); box-shadow: var(--mono-ring); isolation: isolate;
+  background: var(--mono-medal-use, color-mix(in srgb, #000 14%, transparent)); box-shadow: var(--mono-ring); isolation: isolate;
 }
 /* Tusche: the orange disc sits a little off to the lower right behind the ring. */
 .mono-medal::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--mono-offset); translate: 7% 7%; }
+.mono-medal::after { content: ''; position: absolute; inset: -4.5%; border: var(--mono-ring-line, 1px solid color-mix(in srgb, var(--mi, #b58d3c) 80%, transparent)); border-radius: 50%; pointer-events: none; }
+.mono-pic::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 50%; box-shadow: var(--mono-pic-inset, none); pointer-events: none; }
 .mono-pic { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; }
 .mono-ini { font-family: var(--mono-font); font-weight: var(--mono-weight); line-height: 1; letter-spacing: 0.02em; user-select: none; font-size: 21cqw; text-transform: var(--mono-caps); }
 .mono-ini[data-len='1'] { font-size: 27cqw; }
@@ -30,14 +32,16 @@
   .mono-full { display: none !important; }
   .mono-short { display: -webkit-box !important; }
   .mono-name { font-size: 14cqw; padding: 0 6cqw; margin-top: 6cqw; }
-  .mono-name[data-len='l'], .mono-name[data-len='xl'] { font-size: 11cqw; }
+  .mono-name[data-short='m'] { font-size: 12cqw; }
+  .mono-name[data-short='l'] { font-size: 10cqw; }
+  .mono-name[data-short='xl'] { font-size: 8.2cqw; }
   .mono-frame { inset: 4cqw; }
 }
 /* The portrait covers the medallion and fades in over the initials. */
 .mono-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; opacity: 0; filter: var(--mono-img-filter, none); transition: opacity 0.35s ease; }
 .mono-img[data-ready='true'] { opacity: 1; }
 .mono-pic:has(.mono-img[data-ready='true']) .mono-ini { visibility: hidden; }
-.mono-pic:has(.mono-img[data-ready='true'])::after { content: ''; position: absolute; inset: 0; background: var(--mono-img-dots, none); mix-blend-mode: multiply; pointer-events: none; }
+.mono-pic:has(.mono-img[data-ready='true'])::after { content: ''; position: absolute; inset: 0; background: var(--mono-img-dots, linear-gradient(color-mix(in srgb, hsl(var(--mh, 30) var(--ms, 30%) var(--ml, 40%)) 55%, transparent) 0 0), repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px)); mix-blend-mode: var(--mono-img-blend, multiply); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .mono-img { transition: none; } }
 
 /* ---------- Tile on a shelf ---------- */

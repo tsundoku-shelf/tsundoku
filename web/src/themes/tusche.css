@@ -192,10 +192,15 @@
   --mono-weight: 700;
   --mono-caps: uppercase;
   --mono-spine: none;
-  --mono-rule: none;
   --mono-frame-radius: 0;
   --mono-ring: 0 0 0 2px var(--ink);
-  --mono-medal-bg: var(--surface-2);
+  --mono-ring-line: none;
+  --mono-cloth-use: var(--surface);
+  --mono-fg-use: var(--fg);
+  --mono-rule-use: none;
+  --mono-medal-use: var(--surface-2);
+  --mono-pic-inset: none;
+  --mono-img-blend: multiply;
   --mono-offset: var(--accent);
   --mono-img-filter: grayscale(1) contrast(1.12) brightness(1.04);
   --mono-img-dots: radial-gradient(rgb(17 17 17 / 0.34) 1.1px, transparent 1.5px) 0 0 / 5px 5px;
