@@ -190,6 +190,10 @@ func (s *Service) CheckSeries(ctx context.Context, seriesID int64) ([]*Request, 
 	if !v.Info.HasInfo() {
 		return nil, nil
 	}
+	if v.MarkedComplete {
+		slog.Info("requests: watch of a series marked as complete switched off", "series", seriesID)
+		return nil, s.Store.SetWatch(ctx, seriesID, 0, false, s.now())
+	}
 	plan := v.Plan(s.now())
 	if v.Finished() && plan.Complete(v.Info) {
 		// A finished series with nothing missing or announced has nothing left to wait for.

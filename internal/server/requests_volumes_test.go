@@ -21,13 +21,20 @@ type volStatus struct {
 	Announced []struct {
 		Number float64 `json:"number"`
 		Date   string  `json:"date"`
+		Title  string  `json:"title"`
 	} `json:"announced"`
-	Watched   bool              `json:"watched"`
-	WatchedBy string            `json:"watched_by"`
-	CanWatch  bool              `json:"can_watch"`
-	Finished  bool              `json:"finished"`
-	Complete  bool              `json:"complete"`
-	Titles    map[string]string `json:"titles"`
+	Extras []struct {
+		Number float64 `json:"number"`
+		Date   string  `json:"date"`
+		Title  string  `json:"title"`
+	} `json:"extras"`
+	MarkedComplete bool              `json:"marked_complete"`
+	Watched        bool              `json:"watched"`
+	WatchedBy      string            `json:"watched_by"`
+	CanWatch       bool              `json:"can_watch"`
+	Finished       bool              `json:"finished"`
+	Complete       bool              `json:"complete"`
+	Titles         map[string]string `json:"titles"`
 }
 
 // volumesFixture: series 1 "Berserk" (manga library 1) owns volumes 1, 2 and 4 and has 6 volumes in
@@ -61,7 +68,7 @@ func TestVolumesStatus(t *testing.T) {
 	if fmt.Sprint(v.Owned) != "[1 2 4 4.5]" || fmt.Sprint(v.Missing) != "[3 5 6]" || v.Total == nil || *v.Total != 6 {
 		t.Fatalf("status: %+v", v)
 	}
-	if len(v.Announced) != 1 || v.Announced[0].Number != 7 || v.Announced[0].Date != "2999-01-06" {
+	if len(v.Announced) != 1 || v.Announced[0].Number != 7 || v.Announced[0].Date != "2999-01-06" || v.Announced[0].Title != "Die Eklipse" {
 		t.Fatalf("announced: %+v", v.Announced)
 	}
 	if len(v.Titles) != 2 || v.Titles["3"] != "Der Schwarze Schwertkämpfer" || v.Titles["7"] != "Die Eklipse" {
@@ -373,5 +380,76 @@ func TestWatchEndsForFinishedCompleteSeries(t *testing.T) {
 	ts.dl.SeriesRefreshed(t.Context(), 1)
 	if watched() != 0 {
 		t.Fatal("watch of a finished, complete series stays")
+	}
+}
+
+func TestExtraVolumes(t *testing.T) {
+	ts, admin, librarian, _, reader := volumesFixture(t)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := ts.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 0.5 is always an extra; 8 and the announced 7 beyond the total of a finished series are too.
+	exec(`INSERT INTO series_known_volumes (series_id, number, release_date, provider, title) VALUES (1, 0.5, '2001-01-01', 'fake', 'Prequel'), (1, 8, '2016-07-31', 'fake', 'Extra')`)
+	exec(`UPDATE series SET status = 'ended' WHERE id = 1`)
+	v := volumes(t, reader, 1, http.StatusOK)
+	if fmt.Sprint(v.Missing) != "[3 5 6]" || len(v.Announced) != 0 || len(v.Extras) != 3 || v.Extras[0].Number != 0.5 || v.Extras[1].Number != 7 || v.Extras[2].Number != 8 {
+		t.Fatalf("status with extras: %+v", v)
+	}
+	// Titles of the known volumes come with the extras.
+	if v.Extras[0].Title != "Prequel" || v.Extras[1].Title != "Die Eklipse" || v.Extras[2].Title != "Extra" {
+		t.Fatalf("extra titles: %+v", v.Extras)
+	}
+	// Requesting all gaps leaves the extras alone, naming one asks for it.
+	type resp struct {
+		Created []reqItem `json:"created"`
+		Skipped []float64 `json:"skipped"`
+	}
+	r := decodeJSON[resp](t, librarian.mustDo("POST", "/api/v1/series/1/request-missing", "", http.StatusCreated))
+	if len(r.Created) != 3 {
+		t.Fatalf("all gaps: %+v", r)
+	}
+	r = decodeJSON[resp](t, librarian.mustDo("POST", "/api/v1/series/1/request-missing", `{"numbers":[8]}`, http.StatusCreated))
+	if len(r.Created) != 1 || *r.Created[0].Volume != 8 {
+		t.Fatalf("an extra by number: %+v", r)
+	}
+	// The watcher never requests extras, however recent they are.
+	librarian.mustDo("PUT", "/api/v1/series/1/watch", `{"on":true}`, http.StatusOK)
+	exec(`INSERT INTO series_known_volumes (series_id, number, release_date, provider, title) VALUES (1, 6.5, '2026-01-01', 'fake', ''), (1, 9, '2026-01-01', 'fake', '')`)
+	var before int
+	if err := ts.db.QueryRow(`SELECT COUNT(*) FROM requests`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	ts.dl.CheckWatched(t.Context())
+	ts.dl.SeriesRefreshed(t.Context(), 1)
+	var after int
+	if err := ts.db.QueryRow(`SELECT COUNT(*) FROM requests`).Scan(&after); err != nil || after != before {
+		t.Fatalf("watcher requested an extra: %d -> %d %v", before, after, err)
+	}
+
+	// Marking as complete: staff only, empties every list and ends the watch.
+	reader.mustDo("PUT", "/api/v1/series/1/complete", `{"on":true}`, http.StatusForbidden)
+	librarian.mustDo("PUT", "/api/v1/series/1/complete", `{}`, http.StatusBadRequest)
+	librarian.mustDo("PUT", "/api/v1/series/99/complete", `{"on":true}`, http.StatusNotFound)
+	librarian.mustDo("PUT", "/api/v1/series/1/complete", `{"on":true}`, http.StatusOK)
+	v = volumes(t, admin, 1, http.StatusOK)
+	if !v.MarkedComplete || !v.Complete || v.CanWatch || v.Watched || len(v.Missing) != 0 || len(v.Announced) != 0 || len(v.Extras) != 0 {
+		t.Fatalf("marked complete: %+v", v)
+	}
+	var watches int
+	if err := ts.db.QueryRow(`SELECT COUNT(*) FROM series_watch`).Scan(&watches); err != nil || watches != 0 {
+		t.Fatalf("watch of a complete series: %d %v", watches, err)
+	}
+	librarian.mustDo("PUT", "/api/v1/series/1/watch", `{"on":true}`, http.StatusConflict)
+	if r := decodeJSON[resp](t, admin.mustDo("POST", "/api/v1/series/1/request-missing", "", http.StatusOK)); len(r.Created) != 0 {
+		t.Fatalf("request-missing of a complete series: %+v", r)
+	}
+	// Taking the mark away restores the lists.
+	admin.mustDo("PUT", "/api/v1/series/1/complete", `{"on":false}`, http.StatusOK)
+	v = volumes(t, admin, 1, http.StatusOK)
+	if v.MarkedComplete || len(v.Extras) == 0 {
+		t.Fatalf("unmarked: %+v", v)
 	}
 }
