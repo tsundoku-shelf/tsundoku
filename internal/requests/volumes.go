@@ -151,6 +151,8 @@ type SeriesVolumes struct {
 	Owned     []float64
 	Requested []*Request // active requests that name a volume
 	CheckedAt string
+	// Status is the series status from the metadata ("ongoing", "ended", ...); empty if unknown.
+	Status string
 }
 
 // SeriesRef is the series a request for missing volumes is filed for.
@@ -182,15 +184,15 @@ func (s *Store) Series(ctx context.Context, id int64) (*SeriesRef, error) {
 func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolumes, error) {
 	out := &SeriesVolumes{}
 	var total sql.NullInt64
-	var checked sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT total_volumes, volumes_checked_at FROM series WHERE id = ?`, seriesID).Scan(&total, &checked)
+	var checked, status sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT total_volumes, volumes_checked_at, status FROM series WHERE id = ?`, seriesID).Scan(&total, &checked, &status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	out.Info.Total, out.Info.Checked, out.CheckedAt = int(total.Int64), checked.Valid, checked.String
+	out.Info.Total, out.Info.Checked, out.CheckedAt, out.Status = int(total.Int64), checked.Valid, checked.String, status.String
 	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date, title FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
 	if err != nil {
 		return nil, err
@@ -247,6 +249,15 @@ func (v *SeriesVolumes) RequestedNumbers() []float64 {
 // Plan applies PlanVolumes to what is stored.
 func (v *SeriesVolumes) Plan(today time.Time) VolumePlan {
 	return PlanVolumes(v.Info, v.Owned, v.RequestedNumbers(), today)
+}
+
+// Finished reports whether the metadata says the series is over. An unknown status is not finished.
+func (v *SeriesVolumes) Finished() bool { return v.Status == metadata.StatusEnded }
+
+// Complete reports whether nothing is missing and nothing is announced: every known volume is in the
+// library or already requested. Without any volume information nothing is known, so it is not complete.
+func (p VolumePlan) Complete(info VolumeInfo) bool {
+	return info.HasInfo() && len(p.Missing) == 0 && len(p.Announced) == 0
 }
 
 // EverRequested returns the volume numbers any request of the series (in any state, so also cancelled,

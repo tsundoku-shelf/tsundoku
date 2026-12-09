@@ -1094,6 +1094,8 @@
       "announced": "Angekündigt",
       "announcedFetch": "Angekündigt, wird geladen",
       "requestMissing": "Fehlende anfragen ({{n}})",
+      "loadMissing_one": "{{count}} fehlenden Band laden",
+      "loadMissing_other": "{{count}} fehlende Bände laden",
       "requestedDone_one": "{{count}} Band angefragt.",
       "requestedDone_other": "{{count}} Bände angefragt.",
       "requestedDonePending_one": "{{count}} Band angefragt; er wartet auf Freigabe.",

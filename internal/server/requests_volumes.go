@@ -83,6 +83,8 @@ type volumesStatusJSON struct {
 	Watched    bool                  `json:"watched"`
 	WatchedBy  string                `json:"watched_by,omitempty"` // librarians and admins
 	CanWatch   bool                  `json:"can_watch"`
+	Finished   bool                  `json:"finished"` // the metadata says the series is over
+	Complete   bool                  `json:"complete"` // nothing missing, nothing announced (needs volume information)
 	AutoStatus requests.Status       `json:"request_status"` // the state a request of this user starts in
 }
 
@@ -105,6 +107,10 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 	plan := v.Plan(time.Now().UTC())
 	out := volumesStatusJSON{SeriesID: ref.ID, Owned: nonNilF(v.Owned), Missing: nonNilF(plan.Missing), Titles: map[string]string{}, Requested: []requestedVolumeJSON{},
 		Announced: []announcedJSON{}, Watched: watch != nil, CanWatch: isStaff(u), AutoStatus: startStatus(u)}
+	out.Finished, out.Complete = v.Finished(), plan.Complete(v.Info)
+	if out.Finished && out.Complete {
+		out.CanWatch = false // nothing left to fetch
+	}
 	if v.Info.Total > 0 {
 		out.Total = &v.Info.Total
 	}

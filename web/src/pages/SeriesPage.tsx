@@ -17,7 +17,7 @@ import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../compon
 import { Shelf } from '../components/shelf/Shelf'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
-import { CheckIcon, PencilIcon } from '../components/icons'
+import { CheckIcon, DownloadIcon, PencilIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
@@ -325,6 +325,8 @@ function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll
   const missing = vs.missing.length
   const have = vs.total === null ? 0 : vs.owned.filter((n) => Number.isInteger(n) && n >= 1 && n <= vs.total!).length
   const next = vs.announced[0]
+  // A finished series gets no new volumes: with gaps the button replaces the switch, without gaps the switch goes away.
+  const finishedGaps = vs.finished && missing > 0
   if (vs.total === null && !next && missing === 0 && vs.requested.length === 0 && !vs.can_watch && !vs.watched) return null
   const nextDate = next ? formatRelease(next.date, lang) : ''
   return (
@@ -339,7 +341,7 @@ function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll
         )}
       </div>
       <div className="vol-bar-ctl">
-        {vs.can_watch ? (
+        {finishedGaps || (vs.finished && vs.complete) ? null : vs.can_watch ? (
           <div className="vol-watch">
             <span className="vol-watch-text">
               <span id="vol-watch-label">{t('req.watch.label')}</span>
@@ -348,11 +350,12 @@ function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll
             <button type="button" className="switch" role="switch" aria-checked={vs.watched} aria-labelledby="vol-watch-label" disabled={watch.isPending} onClick={() => watch.mutate(!vs.watched)} />
           </div>
         ) : (
-          vs.watched && <p className="vol-watch-note muted small">{t('req.watch.passive')}</p>
+          vs.watched && !(vs.finished && vs.complete) && <p className="vol-watch-note muted small">{t('req.watch.passive')}</p>
         )}
         {missing > 0 && (
           <button type="button" className="btn primary" disabled={busy} onClick={onRequestAll}>
-            {t('req.vol.requestMissing', { n: missing })}
+            {finishedGaps && <DownloadIcon size={16} />}
+            {finishedGaps ? t('req.vol.loadMissing', { count: missing }) : t('req.vol.requestMissing', { n: missing })}
           </button>
         )}
       </div>
