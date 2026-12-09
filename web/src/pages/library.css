@@ -54,11 +54,11 @@
 .hero-cover { --shelf-h: 255px; flex: none; display: block; width: 170px; }
 .hero-text { display: grid; gap: 12px; flex: 1; min-width: 0; align-content: end; }
 .hero-kicker { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.hero-kicker .page-meta { min-width: 0; overflow-wrap: anywhere; }
+.hero-kicker .page-meta { min-width: 0; overflow-wrap: anywhere; color: var(--hero-muted, var(--muted)); }
 .hero-title { margin: 0; font-family: var(--font-display); font-weight: var(--title-weight); font-size: 52px; line-height: 1.02; letter-spacing: -0.02em; text-transform: var(--caps); overflow-wrap: anywhere; }
 .hero-summary { margin: 0; max-width: 62ch; font-size: 15px; line-height: 1.6; color: var(--hero-text, var(--fg)); }
 .hero-summary .summary-toggle { color: var(--hero-text, var(--fg)); }
-.hero-summary.muted { font-size: 14px; color: var(--muted); }
+.hero-summary.muted { font-size: 14px; color: var(--hero-muted, var(--muted)); }
 .hero-chips { margin: 0; padding: 0; list-style: none; }
 .hero-chips .chip { min-height: 0; padding: 0 9px; cursor: default; }
 .hero-side { position: absolute; right: 36px; bottom: 28px; z-index: 2; box-sizing: border-box; width: 300px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: var(--hero-side-pad, 0); background: var(--hero-side-bg, transparent); border: var(--hero-side-border, 0); box-shadow: var(--hero-side-shadow, none); min-width: 0; }

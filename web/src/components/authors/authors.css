@@ -118,6 +118,7 @@
 .au-pp-note { margin: 0; font-size: 13px; }
 .au-hero-text { min-width: 0; }
 .au-title { font-size: 48px; }
+.au-life .muted { color: var(--hero-muted, var(--muted)); }
 .au-life { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
 .au-bio { display: grid; justify-items: start; gap: 8px; min-width: 0; }
 .au-bio-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }

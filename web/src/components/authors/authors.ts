@@ -141,3 +141,12 @@ export function surnameOf(name: string, sortName = ''): string {
   const words = clean(name).split(' ').filter(Boolean)
   return words[words.length - 1] ?? name
 }
+
+/** An author's name in natural order. Some files store "Last, First"; with exactly one comma that is turned around ("Sanderson, Brandon"
+ * gives "Brandon Sanderson"). Display only: the stored name and the sort name are not touched. */
+export function displayName(name: string): string {
+  const parts = name.split(',')
+  if (parts.length !== 2) return name.trim()
+  const [last, first] = parts.map((p) => p.trim())
+  return last && first ? `${first} ${last}` : name.trim()
+}
