@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -46,6 +45,9 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/series/{id}/cover", a.seriesCover)
 	r.Get("/series/{id}/banner", a.seriesBanner)
 	r.Get("/libraries/{id}/items", a.listItems)
+	r.Get("/library-sort", a.getLibrarySort)
+	r.Put("/library-sort/{scope}", a.putLibrarySort)
+	r.Delete("/library-sort/{scope}", a.deleteLibrarySort)
 	r.Put("/series/{id}/read", a.putSeriesRead)
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)
@@ -728,6 +730,7 @@ func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	_, _ = a.db.ExecContext(r.Context(), `DELETE FROM library_sort WHERE scope = ?`, strconv.FormatInt(id, 10))
 	if n, _ := res.RowsAffected(); n == 0 {
 		writeError(w, http.StatusNotFound, "library not found")
 		return
@@ -1582,6 +1585,7 @@ type itemJSON struct {
 	Book   *bookJSON   `json:"book,omitempty"`
 	key    string
 	id     int64
+	val    sortValue // what a sort other than title orders by
 }
 
 // itemKey is what the shelf sorts by: the sort title (leading articles moved to the end) without case.
@@ -1592,23 +1596,9 @@ func itemKey(title string, sortTitle *string) string {
 	return strings.ToLower(strings.TrimSpace(library.SortTitle(title)))
 }
 
-// sortItems orders shelf entries by title, series and standalone volumes mixed; ties go to series first, then by id.
-func sortItems(items []itemJSON) {
-	sort.SliceStable(items, func(i, j int) bool {
-		a, b := items[i], items[j]
-		if a.key != b.key {
-			return a.key < b.key
-		}
-		if a.Type != b.Type {
-			return a.Type == "series"
-		}
-		return a.id < b.id
-	})
-}
-
 // listItems returns everything a library shows on its shelves in one list: series (with the covers and colours of
 // their first volumes and the picture version) and standalone volumes (with the reader's progress), mixed and sorted
-// by title. It replaces two requests and a merge in the browser.
+// by title or by the requested ?sort= and ?order= (see parseSort). It replaces two requests and a merge in the browser.
 func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -1617,6 +1607,7 @@ func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
 	if !a.canSeeLibrary(w, r, id) {
 		return
 	}
+	sortBy, order := parseSort(r.URL.Query().Get("sort"), r.URL.Query().Get("order"))
 	u := currentUser(r)
 	sv, sargs := seriesVisible(u)
 	rows, err := a.db.QueryContext(r.Context(), seriesSelect+` WHERE s.library_id = ? AND `+sv, append([]any{id}, sargs...)...)
@@ -1681,6 +1672,20 @@ func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, itemJSON{Type: "book", Book: b, key: itemKey(b.Title, nil), id: b.ID})
 	}
-	sortItems(items)
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(items), "items": items})
+	if sortBy != sortTitle {
+		sv, bv, err := a.sortValues(r, id, sortBy)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		for i := range items {
+			if items[i].Type == "series" {
+				items[i].val = sv[items[i].id]
+			} else {
+				items[i].val = bv[items[i].id]
+			}
+		}
+	}
+	sortItemsBy(items, sortBy, order)
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(items), "sort": sortBy, "order": order, "items": items})
 }

@@ -408,6 +408,17 @@
     "continueReading": "Weiterlesen",
     "startReading": "Mit dem Lesen beginnen",
     "openVolume": "Details zu {{title}}",
+    "sort": {
+      "label": "Sortieren",
+      "title": "Titel",
+      "author": "Autor",
+      "added": "Zuletzt hinzugefügt",
+      "read": "Zuletzt gelesen",
+      "year": "Erscheinungsjahr",
+      "reverse": "Reihenfolge umkehren",
+      "ascTitle": "Aufsteigend – klicken zum Umkehren",
+      "descTitle": "Absteigend – klicken zum Umkehren"
+    },
     "spineVolume": "Bd. {{n}}"
   },
   "reader": {

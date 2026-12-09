@@ -173,6 +173,8 @@
   background: var(--spine-chip-bg); color: var(--spine-chip-fg); border: var(--spine-chip-border, 0); border-radius: var(--ui-chip-radius);
 }
 @media (max-width: 720px) { .spine-chip { min-width: 14px; height: 14px; font-size: 9px; bottom: 5px; } }
+.spine-chip { max-width: 100%; }
+.spine-chip.spine-no-more { height: auto; padding: 2px 0; letter-spacing: -1px; }
 
 .v3 > .spine.spine-col {
   --c: var(--a-bg); --cf: var(--a-fg);
@@ -182,18 +184,30 @@
   --c: color-mix(in srgb, var(--b-bg) calc(var(--spine-alt) * 100%), var(--a-bg));
   --cf: color-mix(in srgb, var(--b-fg) calc(var(--spine-alt) * 100%), var(--a-fg));
 }
-/* Themes that keep a paper spine put a block of the cover colour on its upper part instead. */
-.spine-tint { display: var(--spine-tint-display, none); position: absolute; left: 0; right: 0; top: 0; height: var(--spine-tint-h, 46%); background: var(--c); border-bottom: var(--spine-tint-line, 0); }
+/* Colour spine: a column of mark, title and number that never overlap. Title takes the free space between mark and number
+   (min-height 0, clipped with an ellipsis); on a spine too short for it the title goes first, then the mark. The mark
+   including its ring fits the spine's inner width (--spine-bw: border width, --spine-ring-w: ring width, --spine-mark-pad: air on each side).
+   Themes that keep a paper spine wrap the mark in a block of the cover colour on the upper part (--spine-tint-display: flex);
+   otherwise the block is display: contents and the mark sits straight on the spine. */
+.spine-col { container-type: size; gap: 4px; padding: var(--spine-col-pt, 8px) 0 6px; justify-content: flex-start; }
+.spine-tint { display: var(--spine-tint-display, contents); flex: none; box-sizing: border-box; width: 100%; min-height: 14px; align-items: center; justify-content: center; padding: 4px 0; background: var(--c); border-bottom: var(--spine-tint-line, 0); }
 .spine-col > :not(.spine-tint) { position: relative; z-index: 1; }
 .spine-mark {
-  flex: none; width: 16px; height: 16px; overflow: hidden; border-radius: var(--spine-mark-radius, 50%); box-shadow: var(--spine-mark-ring, 0 0 0 1.5px rgb(255 255 255 / 0.7));
+  --mk: min(16px, calc(var(--sw) - 2 * var(--spine-bw, 0px) - 2 * var(--spine-ring-w, 1.5px) - 2 * var(--spine-mark-pad, 2px)));
+  flex: none; width: var(--mk); height: var(--mk); overflow: hidden; border-radius: var(--spine-mark-radius, 50%); box-shadow: var(--spine-mark-ring, 0 0 0 1.5px rgb(255 255 255 / 0.7));
   background: var(--surface-2);
 }
 .spine-mark img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; filter: var(--spine-pic-filter, none); }
-@media (max-width: 720px) { .spine-mark { width: 13px; height: 13px; } }
-.spine-col .spine-title { flex: 0 1 auto; min-height: 0; margin: auto 0; color: var(--spine-title-fg, currentcolor); background: var(--spine-title-bg, transparent); border: var(--spine-title-border, 0); padding: var(--spine-title-pad, 0); }
-.spine-col .spine-no { margin-top: auto; }
-.spine-col .spine-title + .spine-no { margin-top: 0; }
+.spine-col .spine-title {
+  flex: 1 1 0; min-height: 0; max-height: none; width: auto; max-width: 100%; align-self: center; box-sizing: border-box; padding: 0 calc(var(--spine-title-pad-x, 0.3em) + var(--spine-title-nudge, 0em)) 0 calc(var(--spine-title-pad-x, 0.3em) - var(--spine-title-nudge, 0em)); line-height: 1; text-box: trim-both cap alphabetic; text-align: center; color: var(--spine-title-fg, currentcolor);
+}
+.spine-col .spine-no { flex: none; max-width: 100%; margin-top: auto; line-height: 12px; text-align: center; overflow: hidden; }
+/* "+N" is stood upright, so it stays within the width of a narrow spine. */
+.spine-no-more { writing-mode: vertical-rl; text-orientation: upright; line-height: 1; letter-spacing: -1px; }
+@container (max-height: 68px) { .spine-title { display: none; } }
+@container (max-height: 34px) { .spine-mark, .spine-tint { display: none; } }
+@container (max-height: 50px) { .spine-no-more { display: none; } }
+@container (max-height: 14px) { .spine-no { display: none; } }
 
 /* ---------- Reading traces on covers standing frontal ----------
    Finished: a dog-ear on the side away from the spine, soft dark edges, a little less colour, a tilt below one degree (--tilt, from

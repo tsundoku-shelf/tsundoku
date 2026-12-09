@@ -122,18 +122,19 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
                 {picture ? (
                   <span className="spine spine-pic">
                     <img className="spine-slice" src={picture} alt="" loading="lazy" decoding="async" draggable={false} />
-                    <span className="spine-chip">{n}</span>
+                    <span className={last ? 'spine-chip spine-no-more' : 'spine-chip'}>{n}</span>
                   </span>
                 ) : (
                   <span className="spine spine-col" style={spineStyle}>
-                    <span className="spine-tint" aria-hidden="true" />
-                    {mark && !markFailed && (
-                      <span className="spine-mark" aria-hidden="true">
-                        <img src={mark} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setMarkFailed(true)} />
-                      </span>
-                    )}
+                    <span className="spine-tint" aria-hidden="true">
+                      {mark && !markFailed && (
+                        <span className="spine-mark">
+                          <img src={mark} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setMarkFailed(true)} />
+                        </span>
+                      )}
+                    </span>
                     <span className="spine-title">{series.volume_titles?.[k] || t('library.spineVolume', { n: k + 1 })}</span>
-                    <span className="spine-no">{n}</span>
+                    <span className={last ? 'spine-no spine-no-more' : 'spine-no'}>{n}</span>
                   </span>
                 )}
               </span>

@@ -8,6 +8,8 @@ import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { segStyle } from '../components/seg'
+import { LibrarySort } from '../components/LibrarySort'
+import { useLibrarySort } from '../components/useLibrarySort'
 import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
 import { useLibrarySearch } from '../components/useLibrarySearch'
 
@@ -29,8 +31,9 @@ export default function Library() {
   const navigate = useNavigate()
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`)), [t, navigate])
   // One request pair per library, all of it: the shelves are virtualised, so every entry is there at once.
+  const sort = useLibrarySort('all')
   const lists = useQueries({
-    queries: shown.map((l) => libraryItemsQuery(l.id)),
+    queries: shown.map((l) => ({ ...libraryItemsQuery(l.id, sort.sort, sort.order), enabled: sort.ready })),
     combine: (rs) => rs.map((r) => ({ items: r.data, error: r.isError })),
   })
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
@@ -64,6 +67,7 @@ export default function Library() {
           <h1 className="page-title">{t('library.title')}</h1>
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={t('search.placeholder')} />
+        {!search.q && <LibrarySort sort={sort.sort} order={sort.order} onChange={sort.set} />}
         {kinds.length > 1 && (
           <div className="page-actions">
             <div role="group" aria-label={t('library.filter')} className="seg" style={segStyle(kinds.length + 1, ['all', ...kinds].indexOf(filter))}>
