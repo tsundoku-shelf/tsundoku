@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"io/fs"
@@ -17,6 +18,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/convert"
+	"github.com/Jeansy91/tsundoku/internal/dictionary"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/organise"
@@ -57,6 +59,9 @@ type Deps struct {
 	Organise *organise.Service
 	// Gate keeps scans and file moves apart; main passes the one the scanner uses. nil makes a private one (tests).
 	Gate *library.Gate
+	// Dictionaries serves the offline dictionaries of the reader; nil creates a service that downloads
+	// from the built-in sources.
+	Dictionaries *dictionary.Service
 	// DisableKoboStoreProxy stops Kobo sync from contacting the real Kobo store.
 	DisableKoboStoreProxy bool
 	// Now replaces the clock in tests.
@@ -105,6 +110,10 @@ func New(d Deps) http.Handler {
 	conv := &conversionsAPI{db: d.DB, svc: d.Convert, libs: libs}
 	org := &organiseAPI{svc: d.Organise, libs: libs}
 	reqs := &requestsAPI{store: reqStore, db: d.DB, meta: d.Metadata, box: d.Box, dl: d.Downloads}
+	if d.Dictionaries == nil {
+		d.Dictionaries = dictionary.New(context.Background(), d.DataDir, nil)
+	}
+	dict := &dictionaryAPI{svc: d.Dictionaries}
 	opds := newOPDSAPI(d.DB, reader, d.DataDir)
 
 	r := chi.NewRouter()
@@ -140,6 +149,7 @@ func New(d Deps) http.Handler {
 			org.routes(r)
 			reqs.routes(r)
 			reader.routes(r)
+			dict.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
 		})
 

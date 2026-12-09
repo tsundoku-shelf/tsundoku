@@ -1,9 +1,10 @@
 // Engine for reflowable books (EPUB, MOBI, AZW3) on top of foliate-js. Loaded lazily; foliate-js and
 // the fonts are only fetched when a book is opened / a font is chosen.
 import type { TFunction } from 'i18next'
-import { useReducedMotion } from 'motion/react'
+import { AnimatePresence, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type WheelEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { atLeast, useAuth } from '../../auth'
 import { Chrome } from '../Chrome'
 import { IconBookmark, IconList, IconSearch, IconSliders } from '../icons'
 import type { BookSettings } from '../settings'
@@ -11,17 +12,19 @@ import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
 import type { EngineProps } from '../types'
 import { useSize } from '../useSize'
 import { BookSettingsPanel } from './BookSettingsPanel'
-import { BookController, type Geometry } from './controller'
+import { BookController, LONG_PRESS_MS, type Geometry, type WordHit } from './controller'
+import { DictionaryCard } from './DictionaryCard'
 import { fontFaceCss } from './fonts'
 import { loadFoliate } from './foliate'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { bookCss, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
+import { useHintSupport } from './useHints'
+import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
-type Hooks = { onKey: (e: KeyboardEvent) => void; onTap: () => void; onLink: (href: string) => void }
+type Hooks = { onKey: (e: KeyboardEvent) => void; onTap: () => void; onLink: (href: string) => void; onWord: (hit: WordHit) => void }
 
 type Load = { state: 'loading' } | { state: 'error'; unsupported: boolean } | { state: 'ready'; ctl: BookController }
 
@@ -30,7 +33,7 @@ export default function BookReader(props: EngineProps<BookSettings>) {
   const { book, onExit } = props
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const hooks = useRef<Hooks>({ onKey: () => {}, onTap: () => {}, onLink: () => {} })
+  const hooks = useRef<Hooks>({ onKey: () => {}, onTap: () => {}, onLink: () => {}, onWord: () => {} })
   const register = useCallback((h: Hooks) => {
     hooks.current = h
   }, [])
@@ -57,6 +60,7 @@ export default function BookReader(props: EngineProps<BookSettings>) {
           onLink: (href) => hooks.current.onLink(href),
           onKey: (e) => hooks.current.onKey(e),
           onTap: () => hooks.current.onTap(),
+          onWord: (hit) => hooks.current.onWord(hit),
         })
         if (dead) return ctl.destroy()
         made = ctl
@@ -158,6 +162,8 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const [styled, setStyled] = useState(false)
   const [started, setStarted] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
+  const [picked, setPicked] = useState<{ hit: WordHit; stamp: string } | null>(null)
+  const admin = atLeast(useAuth().data?.user?.role, 'admin')
   useSyncExternalStore(ctl.subscribe, ctl.version)
 
   // ---- layout ----
@@ -190,20 +196,30 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     if (geo) ctl.setGeometry(geo)
   }, [ctl, geo])
 
+  // Word hints: on if chosen and the dictionary of the book's language has the frequency data.
+  const support = useHintSupport(ctl.bookLang())
+  const hintsOn = s.hints && support.state === 'ok'
+  const hintLevel = s.hintLevel
+  const hintInk = hintColor(paper)
+  useEffect(() => {
+    ctl.setHints(hintsOn ? { lang: support.lang, level: hintLevel, color: hintInk } : null)
+  }, [ctl, hintsOn, support.lang, hintLevel, hintInk])
+
   // Fonts are fetched on demand; until they arrive the previous font stays.
   const { font, fontSize, lineSpacing, justify, hyphenation } = s
   useEffect(() => {
     let dead = false
     const apply = (face: string) => {
       if (dead) return
-      ctl.setStyles(bookCss({ font, fontSize, lineSpacing, justify, hyphenation } as BookSettings, paper, face))
+      ctl.setTopInset(hintsOn ? hintInset(fontSize) : 0)
+      ctl.setStyles(bookCss({ font, fontSize, lineSpacing, justify, hyphenation } as BookSettings, paper, face, hintsOn))
       setStyled(true)
     }
     fontFaceCss(font).then(apply, () => apply(''))
     return () => {
       dead = true
     }
-  }, [ctl, font, fontSize, lineSpacing, justify, hyphenation, paper])
+  }, [ctl, font, fontSize, lineSpacing, justify, hyphenation, paper, hintsOn])
 
   const first = useRef(true)
   useEffect(() => {
@@ -224,6 +240,25 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   }, [])
   const anyOpen = panel || drawer || search
 
+  // ---- dictionary ----
+  // The card is anchored to the word: it belongs to the layout and position it was opened in, and is gone when they change.
+  const stamp = `${JSON.stringify(geo)}|${font}|${fontSize}|${lineSpacing}|${justify}|${hyphenation}|${hintsOn}|${paged ? '' : ctl.info.fraction}`
+  const word = picked && picked.stamp === stamp ? picked.hit : null
+  const closeWord = useCallback(() => setPicked(null), [])
+  const openWord = (hit: WordHit) => setPicked({ hit, stamp })
+  // The word stays highlighted in the page while its card is open.
+  useEffect(() => {
+    if (!word) return
+    word.mark()
+    return () => word.clear()
+  }, [word])
+  // A word picked in a paged spread: the page turner asks, the controller finds the word under the finger or pointer.
+  const pickWord = (e: { clientX: number; clientY: number }) => {
+    const hit = ctl.wordAt(e.clientX, e.clientY)
+    if (hit) openWord(hit)
+    return !!hit
+  }
+
   // 'auto' turns out as slide for one column, so the phone needs no special case.
   const mode = s.pageTurn
   const nav = ctl.nav
@@ -234,7 +269,8 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'Escape') {
-      if (anyOpen) closeAll()
+      if (word) closeWord()
+      else if (anyOpen) closeAll()
       else if (chrome) setChrome(false)
       else return
       e.preventDefault()
@@ -271,10 +307,10 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     }
     e.preventDefault()
   }
-  const handlers = useRef<Hooks>({ onKey, onTap: toggleChrome, onLink: openExternal })
+  const handlers = useRef<Hooks>({ onKey, onTap: toggleChrome, onLink: openExternal, onWord: openWord })
   useEffect(() => {
-    handlers.current = { onKey, onTap: toggleChrome, onLink: openExternal }
-    register({ onKey: (e) => handlers.current.onKey(e), onTap: () => handlers.current.onTap(), onLink: (h) => handlers.current.onLink(h) })
+    handlers.current = { onKey, onTap: toggleChrome, onLink: openExternal, onWord: openWord }
+    register({ onKey: (e) => handlers.current.onKey(e), onTap: () => handlers.current.onTap(), onLink: (h) => handlers.current.onLink(h), onWord: (w) => handlers.current.onWord(w) })
   })
   useEffect(() => {
     const on = (e: KeyboardEvent) => handlers.current.onKey(e)
@@ -341,6 +377,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
               index={idx}
               cellKey={(i) => ctl.slotOf(i)}
               onIndexChange={(i) => {
+                closeWord()
                 ctl.turned(i)
                 setIdx(i)
                 if (phone) setChrome(false)
@@ -360,6 +397,10 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
                 ctl.followLink(l.index, l.href)
                 return true
               }}
+              onLongPress={pickWord}
+              longPressMs={LONG_PRESS_MS}
+              onDoubleTap={pickWord}
+              isWord={(e) => ctl.wordAt(e.clientX, e.clientY) !== null}
               onMiddleTap={toggleChrome}
               blocked={anyOpen}
               onBlockedTap={closeAll}
@@ -388,7 +429,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
           label={t('reader.settings.title')}
           top={<SettingsHeader api={settings} />}
         >
-          <BookSettingsPanel api={settings} ink={ink} phone canColumns={false} canGutter essentials={!panelFull} onMore={() => setPanelFull(true)} />
+          <BookSettingsPanel api={settings} ink={ink} bookLang={ctl.bookLang()} phone canColumns={false} canGutter essentials={!panelFull} onMore={() => setPanelFull(true)} />
         </Sheet>
       )}
       <TocDrawer
@@ -413,6 +454,15 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
         }}
         onClear={() => ctl.clearSearch()}
       />
+
+      <AnimatePresence>
+        {word && (
+          <div key="dict" className="bk-dict-layer">
+            <div className="bk-dict-scrim" onPointerDown={closeWord} onWheel={closeWord} aria-hidden="true" />
+            <DictionaryCard hit={word} bookLang={word.lang} admin={admin} phone={screen.w > 0 && screen.w <= 600} onClose={closeWord} />
+          </div>
+        )}
+      </AnimatePresence>
 
       <Chrome
         visible={chrome}
@@ -447,7 +497,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
             </button>
           </>
         }
-        panel={phone ? null : <BookSettingsPanel api={settings} ink={ink} canColumns={canColumns} canGutter={cols === 2} />}
+        panel={phone ? null : <BookSettingsPanel api={settings} ink={ink} bookLang={ctl.bookLang()} canColumns={canColumns} canGutter={cols === 2} />}
         bottom={
           phone ? (
             <div className="bk-bottom bk-pbottom">

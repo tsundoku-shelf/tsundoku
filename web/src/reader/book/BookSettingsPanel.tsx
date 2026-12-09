@@ -5,6 +5,7 @@ import { FONTS, type BookSettings, type Desk, type Ink, type Paper, type Scope }
 import { ScopeSeg, Section, Seg, Slider, Switch, Tiles } from '../ui'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 import { FONT_DEFS } from './fonts'
+import { useHintSupport } from './useHints'
 import { FONT_SIZES, DESK_DARK, DESK_DEFS, deskOf, INK_DARK, INK_DEFS, inkOf, isDark, luminance, paperOf, PAPER_DEFS } from './style'
 
 const ICON = {
@@ -22,8 +23,8 @@ type Picking = 'paper' | 'ink' | 'desk' | null
  * Display settings of reflowable books, with the choice where a change applies. The side panel of the
  * wide layout and the phone sheet use the same content; the sheet at half height shows the essentials.
  */
-export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials, onMore, phone }: { api: ReaderSettingsApi<BookSettings>; ink: boolean; canColumns: boolean; canGutter: boolean; essentials?: boolean; onMore?: () => void; phone?: boolean }) {
-  const { t } = useTranslation()
+export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, essentials, onMore, phone }: { api: ReaderSettingsApi<BookSettings>; ink: boolean; bookLang: string; canColumns: boolean; canGutter: boolean; essentials?: boolean; onMore?: () => void; phone?: boolean }) {
+  const { t, i18n } = useTranslation()
   const [picking, setPicking] = useState<Picking>(null)
   const s = api.values
   const set = api.update
@@ -41,6 +42,8 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
   const inkNames = Object.keys(INK_DEFS) as Exclude<Ink, 'auto' | 'custom'>[]
   const deskNames = Object.keys(DESK_DEFS) as Exclude<Desk, 'auto' | 'custom'>[]
   const paperName = t(`reader.book.paper.${s.paper}`)
+  const support = useHintSupport(bookLang)
+  const hintsOk = support.state === 'ok'
   // The one-row font strip fades out at the edge(s) where more cards are hidden.
   const strip = useRef<HTMLDivElement>(null)
   const [fade, setFade] = useState('end')
@@ -263,7 +266,25 @@ export function BookSettingsPanel({ api, ink, canColumns, canGutter, essentials,
             {paged && canGutter && <Switch label={t('reader.gutter')} hint={t('reader.book.phone.edgeNote')} checked={s.gutter} onChange={(gutter) => set({ gutter })} />}
             <Switch label={t('reader.book.justify')} hint={t('reader.book.phone.justifyNote')} checked={s.justify} onChange={(justify) => set({ justify })} />
             <Switch label={t('reader.book.hyphenation')} hint={t('reader.book.phone.hyphenNote')} checked={s.hyphenation} onChange={(hyphenation) => set({ hyphenation })} />
+            <Switch
+              label={t('reader.book.hints.label')}
+              hint={support.state === 'ok' || support.state === 'loading' ? t('reader.book.hints.note') : t(support.state === 'reinstall' ? 'reader.book.hints.reinstall' : 'reader.book.hints.missing', { language: new Intl.DisplayNames([i18n.language], { type: 'language' }).of(support.lang) ?? support.lang })}
+              checked={s.hints && hintsOk}
+              disabled={!hintsOk}
+              onChange={(hints) => set({ hints })}
+            />
           </div>
+          {s.hints && hintsOk && (
+            <Slider
+              label={t('reader.book.hints.level')}
+              value={s.hintLevel}
+              min={1}
+              max={5}
+              onChange={(hintLevel) => set({ hintLevel })}
+              format={(v) => t(`reader.book.hints.levels.${v}`)}
+              ends={[<span key="a" className="rd-end rd-end-text">{t('reader.book.hints.few')}</span>, <span key="b" className="rd-end rd-end-text">{t('reader.book.hints.many')}</span>]}
+            />
+          )}
           {phone && api.overridden[api.scope] && (
             <button type="button" className="rd-link" onClick={api.reset}>
               {t(api.scope === 'type' ? 'reader.scope.resetType' : 'reader.scope.reset')}

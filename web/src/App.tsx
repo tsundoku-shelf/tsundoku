@@ -8,6 +8,7 @@ import { useOffline } from './offline/store'
 import { useProgressSync } from './offline/sync'
 import Account from './pages/Account'
 import Conversions from './pages/Conversions'
+import DictionarySettings from './pages/DictionarySettings'
 import Home from './pages/Home'
 import Layout from './pages/Layout'
 import Offline from './pages/Offline'
@@ -116,6 +117,7 @@ export default function App() {
           {me.role === 'admin' && <Route path="admin/users" element={<Users me={me} minLength={minLength} />} />}
           {me.role === 'admin' && <Route path="admin/libraries" element={<Libraries />} />}
           {me.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
+          {me.role === 'admin' && <Route path="admin/dictionaries" element={<DictionarySettings />} />}
           {me.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

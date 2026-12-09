@@ -54,3 +54,28 @@ func TestConvertSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestDictionaryURLs(t *testing.T) {
+	t.Setenv("TSUNDOKU_DICTIONARY_URL_DE", "https://example.com/de.jsonl.gz")
+	t.Setenv("TSUNDOKU_DICTIONARY_URL_EN", "file:///srv/en.jsonl")
+	cfg, err := FromEnv()
+	if err != nil || cfg.DictionaryURLs["de"] != "https://example.com/de.jsonl.gz" || cfg.DictionaryURLs["en"] != "file:///srv/en.jsonl" {
+		t.Errorf("%+v, %v", cfg.DictionaryURLs, err)
+	}
+	t.Setenv("TSUNDOKU_DICTIONARY_URL_EN", "ftp://x")
+	if _, err := FromEnv(); err == nil {
+		t.Error("ftp accepted")
+	}
+}
+
+func TestWordfreqURLs(t *testing.T) {
+	t.Setenv("TSUNDOKU_WORDFREQ_URL_DE", "file:///srv/de.msgpack.gz")
+	cfg, err := FromEnv()
+	if err != nil || cfg.WordfreqURLs["de"] != "file:///srv/de.msgpack.gz" || cfg.WordfreqURLs["en"] != "" {
+		t.Errorf("%+v, %v", cfg.WordfreqURLs, err)
+	}
+	t.Setenv("TSUNDOKU_WORDFREQ_URL_EN", "ftp://x")
+	if _, err := FromEnv(); err == nil {
+		t.Error("ftp accepted")
+	}
+}

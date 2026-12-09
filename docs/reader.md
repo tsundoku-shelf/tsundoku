@@ -56,6 +56,10 @@ layers are updated (no re-render of the page content), and no CSS `filter` is us
 Tap zones: left 30 %, middle 40 % (chrome), right 30 %. For right-to-left content the sides
 swap meaning.
 
+## Dictionary
+
+Double-click (mouse) or press and hold (touch) a word to see its meaning from an offline Wiktionary dictionary; see [Dictionary](dictionary.md).
+
 ## Settings
 
 Settings are stored **per type** (books, manga, comics) and can be **overridden per book or
@@ -241,7 +245,7 @@ same folder (for CBZ as well) and are deleted with it when the file changes; the
 
 ## Frontend notes: book engine (EPUB, MOBI, AZW3)
 
-`web/src/reader/book/` renders reflowable books with foliate-js (vendored, with one small marked patch in the paginator, under
+`web/src/reader/book/` renders reflowable books with foliate-js (vendored, with two small marked patches in the paginator, under
 `web/src/vendor/foliate-js`, see its README for the commit). The engine and the fonts are separate lazy
 chunks. A section is a blob: iframe, so the CSP allows `blob:` for `style-src` and `font-src`
 (book stylesheets and embedded fonts); scripts stay limited to `'self'` and the book's own scripts are

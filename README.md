@@ -19,6 +19,7 @@ that runs in the browser as an **installable PWA**.
 - **Metadata** from several providers, merged and stored next to your files ([how](docs/metadata.md))
 - **Requests**: search through Prowlarr, hand off to qBittorrent / SABnzbd, automatic import ([plan and settings](docs/requests.md))
 - **Kobo sync**: EPUB books as KEPUB, covers and reading progress, both ways ([how](docs/kobo.md))
+- **Dictionary** in the reader: tap-and-hold or double-click a word for its meaning, offline ([how](docs/dictionary.md))
 - **Multiple users** with roles, their own reading progress and reader settings
 - **Multiple languages** in the UI
 - **PWA**: install on your phone's home screen, save several books for offline reading ([how](docs/offline.md))
@@ -99,6 +100,7 @@ internal/convert/  format conversion
 internal/metadata/ metadata providers: matching, merging, rate-limited client, background jobs
 internal/nfo/      reading/writing series.nfo and author.nfo
 internal/requests/ Prowlarr and download clients
+internal/dictionary/ offline dictionaries for looking up words in the reader
 web/               PWA (React + Vite), embedded into the binary
 web/src/locales/   UI translations
 ```
@@ -127,6 +129,8 @@ Configuration via environment variables:
 | `TSUNDOKU_CONVERT_TIMEOUT` | `10m` | longest run of one external conversion tool (`30m`, `1h`) |
 | `TSUNDOKU_PUBLIC_URL` | (none) | address users open, e.g. `https://books.example.com`; passkeys are bound to its host name |
 | `TSUNDOKU_KOBO_STORE_PROXY` | `true` | pass a Kobo e-reader's store requests on to the real Kobo store (`false` or `0` = never contact it; [details](docs/kobo.md#the-kobo-store)) |
+| `TSUNDOKU_DICTIONARY_URL_DE`, `TSUNDOKU_DICTIONARY_URL_EN` | kaikki.org dumps | where the offline dictionaries for the reader are downloaded from (http(s) or `file://`; [details](docs/dictionary.md)) |
+| `TSUNDOKU_WORDFREQ_URL_DE`, `TSUNDOKU_WORDFREQ_URL_EN` | wordfreq `large_*.msgpack.gz` on GitHub | where the word frequency lists for the reader's word hints are downloaded from while installing a dictionary (http(s) or `file://`; [details](docs/dictionary.md)) |
 | `TSUNDOKU_OIDC_*` | (none) | single sign-on, see [authentication](docs/authentication.md#single-sign-on-openid-connect) |
 | `TSUNDOKU_TRUSTED_PROXIES` | (none) | reverse proxies allowed to set `X-Forwarded-For`, e.g. `172.16.0.0/12` ([why](docs/authentication.md#behind-a-reverse-proxy)) |
 

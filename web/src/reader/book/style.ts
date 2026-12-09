@@ -162,6 +162,18 @@ export function paperOf(s: Pick<BookSettings, 'paper' | 'customPaper'>, ink: boo
 
 export const FONT_SIZES = [15, 17, 19, 21, 24, 27]
 export const LINE_HEIGHTS = { tight: 1.4, normal: 1.6, wide: 1.85 }
+/** Added to the line height while word hints are on. */
+export const HINT_EXTRA_LEADING = 0.6
+
+/** Space above the text of a page while hints are on, so that the hint above its first line is not clipped (px). */
+export function hintInset(fontSizeStep: number) {
+  return Math.ceil(FONT_SIZES[fontSizeStep] * 0.65)
+}
+
+/** Colour of the hint text: the ink of the paper, softened towards the paper. */
+export function hintColor(paper: PaperDef) {
+  return mix(paper.fg, paper.bg, 0.25)
+}
 /** Horizontal page margins in px at a page width of 640 px (smaller pages scale down). */
 export const MARGINS = { narrow: 38, normal: 120, wide: 180 }
 /** Horizontal page margins on the phone in px (not scaled; the book edge adds a little on top). */
@@ -170,11 +182,12 @@ export const PHONE_MARGINS = { narrow: 14, normal: 26, wide: 42 }
 export const MEASURE = { narrow: 760, normal: 680, wide: 600 }
 
 /** CSS for the book documents: [before the book's own styles, after them]. */
-export function bookCss(s: BookSettings, paper: PaperDef, fontFace: string): [string, string] {
+export function bookCss(s: BookSettings, paper: PaperDef, fontFace: string, hints = false): [string, string] {
   const fam = FONT_DEFS[s.font].family
   const own = fam !== ''
   const link = paper.dark ? mix(paper.fg, '#8fb0ff', 0.6) : '#2d4a8a'
-  const lh = LINE_HEIGHTS[s.lineSpacing]
+  // Word hints sit above the words, in the space between the lines: with them the lines are a little further apart.
+  const lh = LINE_HEIGHTS[s.lineSpacing] + (hints ? HINT_EXTRA_LEADING : 0)
   const before = `${fontFace}
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 `
