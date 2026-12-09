@@ -137,15 +137,14 @@
   /* Colour spines (no series picture): a paper spine, a block of the cover colour on its upper part, the title in a bordered label. */
   --spine-col-bg: var(--surface);
   --spine-col-fg: var(--ink);
-  --spine-tint-display: block;
-  --spine-tint-h: 46%;
+  --spine-tint-display: flex;
+  --spine-col-pt: 0px;
   --spine-tint-line: 2px solid var(--ink);
-  --spine-title-bg: var(--surface);
   --spine-title-fg: var(--ink);
-  --spine-title-border: 2px solid var(--ink);
-  --spine-title-pad: 6px 2px;
   --spine-mark-radius: 0;
   --spine-mark-ring: 0 0 0 2px var(--ink);
+  --spine-ring-w: 2px;
+  --spine-mark-pad: 1px;
 
   /* Reading traces on covers: ribbon (being read), dog-ear, wear and softened colours (finished), sheen (untouched). */
   --ribbon: var(--accent);

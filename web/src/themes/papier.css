@@ -136,6 +136,7 @@
   --spine-chip-fg: #22211f;
   --spine-chip-border: 0;
   --spine-mark-ring: 0 0 0 1.5px rgb(255 255 255 / 0.7);
+  --spine-ring-w: 1.5px;
 
   /* Reading traces on covers: ribbon (being read), dog-ear, wear and softened colours (finished), sheen (untouched). */
   --ribbon: #8f2a2a;
