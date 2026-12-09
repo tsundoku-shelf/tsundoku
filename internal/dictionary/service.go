@@ -443,6 +443,11 @@ func (s *Service) store(lang string) (*Store, error) {
 
 // Lookup finds a word in the dictionary of a language.
 func (s *Service) Lookup(ctx context.Context, lang, word, sentence string) (*Result, error) {
+	return s.LookupAt(ctx, lang, word, sentence, -1)
+}
+
+// LookupAt is Lookup with the position of the word in its sentence in characters (-1 if unknown).
+func (s *Service) LookupAt(ctx context.Context, lang, word, sentence string, offset int) (*Result, error) {
 	if !Supported(lang) {
 		return nil, ErrUnsupported
 	}
@@ -450,7 +455,7 @@ func (s *Service) Lookup(ctx context.Context, lang, word, sentence string) (*Res
 	if err != nil {
 		return nil, err
 	}
-	return st.Lookup(ctx, word, sentence)
+	return st.LookupAt(ctx, word, sentence, offset)
 }
 
 // Hints returns short explanations for the rare words among words (see Store.Hints). ErrNoHints means
@@ -466,13 +471,30 @@ func (s *Service) Hints(ctx context.Context, lang string, words []string, level 
 	return st.Hints(ctx, words, level)
 }
 
+// HintsInContext returns the hints for the tokens of sentences (see Store.HintsInContext).
+func (s *Service) HintsInContext(ctx context.Context, lang string, sentences [][]string, level int) ([]PositionedHint, error) {
+	if !Supported(lang) {
+		return nil, ErrUnsupported
+	}
+	st, err := s.store(lang)
+	if err != nil {
+		return nil, err
+	}
+	return st.HintsInContext(ctx, sentences, level)
+}
+
 // LookupTarget is Lookup plus the translation of the word into the language target (the book's
 // language is lang). Only the dictionary of the target is needed for the translation: if the one of
 // lang is not installed the result is not found, but may have translations. An empty target is a
 // plain Lookup. ErrTargetNotInstalled and ErrNoTranslations say what is missing.
 func (s *Service) LookupTarget(ctx context.Context, lang, target, word, sentence string) (*Result, error) {
+	return s.LookupTargetAt(ctx, lang, target, word, sentence, -1)
+}
+
+// LookupTargetAt is LookupTarget with the position of the word in its sentence (see Store.LookupAt).
+func (s *Service) LookupTargetAt(ctx context.Context, lang, target, word, sentence string, offset int) (*Result, error) {
 	if target == "" {
-		return s.Lookup(ctx, lang, word, sentence)
+		return s.LookupAt(ctx, lang, word, sentence, offset)
 	}
 	if !Supported(lang) || !Supported(target) {
 		return nil, ErrUnsupported
@@ -496,7 +518,7 @@ func (s *Service) LookupTarget(ctx context.Context, lang, target, word, sentence
 	}
 	var res *Result
 	if lst != nil {
-		if res, err = lst.Lookup(ctx, word, sentence); err != nil {
+		if res, err = lst.LookupAt(ctx, word, sentence, offset); err != nil {
 			return nil, err
 		}
 	} else {
