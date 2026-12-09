@@ -52,7 +52,6 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
     timers.current.forEach(clearTimeout)
     timers.current = []
   }
-  useEffect(() => () => { reset(); unpush() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // A bundle is flat spines until the pointer first comes: then it gets its 3D structure (data-armed), the faces of
   // the fan with their cover images, and a frame later the transitions (data-ready, see shelf.css). A library of
   // thousands of series would otherwise carry thousands of 3D layers and six more covers per bundle, unseen.
@@ -109,6 +108,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
     pushed.current = []
     ref.current?.closest('.shelf-inner')?.removeAttribute('data-fanned')
   }
+  useEffect(() => () => { reset(); unpush() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const push = (l: number, r: number) => {
     unpush()
     const item = ref.current?.closest('.shelf-item')
