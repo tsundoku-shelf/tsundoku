@@ -40,6 +40,10 @@ func TestScanSeriesBannerAndCoverColor(t *testing.T) {
 	if _, err := os.Stat(library.SeriesBannerPath(e.data, id)); err != nil {
 		t.Errorf("picture not stored: %v", err)
 	}
+	// The scan also worked out the picture's aspect (a flat picture has its focus at the centre).
+	if got := e.str(`SELECT banner_aspect || ':' || banner_focus_x || ':' || (banner_focus_version = banner_version) FROM series`); got == "" || !strings.HasSuffix(got, ":0.5:1") {
+		t.Errorf("focus = %q", got)
+	}
 
 	if err := os.Remove(e.root + "/Berserk/fanart.png"); err != nil {
 		t.Fatal(err)

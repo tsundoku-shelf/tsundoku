@@ -42,6 +42,9 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
   // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from the first cover.
   const picture = (series.banner ?? 0) > 0 ? `/api/v1/series/${series.id}/banner?v=${series.banner}` : ''
+  // Where the motif is: the slices are cut around it (see .spine-slice[data-focus] in shelf.css).
+  const focus = picture && series.banner_focus && (series.banner_aspect ?? 0) > 0 ? series.banner_focus : null
+  const sliceStyle = focus ? ({ '--fx': focus[0], '--fy': focus[1], '--ar': series.banner_aspect } as CSSProperties) : undefined
   const [markFailed, setMarkFailed] = useState(false)
 
   // Side faces are shown (data-turn) while the group is out: from pointer enter until it is back (leave + 320ms).
@@ -171,7 +174,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
                 )}
                 {picture ? (
                   <span className="spine spine-pic">
-                    <img className="spine-slice" src={picture} alt="" loading="lazy" decoding="async" draggable={false} />
+                    <img className="spine-slice" data-focus={focus ? '' : undefined} style={sliceStyle} src={picture} alt="" loading="lazy" decoding="async" draggable={false} />
                     <span className={last ? 'spine-chip spine-no-more' : 'spine-chip'}>{n}</span>
                   </span>
                 ) : (

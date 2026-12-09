@@ -486,6 +486,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	if err := w.generateBanners(ctx); err != nil {
 		return res, err
 	}
+	if err := w.focusBanners(ctx); err != nil {
+		return res, err
+	}
 	// Portraits in the author folders are read and scaled outside the transaction.
 	portraits, err := w.readAuthorPortraits(ctx, authorNFOs, opt.Force)
 	if err != nil {

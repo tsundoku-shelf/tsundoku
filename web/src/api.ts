@@ -231,6 +231,10 @@ export type Series = {
   banner?: number
   /** Where the picture comes from: "upload", "file", a provider ID, "generated" or "". */
   banner_source?: string
+  /** Where the motif of the picture is, [x, y] as fractions (0..1) of its width and height; absent until worked out. The shelf crops around it. */
+  banner_focus?: [number, number]
+  /** Width / height of the picture (present with banner_focus). */
+  banner_aspect?: number
 }
 
 export type Book = {

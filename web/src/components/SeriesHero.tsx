@@ -14,6 +14,8 @@ import { Cover } from './shelf/Cover'
 export function SeriesHero({ series, books, read, back, actions, readAll }: { series: Series; books?: Book[]; read: number; back: ReactNode; actions: ReactNode; readAll?: ReactNode }) {
   const { t } = useTranslation()
   const picture = (series.banner ?? 0) > 0 ? `/api/v1/series/${series.id}/banner?v=${series.banner}` : series.cover_url
+  // The picture's motif stays in view when the header crops it.
+  const focusPos = (series.banner ?? 0) > 0 && series.banner_focus ? { objectPosition: `${Math.round(series.banner_focus[0] * 100)}% ${Math.round(series.banner_focus[1] * 100)}%` } : undefined
   const [failed, setFailed] = useState<string | null>(null)
   const total = books?.length ?? 0
   const percent = total > 0 ? Math.round((read / total) * 100) : 0
@@ -28,7 +30,7 @@ export function SeriesHero({ series, books, read, back, actions, readAll }: { se
         {picture && failed !== picture && (
           <>
             <span className="hero-bg" aria-hidden="true">
-              <img src={picture} alt="" decoding="async" onError={() => setFailed(picture)} />
+              <img src={picture} alt="" decoding="async" style={focusPos} onError={() => setFailed(picture)} />
             </span>
             <span className="hero-veil" aria-hidden="true" />
           </>
