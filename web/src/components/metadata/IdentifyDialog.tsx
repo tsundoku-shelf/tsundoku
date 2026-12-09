@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,10 +10,11 @@ import { useOnce } from '../useOnce'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { CandidateRow } from './CandidateDetails'
-import { segStyle } from '../seg'
+
+const ALL = 'all'
 
 /**
- * Manual search at one provider. A candidate can be taken as the match (the metadata is fetched in
+ * Manual search at all providers at once (or at one).  A candidate can be taken as the match (the metadata is fetched in
  * the background and fills what files and your own edits left empty) or only for its cover.
  */
 export function IdentifyDialog({
@@ -37,20 +38,34 @@ export function IdentifyDialog({
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const [provider, setProvider] = useState(providers[0]?.id ?? '')
+  // "all" asks every provider at once; a provider ID asks that one only.
+  const [provider, setProvider] = useState<string>(providers.length > 1 ? ALL : providers[0]?.id ?? '')
   const [text, setText] = useState(title)
-  const [submitted, setSubmitted] = useState<{ provider: string; q: string } | null>(null)
+  const [submitted, setSubmitted] = useState<string | null>(null)
   const once = useOnce()
   const searching = useRef(false)
   const names = new Map(providers.map((p) => [p.id, p.name]))
+  const active = provider === ALL ? providers : providers.filter((p) => p.id === provider)
 
-  const search = useQuery({
-    queryKey: ['metadata', 'search', type, id, submitted?.provider, submitted?.q],
-    queryFn: () => api<{ items: Candidate[] }>('GET', `${base(type, id)}/metadata/search?provider=${encodeURIComponent(submitted!.provider)}&q=${encodeURIComponent(submitted!.q)}`),
-    enabled: !!submitted,
-    staleTime: 60_000,
-    retry: false,
+  // One query per provider, so fast providers show their hits while slow ones (scrapers) still work.
+  // The keys are the same as for a single provider, so every answer is cached for the chips.
+  const results = useQueries({
+    queries: active.map((p) => ({
+      queryKey: ['metadata', 'search', type, id, p.id, submitted],
+      queryFn: () => api<{ items: Candidate[] }>('GET', `${base(type, id)}/metadata/search?provider=${encodeURIComponent(p.id)}&q=${encodeURIComponent(submitted!)}`),
+      enabled: submitted != null,
+      staleTime: 5 * 60_000,
+      retry: false,
+    })),
   })
+  const fetching = results.some((r) => r.isFetching)
+  const pending = results.some((r) => r.isPending && r.fetchStatus !== 'idle')
+  const rank = new Map(providers.map((p, i) => [p.id, i]))
+  const merged = results.flatMap((r) => r.data?.items ?? [])
+  // Most relevant first; the scorer is the same for every provider, so the scores compare. A tie goes to the provider the person listed first.
+  merged.sort((x, y) => y.score - x.score || (rank.get(x.provider) ?? 0) - (rank.get(y.provider) ?? 0))
+  const items = submitted == null ? undefined : merged
+  const errors = results.flatMap((r, i) => (r.error ? [{ p: active[i], error: r.error }] : []))
 
   const done = () => {
     void qc.invalidateQueries({ queryKey: reviewKey(0).slice(0, 2) })
@@ -82,23 +97,22 @@ export function IdentifyDialog({
     },
   })
 
-  // The guard is released when the search has finished (or was answered from the cache).
+  // The guard is released when the searches have finished (or were answered from the cache).
   useEffect(() => {
-    if (!search.isFetching) searching.current = false
-  }, [search.isFetching, submitted])
+    if (!fetching) searching.current = false
+  }, [fetching, submitted])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const q = text.trim()
-    if (searching.current || search.isFetching || !provider || !q) return
+    if (searching.current || fetching || active.length === 0 || !q) return
     searching.current = true
-    if (submitted?.provider === provider && submitted.q === q) void search.refetch().finally(() => { searching.current = false })
-    else setSubmitted({ provider, q })
+    if (submitted === q) void Promise.all(results.map((r) => r.refetch())).finally(() => { searching.current = false })
+    else setSubmitted(q)
   }
   const picking = choose.isPending || cover.isPending
   const pick = (fn: () => Promise<unknown>) => { if (!picking) once(() => fn().catch(() => undefined)) }
-  const items = search.isFetching ? undefined : search.data?.items
-  const failure = choose.error ?? cover.error ?? search.error
+  const failure = choose.error ?? cover.error ?? (active.length === 1 ? results[0]?.error : null)
 
   return (
     <Sheet open title={t('metadata.identify.title')} subtitle={title} onClose={onClose} stacked className="identify">
@@ -108,29 +122,31 @@ export function IdentifyDialog({
         <>
           <p className="muted small">{t('metadata.identify.intro')}</p>
           <form className="identify-form" onSubmit={submit}>
-            {providers.length > 3 ? (
-              // Many providers: a row of chips that scrolls sideways instead of overflowing the sheet.
-              <div className="identify-providers" role="group" aria-label={t('metadata.identify.provider')}>
-                {providers.map((p) => (
-                  <button key={p.id} type="button" className="chip" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
+            <div className="identify-providers" role="group" aria-label={t('metadata.identify.provider')}>
+              {providers.length > 1 && (
+                <button type="button" className="chip" aria-pressed={provider === ALL} onClick={() => setProvider(ALL)}>
+                  {t('metadata.identify.all')}
+                </button>
+              )}
+              {providers.map((p) => {
+                const r = results[active.findIndex((a) => a.id === p.id)]
+                const state = submitted == null || !r ? '' : r.isFetching ? 'loading' : r.error ? 'error' : r.data ? 'done' : ''
+                return (
+                  <button key={p.id} type="button" className={state === 'error' ? 'chip prov-err' : 'chip'} aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}
+                    title={state === 'error' ? errorText(t, r.error) : undefined}>
                     {p.name}
+                    {state === 'loading' && <Spinner />}
+                    {state === 'done' && <span className="prov-count" aria-label={t('metadata.identify.hits', { count: r.data!.items.length })}>{r.data!.items.length}</span>}
+                    {state === 'error' && <span className="prov-count" aria-label={t('metadata.identify.failed')}>!</span>}
                   </button>
-                ))}
-              </div>
-            ) : (
-              <div className="seg" style={segStyle(providers.length, providers.findIndex((p) => p.id === provider))} role="group" aria-label={t('metadata.identify.provider')}>
-                {providers.map((p) => (
-                  <button key={p.id} type="button" aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}>
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            )}
+                )
+              })}
+            </div>
             <div className="identify-search">
               <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.identify.query')} placeholder={t('metadata.identify.placeholder')} enterKeyHint="search" />
-              <button type="submit" className="btn primary" disabled={!text.trim() || search.isFetching}>
-                {search.isFetching ? <Spinner /> : <SearchIcon />}
-                <span>{search.isFetching ? t('metadata.identify.searchingShort') : t('metadata.identify.search')}</span>
+              <button type="submit" className="btn primary" disabled={!text.trim() || fetching}>
+                {fetching ? <Spinner /> : <SearchIcon />}
+                <span>{fetching ? t('metadata.identify.searchingShort') : t('metadata.identify.search')}</span>
               </button>
             </div>
             {providers.find((p) => p.id === provider)?.series_via_books && <p className="muted small">{t('metadata.identify.viaBooks')}</p>}
@@ -139,8 +155,9 @@ export function IdentifyDialog({
         </>
       )}
       <p role="status" className="small">
-        {search.isFetching && <span className="muted">{t('metadata.identify.searching')}</span>}
-        {items && items.length === 0 && !search.isFetching && <span className="muted">{t('metadata.identify.none')}</span>}
+        {fetching && <span className="muted">{pending && merged.length === 0 ? t('metadata.identify.searching') : t('metadata.identify.searchingMore')}</span>}
+        {items && items.length === 0 && !fetching && <span className="muted">{t('metadata.identify.none')}</span>}
+        {!fetching && provider === ALL && errors.length > 0 && <span className="muted">{t('metadata.identify.someFailed', { names: errors.map((e) => e.p.name).join(', ') })} </span>}
         {failure && <span className="error">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</span>}
       </p>
       {items && items.length > 0 && (

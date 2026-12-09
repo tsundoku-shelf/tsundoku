@@ -1416,8 +1416,14 @@
       }
     },
     "identify": {
+      "all": "All providers",
+      "searchingMore": "Still searching…",
+      "hits_one": "1 hit",
+      "hits_other": "{{count}} hits",
+      "failed": "Failed",
+      "someFailed": "Not answered: {{names}}.",
       "title": "Identify",
-      "intro": "Search a provider by hand. The match you choose is remembered; its metadata fills in what your files and edits left empty.",
+      "intro": "Search all providers by hand, or pick one. The best hits come first. The match you choose is remembered; its metadata fills in what your files and edits left empty.",
       "provider": "Provider",
       "query": "Search text",
       "placeholder": "Title or ISBN",

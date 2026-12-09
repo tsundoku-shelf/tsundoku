@@ -1416,8 +1416,14 @@
       }
     },
     "identify": {
+      "all": "Alle Anbieter",
+      "searchingMore": "Suche läuft noch …",
+      "hits_one": "1 Treffer",
+      "hits_other": "{{count}} Treffer",
+      "failed": "Fehlgeschlagen",
+      "someFailed": "Keine Antwort von: {{names}}.",
       "title": "Identifizieren",
-      "intro": "Durchsuche einen Anbieter von Hand. Die gewählte Zuordnung wird gemerkt; ihre Metadaten füllen, was deine Dateien und Änderungen leer ließen.",
+      "intro": "Durchsuche alle Anbieter von Hand oder wähle einen. Die besten Treffer stehen oben. Die gewählte Zuordnung wird gemerkt; ihre Metadaten füllen, was deine Dateien und Änderungen leer ließen.",
       "provider": "Anbieter",
       "query": "Suchtext",
       "placeholder": "Titel oder ISBN",
