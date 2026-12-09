@@ -37,7 +37,8 @@ export function itemSize(item: LibraryItem, compact = false) {
   const m = shelfMetrics(compact)
   if (item.type === 'book') return m.cover
   const n = item.fit?.shown ?? spineCount(item.series)
-  return Math.max(m.minItem, n * (item.fit?.sw ?? m.spine) + (n - 1) * 3)
+  if (item.fit) return item.fit.w
+  return Math.max(m.minItem, n * m.spine + (n - 1) * 3)
 }
 
 export function itemKey(item: LibraryItem) {
@@ -54,10 +55,9 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
   if (item.type === 'series') {
     const s = item.series
     const n = item.fit?.shown ?? spineCount(s)
-    const sw = item.fit ? `${item.fit.sw}px` : 'var(--sw)'
-    return {
+        return {
       key: itemKey(item),
-      width: `max(var(--min-item), calc(${n} * ${sw} + ${n - 1} * var(--spine-gap)))`,
+      width: item.fit ? `${item.fit.w}px` : `max(var(--min-item), calc(${n} * var(--sw) + ${n - 1} * var(--spine-gap)))`,
       node: <SeriesBundle series={s} fit={item.fit} onOpen={() => open(s.id)} />,
       tag: { title: s.title, text: t('library.volumes', { count: s.book_count }) },
     }

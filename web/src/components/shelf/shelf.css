@@ -41,7 +41,7 @@
 .bundle { position: relative; display: block; width: 100%; height: var(--shelf-h); padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .bundle:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 /* The hopper is the part that moves; the button is the static hover target. */
-.bundle-hopper { position: absolute; left: 0; bottom: 0; display: block; width: calc(var(--n) * var(--sw) + (var(--n) - 1) * var(--spine-gap)); height: var(--shelf-h); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bundle-hopper { position: absolute; left: 0; bottom: 0; display: block; width: var(--bw); height: var(--shelf-h); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .b3 { position: relative; display: block; width: 100%; height: 100%; }
 .v3 { position: absolute; bottom: 0; left: calc(var(--i) * (var(--sw) + var(--spine-gap))); display: block; width: var(--sw); height: var(--h); }
 .spine {
@@ -160,7 +160,9 @@
    line up across the gaps. --spine-bw is the spine's border width: the image is positioned from the padding box.
    Without one, each spine takes the colour of its volume's cover (--c, set per spine; the theme's palette colour where the
    volume has none) and carries the title, the number and a round mark cut from the first cover. */
-.bundle { --bw: calc(var(--n) * var(--sw) + (var(--n) - 1) * var(--spine-gap)); }
+/* --reg regular spines plus an end spine of --E (the "+N" one; 0 without) and the gaps. */
+.bundle { --reg: var(--n); --E: 0px; --bw: calc(var(--reg) * var(--sw) + var(--E) + (var(--n) - 1) * var(--spine-gap)); }
+.v3-more { width: var(--E); }
 .v3 { --x: calc(var(--i) * (var(--sw) + var(--spine-gap))); }
 .v3 > .spine.spine-pic { background: var(--surface-2); padding: 0; }
 .spine-slice {
@@ -174,7 +176,7 @@
 }
 @media (max-width: 720px) { .spine-chip { min-width: 14px; height: 14px; font-size: 9px; bottom: 5px; } }
 .spine-chip { max-width: 100%; }
-.spine-chip.spine-no-more { height: auto; padding: 2px 0; letter-spacing: -1px; }
+.spine-chip.spine-no-more { height: auto; min-width: 0; padding: 2px 4px; font-size: 11px; }
 
 .v3 > .spine.spine-col {
   --c: var(--a-bg); --cf: var(--a-fg);
@@ -202,8 +204,10 @@
   flex: 1 1 0; min-height: 0; max-height: none; width: auto; max-width: 100%; align-self: center; box-sizing: border-box; padding: 0 calc(var(--spine-title-pad-x, 0.3em) + var(--spine-title-nudge, 0em)) 0 calc(var(--spine-title-pad-x, 0.3em) - var(--spine-title-nudge, 0em)); line-height: 1; text-box: trim-both cap alphabetic; text-align: center; color: var(--spine-title-fg, currentcolor);
 }
 .spine-col .spine-no { flex: none; max-width: 100%; margin-top: auto; line-height: 12px; text-align: center; overflow: hidden; }
-/* "+N" is stood upright, so it stays within the width of a narrow spine. */
-.spine-no-more { writing-mode: vertical-rl; text-orientation: upright; line-height: 1; letter-spacing: -1px; }
+/* The end spine ("+N") is wide enough for its label, set horizontally; it shows no title or mark. */
+.spine-no-more { line-height: 1; white-space: nowrap; font-size: 11px; }
+.v3-more .spine-title, .v3-more .spine-tint, .v3-more .spine-mark { display: none; }
+.spine-col .spine-no.spine-no-more { margin-block: auto; }
 @container (max-height: 68px) { .spine-title { display: none; } }
 @container (max-height: 34px) { .spine-mark, .spine-tint { display: none; } }
 @container (max-height: 50px) { .spine-no-more { display: none; } }
@@ -211,7 +215,6 @@
 /* Narrowed spines (long series, see fitSpines): hide what cannot fit instead of letting it overflow. */
 .bundle[data-narrow] .spine-title, .bundle[data-narrow] .spine-tint, .bundle[data-narrow] .spine-mark { display: none; }
 .bundle[data-tiny] .spine-no:not(.spine-no-more), .bundle[data-tiny] .spine-chip:not(.spine-no-more) { display: none; }
-.bundle[data-narrow] .spine-no-more { font-size: 8px; }
 
 /* ---------- Reading traces on covers standing frontal ----------
    Finished: a dog-ear on the side away from the spine, soft dark edges, a little less colour, a tilt below one degree (--tilt, from

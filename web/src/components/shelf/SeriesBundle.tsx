@@ -5,6 +5,16 @@ import { Cover } from './Cover'
 import { COMPACT_QUERY, FAN_MAX, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia, type SpineFit } from './spines'
 import { inkOn, validColor } from './traces'
 
+/** Spine widths of a fitted bundle: the regular spines share what the end spine and the real (theme) gaps leave of the width, never wider than natural. */
+function fitVars(f: SpineFit, more: boolean) {
+  const reg = more ? f.shown - 1 : f.shown
+  return {
+    '--reg': reg,
+    '--E': `${more ? f.end : 0}px`,
+    '--sw': `min(${f.nat}px, calc((${f.w}px - var(--E) - (var(--n) - 1) * var(--spine-gap)) / var(--reg)))`,
+  }
+}
+
 /** Fan geometry per cover step (keep in sync with --spread and --step in shelf.css). */
 const FAN = { wide: { spread: 30, step: 9 }, compact: { spread: 12, step: 5 } }
 
@@ -18,9 +28,9 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   const { t } = useTranslation()
   const shown = spineFit?.shown ?? spineCount(series)
   // Long series do not fan out (hundreds of 3D layers and covers); they only lift.
-  const fan = useMedia(FAN_QUERY) && shown <= FAN_MAX
-  const ref = useRef<HTMLButtonElement>(null)
   const more = series.book_count > shown
+  const fan = useMedia(FAN_QUERY) && shown <= FAN_MAX && !more
+  const ref = useRef<HTMLButtonElement>(null)
   /** Cover of volume k: its own, or the series cover where the volume has none. */
   const cover = (k: number) => series.volume_covers?.[k] || series.cover_url
   // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones.
@@ -86,7 +96,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
       ref={ref}
       type="button"
       className="bundle"
-      style={{ '--n': shown, ...(spineFit ? { '--sw': `${spineFit.sw}px` } : null) } as CSSProperties}
+      style={{ '--n': shown, ...(spineFit ? fitVars(spineFit, more) : null) } as CSSProperties}
       data-narrow={spineFit && spineFit.sw < 16 ? '' : undefined}
       data-tiny={spineFit && spineFit.sw < 6 * `${series.book_count}`.length + 4 ? '' : undefined}
       data-pic={picture ? '' : undefined}
@@ -113,7 +123,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
             const color = validColor(series.volume_colors?.[k])
             const spineStyle = color ? ({ '--c': color, '--cf': inkOn(color) } as CSSProperties) : undefined
             return (
-              <span key={k} className="v3" style={style}>
+              <span key={k} className={last ? 'v3 v3-more' : 'v3'} style={style}>
                 {fan && armed && (
                   <>
                     <span className="v3-bk" />
