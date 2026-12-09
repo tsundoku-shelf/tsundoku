@@ -22,6 +22,15 @@
 .bm-pick-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bm-pick-sub { grid-column: 1; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.bm-vols { display: grid; gap: 10px; min-width: 0; padding: 12px; background: var(--surface-2); border-radius: var(--ui-radius); }
+.bm-vol-group { display: grid; gap: 6px; min-width: 0; }
+.bm-vol-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.bm-vols .chips { gap: 6px; }
+.bm-vol { height: 34px; padding: 0 12px; font-size: 13px; text-transform: none; letter-spacing: 0; max-width: 100%; }
+.bm-vol:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.bm-more { background: transparent; color: var(--muted); }
+.bm-warn { margin: 0; font-size: 13px; line-height: 1.45; padding: 6px 10px; border-radius: var(--ui-radius); background: var(--ui-chip-warn-bg); color: var(--ui-chip-warn-fg); }
+
 .bm-empty { margin: 0; padding: 14px 4px; color: var(--muted); }
 .bm-remove { display: grid; gap: 8px; padding-top: 16px; border-top: var(--ui-line); }
 .bm-remove .confirm { align-items: stretch; }

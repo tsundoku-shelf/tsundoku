@@ -382,7 +382,6 @@
     "openSeries_other": "Open series {{title}}, {{count}} volumes",
     "empty": "Nothing on this shelf yet.",
     "loading": "Loading…",
-    "showAll": "Show all {{count}} in this library",
     "notFound": "This series does not exist or is not shared with you.",
     "range": "Volumes {{from}}–{{to}}",
     "rangeOne": "Volume {{n}}",
@@ -1799,6 +1798,11 @@
     }
   },
   "bookManage": {
+    "pickVolume": "Choose volume",
+    "volumeN": "Volume {{n}}",
+    "more": "+{{count}} more",
+    "taken": "Volume {{n}} is already in the series.",
+    "kind": { "current": "Current", "missing": "Missing", "requested": "Requested", "announced": "Announced", "next": "Next volume" },
     "addToSeries": "Add to series",
     "changeSeries": "Change series",
     "delete": "Delete",

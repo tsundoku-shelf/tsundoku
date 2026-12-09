@@ -382,7 +382,6 @@
     "openSeries_other": "Serie {{title}} öffnen, {{count}} Bände",
     "empty": "In diesem Regal steht noch nichts.",
     "loading": "Lädt …",
-    "showAll": "Alle {{count}} dieser Bibliothek anzeigen",
     "notFound": "Diese Serie gibt es nicht oder sie ist nicht für dich freigegeben.",
     "range": "Bände {{from}}–{{to}}",
     "rangeOne": "Band {{n}}",
@@ -1799,6 +1798,11 @@
     }
   },
   "bookManage": {
+    "pickVolume": "Band wählen",
+    "volumeN": "Band {{n}}",
+    "more": "+{{count}} weitere",
+    "taken": "Band {{n}} ist schon vorhanden.",
+    "kind": { "current": "Aktuell", "missing": "Fehlt", "requested": "Angefragt", "announced": "Angekündigt", "next": "Nächster Band" },
     "addToSeries": "Zu Serie hinzufügen",
     "changeSeries": "Serie ändern",
     "delete": "Löschen",

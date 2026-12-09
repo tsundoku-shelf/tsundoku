@@ -224,6 +224,12 @@ ol.codes li { padding: 0.2rem 0; }
    The hovered row stacks on top of the others. */
 .shelf-row { position: relative; }
 .shelf-row:hover, .shelf-row:focus-within { z-index: 3; }
+/* Virtual shelves: only the rows near the viewport exist, placed by transform over a container of the full height.
+   Each row is its own stacking context, so the hovered or focused one is lifted above its neighbours. */
+.vshelves { position: relative; min-width: 0; }
+.vrow { position: absolute; top: 0; left: 0; width: 100%; padding-bottom: 4px; }
+.vrow:hover, .vrow:focus-within { z-index: 3; }
+.vrow-gap { padding-top: 18px; }
 .sentinel { height: 1px; }
 .shelf-skeleton { height: 150px; background: var(--surface-2); opacity: 0.4; border-radius: var(--card-radius); }
 

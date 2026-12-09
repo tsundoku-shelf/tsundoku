@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, type Book, type Library } from '../api'
 import { errorText } from '../pages/errors'
+import { volumesKey, type VolumesStatus } from '../requests'
 import { ConfirmButton } from './ConfirmButton'
 import { segStyle } from './seg'
 import { Sheet } from './Sheet'
@@ -84,6 +85,80 @@ function useDebounced<T>(value: T, ms: number) {
   return v
 }
 
+const FIRST_GAPS = 24
+
+type Offer = { number: number; kind: 'missing' | 'requested' | 'announced' | 'next' | 'current' }
+
+/** The numbers worth offering for a series: gaps, requested and announced volumes not on the shelf, the next one. */
+function volumeOffers(vs: VolumesStatus, own: number | null): { offers: Offer[]; occupied: Set<number> } {
+  const occupied = new Set(vs.owned)
+  if (own !== null) occupied.delete(own)
+  const seen = new Set<number>()
+  const offers: Offer[] = []
+  const add = (number: number, kind: Offer['kind']) => {
+    if (occupied.has(number) || seen.has(number)) return
+    seen.add(number)
+    offers.push({ number, kind })
+  }
+  if (own !== null) add(own, 'current')
+  // Gaps from the metadata plus every whole number below the highest present volume that is not there.
+  const listed = new Set([...vs.requested.map((r) => r.number), ...vs.announced.map((a) => a.number)])
+  const gaps = new Set(vs.missing)
+  const highest = Math.min(2000, Math.floor(Math.max(0, ...vs.owned)))
+  for (let n = 1; n <= highest; n++) if (!occupied.has(n) && !listed.has(n)) gaps.add(n)
+  for (const n of [...gaps].sort((a, b) => a - b)) add(n, 'missing')
+  for (const r of vs.requested) add(r.number, 'requested')
+  for (const a of vs.announced) add(a.number, 'announced')
+  const top = Math.max(0, ...vs.owned, ...vs.requested.map((r) => r.number))
+  add(Math.floor(top) + 1, 'next')
+  return { offers, occupied }
+}
+
+const KIND_ORDER: Offer['kind'][] = ['current', 'missing', 'requested', 'announced', 'next']
+
+function VolumePicker({ offers, value, onPick }: { offers: Offer[]; value: number | null; onPick: (n: number) => void }) {
+  const { t } = useTranslation()
+  const [all, setAll] = useState(false)
+  const groups = KIND_ORDER.map((kind) => ({ kind, items: offers.filter((o) => o.kind === kind) })).filter((g) => g.items.length > 0)
+  return (
+    <div className="bm-vols" role="group" aria-label={t('bookManage.pickVolume')}>
+      {groups.map((g) => {
+        const limited = g.kind === 'missing' && !all && g.items.length > FIRST_GAPS + 3
+        const shown = limited ? g.items.slice(0, FIRST_GAPS) : g.items
+        return (
+          <div className="bm-vol-group" key={g.kind}>
+            <span className="bm-vol-label">{t(`bookManage.kind.${g.kind}`)}</span>
+            <div className="chips">
+              {shown.map((o) => (
+                <button
+                  type="button"
+                  key={o.number}
+                  className="chip bm-vol"
+                  aria-pressed={value === o.number}
+                  aria-label={`${t('bookManage.volumeN', { n: o.number })}, ${t(`bookManage.kind.${o.kind}`)}`}
+                  onClick={() => onPick(o.number)}
+                >
+                  {value === o.number && (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                  )}
+                  {t('bookManage.volumeN', { n: o.number })}
+                </button>
+              ))}
+              {limited && (
+                <button type="button" className="chip bm-vol bm-more" onClick={() => setAll(true)}>
+                  {t('bookManage.more', { count: g.items.length - FIRST_GAPS })}
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function SeriesSheet({ book, onClose }: { book: Book; onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -106,6 +181,16 @@ function SeriesSheet({ book, onClose }: { book: Book; onClose: () => void }) {
     queryFn: () => api<{ items: PickerSeries[] }>('GET', `/libraries/${book.library_id}/series-picker?limit=30&q=${encodeURIComponent(search)}`),
     placeholderData: (prev) => prev,
   })
+
+  const vols = useQuery({
+    queryKey: volumesKey(picked?.id ?? 0),
+    queryFn: () => api<VolumesStatus>('GET', `/series/${picked!.id}/volumes-status`),
+    enabled: mode === 'existing' && picked !== null,
+  })
+  const own = picked !== null && picked.id === book.series_id ? book.number : null
+  const offered = mode === 'existing' && vols.data ? volumeOffers(vols.data, own) : null
+  const parsed = parseNumber(number)
+  const value = typeof parsed === 'number' ? parsed : null
 
   const put = useMutation({
     mutationFn: (body: Record<string, unknown>) => api<SeriesResult>('PUT', `/books/${book.id}/series`, body),
@@ -206,6 +291,7 @@ function SeriesSheet({ book, onClose }: { book: Book; onClose: () => void }) {
         )}
 
         <div className="bm-field">
+          {offered && offered.offers.length > 0 && <VolumePicker offers={offered.offers} value={value} onPick={(n) => { setNumber(String(n)); setTouched(true); setNumberError(false) }} />}
           <label htmlFor="bm-number">{t('bookManage.number')}</label>
           <input
             id="bm-number"
@@ -216,6 +302,9 @@ function SeriesSheet({ book, onClose }: { book: Book; onClose: () => void }) {
             aria-describedby="bm-number-hint"
             onChange={(e) => { setNumber(e.target.value); setTouched(true); setNumberError(false) }}
           />
+          {value !== null && offered?.occupied.has(value) && !numberError && (
+            <p className="bm-warn" role="status">{t('bookManage.taken', { n: value })}</p>
+          )}
           {numberError ? (
             <p className="error small" id="bm-number-hint" role="alert">{t('bookManage.numberInvalid')}</p>
           ) : (

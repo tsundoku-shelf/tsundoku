@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Series } from '../../api'
 import { Cover } from './Cover'
@@ -31,10 +31,22 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
     timers.current = []
   }
   useEffect(() => reset, [])
+  // A bundle is flat spines until the pointer first comes: then it gets its 3D structure (data-armed), the faces of
+  // the fan with their cover images, and a frame later the transitions (data-ready, see shelf.css). A library of
+  // thousands of series would otherwise carry thousands of 3D layers and six more covers per bundle, unseen.
+  const [armed, setArmed] = useState(false)
   const enter = () => {
     reset()
     place()
-    turn(true)
+    const el = ref.current
+    if (!el) return
+    if (el.hasAttribute('data-ready')) return turn(true)
+    el.toggleAttribute('data-armed', true)
+    setArmed(true)
+    later(32, () => {
+      el.toggleAttribute('data-ready', true)
+      turn(true)
+    })
   }
   const leave = () => {
     reset()
@@ -87,7 +99,7 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
             } as CSSProperties
             return (
               <span key={k} className="v3" style={style}>
-                {fan && (
+                {fan && armed && (
                   <>
                     <span className="v3-bk" />
                     <span className="v3-tp" />
