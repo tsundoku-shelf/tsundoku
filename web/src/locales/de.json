@@ -386,7 +386,30 @@
     "noBio": "Keine Biografie.",
     "more": "Mehr anzeigen",
     "less": "Weniger anzeigen",
-    "website": "Webseite"
+    "website": "Webseite",
+    "portrait": {
+      "title": "Autorenporträt",
+      "edit": "Porträt ändern",
+      "current": "Porträt",
+      "empty": "Noch kein Porträt",
+      "from": "Quelle: {{source}}",
+      "upload": "Bild hochladen",
+      "refetch": "Erneut suchen",
+      "remove": "Entfernen",
+      "removeAsk": "Porträt entfernen? Es wird erst wieder gesucht, wenn du es anstößt.",
+      "note": "JPEG, PNG oder WebP, bis 8 MB. Ein hochgeladenes Bild bleibt erhalten; ein Foto im Autorenordner (author.jpg) hat immer Vorrang.",
+      "none": "Es wurde kein Porträt gefunden.",
+      "errorType": "Bitte wähle ein JPEG-, PNG- oder WebP-Bild.",
+      "errorSize": "Das Bild ist größer als 8 MB.",
+      "source": {
+        "local": "Datei im Autorenordner",
+        "upload": "Upload",
+        "wikipedia": "Wikipedia",
+        "openlibrary": "Open Library",
+        "anilist": "AniList",
+        "comicvine": "ComicVine"
+      }
+    }
   },
   "library": {
     "view": {

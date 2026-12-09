@@ -36,6 +36,8 @@ type authorListJSON struct {
 	SeriesCount int           `json:"series_count"`
 	BookCount   int           `json:"book_count"` // visible volumes of their series plus their standalone volumes
 	Covers      []authorCover `json:"covers"`     // at most maxAuthorCovers
+	// PortraitURL is the portrait of the author (null if there is none); the version in it busts the browser cache.
+	PortraitURL *string `json:"portrait_url"`
 }
 
 const maxAuthorCovers = 3
@@ -110,15 +112,17 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(r)
+	a.lookPortraits(id)
 	sv, sargs := seriesVisible(u)
 	bv, bargs := bookVisible(u)
 	accs := map[int64]*authorAcc{}
-	acc := func(aid int64, name string, sortName, born, died *string) *authorAcc {
+	acc := func(aid int64, name string, sortName, born, died *string, image int64) *authorAcc {
 		x := accs[aid]
 		if x == nil {
 			x = &authorAcc{roles: map[string]bool{}, series: map[int64]bool{}, filed: map[int64]bool{}, typed: map[int64]bool{}}
 			x.ID, x.Name, x.Born, x.Died = aid, name, born, died
 			x.SortName = effectiveSortName(name, sortName)
+			x.PortraitURL = portraitURL(aid, image)
 			accs[aid] = x
 		}
 		return x
@@ -155,7 +159,7 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 
 	// Series: filed under the author (role ''), credited on the series, or holding a volume they are credited on.
 	rows, err := a.db.QueryContext(ctx, `
-		SELECT l.author_id, a.name, a.sort_name, a.born, a.died, l.series_id, l.role, s.title, s.sort_title
+		SELECT l.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, l.series_id, l.role, s.title, s.sort_title
 		FROM (
 			SELECT id AS series_id, author_id, '' AS role FROM series WHERE library_id = ? AND author_id IS NOT NULL
 			UNION SELECT sa.series_id, sa.author_id, sa.role FROM series_authors sa JOIN series s2 ON s2.id = sa.series_id WHERE s2.library_id = ?
@@ -170,15 +174,15 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for rows.Next() {
-		var aid, sid int64
+		var aid, sid, image int64
 		var name, role, title string
 		var sortName, born, died, sortTitle *string
-		if err := rows.Scan(&aid, &name, &sortName, &born, &died, &sid, &role, &title, &sortTitle); err != nil {
+		if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &sid, &role, &title, &sortTitle); err != nil {
 			rows.Close()
 			serverError(w, err)
 			return
 		}
-		x := acc(aid, name, sortName, born, died)
+		x := acc(aid, name, sortName, born, died, image)
 		if role == "" {
 			x.filed[sid] = true
 		} else {
@@ -207,7 +211,7 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 
 	// Standalone volumes.
 	rows, err = a.db.QueryContext(ctx, `
-		SELECT ba.author_id, a.name, a.sort_name, a.born, a.died, b.id, b.title, b.has_cover, COALESCE(b.cover_color, ''), ba.role
+		SELECT ba.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, b.id, b.title, b.has_cover, COALESCE(b.cover_color, ''), ba.role
 		FROM books b
 		JOIN book_authors ba ON ba.book_id = b.id
 		JOIN authors a ON a.id = ba.author_id
@@ -218,16 +222,16 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 	}
 	seenBook := map[[2]int64]bool{}
 	for rows.Next() {
-		var aid, bid int64
+		var aid, bid, image int64
 		var name, title, color, role string
 		var sortName, born, died *string
 		var has bool
-		if err := rows.Scan(&aid, &name, &sortName, &born, &died, &bid, &title, &has, &color, &role); err != nil {
+		if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &bid, &title, &has, &color, &role); err != nil {
 			rows.Close()
 			serverError(w, err)
 			return
 		}
-		x := acc(aid, name, sortName, born, died)
+		x := acc(aid, name, sortName, born, died, image)
 		x.roles[role] = true
 		if seenBook[[2]int64{aid, bid}] {
 			continue
@@ -294,6 +298,9 @@ type authorDetailJSON struct {
 	Died      *string  `json:"died"`
 	Website   *string  `json:"website"`
 	Roles     []string `json:"roles"`
+	// PortraitURL is the portrait (null if none); PortraitSource says where it comes from: local, upload or a provider id.
+	PortraitURL    *string `json:"portrait_url"`
+	PortraitSource string  `json:"portrait_source"`
 }
 
 type authorLibraryJSON struct {
@@ -314,8 +321,11 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	var au authorDetailJSON
 	var sortName *string
-	err := a.db.QueryRowContext(ctx, `SELECT id, name, sort_name, biography, born, died, website FROM authors WHERE id = ?`, id).
-		Scan(&au.ID, &au.Name, &sortName, &au.Biography, &au.Born, &au.Died, &au.Website)
+	var image int64
+	var checked sql.NullString
+	var locked bool
+	err := a.db.QueryRowContext(ctx, `SELECT id, name, sort_name, biography, born, died, website, image_version, image_source, image_checked_at, image_locked FROM authors WHERE id = ?`, id).
+		Scan(&au.ID, &au.Name, &sortName, &au.Biography, &au.Born, &au.Died, &au.Website, &image, &au.PortraitSource, &checked, &locked)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "author not found")
 		return
@@ -325,6 +335,7 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	au.SortName = effectiveSortName(au.Name, sortName)
+	au.PortraitURL = portraitURL(au.ID, image)
 	items, err := a.shelfItems(r, itemScope{authorID: id})
 	if err != nil {
 		serverError(w, err)
@@ -333,6 +344,10 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 	if len(items) == 0 {
 		writeError(w, http.StatusNotFound, "author not found")
 		return
+	}
+
+	if a.meta != nil && !checked.Valid && au.PortraitSource == "" && !locked {
+		a.meta.QueuePortrait(au.ID, false) // looked up in the background, never on this request
 	}
 
 	// Roles on what the user sees; an author filed on a series without any role is simply "author".

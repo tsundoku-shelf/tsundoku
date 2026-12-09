@@ -1,0 +1,108 @@
+{
+ "searchinfo": {
+  "search": "Terry Pratchett"
+ },
+ "search": [
+  {
+   "id": "Q46248",
+   "title": "Q46248",
+   "pageid": 46248,
+   "concepturi": "http://www.wikidata.org/entity/Q46248",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q46248",
+   "display": {
+    "label": {
+     "value": "Terry Pratchett",
+     "language": "en"
+    },
+    "description": {
+     "value": "English fantasy author (1948–2015)",
+     "language": "en"
+    }
+   },
+   "label": "Terry Pratchett",
+   "description": "English fantasy author (1948–2015)",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "Terry Pratchett"
+   }
+  },
+  {
+   "id": "Q9000001",
+   "title": "Q9000001",
+   "pageid": 9000001,
+   "concepturi": "http://www.wikidata.org/entity/Q9000001",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q9000001",
+   "display": {
+    "label": {
+     "value": "Terry Pratchett",
+     "language": "en"
+    },
+    "description": {
+     "value": "English footballer",
+     "language": "en"
+    }
+   },
+   "label": "Terry Pratchett",
+   "description": "English footballer",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "Terry Pratchett"
+   }
+  },
+  {
+   "id": "Q9000002",
+   "title": "Q9000002",
+   "pageid": 9000002,
+   "concepturi": "http://www.wikidata.org/entity/Q9000002",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q9000002",
+   "display": {
+    "label": {
+     "value": "Terry Pratchett's Discworld",
+     "language": "en"
+    },
+    "description": {
+     "value": "novel series",
+     "language": "en"
+    }
+   },
+   "label": "Terry Pratchett's Discworld",
+   "description": "novel series",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "Terry Pratchett's Discworld"
+   }
+  },
+  {
+   "id": "Q9000003",
+   "title": "Q9000003",
+   "pageid": 9000003,
+   "concepturi": "http://www.wikidata.org/entity/Q9000003",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q9000003",
+   "display": {
+    "label": {
+     "value": "Terry Prattchett",
+     "language": "en"
+    },
+    "description": {
+     "value": "English author",
+     "language": "en"
+    }
+   },
+   "label": "Terry Prattchett",
+   "description": "English author",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "Terry Prattchett"
+   }
+  }
+ ],
+ "success": 1
+}

@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -765,12 +766,12 @@ func (w *writer) applyAuthorNFOs(ctx context.Context, nfos map[string]*nfo.Autho
 			sort = sortName(name)
 		}
 		q := `UPDATE authors SET sort_name = ?, biography = COALESCE(?, biography), born = COALESCE(?, born),
-		             died = COALESCE(?, died), website = COALESCE(?, website), nfo_mtime = ?
+		             died = COALESCE(?, died), website = COALESCE(?, website), nfo_mtime = ?, external_ids = COALESCE(?, external_ids)
 		      WHERE name = ?`
 		if !force {
 			q += ` AND COALESCE(nfo_mtime, 0) <> ?`
 		}
-		args := []any{sort, nullStr(a.Biography), nullStr(a.Born), nullStr(a.Died), nullStr(a.Website), mt, name}
+		args := []any{sort, nullStr(a.Biography), nullStr(a.Born), nullStr(a.Died), nullStr(a.Website), mt, externalIDs(a.IDs), name}
 		if !force {
 			args = append(args, mt)
 		}
@@ -779,4 +780,22 @@ func (w *writer) applyAuthorNFOs(ctx context.Context, nfos map[string]*nfo.Autho
 		}
 	}
 	return nil
+}
+
+// externalIDs turns the <uniqueid> entries of author.nfo into a JSON object (type -> value), nil if there are none.
+func externalIDs(ids []nfo.ProviderID) any {
+	m := map[string]string{}
+	for _, id := range ids {
+		if t, v := strings.ToLower(strings.TrimSpace(id.Type)), strings.TrimSpace(id.Value); t != "" && v != "" {
+			m[t] = v
+		}
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil
+	}
+	return string(b)
 }

@@ -1,4 +1,4 @@
-import { api, type Paged } from '../../api'
+import { api, apiForm, type Paged } from '../../api'
 import type { LibraryItem } from '../shelf/entries'
 
 /** The cover of one work of an author, as the shelf uses it: the first volume of a series or a standalone volume. */
@@ -19,6 +19,8 @@ export type AuthorSummary = {
   book_count: number
   /** At most three. */
   covers: AuthorCover[]
+  /** Versioned address of the portrait, null if there is none. */
+  portrait_url: string | null
 }
 
 export type AuthorDetail = {
@@ -30,7 +32,16 @@ export type AuthorDetail = {
   died: string | null
   website: string | null
   roles: string[]
+  portrait_url: string | null
+  /** Where the portrait comes from: local (a file in the author folder), upload, wikipedia, openlibrary, anilist, comicvine; '' if none. */
+  portrait_source: string
 }
+
+/** What the portrait endpoints answer after a change. */
+export type PortraitState = { portrait_url: string | null; portrait_source: string; locked: boolean }
+
+export const PORTRAIT_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+export const PORTRAIT_MAX_BYTES = 8 << 20
 
 /** GET /authors/{id}: the author, the libraries their works are in, and the works as shelf items (all libraries mixed). */
 export type AuthorPageData = {
@@ -87,3 +98,13 @@ export function letterOf(sortName: string): string {
     .toLocaleUpperCase()
   return /^[A-Z]$/.test(c) ? c : '#'
 }
+
+export function uploadPortrait(id: number, file: File): Promise<PortraitState> {
+  const form = new FormData()
+  form.append('file', file)
+  return apiForm<PortraitState>('POST', `/authors/${id}/portrait`, form)
+}
+
+export const removePortrait = (id: number) => api<PortraitState>('DELETE', `/authors/${id}/portrait`)
+
+export const refetchPortrait = (id: number) => api<PortraitState>('POST', `/authors/${id}/portrait/refetch`)

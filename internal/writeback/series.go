@@ -67,6 +67,11 @@ func (w *Writer) WriteSeries(ctx context.Context, id int64) (Outcome, error) {
 		} else if aout == Wrote {
 			out = Wrote
 		}
+		if pout, perr := w.writeAuthorPortrait(ctx, &s); perr != nil {
+			w.log().Warn("writeback: author portrait", "series", id, "err", perr)
+		} else if pout == Wrote {
+			out = Wrote
+		}
 	}
 	return out, nil
 }

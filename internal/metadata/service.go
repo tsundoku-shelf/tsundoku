@@ -57,8 +57,9 @@ type Service struct {
 	Log                *slog.Logger
 	Now                func() time.Time
 
-	images imageFetcher
-	wg     sync.WaitGroup
+	images    imageFetcher
+	portraits portraitQueue
+	wg        sync.WaitGroup
 }
 
 // NewService creates a Service with an empty provider registry.
@@ -108,6 +109,11 @@ func (s *Service) Start(ctx context.Context) {
 	go func() {
 		defer s.wg.Done()
 		s.maintain(ctx)
+	}()
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		s.portraitWorker(ctx)
 	}()
 }
 
@@ -301,6 +307,9 @@ func (s *Service) AfterScan(ctx context.Context, libID int64) {
 	if err := s.DB.QueryRowContext(ctx, `SELECT kind FROM libraries WHERE id = ?`, libID).Scan(&kind); err != nil {
 		return
 	}
+	if _, err := s.QueueLibraryPortraits(ctx, libID, false); err != nil && ctx.Err() == nil {
+		s.log().Error("metadata: queue author portraits", "library", libID, "err", err)
+	}
 	jobs, ok, err := s.libraryJobs(ctx, MediaType(kind))
 	if err != nil || !ok {
 		if err != nil && ctx.Err() == nil {
@@ -326,6 +335,10 @@ func (s *Service) RefreshLibrary(ctx context.Context, libID int64) (int, error) 
 	var kind string
 	if err := s.DB.QueryRowContext(ctx, `SELECT kind FROM libraries WHERE id = ?`, libID).Scan(&kind); err != nil {
 		return 0, err
+	}
+	// Author portraits are part of a refresh (looked up in the background, by the portrait worker).
+	if _, err := s.QueueLibraryPortraits(ctx, libID, true); err != nil {
+		s.log().Error("metadata: queue author portraits", "library", libID, "err", err)
 	}
 	jobs, ok, err := s.libraryJobs(ctx, MediaType(kind))
 	if err != nil {

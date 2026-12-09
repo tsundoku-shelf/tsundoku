@@ -1,0 +1,4 @@
+{"numFound":2,"start":0,"numFoundExact":true,"docs":[
+ {"key":"OL100A","type":"author","name":"Anna Example","birth_date":"1970","work_count":3},
+ {"key":"OL200A","type":"author","name":"Anna Example","birth_date":"1985","work_count":4}
+]}

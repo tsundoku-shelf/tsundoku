@@ -176,6 +176,8 @@
   --mono-pattern: none;
   --mono-font: var(--font-display);
   --mono-weight: 500;
+  --mono-img-filter: none;
+  --mono-img-dots: none;
   --au-align: left;
 
   /* Shelf board */

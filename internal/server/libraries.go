@@ -18,6 +18,7 @@ import (
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/organise"
 )
 
@@ -29,6 +30,8 @@ type libraryAPI struct {
 	dataDir string
 	// organise reports a running organise on the library list; may be nil.
 	organise *organise.Service
+	// meta looks up author portraits in the background; may be nil.
+	meta *metadata.Service
 }
 
 func (a *libraryAPI) routes(r chi.Router) {
@@ -48,6 +51,10 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/libraries/{id}/items", a.listItems)
 	r.Get("/libraries/{id}/authors", a.listAuthors)
 	r.Get("/authors/{id}", a.getAuthor)
+	r.Get("/authors/{id}/portrait", a.authorPortrait)
+	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/portrait", a.uploadAuthorPortrait)
+	r.With(requireRole(auth.RoleLibrarian)).Delete("/authors/{id}/portrait", a.deleteAuthorPortrait)
+	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/portrait/refetch", a.refetchAuthorPortrait)
 	r.Put("/series/{id}/read", a.putSeriesRead)
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)

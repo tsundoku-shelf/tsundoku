@@ -22,7 +22,7 @@ function Portrait({ author }: { author: AuthorSummary }) {
             </span>
           ))}
         </span>
-        <Monogram name={author.name} className="au-plate" />
+        <Monogram name={author.name} portrait={author.portrait_url} className="au-plate" />
       </span>
     </Link>
   )

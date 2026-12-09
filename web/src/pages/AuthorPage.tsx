@@ -3,6 +3,9 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api'
+import { atLeast, useAuth } from '../auth'
+import { PencilIcon } from '../components/icons'
+import { PortraitSheet } from '../components/authors/PortraitSheet'
 import { authorQuery, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
 import { Monogram } from '../components/authors/Monogram'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
@@ -69,6 +72,8 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
   const picture = pictureOf(items)
   const [failed, setFailed] = useState<string | null>(null)
   const hint = sortHint(author)
+  const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
+  const [sheet, setSheet] = useState(false)
   const bits = [author.born && t('authors.born', { date: formatDate(author.born, i18n.language) }), author.died && t('authors.died', { date: formatDate(author.died, i18n.language) })].filter(Boolean).join(' · ')
   const site = /^https?:\/\//i.test(author.website ?? '') ? author.website! : ''
   const host = site ? new URL(site).hostname.replace(/^www\./, '') : ''
@@ -82,7 +87,15 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
           <span className="hero-veil" aria-hidden="true" />
         </>
       )}
-      <Monogram name={author.name} className="au-hero-plate" />
+      <div className="au-hero-portrait">
+        <Monogram name={author.name} portrait={author.portrait_url} className="au-hero-plate" />
+        {canEdit && (
+          <button type="button" className="btn au-portrait-edit" aria-label={t('authors.portrait.edit')} title={t('authors.portrait.edit')} onClick={() => setSheet(true)}>
+            <PencilIcon />
+          </button>
+        )}
+      </div>
+      {sheet && <PortraitSheet author={author} onClose={() => setSheet(false)} />}
       <div className="hero-text">
         <div className="hero-kicker">
           <span className="page-meta">

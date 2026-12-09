@@ -189,6 +189,8 @@
   --mono-pattern: radial-gradient(rgb(17 17 17 / 0.28) 1.2px, transparent 1.5px);
   --mono-font: var(--font-display);
   --mono-weight: 700;
+  --mono-img-filter: grayscale(1) contrast(1.12) brightness(1.04); /* photos in black and white, with the halftone dots over them */
+  --mono-img-dots: radial-gradient(rgb(17 17 17 / 0.34) 1.1px, transparent 1.5px) 0 0 / 5px 5px;
   --au-align: center;
   --au-hero-clear: calc(34% + 8px); /* the author header keeps its text out of the picture strip */
 

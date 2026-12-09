@@ -386,7 +386,30 @@
     "noBio": "No biography.",
     "more": "Show more",
     "less": "Show less",
-    "website": "Website"
+    "website": "Website",
+    "portrait": {
+      "title": "Author portrait",
+      "edit": "Change portrait",
+      "current": "Portrait",
+      "empty": "No portrait yet",
+      "from": "Source: {{source}}",
+      "upload": "Upload picture",
+      "refetch": "Look up again",
+      "remove": "Remove",
+      "removeAsk": "Remove the portrait? It is not looked up again until you ask.",
+      "note": "JPEG, PNG or WebP, up to 8 MB. An uploaded picture is kept; a photo in the author folder (author.jpg) always takes precedence.",
+      "none": "No portrait was found.",
+      "errorType": "Please choose a JPEG, PNG or WebP image.",
+      "errorSize": "The picture is larger than 8 MB.",
+      "source": {
+        "local": "File in the author folder",
+        "upload": "Upload",
+        "wikipedia": "Wikipedia",
+        "openlibrary": "Open Library",
+        "anilist": "AniList",
+        "comicvine": "ComicVine"
+      }
+    }
   },
   "library": {
     "view": {
