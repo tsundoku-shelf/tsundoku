@@ -846,6 +846,80 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	return out, nil
 }
 
+// CandidateDetails fetches the full record of one search candidate (the search answers only carry a
+// short excerpt of the summary) through the provider's cached, rate-limited client. The result has
+// the fields the details sheet shows; Score is not set.
+func (s *Service) CandidateDetails(ctx context.Context, t Target, provider, externalID string) (*Candidate, error) {
+	externalID = strings.TrimSpace(externalID)
+	if externalID == "" || len(externalID) > 200 {
+		return nil, bad("id", "id is required")
+	}
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.activeProvider(ctx, info, provider)
+	if err != nil {
+		return nil, err
+	}
+	var c Candidate
+	var common *Common
+	if t.Type == TargetSeries {
+		sm, err := a.Provider.GetSeries(ctx, externalID)
+		if err != nil && a.Info.Capabilities.SeriesViaBooks && !errors.Is(err, ErrUnsupported) {
+			// The hit may be a single book that stands in for a series.
+			if bm, err2 := a.Provider.GetBook(ctx, externalID); err2 == nil {
+				common, c.Pages, c.Series, c.SeriesIndex = &bm.Common, bm.PageCount, bm.SeriesName, bm.SeriesIndex
+				if bm.ISBN != "" {
+					c.ISBNs = []string{bm.ISBN}
+				}
+				err = nil
+			}
+		}
+		if err != nil {
+			return nil, s.detailsError(a, err)
+		}
+		if common == nil {
+			common, c.SeriesCount = &sm.Common, sm.TotalVolumes
+		}
+	} else {
+		bm, err := a.Provider.GetBook(ctx, externalID)
+		if err != nil {
+			return nil, s.detailsError(a, err)
+		}
+		common, c.Pages, c.Series, c.SeriesIndex = &bm.Common, bm.PageCount, bm.SeriesName, bm.SeriesIndex
+		if bm.ISBN != "" {
+			c.ISBNs = []string{bm.ISBN}
+		}
+	}
+	f := common.fields()
+	c.Provider, c.ExternalID, c.Title, c.AltTitles = provider, externalID, f.Title, f.AltTitles
+	c.Summary, c.Publisher, c.Language, c.Year, c.CoverURL = f.Summary, f.Publisher, f.Language, f.Year, f.Cover
+	for _, p := range f.Authors {
+		if p.Role == RoleAuthor || p.Role == RoleWriter {
+			c.Authors = append(c.Authors, p.Name)
+		}
+	}
+	for _, l := range common.Links {
+		if l.URL != "" && (strings.HasPrefix(l.URL, "https://") || strings.HasPrefix(l.URL, "http://")) {
+			c.URL = l.URL
+			break
+		}
+	}
+	return &c, nil
+}
+
+func (s *Service) detailsError(a Active, err error) error {
+	if errors.Is(err, ErrUnsupported) || errors.Is(err, ErrNotFound) {
+		return ErrNotFound
+	}
+	var rl *RateLimitedError
+	if errors.As(err, &rl) {
+		s.suspendFor(a, err)
+	}
+	return &SearchError{Provider: a.Info.Name, Err: err}
+}
+
 // SearchError is a failed live search; Temporary tells whether trying again later may help.
 type SearchError struct {
 	Provider string
