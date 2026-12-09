@@ -317,6 +317,10 @@ export type VolumesStatus = {
   /** Only for librarians and admins. */
   watched_by?: string
   can_watch: boolean
+  /** The metadata says the series is over. */
+  finished: boolean
+  /** Nothing missing and nothing announced (needs volume information). */
+  complete: boolean
   /** The state a request of this user starts in. */
   request_status: RequestStatus
 }

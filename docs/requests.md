@@ -383,6 +383,12 @@ switch it (readers may request volumes, and see a note that the series is watche
 The **baseline** is the highest volume number that exists when watching begins (in the library, or released per
 metadata); it is set by the first check if nothing was known yet. Gaps below it stay a manual "Request missing".
 
+**Finished series**: when the metadata status is `ended` and the series is complete (volume information known, nothing
+missing, nothing announced), the watch is switched off automatically (in `CheckSeries`, so by the hourly pass and
+after each metadata job), and `can_watch` is false so the switch is hidden. A finished series with gaps shows a
+"Load missing volumes" button (`POST /series/{id}/request-missing`) instead of the switch. An unknown status never
+counts as finished.
+
 The watcher (`requests.Service.CheckWatched`, started with the server) runs hourly: it queues a metadata refresh for
 each watched series that has not been refreshed for 24 hours, and checks every watched series. It is also called
 right after a metadata job of a series (`metadata.Service.AfterSeriesRefresh`) and when watching is switched on.
@@ -395,7 +401,7 @@ are `approved`, in the name of whoever switched watching on (the first active ad
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /series/{id}/volumes-status` | `total`, `checked_at`, `owned`, `missing`, `requested` (`number`, `request_id`, `status`, `progress`, `mine`), `announced` (`number`, `date`), `watched`, `watched_by` (staff), `can_watch`, `request_status` |
+| `GET /series/{id}/volumes-status` | `total`, `checked_at`, `owned`, `missing`, `requested` (`number`, `request_id`, `status`, `progress`, `mine`), `announced` (`number`, `date`), `watched`, `watched_by` (staff), `can_watch`, `finished` (metadata status `ended`), `complete` (nothing missing or announced), `request_status` |
 | `POST /series/{id}/request-missing` | `{"numbers": [..]}` (default: all missing; at most 200). One request per volume, started like any request (pending, or approved for staff and `auto_approve_requests`). Numbers that are not missing are returned in `skipped`. 201 if something was created, else 200: `created`, `existing`, `skipped` |
 | `PUT /series/{id}/watch` | `{"on": bool}`; librarian, admin |
 | `GET /requests/watched` | watched series the user may see with `next` (the next announced volume) and `missing`; librarian, admin |

@@ -1094,6 +1094,8 @@
       "announced": "Announced",
       "announcedFetch": "Announced, will be fetched",
       "requestMissing": "Request missing ({{n}})",
+      "loadMissing_one": "Load {{count}} missing volume",
+      "loadMissing_other": "Load {{count}} missing volumes",
       "requestedDone_one": "{{count}} volume requested.",
       "requestedDone_other": "{{count}} volumes requested.",
       "requestedDonePending_one": "{{count}} volume requested; it waits for approval.",

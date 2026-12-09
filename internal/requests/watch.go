@@ -191,6 +191,11 @@ func (s *Service) CheckSeries(ctx context.Context, seriesID int64) ([]*Request, 
 		return nil, nil
 	}
 	plan := v.Plan(s.now())
+	if v.Finished() && plan.Complete(v.Info) {
+		// A finished series with nothing missing or announced has nothing left to wait for.
+		slog.Info("requests: watch of a finished, complete series switched off", "series", seriesID)
+		return nil, s.Store.SetWatch(ctx, seriesID, 0, false, s.now())
+	}
 	if w.Baseline == nil {
 		// Watching began before anything was known: what exists now is the starting point.
 		_, err := s.Store.DB.ExecContext(ctx, `UPDATE series_watch SET baseline = ? WHERE series_id = ? AND baseline IS NULL`,
