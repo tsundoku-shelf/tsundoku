@@ -442,6 +442,26 @@ dependencies.
 Signals that are unknown on either side are left out and the rest scaled up. An equal ISBN is certain
 (1.0). A poor title is never rescued by author and year.
 
+**Language.** The query language is the entry's own, else the most common language of its books; a
+manual search falls back to the UI language (`lang` parameter of `.../metadata/search`). If it and the
+candidate's `language` (ISO 639-1) are both known and differ, the score is multiplied by 0.85, so the
+edition in the right language ranks first and an exact title in another language drops below the
+auto-apply threshold, but stays far above unrelated titles. An unknown language on either side changes
+nothing. Every hit row in the Identify dialog shows the language as a tag (highlighted when it is the
+searched language) and the publisher.
+
+Which providers know the language of a hit: Google Books (`volumeInfo.language`), Open Library (the
+`language` list, if it has one entry), DNB (MARC 041/008), ISBNdb (`language`), Bücherserien.de (German),
+Metron (US publisher list, English). ComicVine has no language field and lists editions of every
+country, so it is derived (`metadata.DetectLanguage`): first an explicit phrase in the description
+("German language edition of ..."), then the publisher (`metadata.PublisherLanguage`: a list of known
+publishers; company forms such as GmbH or Ediciones are weak hints; ambiguous names such as "Panini" or
+"Tokyopop" stay empty), then a stopword guess over titles and description (`metadata.GuessLanguage`,
+de/en/fr/es/it/nl, needs 8 words). Otherwise it is unknown, never "en" by default. MangaDex, Kitsu,
+AniList and MangaUpdates describe the work, not an edition, so they give no language (MangaDex's
+`originalLanguage` is the language of the original, not of an edition). Thalia and Hardcover/Apple Books
+searches carry no language either.
+
 | Result | Condition | Status |
 |---|---|---|
 | applied automatically | best score at least **0.90** and at least **0.05** ahead of the runner-up, or the only ISBN match | `auto` |

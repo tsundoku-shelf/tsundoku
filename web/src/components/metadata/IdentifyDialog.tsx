@@ -36,7 +36,7 @@ export function IdentifyDialog({
   /** Called after a candidate was taken as the match. */
   onChosen?: (c: Candidate, providerName: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   // "all" asks every provider at once; a provider ID asks that one only.
   const [provider, setProvider] = useState<string>(providers.length > 1 ? ALL : providers[0]?.id ?? '')
@@ -52,7 +52,7 @@ export function IdentifyDialog({
   const results = useQueries({
     queries: active.map((p) => ({
       queryKey: ['metadata', 'search', type, id, p.id, submitted],
-      queryFn: () => api<{ items: Candidate[] }>('GET', `${base(type, id)}/metadata/search?provider=${encodeURIComponent(p.id)}&q=${encodeURIComponent(submitted!)}`),
+      queryFn: () => api<{ items: Candidate[]; language?: string }>('GET', `${base(type, id)}/metadata/search?provider=${encodeURIComponent(p.id)}&q=${encodeURIComponent(submitted!)}&lang=${encodeURIComponent((i18n.resolvedLanguage ?? i18n.language).slice(0, 2))}`),
       enabled: submitted != null,
       staleTime: 5 * 60_000,
       retry: false,
@@ -61,6 +61,8 @@ export function IdentifyDialog({
   const fetching = results.some((r) => r.isFetching)
   const pending = results.some((r) => r.isPending && r.fetchStatus !== 'idle')
   const rank = new Map(providers.map((p, i) => [p.id, i]))
+  // The language the server ranked for (the entry's own, else the UI language).
+  const preferredLanguage = results.find((r) => r.data?.language)?.data?.language
   const merged = results.flatMap((r) => r.data?.items ?? [])
   // Most relevant first; the scorer is the same for every provider, so the scores compare. A tie goes to the provider the person listed first.
   merged.sort((x, y) => y.score - x.score || (rank.get(x.provider) ?? 0) - (rank.get(y.provider) ?? 0))
@@ -169,6 +171,7 @@ export function IdentifyDialog({
                 kind={type}
                 targetId={id}
                 provider={names.get(c.provider)}
+                preferredLanguage={preferredLanguage}
                 stacked
                 prefetch={type === 'series' && i < 3 && !providers.find((p) => p.id === c.provider)?.scraper}
                 actions={

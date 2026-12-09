@@ -199,6 +199,7 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 			c.Publisher = v.Publisher.Name
 		}
 		c.AltTitles = aliases(v.Aliases, c.Title)
+		c.Language = metadata.DetectLanguage(c.Publisher, v.Deck, c.Title)
 		out = append(out, c)
 	}
 	return out, nil
@@ -242,7 +243,8 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 		m.Publisher = strings.TrimSpace(v.Publisher.Name)
 	}
 	m.TotalVolumes = v.CountIssues
-	m.Language = "en"
+	// ComicVine has no language field and lists editions of all countries: derive it, or leave it unknown.
+	m.Language = metadata.DetectLanguage(m.Publisher, v.Description, v.Deck, m.Title)
 	if u := v.Image.best(); u != "" {
 		m.CoverURLs = []string{u}
 	}
@@ -387,7 +389,8 @@ func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetada
 	if len(b.ReleaseDate) >= 4 {
 		b.Year, _ = strconv.Atoi(b.ReleaseDate[:4])
 	}
-	b.Language = "en"
+	// An issue has neither publisher nor language here: only its own texts can tell.
+	b.Language = metadata.DetectLanguage("", is.Description, b.Title)
 	if u := is.Image.best(); u != "" {
 		b.CoverURLs = []string{u}
 	}

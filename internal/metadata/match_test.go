@@ -92,3 +92,33 @@ func TestScoreYearAndAuthors(t *testing.T) {
 		t.Errorf("title only: %.2f", s)
 	}
 }
+
+func TestScoreLanguage(t *testing.T) {
+	q := metadata.Query{Title: "Bleach", Language: "de", MediaType: metadata.MediaManga}
+	de, en, unknown := cand("de", "Bleach", 2006), cand("en", "Bleach", 2006), cand("x", "Bleach", 2006)
+	de.Language, en.Language = "de", "en"
+	sd, se, su := metadata.Score(q, de), metadata.Score(q, en), metadata.Score(q, unknown)
+	if sd != 1 || su != 1 || se >= sd || se < 0.8 {
+		t.Errorf("de %.2f en %.2f unknown %.2f", sd, se, su)
+	}
+	if other := metadata.Score(q, cand("o", "Naruto", 2006)); other >= se {
+		t.Errorf("an unrelated title (%.2f) must stay below the other-language edition (%.2f)", other, se)
+	}
+	if s := metadata.Score(metadata.Query{Title: "Bleach"}, en); s != 1 {
+		t.Errorf("no query language: %.2f", s)
+	}
+	q.ISBN = "9783551762290"
+	en.ISBNs = []string{"9783551762290"}
+	if s := metadata.Score(q, en); s != 1 {
+		t.Errorf("an ISBN match stays certain: %.2f", s)
+	}
+}
+
+func TestDecideLanguage(t *testing.T) {
+	de, en := cand("de", "Bleach", 2006), cand("en", "Bleach", 2006)
+	de.Language, en.Language = "de", "en"
+	d := metadata.Decide(metadata.Query{Title: "Bleach", Language: "de"}, []metadata.Candidate{en, de}, metadata.DefaultThresholds)
+	if d.Status != metadata.MatchAuto || d.Best.ExternalID != "de" {
+		t.Errorf("%s %+v", d.Status, d.Best)
+	}
+}

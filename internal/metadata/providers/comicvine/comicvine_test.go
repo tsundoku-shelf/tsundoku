@@ -237,7 +237,7 @@ func TestGetBook(t *testing.T) {
 		t.Fatal(err)
 	}
 	if b.ExternalID != "300001" || b.Title != "Chapter One" || b.Summary != "Alana and Marko run." || b.ReleaseDate != "2012-03-14" || b.Year != 2012 ||
-		b.SeriesName != "Saga" || b.SeriesIndex == nil || *b.SeriesIndex != 1 || !slices.Equal(b.CoverURLs, []string{"https://cv/saga1.jpg"}) || b.Language != "en" {
+		b.SeriesName != "Saga" || b.SeriesIndex == nil || *b.SeriesIndex != 1 || !slices.Equal(b.CoverURLs, []string{"https://cv/saga1.jpg"}) || b.Language != "" {
 		t.Errorf("%+v", b)
 	}
 	want := []metadata.Person{{Name: "Brian K. Vaughan", Role: "writer"}, {Name: "Fiona Staples", Role: "penciller"}, {Name: "Fiona Staples", Role: "inker"},

@@ -124,6 +124,8 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 	}
 	qu.Authors = names
 	info.Query = qu
+	// The language of the series or book, else the most common one of its books.
+	info.Query.Language = preferredLanguage(ctx, q, info)
 	return info, nil
 }
 

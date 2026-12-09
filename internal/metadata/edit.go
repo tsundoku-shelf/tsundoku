@@ -781,6 +781,19 @@ func (s *Service) activeProvider(ctx context.Context, info *targetInfo, id strin
 	return active[i], nil
 }
 
+// SearchLanguage is the language (ISO 639-1) a manual search of the entry ranks for: the entry's own,
+// else the most common one of its books, else the one in ctx (see WithLanguage); "" if unknown.
+func (s *Service) SearchLanguage(ctx context.Context, t Target) (string, error) {
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return "", err
+	}
+	if info.Query.Language == "" {
+		return LanguageFrom(ctx), nil
+	}
+	return info.Query.Language, nil
+}
+
 // MaxSearchResults is how many candidates a manual search returns.
 const MaxSearchResults = 20
 
@@ -795,6 +808,10 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	a, err := s.activeProvider(ctx, info, provider)
 	if err != nil {
 		return nil, err
+	}
+	if info.Query.Language == "" {
+		// Nothing known about the entry: the language the person uses (see WithLanguage).
+		info.Query.Language = LanguageFrom(ctx)
 	}
 	query := info.Query
 	if q = strings.TrimSpace(q); q != "" {

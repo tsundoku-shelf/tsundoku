@@ -72,12 +72,22 @@ func Score(q Query, c Candidate) float64 {
 	if title < 0.5 {
 		s = min(s, title)
 	}
+	if ql, cl := LanguageCode(q.Language), LanguageCode(c.Language); ql != "" && cl != "" && ql != cl {
+		// The same title in another language is another edition: it ranks below the one in the
+		// library's language, but far above unrelated titles. Unknown on either side changes nothing.
+		s *= languageMismatchFactor
+	}
 	if c.FromBook {
 		// A single book standing in for a series must match the title nearly exactly to be applied.
 		s *= fromBookFactor
 	}
 	return s
 }
+
+// languageMismatchFactor scales the score of a candidate known to be in another language than the
+// query. It keeps an exact title (1.0) below the auto-apply threshold of 0.90, so that a hit in the
+// right language wins or the person decides, but above the "none" threshold.
+const languageMismatchFactor = 0.85
 
 // fromBookFactor scales the score of a standalone book found by series search: with Auto at 0.90
 // the title has to be about 95% similar.

@@ -1489,6 +1489,8 @@
       "publisher": "Publisher",
       "pages": "Pages",
       "language": "Language",
+      "languageTag": "Language: {{name}}",
+      "languageMatch": "Language: {{name}} (matches this entry)",
       "volumes_one": "{{count}} volume",
       "volumes_other": "{{count}} volumes",
       "volume": "Volume {{index}}",

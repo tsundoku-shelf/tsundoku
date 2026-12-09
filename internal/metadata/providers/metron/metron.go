@@ -172,6 +172,7 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		if s.Publisher != nil {
 			c.Publisher = s.Publisher.Name
 		}
+		c.Language = "en" // Metron lists the US market only (see GetSeries)
 		out = append(out, c)
 	}
 	return out, nil

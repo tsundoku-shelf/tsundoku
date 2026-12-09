@@ -1489,6 +1489,8 @@
       "publisher": "Verlag",
       "pages": "Seiten",
       "language": "Sprache",
+      "languageTag": "Sprache: {{name}}",
+      "languageMatch": "Sprache: {{name}} (passt zu diesem Eintrag)",
       "volumes_one": "{{count}} Band",
       "volumes_other": "{{count}} Bände",
       "volume": "Band {{index}}",
