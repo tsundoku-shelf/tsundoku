@@ -11,6 +11,11 @@
 {"word": "Quatschkopf", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["(umgangssprachlich) alberner Mensch; Spaßvogel"]}]}
 {"word": "Qux", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Dummy"]}]}
 {"word": "Ross", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Pferd"], "tags": ["obsolete"]}, {"glosses": ["Plural von Ros"]}]}
+{"word": "weiß", "lang": "Deutsch", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["eine unbunte Farbe habend"]}], "forms": [{"form": "weißer", "tags": ["positive"]}]}
+{"word": "wissen", "lang": "Deutsch", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["Kenntnis von etwas haben"]}], "forms": [{"form": "weiß", "tags": ["present", "first-person", "singular"]}, {"form": "wusste", "tags": ["preterite"]}]}
+{"word": "Retter", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["jemand, der jemanden oder etwas rettet"]}]}
+{"word": "groß", "lang": "Deutsch", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["von beträchtlicher Ausdehnung"]}]}
+{"word": "Straße", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["befestigter Verkehrsweg"]}]}
 {"redirect": "Hunde", "from": "Hündchen"}
 {"word": "go", "lang": "Englisch", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["gehen, fahren"]}, {"glosses": ["funktionieren (Maschine)"]}]}
 {"word": "to walk", "lang": "Englisch", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["zu Fuß gehen, wandern, spazieren"]}]}

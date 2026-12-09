@@ -27,7 +27,7 @@ type Row<T> =
 /** Heights measured so far, per kind of row and breakpoint: later rows are estimated with them, so the scrollbar is
  * right (and a restored scroll position lands where it was) before they are rendered. */
 const known = new Map<string, number>()
-const FALLBACK: Record<string, number> = { shelf: 262, head: 44, note: 40, wait: 262 }
+const FALLBACK: Record<string, number> = { shelf: 292, head: 44, note: 40, wait: 292 }
 const sizeKey = (kind: string, compact: boolean) => `${kind}${compact ? 'c' : 'd'}`
 
 /**

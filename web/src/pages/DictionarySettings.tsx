@@ -70,6 +70,7 @@ function Language({ d }: { d: DictionaryStatus }) {
           </span>
         )}
         {d.state === 'installed' && !d.hints && <span className="row-hint">{t('dictionary.noHints')}</span>}
+        {d.state === 'installed' && d.hints && d.hints_outdated && <span className="row-hint">{t('dictionary.outdatedHints')}</span>}
         {d.state === 'installed' && d.hints && !d.translations && <span className="row-hint">{t('dictionary.noTranslations')}</span>}
         {d.state === 'not_installed' && <span className="row-hint">{t('dictionary.notInstalledHint')}</span>}
         {d.state === 'installing' && (

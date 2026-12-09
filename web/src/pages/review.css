@@ -57,7 +57,10 @@
 .cs-facts { font-size: 13.5px; gap: 8px; padding: 14px 0; border-block: var(--ui-line); }
 .cs-facts > div { grid-template-columns: 110px minmax(0, 1fr); }
 .cs-summary h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
-.cs-summary p { margin: 0; line-height: 1.55; font-size: 14px; }
+.cs-summary .summary { max-width: 68ch; line-height: 1.6; font-size: 14.5px; }
+.cs-summary.loading .summary { animation: cs-pulse 1.2s ease-in-out infinite; }
+@keyframes cs-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .cs-summary.loading .summary { animation: none; opacity: 0.7; } }
 .cand-facts { display: grid; margin: 0; }
 .cand-facts dt { color: var(--muted); }
 .cand-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

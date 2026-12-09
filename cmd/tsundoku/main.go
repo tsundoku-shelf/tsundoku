@@ -127,6 +127,14 @@ func run() error {
 			slog.Info("cover colours: backfilled", "books", n)
 		}
 	}()
+	// Manga and comic series without a picture get one cut from their cover.
+	go func() {
+		if n, err := library.BackfillGeneratedBanners(ctx, database, cfg.DataDir); err != nil && ctx.Err() == nil {
+			slog.Warn("series pictures: backfill failed", "err", err)
+		} else if n > 0 {
+			slog.Info("series pictures: made from covers", "series", n)
+		}
+	}()
 	defer func() {
 		stop() // cancel running scans and metadata jobs, also when the server failed to start
 		scans.Wait()

@@ -221,8 +221,12 @@ export type Series = {
   volume_covers?: string[]
   /** Cover colours ("#rrggbb", "" if unknown) of the same volumes. Series lists only. */
   volume_colors?: string[]
+  /** Own titles of the same volumes ("" for none or the series title); shown on colour spines. Series lists only. */
+  volume_titles?: string[]
   /** Version of the series picture (a wide image, banner.* / fanart.* or AniList), 0 or absent: none. Fetch it from /series/{id}/banner?v=<banner>. */
   banner?: number
+  /** Where the picture comes from: "upload", "file", a provider ID, "generated" or "". */
+  banner_source?: string
 }
 
 export type Book = {
@@ -381,6 +385,8 @@ export type DictionaryStatus = {
   step?: 'dictionary' | 'frequencies' | 'hints'
   /** False for a dictionary installed before word hints existed (reinstall it). */
   hints: boolean
+  /** True if the hints were built by an older version: they work, but reinstalling improves them. */
+  hints_outdated?: boolean
   /** False for a dictionary installed before translations existed (reinstall it). */
   translations?: boolean
   freq_source?: string

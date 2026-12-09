@@ -45,6 +45,9 @@ type Status struct {
 	// Hints is true if the installed dictionary can serve word hints; false for one installed before
 	// they existed (reinstall it).
 	Hints bool `json:"hints"`
+	// HintsOutdated is true if the hints were built by an older version; they work, but a reinstall
+	// makes them better (see hintsVersion).
+	HintsOutdated bool `json:"hints_outdated,omitempty"`
 	// Translations is true if the installed dictionary can translate words of the other language
 	// (reinstall one installed before that existed).
 	Translations bool `json:"translations"`
@@ -181,6 +184,9 @@ func (s *Service) Status(lang string) (Status, error) {
 		st.State = StateInstalled
 		st.SizeBytes = fi.Size()
 		st.Hints = s.hasHints(lang)
+		if store, err := s.store(lang); err == nil {
+			st.HintsOutdated = store.HintsOutdated()
+		}
 		st.Translations = s.hasTranslations(lang)
 		st.Entries, st.Forms, st.InstalledAt = p.Entries, p.Forms, p.InstalledAt
 		if p.Source != "" {

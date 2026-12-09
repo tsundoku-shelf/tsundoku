@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -699,6 +700,39 @@ func TestSeriesBannerFromProvider(t *testing.T) {
 	}
 }
 
+// Kitsu (a banner finder) fills in when the matched provider has no picture, replaces a generated one, and never touches
+// an upload or a picture file.
+func TestSeriesBannerFromBannerFinder(t *testing.T) {
+	var img bytes.Buffer
+	png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 40, 10)))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(img.Bytes()) }))
+	defer srv.Close()
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	e.series(2, "Berserk Two", 1)
+	exec(t, e.db, `UPDATE series SET banner_source = 'generated', banner_url = 'gen:1:1:1', banner_version = 5 WHERE id = 1`)
+	exec(t, e.db, `UPDATE series SET banner_source = 'upload', banner_version = 5 WHERE id = 2`)
+	e.enable(metadatatest.New("anilist").AddSeries(berserk())) // no BannerURL
+	var asked metadata.Query
+	kitsu := metadatatest.New("kitsu")
+	kitsu.Caps = metadata.Capabilities{Banner: true}
+	kitsu.Media = []metadata.MediaType{metadata.MediaManga}
+	kitsu.BannerFn = func(_ context.Context, q metadata.Query) (string, error) { asked = q; return srv.URL + "/k.png", nil }
+	e.enable(kitsu)
+	e.start()
+	e.svc.AfterScan(context.Background(), 1)
+	e.idle()
+	if got := e.str(`SELECT banner_source || ' ' || banner_url FROM series WHERE id = 1`); got != "kitsu "+srv.URL+"/k.png" {
+		t.Errorf("banner columns %q", got)
+	}
+	if got := e.str(`SELECT banner_source FROM series WHERE id = 2`); got != "upload" {
+		t.Errorf("upload replaced: %q", got)
+	}
+	if !slices.Contains(asked.AltTitles, "Berserk of Gluttony?") {
+		t.Errorf("alternative titles not offered: %+v", asked)
+	}
+}
+
 func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
 	e := newEnv(t)
 	e.series(1, "Berserk", 1)
@@ -768,5 +802,31 @@ func TestPlotSummaryWinsUnlessSwitchedOff(t *testing.T) {
 	e.idle()
 	if got := e.str(`SELECT summary FROM series`); got != "Guts zieht mit seinem Schwert durch das Land und kämpft gegen Dämonen." {
 		t.Errorf("summary with the setting off: %q", got)
+	}
+}
+
+// A match taken by hand settles the entry: pending suggestions of other providers leave the review queue.
+func TestResolveSetClearsOtherPending(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Naruto", 1)
+	e.enable(metadatatest.New("anilist").AddSeries(berserk()))
+	e.start()
+	ctx := context.Background()
+	target := metadata.Target{Type: metadata.TargetSeries, ID: 1}
+	for _, p := range []string{"other", "third"} {
+		if _, err := e.db.Exec(`INSERT INTO metadata_matches (target_type, target_id, provider, library_id, score, status, candidates)
+			VALUES ('series', 1, ?, 1, 0.5, 'pending', '[{"provider":"x","external_id":"1","title":"T"}]')`, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.svc.Resolve(ctx, target, "anilist", metadata.ActionSet, "42"); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE status = 'pending'`); n != 0 {
+		t.Errorf("%d pending matches left in the review queue", n)
+	}
+	if got := e.str(`SELECT status FROM metadata_matches WHERE provider = 'anilist'`); got != "confirmed" {
+		t.Errorf("anilist %q", got)
 	}
 }

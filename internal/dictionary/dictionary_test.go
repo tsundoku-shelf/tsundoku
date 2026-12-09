@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -64,8 +65,8 @@ func TestImportGerman(t *testing.T) {
 	for _, gz := range []bool{false, true} {
 		_, st := importFixture(t, "de", gz)
 		// gehen, Dampfschiff, Donau, Schiff, Dampf, Hund, Obdach, Zuckmayer, Quatschkopf, Qux, Ross; "ging" is only a form; other languages, phrases and junk are skipped.
-		if st.Entries != 11 {
-			t.Errorf("gz=%v entries = %d, want 6", gz, st.Entries)
+		if st.Entries != 16 {
+			t.Errorf("gz=%v entries = %d, want 16", gz, st.Entries)
 		}
 		if st.Forms < 8 {
 			t.Errorf("gz=%v forms = %d", gz, st.Forms)
@@ -239,7 +240,7 @@ func TestServiceInstallLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := waitState(t, svc, "de", StateInstalled)
-	if st.Entries != 11 || st.SizeBytes == 0 || st.InstalledAt == nil || st.Source != srv.URL {
+	if st.Entries != 16 || st.SizeBytes == 0 || st.InstalledAt == nil || st.Source != srv.URL {
 		t.Errorf("status %+v", st)
 	}
 	r, err := svc.Lookup(t.Context(), "de", "ging", "Er ging.")
@@ -252,7 +253,7 @@ func TestServiceInstallLifecycle(t *testing.T) {
 	// Survives a restart of the service.
 	svc2 := New(t.Context(), filepath.Dir(filepath.Dir(svc.dbPath("de"))), nil)
 	defer svc2.Close()
-	if st, _ := svc2.Status("de"); st.State != StateInstalled || st.Entries != 11 {
+	if st, _ := svc2.Status("de"); st.State != StateInstalled || st.Entries != 16 {
 		t.Errorf("after restart: %+v", st)
 	}
 	if err := svc.Delete("de"); err != nil {
@@ -345,7 +346,7 @@ func TestReadCBPack(t *testing.T) {
 			t.Errorf("%s: zipf %.3f, want %.2f", w, got[w], want)
 		}
 	}
-	if len(got) != 12 {
+	if len(got) != 17 {
 		t.Errorf("%d words", len(got))
 	}
 	if err := ReadCBPack(bytes.NewReader([]byte("nope")), func(string, float64) {}); err == nil {
@@ -374,13 +375,22 @@ func TestHintHeuristics(t *testing.T) {
 	for in, want := range map[string]string{
 		"(umgangssprachlich) alberner Mensch; Spaßvogel": "alberner Mensch",
 		"to move on foot (especially quickly)":           "to move on foot",
-		"[1] Haustier, das bellt":                        "Haustier",
+		"[1] Haustier, das bellt":                        "Haustier, das bellt",
 		"A large settlement.":                            "A large settlement",
 		"mit Dampfkraft angetriebenes Schiff":            "", // longer than 32 bytes
 		"plural of house":                                "",
 		"one two three four five six":                    "",
 		"":                                               "",
 		"(rare)":                                         "",
+		"jemand, der jemanden oder etwas rettet":         "wer jemanden oder etwas rettet",
+		"Person, die etwas tut; Handelnder":              "wer etwas tut",
+		"etwas, das man tragen kann":                     "was man tragen kann",
+		"a person who rescues":                           "a person who rescues",
+		"jemand":                                         "",
+		"etwas, das":                                     "",
+		"jemand, der zu viele Dinge auf einmal tun will": "",    // too long for a phrase
+		"Ort, an dem man vor Wetter geschützt ist":       "Ort", // "an dem" is no relative pronoun here: cut at the comma
+		"Haus, wo man wohnt":                             "Haus, wo man wohnt",
 	} {
 		if got := hintFromGloss(in, "xyzzy"); got != want {
 			t.Errorf("hintFromGloss(%q) = %q, want %q", in, got, want)
@@ -447,6 +457,86 @@ func TestHints(t *testing.T) {
 	many = append(many, "Obdach")
 	if h, err := svc.Hints(ctx, "de", many, 2); err != nil || h["Obdach"] != "Unterkunft" {
 		t.Errorf("big batch: %v %v", h, err)
+	}
+}
+
+func TestWeakHints(t *testing.T) {
+	for _, h := range []string{"jemand", "etwas", "someone", "something", "a person", "eine Person", "Jemand.", "ein Mensch", ""} {
+		if !isWeakHint(h) {
+			t.Errorf("%q not weak", h)
+		}
+	}
+	for _, h := range []string{"wer rettet", "Unterkunft", "a person who rescues"} {
+		if isWeakHint(h) {
+			t.Errorf("%q weak", h)
+		}
+	}
+	z := map[string]float32{"jemand": 5.5, "haus": 5.4}
+	if h := hintFromSynonyms([]string{"jemand"}, "obdach", z); h != "" {
+		t.Errorf("pronoun synonym %q", h)
+	}
+}
+
+func TestHintsAmbiguousAndCasefold(t *testing.T) {
+	svc := installedFixture(t)
+	ctx := context.Background()
+	// weiß is the adjective (colour) and a form of wissen, and "weiss" is Zipf 5.25: at no level a hint.
+	words := []string{"weiß", "Weiß", "groß", "Straße", "STRASSE", "Retter", "wusste"}
+	for level := 1; level <= 5; level++ {
+		h, err := svc.Hints(ctx, "de", words, level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, no := range []string{"weiß", "Weiß", "groß", "Straße", "STRASSE", "wusste"} {
+			if v, ok := h[no]; ok {
+				t.Errorf("level %d: %q hinted with %q", level, no, v)
+			}
+		}
+		want := level >= 2 // Retter is Zipf 2.8
+		if got := h["Retter"]; want && got != "wer jemanden oder etwas rettet" || !want && got != "" {
+			t.Errorf("level %d: Retter = %q", level, got)
+		}
+	}
+	// The same word is only ambiguous if the readings are close: wissen (5.6) and weiß (5.25) are 0.35 apart.
+	st, _ := svc.Status("de")
+	if st.HintsOutdated {
+		t.Error("fresh install reported as outdated")
+	}
+}
+
+func TestHintsOutdatedStore(t *testing.T) {
+	svc := installedFixture(t)
+	store, err := svc.store("de")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.HintsOutdated() {
+		t.Error("current")
+	}
+	// Make a copy that looks like an old install (meta.hints = 1, a hint of "jemand").
+	path := svc.dbPath("de")
+	old := filepath.Join(t.TempDir(), "de.db")
+	data, _ := os.ReadFile(path)
+	os.WriteFile(old, data, 0o600)
+	db, err := sql.Open("sqlite", old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE meta SET value = '1' WHERE key = 'hints'; UPDATE hints SET hint = 'jemand' WHERE word_norm = 'retter'`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s, err := OpenStore("de", old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if !s.HintsOutdated() {
+		t.Error("not outdated")
+	}
+	h, err := s.Hints(context.Background(), []string{"Retter", "weiß"}, 5)
+	if err != nil || len(h) != 0 {
+		t.Errorf("old hints: %v %v", h, err)
 	}
 }
 

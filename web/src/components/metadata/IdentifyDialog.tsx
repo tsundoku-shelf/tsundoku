@@ -135,6 +135,7 @@ export function IdentifyDialog({
               <CandidateRow
                 c={c}
                 kind={type}
+                targetId={id}
                 provider={names.get(c.provider)}
                 stacked
                 actions={

@@ -3,7 +3,7 @@ import { splitRows, useWidth } from './rows'
 import { ShelfBoard } from './ShelfBoard'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from './spines'
 
-export type ShelfTag = { text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number }
+export type ShelfTag = { /** First line of a caption: the title of the item, one line, centred. */ title?: string; text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number }
 
 export type ShelfEntry = {
   key: string | number
@@ -36,7 +36,12 @@ export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; 
             <div className="shelf-tags">
               {entries.map((e) => (
                 <div key={e.key} className={`shelf-tag-cell${e.selected ? ' is-selected' : ''}`} style={{ width: e.width }}>
-                  {e.tag && (
+                  {e.tag?.title && (
+                    <span className="cap-title" title={e.tag.title}>
+                      {e.tag.title}
+                    </span>
+                  )}
+                  {e.tag && e.tag.text && (
                     <span className={`tag${e.tag.fresh ? ' tag-new' : ''}${e.tag.read ? ' tag-read' : ''}`}>{e.tag.text}</span>
                   )}
                   {e.tag?.progress !== undefined && e.tag.progress > 0 && (
