@@ -287,6 +287,53 @@ func TestGetSeries(t *testing.T) {
 	}
 }
 
+func TestGetSeriesQueryFilters(t *testing.T) {
+	s := newServer(t, map[string]string{"query Series(": "series.json", "VolumeISBNs": "series_isbns.json"})
+	if _, err := provider(s, "good-token").GetSeries(context.Background(), "1001"); err != nil {
+		t.Fatal(err)
+	}
+	q := s.all()[0].Query
+	for _, want := range []string{"distinct_on: position", "canonical_id: {_is_null: true}", "is_partial_book: {_eq: false}",
+		"compilation: {_eq: false}", "users_count: desc"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("series query lacks %q", want)
+		}
+	}
+}
+
+func TestGetSeriesLocalizedTitles(t *testing.T) {
+	s := newServer(t, map[string]string{"query Series(": "series.json", "VolumeISBNs": "series_isbns.json", "VolumeTitles": "series_titles.json"})
+	m, err := provider(s, "good-token").GetSeries(metadata.WithLanguage(context.Background(), "de"), "1001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Volumes) != 3 || m.Volumes[0].Title != "Der Herr der Ringe: Die Gefährten" || m.Volumes[0].Language != "de" ||
+		m.Volumes[1].Title != "The Two Towers" || m.Volumes[1].Language != "" || m.Volumes[2].Language != "de" || m.Volumes[0].ISBN == "" {
+		t.Errorf("%+v", m.Volumes)
+	}
+	var found bool
+	for _, c := range s.all() {
+		if strings.Contains(c.Query, "VolumeTitles") {
+			found = true
+			if c.Variables["lang"] != "German" {
+				t.Errorf("lang %v", c.Variables["lang"])
+			}
+		}
+	}
+	if !found {
+		t.Error("no title query")
+	}
+}
+
+func TestGetSeriesLocalizedTitlesFailure(t *testing.T) {
+	// No answer for the title query: the original titles and the ISBNs stay.
+	s := newServer(t, map[string]string{"query Series(": "series.json", "VolumeISBNs": "series_isbns.json", "VolumeTitles": "error_query.json"})
+	m, err := provider(s, "good-token").GetSeries(metadata.WithLanguage(context.Background(), "de"), "1001")
+	if err != nil || m.Volumes[0].Title != "The Fellowship of the Ring" || m.Volumes[0].ISBN == "" {
+		t.Errorf("%v %+v", err, m)
+	}
+}
+
 func anySlice(v any) []float64 {
 	var out []float64
 	l, _ := v.([]any)

@@ -10,6 +10,8 @@
           {"position": 1, "book": {"id": 11, "title": "The Fellowship of the Ring", "release_date": "1954-07-29", "release_year": 1954, "pages": 423, "cached_image": {"url": "https://assets.hardcover.app/books/11/fellowship.jpg"}}},
           {"position": 2, "book": {"id": 12, "title": "The Two Towers", "release_date": "1954-11-11", "release_year": 1954, "pages": 352, "cached_image": null}},
           {"position": 3, "book": {"id": 13, "title": "The Return of the King", "release_date": "1955", "release_year": 1955, "pages": 416, "cached_image": {"url": "https://assets.hardcover.app/books/13/king.jpg"}}},
+          {"position": 5, "book": {"id": 15, "title": "Complete Collection", "compilation": true, "book_category_id": 1, "release_date": null, "release_year": null, "pages": null, "cached_image": null}},
+          {"position": 6, "book": {"id": 16, "title": "Another Collection", "compilation": false, "book_category_id": 8, "release_date": null, "release_year": null, "pages": null, "cached_image": null}},
           {"position": null, "book": {"id": 14, "title": "Box set without position", "release_date": null, "release_year": null, "pages": null, "cached_image": null}},
           {"position": 4, "book": null}
         ]

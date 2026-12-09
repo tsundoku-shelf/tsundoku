@@ -513,12 +513,69 @@ const seriesQuery = `query Series($id: Int!) {
   series(where: {id: {_eq: $id}}, limit: 1) {
     id name slug description is_completed books_count primary_books_count
     author { name }
-    book_series(order_by: {position: asc}) {
+    book_series(
+      distinct_on: position
+      order_by: [{position: asc}, {book: {users_count: desc}}]
+      where: {book: {canonical_id: {_is_null: true}, is_partial_book: {_eq: false}}, compilation: {_eq: false}}
+    ) {
       position
-      book { id title release_date release_year pages cached_image }
+      book { id title release_date release_year pages cached_image compilation book_category_id }
     }
   }
 }`
+
+// categoryCollection is Hardcover's book_category_id of collections (box sets and the like).
+const categoryCollection = 8
+
+// volumeTitleQuery asks for the title of the most shelved edition of each volume in one language
+// ($lang is the English language name, e.g. "German").
+const volumeTitleQuery = `query VolumeTitles($ids: [Int!]!, $lang: String!) {
+  books(where: {id: {_in: $ids}}) {
+    id
+    editions(where: {language: {language: {_eq: $lang}}}, order_by: {users_count: desc}, limit: 1) { title }
+  }
+}`
+
+// languageNames maps ISO 639-1 codes to the English language names Hardcover uses.
+var languageNames = map[string]string{
+	"de": "German", "en": "English", "fr": "French", "es": "Spanish", "it": "Italian", "nl": "Dutch",
+	"pl": "Polish", "pt": "Portuguese", "sv": "Swedish", "da": "Danish", "no": "Norwegian", "fi": "Finnish",
+	"cs": "Czech", "hu": "Hungarian", "tr": "Turkish", "ja": "Japanese",
+}
+
+// localizeTitles replaces the titles of the volumes by those of their editions in the preferred
+// language, where there is one. Any failure leaves the titles as they are.
+func (p *Provider) localizeTitles(ctx context.Context, m *metadata.SeriesMetadata, ids []int) {
+	code := metadata.LanguageFrom(ctx)
+	name := languageNames[code]
+	if name == "" || code == "en" || len(ids) == 0 {
+		return
+	}
+	var r struct {
+		Books []struct {
+			ID       int `json:"id"`
+			Editions []struct {
+				Title string `json:"title"`
+			} `json:"editions"`
+		} `json:"books"`
+	}
+	if err := p.query(ctx, volumeTitleQuery, map[string]any{"ids": ids, "lang": name}, 0, &r); err != nil {
+		return
+	}
+	titles := map[int]string{}
+	for _, bk := range r.Books {
+		if len(bk.Editions) > 0 {
+			if t := strings.TrimSpace(bk.Editions[0].Title); t != "" {
+				titles[bk.ID] = t
+			}
+		}
+	}
+	for i := range m.Volumes {
+		if t := titles[ids[i]]; t != "" {
+			m.Volumes[i].Title, m.Volumes[i].Language = t, code
+		}
+	}
+}
 
 const volumeISBNQuery = `query VolumeISBNs($ids: [Int!]!) {
   books(where: {id: {_in: $ids}}) { id default_physical_edition { isbn_13 isbn_10 } }
@@ -552,6 +609,8 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 					ReleaseDate string `json:"release_date"`
 					Pages       int    `json:"pages"`
 					Image       image  `json:"cached_image"`
+					Compilation bool   `json:"compilation"`
+					CategoryID  int    `json:"book_category_id"`
 				} `json:"book"`
 			} `json:"book_series"`
 		} `json:"series"`
@@ -578,7 +637,7 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 	}
 	var ids []int
 	for _, bs := range s.BookSeries {
-		if bs.Book == nil || bs.Position == nil || bs.Book.ID == 0 {
+		if bs.Book == nil || bs.Position == nil || bs.Book.ID == 0 || bs.Book.Compilation || bs.Book.CategoryID == categoryCollection {
 			continue
 		}
 		v := metadata.VolumeMetadata{Number: *bs.Position, Title: strings.TrimSpace(bs.Book.Title),
@@ -617,6 +676,7 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 			m.Volumes[i].ISBN = isbns[ids[i]]
 		}
 	}
+	p.localizeTitles(ctx, m, ids)
 	if s.Slug != "" {
 		m.Links = []metadata.Link{{Name: "Hardcover", URL: "https://hardcover.app/series/" + s.Slug}}
 	}

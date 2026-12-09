@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { api } from './api'
+import i18n from './i18n'
 
 /** What a series or a volume is, as far as the metadata API is concerned. */
 export type TargetType = 'series' | 'book'
@@ -181,9 +182,10 @@ export function providerName(id: string) {
  * Failures are not shown: the sheet keeps what the search delivered.
  */
 export function useCandidateDetails(type: TargetType, id: number, c: Candidate, enabled = true) {
+  const lang = (i18n.resolvedLanguage ?? '').slice(0, 2)
   return useQuery({
-    queryKey: ['metadata', 'candidate', type, id, c.provider, c.external_id],
-    queryFn: () => api<Candidate>('GET', `${base(type, id)}/metadata/candidate?provider=${encodeURIComponent(c.provider)}&id=${encodeURIComponent(c.external_id)}`),
+    queryKey: ['metadata', 'candidate', type, id, c.provider, c.external_id, lang],
+    queryFn: () => api<Candidate>('GET', `${base(type, id)}/metadata/candidate?provider=${encodeURIComponent(c.provider)}&id=${encodeURIComponent(c.external_id)}&lang=${encodeURIComponent(lang)}`),
     enabled: enabled && !!c.provider && !!c.external_id,
     staleTime: 10 * 60_000,
     retry: false,
