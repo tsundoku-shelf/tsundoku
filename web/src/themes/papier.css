@@ -137,6 +137,9 @@
   --spine-chip-border: 0;
   --spine-mark-ring: 0 0 0 1.5px rgb(255 255 255 / 0.7);
   --spine-ring-w: 1.5px;
+  /* Serif ascenders rise above the cap height the spine title is centred on; this nudges the ink to the middle. */
+  --spine-title-nudge: 0.06em;
+  --spine-title-pad-x: 0.42em; /* room for its deeper descenders */
 
   /* Reading traces on covers: ribbon (being read), dog-ear, wear and softened colours (finished), sheen (untouched). */
   --ribbon: #8f2a2a;
