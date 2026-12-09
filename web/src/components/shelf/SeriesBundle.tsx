@@ -2,27 +2,29 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Series } from '../../api'
 import { Cover } from './Cover'
-import { COMPACT_QUERY, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia } from './spines'
+import { COMPACT_QUERY, FAN_MAX, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia, type SpineFit } from './spines'
 import { inkOn, validColor } from './traces'
 
 /** Fan geometry per cover step (keep in sync with --spread and --step in shelf.css). */
 const FAN = { wide: { spread: 30, step: 9 }, compact: { spread: 12, step: 5 } }
 
 /**
- * A series as a group of real 3D books, one per volume (at most six). At rest only the spines show,
+ * A series as a group of real 3D books, one per volume (narrower spines when the row is tight; if even the narrowest do not
+ * fit, the last spine reads "+N"). At rest only the spines show,
  * standing straight on the shelf. On hover (pointers only) the group turns so the covers
  * face front; the covers fan out while it turns (see shelf.css). All motion lives in shelf.css.
  */
-export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () => void }) {
+export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series; fit?: SpineFit; onOpen: () => void }) {
   const { t } = useTranslation()
-  const fan = useMedia(FAN_QUERY)
+  const shown = spineFit?.shown ?? spineCount(series)
+  // Long series do not fan out (hundreds of 3D layers and covers); they only lift.
+  const fan = useMedia(FAN_QUERY) && shown <= FAN_MAX
   const ref = useRef<HTMLButtonElement>(null)
-  const shown = spineCount(series)
   const more = series.book_count > shown
   /** Cover of volume k: its own, or the series cover where the volume has none. */
   const cover = (k: number) => series.volume_covers?.[k] || series.cover_url
   // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones.
-  const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k])
+  const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k % SPINE_HEIGHTS.length])
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
   // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from the first cover.
@@ -84,7 +86,9 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
       ref={ref}
       type="button"
       className="bundle"
-      style={{ '--n': shown } as CSSProperties}
+      style={{ '--n': shown, ...(spineFit ? { '--sw': `${spineFit.sw}px` } : null) } as CSSProperties}
+      data-narrow={spineFit && spineFit.sw < 16 ? '' : undefined}
+      data-tiny={spineFit && spineFit.sw < 6 * `${series.book_count}`.length + 4 ? '' : undefined}
       data-pic={picture ? '' : undefined}
       onClick={onOpen}
       onPointerEnter={fan ? enter : undefined}

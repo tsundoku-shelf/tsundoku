@@ -6,11 +6,19 @@ import { formatRelease, type RequestStatus } from '../../requests'
 import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
-import { shelfMetrics, spineCount } from './spines'
+import { fitSpines, shelfMetrics, spineCount, type SpineFit } from './spines'
 import { isRtl, readState } from './traces'
 
 /** Item of a library shelf: a series bundle or a standalone volume. */
-export type LibraryItem = { type: 'series'; series: Series } | { type: 'book'; book: Book }
+export type LibraryItem = { type: 'series'; series: Series; fit?: SpineFit } | { type: 'book'; book: Book }
+
+/** Narrows a long series to the row width (see fitSpines); other items are returned as they are. */
+export function fitItem(item: LibraryItem, width: number, compact: boolean): LibraryItem {
+  if (item.type !== 'series' || !width) return item
+  const m = shelfMetrics(compact)
+  const fit = fitSpines(spineCount(item.series), width - m.pad, compact)
+  return fit ? { ...item, fit } : item
+}
 
 const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
 
@@ -28,8 +36,8 @@ function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, curren
 export function itemSize(item: LibraryItem, compact = false) {
   const m = shelfMetrics(compact)
   if (item.type === 'book') return m.cover
-  const n = spineCount(item.series)
-  return Math.max(m.minItem, n * m.spine + (n - 1) * 3)
+  const n = item.fit?.shown ?? spineCount(item.series)
+  return Math.max(m.minItem, n * (item.fit?.sw ?? m.spine) + (n - 1) * 3)
 }
 
 export function itemKey(item: LibraryItem) {
@@ -45,11 +53,12 @@ export function volumeNumber(n: number | null) {
 export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: number) => void, traces = true): ShelfEntry {
   if (item.type === 'series') {
     const s = item.series
-    const n = spineCount(s)
+    const n = item.fit?.shown ?? spineCount(s)
+    const sw = item.fit ? `${item.fit.sw}px` : 'var(--sw)'
     return {
       key: itemKey(item),
-      width: `max(var(--min-item), calc(${n} * var(--sw) + ${n - 1} * var(--spine-gap)))`,
-      node: <SeriesBundle series={s} onOpen={() => open(s.id)} />,
+      width: `max(var(--min-item), calc(${n} * ${sw} + ${n - 1} * var(--spine-gap)))`,
+      node: <SeriesBundle series={s} fit={item.fit} onOpen={() => open(s.id)} />,
       tag: { title: s.title, text: t('library.volumes', { count: s.book_count }) },
     }
   }

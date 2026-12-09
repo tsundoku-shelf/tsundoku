@@ -208,6 +208,10 @@
 @container (max-height: 34px) { .spine-mark, .spine-tint { display: none; } }
 @container (max-height: 50px) { .spine-no-more { display: none; } }
 @container (max-height: 14px) { .spine-no { display: none; } }
+/* Narrowed spines (long series, see fitSpines): hide what cannot fit instead of letting it overflow. */
+.bundle[data-narrow] .spine-title, .bundle[data-narrow] .spine-tint, .bundle[data-narrow] .spine-mark { display: none; }
+.bundle[data-tiny] .spine-no:not(.spine-no-more), .bundle[data-tiny] .spine-chip:not(.spine-no-more) { display: none; }
+.bundle[data-narrow] .spine-no-more { font-size: 8px; }
 
 /* ---------- Reading traces on covers standing frontal ----------
    Finished: a dog-ear on the side away from the spine, soft dark edges, a little less colour, a tilt below one degree (--tilt, from

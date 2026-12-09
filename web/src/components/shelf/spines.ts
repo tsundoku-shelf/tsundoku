@@ -3,12 +3,29 @@ import type { Series } from '../../api'
 
 /** Number of colour pairs a theme defines as --spine-N-bg / --spine-N-fg. */
 export const SPINE_PALETTE = 8
-/** A series bundle shows one book per volume, at most this many. */
-export const MAX_SPINES = 6
-
-/** Spines shown for a series. */
+/** Volumes of a series: one spine each. */
 export function spineCount(series: Series) {
-  return Math.max(1, Math.min(MAX_SPINES, series.book_count))
+  return Math.max(1, series.book_count)
+}
+
+/** Longer series do not fan out on hover (too many 3D layers and covers); the bundle only lifts. */
+export const FAN_MAX = 12
+
+/** Spacing assumed between spines when packing (the widest theme gap). */
+const SPINE_GAP = 3
+
+/** How a series is drawn so it fits one shelf row: spine width in px and number of spines (the last one reads "+N" if fewer than volumes). */
+export type SpineFit = { sw: number; shown: number }
+
+/** Fits n volumes into `avail` px: natural spine width if it fits (undefined), else narrower spines down to a minimum, else as many minimum-width spines as fit with "+N" on the last. */
+export function fitSpines(n: number, avail: number, compact: boolean): SpineFit | undefined {
+  const m = shelfMetrics(compact)
+  if (avail <= 0 || n * m.spine + (n - 1) * SPINE_GAP <= avail) return undefined
+  const min = compact ? 8 : 10
+  const w = Math.floor((avail - (n - 1) * SPINE_GAP) / n)
+  if (w >= min) return { sw: w, shown: n }
+  const shown = Math.max(1, Math.min(n, Math.floor((avail + SPINE_GAP) / (min + SPINE_GAP))))
+  return { sw: Math.max(min, Math.floor((avail - (shown - 1) * SPINE_GAP) / shown)), shown }
 }
 
 /** Height of each spine relative to the shelf height; neighbours differ, volume 1 is the tallest. */

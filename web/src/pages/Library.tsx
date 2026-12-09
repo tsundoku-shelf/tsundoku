@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth'
 import { api, type Library as Lib } from '../api'
-import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { segStyle } from '../components/seg'
@@ -98,7 +98,7 @@ export default function Library() {
         </Fade>
       ) : (
         <Fade id="shelves">
-          <VirtualShelves sections={sections} size={itemSize} keyOf={itemKey} entry={entry} restoreKey="/library" />
+          <VirtualShelves sections={sections} size={itemSize} fit={fitItem} keyOf={itemKey} entry={entry} restoreKey="/library" />
         </Fade>
       )}
     </div>

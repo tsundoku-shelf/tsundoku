@@ -190,5 +190,6 @@ These endpoints are not protected yet; access control follows with the login.
   Served at `GET /api/v1/series/{id}/banner?v=<banner>`; the series JSON carries `banner` (a version stamp, 0 = none).
 - **Cover colour**: a dominant, vibrant colour per volume (`cover_color`, `#rrggbb`) is computed once when the cover is stored
   (scan, metadata, upload). Books scanned earlier get theirs in the background at startup. Series lists also carry
-  `volume_colors` and `volume_titles` (the volume's own title, empty if none or equal to the series title) next to `volume_covers`.
+  `volume_colors` and `volume_titles` (the volume's own title, empty if none or equal to the series title) for every volume, in
+  volume order (one shelf spine each), next to `volume_covers`, which holds only the first six cover URLs (the hover fan).
 - `GET /api/v1/libraries/{id}/items` returns series and standalone volumes mixed, sorted by title without leading articles.

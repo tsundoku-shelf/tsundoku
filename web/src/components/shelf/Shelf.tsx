@@ -61,14 +61,14 @@ export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; 
 }
 
 /** Items wrapped onto as many shelves as fit the width; each shelf has its own board and tags. */
-export function Shelves<T>({ items, size, keyOf, entry, label }: { items: T[]; size: (item: T, compact: boolean) => number; keyOf: (item: T) => string | number; entry: (item: T) => ShelfEntry; label?: string }) {
+export function Shelves<T>({ items, size, keyOf, entry, label, fit }: { fit?: (item: T, width: number, compact: boolean) => T; items: T[]; size: (item: T, compact: boolean) => number; keyOf: (item: T) => string | number; entry: (item: T) => ShelfEntry; label?: string }) {
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
   const compact = useMedia(COMPACT_QUERY)
   const rows = useMemo(() => {
     const m = shelfMetrics(compact)
-    return splitRows(items, width, (it) => size(it, compact), m.gap, m.pad)
-  }, [items, width, compact, size])
+    return splitRows(fit ? items.map((it) => fit(it, width, compact)) : items, width, (it) => size(it, compact), m.gap, m.pad)
+  }, [items, width, compact, size, fit])
   return (
     <div ref={box} className="shelves">
       {rows.map((row) => (
