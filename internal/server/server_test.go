@@ -771,8 +771,8 @@ func TestSeriesListVolumeCovers(t *testing.T) {
 	admin := ts.admin()
 	exec(t, ts, `INSERT INTO libraries (name, root_path, kind) VALUES ('m', '/lib/m', 'manga')`)
 	exec(t, ts, `INSERT INTO series (id, library_id, title) VALUES (1, 1, 'Long'), (2, 1, 'Short')`)
-	// Eight volumes inserted in reverse order; volume 3 has no cover; 2 is fractional.
-	for i := 8; i >= 1; i-- {
+	// Fourteen volumes inserted in reverse order (more than the cover cap of 12); volume 3 has no cover; 2 is fractional.
+	for i := 14; i >= 1; i-- {
 		n := float64(i)
 		if i == 2 {
 			n = 1.5
@@ -795,6 +795,12 @@ func TestSeriesListVolumeCovers(t *testing.T) {
 		t.Fatalf("items %+v", got.Items)
 	}
 	want := []string{"/api/v1/books/101/cover", "/api/v1/books/102/cover", "", "/api/v1/books/104/cover", "/api/v1/books/105/cover", "/api/v1/books/106/cover"}
+	for i := 7; i <= maxVolumeCovers; i++ {
+		want = append(want, fmt.Sprintf("/api/v1/books/%d/cover", 100+i))
+	}
+	if len(want) != maxVolumeCovers {
+		t.Fatalf("want %d covers, built %d", maxVolumeCovers, len(want))
+	}
 	if !slices.Equal(got.Items[0].VolumeCovers, want) {
 		t.Errorf("long series covers %v, want %v", got.Items[0].VolumeCovers, want)
 	}

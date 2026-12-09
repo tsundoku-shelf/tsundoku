@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Series } from '../../api'
 import { Cover } from './Cover'
-import { COMPACT_QUERY, FAN_MAX, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia, type SpineFit } from './spines'
+import { FAN_MAX, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia, type SpineFit } from './spines'
 import { inkOn, validColor } from './traces'
 
 /** Spine widths of a fitted bundle: the regular spines share what the end spine and the real (theme) gaps leave of the width, never wider than natural. */
@@ -15,8 +15,8 @@ function fitVars(f: SpineFit, more: boolean) {
   }
 }
 
-/** Fan geometry per cover step (keep in sync with --spread and --step in shelf.css). */
-const FAN = { wide: { spread: 30, step: 9 }, compact: { spread: 12, step: 5 } }
+/** The books turn out in a straight row on the shelf board; the distance between two covers is --spread (set per bundle in place()). */
+const FAN_MIN_SPREAD = 12
 
 /**
  * A series as a group of real 3D books, one per volume (narrower spines when the row is tight; if even the narrowest do not
@@ -31,15 +31,15 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   const more = series.book_count > shown
   const fan = useMedia(FAN_QUERY) && shown <= FAN_MAX && !more
   const ref = useRef<HTMLButtonElement>(null)
-  /** Cover of volume k: its own, or the series cover where the volume has none. */
-  const cover = (k: number) => series.volume_covers?.[k] || series.cover_url
+  /** Cover of volume k: only its own (never another volume's, the series cover is volume 1); "" shows the cover face of the volume. */
+  const cover = (k: number) => series.volume_covers?.[k] || ''
+  const mark = series.volume_covers?.[0] || series.cover_url
   // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones.
   const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k % SPINE_HEIGHTS.length])
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
   // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from the first cover.
   const picture = (series.banner ?? 0) > 0 ? `/api/v1/series/${series.id}/banner?v=${series.banner}` : ''
-  const mark = cover(0)
   const [markFailed, setMarkFailed] = useState(false)
 
   // Side faces are shown (data-turn) while the group is out: from pointer enter until it is back (leave + 320ms).
@@ -79,12 +79,15 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
     const scroller = el?.closest('.shelf-scroll')
     const hopper = el?.firstElementChild
     if (!el || !scroller || !hopper) return
-    const g = window.matchMedia(COMPACT_QUERY).matches ? FAN.compact : FAN.wide
     const box = hopper.getBoundingClientRect()
     const area = scroller.getBoundingClientRect()
     const depth = (box.height * 2) / 3
     const half = (shown - 1) / 2
-    const reach = half * g.spread + (depth / 2) * Math.cos((half * g.step * Math.PI) / 180) + box.height * Math.sin((half * g.step * Math.PI) / 180)
+    // Covers side by side with a small gap; a row wider than the shelf overlaps (later covers on top) instead of leaving it.
+    const room = area.width - 12
+    const spread = shown > 1 ? Math.max(FAN_MIN_SPREAD, Math.min(depth + 6, (room - depth * 1.06) / (shown - 1))) : 0
+    el.style.setProperty('--spread', `${spread}px`)
+    const reach = half * spread + (depth / 2) * 1.06
     const centre = box.left + box.width / 2
     const left = area.left + 6 - (centre - reach)
     const right = area.right - 6 - (centre + reach)
@@ -129,7 +132,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
                     <span className="v3-bk" />
                     <span className="v3-tp" />
                     <span className="v3-cv">
-                      <Cover src={cover(k)} title={series.title} badge={`${k + 1}`} />
+                      <Cover src={cover(k)} title={series.volume_titles?.[k] || series.title} badge={`${k + 1}`} />
                     </span>
                   </>
                 )}

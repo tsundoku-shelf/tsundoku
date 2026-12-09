@@ -867,7 +867,8 @@ func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 }
 
 // maxVolumeCovers caps the cover URLs per series (the hover fan); colours and titles are sent for every volume.
-const maxVolumeCovers = 6
+// Keep equal to FAN_MAX in web/src/components/shelf/spines.ts: the fan draws that many books, each with its own cover.
+const maxVolumeCovers = 12
 
 // volumeCover is the cover URL, colour and title of one volume of a series.
 type volumeCover struct{ url, color, title string }
