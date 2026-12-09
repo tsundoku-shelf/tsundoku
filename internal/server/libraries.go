@@ -813,6 +813,7 @@ type seriesJSON struct {
 	TotalVolumes     *int    `json:"total_volumes"`
 	Summary          *string `json:"summary,omitempty"`
 	BookCount        int     `json:"book_count"`
+	LibraryKind      string  `json:"library_kind"` // book, manga or comic
 	CoverURL         string  `json:"cover_url"`
 	// VolumeCovers are the cover URLs of the first volumes (at most maxVolumeCovers, by volume number); "" where a
 	// volume has no cover. Only set in series lists.
@@ -829,13 +830,14 @@ type seriesJSON struct {
 const seriesSelect = `
 	SELECT s.id, s.library_id, s.title, s.sort_title, a.name, s.year, s.publisher, s.status, s.language,
 	       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
-	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version
+	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version,
+	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id)
 	FROM series s LEFT JOIN authors a ON a.id = s.author_id`
 
 func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	var s seriesJSON
 	err := row.Scan(&s.ID, &s.LibraryID, &s.Title, &s.SortTitle, &s.Author, &s.Year, &s.Publisher,
-		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner)
+		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.LibraryKind)
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
 }

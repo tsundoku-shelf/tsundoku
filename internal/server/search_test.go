@@ -175,6 +175,9 @@ func TestSearchDiacritics(t *testing.T) {
 		wantTitles(t, q+" series", seriesTitles(r), "Tränen der Nacht")
 		wantTitles(t, q+" books", bookTitles(r), "Tränenmeer")
 	}
+	if r := e.search("admin", "q", "Tranen"); len(r.Series.Items) != 1 || r.Series.Items[0].LibraryKind != "manga" {
+		t.Errorf("search series library_kind: %+v", r.Series.Items)
+	}
 	wantTitles(t, "two words", seriesTitles(e.search("admin", "q", "TRANEN der")), "Tränen der Nacht")
 	e.exec(`UPDATE series SET title = 'Tranen' WHERE id = 2`)
 	wantTitles(t, "reverse", seriesTitles(e.search("admin", "q", "Tränen")), "Tranen")

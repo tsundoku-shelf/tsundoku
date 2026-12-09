@@ -21,6 +21,8 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
   const more = series.book_count > shown
   /** Cover of volume k: its own, or the series cover where the volume has none. */
   const cover = (k: number) => series.volume_covers?.[k] || series.cover_url
+  // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones.
+  const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k])
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
   // the colour of its own cover, wears the series title and a small round mark cut from the first cover.
@@ -97,8 +99,8 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
             const style = {
               '--i': k,
               '--off': k - (shown - 1) / 2,
-              '--hr': SPINE_HEIGHTS[k],
-              '--h': `calc(var(--shelf-h) * ${SPINE_HEIGHTS[k]})`,
+              '--hr': heightOf(k),
+              '--h': `calc(var(--shelf-h) * ${heightOf(k)})`,
               '--a-bg': `var(--spine-${pair(series.id)}-bg)`,
               '--a-fg': `var(--spine-${pair(series.id)}-fg)`,
               '--b-bg': `var(--spine-${pair(series.id + 1)}-bg)`,

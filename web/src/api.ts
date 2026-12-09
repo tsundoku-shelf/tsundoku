@@ -212,6 +212,8 @@ export type Series = {
   genres?: string[]
   tags?: string[]
   book_count: number
+  /** Kind of the series' library. */
+  library_kind?: 'book' | 'manga' | 'comic'
   cover_url: string
   /** "rtl" for manga; null or absent: the library's default (manga: right to left). */
   reading_direction?: string | null
