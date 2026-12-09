@@ -8,6 +8,7 @@ import { errorText } from '../../pages/errors'
 import '../../pages/conversions.css'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
+import { BannerSection } from './BannerSection'
 import { FieldRow, FreshMark, Origin } from './FieldRow'
 import { MatchProgress, type MatchResult, type MatchRun } from './MatchProgress'
 import { applyPatch, diff, GROUPS, toForm, validate, type Form, type FormValue } from './form'
@@ -226,6 +227,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
           {upload.error && <p className="error small">{upload.error instanceof ApiError && upload.error.status === 400 ? upload.error.message : errorText(t, upload.error)}</p>}
         </div>
       </section>
+
+      {type === 'series' && entry.banner && <BannerSection id={id} banner={entry.banner} />}
 
       <form
         id="edit-form"

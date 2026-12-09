@@ -25,6 +25,21 @@ export type MetadataEntry = {
   roles: string[]
   fields: string[]
   search_providers: SearchProviderRef[]
+  /** Series only: the series picture. */
+  banner?: SeriesBanner
+}
+
+/** Where the series picture comes from: "upload", "file" (a picture file in the folder), a provider ID, "generated" (cut from a cover) or "" (none). */
+export type SeriesBanner = {
+  version: number
+  source: string
+  /** The volume a generated picture was cut from. */
+  book_id: number
+  can_generate: boolean
+  /** The picture is also written into the series folder (managed library with write-back). */
+  writeback: boolean
+  /** Volumes with a cover, in order. */
+  volumes: { id: number; number: number | null; title: string }[]
 }
 
 export type Candidate = {
@@ -150,7 +165,7 @@ export function providerName(id: string) {
   const names: Record<string, string> = {
     openlibrary: 'Open Library', dnb: 'DNB', googlebooks: 'Google Books', hardcover: 'Hardcover', isbndb: 'ISBNdb',
     goodreads: 'Goodreads', amazon: 'Amazon', kobo: 'Kobo', anilist: 'AniList', mangadex: 'MangaDex',
-    mangaupdates: 'MangaUpdates', comicvine: 'ComicVine', metron: 'Metron',
+    mangaupdates: 'MangaUpdates', kitsu: 'Kitsu', comicvine: 'ComicVine', metron: 'Metron',
   }
   return names[id] ?? id.charAt(0).toUpperCase() + id.slice(1)
 }

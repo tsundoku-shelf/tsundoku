@@ -25,7 +25,7 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
   const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k])
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
-  // the colour of its own cover, wears the series title and a small round mark cut from the first cover.
+  // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from the first cover.
   const picture = (series.banner ?? 0) > 0 ? `/api/v1/series/${series.id}/banner?v=${series.banner}` : ''
   const mark = cover(0)
   const [markFailed, setMarkFailed] = useState(false)
@@ -132,7 +132,7 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
                         <img src={mark} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setMarkFailed(true)} />
                       </span>
                     )}
-                    <span className="spine-title">{series.title}</span>
+                    <span className="spine-title">{series.volume_titles?.[k] || t('library.spineVolume', { n: k + 1 })}</span>
                     <span className="spine-no">{n}</span>
                   </span>
                 )}
