@@ -166,6 +166,9 @@ function MatchModal({
   const reduce = useReducedMotion()
   const root = useRef<HTMLDivElement>(null)
   const [coverOk, setCoverOk] = useState(true)
+  const [showDetails, setShowDetails] = useState(false)
+  // The technical text, for the "Details" disclosure.
+  const detailText = failed ? errorText || t('metadata.match.unknownError') : state === 'retrying' ? (jobError ?? '') : ''
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -269,17 +272,8 @@ function MatchModal({
           })}
         </ol>
 
-        {state === 'retrying' && !failed && (
-          <p className="muted small match-note">
-            {t('metadata.match.retrying', { count: retryIn })}
-            {jobError ? ` (${jobError})` : ''}
-          </p>
-        )}
-        {failed && (
-          <p className="error small match-note" role="alert">
-            {errorText || t('metadata.match.unknownError')}
-          </p>
-        )}
+        {state === 'retrying' && !failed && <RetryPanel retryIn={retryIn} detail={showDetails ? detailText : ''} detailsId="match-details" />}
+        {failed && <FailedPanel detail={showDetails ? detailText : ''} detailsId="match-details" />}
         {result && (
           <motion.div className="match-result" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={SPRING}>
             {nothing ? (
@@ -305,7 +299,17 @@ function MatchModal({
           </motion.div>
         )}
 
-        <div className="match-actions">
+        <div className={`match-actions${(state === 'retrying' && !failed) || failed ? ' split' : ''}`}>
+          {detailText && (
+            <span className="match-actions-lead">
+              <button type="button" className="match-details-btn" aria-expanded={showDetails} aria-controls="match-details" onClick={() => setShowDetails(!showDetails)}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+                {t('metadata.match.details')}
+              </button>
+            </span>
+          )}
           {failed ? (
             <>
               <button type="button" className="btn" onClick={onClose}>{t('actions.close')}</button>
@@ -319,5 +323,69 @@ function MatchModal({
         </div>
       </motion.div>
     </motion.div>
+  )
+}
+
+/** Seconds that count down to zero, in step with the clock and re-synced whenever the server reports a new value. */
+function useCountdown(seconds: number) {
+  const [c, setC] = useState({ seen: seconds, left: seconds, total: Math.max(seconds, 1) })
+  // A new value from the server: a bigger one than the local count means a new attempt was scheduled, so the ring starts over.
+  if (seconds !== c.seen) setC({ seen: seconds, left: seconds, total: seconds > c.left + 1 ? Math.max(seconds, 1) : Math.max(c.total, seconds, 1) })
+  useEffect(() => {
+    const id = window.setInterval(() => setC((x) => ({ ...x, left: Math.max(0, x.left - 1) })), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  return c
+}
+
+function RetryPanel({ retryIn, detail, detailsId }: { retryIn: number; detail: string; detailsId: string }) {
+  const { t } = useTranslation()
+  const { left, total } = useCountdown(retryIn)
+  const R = 20
+  const C = 2 * Math.PI * R
+  return (
+    <div className="match-retry">
+      <div className="match-retry-row">
+        <span className="match-ring" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="48" height="48">
+            <circle className="match-ring-bg" cx="24" cy="24" r={R} />
+            <circle className="match-ring-fg" cx="24" cy="24" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, left / total))} />
+          </svg>
+          <span className="match-ring-num">{left}</span>
+        </span>
+        <div className="match-retry-text">
+          <strong>{t('metadata.match.retrying.title')}</strong>
+          <span className="muted small" role="status">
+            {t('metadata.match.retrying.in', { count: left })}
+          </span>
+        </div>
+      </div>
+      <DetailsBox id={detailsId} text={detail} />
+    </div>
+  )
+}
+
+function FailedPanel({ detail, detailsId }: { detail: string; detailsId: string }) {
+  const { t } = useTranslation()
+  return (
+    <div className="match-retry failed" role="alert">
+      <div className="match-retry-row">
+        <span className="match-ring fail" aria-hidden="true">!</span>
+        <div className="match-retry-text">
+          <strong>{t('metadata.match.failedTitle')}</strong>
+          <span className="muted small">{t('metadata.match.failedHint')}</span>
+        </div>
+      </div>
+      <DetailsBox id={detailsId} text={detail} />
+    </div>
+  )
+}
+
+/** The technical error in a quiet monospace box; empty (and hidden) until the disclosure is opened. */
+function DetailsBox({ id, text }: { id: string; text: string }) {
+  return (
+    <div id={id} className="match-details" hidden={text === ''}>
+      <code>{text}</code>
+    </div>
   )
 }

@@ -1,0 +1,55 @@
+/* Offline buttons (book and series) and the "On this device" page. Colours come from the theme tokens. */
+.offline-run { position: relative; overflow: hidden; }
+.offline-run-text { position: relative; display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+/* The download shows as a tinted fill that grows behind the label. */
+.offline-fill { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 24%, transparent); transition: width 0.25s linear; }
+span.btn.offline-saved { padding: 0; gap: 0; color: var(--accent); }
+span.btn.offline-saved:hover:not(:disabled) { background: var(--surface); translate: none; box-shadow: none; }
+.offline-saved-label { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1; padding: 0 16px; }
+.offline-remove { align-self: stretch; display: grid; place-items: center; width: 42px; padding: 0; color: var(--fg); background: none; border: 0; border-left: var(--ui-line); border-radius: 0 var(--ui-radius) var(--ui-radius) 0; cursor: pointer; }
+.offline-remove:hover { background: var(--surface-2); }
+.offline-remove:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* The series button only reports the state. */
+span.btn.offline-saved.static { padding: 0 16px; gap: 8px; pointer-events: none; }
+.offline-error { flex: 1 0 100%; }
+.book-actions .offline-error { flex-basis: 100%; }
+
+/* ---------- "On this device" page ---------- */
+.offline-page .page-actions .confirm { flex-wrap: wrap; }
+.card.offline-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; padding: 20px 24px; }
+.offline-stat { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.offline-stat-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.offline-stat .bar { height: max(var(--bar-h), 8px); }
+.offline-stat .btn { justify-self: start; }
+.offline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.offline-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 16px; min-width: 0;
+  background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+}
+.offline-item:not(:has(.offline-thumb)) { grid-template-columns: minmax(0, 1fr) auto; }
+.offline-thumb { width: 56px; height: 82px; display: block; }
+.offline-text { display: grid; gap: 6px; min-width: 0; }
+.offline-title { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.offline-progress { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; max-width: 420px; }
+.offline-progress .bar { flex: 1; height: max(var(--bar-h), 6px); }
+.offline-progress .small { flex: none; }
+.offline-actions { display: flex; align-items: center; gap: 8px; }
+.offline-empty { display: grid; justify-items: start; gap: 10px; padding: 28px 28px 30px; }
+.offline-empty h2 { margin: 0; font-size: 22px; font-weight: var(--title-weight); text-transform: var(--caps); letter-spacing: var(--logo-track); }
+.offline-empty p { margin: 0; max-width: 56ch; font-size: 14.5px; line-height: 1.55; }
+.offline-empty .btn { margin-top: 6px; }
+.offline-empty-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--ui-radius); background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+
+/* The shell shown when the app starts without a connection. */
+.offline-banner { display: flex; align-items: center; gap: 10px; margin: 14px 40px 0; padding: 10px 14px; font-size: 14px; background: var(--ui-sel-bg); color: var(--ui-sel-fg); border-radius: var(--ui-radius); }
+.offline-banner svg { flex: none; }
+
+@media (max-width: 720px) {
+  .card.offline-status { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
+  .offline-item { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 12px; }
+  .offline-item:not(:has(.offline-thumb)) { grid-template-columns: minmax(0, 1fr); }
+  .offline-actions { grid-column: 1 / -1; }
+  .offline-actions .btn:not(.icon) { flex: 1; }
+  .offline-banner { margin: 12px 16px 0; }
+  .offline-empty { padding: 20px 18px 22px; }
+}

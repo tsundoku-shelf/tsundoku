@@ -428,7 +428,30 @@ ol.codes li { padding: 0.2rem 0; }
 .match-fields { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 132px; overflow-y: auto; }
 .match-field { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: 0.8rem; border-radius: var(--r-pill); background: var(--surface-2); border: 1px solid var(--border); overflow-wrap: anywhere; }
 .match-field img { width: 14px; height: 21px; object-fit: cover; border-radius: 2px; }
-.match-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.match-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.match-actions.split { justify-content: flex-end; }
+.match-actions-lead { display: flex; align-items: center; margin-right: auto; min-width: 0; }
+.match-actions-lead:empty { display: none; }
+.match-retry { display: grid; gap: 10px; min-width: 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--ui-radius); }
+.match-retry-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.match-retry-text { display: grid; gap: 2px; min-width: 0; font-size: 0.9rem; line-height: 1.35; text-align: left; }
+.match-retry-text .small { font-variant-numeric: tabular-nums; }
+.match-ring { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; }
+.match-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.match-ring-bg, .match-ring-fg { fill: none; stroke-width: 4; }
+.match-ring-bg { stroke: var(--border); }
+.match-ring-fg { stroke: var(--match-c); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.match-ring-num { position: relative; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.match-ring.fail { border-radius: 50%; background: var(--danger); color: var(--surface); font-size: 1.25rem; font-weight: 800; }
+.match-details-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 8px 0 4px; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--muted); background: none; border: 0; border-radius: var(--ui-radius); box-shadow: none; cursor: pointer; }
+.match-details-btn:hover { color: var(--fg); background: var(--surface-2); }
+.match-details-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.match-details-btn svg { transition: transform 0.16s ease; }
+.match-details-btn[aria-expanded='true'] svg { transform: rotate(180deg); }
+.match-details[hidden] { display: none; }
+.match-details { max-height: 120px; overflow: auto; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--ui-radius); }
+.match-details code { display: block; font-size: 0.78rem; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (prefers-reduced-motion: reduce) { .match-ring-fg, .match-details-btn svg { transition: none; } }
 .match-actions .btn { min-width: 0; }
 @media (max-width: 420px) { .match-actions .btn { flex: 1 1 140px; } }
 .sheet-head-slot { display: contents; }

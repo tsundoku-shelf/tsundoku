@@ -241,7 +241,7 @@ export function ViewSettings({ api, pdf }: { api: ReaderSettingsApi<ComicSetting
           ))}
         </div>
       </Group>
-      {pdf && (
+      {!vertical && (
         <div className="ph-group ph-switches">
           <button type="button" role="switch" aria-checked={s.pageNumbers} className="ph-switch" onClick={() => set({ pageNumbers: !s.pageNumbers })}>
             <span className="ph-switch-text">

@@ -476,3 +476,39 @@ func TestKinds(t *testing.T) {
 		t.Error("x is not a kind")
 	}
 }
+
+func TestProwlarrCategories(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Api-Key") != "secret" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path != "/api/v1/indexer/categories" {
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, `[{"id":2000,"name":"Movies","subCategories":[{"id":2010,"name":"Movies/Foreign"}]},
+			{"id":3000,"name":"Audio","subCategories":[{"id":3030,"name":"Audio/Audiobook"}]},
+			{"id":7000,"name":"Books","subCategories":[{"id":7010,"name":"Books/Mags"},{"id":7020,"name":"Books/EBook"},{"id":7030,"name":"Books/Comics"}]},
+			{"id":100001,"name":"Custom Books","subCategories":null}]`)
+	}))
+	defer srv.Close()
+	cs, err := (&Prowlarr{BaseURL: srv.URL, APIKey: "secret"}).Categories(ctx(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cs) != 3 || cs[0].ID != 3000 || cs[1].ID != 7000 || cs[2].ID != 100001 {
+		t.Fatalf("groups: %+v", cs)
+	}
+	if len(cs[1].Children) != 3 || cs[1].Children[1].ID != 7020 || cs[1].Children[1].Name != "Books/EBook" {
+		t.Errorf("children: %+v", cs[1].Children)
+	}
+	if cs[2].Children == nil {
+		t.Error("children must be an empty list, not null")
+	}
+	_, err = (&Prowlarr{BaseURL: srv.URL, APIKey: "wrong"}).Categories(ctx(t))
+	wantCode(t, err, CodeUnauthorized)
+	if len(DefaultCategoryTree()) == 0 {
+		t.Error("no default tree")
+	}
+}

@@ -46,6 +46,23 @@ export async function openPdf(bookId: number, onProgress?: (loaded: number, tota
   return task.promise
 }
 
+/** The standard font files PDF.js falls back to for fonts a PDF does not embed (see the pdfjsData plugin). */
+const STANDARD_FONTS = [
+  'FoxitDingbats.pfb', 'FoxitFixed.pfb', 'FoxitFixedBold.pfb', 'FoxitFixedBoldItalic.pfb', 'FoxitFixedItalic.pfb',
+  'FoxitSerif.pfb', 'FoxitSerifBold.pfb', 'FoxitSerifBoldItalic.pfb', 'FoxitSerifItalic.pfb', 'FoxitSymbol.pfb',
+  'LiberationSans-Bold.ttf', 'LiberationSans-BoldItalic.ttf', 'LiberationSans-Italic.ttf', 'LiberationSans-Regular.ttf',
+]
+
+/**
+ * Loads the PDF.js library chunk, its worker and the standard fonts once, so that the service worker
+ * keeps them and PDFs open offline later. Used when a PDF is saved for offline reading.
+ */
+export async function prefetchPdfjs(): Promise<void> {
+  await loadPdfjs()
+  const urls = [workerUrl, ...STANDARD_FONTS.map((f) => `${data('standard_fonts')}${f}`)]
+  await Promise.all(urls.map((u) => fetch(u).then((r) => r.arrayBuffer(), () => undefined)))
+}
+
 export function isPasswordError(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { name?: string }).name === 'PasswordException'
 }

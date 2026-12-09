@@ -1,3 +1,5 @@
+// First, so that the browser's install prompt event is caught before the app has started.
+import './pwa/install'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'

@@ -22,9 +22,15 @@ admin-only; librarians and readers get 403 from the API.
 ### Prowlarr
 
 One connection with a name, the address, the API key, an on/off switch and the search categories
-(Newznab IDs) per media type. Defaults: books `7020` (ebook), manga and comics `7030` (comics). The
-fields take several comma-separated IDs, so extra or other categories work; an empty list searches
-all categories. **Test connection** calls `GET /api/v1/system/status` with the key and shows the
+(Newznab IDs) per media type. Defaults: books `7020` (ebook), manga and comics `7030` (comics).
+Each media type has a multi-select picker filled from Prowlarr's own category tree
+(`GET /api/v1/indexer/categories`: groups with subcategories, including custom indexer categories
+from 100000): the chosen categories show as removable chips, a group row selects the whole group
+(its own ID plus all children). If Prowlarr is not set up or not reachable the picker falls back to the
+standard Newznab list (7000 Books with 7010 Mags, 7020 EBook, 7030 Comics, 7040 Technical, 7050 Other,
+7060 Foreign, and 3030 Audio/Audiobook) and says so. "Reload from Prowlarr" asks again with the address and
+key as typed. Stored as before, one list of IDs per type; an empty list searches all categories.
+**Test connection** calls `GET /api/v1/system/status` with the key and shows the
 Prowlarr version. The Go client (`internal/requests.Prowlarr`) can also search
 (`GET /api/v1/search`) and returns typed releases (title, indexer, protocol, size, seeders,
 leechers, download and magnet URL, GUID, date, categories); stage 3 uses that.
@@ -93,6 +99,9 @@ All under `/api/v1`, admin only.
 | `PUT /requests/prowlarr` | create or update; `base_url`, `api_key` (empty keeps), `enabled`, `categories` |
 | `DELETE /requests/prowlarr` | remove the connection |
 | `POST /requests/prowlarr/test` | test `base_url` and `api_key` (empty key: the stored one) |
+| `POST /requests/prowlarr/categories` | optional `base_url`, `api_key` (empty: the stored ones); `{source: "prowlarr" or "default", items: [{id, name, children}], error}`, always 200 |
+| `GET /requests/settings` | `{preferred_protocol}` |
+| `PUT /requests/settings` | `{preferred_protocol: "usenet" or "torrent" or "none"}` |
 | `GET /requests/download-clients` | list, ordered by priority |
 | `POST /requests/download-clients` | create |
 | `PUT /requests/download-clients/{id}` | update; empty secrets are kept |
@@ -100,7 +109,8 @@ All under `/api/v1`, admin only.
 | `POST /requests/download-clients/{id}/test` | test the stored client |
 | `POST /requests/download-clients/test` | test unsaved settings; `id` borrows stored secrets |
 
-Tables: `indexers` and `download_clients` (migration `0011_requests.sql`).
+Tables: `indexers` and `download_clients` (migration `0011_requests.sql`), `request_settings` (key and value,
+migration `0026_request_settings.sql`).
 
 ## Stage 2: the Requests page
 
@@ -141,7 +151,8 @@ enabled) and `failed` (names of providers that did not answer).
 | `cancelled` | withdrawn |
 
 Active states are `pending` to `importing`. List filters: `open` = active, `pending` = waiting for
-approval, `done` = `available`, `failed`, `denied`, `cancelled`.
+approval, `done` = `available`, `denied`, `cancelled`, `failed` = `failed` (failed searches, downloads and
+imports; the page shows it as its own tab with a highlighted count when it is not empty).
 
 ### Permissions
 
@@ -164,7 +175,7 @@ HTTP 200 and `created: false`; a new one answers 201.
 |-----------------|---------|
 | `GET /requests/search` | see above |
 | `GET /requests/cover` | cover of a hit |
-| `GET /requests?filter=open\|pending\|done` | `{items, counts}`; the counts cover all three filters |
+| `GET /requests?filter=open\|pending\|done\|failed` | `{items, counts}`; the counts cover all four filters |
 | `POST /requests` | `media_type`, `title`, `author`, `volume`, `year`, `isbn`, `provider`, `provider_id`, `cover_url`, `description`, `language`, `series_id` (a series the user may see: missing volumes) |
 | `POST /requests/{id}/approve` | librarian, admin |
 | `POST /requests/{id}/deny` | librarian, admin; optional `{"reason": "..."}` |
@@ -197,9 +208,16 @@ then `title`; manga and comics `title volume` (if a volume is set) then `title`.
 | language: match or multi / untagged English / untagged other / other language | +20 / +5 / -5 / -60 |
 | volume (manga, comics): exact / inside a range or "complete" / none named | +25 / +10 / -10; another volume is rejected |
 | no volume wanted: a pack / a single volume | +10 / -10 |
-| torrent seeders | up to 15 (log scale); 0 seeders is rejected |
-| usenet age | 10 (30 days), 8 (a year), 5, 2 |
+| torrent seeders | up to 5 (log scale); 0 seeders is rejected |
+| usenet age | 5 (30 days), 4 (a year), 3, 2 |
+| preferred protocol (setting, default usenet; "none" turns it off) | +3.5 |
 | size inside the usual range | +5; implausible sizes are rejected |
+
+The preferred protocol bonus (+3.5, `wPrefer`) is chosen against the other weights: availability (seeders or age)
+is worth 0.75 to 5 points for both protocols, so at equal format and language the preferred protocol always
+wins (worst case 2 + 3.5 against 5); but the best case (5 + 3.5 against 0.75) stays below the smallest step
+between two formats (8 points) and far below the language bonus (20), so a better format or the right language
+still wins. It is set on the Downloads settings page (Usenet / Torrent / Either, in the download clients card).
 
 Languages are read from tags (German, Deutsch, GER, DE, English, EN and more; two and three letter codes
 count only in capitals). The wanted language is the request's, else its series'. Audiobooks are rejected.
@@ -296,6 +314,13 @@ is left to the managed-library writeback as for every file.
 
 After the import a client with "remove after import" set (default on for usenet, off for torrents) removes the
 download, with its files, from the client.
+
+Afterwards the empty download folder is removed: the folder of the download (a usenet job folder, whose
+files were moved), its empty subfolders and the folders above it that have become empty, up to but never
+including the client's download root (the local side of its path mapping) and its category folder. Only
+folders that really are empty go; leftover files (an NFO, samples) keep their folder, and a torrent that
+is still seeding keeps everything. Without a path mapping only the download's own folder is considered.
+Nothing outside the download path is touched.
 
 ### Errors and retry
 

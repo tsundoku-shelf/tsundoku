@@ -205,3 +205,26 @@ export const DictionaryIcon = ({ size = 18 }: S) => (
     <path d="M9 8h6M9 11.5h4" />
   </Icon>
 )
+/** A circle with an arrow down: save to this device. */
+export const OfflineIcon = ({ size = 16 }: S) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5" />
+  </Icon>
+)
+/** The share symbol of iOS: a box with an arrow leaving it upwards. */
+export const ShareIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M12 15V4M8 8l4-4 4 4M7 11H6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-1" />
+  </Icon>
+)
+export const TrashIcon = ({ size = 16 }: S) => (
+  <Icon size={size}>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+  </Icon>
+)
+export const WifiOffIcon = ({ size = 18 }: S) => (
+  <Icon size={size}>
+    <path d="M3 3l18 18M2 8.5A15 15 0 0 1 6 6M22 8.5A15 15 0 0 0 12 5M5.5 12.5a10 10 0 0 1 3-1.8M18.5 12.5a10 10 0 0 0-3.5-2M8.5 16a5 5 0 0 1 2-1M15.5 16a5 5 0 0 0-1-.9M12 20h.01" />
+  </Icon>
+)

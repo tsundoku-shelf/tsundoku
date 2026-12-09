@@ -1,12 +1,18 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router'
+import { ApiError } from './api'
 import { atLeast, useAuth } from './auth'
+import { lastUser, rememberUser } from './offline/session'
+import { useOffline } from './offline/store'
+import { useProgressSync } from './offline/sync'
 import Account from './pages/Account'
 import Conversions from './pages/Conversions'
 import DictionarySettings from './pages/DictionarySettings'
 import Home from './pages/Home'
 import Layout from './pages/Layout'
+import Offline from './pages/Offline'
+import OfflineLayout from './pages/OfflineLayout'
 import Libraries from './pages/Libraries'
 import Library from './pages/Library'
 import LibraryView from './pages/LibraryView'
@@ -37,8 +43,29 @@ export default function App() {
     if (colorMode) applyColorMode(colorMode)
   }, [colorMode])
 
-  if (auth.isPending) return <main className="auth-page" aria-busy />
-  if (auth.isError) {
+  const user = auth.data?.user ?? null
+  // The user of an earlier session may not see downloads of another user; the downloads of the same user stay.
+  useEffect(() => {
+    if (user) void rememberUser(user)
+  }, [user])
+  useProgressSync(!!user)
+
+  // No connection at start (the server cannot be reached, as opposed to refusing): with downloaded
+  // books of the last signed-in user the app opens as a small offline shell instead of an error.
+  const { books } = useOffline()
+  const previous = lastUser()
+  const unreachable = auth.isError && !(auth.error instanceof ApiError)
+  const offlineUser = unreachable && previous && books?.some((b) => b.userId === previous.id) ? previous : null
+  // When the connection is back, the auth state is fetched again and the normal app takes over.
+  useEffect(() => {
+    if (!unreachable) return
+    const retry = () => void auth.refetch()
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [unreachable, auth])
+
+  if (auth.isPending || (unreachable && books === null)) return <main className="auth-page" aria-busy />
+  if (auth.isError && !offlineUser) {
     return (
       <main className="auth-page">
         <p className="error">{t('errors.network')}</p>
@@ -46,10 +73,18 @@ export default function App() {
       </main>
     )
   }
-  const { setup_required, user, password_min_length: minLength, sso, password_login: passwordLogin } = auth.data
-  if (setup_required) return <Setup minLength={minLength} />
-  if (!user) return <Login sso={sso?.name ?? null} passwordLogin={passwordLogin} />
+  let minLength = 0
+  let sso: string | null = null
+  if (!offlineUser && auth.data) {
+    const { setup_required, password_min_length, password_login: passwordLogin } = auth.data
+    minLength = password_min_length
+    sso = auth.data.sso?.name ?? null
+    if (setup_required) return <Setup minLength={minLength} />
+    if (!user) return <Login sso={sso} passwordLogin={passwordLogin} />
+  }
+  const me = offlineUser ?? user!
 
+  // One route table for both modes, so a book that is open stays open when the connection returns.
   return (
     <Routes>
       {/* Full-bleed reader without the app chrome. */}
@@ -61,23 +96,32 @@ export default function App() {
           </Suspense>
         }
       />
-      <Route element={<Layout user={user} />}>
-        <Route index element={<Home user={user} />} />
-        <Route path="library" element={<Library />} />
-        <Route path="library/:id" element={<LibraryView />} />
-        <Route path="library/:id/review" element={<ReviewQueue />} />
-        {atLeast(user.role, 'librarian') && <Route path="conversions" element={<Conversions />} />}
-        <Route path="requests" element={<Requests user={user} />} />
-        <Route path="series/:id" element={<SeriesPage />} />
-        <Route path="book/:id" element={<BookPage />} />
-        <Route path="account" element={<Account user={user} minLength={minLength} sso={sso?.name ?? null} />} />
-        {user.role === 'admin' && <Route path="admin/users" element={<Users me={user} minLength={minLength} />} />}
-        {user.role === 'admin' && <Route path="admin/libraries" element={<Libraries />} />}
-        {user.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
-        {user.role === 'admin' && <Route path="admin/dictionaries" element={<DictionarySettings />} />}
-        {user.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
+      {offlineUser ? (
+        // Offline shell: the offline books and the reader; everything else leads back to the list.
+        <Route element={<OfflineLayout />}>
+          <Route path="offline" element={<Offline />} />
+          <Route path="*" element={<Navigate to="/offline" replace />} />
+        </Route>
+      ) : (
+        <Route element={<Layout user={me} />}>
+          <Route index element={<Home user={me} />} />
+          <Route path="library" element={<Library />} />
+          <Route path="library/:id" element={<LibraryView />} />
+          <Route path="library/:id/review" element={<ReviewQueue />} />
+          {atLeast(me.role, 'librarian') && <Route path="conversions" element={<Conversions />} />}
+          <Route path="requests" element={<Requests user={me} />} />
+          <Route path="offline" element={<Offline />} />
+          <Route path="series/:id" element={<SeriesPage />} />
+          <Route path="book/:id" element={<BookPage />} />
+          <Route path="account" element={<Account user={me} minLength={minLength} sso={sso} />} />
+          {me.role === 'admin' && <Route path="admin/users" element={<Users me={me} minLength={minLength} />} />}
+          {me.role === 'admin' && <Route path="admin/libraries" element={<Libraries />} />}
+          {me.role === 'admin' && <Route path="admin/metadata" element={<MetadataSettings />} />}
+          {me.role === 'admin' && <Route path="admin/dictionaries" element={<DictionarySettings />} />}
+          {me.role === 'admin' && <Route path="admin/downloads" element={<RequestSettings />} />}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      )}
     </Routes>
   )
 }

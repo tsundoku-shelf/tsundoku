@@ -34,6 +34,9 @@ func (a *requestsAPI) routes(r chi.Router) {
 	admin.Put("/requests/prowlarr", a.putProwlarr)
 	admin.Delete("/requests/prowlarr", a.deleteProwlarr)
 	admin.Post("/requests/prowlarr/test", a.testProwlarr)
+	admin.Post("/requests/prowlarr/categories", a.prowlarrCategories)
+	admin.Get("/requests/settings", a.getSettings)
+	admin.Put("/requests/settings", a.putSettings)
 
 	admin.Get("/requests/download-clients", a.listClients)
 	admin.Post("/requests/download-clients", a.createClient)
@@ -193,6 +196,89 @@ func (a *requestsAPI) testProwlarr(w http.ResponseWriter, r *http.Request) {
 	}
 	p := &requests.Prowlarr{BaseURL: u, APIKey: key}
 	writeJSON(w, http.StatusOK, runTest(r.Context(), p.Test))
+}
+
+type categoryJSON struct {
+	ID       int            `json:"id"`
+	Name     string         `json:"name"`
+	Children []categoryJSON `json:"children"`
+}
+
+func categoryView(cs []requests.Category) []categoryJSON {
+	out := make([]categoryJSON, len(cs))
+	for i, c := range cs {
+		out[i] = categoryJSON{ID: c.ID, Name: c.Name, Children: categoryView(c.Children)}
+	}
+	return out
+}
+
+// prowlarrCategories lists the categories to pick from: Prowlarr's tree for the given address and
+// key (empty: the stored ones) or, if Prowlarr cannot be asked, the standard Newznab list
+// (source "default"). Always HTTP 200: the picker works either way.
+func (a *requestsAPI) prowlarrCategories(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		BaseURL string `json:"base_url"`
+		APIKey  string `json:"api_key"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	cur, err := a.store.Indexer(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	base, key := in.BaseURL, in.APIKey
+	if cur != nil {
+		if base == "" {
+			base = cur.BaseURL
+		}
+		if key == "" {
+			key = cur.APIKey
+		}
+	}
+	answer := func(src string, cs []requests.Category, errMsg string) {
+		writeJSON(w, http.StatusOK, map[string]any{"source": src, "items": categoryView(cs), "error": errMsg})
+	}
+	u, err := requests.ValidateURL(base)
+	if err != nil || key == "" {
+		answer("default", requests.DefaultCategoryTree(), "")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	cs, err := (&requests.Prowlarr{BaseURL: u, APIKey: key}).Categories(ctx)
+	if err != nil {
+		answer("default", requests.DefaultCategoryTree(), err.Error())
+		return
+	}
+	answer("prowlarr", cs, "")
+}
+
+func (a *requestsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
+	p, err := a.store.PreferredProtocol(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"preferred_protocol": p})
+}
+
+// putSettings sets the preferred protocol: {"preferred_protocol": "usenet" | "torrent" | "none"}.
+func (a *requestsAPI) putSettings(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		PreferredProtocol *string `json:"preferred_protocol"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.PreferredProtocol != nil {
+		if err := a.store.SetPreferredProtocol(r.Context(), *in.PreferredProtocol); err != nil {
+			requestsError(w, err)
+			return
+		}
+	}
+	a.getSettings(w, r)
 }
 
 type clientJSON struct {

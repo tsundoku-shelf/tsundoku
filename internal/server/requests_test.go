@@ -30,6 +30,9 @@ func TestRequestsSettingsAdminOnly(t *testing.T) {
 		{"PUT", "/api/v1/requests/prowlarr", `{"base_url":"http://x","api_key":"k"}`},
 		{"DELETE", "/api/v1/requests/prowlarr", ""},
 		{"POST", "/api/v1/requests/prowlarr/test", `{"base_url":"http://x","api_key":"k"}`},
+		{"POST", "/api/v1/requests/prowlarr/categories", `{}`},
+		{"GET", "/api/v1/requests/settings", ""},
+		{"PUT", "/api/v1/requests/settings", `{"preferred_protocol":"torrent"}`},
 		{"GET", "/api/v1/requests/download-clients", ""},
 		{"POST", "/api/v1/requests/download-clients", `{"name":"a","kind":"qbittorrent","base_url":"http://x"}`},
 		{"POST", "/api/v1/requests/download-clients/test", `{"kind":"qbittorrent","base_url":"http://x"}`},
@@ -219,5 +222,69 @@ func TestDownloadClientSettings(t *testing.T) {
 	admin.mustDo("DELETE", "/api/v1/requests/download-clients/1", "", http.StatusNotFound)
 	if len(list()) != 1 {
 		t.Fatal("delete")
+	}
+}
+
+func TestProwlarrCategoriesEndpoint(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Api-Key") != "prowlarr-key" || r.URL.Path != "/api/v1/indexer/categories" {
+			http.Error(w, "no", http.StatusUnauthorized)
+			return
+		}
+		io.WriteString(w, `[{"id":7000,"name":"Books","subCategories":[{"id":7020,"name":"Books/EBook"}]}]`)
+	}))
+	t.Cleanup(srv.Close)
+	type answer struct {
+		Source string `json:"source"`
+		Items  []struct {
+			ID       int `json:"id"`
+			Children []struct {
+				ID int `json:"id"`
+			} `json:"children"`
+		} `json:"items"`
+	}
+	ask := func(body string) answer {
+		var a answer
+		rec := admin.mustDo("POST", "/api/v1/requests/prowlarr/categories", body, http.StatusOK)
+		if err := json.Unmarshal(rec.Body.Bytes(), &a); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	if a := ask(`{}`); a.Source != "default" || len(a.Items) == 0 {
+		t.Fatalf("not configured: %+v", a)
+	}
+	if a := ask(`{"base_url":"` + srv.URL + `","api_key":"prowlarr-key"}`); a.Source != "prowlarr" || len(a.Items) != 1 || a.Items[0].Children[0].ID != 7020 {
+		t.Fatalf("prowlarr: %+v", a)
+	}
+	if a := ask(`{"base_url":"` + srv.URL + `","api_key":"wrong"}`); a.Source != "default" {
+		t.Fatalf("wrong key: %+v", a)
+	}
+}
+
+func TestRequestSettingsPreferredProtocol(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	get := func() string {
+		var out struct {
+			P string `json:"preferred_protocol"`
+		}
+		rec := admin.mustDo("GET", "/api/v1/requests/settings", "", http.StatusOK)
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return out.P
+	}
+	if get() != "usenet" {
+		t.Fatalf("default = %q", get())
+	}
+	admin.mustDo("PUT", "/api/v1/requests/settings", `{"preferred_protocol":"bogus"}`, http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/requests/settings", `{"preferred_protocol":"torrent"}`, http.StatusOK)
+	if get() != "torrent" {
+		t.Fatalf("after put = %q", get())
+	}
+	admin.mustDo("PUT", "/api/v1/requests/settings", `{"preferred_protocol":"none"}`, http.StatusOK)
+	if get() != "none" {
+		t.Fatalf("after none = %q", get())
 	}
 }

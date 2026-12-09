@@ -1,0 +1,154 @@
+// State of the offline books for the UI: the index of downloaded books, the running and queued
+// downloads (one at a time), and the number of reading positions waiting to be sent. Module level,
+// read with React's useSyncExternalStore.
+import { useSyncExternalStore } from 'react'
+import { deleteBookEntries } from './cache'
+import { downloadBook, type DownloadFailure } from './download'
+import { idb, type OfflineBook } from './idb'
+import { OFFLINE_CACHE } from './shared'
+import { clearQueue, onQueueChange, queuedProgress } from './progressQueue'
+
+export type Job = {
+  bookId: number
+  userId: number
+  state: 'queued' | 'running' | 'failed'
+  /** 0..1 */
+  fraction: number
+  failure?: DownloadFailure
+}
+
+export type OfflineState = {
+  /** The index is read from IndexedDB once; null until then. */
+  books: OfflineBook[] | null
+  jobs: Record<number, Job>
+  /** Reading positions that wait for a connection. */
+  pending: number
+}
+
+let state: OfflineState = { books: null, jobs: {}, pending: 0 }
+const listeners = new Set<() => void>()
+const controllers = new Map<number, AbortController>()
+const waiting: number[] = []
+let running = false
+
+function set(patch: Partial<OfflineState>) {
+  state = { ...state, ...patch }
+  listeners.forEach((fn) => fn())
+}
+const setJob = (job: Job | null, bookId: number) => {
+  const jobs = { ...state.jobs }
+  if (job) jobs[bookId] = job
+  else delete jobs[bookId]
+  set({ jobs })
+}
+
+/** Reads the index and the queue again. */
+export async function refreshOffline() {
+  try {
+    const [books, queue] = await Promise.all([idb.all<OfflineBook>('books'), queuedProgress()])
+    books.sort((a, b) => b.downloadedAt.localeCompare(a.downloadedAt))
+    set({ books, pending: queue.length })
+  } catch {
+    set({ books: state.books ?? [] })
+  }
+}
+onQueueChange(() => void refreshOffline())
+if (typeof indexedDB !== 'undefined') void refreshOffline()
+
+const subscribe = (fn: () => void) => {
+  listeners.add(fn)
+  return () => void listeners.delete(fn)
+}
+export const useOffline = () => useSyncExternalStore(subscribe, () => state)
+
+/** The books of the offline index, once it has been read (null before). */
+export const offlineBooks = () => state.books
+
+/** Puts books in the download queue (those already downloaded or queued are skipped). */
+export function enqueueDownloads(bookIds: number[], userId: number) {
+  for (const id of bookIds) {
+    const job = state.jobs[id]
+    if (job && job.state !== 'failed') continue
+    if (state.books?.some((b) => b.bookId === id)) continue
+    waiting.push(id)
+    setJob({ bookId: id, userId, state: 'queued', fraction: 0 }, id)
+  }
+  void pump()
+}
+
+async function pump() {
+  if (running) return
+  running = true
+  try {
+    for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
+      const job = state.jobs[id]
+      if (!job || job.state !== 'queued') continue // cancelled while waiting
+      const ctl = new AbortController()
+      controllers.set(id, ctl)
+      setJob({ ...job, state: 'running' }, id)
+      try {
+        await downloadBook(id, job.userId, ctl.signal, (fraction) => {
+          const cur = state.jobs[id]
+          if (cur?.state === 'running' && fraction - cur.fraction >= 0.005) setJob({ ...cur, fraction }, id)
+        })
+        setJob(null, id)
+      } catch (e) {
+        const reason = (e as { reason?: DownloadFailure }).reason ?? 'failed'
+        setJob(reason === 'cancelled' ? null : { ...job, state: 'failed', fraction: 0, failure: reason }, id)
+        // A full disk stops the queue: the next books would fail the same way.
+        if (reason === 'quota') {
+          for (const w of waiting.splice(0)) setJob(null, w)
+        }
+      } finally {
+        controllers.delete(id)
+      }
+      await refreshOffline()
+    }
+  } finally {
+    running = false
+  }
+}
+
+/** Cancels a running or queued download and forgets a failed one. */
+export function cancelDownload(bookId: number) {
+  controllers.get(bookId)?.abort()
+  const at = waiting.indexOf(bookId)
+  if (at >= 0) waiting.splice(at, 1)
+  if (!controllers.has(bookId)) setJob(null, bookId)
+}
+
+export async function removeOfflineBook(bookId: number) {
+  await deleteBookEntries(bookId).catch(() => {})
+  await idb.del('books', bookId).catch(() => {})
+  await refreshOffline()
+}
+
+/** Removes every downloaded book; positions that still wait to be sent stay. */
+export async function removeAllOffline() {
+  for (const ctl of controllers.values()) ctl.abort()
+  waiting.length = 0
+  await caches.delete(OFFLINE_CACHE).catch(() => {})
+  await idb.clear('books').catch(() => {})
+  await refreshOffline()
+}
+
+/** Everything of the offline mode: downloads, index, queued positions (sign-out, another user). */
+export async function wipeOffline() {
+  for (const ctl of controllers.values()) ctl.abort()
+  waiting.length = 0
+  await caches.delete(OFFLINE_CACHE).catch(() => {})
+  await idb.clear('books').catch(() => {})
+  await clearQueue()
+  set({ jobs: {}, books: [], pending: 0 })
+}
+
+/** Total size and the browser's estimate of what the site may use. */
+export async function storageEstimate(): Promise<{ usage: number; quota: number } | null> {
+  try {
+    const e = await navigator.storage?.estimate?.()
+    return e?.quota ? { usage: e.usage ?? 0, quota: e.quota } : null
+  } catch {
+    return null
+  }
+}
+

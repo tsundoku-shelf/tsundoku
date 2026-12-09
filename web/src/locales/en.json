@@ -16,7 +16,9 @@
     "admin": "Administration",
     "requests": "Requests",
     "libraries": "Libraries",
-    "dictionaries": "Dictionaries"
+    "dictionaries": "Dictionaries",
+    "onDevice": "On this device",
+    "install": "Install app"
   },
   "fields": {
     "username": "Username",
@@ -99,6 +101,14 @@
       "title": "New in your series",
       "volume": "{{series}}, volume {{number}}"
     }
+  },
+  "searching": {
+    "elapsed_one": "{{count}} s elapsed",
+    "elapsed_other": "{{count}} s elapsed"
+  },
+  "catpick": {
+    "add": "Add more",
+    "remove": "Remove {{name}}"
   },
   "kinds": {
     "book": "Books",
@@ -712,7 +722,12 @@
       "enable": "Use Prowlarr",
       "keyHint": "In Prowlarr under Settings, General, API Key.",
       "categories": "Search categories",
-      "categoriesHint": "Newznab category IDs, separated by commas. 7020 is e-books, 7030 is comics. Leave empty to search everywhere.",
+      "categoriesHint": "Pick the categories of your indexers that are searched for each kind. Choosing a group takes all of its subcategories. Leave empty to search everywhere.",
+      "categoriesAll": "All categories",
+      "categoriesLoading": "Loading the categories from Prowlarr…",
+      "categoriesDefault": "This is the standard list. Save the address and the key, then reload to get the categories of your Prowlarr.",
+      "reload": "Reload from Prowlarr",
+      "reloading": "Loading…",
       "remove": "Remove Prowlarr",
       "removeConfirm": "Remove the connection?"
     },
@@ -748,6 +763,13 @@
     "protocol": {
       "torrent": "Torrent",
       "usenet": "Usenet"
+    },
+    "prefer": {
+      "title": "Preferred protocol",
+      "usenet": "Usenet",
+      "torrent": "Torrent",
+      "none": "Either",
+      "hint": "If two releases are otherwise equal, the preferred protocol wins. A better format or the right language still count more."
     },
     "clients": {
       "title": "Download clients",
@@ -788,12 +810,14 @@
     "tab": {
       "open": "Open",
       "pending": "Needs approval",
-      "done": "Done"
+      "done": "Done",
+      "failed": "Failed"
     },
     "empty": {
       "open": "No open requests",
       "pending": "Nothing waits for approval",
       "done": "Nothing finished yet",
+      "failed": "Nothing has failed",
       "hint": "Search for a title above to request it."
     },
     "results": {
@@ -1069,13 +1093,24 @@
       "fields_one": "{{count}} field filled",
       "fields_other": "{{count}} fields filled",
       "cover": "cover taken over",
-      "retrying_one": "The last attempt failed. Trying again in {{count}} second.",
-      "retrying_other": "The last attempt failed. Trying again in {{count}} seconds.",
+      "retrying": {
+        "title": "That did not work. Tsundoku tries again shortly.",
+        "in_one": "Next attempt in {{count}} second",
+        "in_other": "Next attempt in {{count}} seconds"
+      },
+      "details": "Details",
+      "failedTitle": "The provider could not be reached",
+      "failedHint": "You can try again now or later.",
       "retry": "Try again",
       "unknownError": "The provider did not answer. Try again later.",
       "finish": "Done",
       "background": "Continue in background",
-      "chip": { "running": "Fetching", "done": "Done", "failed": "Failed", "open": "Show match progress" },
+      "chip": {
+        "running": "Fetching",
+        "done": "Done",
+        "failed": "Failed",
+        "open": "Show match progress"
+      },
       "fresh": "new",
       "freshTitle": "New from {{provider}}"
     },
@@ -1887,5 +1922,69 @@
       "translation": "Translation",
       "translationSource": "Translation: Wiktionary, {{license}}"
     }
+  },
+  "install": {
+    "hintTitle": "Install Tsundoku",
+    "hintText": "Put it on your home screen: full screen, quick start, and books you saved can be read offline.",
+    "action": "Install",
+    "how": "Show how",
+    "dismiss": "Dismiss",
+    "ios": {
+      "title": "Install on iPhone or iPad",
+      "intro": "Safari has no install button. Add Tsundoku to your home screen like this:",
+      "step1": "Tap the Share button in the Safari toolbar.",
+      "step2": "Scroll down and choose “Add to Home Screen”.",
+      "step3": "Tap “Add”. Tsundoku now opens like an app.",
+      "note": "Do not see Share? Open this page in Safari."
+    }
+  },
+  "offline": {
+    "title": "On this device",
+    "meta_one": "{{count}} book · {{size}}",
+    "meta_other": "{{count}} books · {{size}}",
+    "save": "Save offline",
+    "saveShort": "Offline",
+    "update": "Update offline copy",
+    "updateShort": "Update",
+    "saving": "Saving… {{percent}}%",
+    "queued": "Waiting…",
+    "cancel": "Cancel download",
+    "saved": "On this device",
+    "savedShort": "Saved",
+    "remove": "Remove from this device",
+    "removeBook": "Remove {{title}} from this device",
+    "failed": {
+      "quota": "Not enough storage space on this device.",
+      "network": "The download was interrupted: no connection.",
+      "unsupported": "This format cannot be read offline.",
+      "failed": "The download failed."
+    },
+    "series": {
+      "save": "Save unread volumes offline",
+      "saving": "Saving… {{percent}}%",
+      "done": "Unread volumes on this device"
+    },
+    "downloads": "Downloads",
+    "removeAll": "Remove all",
+    "removeAllAsk": "Remove all saved books from this device?",
+    "storage": {
+      "title": "Storage",
+      "of": "{{used}} used of about {{quota}} available",
+      "books": "Saved books: {{size}}",
+      "note": "Your browser may free the space of a site that is not used for a long time. On iPhone, open the app now and then."
+    },
+    "sync": {
+      "title": "Synchronisation",
+      "done": "Everything is synchronised",
+      "pending_one": "{{count}} reading position is waiting to be synchronised",
+      "pending_other": "{{count}} reading positions are waiting to be synchronised",
+      "now": "Synchronise now"
+    },
+    "empty": {
+      "title": "Nothing saved yet",
+      "text": "Open a book or a series and choose “Save offline”. Saved books can be read without a connection, and your progress is synchronised when you are back online.",
+      "action": "Browse the library"
+    },
+    "banner": "You are offline. Books saved on this device can still be read."
   }
 }
