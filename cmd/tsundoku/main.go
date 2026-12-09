@@ -74,6 +74,7 @@ func run() error {
 
 	// Offline dictionaries for the reader; installing one is a background download started by an admin.
 	dicts := dictionary.New(ctx, cfg.DataDir, cfg.DictionaryURLs)
+	dicts.SetFrequencyURLs(cfg.WordfreqURLs)
 	defer dicts.Close()
 
 	// Metadata lookups run in background jobs once a scan has found something new. Providers

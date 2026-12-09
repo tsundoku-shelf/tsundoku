@@ -63,8 +63,8 @@ func importFixture(t *testing.T, lang string, gz bool) (*Store, Stats) {
 func TestImportGerman(t *testing.T) {
 	for _, gz := range []bool{false, true} {
 		_, st := importFixture(t, "de", gz)
-		// gehen, Dampfschiff, Donau, Schiff, Dampf, Hund; "ging" is only a form; other languages, phrases and junk are skipped.
-		if st.Entries != 6 {
+		// gehen, Dampfschiff, Donau, Schiff, Dampf, Hund, Obdach, Zuckmayer, Quatschkopf, Qux, Ross; "ging" is only a form; other languages, phrases and junk are skipped.
+		if st.Entries != 11 {
 			t.Errorf("gz=%v entries = %d, want 6", gz, st.Entries)
 		}
 		if st.Forms < 8 {
@@ -196,8 +196,17 @@ func TestLookupEnglish(t *testing.T) {
 func fixtureService(t *testing.T, url string) *Service {
 	t.Helper()
 	svc := New(t.Context(), t.TempDir(), map[string]string{"de": url})
+	svc.SetFrequencyURLs(map[string]string{"de": freqFixture(t)})
 	t.Cleanup(svc.Close)
 	return svc
+}
+
+func freqFixture(t *testing.T) string {
+	abs, err := filepath.Abs("testdata/wordfreq_de.msgpack.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "file://" + abs
 }
 
 func waitState(t *testing.T, svc *Service, lang, want string) Status {
@@ -230,7 +239,7 @@ func TestServiceInstallLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := waitState(t, svc, "de", StateInstalled)
-	if st.Entries != 6 || st.SizeBytes == 0 || st.InstalledAt == nil || st.Source != srv.URL {
+	if st.Entries != 11 || st.SizeBytes == 0 || st.InstalledAt == nil || st.Source != srv.URL {
 		t.Errorf("status %+v", st)
 	}
 	r, err := svc.Lookup(t.Context(), "de", "ging", "Er ging.")
@@ -242,7 +251,8 @@ func TestServiceInstallLifecycle(t *testing.T) {
 	}
 	// Survives a restart of the service.
 	svc2 := New(t.Context(), filepath.Dir(filepath.Dir(svc.dbPath("de"))), nil)
-	if st, _ := svc2.Status("de"); st.State != StateInstalled || st.Entries != 6 {
+	defer svc2.Close()
+	if st, _ := svc2.Status("de"); st.State != StateInstalled || st.Entries != 11 {
 		t.Errorf("after restart: %+v", st)
 	}
 	if err := svc.Delete("de"); err != nil {
@@ -317,4 +327,158 @@ func TestServiceFileSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitState(t, svc, "de", StateInstalled)
+}
+
+func TestReadCBPack(t *testing.T) {
+	f, err := os.Open("testdata/wordfreq_de.msgpack.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	got := map[string]float64{}
+	if err := ReadCBPack(f, func(w string, z float64) { got[w] = z }); err != nil {
+		t.Fatal(err)
+	}
+	// Real values of wordfreq's large_de: element i is -(i-1) centibels, Zipf = cB/100 + 9.
+	for w, want := range map[string]float64{"gehen": 5.65, "hund": 4.86, "dampfschiff": 2.60, "obdach": 2.94} {
+		if d := got[w] - want; d > 0.001 || d < -0.001 {
+			t.Errorf("%s: zipf %.3f, want %.2f", w, got[w], want)
+		}
+	}
+	if len(got) != 12 {
+		t.Errorf("%d words", len(got))
+	}
+	if err := ReadCBPack(bytes.NewReader([]byte("nope")), func(string, float64) {}); err == nil {
+		t.Error("garbage accepted")
+	}
+	var b bytes.Buffer
+	w := gzip.NewWriter(&b)
+	w.Write([]byte{0x92, 0x81, 0xa6, 'f', 'o', 'r', 'm', 'a', 't', 0xa3, 'x', 'y', 'z', 0x90})
+	w.Close()
+	if err := ReadCBPack(&b, func(string, float64) {}); err == nil {
+		t.Error("wrong format accepted")
+	}
+}
+
+func TestHintHeuristics(t *testing.T) {
+	z := map[string]float32{"unterkunft": 4.05, "obdach": 2.94, "haus": 5.4, "mensch": 5.0, "dach": 4.5, "alt": 4.5}
+	if h := hintFromSynonyms([]string{"Dach über dem Kopf", "Unterkunft", "Köter"}, "obdach", z); h != "Unterkunft" {
+		t.Errorf("synonym %q", h)
+	}
+	if h := hintFromSynonyms([]string{"Dach", "Haus"}, "obdach", z); h != "Haus" {
+		t.Errorf("most common wins: %q", h)
+	}
+	if h := hintFromSynonyms([]string{"Unterkunft"}, "haus", z); h != "" {
+		t.Errorf("not clearly more common: %q", h)
+	}
+	for in, want := range map[string]string{
+		"(umgangssprachlich) alberner Mensch; Spaßvogel": "alberner Mensch",
+		"to move on foot (especially quickly)":           "to move on foot",
+		"[1] Haustier, das bellt":                        "Haustier",
+		"A large settlement.":                            "A large settlement",
+		"mit Dampfkraft angetriebenes Schiff":            "", // longer than 32 bytes
+		"plural of house":                                "",
+		"one two three four five six":                    "",
+		"":                                               "",
+		"(rare)":                                         "",
+	} {
+		if got := hintFromGloss(in, "xyzzy"); got != want {
+			t.Errorf("hintFromGloss(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func installedFixture(t *testing.T) *Service {
+	t.Helper()
+	abs, _ := filepath.Abs("testdata/de.jsonl")
+	svc := fixtureService(t, "file://"+abs)
+	if err := svc.Install("de"); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, svc, "de", StateInstalled)
+	return svc
+}
+
+func TestHints(t *testing.T) {
+	svc := installedFixture(t)
+	ctx := context.Background()
+	if st, _ := svc.Status("de"); !st.Hints {
+		t.Fatalf("status: %+v", st)
+	}
+	words := []string{"Obdach", "Dampfschiff", "Dampfschiffe", "Hund", "gehen", "ging", "Zuckmayer", "Quatschkopf", "Qux", "„Obdach“", "Zzzz", "12", "Ross"}
+	hints := func(level int) map[string]string {
+		h, err := svc.Hints(ctx, "de", words, level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	// Level 1 (Zipf < 2.5): nothing but the unknown word; Obdach is 2.94, Dampfschiff 2.60.
+	h := hints(1)
+	if len(h) != 1 || h["Quatschkopf"] != "alberner Mensch" {
+		t.Errorf("level 1: %v", h)
+	}
+	// Level 2 (< 3.0): Obdach (synonym, more common by a margin) and the compound with its forms.
+	h = hints(2)
+	if h["Obdach"] != "Unterkunft" || h["„Obdach“"] != "Unterkunft" || h["Dampfschiff"] != "Schiff mit Dampfantrieb" ||
+		h["Dampfschiffe"] != "Schiff mit Dampfantrieb" || h["Quatschkopf"] == "" {
+		t.Errorf("level 2: %v", h)
+	}
+	for _, no := range []string{"Hund", "gehen", "ging", "Zuckmayer", "Qux", "Zzzz", "12", "Ross"} {
+		if _, ok := h[no]; ok {
+			t.Errorf("%q must not be hinted: %v", no, h)
+		}
+	}
+	// Hund is Zipf 4.86: no level reaches it.
+	if _, ok := hints(5)["Hund"]; ok {
+		t.Error("common word hinted")
+	}
+	if _, err := svc.Hints(ctx, "xx", words, 2); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("err %v", err)
+	}
+	if h, err := svc.Hints(ctx, "de", nil, 2); err != nil || len(h) != 0 {
+		t.Errorf("empty: %v %v", h, err)
+	}
+	// More words than one batch holds.
+	var many []string
+	for i := 0; i < 700; i++ {
+		many = append(many, "Wort"+string(rune('a'+i%26))+string(rune('a'+i/26)))
+	}
+	many = append(many, "Obdach")
+	if h, err := svc.Hints(ctx, "de", many, 2); err != nil || h["Obdach"] != "Unterkunft" {
+		t.Errorf("big batch: %v %v", h, err)
+	}
+}
+
+func TestHintsNeedFrequencies(t *testing.T) {
+	// A dictionary imported without the frequency step (as before word hints existed) says so.
+	dest := filepath.Join(t.TempDir(), "de.db")
+	data, _ := os.ReadFile("testdata/de.jsonl")
+	if _, err := Import(context.Background(), bytes.NewReader(data), "de", dest, "t", nil); err != nil {
+		t.Fatal(err)
+	}
+	s, err := OpenStore("de", dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if s.HasHints() {
+		t.Error("HasHints")
+	}
+	if _, err := s.Hints(context.Background(), []string{"Obdach"}, 2); !errors.Is(err, ErrNoHints) {
+		t.Errorf("err %v", err)
+	}
+}
+
+func TestInstallFailsWithoutFrequencies(t *testing.T) {
+	abs, _ := filepath.Abs("testdata/de.jsonl")
+	svc := fixtureService(t, "file://"+abs)
+	svc.SetFrequencyURLs(map[string]string{"de": "file://" + filepath.Join(t.TempDir(), "missing.gz")})
+	if err := svc.Install("de"); err != nil {
+		t.Fatal(err)
+	}
+	st := waitState(t, svc, "de", StateFailed)
+	if st.Error == "" {
+		t.Error("no error")
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -76,6 +77,26 @@ func TestDictionaryAPI(t *testing.T) {
 		t.Errorf("unknown word: %s", rec.Body)
 	}
 
+	// Word hints.
+	rec = reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach","Hund","Dampfschiffe"],"level":2}`, http.StatusOK)
+	var hr struct{ Hints map[string]string }
+	json.Unmarshal(rec.Body.Bytes(), &hr)
+	if len(hr.Hints) != 2 || hr.Hints["Obdach"] != "Unterkunft" || hr.Hints["Dampfschiffe"] == "" {
+		t.Errorf("hints %s", rec.Body)
+	}
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach"],"level":0}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach"],"level":6}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"xx","words":["a"],"level":2}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `nope`, http.StatusBadRequest)
+	big := `{"lang":"de","level":2,"words":[` + strings.Repeat(`"a",`, 2000) + `"a"]}`
+	reader.mustDo("POST", "/api/v1/dictionary/hints", big, http.StatusBadRequest)
+	anon.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach"],"level":2}`, http.StatusUnauthorized)
+
 	admin.mustDo("DELETE", "/api/v1/dictionaries/de", "", http.StatusNoContent)
 	reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=de&word=ging", "", http.StatusNotFound)
+	rec = reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach"],"level":2}`, http.StatusNotFound)
+	json.Unmarshal(rec.Body.Bytes(), &e)
+	if e["code"] != "not_installed" {
+		t.Errorf("error %v", e)
+	}
 }

@@ -18,17 +18,26 @@ const (
 	SourceURLEN = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
 )
 
+// Word frequency lists of wordfreq (https://github.com/rspeer/wordfreq, data licence CC BY-SA 4.0,
+// Robyn Speer), used to decide which words get a hint. Override them with
+// TSUNDOKU_WORDFREQ_URL_<LANG>.
+const (
+	FreqURLDE = "https://raw.githubusercontent.com/rspeer/wordfreq/master/wordfreq/data/large_de.msgpack.gz"
+	FreqURLEN = "https://raw.githubusercontent.com/rspeer/wordfreq/master/wordfreq/data/large_en.msgpack.gz"
+)
+
 // Language is a supported dictionary language.
 type Language struct {
 	Code string // "de"
 	Name string // English name
 	URL  string // default source
+	Freq string // default wordfreq list
 }
 
 // Languages lists the supported languages in display order.
 var Languages = []Language{
-	{Code: "de", Name: "German", URL: SourceURLDE},
-	{Code: "en", Name: "English", URL: SourceURLEN},
+	{Code: "de", Name: "German", URL: SourceURLDE, Freq: FreqURLDE},
+	{Code: "en", Name: "English", URL: SourceURLEN, Freq: FreqURLEN},
 }
 
 // Supported reports whether code is a supported language.
@@ -46,6 +55,7 @@ var (
 	ErrNotInstalled = errors.New("dictionary not installed")
 	ErrBusy         = errors.New("dictionary is being installed")
 	ErrNotRunning   = errors.New("no installation is running")
+	ErrNoHints      = errors.New("dictionary was installed without word hints")
 )
 
 // Attribution is what Wiktionary's licence asks us to show next to its content.

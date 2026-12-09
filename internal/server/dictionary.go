@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -18,6 +19,7 @@ type dictionaryAPI struct {
 
 func (a *dictionaryAPI) routes(r chi.Router) {
 	r.Get("/dictionary/lookup", a.lookup)
+	r.Post("/dictionary/hints", a.hints)
 	r.Get("/dictionaries", a.list)
 	admin := r.With(requireRole(auth.RoleAdmin))
 	admin.Post("/dictionaries/{lang}/install", a.install)
@@ -31,6 +33,8 @@ func dictionaryError(w http.ResponseWriter, err error) {
 		writeErrorCode(w, http.StatusBadRequest, "unsupported_language", "unsupported dictionary language")
 	case errors.Is(err, dictionary.ErrNotInstalled):
 		writeErrorCode(w, http.StatusNotFound, "not_installed", "the dictionary for this language is not installed")
+	case errors.Is(err, dictionary.ErrNoHints):
+		writeErrorCode(w, http.StatusConflict, "hints_unavailable", "reinstall the dictionary to get word hints")
 	case errors.Is(err, dictionary.ErrBusy):
 		writeErrorCode(w, http.StatusConflict, "busy", "the dictionary is being installed")
 	case errors.Is(err, dictionary.ErrNotRunning):
@@ -58,6 +62,35 @@ func (a *dictionaryAPI) lookup(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	writeJSON(w, http.StatusOK, res)
+}
+
+// hints answers which of the words of a book section get a short explanation. The body is limited to
+// 256 KiB (up to 2000 words).
+func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Lang  string   `json:"lang"`
+		Words []string `json:"words"`
+		Level int      `json:"level"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
+	if err := dec.Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	if req.Level < 1 || req.Level > len(dictionary.HintLevels) {
+		writeError(w, http.StatusBadRequest, "level must be 1 to 5")
+		return
+	}
+	if len(req.Words) > dictionary.MaxHintWords {
+		writeError(w, http.StatusBadRequest, "too many words (at most 2000)")
+		return
+	}
+	hints, err := a.svc.Hints(r.Context(), req.Lang, req.Words, req.Level)
+	if err != nil {
+		dictionaryError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"hints": hints})
 }
 
 func (a *dictionaryAPI) list(w http.ResponseWriter, r *http.Request) {

@@ -60,6 +60,7 @@ type Store struct {
 	byWord  *sql.Stmt
 	hasWord *sql.Stmt
 	formsOf *sql.Stmt
+	hints   *hintStmts // nil if installed before word hints existed
 }
 
 // OpenStore opens the dictionary file of a language read-only.
@@ -85,6 +86,7 @@ func OpenStore(lang, path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	s.prepareHints()
 	return s, nil
 }
 

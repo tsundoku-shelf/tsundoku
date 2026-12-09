@@ -48,11 +48,17 @@ type rec struct {
 		FormOf []struct {
 			Word string `json:"word"`
 		} `json:"form_of"`
+		Synonyms []struct {
+			Word string `json:"word"`
+		} `json:"synonyms"`
 	} `json:"senses"`
 	Forms []struct {
 		Form string   `json:"form"`
 		Tags []string `json:"tags"`
 	} `json:"forms"`
+	Synonyms []struct {
+		Word string `json:"word"`
+	} `json:"synonyms"`
 }
 
 // SenseJSON is one sense as stored in entries.senses_json.
@@ -66,6 +72,7 @@ const schema = `
 CREATE TABLE entries (id INTEGER PRIMARY KEY, word TEXT NOT NULL, word_norm TEXT NOT NULL, pos TEXT NOT NULL, senses_json TEXT NOT NULL);
 CREATE TABLE forms_raw (form_norm TEXT NOT NULL, lemma_norm TEXT NOT NULL, tags TEXT NOT NULL);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE hint_src (entry_id INTEGER PRIMARY KEY, gloss TEXT NOT NULL, syns TEXT NOT NULL);
 `
 
 const finish = `
@@ -80,6 +87,12 @@ CREATE INDEX forms_lemma ON forms (lemma_norm);
 // writes the records of the language into a new SQLite file at dest. The file is built under a
 // temporary name and renamed when complete, so dest is never half written.
 func Import(ctx context.Context, src io.Reader, lang, dest, source string, progress func(Progress)) (Stats, error) {
+	return importDump(ctx, src, lang, dest, source, progress, nil)
+}
+
+// importDump is Import with a step that runs on the finished database before it is renamed: the
+// service uses it to add the frequency list and the hints.
+func importDump(ctx context.Context, src io.Reader, lang, dest, source string, progress func(Progress), post func(*sql.DB) error) (Stats, error) {
 	var st Stats
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return st, err
@@ -132,6 +145,10 @@ func Import(ctx context.Context, src io.Reader, lang, dest, source string, progr
 	if err != nil {
 		return st, err
 	}
+	insHint, err := tx.PrepareContext(ctx, `INSERT INTO hint_src (entry_id, gloss, syns) VALUES (?, ?, ?)`)
+	if err != nil {
+		return st, err
+	}
 
 	// Cheap pre-filter: a line that does not mention the language code cannot be a record of it
 	// (the English dump holds all languages, most records are skipped here without parsing).
@@ -155,7 +172,7 @@ func Import(ctx context.Context, src io.Reader, lang, dest, source string, progr
 				if err := json.Unmarshal(line, &rc); err != nil {
 					st.Skipped++
 				} else if rc.LangCode == lang {
-					e, f, used := convert(&rc, insEntry, insForm)
+					e, f, used := convert(&rc, insEntry, insForm, insHint)
 					st.Entries += e
 					st.Forms += f
 					if !used {
@@ -190,6 +207,14 @@ func Import(ctx context.Context, src io.Reader, lang, dest, source string, progr
 	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM forms`).Scan(&forms); err == nil {
 		st.Forms = forms
 	}
+	if post != nil {
+		if err := post(conn); err != nil {
+			return st, err
+		}
+	}
+	if _, err := conn.ExecContext(ctx, `DROP TABLE IF EXISTS hint_src`); err != nil {
+		return st, err
+	}
 	if _, err := conn.ExecContext(ctx, `ANALYZE`); err != nil {
 		return st, err
 	}
@@ -212,7 +237,7 @@ var skipFormTags = map[string]bool{"table-tags": true, "inflection-template": tr
 var germanArticles = map[string]bool{"der": true, "die": true, "das": true, "des": true, "dem": true, "den": true}
 
 // convert writes one record; it reports how many entry and form rows it added.
-func convert(rc *rec, insEntry, insForm execer) (entries, forms int64, used bool) {
+func convert(rc *rec, insEntry, insForm, insHint execer) (entries, forms int64, used bool) {
 	word := strings.TrimSpace(rc.Word)
 	if word == "" || rc.Pos == "" || len(rc.Senses) == 0 || !utf8.ValidString(word) {
 		return 0, 0, false
@@ -295,10 +320,17 @@ func convert(rc *rec, insEntry, insForm execer) (entries, forms int64, used bool
 	if err != nil {
 		return 0, 0, false
 	}
-	if _, err := insEntry.Exec(word, lemmaNorm, rc.Pos, string(b)); err != nil {
+	res, err := insEntry.Exec(word, lemmaNorm, rc.Pos, string(b))
+	if err != nil {
 		return 0, 0, false
 	}
 	entries = 1
+	if id, err := res.LastInsertId(); err == nil {
+		gloss, syns := hintSource(rc)
+		if gloss != "" || syns != "" {
+			insHint.Exec(id, gloss, syns)
+		}
+	}
 	for _, f := range rc.Forms {
 		skip := false
 		for _, t := range f.Tags {
@@ -347,4 +379,36 @@ func truncate(s string, n int) string {
 		s = s[:len(s)-1]
 	}
 	return s + "…"
+}
+
+// hintSource collects what the hints are made from: the first plain gloss and the synonyms.
+func hintSource(rc *rec) (gloss, syns string) {
+	var list []string
+	add := func(w string) {
+		w = strings.TrimSpace(w)
+		if w != "" && len(w) <= maxHintLen && len(list) < 12 {
+			list = append(list, w)
+		}
+	}
+	for _, s := range rc.Senses {
+		for _, x := range s.Synonyms {
+			add(x.Word)
+		}
+		if gloss != "" || len(s.FormOf) > 0 || len(s.Glosses) == 0 {
+			continue
+		}
+		bad := false
+		for _, t := range s.Tags {
+			if badSenseTags[t] {
+				bad = true
+			}
+		}
+		if !bad {
+			gloss = truncate(strings.TrimSpace(s.Glosses[len(s.Glosses)-1]), 120)
+		}
+	}
+	for _, x := range rc.Synonyms {
+		add(x.Word)
+	}
+	return gloss, strings.Join(list, "\n")
 }

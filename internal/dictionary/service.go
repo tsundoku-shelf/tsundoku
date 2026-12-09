@@ -2,6 +2,7 @@ package dictionary
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,6 +39,14 @@ type Status struct {
 	InstalledAt *time.Time `json:"installed_at,omitempty"`
 	Error       string     `json:"error,omitempty"`
 	License     string     `json:"license"`
+	// Step is what an installation is doing: "dictionary", "frequencies" (download of the word
+	// frequency list) or "hints" (building them).
+	Step string `json:"step,omitempty"`
+	// Hints is true if the installed dictionary can serve word hints; false for one installed before
+	// they existed (reinstall it).
+	Hints bool `json:"hints"`
+	// FreqSource is where the frequency list comes from.
+	FreqSource string `json:"freq_source,omitempty"`
 }
 
 // persisted is what is kept in <lang>.json next to the dictionary file.
@@ -57,13 +66,15 @@ type job struct {
 	total   atomic.Int64
 	entries atomic.Int64
 	forms   atomic.Int64
-	prev    persisted // what was recorded before, restored if a reinstall fails
+	step    atomic.Value // string
+	prev    persisted    // what was recorded before, restored if a reinstall fails
 }
 
 // Service installs, serves and removes the dictionaries in <data dir>/dictionaries.
 type Service struct {
 	dir    string
 	urls   map[string]string
+	freq   map[string]string
 	client *http.Client
 	ctx    context.Context
 	now    func() time.Time
@@ -80,6 +91,23 @@ func New(ctx context.Context, dataDir string, urls map[string]string) *Service {
 		dir: filepath.Join(dataDir, "dictionaries"), urls: urls, ctx: ctx, now: time.Now,
 		client: &http.Client{}, jobs: map[string]*job{}, stores: map[string]*Store{},
 	}
+}
+
+// SetFrequencyURLs overrides the source of the word frequency lists by language code. Call it before
+// the first installation.
+func (s *Service) SetFrequencyURLs(urls map[string]string) { s.freq = urls }
+
+// FrequencySource is the URL the word frequency list of a language is downloaded from.
+func (s *Service) FrequencySource(lang string) string {
+	if u := strings.TrimSpace(s.freq[lang]); u != "" {
+		return u
+	}
+	for _, l := range Languages {
+		if l.Code == lang {
+			return l.Freq
+		}
+	}
+	return ""
 }
 
 // Wait blocks until running installs have stopped (after the context is cancelled).
@@ -131,7 +159,7 @@ func (s *Service) Status(lang string) (Status, error) {
 	if name == "" {
 		return Status{}, ErrUnsupported
 	}
-	st := Status{Lang: lang, Name: name, State: StateNotInstalled, Source: s.Source(lang), License: licenseName}
+	st := Status{Lang: lang, Name: name, State: StateNotInstalled, Source: s.Source(lang), License: licenseName, FreqSource: s.FrequencySource(lang)}
 	s.mu.Lock()
 	j := s.jobs[lang]
 	s.mu.Unlock()
@@ -140,6 +168,7 @@ func (s *Service) Status(lang string) (Status, error) {
 		st.Source = j.source
 		st.BytesRead, st.BytesTotal = j.read.Load(), j.total.Load()
 		st.Entries, st.Forms = j.entries.Load(), j.forms.Load()
+		st.Step, _ = j.step.Load().(string)
 		return st, nil
 	}
 	p := s.readMeta(lang)
@@ -148,6 +177,7 @@ func (s *Service) Status(lang string) (Status, error) {
 	case err == nil && p.State != StateFailed:
 		st.State = StateInstalled
 		st.SizeBytes = fi.Size()
+		st.Hints = s.hasHints(lang)
 		st.Entries, st.Forms, st.InstalledAt = p.Entries, p.Forms, p.InstalledAt
 		if p.Source != "" {
 			st.Source = p.Source
@@ -197,6 +227,12 @@ func (s *Service) Install(lang string) error {
 	return nil
 }
 
+// hasHints reports whether the installed dictionary has the tables for word hints.
+func (s *Service) hasHints(lang string) bool {
+	st, err := s.store(lang)
+	return err == nil && st.HasHints()
+}
+
 func (s *Service) run(ctx context.Context, lang string, j *job) error {
 	st, err := s.install(ctx, lang, j)
 	if err != nil {
@@ -233,40 +269,87 @@ func (c countingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func (s *Service) install(ctx context.Context, lang string, j *job) (Stats, error) {
-	var body io.ReadCloser
-	if path, ok := strings.CutPrefix(j.source, "file://"); ok {
+// open starts reading a source (http(s) URL or file:// path); j.read and j.total follow the download.
+func (s *Service) open(ctx context.Context, source string, j *job) (io.ReadCloser, error) {
+	j.read.Store(0)
+	j.total.Store(0)
+	if path, ok := strings.CutPrefix(source, "file://"); ok {
 		f, err := os.Open(path)
 		if err != nil {
-			return Stats{}, err
+			return nil, err
 		}
 		if fi, err := f.Stat(); err == nil {
 			j.total.Store(fi.Size())
 		}
-		body = f
-	} else {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, j.source, nil)
-		if err != nil {
-			return Stats{}, err
-		}
-		req.Header.Set("User-Agent", "Tsundoku dictionary installer")
-		resp, err := s.client.Do(req)
-		if err != nil {
-			return Stats{}, err
-		}
-		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
-			return Stats{}, fmt.Errorf("download failed: %s", resp.Status)
-		}
-		if resp.ContentLength > 0 {
-			j.total.Store(resp.ContentLength)
-		}
-		body = resp.Body
+		return f, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Tsundoku dictionary installer")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		return nil, fmt.Errorf("download failed: %s", resp.Status)
+	}
+	if resp.ContentLength > 0 {
+		j.total.Store(resp.ContentLength)
+	}
+	return resp.Body, nil
+}
+
+func (s *Service) install(ctx context.Context, lang string, j *job) (Stats, error) {
+	j.step.Store("dictionary")
+	body, err := s.open(ctx, j.source, j)
+	if err != nil {
+		return Stats{}, err
 	}
 	defer body.Close()
-	return Import(ctx, countingReader{body, &j.read}, lang, s.dbPath(lang), j.source, func(p Progress) {
+	return importDump(ctx, countingReader{body, &j.read}, lang, s.dbPath(lang), j.source, func(p Progress) {
 		j.entries.Store(p.Entries)
 		j.forms.Store(p.Forms)
+	}, func(db *sql.DB) error {
+		// Second step: the word frequency list, then the hints made from it.
+		j.step.Store("frequencies")
+		fsrc := s.FrequencySource(lang)
+		fb, err := s.open(ctx, fsrc, j)
+		if err != nil {
+			return fmt.Errorf("frequency list: %w", err)
+		}
+		defer fb.Close()
+		zipf := map[string]float32{}
+		if err := ReadCBPack(countingReader{fb, &j.read}, func(w string, z float64) {
+			if n := Normalize(w); n != "" && !strings.ContainsAny(n, " \t") {
+				if old, ok := zipf[n]; !ok || float32(z) > old {
+					zipf[n] = float32(z)
+				}
+			}
+		}); err != nil {
+			return err
+		}
+		if len(zipf) == 0 {
+			return errors.New("frequency list: no words")
+		}
+		j.step.Store("hints")
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if err := buildFreq(ctx, tx, zipf); err != nil {
+			return err
+		}
+		if _, err := buildHints(ctx, tx, zipf); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta (key, value) VALUES ('freq_source', ?)`, fsrc); err != nil {
+			return err
+		}
+		return tx.Commit()
 	})
 }
 
@@ -353,4 +436,17 @@ func (s *Service) Lookup(ctx context.Context, lang, word, sentence string) (*Res
 		return nil, err
 	}
 	return st.Lookup(ctx, word, sentence)
+}
+
+// Hints returns short explanations for the rare words among words (see Store.Hints). ErrNoHints means
+// the dictionary has to be reinstalled to get them.
+func (s *Service) Hints(ctx context.Context, lang string, words []string, level int) (map[string]string, error) {
+	if !Supported(lang) {
+		return nil, ErrUnsupported
+	}
+	st, err := s.store(lang)
+	if err != nil {
+		return nil, err
+	}
+	return st.Hints(ctx, words, level)
 }

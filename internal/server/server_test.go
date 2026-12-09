@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,11 +69,14 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	guard.IPBurst = 1000 // all test requests come from one address; per-address limits are tested in package auth
 	ts := &testServer{dictURLs: map[string]string{}, t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now(),
 		box: box, guard: guard, meta: meta, dl: &requests.Service{Store: &requests.Store{DB: conn, Box: box}}}
+	freqAbs, _ := filepath.Abs("../dictionary/testdata/wordfreq_de.msgpack.gz")
+	dicts := dictionary.New(t.Context(), data, ts.dictURLs)
+	dicts.SetFrequencyURLs(map[string]string{"de": "file://" + freqAbs, "en": "file://" + freqAbs})
 	ts.h = New(Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
 		Scans: scans, Metadata: meta, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
 		Now:   func() time.Time { return ts.now },
-		Guard: guard, Downloads: ts.dl, Dictionaries: dictionary.New(t.Context(), data, ts.dictURLs),
+		Guard: guard, Downloads: ts.dl, Dictionaries: dicts,
 	})
 	return ts
 }
