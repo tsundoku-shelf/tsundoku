@@ -233,6 +233,8 @@
     "resetMfaConfirm": "Alle Passkeys, die Authenticator-App und die Wiederherstellungscodes von {{name}} entfernen? Danach reicht wieder das Passwort zum Anmelden."
   },
   "actions": {
+    "showMore": "Mehr anzeigen",
+    "showLess": "Weniger",
     "save": "Speichern",
     "saved": "Gespeichert",
     "cancel": "Abbrechen",

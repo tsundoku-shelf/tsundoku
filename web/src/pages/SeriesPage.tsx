@@ -10,6 +10,7 @@ import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
 import { SeriesOffline } from '../components/SeriesOffline'
 import { EditSheet } from '../components/metadata/EditSheet'
+import { Summary } from '../components/Summary'
 import { Cover } from '../components/shelf/Cover'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
@@ -254,7 +255,7 @@ export default function SeriesPage() {
                       <Cover src={series.cover_url} title={series.title} />
                     </span>
                     <div className="series-text">
-                      {series.summary ? <p className="series-summary">{series.summary}</p> : <p className="series-summary muted small">{t('library.noDescription')}</p>}
+                      {series.summary ? <Summary className="series-summary" text={series.summary} /> : <p className="series-summary muted small">{t('library.noDescription')}</p>}
                       {chips.length > 0 && (
                         <ul className="chips series-chips">
                           {chips.map((c) => (

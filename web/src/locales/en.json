@@ -233,6 +233,8 @@
     "resetMfaConfirm": "Remove all passkeys, the authenticator app and recovery codes of {{name}}? They can then sign in with their password alone."
   },
   "actions": {
+    "showMore": "Show more",
+    "showLess": "Show less",
     "save": "Save",
     "saved": "Saved",
     "cancel": "Cancel",
