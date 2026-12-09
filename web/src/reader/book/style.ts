@@ -163,7 +163,7 @@ export function paperOf(s: Pick<BookSettings, 'paper' | 'customPaper'>, ink: boo
 export const FONT_SIZES = [15, 17, 19, 21, 24, 27]
 export const LINE_HEIGHTS = { tight: 1.4, normal: 1.6, wide: 1.85 }
 /** Added to the line height while word hints are on. */
-export const HINT_EXTRA_LEADING = 0.35
+export const HINT_EXTRA_LEADING = 0.6
 
 /** Colour of the hint text: the ink of the paper, softened towards the paper. */
 export function hintColor(paper: PaperDef) {

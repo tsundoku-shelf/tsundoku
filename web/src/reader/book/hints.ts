@@ -208,16 +208,42 @@ export class HintRun {
         if (!r || r.width < 1) continue
         const fs = fontSize(p.range.startContainer.parentElement)
         const size = Math.max(7.5, Math.round(fs * SCALE * 10) / 10)
-        const w = textWidth(p.hint, size)
+        const w = Math.max(textWidth(p.hint, size), r.width)
         const cx = r.left + r.width / 2
         const left = cx - w / 2
         const sameLine = Math.abs(r.top - lastTop) < fs * 0.6
         if (sameLine && left < lastRight + 4) continue
         lastTop = r.top
         lastRight = cx + w / 2
+        // Brace: hairline, as wide as the word, tip up towards the hint, ends curling down to the word.
+        const bh = Math.max(2.5, size * 0.45)
+        const by = r.top + fs * 0.02 // bottom of the brace (the ends), just above the glyphs
+        const x0 = r.left + 1
+        const x1 = r.right - 1
+        const bw = x1 - x0
+        if (bw > 2) {
+          const h = Math.min(bh, bw / 2.5)
+          const c = Math.min(h, bw / 4) // curl size at each end
+          const mx = (x0 + x1) / 2
+          const ty = by - h // top line
+          const f = (n: number) => String(Math.round(n * 10) / 10)
+          const d =
+            `M${f(x0)} ${f(by)}C${f(x0)} ${f(by - c * 0.6)} ${f(x0 + c * 0.2)} ${f(ty)} ${f(x0 + c)} ${f(ty)}` +
+            `H${f(mx - c)}C${f(mx - c * 0.5)} ${f(ty)} ${f(mx)} ${f(ty - h * 0.3)} ${f(mx)} ${f(ty - h * 0.6)}` +
+            `C${f(mx)} ${f(ty - h * 0.3)} ${f(mx + c * 0.5)} ${f(ty)} ${f(mx + c)} ${f(ty)}` +
+            `H${f(x1 - c)}C${f(x1 - c * 0.2)} ${f(ty)} ${f(x1)} ${f(by - c * 0.6)} ${f(x1)} ${f(by)}`
+          const b = document.createElementNS(NS, 'path')
+          b.setAttribute('d', d)
+          b.setAttribute('fill', 'none')
+          b.setAttribute('stroke', color)
+          b.setAttribute('stroke-width', f(Math.max(0.6, size * 0.08)))
+          b.setAttribute('stroke-linecap', 'round')
+          b.setAttribute('stroke-linejoin', 'round')
+          g.append(b)
+        }
         const t = document.createElementNS(NS, 'text')
         t.setAttribute('x', String(Math.round(cx * 10) / 10))
-        t.setAttribute('y', String(Math.round((r.top - size * 0.12) * 10) / 10))
+        t.setAttribute('y', String(Math.round((by - bh * 1.6 - size * 0.16) * 10) / 10))
         t.setAttribute('font-size', String(size))
         t.textContent = p.hint
         g.append(t)
