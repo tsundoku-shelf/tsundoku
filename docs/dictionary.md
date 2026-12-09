@@ -2,7 +2,7 @@
 
 The reader can explain words, like on a Kindle: pick a word in an EPUB and a card shows its meaning. The
 dictionaries are **offline**: an admin installs one per language, and lookups never leave the server.
-Stage 1 is look-up on demand; showing explanations for difficult words without a tap comes later.
+Look-up on demand is described first; [word hints](#word-hints) show short explanations above rare words without a tap.
 
 ## Gestures
 
@@ -28,8 +28,11 @@ If the dictionary for it is not installed the card says so; admins get a link to
 
 Admin menu, **Dictionaries**: German and English can be installed, cancelled while running, reinstalled and removed.
 The page shows download progress (bytes, when the server tells the size), imported entries, and afterwards entries,
-size on disk, source and date. Only one installation runs per language, and a failed one keeps the previous
-dictionary.
+size on disk, source and date. Installing has two steps: the dictionary itself, then the word frequency list for the
+[word hints](#word-hints) (its own progress label) and the hints built from both. Only one installation runs per
+language, and a failed one (also a failed frequency download) keeps the previous dictionary. A dictionary installed
+before word hints existed keeps working for look-ups; the page says "Installed without word hints", and reinstalling
+adds them.
 
 ## Sources and licence
 
@@ -48,6 +51,21 @@ mirror or a local copy.
 Wiktionary content is available under **CC BY-SA 4.0** (and GFDL). Every card links to the Wiktionary page of the
 word, and the settings page repeats the notice: "Wiktionary (via kaikki.org / wiktextract), CC BY-SA 4.0".
 
+How common a word is comes from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer (the `large` lists; data
+licence **CC BY-SA 4.0**, built from Wikipedia, subtitles, news, books, web text, Reddit and others; see the project
+for details). The settings page names it next to the source of each language:
+
+| Language | Default frequency list |
+|---|---|
+| German | `https://raw.githubusercontent.com/rspeer/wordfreq/master/wordfreq/data/large_de.msgpack.gz` (3.6 MB) |
+| English | `https://raw.githubusercontent.com/rspeer/wordfreq/master/wordfreq/data/large_en.msgpack.gz` (1.5 MB) |
+
+Override them with `TSUNDOKU_WORDFREQ_URL_DE` and `TSUNDOKU_WORDFREQ_URL_EN` (`http(s)://` or `file://` path of a
+gzipped wordfreq `.msgpack.gz` file). The list is a gzipped msgpack file in wordfreq's "cBpack" format: the n-th list
+after the header holds the words of frequency -(n-1) centibels, which is Zipf value 9 - (n-1)/100 (Zipf is log10 of
+the frequency per billion words: 3 is one word in a million, 5 one in 10,000). The server reads it with a small
+decoder of its own.
+
 ## Storage
 
 One SQLite file per language: `<data dir>/dictionaries/<lang>.db`, next to a small `<lang>.json` with the status.
@@ -56,6 +74,8 @@ The main database is not touched.
 - `entries(id, word, word_norm, pos, senses_json)`: headword as written (German nouns are capitalised), the
   normalised key, part of speech and up to 8 short meanings (the first three with an example, tags).
 - `forms(form_norm, lemma_norm, tags)`: inflected form to lemma.
+- `freq(word_norm, zipf)`: the Zipf value of every word of the wordfreq list (normalised the same way).
+- `hints(word_norm, hint)`: the precomputed hint of a headword, see below.
 - `meta(key, value)`.
 
 The importer streams the dump (gzip is detected), keeps records of the language, and skips redirects and records
@@ -72,6 +92,62 @@ looked up as headword, then through `forms`. If that fails, English tries suffix
 `stopping`), and German splits compounds: the longest known tail is shown (`Donaudampfschiff` shows `Dampfschiff`
 with the parts `donau`, `dampf`, `schiff`; Fugen letters such as `-s-` and `-en-` are handled).
 
+## Word hints
+
+Like Kindle's Word Wise: with **Word hints** on, rare words in the text get a short explanation in small type above
+them. Everything is offline; there is no AI and no user-supplied dictionary. In a book's reader settings (EPUB and
+the other reflowable formats), next to hyphenation:
+
+- **Word hints** (off by default): on or off.
+- **Hint level** 1 to 5 (default 2, "Few" to "Many"): how many words get one.
+
+Both are settings like the others and can be set for all books, a series or one book. The switch is disabled with
+a note while the dictionary of the book's language is not installed (or was installed before hints existed).
+The language is the book's, as for look-ups.
+
+| Level | Words rarer than (Zipf) | Roughly |
+|---|---|---|
+| 1 | 2.5 | only very rare words |
+| 2 | 3.0 | rare words (one in a million or rarer) |
+| 3 | 3.5 | fairly rare words |
+| 4 | 3.75 | many words |
+| 5 | 4.0 | most uncommon words (one in 100,000 or rarer) |
+
+The numbers are `HintLevels` in `internal/dictionary/hints.go`. Words that are not in the frequency list at all
+(Zipf below 1) are hinted only if they have a hint and at least four letters.
+
+### Where the hints come from
+
+While installing, each headword (proper names are skipped; of several entries of a word the first that is no name
+counts) gets at most one hint of up to 32 bytes and five words:
+
+1. a synonym (`synonyms` of the senses or of the entry) of one or two words that is clearly more common: its Zipf
+   value is at least the word's plus 1 and at least 3. The most common such synonym wins.
+2. otherwise the first plain meaning (not an inflected form, not obsolete, archaic, dialectal or vulgar), leading
+   "(tags)" removed and cut at the first `;`, `,` or `(`, if what is left is short; meanings such as "plural of ..."
+   or "abbreviation of ..." are not used.
+3. otherwise no hint.
+
+For an inflected form the hint of its lemma is used (`zauderte` shows the hint of `zaudern`), and the form counts as
+common as the more common of itself and its lemma.
+
+### How they are shown
+
+When a section is loaded the reader collects its words (a few milliseconds at a time, so that a long chapter does not
+block the page; not inside links, code, `pre` or ruby), asks the server once for the unique words
+(`POST /dictionary/hints`, answers are remembered per language and level while the reader is open) and draws the
+hints above the words.
+
+They are drawn into the overlay that also carries search highlights and the word highlight of the dictionary card, not
+into the book's text. That is deliberate: reading positions (CFIs), search and the double-click or long-press look-up
+refer to the book's own document, and wrapping words in `<ruby>` elements would change the element and text offsets
+they are computed from. With the overlay a saved position lands on the same page with hints on or off, and tapping a
+hinted word looks up the word, not the hint. The hints are muted ink of the current paper, never selectable, and
+lines are a little further apart (0.35 more line height) while hints are on, so that they fit between the lines. A hint
+that would run into the one next to it on the same line is left out instead of moving the text.
+
+The hints need no script or style from the page that a strict Content Security Policy would block.
+
 ## API
 
 All paths below `/api/v1`, session cookie as everywhere.
@@ -79,7 +155,8 @@ All paths below `/api/v1`, session cookie as everywhere.
 | Request | Who | Meaning |
 |---|---|---|
 | `GET /dictionary/lookup?lang=de&word=ging[&sentence=...]` | signed in | result with `found`, `word`, `entries[]` (`word`, `pos`, `senses[]`, `url`), `form_of`, `compound`, `attribution`; `found: false` and empty `entries` for an unknown word. Error code `not_installed` (404) if the language is not installed, `unsupported_language` (400). The sentence is accepted for later use and ignored today. |
-| `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), progress, entries, size, source, date, error |
+| `POST /dictionary/hints` with `{"lang": "de", "words": ["Obdach", "Hund"], "level": 2}` | signed in | `{"hints": {"Obdach": "Unterkunft"}}`: the words as sent (at most 2000, body at most 256 KiB) that are rarer than the threshold of the level (1 to 5) and have a hint; 400 for a bad level, language or too many words. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. |
+| `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), date, error |
 | `POST /dictionaries/{lang}/install` | admin | starts the installation in the background (409 if one is running) |
 | `POST /dictionaries/{lang}/cancel` | admin | cancels a running installation |
 | `DELETE /dictionaries/{lang}` | admin | removes the dictionary |
