@@ -213,7 +213,7 @@
 @container (max-height: 50px) { .spine-no-more { display: none; } }
 @container (max-height: 14px) { .spine-no { display: none; } }
 /* Narrowed spines (long series, see fitSpines): hide what cannot fit instead of letting it overflow. */
-.bundle[data-narrow] .spine-title, .bundle[data-narrow] .spine-tint, .bundle[data-narrow] .spine-mark { display: none; }
+.bundle[data-narrow] .spine-title, .bundle[data-narrow] .spine-mark { display: none; }
 .bundle[data-tiny] .spine-no:not(.spine-no-more), .bundle[data-tiny] .spine-chip:not(.spine-no-more) { display: none; }
 
 /* ---------- Reading traces on covers standing frontal ----------
@@ -255,3 +255,10 @@
 .shelf-tag-cell.is-selected .cap-title { color: var(--fg); }
 /* With a title above it, the tag no longer hangs from the board: close its top edge */
 .shelf-tag-cell .cap-title ~ .tag { border-top: var(--tag-border); }
+
+/* Tusche: on narrowed spines the 3px ink borders, gaps and offset shadows would outweigh the paper (a barcode). Spines
+   then share thin ink lines: no gap, 1px borders, no per-spine shadow; the bundle keeps one shadow as a whole. The
+   colour block of each volume stays on top, so the row keeps its colours. */
+[data-theme='tusche'] .bundle[data-narrow] { --spine-gap: 0px; --spine-border: 1px solid var(--ink); --spine-bw: 1px; --spine-shadow: none; --spine-tint-line: 1px solid var(--ink); }
+[data-theme='tusche'] .bundle[data-narrow] .v3 + .v3 .spine { border-left-width: 0; }
+[data-theme='tusche'] .bundle[data-narrow] .bundle-hopper { filter: drop-shadow(3px 3px 0 var(--ink)); }
