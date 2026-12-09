@@ -425,6 +425,6 @@ dotted for an announced one ("Out 6 Jan., will be fetched" when watched). Above 
 "Fetch new volumes automatically" (staff) and **Request missing (n)** (hidden when n is 0). The Requests page has the
 card "New volumes automatically" in its right column (staff). Slot colours are the `--slot-*` theme tokens.
 Slots show the volume's title (small, up to 3 lines, full title as tooltip) where a provider gave one. Extras are
-not slots: a collapsed list "Extra volumes (n)" under the shelf has number, title, date and a **Request** button each.
+not slots: a collapsed list "Special volumes (n)" under the shelf has number, title, date and a **Request** button each.
 Staff get a quiet "Mark as complete" button in the bar while volumes are missing, announced or extra; a marked series
 shows "Series marked as complete" with **Undo**.

@@ -1148,8 +1148,8 @@
       "done": "Reihe als vollständig markiert"
     },
     "extras": {
-      "title_one": "Zusatzbände ({{count}})",
-      "title_other": "Zusatzbände ({{count}})",
+      "title_one": "Sonderband ({{count}})",
+      "title_other": "Sonderbände ({{count}})",
       "untitled": "Ohne Titel"
     }
   },
