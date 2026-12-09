@@ -361,3 +361,40 @@ func TestManualSearch(t *testing.T) {
 		t.Errorf("provider failure: %v", err)
 	}
 }
+
+func TestCandidateDetailsSeries(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	sm := berserk()
+	sm.ExternalID, sm.Status, sm.TotalVolumes = "9", metadata.StatusEnded, 0
+	sm.Volumes = []metadata.VolumeMetadata{
+		{Number: 2, Title: "Zwei", ReleaseDate: "2001-05-01"}, {Number: 1, Title: "Eins", ReleaseDate: "2000"},
+		{Number: 12, Title: "Zwölf"}, {Number: 12.5},
+	}
+	p := metadatatest.New("anilist").AddSeries(sm)
+	e.enable(p)
+	ctx := context.Background()
+
+	c, err := e.svc.CandidateDetails(ctx, series(1), "anilist", "9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Status != metadata.StatusEnded || c.SeriesCount != 12 || len(c.Volumes) != 4 {
+		t.Fatalf("%+v", c)
+	}
+	if v := c.Volumes[0]; v.Number != 1 || v.Title != "Eins" || v.Year != 2000 {
+		t.Errorf("volumes not sorted or incomplete: %+v", c.Volumes)
+	}
+	// The total the provider states wins over the numbers.
+	sm.TotalVolumes = 41
+	p.AddSeries(sm)
+	if c, err = e.svc.CandidateDetails(ctx, series(1), "anilist", "9"); err != nil || c.SeriesCount != 41 {
+		t.Errorf("total: %+v %v", c, err)
+	}
+	// Without numbers the list length counts.
+	sm.TotalVolumes, sm.Volumes = 0, []metadata.VolumeMetadata{{Title: "A"}, {Title: "B"}}
+	p.AddSeries(sm)
+	if c, err = e.svc.CandidateDetails(ctx, series(1), "anilist", "9"); err != nil || c.SeriesCount != 2 {
+		t.Errorf("count: %+v %v", c, err)
+	}
+}

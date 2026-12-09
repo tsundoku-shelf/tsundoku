@@ -25,6 +25,8 @@ type volStatus struct {
 	Watched   bool              `json:"watched"`
 	WatchedBy string            `json:"watched_by"`
 	CanWatch  bool              `json:"can_watch"`
+	Finished  bool              `json:"finished"`
+	Complete  bool              `json:"complete"`
 	Titles    map[string]string `json:"titles"`
 }
 
@@ -301,5 +303,75 @@ func TestWatcherWithoutVolumeInfoSetsBaselineFirst(t *testing.T) {
 	ts.dl.SeriesRefreshed(t.Context(), 1)
 	if err := ts.db.QueryRow(`SELECT COUNT(*) FROM requests WHERE volume = 7`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("volume 7: %d %v", n, err)
+	}
+}
+
+func TestVolumesStatusFinishedFlags(t *testing.T) {
+	ts, admin, _, _, _ := volumesFixture(t)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := ts.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Unknown status: not finished, gaps and an announced volume: not complete.
+	if v := volumes(t, admin, 1, http.StatusOK); v.Finished || v.Complete || !v.CanWatch {
+		t.Fatalf("unknown status: %+v", v)
+	}
+	// Finished with gaps: finished, not complete, the switch stays possible for staff.
+	exec(`UPDATE series SET status = 'ended' WHERE id = 1`)
+	if v := volumes(t, admin, 1, http.StatusOK); !v.Finished || v.Complete || !v.CanWatch {
+		t.Fatalf("finished with gaps: %+v", v)
+	}
+	// Finished and every volume owned: complete, no switch.
+	exec(`DELETE FROM series_known_volumes WHERE number = 7`)
+	exec(`INSERT INTO books (id, library_id, series_id, path, format, title, number, size_bytes) VALUES
+		(20, 1, 1, '/lib/manga/b3.cbz', 'cbz', 'v3', 3, 1), (21, 1, 1, '/lib/manga/b5.cbz', 'cbz', 'v5', 5, 1), (22, 1, 1, '/lib/manga/b6.cbz', 'cbz', 'v6', 6, 1)`)
+	if v := volumes(t, admin, 1, http.StatusOK); !v.Finished || !v.Complete || v.CanWatch || len(v.Missing) != 0 {
+		t.Fatalf("finished and complete: %+v", v)
+	}
+	// Complete but status unknown: still a normal series.
+	exec(`UPDATE series SET status = NULL WHERE id = 1`)
+	if v := volumes(t, admin, 1, http.StatusOK); v.Finished || !v.Complete || !v.CanWatch {
+		t.Fatalf("complete, unknown status: %+v", v)
+	}
+}
+
+func TestWatchEndsForFinishedCompleteSeries(t *testing.T) {
+	ts, _, librarian, _, _ := volumesFixture(t)
+	watched := func() int {
+		var n int
+		if err := ts.db.QueryRow(`SELECT COUNT(*) FROM series_watch`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := ts.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	librarian.mustDo("PUT", "/api/v1/series/1/watch", `{"on":true}`, http.StatusOK)
+	// Finished, but volumes are still missing: the watch stays.
+	exec(`UPDATE series SET status = 'ended' WHERE id = 1`)
+	ts.dl.CheckWatched(t.Context())
+	if watched() != 1 {
+		t.Fatal("watch dropped although volumes are missing")
+	}
+	// Complete, status unknown: the watch stays.
+	exec(`DELETE FROM series_known_volumes WHERE number = 7`)
+	exec(`INSERT INTO books (id, library_id, series_id, path, format, title, number, size_bytes) VALUES
+		(20, 1, 1, '/lib/manga/b3.cbz', 'cbz', 'v3', 3, 1), (21, 1, 1, '/lib/manga/b5.cbz', 'cbz', 'v5', 5, 1), (22, 1, 1, '/lib/manga/b6.cbz', 'cbz', 'v6', 6, 1)`)
+	exec(`UPDATE series SET status = NULL WHERE id = 1`)
+	ts.dl.SeriesRefreshed(t.Context(), 1)
+	if watched() != 1 {
+		t.Fatal("watch dropped for an unknown status")
+	}
+	// Finished and complete: the refresh hook switches the watch off.
+	exec(`UPDATE series SET status = 'ended' WHERE id = 1`)
+	ts.dl.SeriesRefreshed(t.Context(), 1)
+	if watched() != 0 {
+		t.Fatal("watch of a finished, complete series stays")
 	}
 }

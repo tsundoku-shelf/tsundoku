@@ -223,9 +223,9 @@ export type Series = {
   reading_direction?: string | null
   /** Cover URLs of the first volumes (at most 6, by volume number); "" where a volume has no cover. Series lists only. */
   volume_covers?: string[]
-  /** Cover colours ("#rrggbb", "" if unknown) of the same volumes. Series lists only. */
+  /** Cover colours ("#rrggbb", "" if unknown) of every volume (one spine each). Series lists only. */
   volume_colors?: string[]
-  /** Own titles of the same volumes ("" for none or the series title); shown on colour spines. Series lists only. */
+  /** Titles of every volume ("" for none); shown on colour spines. Series lists only. */
   volume_titles?: string[]
   /** Version of the series picture (a wide image, banner.* / fanart.* or AniList), 0 or absent: none. Fetch it from /series/{id}/banner?v=<banner>. */
   banner?: number

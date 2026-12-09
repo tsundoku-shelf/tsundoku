@@ -377,9 +377,8 @@ func TestHintHeuristics(t *testing.T) {
 		"to move on foot (especially quickly)":           "to move on foot",
 		"[1] Haustier, das bellt":                        "Haustier, das bellt",
 		"A large settlement.":                            "A large settlement",
-		"mit Dampfkraft angetriebenes Schiff":            "", // longer than 32 bytes
+		"mit Dampfkraft angetriebenes Schiff":            "mit Dampfkraft angetriebenes Schiff",
 		"plural of house":                                "",
-		"one two three four five six":                    "",
 		"":                                               "",
 		"(rare)":                                         "",
 		"jemand, der jemanden oder etwas rettet":         "wer jemanden oder etwas rettet",
@@ -392,7 +391,7 @@ func TestHintHeuristics(t *testing.T) {
 		"Ort, an dem man vor Wetter geschützt ist":       "Ort", // "an dem" is no relative pronoun here: cut at the comma
 		"Haus, wo man wohnt":                             "Haus, wo man wohnt",
 	} {
-		if got := hintFromGloss(in, "xyzzy"); got != want {
+		if got := hintFromGloss(in, "xyzzy", "", "de"); got != want {
 			t.Errorf("hintFromGloss(%q) = %q, want %q", in, got, want)
 		}
 	}

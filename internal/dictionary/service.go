@@ -358,7 +358,7 @@ func (s *Service) install(ctx context.Context, lang string, j *job) (Stats, erro
 		if err := buildFreq(ctx, tx, zipf); err != nil {
 			return err
 		}
-		if _, err := buildHints(ctx, tx, zipf); err != nil {
+		if _, err := buildHints(ctx, tx, lang, zipf); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta (key, value) VALUES ('freq_source', ?)`, fsrc); err != nil {

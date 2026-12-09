@@ -836,9 +836,9 @@ type seriesJSON struct {
 	// VolumeCovers are the cover URLs of the first volumes (at most maxVolumeCovers, by volume number); "" where a
 	// volume has no cover. Only set in series lists.
 	VolumeCovers []string `json:"volume_covers,omitempty"`
-	// VolumeColors are the cover colours ("#rrggbb", "" if unknown) of the same volumes as VolumeCovers.
+	// VolumeColors are the cover colours ("#rrggbb", "" if unknown) of all volumes by volume number (one spine each).
 	VolumeColors []string `json:"volume_colors,omitempty"`
-	// VolumeTitles are the own titles of the same volumes ("" where a volume has none or its title is the series title),
+	// VolumeTitles are the titles of all volumes ("" where a volume has none),
 	// for the colour spines.
 	VolumeTitles []string `json:"volume_titles,omitempty"`
 	// Banner is the version (Unix time) of the series picture, 0 if the series has none. The picture is
@@ -866,13 +866,14 @@ func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	return s, err
 }
 
+// maxVolumeCovers caps the cover URLs per series (the hover fan); colours and titles are sent for every volume.
 const maxVolumeCovers = 6
 
-// volumeCover is the cover URL and colour of one of the first volumes of a series.
+// volumeCover is the cover URL, colour and title of one volume of a series.
 type volumeCover struct{ url, color, title string }
 
-// volumeCovers returns the cover URLs of the first volumes of the given series, in one query (window function over
-// the series_id index, so the cost follows the page size, not the library size).
+// volumeCovers returns cover, colour and title of every volume of the given series, in volume order, in one query (the
+// cost follows the page size, not the library size).
 func (a *libraryAPI) volumeCovers(r *http.Request, ids []int64) (map[int64][]volumeCover, error) {
 	if len(ids) == 0 {
 		return map[int64][]volumeCover{}, nil
@@ -894,13 +895,11 @@ func (a *libraryAPI) libraryVolumeCovers(r *http.Request, libraryID int64) (map[
 func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []any) (map[int64][]volumeCover, error) {
 	out := map[int64][]volumeCover{}
 	bv, bargs := bookVisible(currentUser(r))
-	args := append(append(append([]any{}, condArgs...), bargs...), maxVolumeCovers)
+	args := append(append([]any{}, condArgs...), bargs...)
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT series_id, id, has_cover, color, title FROM (
-			SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, '') AS color, b.title,
-			       ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id) AS rn
-			FROM books b WHERE `+cond+` AND `+bv+`
-		) WHERE rn <= ? ORDER BY series_id, rn`, args...)
+		SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, ''), b.title
+		FROM books b WHERE `+cond+` AND `+bv+`
+		ORDER BY b.series_id, b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -922,14 +921,13 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 }
 
 func (s *seriesJSON) setVolumeCovers(list []volumeCover) {
-	for _, c := range list {
-		s.VolumeCovers = append(s.VolumeCovers, c.url)
-		s.VolumeColors = append(s.VolumeColors, c.color)
-		title := strings.TrimSpace(c.title)
-		if strings.EqualFold(title, strings.TrimSpace(s.Title)) {
-			title = ""
+	for i, c := range list {
+		if i < maxVolumeCovers {
+			s.VolumeCovers = append(s.VolumeCovers, c.url)
 		}
-		s.VolumeTitles = append(s.VolumeTitles, title)
+		s.VolumeColors = append(s.VolumeColors, c.color)
+		// The volume's own title, also where it equals the series title (the first book of many book series).
+		s.VolumeTitles = append(s.VolumeTitles, strings.TrimSpace(c.title))
 	}
 }
 

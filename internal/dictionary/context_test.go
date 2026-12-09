@@ -87,10 +87,10 @@ func TestHintsInContextPicksReading(t *testing.T) {
 		got[[2]int{h.Sentence, h.Token}] = h.Hint
 	}
 	// The verb in the first sentence (never the colour), the adjective in the second.
-	if g := got[[2]int{0, 3}]; g == "eine unbunte Farbe habend" || g != "Kenntnis von etwas haben" {
+	if g := got[[2]int{0, 3}]; g == "unbunte Farbe habend" || g != "Kenntnis von etwas haben" {
 		t.Errorf("weiß (verb): %q", g)
 	}
-	if g := got[[2]int{1, 3}]; g != "eine unbunte Farbe habend" {
+	if g := got[[2]int{1, 3}]; g != "unbunte Farbe habend" {
 		t.Errorf("weiß (adjective): %q", g)
 	}
 	if hs, _ := s.HintsInContext(ctx, [][]string{{}, {",", "."}}, 2); len(hs) != 0 {

@@ -6,12 +6,15 @@ import { api, ApiError, apiUpload, type BookFile } from '../../api'
 import { base as apiBase, bustCover, entryKey, useEntry, type MetadataEntry, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import '../../pages/conversions.css'
+import { Spinner } from '../busy'
+import { useOnce } from '../useOnce'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
 import { BannerSection } from './BannerSection'
 import { FieldRow, FreshMark, Origin } from './FieldRow'
 import { MatchProgress, type MatchResult, type MatchRun } from './MatchProgress'
 import { applyPatch, diff, GROUPS, toForm, validate, type Form, type FormValue } from './form'
+import { CoverPicker } from './CoverPicker'
 import { IdentifyDialog } from './IdentifyDialog'
 
 /**
@@ -45,6 +48,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
   const [locked, setLocked] = useState<string[]>(initial.locked)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [identify, setIdentify] = useState(false)
+  const [covers, setCovers] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [run, setRun] = useState<MatchRun | null>(null)
   const [result, setResult] = useState<MatchResult | null>(null)
@@ -118,6 +122,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
     },
   })
 
+  const once = useOnce()
   const submit = () => {
     const found = validate(type, form, t, Object.keys(patch))
     setErrors(found)
@@ -125,7 +130,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
       document.getElementById('edit-form')?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
       return
     }
-    save.mutate({ ...patch, ...(Object.keys(lockChanges).length > 0 ? { locked: lockChanges } : {}) })
+    if (save.isPending) return
+    once(() => save.mutateAsync({ ...patch, ...(Object.keys(lockChanges).length > 0 ? { locked: lockChanges } : {}) }).catch(() => undefined))
   }
 
   // The sheet's own close button and Escape ask before throwing away what was typed.
@@ -160,7 +166,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
   const askReset = (field: string) => {
     const origin = entry.origins[field]
     if ((origin === 'file' || origin === 'nfo') && !window.confirm(t('metadata.edit.resetConfirm'))) return
-    reset.mutate(field)
+    once(() => reset.mutateAsync(field).catch(() => undefined))
   }
   const canReset = (field: string) => ['file', 'nfo', 'manual'].includes(entry.origins[field])
 
@@ -173,7 +179,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
         <button type="button" className="btn" onClick={() => setIdentify(true)}>
           {t('metadata.edit.identify')}
         </button>
-        <button type="button" className="btn" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+        <button type="button" className="btn" onClick={() => once(() => refresh.mutateAsync().catch(() => undefined))} disabled={refresh.isPending}>
+          {refresh.isPending && <Spinner />}
           {t('metadata.refresh')}
         </button>
         {note && <span role="status" className="ok small">{note}</span>}
@@ -190,7 +197,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
           slot={slot}
           onResult={matched}
           onRetry={() => {
-            refresh.mutate()
+            once(() => refresh.mutateAsync().catch(() => undefined))
             setResult(null)
             setRun({ ...run, nonce: run.nonce + 1 })
           }}
@@ -210,11 +217,11 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
             {result?.cover && run && <FreshMark provider={run.providerName} />}
           </div>
           <div className="edit-cover-buttons">
-            <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = '' }} />
+            <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) once(() => upload.mutateAsync(f).catch(() => undefined)); e.target.value = '' }} />
             <button type="button" disabled={upload.isPending} onClick={() => file.current?.click()}>
               {t('metadata.edit.upload')}
             </button>
-            <button type="button" className="btn" onClick={() => setIdentify(true)}>
+            <button type="button" className="btn" onClick={() => setCovers(true)}>
               {t('metadata.edit.coverFromCandidates')}
             </button>
             {entry.origins.cover && entry.origins.cover !== 'file' && (
@@ -271,9 +278,11 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
           {t('actions.cancel')}
         </button>
         <button type="button" className="btn primary" onClick={dirty ? submit : onClose} disabled={save.isPending}>
+          {save.isPending && <Spinner />}
           {save.isPending ? t('metadata.edit.saving') : dirty ? t('actions.save') : t('metadata.edit.done')}
         </button>
       </div>
+      {covers && <CoverPicker type={type} id={id} title={String(form.title || title)} providers={entry.search_providers} onClose={() => setCovers(false)} onPicked={() => setNote(null)} />}
       {identify && (
         <IdentifyDialog
           type={type}

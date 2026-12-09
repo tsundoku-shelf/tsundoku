@@ -478,6 +478,8 @@ ol.codes li { padding: 0.2rem 0; }
 .match-chip-dot { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--match-c); color: var(--surface); font-size: 0.65rem; font-weight: 800; }
 .match-chip.match-busy .match-chip-dot { background: transparent; border: 2px solid var(--match-c); border-top-color: transparent; animation: matchSpin 0.8s linear infinite; }
 @keyframes matchSpin { to { transform: rotate(360deg); } }
+.spinner { display: inline-block; flex: none; width: 1em; height: 1em; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: matchSpin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 .match-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match-chip-bar { flex: none; width: 36px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .match-chip-bar > span { display: block; height: 100%; background: var(--match-c); transform-origin: 0 50%; }
@@ -548,3 +550,6 @@ ol.codes li { padding: 0.2rem 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+.identify-providers .chip .spinner, .identify-providers .chip svg { width: 13px; height: 13px; }
+.prov-count { min-width: 18px; padding: 0 5px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border-radius: 9px; background: color-mix(in srgb, currentColor 16%, transparent); font-variant-numeric: tabular-nums; }
+.chip.prov-err { color: var(--danger); }

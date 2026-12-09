@@ -168,7 +168,7 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 			continue
 		}
 		c := metadata.Candidate{Provider: ID, ExternalID: strconv.Itoa(s.ID), Title: name, Year: s.YearBegan,
-			URL: "https://metron.cloud/series/" + strconv.Itoa(s.ID) + "/", SeriesCount: s.IssueCount}
+			URL: "https://metron.cloud/series/" + strconv.Itoa(s.ID) + "/", SeriesCount: s.IssueCount, Status: status(s.Status)}
 		if s.Publisher != nil {
 			c.Publisher = s.Publisher.Name
 		}

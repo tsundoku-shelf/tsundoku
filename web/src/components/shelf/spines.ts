@@ -3,12 +3,38 @@ import type { Series } from '../../api'
 
 /** Number of colour pairs a theme defines as --spine-N-bg / --spine-N-fg. */
 export const SPINE_PALETTE = 8
-/** A series bundle shows one book per volume, at most this many. */
-export const MAX_SPINES = 6
-
-/** Spines shown for a series. */
+/** Volumes of a series: one spine each. */
 export function spineCount(series: Series) {
-  return Math.max(1, Math.min(MAX_SPINES, series.book_count))
+  return Math.max(1, series.book_count)
+}
+
+/** Longer series do not fan out on hover (too many 3D layers and covers); the bundle only lifts. */
+export const FAN_MAX = 12
+
+/** Spacing assumed between spines when packing (the widest theme gap). */
+const SPINE_GAP = 3
+
+/** How a series is drawn so it fits one shelf row. `w` is the width in px the bundle fills exactly (the render distributes it
+ * with the theme's real spine gap), `sw` an estimate of the spine width (for deciding what text fits), `nat` the natural spine
+ * width (spines never grow beyond it), `shown` the number of spines and `end` the width of the last spine, which reads "+N" (0: none). */
+export type SpineFit = { w: number; sw: number; shown: number; end: number; nat: number }
+
+/** Width in px of the "+N" end spine: wide enough for the label set horizontally. */
+function endWidth(compact: boolean) {
+  return compact ? 28 : 34
+}
+
+/** Fits n volumes into `avail` px: natural spine width if it fits (undefined), else narrower spines down to a minimum, else as many minimum-width spines as fit plus a wider end spine with "+N" (counted in the width). */
+export function fitSpines(n: number, avail: number, compact: boolean): SpineFit | undefined {
+  const m = shelfMetrics(compact)
+  if (avail <= 0 || n * m.spine + (n - 1) * SPINE_GAP <= avail) return undefined
+  const min = compact ? 8 : 10
+  const w = (avail - (n - 1) * SPINE_GAP) / n
+  if (w >= min) return { w: avail, sw: Math.floor(w), shown: n, end: 0, nat: m.spine }
+  const end = endWidth(compact)
+  // r regular spines of at least `min`, then the end spine: r * min + r * gap + end <= avail.
+  const r = Math.max(1, Math.min(n - 2, Math.floor((avail - end) / (min + SPINE_GAP))))
+  return { w: avail, sw: Math.max(min, Math.floor((avail - end - r * SPINE_GAP) / r)), shown: r + 1, end, nat: m.spine }
 }
 
 /** Height of each spine relative to the shelf height; neighbours differ, volume 1 is the tallest. */

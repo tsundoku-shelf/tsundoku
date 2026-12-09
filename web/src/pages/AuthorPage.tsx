@@ -8,7 +8,7 @@ import { PencilIcon } from '../components/icons'
 import { PortraitSheet } from '../components/authors/PortraitSheet'
 import { authorQuery, lifeYears, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
 import { Monogram } from '../components/authors/Monogram'
-import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { BackButton } from './BackButton'
 
@@ -186,7 +186,7 @@ export default function AuthorPage() {
       {data && (
         <>
           <Hero author={data.author} items={data.items} total={totals} />
-          <VirtualShelves sections={sections} size={itemSize} keyOf={itemKey} entry={entry} restoreKey={`/author/${id}`} />
+          <VirtualShelves sections={sections} size={itemSize} fit={fitItem} keyOf={itemKey} entry={entry} restoreKey={`/author/${id}`} />
         </>
       )}
     </div>

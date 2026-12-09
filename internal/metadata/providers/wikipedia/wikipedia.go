@@ -238,6 +238,17 @@ func (e *entity) items(prop string) []string {
 	return out
 }
 
+// ended reports a series item with an end time (P582): the series is finished. An item without it
+// says nothing (Wikidata rarely records "ongoing"), so the status stays empty then.
+func (e *entity) ended() bool {
+	for _, c := range e.live("P582") {
+		if c.Mainsnak.Snaktype == "value" {
+			return true
+		}
+	}
+	return false
+}
+
 // date returns the earliest publication date (P577) as YYYY, YYYY-MM or YYYY-MM-DD.
 func (e *entity) date() string {
 	best, bestPrec := "", 0
@@ -457,6 +468,9 @@ func (p *Provider) search(ctx context.Context, q metadata.Query, accepted []map[
 		c.AltTitles = p.altTitles(e, lang, c.Title)
 		if series {
 			c.SeriesCount = len(e.items("P527"))
+			if e.ended() {
+				c.Status = metadata.StatusEnded
+			}
 		} else if s := e.items("P179"); len(s) > 0 {
 			c.Series = names[s[0]]
 		}
@@ -657,6 +671,9 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 		return nil, err
 	}
 	s := &metadata.SeriesMetadata{Common: c}
+	if e.ended() {
+		s.Status = metadata.StatusEnded
+	}
 	s.Volumes, s.TotalVolumes, err = p.volumes(ctx, e, lang)
 	return s, err
 }
