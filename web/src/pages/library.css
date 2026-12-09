@@ -57,6 +57,7 @@
 .hero-kicker .page-meta { min-width: 0; overflow-wrap: anywhere; }
 .hero-title { margin: 0; font-family: var(--font-display); font-weight: var(--title-weight); font-size: 52px; line-height: 1.02; letter-spacing: -0.02em; text-transform: var(--caps); overflow-wrap: anywhere; }
 .hero-summary { margin: 0; max-width: 62ch; font-size: 15px; line-height: 1.6; color: var(--hero-text, var(--fg)); }
+.hero-summary .summary-toggle { color: var(--hero-text, var(--fg)); }
 .hero-summary.muted { font-size: 14px; color: var(--muted); }
 .hero-chips { margin: 0; padding: 0; list-style: none; }
 .hero-chips .chip { min-height: 0; padding: 0 9px; cursor: default; }
@@ -85,7 +86,7 @@
   .hero-text { margin-right: var(--hero-text-clear, 0px); }
   .hero-kicker { gap: 10px; }
   .hero-kicker .page-meta { font-size: 12.5px; }
-  .hero-summary { font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-summary { font-size: 13.5px; line-height: 1.5; }
   .hero-text { gap: 8px; }
   .hero-chips .chip:nth-child(n + 4) { display: none; }
   .hero-actions .btn { flex: 1 1 calc(50% - 5px); }

@@ -385,6 +385,8 @@ export type DictionaryStatus = {
   step?: 'dictionary' | 'frequencies' | 'hints'
   /** False for a dictionary installed before word hints existed (reinstall it). */
   hints: boolean
+  /** True if the hints were built by an older version: they work, but reinstalling improves them. */
+  hints_outdated?: boolean
   /** False for a dictionary installed before translations existed (reinstall it). */
   translations?: boolean
   freq_source?: string

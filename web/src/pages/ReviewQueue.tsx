@@ -149,6 +149,7 @@ function Item({ item, onDecide, onSearch, onEdit, busy }: { item: ReviewItem; on
             <CandidateRow
               c={c}
               kind={item.target_type}
+              targetId={item.target_id}
               best={i === 0 && !!top}
               actions={
                 <button type="button" className={i === 0 ? 'btn primary small' : 'btn small'} disabled={busy} onClick={() => onDecide('confirm', c)} aria-label={t('metadata.review.confirmFor', { title: c.title })}>

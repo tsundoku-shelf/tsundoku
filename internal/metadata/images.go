@@ -189,6 +189,8 @@ func (f *imageFetcher) download(ctx context.Context, p Provider, u *url.URL, key
 		return nil, bad("url", "the image is too large (at most %d MiB)", MaxCoverBytes>>20)
 	}
 	if !IsImage(data) {
+		// A bot-check or error page: remember that there is no image, so it is not asked again at once.
+		_ = cache.Put(ctx, imageCacheProvider, key, cacheEntry{Status: http.StatusNotFound, Body: []byte{}}, imageMissTTL)
 		return nil, bad("url", "the address does not deliver a JPEG, PNG or WebP image")
 	}
 	_ = cache.Put(ctx, imageCacheProvider, key, cacheEntry{Status: http.StatusOK, Body: data}, imageTTL)

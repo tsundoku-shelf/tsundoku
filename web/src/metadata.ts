@@ -169,3 +169,28 @@ export function providerName(id: string) {
   }
   return names[id] ?? id.charAt(0).toUpperCase() + id.slice(1)
 }
+
+/**
+ * The full record of a search candidate (the search answers carry an excerpt of the summary only).
+ * Failures are not shown: the sheet keeps what the search delivered.
+ */
+export function useCandidateDetails(type: TargetType, id: number, c: Candidate, enabled = true) {
+  return useQuery({
+    queryKey: ['metadata', 'candidate', type, id, c.provider, c.external_id],
+    queryFn: () => api<Candidate>('GET', `${base(type, id)}/metadata/candidate?provider=${encodeURIComponent(c.provider)}&id=${encodeURIComponent(c.external_id)}`),
+    enabled: enabled && !!c.provider && !!c.external_id,
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
+}
+
+/** The candidate with the details laid over it: only what the details have replaces what the search had. */
+export function withDetails(c: Candidate, d: Candidate | undefined): Candidate {
+  if (!d) return c
+  const out: Candidate = { ...c }
+  for (const k of ['alt_titles', 'authors', 'isbns', 'summary', 'url', 'publisher', 'language', 'pages', 'year', 'series', 'series_index', 'series_count', 'cover_url', 'cover_proxy'] as const) {
+    const v = d[k]
+    if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0) && v !== 0) (out as Record<string, unknown>)[k] = v
+  }
+  return out
+}

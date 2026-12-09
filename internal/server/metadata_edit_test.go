@@ -364,3 +364,39 @@ func TestSeriesBannerUploadRemoveGenerate(t *testing.T) {
 		t.Errorf("book series after removal: %+v", b)
 	}
 }
+
+func TestMetadataCandidateDetails(t *testing.T) {
+	ts, admin, librarian, _, reader := metadataFixture(t)
+	long := strings.Repeat("Ein langer Absatz. ", 40)
+	f := metadatatest.New("detail")
+	f.AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "s1", Title: "Berserk", Summary: long + "\n\n" + long,
+		CoverURLs: []string{"https://example.com/c.jpg"}, Authors: []metadata.Person{{Name: "Miura", Role: metadata.RoleAuthor}}}, TotalVolumes: 41})
+	f.AddBook(metadata.BookMetadata{Common: metadata.Common{ExternalID: "b1", Title: "Berserk 1", Summary: "Eins\n\nZwei", Publisher: "Panini"}, ISBN: "9783551551672", PageCount: 200})
+	ts.meta.Registry.Register(f.Factory())
+	reader.mustDo("GET", "/api/v1/series/1/metadata/candidate?provider=detail&id=s1", "", http.StatusForbidden)
+	librarian.mustDo("GET", "/api/v1/series/1/metadata/candidate?provider=detail&id=s1", "", http.StatusBadRequest) // not enabled
+	admin.mustDo("PUT", "/api/v1/metadata/providers/detail", `{"enabled":true}`, http.StatusOK)
+
+	var c struct {
+		metadata.Candidate
+		CoverProxy string `json:"cover_proxy"`
+	}
+	rec := librarian.mustDo("GET", "/api/v1/series/1/metadata/candidate?provider=detail&id=s1", "", http.StatusOK)
+	if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(c.Summary, "\n\n") || strings.HasSuffix(c.Summary, "…") || len([]rune(c.Summary)) < 1000 {
+		t.Errorf("summary is not the full text with paragraphs: %d runes", len([]rune(c.Summary)))
+	}
+	if c.SeriesCount != 41 || c.Title != "Berserk" || !strings.Contains(c.CoverProxy, "/api/v1/series/1/metadata/candidate-cover?provider=detail") {
+		t.Errorf("%+v", c)
+	}
+	rec = librarian.mustDo("GET", "/api/v1/books/1/metadata/candidate?provider=detail&id=b1", "", http.StatusOK)
+	c.Candidate = metadata.Candidate{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil || c.Summary != "Eins\n\nZwei" || c.Pages != 200 || c.Publisher != "Panini" || len(c.ISBNs) != 1 {
+		t.Errorf("%v %+v", err, c)
+	}
+	librarian.mustDo("GET", "/api/v1/books/1/metadata/candidate?provider=detail&id=nope", "", http.StatusNotFound)
+	librarian.mustDo("GET", "/api/v1/books/1/metadata/candidate?provider=detail", "", http.StatusBadRequest)
+	librarian.mustDo("GET", "/api/v1/books/1/metadata/candidate?provider=unknown&id=b1", "", http.StatusBadRequest)
+}

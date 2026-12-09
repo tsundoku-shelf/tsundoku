@@ -411,6 +411,16 @@ func (s *Service) Resolve(ctx context.Context, t Target, provider, action, exter
 	if err := saveMatch(ctx, tx, t, info.LibraryID, m); err != nil {
 		return m, err
 	}
+	if action == ActionSet {
+		// A match chosen by hand (identify dialog) settles the entry: pending suggestions of other
+		// providers would keep it in the review queue, so they count as declined.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE metadata_matches SET status = ?, candidates = NULL, external_id = NULL, updated_at = datetime('now')
+			WHERE target_type = ? AND target_id = ? AND provider <> ? AND status = ?`,
+			MatchRejected, string(t.Type), t.ID, provider, MatchPending); err != nil {
+			return m, err
+		}
+	}
 	table, col := providerIDTable(t.Type)
 	if action == ActionReject {
 		// Forget the ID this match came from, unless it is pinned by something else than the match.

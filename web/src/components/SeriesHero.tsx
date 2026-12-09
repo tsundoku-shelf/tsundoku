@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Summary } from './Summary'
 import { useTranslation } from 'react-i18next'
 import type { Book, Series } from '../api'
 import { Cover } from './shelf/Cover'
@@ -38,7 +39,7 @@ export function SeriesHero({ series, books, read, back, actions, readAll }: { se
             <span className="page-meta">{meta}</span>
           </div>
           <h1 className="hero-title">{series.title}</h1>
-          {series.summary ? <p className="hero-summary">{series.summary}</p> : <p className="hero-summary muted small">{t('library.noDescription')}</p>}
+          {series.summary ? <Summary className="hero-summary" text={series.summary} /> : <p className="hero-summary muted small">{t('library.noDescription')}</p>}
           {(chips.length > 0 || status) && (
             <ul className="chips hero-chips">
               {chips.slice(0, 2).map((c) => (
