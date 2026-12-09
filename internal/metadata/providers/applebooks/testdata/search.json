@@ -1,0 +1,9 @@
+{"resultCount": 3, "results": [
+  {"kind": "ebook", "trackId": 1234567890, "trackName": "Der Hobbit", "artistName": "J.R.R. Tolkien",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Publication116/v4/aa/bb/cc/x.jpg/60x60bb.jpg",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Publication116/v4/aa/bb/cc/x.jpg/100x100bb.jpg",
+   "releaseDate": "2012-11-12T08:00:00Z", "trackViewUrl": "https://books.apple.com/de/book/der-hobbit/id1234567890?uo=4",
+   "genres": ["Fantasy", "Books"], "description": "Bilbo Beutlin..."},
+  {"kind": "ebook", "trackId": 42, "trackName": "Ohne Bild", "artistName": "", "releaseDate": "not a date"},
+  {"kind": "ebook", "trackId": 0, "trackName": "Kaputt"}
+]}

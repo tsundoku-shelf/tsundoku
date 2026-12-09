@@ -34,6 +34,7 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Provider | ID | Key | Series | Terms |
 |---|---|---|---|---|
 | Open Library | `openlibrary` | none | series statement of an edition | data CC0; asks for a User-Agent (sent) and about 1 request/s |
+| Apple Books | `applebooks` | none | none | public iTunes Search API (`/search`, `/lookup?isbn=`), about 20 requests/minute; covers (artwork upscaled to 1400 px), title, author and year only, no summaries. Fixtures follow the documented shape and were not captured live |
 | Deutsche Nationalbibliothek | `dnb` | none | 490 (series name) and 830/490 with volume, see below | catalogue data CC0; covers only for candidates |
 | Google Books | `googlebooks` | optional, strongly recommended; off by default | no | Google APIs / Google Books API terms apply |
 | Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
@@ -104,7 +105,7 @@ comics Metron, ComicVine. Because the first non-empty value wins per field, AniL
 series data and MangaDex the covers of the volumes (nobody else has them).
 
 Defaults: 1 request per second (Google Books 2), responses cached 30 days (searches 7 days). The
-default priority is Hardcover, DNB, Open Library, Google Books, ISBNdb. Admins set key, switch and
+default priority is Hardcover, DNB, Open Library, Apple Books, Google Books, ISBNdb. Admins set key, switch and
 order under **Account menu, Metadata** (`/admin/metadata`), which also shows the queue and can queue a
 refresh per library; librarians find "Refresh metadata" in the library view.
 
@@ -371,6 +372,21 @@ The count in the details is `TotalVolumes`, else the highest whole volume number
 the list. Status is never guessed from counts; without a signal it stays empty ("unknown"). A series
 plot is only taken from the provider's series record: volume entries carry no book ID, so a fallback
 to the blurb of volume 1 would cost a search or a scraper request and is not done.
+
+## Manual search and cover search
+
+The Identify dialog asks all providers at once (one `GET .../metadata/search` per provider, cached),
+merges the hits into one list and sorts it by score as the answers arrive; the provider chips show
+progress, hit count or failure and can narrow the list to one provider. The server scores every
+candidate with the matcher's scorer against the same query, so scores of different providers compare.
+A scraper that is blocked or rate limited only marks its own chip.
+
+The cover search (edit sheet, "Find covers at all providers") works like Calibre's "Download cover":
+the same per-provider search with the matcher's query (ISBN first where the entry has one, else title
+and author), every hit with a cover becomes a tile with source name and the size of the image
+(measured in the browser after loading it through the candidate-cover proxy), largest first, identical
+image addresses once. A click stores the cover with `PUT .../cover` (provider and URL). At most six
+covers per provider with a score of at least 0.45 are shown.
 
 ## Matching
 

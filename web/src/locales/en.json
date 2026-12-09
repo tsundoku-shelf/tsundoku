@@ -1305,7 +1305,7 @@
       "identify": "Identify",
       "cover": "Cover",
       "upload": "Upload image",
-      "coverFromCandidates": "Pick from search results",
+      "coverFromCandidates": "Find covers at all providers",
       "resetCover": "Remove cover",
       "uploadHint": "JPEG, PNG or WebP, up to 10 MB. Providers will not replace a cover you set.",
       "banner": {
@@ -1414,6 +1414,13 @@
         "isbn": "This does not look like an ISBN.",
         "long": "This is too long (at most {{max}} characters)."
       }
+    },
+    "covers": {
+      "title": "Find covers",
+      "intro": "Asks every provider at once. The covers appear as the answers arrive, the largest first. Click one to use it.",
+      "searching": "Searching {{count}} providers…",
+      "none": "No covers found.",
+      "use": "Use cover from {{label}}"
     },
     "identify": {
       "all": "All providers",

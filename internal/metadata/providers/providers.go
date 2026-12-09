@@ -5,6 +5,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/amazon"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/anilist"
+	"github.com/Jeansy91/tsundoku/internal/metadata/providers/applebooks"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/comicvine"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/dnb"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/goodreads"
@@ -34,6 +35,7 @@ func Factories() []metadata.Factory {
 		hardcover.Factory(),
 		dnb.Factory(),
 		openlibrary.Factory(),
+		applebooks.Factory(),
 		googlebooks.Factory(),
 		isbndb.Factory(),
 		goodreads.Factory(),

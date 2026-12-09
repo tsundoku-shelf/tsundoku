@@ -1305,7 +1305,7 @@
       "identify": "Identifizieren",
       "cover": "Cover",
       "upload": "Bild hochladen",
-      "coverFromCandidates": "Aus Suchergebnissen wählen",
+      "coverFromCandidates": "Cover bei allen Anbietern suchen",
       "resetCover": "Cover entfernen",
       "uploadHint": "JPEG, PNG oder WebP, bis 10 MB. Anbieter ersetzen ein Cover, das du gesetzt hast, nicht.",
       "banner": {
@@ -1414,6 +1414,13 @@
         "isbn": "Das sieht nicht wie eine ISBN aus.",
         "long": "Das ist zu lang (höchstens {{max}} Zeichen)."
       }
+    },
+    "covers": {
+      "title": "Cover suchen",
+      "intro": "Fragt alle Anbieter gleichzeitig. Die Cover erscheinen, sobald sie antworten, die größten zuerst. Ein Klick übernimmt es.",
+      "searching": "{{count}} Anbieter werden gefragt …",
+      "none": "Keine Cover gefunden.",
+      "use": "Cover von {{label}} verwenden"
     },
     "identify": {
       "all": "Alle Anbieter",
