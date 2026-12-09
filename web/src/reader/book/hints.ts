@@ -20,10 +20,6 @@ export type HintConfig = {
   lang: string
   /** 1..5, see docs/dictionary.md. */
   level: number
-  /** What a hint says: an explanation in `lang`, or the translation into `target`. */
-  mode: 'explain' | 'translate'
-  /** Language of the translations (mode translate). */
-  target: string
   /** Colour of the hint text (muted ink of the paper). */
   color: string
 }
@@ -33,8 +29,8 @@ const SKIP = 'a, code, pre, kbd, samp, rt, rp, script, style, svg, math, [aria-h
 
 // Hints are asked for once per language, level and word; "" remembers a word without hint.
 const cache = new Map<string, Map<string, string>>()
-const cacheOf = (lang: string, level: number, mode: string, target: string) => {
-  const key = `${lang}:${level}:${mode}:${mode === 'translate' ? target : ''}`
+const cacheOf = (lang: string, level: number) => {
+  const key = `${lang}:${level}`
   let m = cache.get(key)
   if (!m) cache.set(key, (m = new Map()))
   return m
@@ -108,13 +104,13 @@ export class HintRun {
   async start() {
     const occ = await this.collect()
     if (this.dead || occ.length === 0) return
-    const cache = cacheOf(this.cfg.lang, this.cfg.level, this.cfg.mode, this.cfg.target)
+    const cache = cacheOf(this.cfg.lang, this.cfg.level)
     const unknown = [...new Set(occ.map((o) => o.word))].filter((w) => !cache.has(w))
     for (let i = 0; i < unknown.length; i += MAX_WORDS) {
       const batch = unknown.slice(i, i + MAX_WORDS)
       let got: Record<string, string>
       try {
-        got = await dictionaryHints(this.cfg.lang, batch, this.cfg.level, this.cfg.mode, this.cfg.target)
+        got = await dictionaryHints(this.cfg.lang, batch, this.cfg.level)
       } catch {
         return // dictionary missing or the server is away: no hints, no retry loop
       }

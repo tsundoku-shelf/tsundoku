@@ -240,9 +240,6 @@ func importDump(ctx context.Context, src io.Reader, lang, dest, source string, p
 	if _, err := conn.ExecContext(ctx, finish); err != nil {
 		return st, err
 	}
-	if err := buildTransHints(ctx, conn); err != nil {
-		return st, err
-	}
 	var forms int64
 	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM forms`).Scan(&forms); err == nil {
 		st.Forms = forms

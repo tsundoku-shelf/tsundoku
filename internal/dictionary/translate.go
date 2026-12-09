@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"strings"
-	"sync"
 	"unicode/utf8"
 )
 
@@ -17,7 +16,7 @@ import (
 // the English dump has German words with English glosses (de to en). The importer keeps them in
 // trans(src_lang, tgt_lang, word_norm, pos, glosses_json). The translations[] lists of the entries
 // of the dictionary's own language ("go" in the English dump lists "gehen" for de) are a second
-// source, stored the same way in that dictionary. trans_hints holds one short hint per word.
+// source, stored the same way in that dictionary.
 
 const (
 	maxTransGlosses = 5  // glosses kept per entry
@@ -147,144 +146,22 @@ func hasAnyTag(tags []string, set map[string]bool) bool {
 	return false
 }
 
-// transHint makes the short hint of a translation from a gloss: "gehen, fahren (sich bewegen)"
-// becomes "gehen, fahren". It takes the first one or two comma separated items that fit.
-func transHint(gloss, wordNorm string) string {
-	g := strings.TrimSpace(gloss)
-	for {
-		switch {
-		case strings.HasPrefix(g, "("):
-			if i := strings.Index(g, ")"); i > 0 {
-				g = strings.TrimSpace(g[i+1:])
-				continue
-			}
-		case strings.HasPrefix(g, "["):
-			if i := strings.Index(g, "]"); i > 0 {
-				g = strings.TrimSpace(g[i+1:])
-				continue
-			}
-		}
-		break
-	}
-	if i := strings.IndexAny(g, ";([:"); i >= 0 {
-		g = g[:i]
-	}
-	var items []string
-	for _, it := range strings.Split(g, ",") {
-		it = strings.Trim(strings.TrimSpace(it), ".!?\"'„“«» ")
-		if it == "" {
-			continue
-		}
-		items = append(items, it)
-	}
-	if len(items) == 0 {
-		return ""
-	}
-	h := items[0]
-	if len(h) > maxHintLen || utf8.RuneCountInString(h) < 2 || len(strings.Fields(h)) > maxHintWords {
-		return ""
-	}
-	if len(items) > 1 {
-		if two := h + ", " + items[1]; len(two) <= maxHintLen && len(strings.Fields(two)) <= maxHintWords {
-			h = two
-		}
-	}
-	low := strings.ToLower(h)
-	for _, p := range badGlossPrefixes {
-		if strings.HasPrefix(low, p) {
-			return ""
-		}
-	}
-	if Normalize(h) == wordNorm {
-		return ""
-	}
-	return h
-}
-
-// buildTransHints fills trans_hints from trans: the first usable gloss of the first rows of a word.
-func buildTransHints(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, `CREATE TABLE trans_hints (src_lang TEXT NOT NULL, tgt_lang TEXT NOT NULL, word_norm TEXT NOT NULL, hint TEXT NOT NULL, PRIMARY KEY (src_lang, tgt_lang, word_norm)) WITHOUT ROWID`); err != nil {
-		return err
-	}
-	rows, err := db.QueryContext(ctx, `SELECT src_lang, tgt_lang, word_norm, glosses_json FROM trans ORDER BY rowid`)
-	if err != nil {
-		return err
-	}
-	type key struct{ src, tgt, w string }
-	done := map[key]bool{}
-	type item struct {
-		k key
-		h string
-	}
-	var out []item
-	for rows.Next() {
-		var src, tgt, w, js string
-		if err := rows.Scan(&src, &tgt, &w, &js); err != nil {
-			rows.Close()
-			return err
-		}
-		k := key{src, tgt, w}
-		if done[k] {
-			continue
-		}
-		var glosses []string
-		if json.Unmarshal([]byte(js), &glosses) != nil {
-			continue
-		}
-		for _, g := range glosses {
-			if h := transHint(g, w); h != "" {
-				done[k] = true
-				out = append(out, item{k, h})
-				break
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	ins, err := tx.PrepareContext(ctx, `INSERT INTO trans_hints (src_lang, tgt_lang, word_norm, hint) VALUES (?, ?, ?, ?)`)
-	if err != nil {
-		return err
-	}
-	defer ins.Close()
-	for i, it := range out {
-		if i%20000 == 0 {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-		}
-		if _, err := ins.ExecContext(ctx, it.k.src, it.k.tgt, it.k.w, it.h); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
-
 // ---- reading ----
 
 type transStmts struct {
 	rows *sql.Stmt
-	mu   sync.Mutex
-	hint map[string]*inStmt // by "src>tgt"
 }
 
 func (s *Store) prepareTrans() {
 	var n int
-	if s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name IN ('trans', 'trans_hints')`).Scan(&n) != nil || n != 2 {
+	if s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'trans'`).Scan(&n) != nil || n != 1 {
 		return
 	}
 	st, err := s.db.Prepare(`SELECT pos, glosses_json FROM trans WHERE src_lang = ? AND tgt_lang = ? AND word_norm = ? ORDER BY rowid LIMIT ` + "8")
 	if err != nil {
 		return
 	}
-	s.trans = &transStmts{rows: st, hint: map[string]*inStmt{}}
+	s.trans = &transStmts{rows: st}
 }
 
 // HasTranslations reports whether the dictionary was installed with translations.
@@ -324,23 +201,4 @@ func (s *Store) Translations(ctx context.Context, src, tgt, norm string) ([]Tran
 		}
 	}
 	return out, rows.Err()
-}
-
-// transHints returns the statement that reads the hints of translations from src into tgt (nil if
-// the dictionary has none).
-func (s *Store) transHints(src, tgt string) *inStmt {
-	t := s.trans
-	if t == nil {
-		return nil
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	k := src + ">" + tgt
-	if st, ok := t.hint[k]; ok {
-		return st
-	}
-	// src and tgt are language codes of Languages, never user input.
-	st, _ := prepareIn(s.db, `SELECT word_norm, hint FROM trans_hints WHERE src_lang = '`+src+`' AND tgt_lang = '`+tgt+`' AND word_norm IN (?)`)
-	t.hint[k] = st
-	return st
 }

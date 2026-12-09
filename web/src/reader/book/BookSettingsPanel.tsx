@@ -5,7 +5,7 @@ import { FONTS, type BookSettings, type Desk, type Ink, type Paper, type Scope }
 import { ScopeSeg, Section, Seg, Slider, Switch, Tiles } from '../ui'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 import { FONT_DEFS } from './fonts'
-import { effectiveMode, modeReady, useHintSupport } from './useHints'
+import { useHintSupport } from './useHints'
 import { FONT_SIZES, DESK_DARK, DESK_DEFS, deskOf, INK_DARK, INK_DEFS, inkOf, isDark, luminance, paperOf, PAPER_DEFS } from './style'
 
 const ICON = {
@@ -43,25 +43,7 @@ export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, e
   const deskNames = Object.keys(DESK_DEFS) as Exclude<Desk, 'auto' | 'custom'>[]
   const paperName = t(`reader.book.paper.${s.paper}`)
   const support = useHintSupport(bookLang)
-  const hintsOk = modeReady(s.hintMode, support)
-  const translating = effectiveMode(s.hintMode, support) === 'translate'
-  const language = (code: string) => new Intl.DisplayNames([i18n.language], { type: 'language' }).of(code) ?? code
-  // Why the hints of the chosen mode cannot be made (if they cannot).
-  const hintNote = (() => {
-    const wait = support.state === 'loading' || support.translate === 'loading'
-    if (hintsOk || wait) return t('reader.book.hints.note')
-    if (!translating) return t(support.state === 'reinstall' ? 'reader.book.hints.reinstall' : 'reader.book.hints.missing', { language: language(support.lang) })
-    switch (support.translate) {
-      case 'target-reinstall':
-        return t('reader.book.hints.translateReinstall', { language: language(support.target) })
-      case 'book-missing':
-        return t('reader.book.hints.missing', { language: language(support.lang) })
-      case 'book-reinstall':
-        return t('reader.book.hints.reinstall', { language: language(support.lang) })
-      default:
-        return t('reader.book.hints.missing', { language: language(support.target) })
-    }
-  })()
+  const hintsOk = support.state === 'ok'
   // The one-row font strip fades out at the edge(s) where more cards are hidden.
   const strip = useRef<HTMLDivElement>(null)
   const [fade, setFade] = useState('end')
@@ -286,24 +268,12 @@ export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, e
             <Switch label={t('reader.book.hyphenation')} hint={t('reader.book.phone.hyphenNote')} checked={s.hyphenation} onChange={(hyphenation) => set({ hyphenation })} />
             <Switch
               label={t('reader.book.hints.label')}
-              hint={hintNote}
+              hint={support.state === 'ok' || support.state === 'loading' ? t('reader.book.hints.note') : t(support.state === 'reinstall' ? 'reader.book.hints.reinstall' : 'reader.book.hints.missing', { language: new Intl.DisplayNames([i18n.language], { type: 'language' }).of(support.lang) ?? support.lang })}
               checked={s.hints && hintsOk}
               disabled={!hintsOk}
               onChange={(hints) => set({ hints })}
             />
           </div>
-          {support.target && (
-            <Seg
-              label={t('reader.book.hints.language')}
-              value={translating ? 'translate' : 'explain'}
-              onChange={(hintMode) => set({ hintMode })}
-              options={[
-                { value: 'explain', label: t('reader.book.hints.explain', { language: language(support.lang) }), disabled: support.state === 'missing' || support.state === 'reinstall' },
-                { value: 'translate', label: t('reader.book.hints.translate', { language: language(support.target) }), disabled: support.translate !== 'ok' && support.translate !== 'loading' },
-              ]}
-              hint={t('reader.book.hints.languageNote')}
-            />
-          )}
           {s.hints && hintsOk && (
             <Slider
               label={t('reader.book.hints.level')}

@@ -15,12 +15,12 @@ export function Section({ label, value, children }: { label: string; value?: str
 }
 
 /** Labelled group of segmented buttons (one choice). */
-export function Seg<T extends string>({ label, value, options, onChange, hint }: { label: string; value: T; options: { value: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void; hint?: string }) {
+export function Seg<T extends string>({ label, value, options, onChange, hint }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; hint?: string }) {
   return (
     <Section label={label}>
       <div className="seg fill scope-seg" style={segStyle(options.length, options.findIndex((o) => o.value === value))}>
         {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={o.value === value} disabled={o.disabled && o.value !== value} onClick={() => onChange(o.value)}>
+          <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}

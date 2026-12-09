@@ -81,6 +81,24 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
   const trans = res?.translations ?? []
   const targetName = wantTarget ? (new Intl.DisplayNames([i18n.language], { type: 'language' }).of(wantTarget) ?? wantTarget) : ''
 
+  const transBlock = (
+    <>
+      {trans.length > 0 && (
+        <section className="bk-dict-trans" aria-label={t('dictionary.card.translation')}>
+          <h3 className="bk-dict-pos-h" lang={i18n.language}>
+            {t('dictionary.card.translation')} · {targetName}
+          </h3>
+          {trans.slice(0, 3).map((g, i) => (
+            <p key={i} lang={res?.target}>
+              {trans.length > 1 && <span className="bk-dict-trans-pos">{posLabel(t, g.pos)}</span>}
+              {g.glosses.slice(0, 3).join(' · ')}
+            </p>
+          ))}
+        </section>
+      )}
+    </>
+  )
+
   const body = (
     <>
       <div className="bk-dict-head">
@@ -128,19 +146,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
           {t('dictionary.card.notFound', { word: hit.word })}
         </p>
       )}
-      {trans.length > 0 && (
-        <section className="bk-dict-trans" aria-label={t('dictionary.card.translation')}>
-          <h3 className="bk-dict-pos-h" lang={i18n.language}>
-            {t('dictionary.card.translation')} · {targetName}
-          </h3>
-          {trans.slice(0, 3).map((g, i) => (
-            <p key={i} lang={res?.target}>
-              {trans.length > 1 && <span className="bk-dict-trans-pos">{posLabel(t, g.pos)}</span>}
-              {g.glosses.slice(0, 3).join(' · ')}
-            </p>
-          ))}
-        </section>
-      )}
+      {res && !res.found && transBlock}
       {res && !res.found && trans.length > 0 && res.translation_attribution && (
         <a className="bk-dict-src" href={res.translation_attribution.url} target="_blank" rel="noopener noreferrer">
           {t('dictionary.card.translationSource', { license: res.translation_attribution.license })}
@@ -185,6 +191,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
               {more ? t('dictionary.card.fewer') : t('dictionary.card.more', { count: rest })}
             </button>
           )}
+          {transBlock}
           {res.attribution && (
             <a className="bk-dict-src" href={res.attribution.url} target="_blank" rel="noopener noreferrer">
               {t('dictionary.card.source', { license: res.attribution.license })}

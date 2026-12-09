@@ -3,7 +3,7 @@
 The reader can explain words, like on a Kindle: pick a word in an EPUB and a card shows its meaning. The
 dictionaries are **offline**: an admin installs one per language, and lookups never leave the server.
 Look-up on demand is described first; [word hints](#word-hints) show short explanations above rare words without a tap,
-and [translations](#translations) between English and German work in the card and as hints.
+and [translations](#translations) between English and German appear in the card. Hints are always in the language of the book.
 
 ## Gestures
 
@@ -79,7 +79,7 @@ The main database is not touched.
 - `forms(form_norm, lemma_norm, tags)`: inflected form to lemma.
 - `freq(word_norm, zipf)`: the Zipf value of every word of the wordfreq list (normalised the same way).
 - `hints(word_norm, hint)`: the precomputed hint of a headword, see below.
-- `trans(src_lang, tgt_lang, word_norm, pos, glosses_json)` and `trans_hints(src_lang, tgt_lang, word_norm, hint)`: words of the
+- `trans(src_lang, tgt_lang, word_norm, pos, glosses_json)`: words of the
   other language with their glosses in this one, see [Translations](#translations).
 - `meta(key, value)`.
 
@@ -158,7 +158,7 @@ The hints need no script or style from the page that a strict Content Security P
 
 ## Translations
 
-Besides explaining a word in its own language, the reader can translate it: "the translation of a word of the book's
+Besides explaining a word in its own language, the dictionary card can translate it: "the translation of a word of the book's
 language L into language T" for the pairs English to German and German to English (any two different installed
 languages). There is no extra data provider: the Wiktionary of T describes words of every language in T.
 
@@ -170,21 +170,16 @@ languages). There is no extra data provider: the Wiktionary of T describes words
   the other language ("city" in the English dump lists "Stadt" for `de`). They are stored in the same table of that
   dictionary (at most 6 words, joined into one gloss) and are used when the dictionary of T has nothing.
 
-So the importer's `lang_code` pre-filter accepts several codes (its own and the other supported ones). While installing,
-`trans_hints` gets one short hint per word and pair: the first usable gloss, cut at `;`, `(` and `:`, from which the first
-one or two comma separated items that fit into 32 bytes are taken ("gehen, fahren (Maschine)" becomes "gehen, fahren").
-
+So the importer's `lang_code` pre-filter accepts several codes (its own and the other supported ones). 
 A lookup with a target first finds the lemma of an inflected form in the dictionary of L, if that is installed ("went"
 becomes "go"; English also tries the suffix rules without it), then looks up the lemma and the word itself in `trans`.
 The card needs only the dictionary of T for that; the explanation comes from L's dictionary when it is installed.
-Translation hints need both: the rarity comes from the frequency list of L, the text from T.
 
 In the reader the target is the interface language, only when it differs from the book's language (and both are
-supported). The card then shows a "Translation" section with the language name next to the explanation, and its own
-attribution of the Wiktionary it comes from. If the dictionary of the book's language is missing, just the translation
-is shown. The book setting **Hint language** (per type, series or book like the other hint settings) chooses what the
-hints say: "Explanation (book language)" (default) or "Translation (interface language)"; a choice whose dictionary is
-missing (or installed before translations) is disabled with a note.
+supported). The card then shows the explanation (book language) first and below it a "Translation · language" section,
+before the attribution, which has its own line for the Wiktionary the translation comes from. If the dictionary of the
+book's language is missing, just the translation is shown. Word hints above the text are never translated: they are
+always in the language of the book.
 
 ## API
 
@@ -193,7 +188,7 @@ All paths below `/api/v1`, session cookie as everywhere.
 | Request | Who | Meaning |
 |---|---|---|
 | `GET /dictionary/lookup?lang=de&word=ging[&target=en][&sentence=...]` | signed in | result with `found`, `word`, `entries[]` (`word`, `pos`, `senses[]`, `url`), `form_of`, `compound`, `attribution`; `found: false` and empty `entries` for an unknown word. Error code `not_installed` (404) if the language is not installed, `unsupported_language` (400). With `target` the result also has `target`, `translations[]` (`pos`, `glosses[]`) and `translation_attribution`; then a missing dictionary of `lang` is not an error (`found: false`, translations only), but a missing one of the target is: `target_not_installed` (404), `translations_unavailable` (409, installed before translations), `same_language` (400). The sentence is accepted for later use and ignored today. |
-| `POST /dictionary/hints` with `{"lang": "de", "words": ["Obdach", "Hund"], "level": 2[, "mode": "translate", "target": "en"]}` | signed in | `{"hints": {"Obdach": "Unterkunft"}}`: the words as sent (at most 2000, body at most 256 KiB) that are rarer than the threshold of the level (1 to 5) and have a hint; 400 for a bad level, language or too many words. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. `mode` is `explain` (default) or `translate`; with `translate` the hints are translations into `target` and the errors of look-ups with a target apply as well. |
+| `POST /dictionary/hints` with `{"lang": "de", "words": ["Obdach", "Hund"], "level": 2}` | signed in | `{"hints": {"Obdach": "Unterkunft"}}`: the words as sent (at most 2000, body at most 256 KiB) that are rarer than the threshold of the level (1 to 5) and have a hint; 400 for a bad level, language or too many words. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. |
 | `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `translations` (whether translations work), date, error |
 | `POST /dictionaries/{lang}/install` | admin | starts the installation in the background (409 if one is running) |
 | `POST /dictionaries/{lang}/cancel` | admin | cancels a running installation |

@@ -306,7 +306,7 @@ export class BookController {
   setHints(cfg: HintConfig | null) {
     const prev = this.hintCfg
     this.hintCfg = cfg
-    if (prev && cfg && prev.lang === cfg.lang && prev.level === cfg.level && prev.mode === cfg.mode && prev.target === cfg.target) {
+    if (prev && cfg && prev.lang === cfg.lang && prev.level === cfg.level) {
       if (prev.color !== cfg.color) for (const s of this.spareList()) s.hints?.recolor(cfg.color)
       return
     }

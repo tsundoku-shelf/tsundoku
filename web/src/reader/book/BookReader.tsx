@@ -19,7 +19,7 @@ import { loadFoliate } from './foliate'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { effectiveMode, modeReady, useHintSupport } from './useHints'
+import { useHintSupport } from './useHints'
 import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
@@ -198,14 +198,12 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
 
   // Word hints: on if chosen and the dictionary of the book's language has the frequency data.
   const support = useHintSupport(ctl.bookLang())
-  const hintMode = effectiveMode(s.hintMode, support)
-  const hintsOn = s.hints && modeReady(s.hintMode, support)
+  const hintsOn = s.hints && support.state === 'ok'
   const hintLevel = s.hintLevel
   const hintInk = hintColor(paper)
-  const hintTarget = support.target
   useEffect(() => {
-    ctl.setHints(hintsOn ? { lang: support.lang, level: hintLevel, mode: hintMode, target: hintTarget, color: hintInk } : null)
-  }, [ctl, hintsOn, support.lang, hintLevel, hintMode, hintTarget, hintInk])
+    ctl.setHints(hintsOn ? { lang: support.lang, level: hintLevel, color: hintInk } : null)
+  }, [ctl, hintsOn, support.lang, hintLevel, hintInk])
 
   // Fonts are fetched on demand; until they arrive the previous font stays.
   const { font, fontSize, lineSpacing, justify, hyphenation } = s

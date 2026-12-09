@@ -313,16 +313,6 @@ func (s *Store) Hints(ctx context.Context, words []string, level int) (map[strin
 	if s.hints == nil {
 		return nil, ErrNoHints
 	}
-	return s.hintsVia(ctx, words, level, s.hints.hint.each)
-}
-
-// hintText reads the hint text of normalised words: the explanations of the dictionary itself, or
-// the translations of another one.
-type hintText func(ctx context.Context, keys []string, fn func(a, b string, z float64)) error
-
-// hintsVia is Hints with the source of the hint texts. The rarity and the lemmas (inflected forms) are
-// always those of this dictionary, whose language the words are in.
-func (s *Store) hintsVia(ctx context.Context, words []string, level int, text hintText) (map[string]string, error) {
 	level = max(1, min(level, len(HintLevels)))
 	limit := HintLevels[level-1]
 	if len(words) > MaxHintWords {
@@ -352,7 +342,7 @@ func (s *Store) hintsVia(ctx context.Context, words []string, level int, text hi
 	if err := hs.freq.each(ctx, keys, func(a, _ string, z float64) { zipf[a] = z }); err != nil {
 		return nil, err
 	}
-	if err := text(ctx, keys, func(a, b string, _ float64) { hint[a] = b }); err != nil {
+	if err := hs.hint.each(ctx, keys, func(a, b string, _ float64) { hint[a] = b }); err != nil {
 		return nil, err
 	}
 	// Inflected forms: through the lemma. Forms that are headwords themselves with a hint are done.
@@ -377,7 +367,7 @@ func (s *Store) hintsVia(ctx context.Context, words []string, level int, text hi
 	if err := hs.freq.each(ctx, lemmaKeys, func(a, _ string, z float64) { lemmaZipf[a] = z }); err != nil {
 		return nil, err
 	}
-	if err := text(ctx, lemmaKeys, func(a, b string, _ float64) {
+	if err := hs.hint.each(ctx, lemmaKeys, func(a, b string, _ float64) {
 		if _, ok := hint[a]; !ok {
 			hint[a] = b
 		}

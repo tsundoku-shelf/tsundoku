@@ -57,27 +57,6 @@ func TestImportTranslations(t *testing.T) {
 	}
 }
 
-func TestTransHint(t *testing.T) {
-	for in, want := range map[string]string{
-		"gehen, fahren":                                "gehen, fahren",
-		"gehen, fahren, laufen":                        "gehen, fahren",
-		"to go, walk (move on foot)":                   "to go, walk",
-		"(intransitiv) gehen":                          "gehen",
-		"zu Fuß gehen, wandern, spazieren":             "zu Fuß gehen, wandern",
-		"eine sehr lange Beschreibung ohne Ende, kurz": "",
-		"Plural von Stadt":                             "",
-		"Stadt; Großstadt":                             "Stadt",
-		"":                                             "",
-	} {
-		if got := transHint(in, "xyz"); got != want {
-			t.Errorf("transHint(%q) = %q, want %q", in, got, want)
-		}
-	}
-	if transHint("Hand", "hand") != "" {
-		t.Error("same word")
-	}
-}
-
 func bothInstalled(t *testing.T, only ...string) *Service {
 	t.Helper()
 	de, _ := filepath.Abs("testdata/de.jsonl")
@@ -148,45 +127,6 @@ func TestLookupTargetOnlyTargetInstalled(t *testing.T) {
 		t.Errorf("err %v", err)
 	}
 	if _, err := svc.Lookup(ctx, "en", "go", ""); !errors.Is(err, ErrNotInstalled) {
-		t.Errorf("err %v", err)
-	}
-	if _, err := svc.TranslationHints(ctx, "en", "de", []string{"city"}, 2); !errors.Is(err, ErrNotInstalled) {
-		t.Errorf("hints without the book language: %v", err)
-	}
-}
-
-func TestTranslationHints(t *testing.T) {
-	ctx := context.Background()
-	svc := bothInstalled(t, "de", "en")
-	// English words are not in the (German) test frequency list, so they count as unknown: hinted
-	// when they have a hint and at least four letters.
-	h, err := svc.TranslationHints(ctx, "en", "de", []string{"city", "go", "went", "Walk."}, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// "went" is a form of "go" (2 letters: its rarity is unknown, but "went" has four).
-	want := map[string]string{"city": "Stadt, Großstadt", "went": "gehen, fahren"}
-	for k, v := range want {
-		if h[k] != v {
-			t.Errorf("%s = %q, want %q (%v)", k, h[k], v, h)
-		}
-	}
-	if _, ok := h["go"]; ok {
-		t.Errorf("go: %v", h)
-	}
-	// German to English.
-	h, err = svc.TranslationHints(ctx, "de", "en", []string{"Obdach", "Haus", "Quatschkopf"}, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(h) != 0 {
-		t.Errorf("Obdach has no English gloss in the fixture: %v", h)
-	}
-	if _, err := svc.TranslationHints(ctx, "de", "de", nil, 2); !errors.Is(err, ErrSameLanguage) {
-		t.Errorf("err %v", err)
-	}
-	only := bothInstalled(t, "en")
-	if _, err := only.TranslationHints(ctx, "en", "de", []string{"city"}, 2); !errors.Is(err, ErrTargetNotInstalled) {
 		t.Errorf("err %v", err)
 	}
 }

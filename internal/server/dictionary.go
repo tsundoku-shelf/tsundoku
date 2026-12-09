@@ -77,9 +77,6 @@ func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 		Lang  string   `json:"lang"`
 		Words []string `json:"words"`
 		Level int      `json:"level"`
-		// Mode is "explain" (default) or "translate"; Target is the language of the translations.
-		Mode   string `json:"mode"`
-		Target string `json:"target"`
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
 	if err := dec.Decode(&req); err != nil {
@@ -94,17 +91,7 @@ func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "too many words (at most 2000)")
 		return
 	}
-	var hints map[string]string
-	var err error
-	switch req.Mode {
-	case "", "explain":
-		hints, err = a.svc.Hints(r.Context(), req.Lang, req.Words, req.Level)
-	case "translate":
-		hints, err = a.svc.TranslationHints(r.Context(), req.Lang, req.Target, req.Words, req.Level)
-	default:
-		writeError(w, http.StatusBadRequest, "mode must be explain or translate")
-		return
-	}
+	hints, err := a.svc.Hints(r.Context(), req.Lang, req.Words, req.Level)
 	if err != nil {
 		dictionaryError(w, err)
 		return

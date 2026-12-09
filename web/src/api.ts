@@ -377,8 +377,8 @@ export type DictionaryStatus = {
 }
 
 /** POST /dictionary/hints: a short explanation for each of the rarer words (by the word as sent). */
-export function dictionaryHints(lang: string, words: string[], level: number, mode: 'explain' | 'translate' = 'explain', target?: string) {
-  return api<{ hints: Record<string, string> }>('POST', '/dictionary/hints', { lang, words, level, mode, target }).then((r) => r.hints)
+export function dictionaryHints(lang: string, words: string[], level: number) {
+  return api<{ hints: Record<string, string> }>('POST', '/dictionary/hints', { lang, words, level }).then((r) => r.hints)
 }
 
 export type DictionarySense = { gloss: string; example?: string; tags?: string[] }
