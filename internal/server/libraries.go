@@ -838,7 +838,7 @@ type seriesJSON struct {
 	VolumeCovers []string `json:"volume_covers,omitempty"`
 	// VolumeColors are the cover colours ("#rrggbb", "" if unknown) of all volumes by volume number (one spine each).
 	VolumeColors []string `json:"volume_colors,omitempty"`
-	// VolumeTitles are the own titles of all volumes ("" where a volume has none or its title is the series title),
+	// VolumeTitles are the titles of all volumes ("" where a volume has none),
 	// for the colour spines.
 	VolumeTitles []string `json:"volume_titles,omitempty"`
 	// Banner is the version (Unix time) of the series picture, 0 if the series has none. The picture is
@@ -926,11 +926,8 @@ func (s *seriesJSON) setVolumeCovers(list []volumeCover) {
 			s.VolumeCovers = append(s.VolumeCovers, c.url)
 		}
 		s.VolumeColors = append(s.VolumeColors, c.color)
-		title := strings.TrimSpace(c.title)
-		if strings.EqualFold(title, strings.TrimSpace(s.Title)) {
-			title = ""
-		}
-		s.VolumeTitles = append(s.VolumeTitles, title)
+		// The volume's own title, also where it equals the series title (the first book of many book series).
+		s.VolumeTitles = append(s.VolumeTitles, strings.TrimSpace(c.title))
 	}
 }
 

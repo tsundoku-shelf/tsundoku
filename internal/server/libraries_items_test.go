@@ -100,8 +100,8 @@ func TestLibraryItemsMixedAndSorted(t *testing.T) {
 			if len(it.Series.VolumeColors) != 2 || it.Series.VolumeColors[0] != "#112233" || len(it.Series.VolumeCovers) != 2 {
 				t.Errorf("series 10: %+v", it.Series)
 			}
-			// Parallel to the covers; a volume titled like the series has no title of its own.
-			if got := it.Series.VolumeTitles; len(got) != 2 || got[0] != "The Black Swordsman" || got[1] != "" {
+			// Parallel to the covers; a volume titled like the series keeps its title.
+			if got := it.Series.VolumeTitles; len(got) != 2 || got[0] != "The Black Swordsman" || got[1] != "berserk" {
 				t.Errorf("volume titles %q", got)
 			}
 		}

@@ -225,7 +225,7 @@ export type Series = {
   volume_covers?: string[]
   /** Cover colours ("#rrggbb", "" if unknown) of every volume (one spine each). Series lists only. */
   volume_colors?: string[]
-  /** Own titles of every volume ("" for none or the series title); shown on colour spines. Series lists only. */
+  /** Titles of every volume ("" for none); shown on colour spines. Series lists only. */
   volume_titles?: string[]
   /** Version of the series picture (a wide image, banner.* / fanart.* or AniList), 0 or absent: none. Fetch it from /series/{id}/banner?v=<banner>. */
   banner?: number
