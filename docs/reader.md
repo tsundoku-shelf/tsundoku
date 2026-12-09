@@ -245,7 +245,7 @@ same folder (for CBZ as well) and are deleted with it when the file changes; the
 
 ## Frontend notes: book engine (EPUB, MOBI, AZW3)
 
-`web/src/reader/book/` renders reflowable books with foliate-js (vendored, with one small marked patch in the paginator, under
+`web/src/reader/book/` renders reflowable books with foliate-js (vendored, with two small marked patches in the paginator, under
 `web/src/vendor/foliate-js`, see its README for the commit). The engine and the fonts are separate lazy
 chunks. A section is a blob: iframe, so the CSP allows `blob:` for `style-src` and `font-src`
 (book stylesheets and embedded fonts); scripts stay limited to `'self'` and the book's own scripts are

@@ -146,6 +146,8 @@ export class BookController {
   private hits = new Map<number, string[]>()
   private searchToken = 0
   private hintCfg: HintConfig | null = null
+  /** Space above the text of every page, so that the hint above the first line is not clipped (0 without hints). */
+  private topInset = 0
   toc: FlatToc[] = []
   /** Object URL of the cover picture; the closed book is drawn from it instead of from the cover section. */
   coverUrl: string | null = null
@@ -547,9 +549,18 @@ export class BookController {
       el.setAttribute('max-column-count', '1')
       el.setAttribute('max-inline-size', `${g.measure}px`)
     }
+    el.setAttribute('top-inset', String(this.topInset))
     for (const c of this.contentsOf(s)) this.placeCover(c.doc, c.index)
     el.render()
     this.bpmCache.clear()
+  }
+
+  /** Space in px above the text of each page (paged) or section (scrolled); the loaded paginators lay out anew if it changes. */
+  setTopInset(px: number) {
+    if (px === this.topInset) return
+    this.topInset = px
+    for (const s of this.spareList()) s.el.setAttribute('top-inset', String(px))
+    if (this.started) this.syncSoon(true)
   }
 
   setStyles(css: [string, string]) {

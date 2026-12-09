@@ -19,8 +19,8 @@ import { loadFoliate } from './foliate'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { useHintSupport } from './useHints'
-import { bookCss, hintColor, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
+import { effectiveMode, modeReady, useHintSupport } from './useHints'
+import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -213,6 +213,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
       if (dead) return
       ctl.setStyles(bookCss({ font, fontSize, lineSpacing, justify, hyphenation } as BookSettings, paper, face, hintsOn))
       setStyled(true)
+      ctl.setTopInset(hintsOn ? hintInset(fontSize) : 0)
     }
     fontFaceCss(font).then(apply, () => apply(''))
     return () => {

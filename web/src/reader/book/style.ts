@@ -165,6 +165,11 @@ export const LINE_HEIGHTS = { tight: 1.4, normal: 1.6, wide: 1.85 }
 /** Added to the line height while word hints are on. */
 export const HINT_EXTRA_LEADING = 0.6
 
+/** Space above the text of a page while hints are on, so that the hint above its first line is not clipped (px). */
+export function hintInset(fontSizeStep: number) {
+  return Math.ceil(FONT_SIZES[fontSizeStep] * 0.65)
+}
+
 /** Colour of the hint text: the ink of the paper, softened towards the paper. */
 export function hintColor(paper: PaperDef) {
   return mix(paper.fg, paper.bg, 0.25)
