@@ -68,6 +68,7 @@ function Language({ d }: { d: DictionaryStatus }) {
             {d.installed_at && ` · ${t('dictionary.installedOn', { date: new Date(d.installed_at).toLocaleDateString(i18n.language) })}`}
           </span>
         )}
+        {d.state === 'installed' && !d.hints && <span className="row-hint">{t('dictionary.noHints')}</span>}
         {d.state === 'not_installed' && <span className="row-hint">{t('dictionary.notInstalledHint')}</span>}
         {d.state === 'installing' && (
           <>
@@ -82,9 +83,9 @@ function Language({ d }: { d: DictionaryStatus }) {
               <i style={pct === null ? undefined : { width: `${pct}%` }} />
             </span>
             <span className="row-hint" role="status">
-              {pct === null ? t('dictionary.working') : t('dictionary.downloading', { percent: pct, read: formatSize(d.bytes_read ?? 0, i18n.language), total: formatSize(d.bytes_total ?? 0, i18n.language) })}
-              {' · '}
-              {t('dictionary.importing', { entries: fmt.format(d.entries) })}
+              {d.step ? t(`dictionary.steps.${d.step}`) : t('dictionary.working')}
+              {pct !== null && d.step !== 'hints' && ` ${t('dictionary.downloading', { percent: pct, read: formatSize(d.bytes_read ?? 0, i18n.language), total: formatSize(d.bytes_total ?? 0, i18n.language) })}`}
+              {(d.step === undefined || d.step === 'dictionary') && ` · ${t('dictionary.importing', { entries: fmt.format(d.entries) })}`}
             </span>
           </>
         )}
@@ -96,6 +97,11 @@ function Language({ d }: { d: DictionaryStatus }) {
         <span className="row-hint dict-source">
           {t('dictionary.source')}: <span className="dict-url">{d.source}</span> · {d.license}
         </span>
+        {d.freq_source && (
+          <span className="row-hint dict-source">
+            {t('dictionary.freqSource')}: <span className="dict-url">{d.freq_source}</span> · wordfreq, CC BY-SA 4.0
+          </span>
+        )}
         {err && (
           <span className="error" role="alert">
             {errorText(t, err)}

@@ -8,6 +8,7 @@
 // slot that fell out of the window (usually just a scroll inside an already loaded iframe).
 // Slot s shows virtual spread index i when i % 3 === s; the page turner is given the same indices.
 import { COVER_ID } from './open'
+import { HintRun, type HintConfig } from './hints'
 import type { Book, Foliate, Overlayer, Paginator, RelocateDetail, Section, SectionProgressApi, TocItem, TocProgressApi } from './foliate'
 
 export type Loc = { index: number; page: number | 'last' }
@@ -66,6 +67,8 @@ class Slot {
   detail: RelocateDetail | null = null
   overlay: { overlayer: Overlayer; doc: Document; index: number } | null = null
   chain: Promise<void> = Promise.resolve()
+  /** Word hints of the section that is loaded. */
+  hints: HintRun | null = null
   id: number
   constructor(id: number) {
     this.id = id
@@ -84,6 +87,8 @@ class Slot {
     this.ready = false
     this.detail = null
     this.overlay = null
+    this.hints?.cancel()
+    this.hints = null
     this.chain = Promise.resolve()
   }
 }
@@ -140,6 +145,7 @@ export class BookController {
   private lastSample: { t: number; bytes: number } | null = null
   private hits = new Map<number, string[]>()
   private searchToken = 0
+  private hintCfg: HintConfig | null = null
   toc: FlatToc[] = []
   /** Object URL of the cover picture; the closed book is drawn from it instead of from the cover section. */
   coverUrl: string | null = null
@@ -234,8 +240,11 @@ export class BookController {
       queueMicrotask(() => {
         if (this.styles && !this.destroyed) el.setStyles(this.styles)
       })
+      s.hints?.cancel()
+      s.hints = null
       s.overlay = { overlayer, doc: d.doc, index: d.index }
       this.drawHits(s)
+      this.paintHints(s)
     })
     // `open` registers a stylesheet transform on the book; one registration is enough.
     if (!this.opened) {
@@ -286,6 +295,36 @@ export class BookController {
     })
     doc.addEventListener('keydown', (e) => this.opts.onKey(e))
     this.wireWords(doc, index)
+  }
+
+  /**
+   * Turns word hints on (a config) or off (null); the loaded sections are redone, the ones loaded later follow `hintCfg`.
+   * Hints live in the overlay above the text, so the document, and with it every CFI, is the same with or without them.
+   */
+  setHints(cfg: HintConfig | null) {
+    const prev = this.hintCfg
+    this.hintCfg = cfg
+    if (prev && cfg && prev.lang === cfg.lang && prev.level === cfg.level) {
+      if (prev.color !== cfg.color) for (const s of this.spareList()) s.hints?.recolor(cfg.color)
+      return
+    }
+    for (const s of this.spareList()) {
+      s.hints?.cancel()
+      s.hints = null
+      this.paintHints(s)
+    }
+  }
+
+  private paintHints(s: Slot) {
+    const cfg = this.hintCfg
+    if (!cfg || !s.overlay || this.destroyed) return
+    const { overlayer, doc } = s.overlay
+    s.hints = new HintRun(overlayer, doc, cfg)
+    const run = s.hints
+    void run.start().catch(() => {
+      // hints are a nicety; a failure leaves the page as it is
+    })
+    return run
   }
 
   /** Language of the book as a two-letter code ("de-DE" becomes "de"), or "" if the book does not say. */
@@ -961,6 +1000,7 @@ export class BookController {
     this.coverUrl = null
     clearTimeout(this.syncTimer)
     for (const s of this.spareList()) {
+      s.hints?.cancel()
       try {
         s.el.destroy()
       } catch {

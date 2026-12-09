@@ -30,9 +30,9 @@ export function Seg<T extends string>({ label, value, options, onChange, hint }:
   )
 }
 
-export function Switch({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+export function Switch({ label, checked, onChange, hint, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} className="rd-switch" onClick={() => onChange(!checked)}>
+    <button type="button" role="switch" aria-checked={checked} aria-disabled={disabled || undefined} disabled={disabled} className="rd-switch" onClick={() => onChange(!checked)}>
       <span className="rd-switch-text">
         <span>{label}</span>
         {hint && <span className="rd-hint">{hint}</span>}

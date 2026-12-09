@@ -19,7 +19,8 @@ import { loadFoliate } from './foliate'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
-import { bookCss, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
+import { useHintSupport } from './useHints'
+import { bookCss, hintColor, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -195,20 +196,29 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     if (geo) ctl.setGeometry(geo)
   }, [ctl, geo])
 
+  // Word hints: on if chosen and the dictionary of the book's language has the frequency data.
+  const support = useHintSupport(ctl.bookLang())
+  const hintsOn = s.hints && support.state === 'ok'
+  const hintLevel = s.hintLevel
+  const hintInk = hintColor(paper)
+  useEffect(() => {
+    ctl.setHints(hintsOn ? { lang: support.lang, level: hintLevel, color: hintInk } : null)
+  }, [ctl, hintsOn, support.lang, hintLevel, hintInk])
+
   // Fonts are fetched on demand; until they arrive the previous font stays.
   const { font, fontSize, lineSpacing, justify, hyphenation } = s
   useEffect(() => {
     let dead = false
     const apply = (face: string) => {
       if (dead) return
-      ctl.setStyles(bookCss({ font, fontSize, lineSpacing, justify, hyphenation } as BookSettings, paper, face))
+      ctl.setStyles(bookCss({ font, fontSize, lineSpacing, justify, hyphenation } as BookSettings, paper, face, hintsOn))
       setStyled(true)
     }
     fontFaceCss(font).then(apply, () => apply(''))
     return () => {
       dead = true
     }
-  }, [ctl, font, fontSize, lineSpacing, justify, hyphenation, paper])
+  }, [ctl, font, fontSize, lineSpacing, justify, hyphenation, paper, hintsOn])
 
   const first = useRef(true)
   useEffect(() => {
@@ -231,7 +241,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
 
   // ---- dictionary ----
   // The card is anchored to the word: it belongs to the layout and position it was opened in, and is gone when they change.
-  const stamp = `${JSON.stringify(geo)}|${font}|${fontSize}|${lineSpacing}|${justify}|${hyphenation}|${paged ? '' : ctl.info.fraction}`
+  const stamp = `${JSON.stringify(geo)}|${font}|${fontSize}|${lineSpacing}|${justify}|${hyphenation}|${hintsOn}|${paged ? '' : ctl.info.fraction}`
   const word = picked && picked.stamp === stamp ? picked.hit : null
   const closeWord = useCallback(() => setPicked(null), [])
   const openWord = (hit: WordHit) => setPicked({ hit, stamp })
@@ -418,7 +428,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
           label={t('reader.settings.title')}
           top={<SettingsHeader api={settings} />}
         >
-          <BookSettingsPanel api={settings} ink={ink} phone canColumns={false} canGutter essentials={!panelFull} onMore={() => setPanelFull(true)} />
+          <BookSettingsPanel api={settings} ink={ink} bookLang={ctl.bookLang()} phone canColumns={false} canGutter essentials={!panelFull} onMore={() => setPanelFull(true)} />
         </Sheet>
       )}
       <TocDrawer
@@ -486,7 +496,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
             </button>
           </>
         }
-        panel={phone ? null : <BookSettingsPanel api={settings} ink={ink} canColumns={canColumns} canGutter={cols === 2} />}
+        panel={phone ? null : <BookSettingsPanel api={settings} ink={ink} bookLang={ctl.bookLang()} canColumns={canColumns} canGutter={cols === 2} />}
         bottom={
           phone ? (
             <div className="bk-bottom bk-pbottom">

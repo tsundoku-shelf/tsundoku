@@ -592,6 +592,22 @@
       },
       "justify": "Blocksatz",
       "hyphenation": "Silbentrennung",
+      "hints": {
+        "label": "Worthinweise",
+        "note": "Kurze Erklärungen über seltenen Wörtern, aus dem Offline-Wörterbuch.",
+        "missing": "Braucht das Wörterbuch {{language}}. Ein Administrator kann es unter Wörterbücher installieren.",
+        "reinstall": "Das Wörterbuch {{language}} wurde vor den Hinweisen installiert. Ein Administrator muss es neu installieren.",
+        "level": "Hinweisstufe",
+        "few": "Wenige",
+        "many": "Viele",
+        "levels": {
+          "1": "1 · nur sehr seltene Wörter",
+          "2": "2 · seltene Wörter",
+          "3": "3 · eher seltene Wörter",
+          "4": "4 · viele Wörter",
+          "5": "5 · die meisten ungewöhnlichen Wörter"
+        }
+      },
       "toc": {
         "title": "Inhalt",
         "contents": "Inhalt",
@@ -1814,9 +1830,9 @@
       "mixed": "gemischt"
     },
     "title": "Wörterbücher",
-    "intro": "Offline-Wörterbücher für den Reader: Wort in einem Buch gedrückt halten oder doppelklicken, um die Bedeutung zu sehen. Sie werden aus dem Wiktionary erzeugt und auf diesem Server gespeichert.",
+    "intro": "Offline-Wörterbücher für den Reader: Wort in einem Buch gedrückt halten oder doppelklicken, um die Bedeutung zu sehen, oder Worthinweise einschalten für kurze Erklärungen über seltenen Wörtern. Sie werden aus dem Wiktionary erzeugt und auf diesem Server gespeichert.",
     "languages": "Sprachen",
-    "licence": "Inhalte aus dem Wiktionary (über kaikki.org / Wiktextract), lizenziert unter CC BY-SA 4.0. Der Download ist groß und der Import dauert einige Minuten.",
+    "licence": "Inhalte aus dem Wiktionary (über kaikki.org / Wiktextract), lizenziert unter CC BY-SA 4.0. Worthäufigkeiten für die Worthinweise von wordfreq (Robyn Speer), ebenfalls CC BY-SA 4.0. Der Download ist groß und der Import dauert einige Minuten.",
     "lang": {
       "de": "Deutsch",
       "en": "Englisch"
@@ -1834,6 +1850,13 @@
     "working": "Wird heruntergeladen und importiert …",
     "downloading": "{{percent}} % · {{read}} von {{total}}",
     "importing": "{{entries}} Einträge importiert",
+    "steps": {
+      "dictionary": "Wörterbuch wird heruntergeladen und importiert …",
+      "frequencies": "Worthäufigkeitsliste wird heruntergeladen …",
+      "hints": "Worthinweise werden erstellt …"
+    },
+    "noHints": "Ohne Worthinweise installiert. Neu installieren, um sie zu aktivieren.",
+    "freqSource": "Worthäufigkeiten",
     "failed": "Installation fehlgeschlagen: {{error}}",
     "source": "Quelle",
     "install": "Installieren",

@@ -592,6 +592,22 @@
       },
       "justify": "Justified text",
       "hyphenation": "Hyphenation",
+      "hints": {
+        "label": "Word hints",
+        "note": "Short explanations above rare words, from the offline dictionary.",
+        "missing": "Needs the {{language}} dictionary. An administrator can install it under Dictionaries.",
+        "reinstall": "The {{language}} dictionary was installed before hints existed. An administrator needs to reinstall it.",
+        "level": "Hint level",
+        "few": "Few",
+        "many": "Many",
+        "levels": {
+          "1": "1 · only very rare words",
+          "2": "2 · rare words",
+          "3": "3 · fairly rare words",
+          "4": "4 · many words",
+          "5": "5 · most uncommon words"
+        }
+      },
       "toc": {
         "title": "Contents",
         "contents": "Contents",
@@ -1814,9 +1830,9 @@
       "mixed": "mixed"
     },
     "title": "Dictionaries",
-    "intro": "Offline dictionaries for the reader: tap and hold or double-click a word in a book to see what it means. They are built from Wiktionary and stored on this server.",
+    "intro": "Offline dictionaries for the reader: tap and hold or double-click a word in a book to see what it means, or turn on word hints for short explanations above rare words. They are built from Wiktionary and stored on this server.",
     "languages": "Languages",
-    "licence": "Content from Wiktionary (via kaikki.org / Wiktextract), licensed CC BY-SA 4.0. The download is large and the import takes a few minutes.",
+    "licence": "Content from Wiktionary (via kaikki.org / Wiktextract), licensed CC BY-SA 4.0. Word frequencies for word hints from wordfreq (Robyn Speer), also CC BY-SA 4.0. The download is large and the import takes a few minutes.",
     "lang": {
       "de": "German",
       "en": "English"
@@ -1834,6 +1850,13 @@
     "working": "Downloading and importing…",
     "downloading": "{{percent}} % · {{read}} of {{total}}",
     "importing": "{{entries}} entries imported",
+    "steps": {
+      "dictionary": "Downloading and importing the dictionary…",
+      "frequencies": "Downloading the word frequency list…",
+      "hints": "Building word hints…"
+    },
+    "noHints": "Installed without word hints. Reinstall to enable them.",
+    "freqSource": "Word frequencies",
     "failed": "Installation failed: {{error}}",
     "source": "Source",
     "install": "Install",

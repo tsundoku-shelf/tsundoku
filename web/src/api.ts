@@ -367,6 +367,16 @@ export type DictionaryStatus = {
   installed_at?: string
   error?: string
   license: string
+  /** While installing: "dictionary", "frequencies" or "hints". */
+  step?: 'dictionary' | 'frequencies' | 'hints'
+  /** False for a dictionary installed before word hints existed (reinstall it). */
+  hints: boolean
+  freq_source?: string
+}
+
+/** POST /dictionary/hints: a short explanation for each of the rarer words (by the word as sent). */
+export function dictionaryHints(lang: string, words: string[], level: number) {
+  return api<{ hints: Record<string, string> }>('POST', '/dictionary/hints', { lang, words, level }).then((r) => r.hints)
 }
 
 export type DictionarySense = { gloss: string; example?: string; tags?: string[] }
