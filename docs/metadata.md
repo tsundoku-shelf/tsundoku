@@ -34,7 +34,7 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Provider | ID | Key | Series | Terms |
 |---|---|---|---|---|
 | Open Library | `openlibrary` | none | series statement of an edition | data CC0; asks for a User-Agent (sent) and about 1 request/s |
-| Deutsche Nationalbibliothek | `dnb` | none | 490 (series name) and 830/490 with volume, see below | catalogue data CC0; no covers |
+| Deutsche Nationalbibliothek | `dnb` | none | 490 (series name) and 830/490 with volume, see below | catalogue data CC0; covers only for candidates |
 | Google Books | `googlebooks` | optional, strongly recommended; off by default | no | Google APIs / Google Books API terms apply |
 | Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
 | ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
@@ -111,10 +111,22 @@ Otherwise the work is used, which costs no extra request.
 
 **Deutsche Nationalbibliothek.** The records have no summary (no MARC 520). In `GetBook` (not for
 search results) the blurb is fetched from the 856 fields (ind1 4) with `$3` "Inhaltstext" whose `$u`
-is `https://services.dnb.de/plus/idn/<IDN>/blurb/`; links to any other host or path are ignored. It is
-requested through the provider's rate-limited, cached client and converted with `PlainText`; if it
-cannot be fetched the book just has no summary. The cover service of the DNB shows a browser check
-to servers, so the provider has no covers. Mapping details:
+is `https://services.dnb.de/plus/idn/<IDN>/blurb/` or `https://d-nb.info/<IDN>/04` (the "Inhaltstext"
+link of the catalogue; `/34` is accepted as well); links to any other host or path, and the
+"Inhaltsverzeichnis" links, are ignored. It is requested through the provider's rate-limited, cached
+client. The blurb service sends an HTML fragment, d-nb.info may send a whole page: navigation, header,
+footer, scripts and the usual site furniture are dropped before `PlainText` keeps the paragraphs; a PDF
+is no text. If it cannot be fetched the book just has no summary. The details sheet of a search
+candidate loads the full record through `GET .../metadata/candidate`, so it shows the blurb, while
+the search list only has the excerpt.
+
+Covers: the catalogue shows `https://portal.dnb.de/opac/mvb/cover?isbn=<ISBN-13>`, which sometimes
+answers a browser check page instead of an image. Search candidates with an ISBN carry this URL, so
+the candidate list can show the cover (the image fetcher only accepts real JPEG, PNG or WebP images;
+anything else is cached as "no cover" for an hour and the UI shows its placeholder). `GetBook` does
+not return a cover URL on purpose: a failed download there would make the merge count DNB as the
+cover owner and leave books without any cover. A cover can still be taken from a candidate by hand.
+Mapping details:
 
 - 700 fields with `$t` are analytical entries (the original work), not contributors. If 041 `$h`
   says the book is a translation, the first `$t` is the original title.

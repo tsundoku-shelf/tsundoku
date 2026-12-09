@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.1</version><numberOfRecords>1</numberOfRecords><records><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+<leader>01234nam a2200349 c 4500</leader>
+<controlfield tag="001">1400000001</controlfield>
+<controlfield tag="003">DE-101</controlfield>
+<controlfield tag="008">190315s2019    gw ||||| |||| 00||||ger c</controlfield>
+<datafield tag="020" ind1=" " ind2=" "><subfield code="a">9783608963779</subfield><subfield code="c">EUR 28.00 (DE), EUR 28.80 (AT)</subfield><subfield code="9">978-3-608-96376-2</subfield></datafield>
+<datafield tag="020" ind1=" " ind2=" "><subfield code="a">3608963774 (Pb.)</subfield></datafield>
+<datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield><subfield code="h">eng</subfield></datafield>
+<datafield tag="100" ind1="1" ind2=" "><subfield code="a">Tolkien, J. R. R.</subfield><subfield code="d">1892-1973</subfield><subfield code="0">(DE-588)118623087</subfield><subfield code="4">aut</subfield></datafield>
+<datafield tag="245" ind1="1" ind2="0"><subfield code="a">¬Der¬ Hobbit</subfield><subfield code="b">oder Hin und zurück</subfield><subfield code="c">J. R. R. Tolkien. Aus dem Englischen von Wolfgang Krege</subfield></datafield>
+<datafield tag="250" ind1=" " ind2=" "><subfield code="a">12. Auflage</subfield></datafield>
+<datafield tag="264" ind1=" " ind2="1"><subfield code="a">Stuttgart</subfield><subfield code="b">Klett-Cotta</subfield><subfield code="c">[2019]</subfield></datafield>
+<datafield tag="264" ind1=" " ind2="4"><subfield code="c">©2019</subfield></datafield>
+<datafield tag="300" ind1=" " ind2=" "><subfield code="a">XII, 336 Seiten</subfield><subfield code="b">Illustrationen</subfield><subfield code="c">21 cm</subfield></datafield>
+<datafield tag="490" ind1="1" ind2=" "><subfield code="a">Tolkien-Edition</subfield><subfield code="v">Band 1</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Krege, Wolfgang</subfield><subfield code="4">trl</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Lee, Alan</subfield><subfield code="4">ill</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Sprecher, Stefan</subfield><subfield code="4">spk</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Ohne Rolle, Person</subfield></datafield>
+<datafield tag="830" ind1=" " ind2="0"><subfield code="a">Tolkien-Edition</subfield><subfield code="v">1</subfield></datafield>
+<datafield tag="856" ind1="4" ind2="2"><subfield code="m">B:DE-101</subfield><subfield code="q">text/html</subfield><subfield code="u">https://d-nb.info/1400000001/04</subfield><subfield code="3">Inhaltstext</subfield></datafield>
+<datafield tag="856" ind1="4" ind2="2"><subfield code="m">B:DE-101</subfield><subfield code="q">application/pdf</subfield><subfield code="u">https://d-nb.info/1400000001/34</subfield><subfield code="3">Inhaltsverzeichnis</subfield></datafield>
+</record></recordData><recordPosition>1</recordPosition></record></records><echoedSearchRetrieveRequest><version>1.1</version><query>x</query><recordSchema>MARC21-xml</recordSchema></echoedSearchRetrieveRequest></searchRetrieveResponse>

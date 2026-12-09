@@ -30,6 +30,7 @@ func (a *metadataAPI) editRoutes(lib chi.Router) {
 		lib.Patch(p, a.patchEntry(typ))
 		lib.Post(p+"/reset/{field}", a.resetField(typ))
 		lib.Get(p+"/search", a.search(typ))
+		lib.Get(p+"/candidate", a.candidate(typ))
 		cover := strings.TrimSuffix(p, "/metadata") + "/cover"
 		lib.Put(cover, a.putCover(typ))
 		lib.Get(p+"/candidate-cover", a.candidateCover(typ))
@@ -200,6 +201,29 @@ func (a *metadataAPI) search(typ metadata.TargetType) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "items": withCoverProxy(t, found)})
+	}
+}
+
+// candidate returns the full record of a search candidate (provider and id in the query): the full
+// summary instead of the excerpt of the search list, and what else the provider knows.
+func (a *metadataAPI) candidate(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		q := r.URL.Query()
+		c, err := a.svc.CandidateDetails(r.Context(), t, q.Get("provider"), q.Get("id"))
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=300")
+		writeJSON(w, http.StatusOK, withCoverProxy(t, []metadata.Candidate{*c})[0])
 	}
 }
 

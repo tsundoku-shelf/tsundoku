@@ -2,8 +2,9 @@
 // German national library. It reads MARC 21 records from the SRU interface and needs no key. The
 // catalogue data is released under CC0. It is the best source for German editions, with exact titles,
 // series volumes and publishers. The records have no summary; the publisher's blurb is fetched from
-// the DNB's own blurb service. The cover service of the DNB cannot be used from a server (it asks
-// for a browser check), so the provider has no covers.
+// the DNB's own blurb service or d-nb.info. The cover service of the DNB sometimes asks for a
+// browser check instead of delivering an image, so covers are only offered with search candidates
+// (where a missing image costs nothing); GetBook has none, so the merge never counts on a DNB cover.
 package dnb
 
 import (
@@ -29,6 +30,8 @@ const (
 	DefaultBaseURL = "https://services.dnb.de/sru/dnb"
 	// blurbHost is the only host blurbs are fetched from.
 	blurbHost = "services.dnb.de"
+	// docHost serves the documents of a record, e.g. https://d-nb.info/{IDN}/04.
+	docHost = "d-nb.info"
 
 	maxResults = 10
 )
@@ -38,7 +41,7 @@ func Info() metadata.Info {
 	return metadata.Info{
 		ID: ID, Name: "Deutsche Nationalbibliothek", MediaTypes: []metadata.MediaType{metadata.MediaBook},
 		Capabilities:   metadata.Capabilities{BookSearch: true, ISBNLookup: true},
-		Description:    "Catalogue of the German National Library; exact data and blurbs of German editions, no covers. No key needed.",
+		Description:    "Catalogue of the German National Library; exact data and blurbs of German editions; covers only for manual search. No key needed.",
 		DefaultEnabled: true,
 		Rate:           metadata.Rate{PerSecond: 1, Burst: 1},
 		CacheTTL:       30 * 24 * time.Hour,
@@ -239,6 +242,7 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		}
 		if m.ISBN != "" {
 			c.ISBNs = []string{m.ISBN}
+			c.CoverURL = CoverURL(m.ISBN)
 		}
 		out = append(out, c)
 	}
@@ -261,6 +265,13 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 	return out, nil
 }
 
+// CoverURL is the address of the cover the DNB catalogue shows for an ISBN-13. The service answers
+// a browser check page instead of an image now and then; the image fetcher only accepts real
+// images, so that just means "no cover". Only search candidates carry it (see GetBook).
+func CoverURL(isbn string) string {
+	return "https://portal.dnb.de/opac/mvb/cover?isbn=" + url.QueryEscape(isbn)
+}
+
 // GetBook implements metadata.Provider; the ID is the IDN of the record.
 func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetadata, error) {
 	if !reIDN.MatchString(id) {
@@ -280,27 +291,72 @@ func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetada
 	return b, nil
 }
 
-// reBlurbPath is the path of the blurb service: /plus/idn/{IDN}/blurb/.
-var reBlurbPath = regexp.MustCompile(`^/plus/idn/[0-9]{8,12}[0-9Xx]?/blurb/?$`)
+var (
+	// reBlurbPath is the path of the blurb service: /plus/idn/{IDN}/blurb/.
+	reBlurbPath = regexp.MustCompile(`^/plus/idn/[0-9]{8,12}[0-9Xx]?/blurb/?$`)
+	// reDocPath is the path of a document of a record at d-nb.info: /{IDN}/04 (the "Inhaltstext" link
+	// of the catalogue) or /{IDN}/34.
+	reDocPath = regexp.MustCompile(`^/[0-9]{8,12}[0-9Xx]?/(?:04|34)/?$`)
+	// Page parts that are never the text: head, navigation, scripts and forms.
+	reChrome = regexp.MustCompile(`(?is)<(head|nav|header|footer|aside|form|noscript|script|style|svg|button|select|iframe)\b.*?</(?:head|nav|header|footer|aside|form|noscript|script|style|svg|button|select|iframe)\s*>`)
+	reBody   = regexp.MustCompile(`(?is)<(main|article|body)\b[^>]*>(.*)</(?:main|article|body)\s*>`)
+	// reBoiler matches the short lines of site furniture that survive on a full page.
+	reBoiler = regexp.MustCompile(`(?i)^(?:zum (?:inhalt|hauptinhalt) springen|skip to (?:main )?content|startseite|home|impressum|datenschutz(?:erkl\S+)?|kontakt|cookies?(?:[- ]\S+)?|inhaltstext|suche|menü|menu|zurück|drucken|deutsche nationalbibliothek|(?:©|copyright)\b.*)$`)
+)
 
 // blurbURLs returns the URLs of the "Inhaltstext" links (856 ind1=4, $3) that point to the blurb
-// service of the DNB. Links to publisher sites, and anything else, are ignored: they are no text we
-// can use and no host we should send requests to on behalf of a record.
+// service of the DNB (services.dnb.de/plus/idn/{IDN}/blurb/) or to a document of the record at
+// d-nb.info (/{IDN}/04). Links to publisher sites, and anything else, are ignored: they are no text
+// we can use and no host we should send requests to on behalf of a record.
 func blurbURLs(r *marcRecord) []string {
 	var out []string
 	for _, f := range r.fields("856") {
 		if f.Ind1 != "4" || !strings.EqualFold(strings.TrimSpace(f.sub("3")), "Inhaltstext") {
 			continue
 		}
-		u, err := url.Parse(f.sub("u"))
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || !strings.EqualFold(u.Hostname(), blurbHost) ||
-			(u.Port() != "" && u.Port() != "80" && u.Port() != "443") || !reBlurbPath.MatchString(u.Path) {
+		u, err := url.Parse(strings.TrimSpace(f.sub("u")))
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil ||
+			(u.Port() != "" && u.Port() != "80" && u.Port() != "443") {
 			continue
 		}
-		u.Scheme, u.Host, u.RawQuery, u.Fragment = "https", blurbHost, "", ""
-		out = append(out, u.String())
+		host := strings.ToLower(u.Hostname())
+		switch {
+		case host == blurbHost && reBlurbPath.MatchString(u.Path):
+		case host == docHost && reDocPath.MatchString(u.Path):
+		default:
+			continue
+		}
+		u.Scheme, u.Host, u.RawQuery, u.Fragment = "https", host, "", ""
+		if s := u.String(); !slices.Contains(out, s) {
+			out = append(out, s)
+		}
 	}
 	return out
+}
+
+// blurbText turns the answer of a blurb link into text. The blurb service sends a bare HTML
+// fragment; d-nb.info may send a whole page, of which only the content is kept. Plain text is only
+// tidied; a PDF (the table of contents lives at similar addresses) is no text.
+func blurbText(body []byte) string {
+	if len(body) == 0 || strings.HasPrefix(string(body[:min(len(body), 8)]), "%PDF") {
+		return ""
+	}
+	s := string(body)
+	if strings.Contains(s, "<") {
+		s = reChrome.ReplaceAllString(s, "")
+		if m := reBody.FindStringSubmatch(s); m != nil {
+			s = m[2]
+		}
+	}
+	text := metadata.PlainText(s)
+	paras := strings.Split(text, "\n\n")
+	out := paras[:0]
+	for _, p := range paras {
+		if !reBoiler.MatchString(strings.TrimSpace(p)) {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "\n\n")
 }
 
 // blurb fetches the publisher's blurb, the only summary the DNB has (the records have no 520). It
@@ -308,14 +364,14 @@ func blurbURLs(r *marcRecord) []string {
 // summary, not the whole job.
 func (p *Provider) blurb(ctx context.Context, r *marcRecord) string {
 	for _, u := range blurbURLs(r) {
-		resp, err := p.c.Do(ctx, metadata.Request{URL: u, Header: http.Header{"Accept": {"text/html, */*;q=0.5"}}})
+		resp, err := p.c.Do(ctx, metadata.Request{URL: u, Header: http.Header{"Accept": {"text/html, text/plain;q=0.9, */*;q=0.5"}}})
 		if err != nil || resp.Status != http.StatusOK {
 			if ctx.Err() != nil {
 				return ""
 			}
 			continue
 		}
-		if s := metadata.PlainText(string(resp.Body)); s != "" {
+		if s := blurbText(resp.Body); s != "" {
 			return s
 		}
 	}

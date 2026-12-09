@@ -11,6 +11,7 @@ import { Cover } from './shelf/Cover'
 import { volumeNumber } from './shelf/entries'
 import { neighbours } from './bookMeta'
 import { BookManage } from './BookManage'
+import { Summary } from './Summary'
 
 /** Language code ("en") as a name in the UI language; unknown codes are shown as they are. */
 function languageName(code: string, lang: string) {
@@ -134,7 +135,7 @@ export function BookDetail({
   )
   const about = (
     <>
-      {summary ? <p className="series-summary">{summary}</p> : <p className="series-summary muted small">{t('book.noDescription')}</p>}
+      {summary ? <Summary className="series-summary" text={summary} /> : <p className="series-summary muted small">{t('book.noDescription')}</p>}
       {genres.length > 0 && (
         <ul className="chips series-chips">
           {genres.map((g) => (
