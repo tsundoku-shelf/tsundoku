@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -55,6 +54,9 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/portrait", a.uploadAuthorPortrait)
 	r.With(requireRole(auth.RoleLibrarian)).Delete("/authors/{id}/portrait", a.deleteAuthorPortrait)
 	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/portrait/refetch", a.refetchAuthorPortrait)
+	r.Get("/library-sort", a.getLibrarySort)
+	r.Put("/library-sort/{scope}", a.putLibrarySort)
+	r.Delete("/library-sort/{scope}", a.deleteLibrarySort)
 	r.Put("/series/{id}/read", a.putSeriesRead)
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)
@@ -742,6 +744,7 @@ func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	_, _ = a.db.ExecContext(r.Context(), `DELETE FROM library_sort WHERE scope = ?`, strconv.FormatInt(id, 10))
 	if n, _ := res.RowsAffected(); n == 0 {
 		writeError(w, http.StatusNotFound, "library not found")
 		return
@@ -835,24 +838,30 @@ type seriesJSON struct {
 	VolumeCovers []string `json:"volume_covers,omitempty"`
 	// VolumeColors are the cover colours ("#rrggbb", "" if unknown) of the same volumes as VolumeCovers.
 	VolumeColors []string `json:"volume_colors,omitempty"`
+	// VolumeTitles are the own titles of the same volumes ("" where a volume has none or its title is the series title),
+	// for the colour spines.
+	VolumeTitles []string `json:"volume_titles,omitempty"`
 	// Banner is the version (Unix time) of the series picture, 0 if the series has none. The picture is
 	// GET /series/{id}/banner?v=<banner>.
-	Banner int64    `json:"banner"`
-	Genres []string `json:"genres,omitempty"`
-	Tags   []string `json:"tags,omitempty"`
+	Banner int64 `json:"banner"`
+	// BannerSource says where the picture comes from: "upload", "file" (picture file in the folder), a provider ID
+	// ("anilist", "kitsu"), "generated" (cut from a cover) or "" (none).
+	BannerSource string   `json:"banner_source"`
+	Genres       []string `json:"genres,omitempty"`
+	Tags         []string `json:"tags,omitempty"`
 }
 
 const seriesSelect = `
 	SELECT s.id, s.library_id, s.title, s.sort_title, a.name, s.year, s.publisher, s.status, s.language,
 	       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
-	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version,
+	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version, s.banner_source,
 	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id), s.author_id
 	FROM series s LEFT JOIN authors a ON a.id = s.author_id`
 
 func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	var s seriesJSON
 	err := row.Scan(&s.ID, &s.LibraryID, &s.Title, &s.SortTitle, &s.Author, &s.Year, &s.Publisher,
-		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.LibraryKind, &s.AuthorID)
+		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.BannerSource, &s.LibraryKind, &s.AuthorID)
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
 }
@@ -860,7 +869,7 @@ func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 const maxVolumeCovers = 6
 
 // volumeCover is the cover URL and colour of one of the first volumes of a series.
-type volumeCover struct{ url, color string }
+type volumeCover struct{ url, color, title string }
 
 // volumeCovers returns the cover URLs of the first volumes of the given series, in one query (window function over
 // the series_id index, so the cost follows the page size, not the library size).
@@ -887,8 +896,8 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 	bv, bargs := bookVisible(currentUser(r))
 	args := append(append(append([]any{}, condArgs...), bargs...), maxVolumeCovers)
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT series_id, id, has_cover, color FROM (
-			SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, '') AS color,
+		SELECT series_id, id, has_cover, color, title FROM (
+			SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, '') AS color, b.title,
 			       ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id) AS rn
 			FROM books b WHERE `+cond+` AND `+bv+`
 		) WHERE rn <= ? ORDER BY series_id, rn`, args...)
@@ -899,15 +908,15 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 	for rows.Next() {
 		var sid, bid int64
 		var has bool
-		var color string
-		if err := rows.Scan(&sid, &bid, &has, &color); err != nil {
+		var color, title string
+		if err := rows.Scan(&sid, &bid, &has, &color, &title); err != nil {
 			return nil, err
 		}
 		u := ""
 		if has {
 			u = fmt.Sprintf("/api/v1/books/%d/cover", bid)
 		}
-		out[sid] = append(out[sid], volumeCover{u, color})
+		out[sid] = append(out[sid], volumeCover{u, color, title})
 	}
 	return out, rows.Err()
 }
@@ -916,6 +925,11 @@ func (s *seriesJSON) setVolumeCovers(list []volumeCover) {
 	for _, c := range list {
 		s.VolumeCovers = append(s.VolumeCovers, c.url)
 		s.VolumeColors = append(s.VolumeColors, c.color)
+		title := strings.TrimSpace(c.title)
+		if strings.EqualFold(title, strings.TrimSpace(s.Title)) {
+			title = ""
+		}
+		s.VolumeTitles = append(s.VolumeTitles, title)
 	}
 }
 
@@ -1586,6 +1600,7 @@ type itemJSON struct {
 	Book   *bookJSON   `json:"book,omitempty"`
 	key    string
 	id     int64
+	val    sortValue // what a sort other than title orders by
 }
 
 // itemKey is what the shelf sorts by: the sort title (leading articles moved to the end) without case.
@@ -1594,20 +1609,6 @@ func itemKey(title string, sortTitle *string) string {
 		return strings.ToLower(strings.TrimSpace(*sortTitle))
 	}
 	return strings.ToLower(strings.TrimSpace(library.SortTitle(title)))
-}
-
-// sortItems orders shelf entries by title, series and standalone volumes mixed; ties go to series first, then by id.
-func sortItems(items []itemJSON) {
-	sort.SliceStable(items, func(i, j int) bool {
-		a, b := items[i], items[j]
-		if a.key != b.key {
-			return a.key < b.key
-		}
-		if a.Type != b.Type {
-			return a.Type == "series"
-		}
-		return a.id < b.id
-	})
 }
 
 // itemScope says which entries shelfItems builds: all of one library (libraryID), or every work of one author across
@@ -1691,7 +1692,7 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 		}
 		items = append(items, itemJSON{Type: "book", Book: b, key: itemKey(b.Title, nil), id: b.ID})
 	}
-	sortItems(items)
+	sortItemsBy(items, sortTitle, orderAsc)
 	return items, nil
 }
 
@@ -1737,8 +1738,9 @@ func (a *libraryAPI) standaloneProgress(r *http.Request, userID int64, sc itemSc
 	return prog, nil
 }
 
-// listItems returns everything a library shows on its shelves in one list: series and standalone volumes, mixed and
-// sorted by title. It replaces two requests and a merge in the browser.
+// listItems returns everything a library shows on its shelves in one list: series (with the covers and colours of
+// their first volumes and the picture version) and standalone volumes (with the reader's progress), mixed and sorted
+// by title or by the requested ?sort= and ?order= (see parseSort). It replaces two requests and a merge in the browser.
 func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -1747,10 +1749,26 @@ func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
 	if !a.canSeeLibrary(w, r, id) {
 		return
 	}
+	sortBy, order := parseSort(r.URL.Query().Get("sort"), r.URL.Query().Get("order"))
 	items, err := a.shelfItems(r, itemScope{libraryID: id})
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(items), "items": items})
+	if sortBy != sortTitle {
+		sv, bv, err := a.sortValues(r, id, sortBy)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		for i := range items {
+			if items[i].Type == "series" {
+				items[i].val = sv[items[i].id]
+			} else {
+				items[i].val = bv[items[i].id]
+			}
+		}
+	}
+	sortItemsBy(items, sortBy, order)
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(items), "sort": sortBy, "order": order, "items": items})
 }

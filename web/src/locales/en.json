@@ -233,6 +233,8 @@
     "resetMfaConfirm": "Remove all passkeys, the authenticator app and recovery codes of {{name}}? They can then sign in with their password alone."
   },
   "actions": {
+    "showMore": "Show more",
+    "showLess": "Show less",
     "save": "Save",
     "saved": "Saved",
     "cancel": "Cancel",
@@ -453,7 +455,19 @@
     "readVolume": "Read {{title}}",
     "continueReading": "Continue reading",
     "startReading": "Start reading",
-    "openVolume": "Details for {{title}}"
+    "openVolume": "Details for {{title}}",
+    "sort": {
+      "label": "Sort",
+      "title": "Title",
+      "author": "Author",
+      "added": "Recently added",
+      "read": "Recently read",
+      "year": "Release year",
+      "reverse": "Reverse order",
+      "ascTitle": "Ascending – click to reverse",
+      "descTitle": "Descending – click to reverse"
+    },
+    "spineVolume": "Vol. {{n}}"
   },
   "reader": {
     "loading": "Opening…",
@@ -1224,13 +1238,14 @@
     "writePending_other": "{{count}} writes to files are waiting.",
     "provider": {
       "openlibrary": "Open, community-edited catalogue of books with covers. No key needed.",
-      "dnb": "Catalogue of the German National Library; exact data on German editions. No key needed.",
+      "dnb": "Catalogue of the German National Library; exact data and blurbs of German editions. Covers only in manual search. No key needed.",
       "googlebooks": "Large catalogue with summaries and covers. A free API key is strongly recommended: without one the shared anonymous quota is usually exhausted. Off by default.",
       "hardcover": "Books, series with volume order, contributors and genres. Needs a free API token.",
       "isbndb": "Commercial ISBN database with publishers, page counts and covers. Needs a paid API key.",
       "anilist": "Manga database with titles in several scripts, summaries, genres, tags and staff. No key needed.",
       "mangadex": "Manga with localized summaries and a cover for every volume. No key needed.",
       "mangaupdates": "Manga, manhwa and manhua with summaries, genres, voted tags, authors and volume counts. No key needed.",
+      "kitsu": "Manga database; only used for the wide series picture when AniList has none. No key needed.",
       "comicvine": "Western comics and manga in Western editions: series, issues/volumes with covers and dates, creators. Needs a free API key; non-commercial use.",
       "metron": "Community comic database with series, issues, credits, covers, ISBN and page counts. Needs a free account.",
       "goodreads": "Reads goodreads.com: summaries, real series with their volumes, and genres.",
@@ -1291,6 +1306,24 @@
       "coverFromCandidates": "Pick from search results",
       "resetCover": "Remove cover",
       "uploadHint": "JPEG, PNG or WebP, up to 10 MB. Providers will not replace a cover you set.",
+      "banner": {
+        "title": "Series picture",
+        "alt": "Current series picture",
+        "none": "No picture yet",
+        "upload": "Upload picture",
+        "remove": "Remove picture",
+        "volumeLabel": "Volume to make the picture from",
+        "volume": "Volume {{number}}",
+        "generate": "Generate from cover",
+        "hint": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers. Removing it brings back the next source.",
+        "hintWriteback": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers, and is also saved as banner.jpg in the series folder.",
+        "source": {
+          "none": "No picture",
+          "upload": "Own picture",
+          "file": "From folder",
+          "generated": "Made from cover"
+        }
+      },
       "locked": "Locked",
       "lock": "Lock {{field}}",
       "unlock": "Unlock {{field}}",
@@ -1978,6 +2011,7 @@
       "frequencies": "Downloading the word frequency list…",
       "hints": "Building word hints…"
     },
+    "outdatedHints": "Word hints were built by an older version. Reinstall for improved hints.",
     "noHints": "Installed without word hints. Reinstall to enable them.",
     "noTranslations": "Installed without translations. Reinstall to enable them.",
     "translationsNote": "Installing German also enables English to German translations, and installing English German to English ones.",

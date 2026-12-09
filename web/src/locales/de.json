@@ -233,6 +233,8 @@
     "resetMfaConfirm": "Alle Passkeys, die Authenticator-App und die Wiederherstellungscodes von {{name}} entfernen? Danach reicht wieder das Passwort zum Anmelden."
   },
   "actions": {
+    "showMore": "Mehr anzeigen",
+    "showLess": "Weniger",
     "save": "Speichern",
     "saved": "Gespeichert",
     "cancel": "Abbrechen",
@@ -453,7 +455,19 @@
     "readVolume": "{{title}} lesen",
     "continueReading": "Weiterlesen",
     "startReading": "Mit dem Lesen beginnen",
-    "openVolume": "Details zu {{title}}"
+    "openVolume": "Details zu {{title}}",
+    "sort": {
+      "label": "Sortieren",
+      "title": "Titel",
+      "author": "Autor",
+      "added": "Zuletzt hinzugefügt",
+      "read": "Zuletzt gelesen",
+      "year": "Erscheinungsjahr",
+      "reverse": "Reihenfolge umkehren",
+      "ascTitle": "Aufsteigend – klicken zum Umkehren",
+      "descTitle": "Absteigend – klicken zum Umkehren"
+    },
+    "spineVolume": "Bd. {{n}}"
   },
   "reader": {
     "loading": "Wird geöffnet …",
@@ -1224,13 +1238,14 @@
     "writePending_other": "{{count}} Schreibvorgänge in Dateien warten.",
     "provider": {
       "openlibrary": "Offener, von der Community gepflegter Bücherkatalog mit Covern. Kein Schlüssel nötig.",
-      "dnb": "Katalog der Deutschen Nationalbibliothek mit genauen Daten zu deutschen Ausgaben. Kein Schlüssel nötig.",
+      "dnb": "Katalog der Deutschen Nationalbibliothek mit genauen Daten und Inhaltstexten zu deutschen Ausgaben. Cover nur in der manuellen Suche. Kein Schlüssel nötig.",
       "googlebooks": "Großer Katalog mit Zusammenfassungen und Covern. Ein kostenloser API-Schlüssel wird dringend empfohlen: Ohne ist das gemeinsame anonyme Kontingent meist aufgebraucht. Standardmäßig aus.",
       "hardcover": "Bücher, Reihen mit Bandreihenfolge, Mitwirkende und Genres. Braucht ein kostenloses API-Token.",
       "isbndb": "Kommerzielle ISBN-Datenbank mit Verlagen, Seitenzahlen und Covern. Braucht einen kostenpflichtigen API-Schlüssel.",
       "anilist": "Manga-Datenbank mit Titeln in mehreren Schriften, Zusammenfassungen, Genres, Tags und Mitwirkenden. Kein Schlüssel nötig.",
       "mangadex": "Manga mit übersetzten Zusammenfassungen und einem Cover für jeden Band. Kein Schlüssel nötig.",
       "mangaupdates": "Manga, Manhwa und Manhua mit Zusammenfassungen, Genres, bewerteten Tags, Autoren und Bandzahlen. Kein Schlüssel nötig.",
+      "kitsu": "Manga-Datenbank; wird nur für das breite Serienbild genutzt, wenn AniList keins hat. Kein Schlüssel nötig.",
       "comicvine": "Westliche Comics und Manga in westlichen Ausgaben: Reihen, Hefte/Bände mit Covern und Daten, Mitwirkende. Braucht einen kostenlosen API-Schlüssel; nur nicht-kommerzielle Nutzung.",
       "metron": "Comic-Datenbank der Community mit Reihen, Heften, Mitwirkenden, Covern, ISBN und Seitenzahlen. Braucht ein kostenloses Konto.",
       "goodreads": "Liest goodreads.com aus: Zusammenfassungen, echte Reihen mit ihren Bänden und Genres.",
@@ -1291,6 +1306,24 @@
       "coverFromCandidates": "Aus Suchergebnissen wählen",
       "resetCover": "Cover entfernen",
       "uploadHint": "JPEG, PNG oder WebP, bis 10 MB. Anbieter ersetzen ein Cover, das du gesetzt hast, nicht.",
+      "banner": {
+        "title": "Serienbild",
+        "alt": "Aktuelles Serienbild",
+        "none": "Noch kein Bild",
+        "upload": "Bild hochladen",
+        "remove": "Bild entfernen",
+        "volumeLabel": "Band, aus dem das Bild entsteht",
+        "volume": "Band {{number}}",
+        "generate": "Aus Cover erzeugen",
+        "hint": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter. Beim Entfernen greift die nächste Quelle.",
+        "hintWriteback": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter; es wird auch als banner.jpg im Serienordner gespeichert.",
+        "source": {
+          "none": "Kein Bild",
+          "upload": "Eigenes Bild",
+          "file": "Aus Ordner",
+          "generated": "Aus Cover erzeugt"
+        }
+      },
       "locked": "Gesperrt",
       "lock": "{{field}} sperren",
       "unlock": "{{field}} entsperren",
@@ -1978,6 +2011,7 @@
       "frequencies": "Worthäufigkeitsliste wird heruntergeladen …",
       "hints": "Worthinweise werden erstellt …"
     },
+    "outdatedHints": "Die Worthinweise stammen aus einer älteren Version. Neu installieren für bessere Hinweise.",
     "noHints": "Ohne Worthinweise installiert. Neu installieren, um sie zu aktivieren.",
     "noTranslations": "Ohne Übersetzungen installiert. Neu installieren, um sie zu aktivieren.",
     "translationsNote": "Mit dem deutschen Wörterbuch werden auch Übersetzungen Englisch–Deutsch möglich, mit dem englischen Deutsch–Englisch.",

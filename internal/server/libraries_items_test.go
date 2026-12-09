@@ -20,6 +20,7 @@ type itemsResponse struct {
 			Banner       int64    `json:"banner"`
 			VolumeCovers []string `json:"volume_covers"`
 			VolumeColors []string `json:"volume_colors"`
+			VolumeTitles []string `json:"volume_titles"`
 		} `json:"series"`
 		Book *struct {
 			ID         int64  `json:"id"`
@@ -68,7 +69,7 @@ func TestLibraryItemsMixedAndSorted(t *testing.T) {
 	e.exec(`INSERT INTO books (id, library_id, path, format, title, size_bytes, has_cover, cover_color) VALUES
 		(20, 1, '/lib/m/a', 'epub', 'Der Anfang', 1, 1, '#aa3322'), (21, 1, '/lib/m/b', 'epub', 'cherry', 1, 0, NULL)`)
 	e.exec(`INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes, has_cover, cover_color)
-		VALUES (30, 10, 1, '/lib/m/v1', 'cbz', 'v1', 1, 1, 1, '#112233')`)
+		VALUES (30, 10, 1, '/lib/m/v1', 'cbz', 'The Black Swordsman', 1, 1, 1, '#112233'), (31, 10, 1, '/lib/m/v2', 'cbz', 'berserk', 2, 1, 1, '#223344')`)
 	e.exec(`INSERT INTO read_progress (user_id, book_id, locator, percent) VALUES (1, 20, 'x', 0.4)`)
 
 	code, out := e.items("admin", "/libraries/1/items")
@@ -96,8 +97,12 @@ func TestLibraryItemsMixedAndSorted(t *testing.T) {
 			}
 		}
 		if it.Series != nil && it.Series.ID == 10 {
-			if len(it.Series.VolumeColors) != 1 || it.Series.VolumeColors[0] != "#112233" || len(it.Series.VolumeCovers) != 1 {
+			if len(it.Series.VolumeColors) != 2 || it.Series.VolumeColors[0] != "#112233" || len(it.Series.VolumeCovers) != 2 {
 				t.Errorf("series 10: %+v", it.Series)
+			}
+			// Parallel to the covers; a volume titled like the series has no title of its own.
+			if got := it.Series.VolumeTitles; len(got) != 2 || got[0] != "The Black Swordsman" || got[1] != "" {
+				t.Errorf("volume titles %q", got)
 			}
 		}
 	}

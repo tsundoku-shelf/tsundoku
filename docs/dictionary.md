@@ -69,6 +69,13 @@ after the header holds the words of frequency -(n-1) centibels, which is Zipf va
 the frequency per billion words: 3 is one word in a million, 5 one in 10,000). The server reads it with a small
 decoder of its own.
 
+The part-of-speech tagger (see [Context](#context-part-of-speech-tagging-and-sense-ranking)) is trained from
+[UD German-GSD](https://github.com/UniversalDependencies/UD_German-GSD) and
+[UD English-EWT](https://github.com/UniversalDependencies/UD_English-EWT) of
+[Universal Dependencies](https://universaldependencies.org/), both **CC BY-SA 4.0**. The small models derived from them are part
+of the repository (`internal/dictionary/postag/models/`, with a `NOTICE.md`); the treebanks themselves are not.
+UD German-HDT is deliberately not used (its text is for academic use only).
+
 ## Storage
 
 One SQLite file per language: `<data dir>/dictionaries/<lang>.db`, next to a small `<lang>.json` with the status.
@@ -130,18 +137,77 @@ counts) gets at most one hint of up to 32 bytes and five words:
    value is at least the word's plus 1 and at least 3. The most common such synonym wins.
 2. otherwise the first plain meaning (not an inflected form, not obsolete, archaic, dialectal or vulgar), leading
    "(tags)" removed and cut at the first `;`, `,` or `(`, if what is left is short; meanings such as "plural of ..."
-   or "abbreviation of ..." are not used.
+   or "abbreviation of ..." are not used. A comma before a relative pronoun (German der, die, das, welcher, dem, den,
+   deren, dessen, wo, wer, was; English who, which, that, whose) is never a cut, because it would leave a bare
+   fragment ("jemand, der jemanden oder etwas rettet" must not become "jemand"). Such a definition is rewritten
+   when it has the common German shape ("jemand/Person, der/die X" becomes "wer X", "etwas, das X" becomes "was X":
+   "wer jemanden oder etwas rettet"), otherwise used whole if it is at most 40 bytes and six words, otherwise dropped.
 3. otherwise no hint.
 
-For an inflected form the hint of its lemma is used (`zauderte` shows the hint of `zaudern`), and the form counts as
-common as the more common of itself and its lemma.
+A hint that consists only of pronouns, indefinite words and articles ("jemand", "etwas", "someone", "a person",
+"eine Person") is rejected, both when building and when reading.
+
+For an inflected form the hint of its lemma is used (`zauderte` shows the hint of `zaudern`).
+
+### Frequencies and ambiguous words
+
+wordfreq preprocesses its words with Python's `str.casefold()` (after NFC), so its list holds `weiss`, `gross` and
+`strasse` where our keys keep `ß`. Frequencies are therefore looked up under both the word's key and its casefolded
+form (`cases.Fold`, which also maps `ß` to `ss`), the higher value counts. The list itself is stored as wordfreq
+has it (this is also what makes installs from before this fix work).
+
+A surface form can have several readings: it is a headword itself and/or a form of one or more lemmas (`weiß` is the
+adjective "white" and the first person of `wissen`). The tagger ([below](#context-part-of-speech-tagging-and-sense-ranking))
+says which part of speech the word has in its sentence, and the readings are chosen like this:
+
+1. The candidates are the headword entries of the word and the entries of the lemmas it is a form of (`forms`).
+   Their parts of speech come from `entries.pos`; the `forms` table needs no extra column, because the lemma's
+   entries say what the lemma is.
+2. If the part of speech of some candidates matches the tag (see the mapping below), only those stay. If none matches (or
+   there is no tagger for the language, or the old words-only request is used) all stay: the behaviour without context.
+3. Among the remaining readings, the frequency rules apply: the word is as common as its most common reading (the word's
+   own frequency for the headword, the lemma's for a lemma), and a word is only hinted if that is rarer than the level's
+   threshold. Only the hint of the most common reading is shown, and if it has none there is none. If another reading with a
+   different hint is within 0.5 Zipf of the most common one, there is no hint either: a missing hint is better than a wrong one.
+
+Tags map to the parts of speech of the dumps (English wiktextract names and the German ones the German Wiktionary may use):
+
+| UPOS | Entry `pos` |
+|---|---|
+| VERB, AUX | verb |
+| ADJ | adj, adjective, adjektiv |
+| NOUN | noun, substantiv |
+| PROPN | name, proper noun, eigenname, noun |
+| PRON | pron, pronoun, pronomen |
+| DET | det, determiner, article, artikel, pron |
+| ADV | adv, adverb |
+| ADP | prep, preposition, präposition, postp, contraction |
+| CCONJ, SCONJ | conj, conjunction, konjunktion |
+| NUM | num, numeral, numerale |
+| PART | particle, partikel |
+| INTJ | intj, interjection, interjektion |
+
+(`context.go`, `uposToPos`.) "Oh, ich weiß, was man ...": `weiß` is VERB, so only `wissen` counts and the colour is never
+shown; "Die Wand ist weiß": ADJ, the colour.
+
+### Reinstall
+
+The hints are built while installing, so the better glosses (relative clauses, no pronoun-only hints) need a
+reinstall. The frequency lookup and the choice between readings happen when reading, so they also fix a dictionary
+installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 2 (`hintsVersion`).
+`GET /dictionaries` reports it as `hints_outdated: true` and the page says "Word hints were built by an older version.
+Reinstall for improved hints." The hints keep working meanwhile (a useless stored "jemand" is simply not shown). The context features (tagging, ranking of
+readings and senses) need no new data in the dictionary file: no schema change, no reinstall, and they work for dictionaries
+installed before.
 
 ### How they are shown
 
-When a section is loaded the reader collects its words (a few milliseconds at a time, so that a long chapter does not
-block the page; not inside links, code, `pre` or ruby), asks the server once for the unique words
-(`POST /dictionary/hints`, answers are remembered per language and level while the reader is open) and draws the
-hints above the words.
+When a section is loaded the reader collects its text a few milliseconds at a time, so that a long chapter does not block
+the page (not inside links, code, `pre` or ruby). The text nodes of one block (paragraph, list item, ...) are joined, so a
+sentence can run across italics or spans, and cut into sentences and tokens with `Intl.Segmenter`; every token remembers
+its DOM range. The sentences are sent in requests of about 3000 tokens (`POST /dictionary/hints`, see [API](#api)), and the
+hints of each answer are drawn as it arrives. Answers are remembered per language, level and sentence text while the reader
+is open.
 
 They are drawn into the overlay that also carries search highlights and the word highlight of the dictionary card, not
 into the book's text. That is deliberate: reading positions (CFIs), search and the double-click or long-press look-up
@@ -155,6 +221,51 @@ scrolling, every section) gets some space above its text, about 0.65 times the f
 our patch of the paginator. The page number does not move.
 
 The hints need no script or style from the page that a strict Content Security Policy would block.
+
+## Context: part-of-speech tagging and sense ranking
+
+### The tagger
+
+`internal/dictionary/postag` is an averaged perceptron tagger in Go, in the style of Honnibal's / NLTK's `PerceptronTagger`:
+tokens are tagged greedily from left to right with features of the word (lowercase form, suffixes of 1 to 4 letters,
+prefixes, shape: capitalised, upper case, digits...), the previous and next words and their suffixes, and the two previous
+tags. Words that are (nearly) always tagged the same in the training data are looked up directly; punctuation is
+always `PUNCT`. The tags are Universal Dependencies UPOS tags. Everything runs offline in the server.
+
+Training data: UD German-GSD and UD English-EWT (UPOS column; CC BY-SA 4.0, see [Sources and licence](#sources-and-licence)).
+A multiword token ("zum = zu dem", "don't = do n't") is used as one token with the tag of its first part (ADP, AUX),
+because text segmenters deliver such words whole. Empty nodes are skipped. The models are trained on train + dev,
+evaluated on the untouched test sets, with `go run ./cmd/train-postag` (downloads the treebanks to a temporary directory,
+writes `internal/dictionary/postag/models/{de,en}.bin.gz`; the treebanks are not committed). Models: gzip, weights
+quantised to 16 bits, features seen fewer than twice and near-zero weights dropped; 1.3 MB each, embedded with `go:embed`
+and loaded lazily on first use.
+
+| Model | Test set | UPOS accuracy | Without punctuation | Speed |
+|---|---|---|---|---|
+| German | GSD test, 16,225 tokens | 94.8 % | 93.9 % | about 240,000 tokens/s |
+| English | EWT test, 24,740 tokens | 94.8 % | 94.1 % | about 290,000 tokens/s |
+
+(The numbers are for tokens as UD gives them, with multiword tokens merged; they are printed by the training command.)
+
+### Choosing the reading in look-ups
+
+`GET /dictionary/lookup` takes the `sentence` and the `offset` of the word in it (characters, i.e. Unicode code points;
+without it the first occurrence of the word counts). The server cuts the sentence into tokens (like `Intl.Segmenter`),
+tags it, and takes the tag of the word. The readings (the word's own entries and the entries of the lemmas it is a form of,
+at most four entries in all) whose part of speech fits the tag come first, the others follow with `other: true` (the card
+shows them dimmed, with their headword: "Adjective · weiß"). If the first reading is a lemma's, the result has `form_of`
+("Form of wissen"). If no reading fits, or the word is not found as such (compounds, English suffix rules), nothing changes.
+
+### Ranking the senses (simplified Lesk)
+
+With a sentence, the senses of each entry are ordered by how many of the sentence's content words also occur in the sense's
+gloss and example. Content words are nouns, verbs, adjectives and names (by tag), without the small German and English
+stopword lists (`lesk.go`), at least three letters, and without the word looked up. Sentence words and sense words are
+compared by their lemmas (through `forms`: "brachte" and "bringen" match). A sense moves up only if it has more overlapping
+words than the ones before it; equal scores keep the dictionary's order, and so do entries among those with the same
+standing. The best sense simply comes first, with no extra marking. "Er brachte das Geld zur Bank." puts "Geldinstitut" before
+"Sitzgelegenheit", "Wir saßen im Park auf der Bank." keeps the order. Hints do not use this: they keep their precomputed
+text.
 
 ## Translations
 
@@ -187,9 +298,9 @@ All paths below `/api/v1`, session cookie as everywhere.
 
 | Request | Who | Meaning |
 |---|---|---|
-| `GET /dictionary/lookup?lang=de&word=ging[&target=en][&sentence=...]` | signed in | result with `found`, `word`, `entries[]` (`word`, `pos`, `senses[]`, `url`), `form_of`, `compound`, `attribution`; `found: false` and empty `entries` for an unknown word. Error code `not_installed` (404) if the language is not installed, `unsupported_language` (400). With `target` the result also has `target`, `translations[]` (`pos`, `glosses[]`) and `translation_attribution`; then a missing dictionary of `lang` is not an error (`found: false`, translations only), but a missing one of the target is: `target_not_installed` (404), `translations_unavailable` (409, installed before translations), `same_language` (400). The sentence is accepted for later use and ignored today. |
-| `POST /dictionary/hints` with `{"lang": "de", "words": ["Obdach", "Hund"], "level": 2}` | signed in | `{"hints": {"Obdach": "Unterkunft"}}`: the words as sent (at most 2000, body at most 256 KiB) that are rarer than the threshold of the level (1 to 5) and have a hint; 400 for a bad level, language or too many words. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. |
-| `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `translations` (whether translations work), date, error |
+| `GET /dictionary/lookup?lang=de&word=ging[&target=en][&sentence=...][&offset=n]` | signed in | result with `found`, `word`, `entries[]` (`word`, `pos`, `senses[]`, `url`, `other`), `form_of`, `compound`, `attribution`; `found: false` and empty `entries` for an unknown word. Error code `not_installed` (404) if the language is not installed, `unsupported_language` (400). With `target` the result also has `target`, `translations[]` (`pos`, `glosses[]`) and `translation_attribution`; then a missing dictionary of `lang` is not an error (`found: false`, translations only), but a missing one of the target is: `target_not_installed` (404), `translations_unavailable` (409, installed before translations), `same_language` (400). `sentence` (at most 2000 bytes) and `offset` (position of the word in it in code points, 0 to 2000, 400 otherwise) order readings and senses, see [Context](#context-part-of-speech-tagging-and-sense-ranking). |
+| `POST /dictionary/hints` with `{"lang": "de", "level": 2, "sentences": [["Oh", ",", "ich", "weiß", ...], ...]}` | signed in | `{"hints": [[0, 3, "Kenntnis von etwas haben"], ...]}`: `[sentence index, token index, hint]` for the tokens that are rarer than the threshold of the level (1 to 5) and have a hint. A sentence is the list of its tokens in order: **all** non-space segments, punctuation included (the tagger needs it); the server only explains tokens with letters (at least three), the others are context. At most 20,000 tokens per request (the client sends about 3000), body at most 1 MiB; 400 for a bad level, language or too many tokens. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. The older bag of words `{"lang": "de", "level": 2, "words": ["Obdach", "Hund"]}` (at most 2000 words) is still accepted, has no context, and answers `{"hints": {"Obdach": "Unterkunft"}}`. |
+| `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `hints_outdated` (built by an older version, reinstall improves them), `translations` (whether translations work), date, error |
 | `POST /dictionaries/{lang}/install` | admin | starts the installation in the background (409 if one is running) |
 | `POST /dictionaries/{lang}/cancel` | admin | cancels a running installation |
 | `DELETE /dictionaries/{lang}` | admin | removes the dictionary |

@@ -81,6 +81,8 @@ func newServer(t *testing.T) *server {
 				name = "record_de.xml"
 			case cql == "num=9783551551672", cql == "idn=958577617":
 				name = "record_hp.xml"
+			case cql == "idn=1400000001":
+				name = "record_dnbinfo.xml"
 			case cql == "idn=1330000001":
 				name = "record_hp_deluxe.xml"
 			case cql == "idn=1234567890":
@@ -95,6 +97,17 @@ func newServer(t *testing.T) *server {
 				name = "diagnostic.xml"
 			}
 			_, _ = w.Write(fixture(t, name))
+		case "/1400000001/04", "/1400000001/34":
+			s.mu.Lock()
+			s.fetched = append(s.fetched, r.Header.Get("X-Orig-Url"))
+			s.mu.Unlock()
+			if r.URL.Path == "/1400000001/34" {
+				w.Header().Set("Content-Type", "application/pdf")
+				_, _ = w.Write([]byte("%PDF-1.4 ..."))
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write(fixture(t, "blurb_page.html"))
 		case "/plus/idn/958577617/blurb/", "/plus/idn/1176204537/blurb/":
 			s.mu.Lock()
 			s.fetched = append(s.fetched, r.Header.Get("X-Orig-Url"))
@@ -220,7 +233,7 @@ func TestSearchByISBN(t *testing.T) {
 	}
 	c := got[0]
 	if c.ExternalID != "1176204537" || c.Title != "Der Hobbit" || c.Year != 2019 || !slices.Equal(c.Authors, []string{"J. R. R. Tolkien"}) ||
-		!slices.Equal(c.ISBNs, []string{"9783608963762"}) || c.CoverURL != "" || c.URL != "https://d-nb.info/1176204537" || c.Summary != "" {
+		!slices.Equal(c.ISBNs, []string{"9783608963762"}) || c.CoverURL != "https://portal.dnb.de/opac/mvb/cover?isbn=9783608963762" || c.URL != "https://d-nb.info/1176204537" || c.Summary != "" {
 		t.Errorf("%+v", c)
 	}
 	if len(s.blurbs()) != 0 {
@@ -446,5 +459,37 @@ func TestBlurbFailureOnlyCostsTheSummary(t *testing.T) {
 	b, err := dnb.New(c, srv.URL+"/sru").GetBook(context.Background(), "958577617")
 	if err != nil || b.Title == "" || b.Summary != "" {
 		t.Errorf("%v %+v", err, b)
+	}
+}
+
+// The "Inhaltstext" link of current records points to d-nb.info/{IDN}/04, which answers a whole HTML
+// page: only its content is the summary, not navigation, header or footer.
+func TestBlurbFromDNBInfoPage(t *testing.T) {
+	s := newServer(t)
+	b, err := provider(s).GetBook(context.Background(), "1400000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Bilbo Beutlin lebt zufrieden in seiner Hobbithöhle.\n\nDoch dann steht Gandalf vor der Tür – und ein Abenteuer beginnt.\n\nEs ist ein Klassiker."
+	if b.Summary != want {
+		t.Errorf("summary %q", b.Summary)
+	}
+	if got := s.blurbs(); !slices.Equal(got, []string{"https://d-nb.info/1400000001/04"}) {
+		t.Errorf("blurb requests %v (the table of contents link must not be fetched)", got)
+	}
+	if len(b.CoverURLs) != 0 {
+		t.Errorf("GetBook must not promise a cover: %v", b.CoverURLs)
+	}
+}
+
+func TestOtherDNBInfoPathsAreIgnored(t *testing.T) {
+	for _, u := range []string{
+		"https://d-nb.info/1400000001/05", "https://d-nb.info/abc/04", "https://d-nb.info/1400000001/04/x", "https://d-nb.info.evil.example/1400000001/04",
+		"https://www.d-nb.info/1400000001/04", "https://d-nb.info:8443/1400000001/04", "https://user@d-nb.info/1400000001/04", "https://d-nb.info/",
+	} {
+		rec := `<datafield tag="856" ind1="4" ind2="2"><subfield code="3">Inhaltstext</subfield><subfield code="u">` + u + `</subfield></datafield>`
+		if got := dnb.BlurbURLsForTest(rec); len(got) != 0 {
+			t.Errorf("%q accepted: %v", u, got)
+		}
 	}
 }

@@ -225,8 +225,12 @@ export type Series = {
   volume_covers?: string[]
   /** Cover colours ("#rrggbb", "" if unknown) of the same volumes. Series lists only. */
   volume_colors?: string[]
+  /** Own titles of the same volumes ("" for none or the series title); shown on colour spines. Series lists only. */
+  volume_titles?: string[]
   /** Version of the series picture (a wide image, banner.* / fanart.* or AniList), 0 or absent: none. Fetch it from /series/{id}/banner?v=<banner>. */
   banner?: number
+  /** Where the picture comes from: "upload", "file", a provider ID, "generated" or "". */
+  banner_source?: string
 }
 
 export type Book = {
@@ -385,18 +389,24 @@ export type DictionaryStatus = {
   step?: 'dictionary' | 'frequencies' | 'hints'
   /** False for a dictionary installed before word hints existed (reinstall it). */
   hints: boolean
+  /** True if the hints were built by an older version: they work, but reinstalling improves them. */
+  hints_outdated?: boolean
   /** False for a dictionary installed before translations existed (reinstall it). */
   translations?: boolean
   freq_source?: string
 }
 
-/** POST /dictionary/hints: a short explanation for each of the rarer words (by the word as sent). */
-export function dictionaryHints(lang: string, words: string[], level: number) {
-  return api<{ hints: Record<string, string> }>('POST', '/dictionary/hints', { lang, words, level }).then((r) => r.hints)
+/**
+ * POST /dictionary/hints: sentences as lists of tokens (words and punctuation, no spaces); the answer is
+ * `[sentence index, token index, hint]` for the tokens that get one.
+ */
+export function dictionaryHints(lang: string, sentences: string[][], level: number) {
+  return api<{ hints: [number, number, string][] }>('POST', '/dictionary/hints', { lang, sentences, level }).then((r) => r.hints)
 }
 
 export type DictionarySense = { gloss: string; example?: string; tags?: string[] }
-export type DictionaryEntry = { word: string; pos: string; senses: DictionarySense[]; url: string }
+/** `other`: a less likely reading of the word in its sentence (shown below the likely one). */
+export type DictionaryEntry = { word: string; pos: string; senses: DictionarySense[]; url: string; other?: boolean }
 /** GET /dictionary/lookup. `found` is false for an unknown word. */
 export type DictionaryResult = {
   lang: string

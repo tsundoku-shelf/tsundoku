@@ -34,7 +34,7 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Provider | ID | Key | Series | Terms |
 |---|---|---|---|---|
 | Open Library | `openlibrary` | none | series statement of an edition | data CC0; asks for a User-Agent (sent) and about 1 request/s |
-| Deutsche Nationalbibliothek | `dnb` | none | 490 (series name) and 830/490 with volume, see below | catalogue data CC0; no covers |
+| Deutsche Nationalbibliothek | `dnb` | none | 490 (series name) and 830/490 with volume, see below | catalogue data CC0; covers only for candidates |
 | Google Books | `googlebooks` | optional, strongly recommended; off by default | no | Google APIs / Google Books API terms apply |
 | Hardcover | `hardcover` | token, free | search, series, volumes with ISBN | token from hardcover.app/account/api, 60 requests/min, valid a year |
 | ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
@@ -52,6 +52,7 @@ Wikipedia is also a manga and comic provider (same row semantics, see "Wikipedia
 | Provider | ID | Key | Series | Terms |
 |---|---|---|---|---|
 | AniList | `anilist` | none | search, titles in several scripts, summary, status, genres, tags (no spoilers), staff, cover; no volumes | non-commercial use under AniList's terms; 90 requests/min nominal, currently 30, so 0.5 requests/s |
+| Kitsu | `kitsu` | none | **banner only**: looks a series up by title (and alternative titles) and takes `coverImage` (the wide picture, original size or large) of the entry with the same normalised title; no matching, no fields | public API; 1 request/s; on by default, can be switched off like any provider |
 | MangaDex | `mangadex` | none | search, localized summary, tags, status, content rating, links; **a cover for every volume** | free API; descriptive User-Agent (sent), credit MangaDex, no advertising around the content; about 5 requests/s allowed, 2 used |
 | MangaUpdates | `mangaupdates` | none | search, titles, summary, genres, voted categories, authors and artists, publishers, year, status text ("12 Volumes (Complete)") | public API; about 1 request/s |
 | ComicVine | `comicvine` | free API key (see Comic providers) | manga published in Western editions (for example English volumes): series search, issues as volumes with number, date and cover; last in the default order | see Comic providers |
@@ -64,6 +65,14 @@ volume cover in that language, then German, English, the original language (Japa
 MangaDex also tells the AniList and MyAnimeList IDs of a series, which are stored as provider IDs.
 Age ratings use the ComicInfo words ("Teen", "Mature 17+", "Adults Only 18+"); a "safe" content rating
 leaves the field empty.
+
+**Series picture from Kitsu.** After a manga series has been matched, if no matched provider offered a picture (AniList
+`bannerImage`), Kitsu is asked, unless the series already has an upload, a picture file in its folder or a picture from
+another provider; it replaces a picture made from a cover. Kitsu is queried at most three times per lookup (the title, then
+alternative titles from the series and from the matched providers); only an entry whose title equals one of them after
+normalising (or differs by romanisation only) counts. A failed lookup costs nothing but the picture. Uploads are never
+replaced. Kitsu takes no part in matching or merging, so it does not appear among the providers of the identify dialog. See
+"Series pictures" in scanning.md.
 
 Notes from live checks (2026-12-02): AniList answers `"volumes": null` for series that are still
 releasing; that sets no `total_volumes` (not 0). Staff roles are "Story", "Art" and "Story & Art"
@@ -90,7 +99,7 @@ scanner turns `v01`, `Vol. 1` and `#001` into 1, and providers' `"1"`, `"01"`, `
 through `metadata.ParseNumber` into 1 and 1.5, so they meet. Numbers that are not plain numbers
 (`1AU`, `Annual 1`, `½`) are left out, and only the first entry with a number is used.
 
-Default priority per media type is the order in the tables: manga AniList, MangaDex, MangaUpdates, ComicVine (Western editions, last);
+Default priority per media type is the order in the tables: manga AniList, MangaDex, MangaUpdates, Kitsu (pictures only), ComicVine (Western editions, last);
 comics Metron, ComicVine. Because the first non-empty value wins per field, AniList provides the
 series data and MangaDex the covers of the volumes (nobody else has them).
 
@@ -111,10 +120,22 @@ Otherwise the work is used, which costs no extra request.
 
 **Deutsche Nationalbibliothek.** The records have no summary (no MARC 520). In `GetBook` (not for
 search results) the blurb is fetched from the 856 fields (ind1 4) with `$3` "Inhaltstext" whose `$u`
-is `https://services.dnb.de/plus/idn/<IDN>/blurb/`; links to any other host or path are ignored. It is
-requested through the provider's rate-limited, cached client and converted with `PlainText`; if it
-cannot be fetched the book just has no summary. The cover service of the DNB shows a browser check
-to servers, so the provider has no covers. Mapping details:
+is `https://services.dnb.de/plus/idn/<IDN>/blurb/` or `https://d-nb.info/<IDN>/04` (the "Inhaltstext"
+link of the catalogue; `/34` is accepted as well); links to any other host or path, and the
+"Inhaltsverzeichnis" links, are ignored. It is requested through the provider's rate-limited, cached
+client. The blurb service sends an HTML fragment, d-nb.info may send a whole page: navigation, header,
+footer, scripts and the usual site furniture are dropped before `PlainText` keeps the paragraphs; a PDF
+is no text. If it cannot be fetched the book just has no summary. The details sheet of a search
+candidate loads the full record through `GET .../metadata/candidate`, so it shows the blurb, while
+the search list only has the excerpt.
+
+Covers: the catalogue shows `https://portal.dnb.de/opac/mvb/cover?isbn=<ISBN-13>`, which sometimes
+answers a browser check page instead of an image. Search candidates with an ISBN carry this URL, so
+the candidate list can show the cover (the image fetcher only accepts real JPEG, PNG or WebP images;
+anything else is cached as "no cover" for an hour and the UI shows its placeholder). `GetBook` does
+not return a cover URL on purpose: a failed download there would make the merge count DNB as the
+cover owner and leave books without any cover. A cover can still be taken from a candidate by hand.
+Mapping details:
 
 - 700 fields with `$t` are analytical entries (the original work), not contributors. If 041 `$h`
   says the book is a translation, the first `$t` is the original title.

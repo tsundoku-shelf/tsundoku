@@ -11,6 +11,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/googlebooks"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/hardcover"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/isbndb"
+	"github.com/Jeansy91/tsundoku/internal/metadata/providers/kitsu"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/kobo"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/mangadex"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers/mangaupdates"
@@ -24,7 +25,7 @@ import (
 // it per media type. Books: the one with series and contributors first, then the national library
 // for German editions, the open catalogues, the paid database, and last the providers that read web
 // pages (Goodreads, Thalia, Amazon, Kobo), which are off until an admin switches them on. Manga: AniList for the
-// series data, MangaDex for the covers of the volumes, then MangaUpdates, then ComicVine for
+// series data, MangaDex for the covers of the volumes, then MangaUpdates, then Kitsu (only a series picture, when AniList has none), then ComicVine for
 // manga in Western editions (English volumes and the like). Comics: Metron (open data,
 // ISBN and page counts) before ComicVine. Wikipedia is last for every media type: its plot summary wins
 // over the blurbs whatever its place (see Merge), and for the other fields the specialised sources come first.
@@ -42,6 +43,7 @@ func Factories() []metadata.Factory {
 		anilist.Factory(),
 		mangadex.Factory(),
 		mangaupdates.Factory(),
+		kitsu.Factory(),
 		metron.Factory(),
 		comicvine.Factory(),
 		wikipedia.Factory(),

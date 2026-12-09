@@ -57,6 +57,7 @@
 .hero-kicker .page-meta { min-width: 0; overflow-wrap: anywhere; }
 .hero-title { margin: 0; font-family: var(--font-display); font-weight: var(--title-weight); font-size: 52px; line-height: 1.02; letter-spacing: -0.02em; text-transform: var(--caps); overflow-wrap: anywhere; }
 .hero-summary { margin: 0; max-width: 62ch; font-size: 15px; line-height: 1.6; color: var(--hero-text, var(--fg)); }
+.hero-summary .summary-toggle { color: var(--hero-text, var(--fg)); }
 .hero-summary.muted { font-size: 14px; color: var(--muted); }
 .hero-chips { margin: 0; padding: 0; list-style: none; }
 .hero-chips .chip { min-height: 0; padding: 0 9px; cursor: default; }
@@ -85,7 +86,7 @@
   .hero-text { margin-right: var(--hero-text-clear, 0px); }
   .hero-kicker { gap: 10px; }
   .hero-kicker .page-meta { font-size: 12.5px; }
-  .hero-summary { font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-summary { font-size: 13.5px; line-height: 1.5; }
   .hero-text { gap: 8px; }
   .hero-chips .chip:nth-child(n + 4) { display: none; }
   .hero-actions .btn { flex: 1 1 calc(50% - 5px); }
@@ -217,4 +218,37 @@
   /* Phones: the field takes the whole row under the title; the filter and buttons follow below it. */
   .page-head > .lib-search { order: 1; flex: 1 0 100%; width: 100%; }
   .page-head > .page-actions { order: 2; }
+}
+
+@media (min-width: 721px) {
+  /* Head with the search field: the title keeps its full words and the search field takes the shrinking; when the
+     row is still too full the head wraps and search, sort and actions drop to a second row. */
+  .page-head:has(> .lib-search) { flex-wrap: wrap; row-gap: 12px; }
+  .page-head:has(> .lib-search) > .page-head-text { flex: 1 0 auto; min-width: min-content; max-width: 100%; }
+  .page-head:has(> .lib-search) .page-title { overflow-wrap: break-word; }
+  .page-head > .lib-search { flex: 1 1 200px; max-width: 380px; }
+}
+
+/* ---------- Shelf sort: field select and direction button next to the search field ---------- */
+.lib-sort { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lib-sort .lib-sort-select { width: 200px; height: 44px; border: var(--input-border); border-radius: var(--ui-radius); }
+.lib-sort .lib-sort-select:focus-visible, .lib-sort .lib-sort-select.open { border-color: var(--focus); }
+.lib-sort .btn.icon.lib-sort-dir { width: 44px; height: 44px; }
+/* Arrow up = ascending; descending turns it over. */
+.lib-sort-arrow { transition: rotate 0.2s ease; }
+.lib-sort-dir[aria-pressed='true'] .lib-sort-arrow { rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) { .lib-sort-arrow { transition: none; } }
+@media (max-width: 720px) {
+  /* Phones: its own row under the search field; the select takes what the button leaves. */
+  .page-head > .lib-sort { order: 1; flex: 1 0 100%; width: 100%; }
+  /* With head actions (librarians, admins) the sort control and the actions share one row; the actions
+     show their icon only (aria-label and title carry the text), so nothing outgrows 390px. */
+  .page-head > .lib-sort:has(~ .lib-head-actions) { flex: 1 1 0; width: auto; }
+  .page-head > .lib-head-actions { display: contents; }
+  .lib-head-actions .btn { order: 2; flex: none; width: 44px; min-width: 0; height: 44px; min-height: 0; padding: 0; justify-content: center; }
+  .lib-head-actions .btn.review-link { width: auto; min-width: 44px; padding: 0 10px; }
+  .lib-head-actions .btn-label { display: none; }
+  .lib-head-actions [role='status'] { order: 100; }
+  .lib-sort .lib-sort-select { flex: 1 1 auto; width: auto; min-width: 0; }
+  .lib-sort .btn.icon.lib-sort-dir { flex: none; width: 44px; height: 44px; min-height: 0; }
 }

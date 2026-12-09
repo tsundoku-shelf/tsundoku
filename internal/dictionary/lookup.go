@@ -26,6 +26,9 @@ type Entry struct {
 	Pos    string  `json:"pos"`
 	Senses []Sense `json:"senses"`
 	URL    string  `json:"url"`
+	// Other is set when the sentence made another reading of the word the likely one: this entry is a
+	// less likely reading (the card shows it below, with its headword).
+	Other bool `json:"other,omitempty"`
 }
 
 // FormOf says that the word looked up is an inflected form of another word.
@@ -194,8 +197,17 @@ func (s *Store) viaForms(ctx context.Context, form, display string) (*Result, er
 	return &res, nil
 }
 
-// Lookup finds a word. The context (the sentence) is accepted for later use and ignored today.
-func (s *Store) Lookup(ctx context.Context, raw, _ string) (*Result, error) {
+// Lookup finds a word. sentence is the sentence it stands in, if known (see LookupAt).
+func (s *Store) Lookup(ctx context.Context, raw, sentence string) (*Result, error) {
+	return s.LookupAt(ctx, raw, sentence, -1)
+}
+
+// LookupAt finds a word in its sentence. offset is the position of the word in the sentence in
+// characters (Unicode code points), or -1 if unknown (the first occurrence counts then). The sentence is
+// tagged with the part-of-speech tagger, and the readings of the word (its own entries and the entries
+// of the lemmas it is a form of) that fit the tag come first. Then the senses are ranked by their
+// overlap with the sentence (see rankSenses).
+func (s *Store) LookupAt(ctx context.Context, raw, sentence string, offset int) (*Result, error) {
 	display := queryDisplay(raw)
 	norm := Normalize(raw)
 	res := &Result{Lang: s.lang, Query: display, Entries: []Entry{}}
@@ -220,7 +232,11 @@ func (s *Store) Lookup(ctx context.Context, raw, _ string) (*Result, error) {
 	if found == nil {
 		return res, nil
 	}
-	sortEntries(found.Entries, display)
+	if ts := s.tagSentence(sentence); ts != nil {
+		s.applySentence(ctx, found, norm, display, ts, offset)
+	} else {
+		sortEntries(found.Entries, display)
+	}
 	if len(found.Entries) > maxEntries {
 		found.Entries = found.Entries[:maxEntries]
 	}
@@ -385,4 +401,93 @@ func (s *Store) knownWithFuge(ctx context.Context, w string) string {
 // queryDisplay is the word as shown: without the punctuation around it.
 func queryDisplay(raw string) string {
 	return strings.TrimFunc(strings.TrimSpace(raw), func(r rune) bool { return !isWordRune(r) })
+}
+
+// applySentence orders the readings by the part of speech the word has in its sentence and the senses
+// by overlap with it. Readings that do not fit stay, after the ones that do.
+func (s *Store) applySentence(ctx context.Context, res *Result, norm, display string, ts *taggedSentence, offset int) {
+	split := len(res.Entries)
+	tag := ""
+	if i := ts.indexOf(norm, offset); i >= 0 && ts.tags != nil {
+		tag = ts.tags[i]
+	}
+	merged := false
+	if tag != "" && len(uposToPos[tag]) > 0 && res.Compound == nil {
+		merged, split = s.mergeReadings(ctx, res, norm, display, tag)
+	}
+	if !merged {
+		sortEntries(res.Entries, display)
+		split = len(res.Entries)
+	}
+	s.rankSenses(ctx, res.Entries, split, ts, norm)
+}
+
+// mergeReadings collects the entries of the word and of the lemmas it is a form of and puts the ones
+// whose part of speech fits tag first. It changes res only if some entry fits; split is the number of
+// entries that fit.
+func (s *Store) mergeReadings(ctx context.Context, res *Result, norm, display, tag string) (merged bool, split int) {
+	head, err := s.entries(ctx, norm)
+	if err != nil {
+		return false, 0
+	}
+	lemmas, err := s.lemmas(ctx, norm)
+	if err != nil || len(head)+len(lemmas) == 0 {
+		return false, 0
+	}
+	type cand struct {
+		e     Entry
+		lemma *lemmaTags
+	}
+	var cands []cand
+	for _, e := range head {
+		cands = append(cands, cand{e: e})
+	}
+	seen := map[string]bool{norm: true}
+	for i := range lemmas {
+		l := lemmas[i]
+		if seen[l.lemma] || len(seen) > maxEntries {
+			continue
+		}
+		seen[l.lemma] = true
+		es, err := s.entries(ctx, l.lemma)
+		if err != nil {
+			return false, 0
+		}
+		for _, e := range es {
+			cands = append(cands, cand{e: e, lemma: &lemmas[i]})
+		}
+	}
+	var fit, rest []cand
+	for _, c := range cands {
+		if posFits(tag, []string{c.e.Pos}) {
+			fit = append(fit, c)
+		} else {
+			rest = append(rest, c)
+		}
+	}
+	if len(fit) == 0 {
+		return false, 0
+	}
+	// Written like the query first within a group (German nouns are capitalised).
+	sortCands := func(cs []cand) {
+		sort.SliceStable(cs, func(i, j int) bool {
+			return cs[i].lemma == nil && cs[j].lemma != nil || (cs[i].lemma == nil) == (cs[j].lemma == nil) && cs[i].e.Word == display && cs[j].e.Word != display
+		})
+	}
+	sortCands(fit)
+	sortCands(rest)
+	res.Entries = res.Entries[:0:0]
+	for _, c := range fit {
+		res.Entries = append(res.Entries, c.e)
+	}
+	for _, c := range rest {
+		c.e.Other = true
+		res.Entries = append(res.Entries, c.e)
+	}
+	if first := fit[0]; first.lemma != nil {
+		res.FormOf = &FormOf{Form: display, Lemma: first.e.Word, Tags: first.lemma.tags}
+	} else {
+		res.FormOf = nil
+	}
+	return true, len(fit)
 }

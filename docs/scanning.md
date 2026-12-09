@@ -167,12 +167,28 @@ These endpoints are not protected yet; access control follows with the login.
 
 ## Series pictures and cover colours
 
-- **Series picture** (shown behind the series page header and across the spines of a series on the shelf): a file named
-  `banner.*`, `fanart.*` or `background.*` (jpg, jpeg, png, webp, in this order of preference) in the series folder. It is
-  scaled to 1600 px width and stored under `covers/banners/`. Removing the file removes the picture on the next scan. Without a
-  file, the AniList `bannerImage` is downloaded when AniList metadata is applied to a series (a file always wins). Served at
-  `GET /api/v1/series/{id}/banner?v=<banner>`; the series JSON carries `banner` (a version stamp, 0 = none).
+- **Series picture** (shown behind the series page header and across the spines of a series on the shelf). It has four
+  sources; a picture is only replaced by a better one, and `banner_source` in the series JSON says which one it is:
+
+  | Priority | `banner_source` | Where it comes from |
+  |---|---|---|
+  | 1 | `upload` | uploaded in the series editor (`POST /api/v1/series/{id}/banner`, librarian or admin) |
+  | 2 | `file` | a file named `banner.*`, `fanart.*` or `background.*` (jpg, jpeg, png, webp, in this order) in the series folder |
+  | 3 | `anilist`, `kitsu` | downloaded when metadata is applied (AniList `bannerImage`; Kitsu `coverImage` for manga when AniList has none) |
+  | 4 | `generated` | manga and comic libraries only: a 3:1 band cut from the cover of the first volume (or the series cover) |
+
+  Pictures are scaled to at most 1600 px width and stored under `covers/banners/`. Scans and metadata jobs never replace an
+  upload. A file removed from the folder falls back to the next source on the next scan. Books libraries have no generated
+  picture; their spines take the colour of the covers instead.
+  Generated pictures are made during scans and in a background pass at startup, only when missing or when the source
+  cover changed. The band sits where the cover has the most detail (edge energy per row), avoiding the title area at the top
+  where possible; a cover is never enlarged, so a small cover gives a small picture. `POST /api/v1/series/{id}/banner/generate`
+  with `{"book_id": 12}` (or no body for the first volume) regenerates it from another volume; that choice stays on later scans.
+  `DELETE /api/v1/series/{id}/banner` removes the picture and falls back to a file in the folder or a generated picture at once.
+  In a library in mode `managed` with write-back, an upload is also written as `banner.jpg` into the series folder (and
+  removed again with the upload, if the file is still the one Tsundoku wrote); otherwise it only lives inside Tsundoku.
+  Served at `GET /api/v1/series/{id}/banner?v=<banner>`; the series JSON carries `banner` (a version stamp, 0 = none).
 - **Cover colour**: a dominant, vibrant colour per volume (`cover_color`, `#rrggbb`) is computed once when the cover is stored
   (scan, metadata, upload). Books scanned earlier get theirs in the background at startup. Series lists also carry
-  `volume_colors` next to `volume_covers`.
+  `volume_colors` and `volume_titles` (the volume's own title, empty if none or equal to the series title) next to `volume_covers`.
 - `GET /api/v1/libraries/{id}/items` returns series and standalone volumes mixed, sorted by title without leading articles.

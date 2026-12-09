@@ -12,6 +12,8 @@ import { ReviewLink } from '../components/ReviewLink'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { libraryItemsQuery } from '../components/useLibraryItems'
+import { LibrarySort } from '../components/LibrarySort'
+import { useLibrarySort } from '../components/useLibrarySort'
 import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
 import { useLibrarySearch } from '../components/useLibrarySearch'
 import { BackButton } from './BackButton'
@@ -37,7 +39,9 @@ export default function LibraryView() {
     })
   const authors = useQuery({ ...libraryAuthorsQuery(id), enabled: view === 'authors' })
 
-  const q = useQuery(libraryItemsQuery(id))
+  const sort = useLibrarySort(id)
+  // Wait for the saved order, so the shelves are not loaded twice.
+  const q = useQuery({ ...libraryItemsQuery(id, sort.sort, sort.order), enabled: sort.ready })
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
     () => [
@@ -65,8 +69,9 @@ export default function LibraryView() {
           )}
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={lib ? t('search.placeholderIn', { name: lib.name }) : t('search.placeholder')} />
+        {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={sort.set} />}
         {lib && (lib.has_authors || canRefresh) && (
-          <div className="page-actions">
+          <div className="page-actions lib-head-actions">
             {lib.has_authors && (
               <div className="seg" style={segStyle(views.length, views.indexOf(view))} role="group" aria-label={t('library.view.label')}>
                 {views.map((v) => (

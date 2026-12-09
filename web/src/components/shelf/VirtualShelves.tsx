@@ -30,7 +30,7 @@ const known = new Map<string, number>()
 
 /** What a parent can ask of the shelves: bring the head of a section to the top of the window. */
 export type ShelvesHandle = { scrollToSection: (key: string | number) => void }
-const FALLBACK: Record<string, number> = { shelf: 262, head: 44, note: 40, wait: 262 }
+const FALLBACK: Record<string, number> = { shelf: 292, head: 44, note: 40, wait: 292 }
 const sizeKey = (kind: string, compact: boolean, tiles: boolean) => `${tiles ? 't' : ''}${kind}${compact ? 'c' : 'd'}`
 
 /**

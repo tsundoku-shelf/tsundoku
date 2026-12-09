@@ -1,0 +1,8 @@
+{"word": "weiß", "lang": "Deutsch", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["eine unbunte Farbe habend"], "examples": [{"text": "Die Wand ist weiß."}]}], "forms": [{"form": "weiße", "tags": ["positive"]}]}
+{"word": "wissen", "lang": "Deutsch", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["Kenntnis von etwas haben"]}], "forms": [{"form": "weiß", "tags": ["present", "first-person", "singular"]}, {"form": "wusste", "tags": ["preterite"]}]}
+{"word": "Bank", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Sitzgelegenheit für mehrere Personen"], "examples": [{"text": "Sie saßen auf der Bank im Park."}]}, {"glosses": ["Geldinstitut"], "examples": [{"text": "Er brachte das Geld zur Bank."}]}], "forms": [{"form": "die Bänke", "tags": ["nominative", "plural"]}]}
+{"word": "sitzen", "lang": "Deutsch", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["sich in sitzender Haltung befinden"]}], "forms": [{"form": "saßen", "tags": ["preterite", "plural"]}, {"form": "saß", "tags": ["preterite"]}]}
+{"word": "bringen", "lang": "Deutsch", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["etwas zu einem Ort tragen"]}], "forms": [{"form": "brachte", "tags": ["preterite"]}]}
+{"word": "Park", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["gepflegte Grünanlage"]}]}
+{"word": "Geld", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Zahlungsmittel"]}]}
+{"word": "Wand", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["senkrechte Begrenzung eines Raumes"]}]}

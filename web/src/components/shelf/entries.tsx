@@ -50,7 +50,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
       key: itemKey(item),
       width: `max(var(--min-item), calc(${n} * var(--sw) + ${n - 1} * var(--spine-gap)))`,
       node: <SeriesBundle series={s} onOpen={() => open(s.id)} />,
-      tag: { text: t('library.volumes', { count: s.book_count }) },
+      tag: { title: s.title, text: t('library.volumes', { count: s.book_count }) },
     }
   }
   const b = item.book
@@ -58,7 +58,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
     key: itemKey(item),
     width: COVER_WIDTH,
     node: readCover(b, t, undefined, false, traces),
-    tag: { text: b.format.toUpperCase(), progress: b.progress?.percent },
+    tag: { title: b.title, text: b.authors?.[0]?.name || b.format.toUpperCase(), progress: b.progress?.percent },
   }
 }
 

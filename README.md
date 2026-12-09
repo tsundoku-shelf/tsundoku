@@ -149,6 +149,14 @@ docker compose up -d
 Adjust the library and download paths in `docker-compose.yml` first. On first start, take the
 setup token from `docker logs tsundoku` to create the admin account.
 
+## Third-party data
+
+- Dictionaries: [Wiktionary](https://www.wiktionary.org/) via [kaikki.org](https://kaikki.org/) / Wiktextract, CC BY-SA 4.0, downloaded by an admin.
+- Word frequencies: [wordfreq](https://github.com/rspeer/wordfreq), CC BY-SA 4.0, downloaded by an admin.
+- Part-of-speech models (`internal/dictionary/postag/models/`): derived from [UD German-GSD](https://github.com/UniversalDependencies/UD_German-GSD)
+  and [UD English-EWT](https://github.com/UniversalDependencies/UD_English-EWT), CC BY-SA 4.0, see the `NOTICE.md` there.
+  Details in [docs/dictionary.md](docs/dictionary.md).
+
 ## License
 
 [AGPL-3.0](LICENSE)
