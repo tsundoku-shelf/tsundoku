@@ -205,6 +205,9 @@
 .tr-read { --ear: 16px; rotate: var(--tilt, 0deg); transform-origin: 50% 100%; filter: var(--cover-drop, none); }
 .tr-read > .cover { box-shadow: none; clip-path: polygon(0 0, calc(100% - var(--ear)) 0, 100% var(--ear), 100% 100%, 0 100%); }
 .tr-read.tr-rtl > .cover { clip-path: polygon(var(--ear) 0, 100% 0, 100% 100%, 0 100%, 0 var(--ear)); }
+/* Manga: the spine is on the right, so the fold shading and the rounded corners mirror with the dog-ear and ribbon. */
+.tr-rtl > .cover { border-radius: var(--cover-radius-rtl, var(--cover-radius)); }
+.tr-rtl .cover-fold { transform: scaleX(-1); }
 .tr-read .cover img { filter: var(--tr-read-filter, none); }
 .tr-ear {
   position: absolute; z-index: 3; top: 0; right: 0; width: var(--ear); height: var(--ear); pointer-events: none;

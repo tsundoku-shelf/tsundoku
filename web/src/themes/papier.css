@@ -108,6 +108,7 @@
   --cover-fg: #3c3a35;
   --cover-border: 0;
   --cover-radius: 2px 4px 4px 2px;
+  --cover-radius-rtl: 4px 2px 2px 4px;
   --cover-shadow: 0 10px 18px rgb(60 45 25 / 0.28);
   --cover-fold: inset 3px 0 0 rgb(255 255 255 / 0.22), inset 7px 0 9px rgb(0 0 0 / 0.22);
   --thumb-border: 0;
