@@ -236,7 +236,7 @@ ol.codes li { padding: 0.2rem 0; }
 /* Shelf */
 .shelf { --shelf-h: 150px; min-width: 0; }
 /* Headroom on top is for the rotated covers of a fanned bundle. */
-.shelf-scroll { padding: var(--shelf-head, 44px) 0 14px; }
+.shelf-scroll { padding: var(--shelf-head, 44px) 0 14px; overflow-x: clip; }
 .shelf-inner { width: 100%; }
 .shelf-items { display: flex; align-items: flex-end; gap: 18px; height: var(--shelf-h); padding: 0 16px; }
 .shelf-item { position: relative; flex: none; height: 100%; display: flex; align-items: flex-end; }

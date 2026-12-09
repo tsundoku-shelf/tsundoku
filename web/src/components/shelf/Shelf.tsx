@@ -17,7 +17,7 @@ export type ShelfEntry = {
   below?: ReactNode
 }
 
-/** One row of items standing on a board, with a small tag under each item. Nothing scrolls or clips, so a fanned bundle can reach over its neighbours. */
+/** One row of items standing on a board, with a small tag under each item. A fanned bundle pushes its neighbours aside (SeriesBundle); the row clips sideways only. */
 export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; height?: number; label?: string; /** Gap between the items in px, to line up several boards (opt-in). */ gap?: number }) {
   const hasTags = entries.some((e) => e.tag || e.below)
   return (
