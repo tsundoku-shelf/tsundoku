@@ -742,3 +742,29 @@ func TestPlotSummaryWinsUnlessSwitchedOff(t *testing.T) {
 		t.Errorf("summary with the setting off: %q", got)
 	}
 }
+
+// A match taken by hand settles the entry: pending suggestions of other providers leave the review queue.
+func TestResolveSetClearsOtherPending(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Naruto", 1)
+	e.enable(metadatatest.New("anilist").AddSeries(berserk()))
+	e.start()
+	ctx := context.Background()
+	target := metadata.Target{Type: metadata.TargetSeries, ID: 1}
+	for _, p := range []string{"other", "third"} {
+		if _, err := e.db.Exec(`INSERT INTO metadata_matches (target_type, target_id, provider, library_id, score, status, candidates)
+			VALUES ('series', 1, ?, 1, 0.5, 'pending', '[{"provider":"x","external_id":"1","title":"T"}]')`, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.svc.Resolve(ctx, target, "anilist", metadata.ActionSet, "42"); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE status = 'pending'`); n != 0 {
+		t.Errorf("%d pending matches left in the review queue", n)
+	}
+	if got := e.str(`SELECT status FROM metadata_matches WHERE provider = 'anilist'`); got != "confirmed" {
+		t.Errorf("anilist %q", got)
+	}
+}
