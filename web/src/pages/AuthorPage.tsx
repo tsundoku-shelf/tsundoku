@@ -6,7 +6,7 @@ import { ApiError } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { PencilIcon } from '../components/icons'
 import { PortraitSheet } from '../components/authors/PortraitSheet'
-import { authorQuery, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
+import { authorQuery, lifeYears, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
 import { Monogram } from '../components/authors/Monogram'
 import { itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
@@ -88,7 +88,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
         </>
       )}
       <div className="au-hero-portrait">
-        <Monogram name={author.name} portrait={author.portrait_url} className="au-hero-plate" />
+        <Monogram name={author.name} portrait={author.portrait_url} years={lifeYears(author.born, author.died)} className="au-hero-plate" />
         {canEdit && (
           <button type="button" className="btn au-portrait-edit" aria-label={t('authors.portrait.edit')} title={t('authors.portrait.edit')} onClick={() => setSheet(true)}>
             <PencilIcon />

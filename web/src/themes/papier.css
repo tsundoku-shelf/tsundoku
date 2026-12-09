@@ -166,16 +166,23 @@
   --hero-side-shadow: none;
   --hero-side-pad: 0;
 
-  /* Author monogram plates (authors.css): initials on a soft rounded plate, tinted with the accent. Dark mode follows the tokens it is made of. */
-  --mono-bg: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  --mono-fg: color-mix(in srgb, var(--accent) 78%, var(--fg));
-  --mono-border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
-  --mono-radius: var(--ui-radius);
+  /* Author covers (authors.css): a cloth-toned book cover with a gold rule, spine shading and a round medallion. --mh is a hue per author. */
+  --mono-bg: color-mix(in srgb, hsl(var(--mh, 30) 42% 52%) 26%, var(--surface));
+  --mono-fg: color-mix(in srgb, hsl(var(--mh, 30) 45% 34%) 72%, var(--fg));
+  --mono-border: 1px solid color-mix(in srgb, hsl(var(--mh, 30) 40% 45%) 24%, var(--border));
+  --mono-radius: 4px 10px 10px 4px;
   --mono-shadow: var(--cover-shadow);
   --mono-shadow-hover: var(--cover-shadow);
   --mono-pattern: none;
   --mono-font: var(--font-display);
   --mono-weight: 500;
+  --mono-caps: none;
+  --mono-spine: linear-gradient(90deg, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.05) 3%, rgb(255 255 255 / 0.18) 4.5%, transparent 9%);
+  --mono-rule: 1px solid color-mix(in srgb, #b58d3c 75%, transparent);
+  --mono-frame-radius: 3px 7px 7px 3px;
+  --mono-ring: 0 0 0 3px color-mix(in srgb, var(--surface) 85%, transparent), 0 3px 10px rgb(0 0 0 / 0.28);
+  --mono-medal-bg: color-mix(in srgb, var(--mono-fg) 14%, var(--mono-bg));
+  --mono-offset: none;
   --mono-img-filter: none;
   --mono-img-dots: none;
   --au-align: left;

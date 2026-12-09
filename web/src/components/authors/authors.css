@@ -1,24 +1,43 @@
 /* Authors: the overview on shelves (tiles with a monogram plate and a fan of covers), the jump bar, the author page.
    Loaded after index.css, ui.css and shelf.css (main.tsx). Looks come from theme tokens (--mono-*, --hero-*, --board*, --ui-*). */
 
-/* ---------- Monogram plate ---------- */
+/* ---------- Author cover: a designed book cover with a round medallion (portrait or initials) ---------- */
 .mono {
-  position: relative; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; container-type: size;
-  background: var(--mono-pattern) 0 0 / 8px 8px, var(--mono-bg); color: var(--mono-fg);
-  border: var(--mono-border); border-radius: var(--mono-radius); box-shadow: var(--mono-shadow);
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; overflow: hidden; container-type: size;
+  background: var(--mono-bg); color: var(--mono-fg); border: var(--mono-border); border-radius: var(--mono-radius); box-shadow: var(--mono-shadow);
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
 }
-.mono-ini {
-  position: relative; font-family: var(--mono-font); font-weight: var(--mono-weight); line-height: 1; letter-spacing: 0.02em; user-select: none;
-  font-size: min(46cqw, 38cqh);
+.mono::before { content: ''; position: absolute; inset: 0; background: var(--mono-spine); pointer-events: none; z-index: 3; }
+.mono-frame { position: absolute; inset: 5cqw; border: var(--mono-rule); border-radius: var(--mono-frame-radius); pointer-events: none; }
+.mono-medal {
+  position: relative; flex: none; box-sizing: border-box; width: 56cqw; aspect-ratio: 1; margin-top: min(15cqh, 24cqw); border-radius: 50%; display: grid; place-items: center; overflow: visible;
+  background: var(--mono-medal-bg); box-shadow: var(--mono-ring); isolation: isolate;
 }
-.mono-ini[data-len='1'] { font-size: min(62cqw, 48cqh); }
-/* The portrait covers the plate (the plate's own size and shape stay) and fades in over the initials. */
+/* Tusche: the orange disc sits a little off to the lower right behind the ring. */
+.mono-medal::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--mono-offset); translate: 7% 7%; }
+.mono-pic { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; }
+.mono-ini { font-family: var(--mono-font); font-weight: var(--mono-weight); line-height: 1; letter-spacing: 0.02em; user-select: none; font-size: 21cqw; text-transform: var(--mono-caps); }
+.mono-ini[data-len='1'] { font-size: 27cqw; }
+.mono-name { display: grid; align-content: start; width: 100%; box-sizing: border-box; padding: 0 9cqw; margin-top: 7cqw; text-align: center; font-family: var(--mono-font); font-weight: var(--mono-weight); text-transform: var(--mono-caps); line-height: 1.12; overflow-wrap: anywhere; hyphens: auto; font-size: 11cqw; letter-spacing: 0.01em; }
+.mono-name[data-len='s'] { font-size: 13.5cqw; }
+.mono-name[data-len='l'] { font-size: 9.5cqw; }
+.mono-name[data-len='xl'] { font-size: 8cqw; }
+.mono-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.mono-short { display: none !important; }
+.mono-years { margin-top: 2.5cqw; font-size: 7cqw; line-height: 1.1; font-variant-numeric: tabular-nums; opacity: 0.75; text-transform: none; font-family: var(--font); font-weight: 500; }
+/* A narrow cover (phone tile) carries the surname only. */
+@container (max-width: 112px) {
+  .mono-full { display: none !important; }
+  .mono-short { display: -webkit-box !important; }
+  .mono-name { font-size: 14cqw; padding: 0 6cqw; margin-top: 6cqw; }
+  .mono-name[data-len='l'], .mono-name[data-len='xl'] { font-size: 11cqw; }
+  .mono-frame { inset: 4cqw; }
+}
+/* The portrait covers the medallion and fades in over the initials. */
 .mono-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; opacity: 0; filter: var(--mono-img-filter, none); transition: opacity 0.35s ease; }
 .mono-img[data-ready='true'] { opacity: 1; }
-.mono:has(.mono-img[data-ready='true']) { background: var(--surface); }
-.mono:has(.mono-img[data-ready='true']) .mono-ini { visibility: hidden; }
-.mono:has(.mono-img[data-ready='true'])::after { content: ''; position: absolute; inset: 0; background: var(--mono-img-dots, none); mix-blend-mode: multiply; pointer-events: none; }
+.mono-pic:has(.mono-img[data-ready='true']) .mono-ini { visibility: hidden; }
+.mono-pic:has(.mono-img[data-ready='true'])::after { content: ''; position: absolute; inset: 0; background: var(--mono-img-dots, none); mix-blend-mode: multiply; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .mono-img { transition: none; } }
 
 /* ---------- Tile on a shelf ---------- */
@@ -84,7 +103,7 @@
 .series-hero.au-hero { align-items: flex-end; padding-right: calc(36px + var(--au-hero-clear, 0px)); }
 .au-hero-portrait { position: relative; flex: none; width: 150px; height: 200px; }
 .au-hero-plate { --pw: 150px; width: 100%; height: 100%; }
-.au-portrait-edit { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+.au-portrait-edit { position: absolute; right: 8px; top: 8px; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
 .au-portrait-edit svg { width: 18px; height: 18px; }
 .au-pp { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
 .au-pp .mono { width: 96px; height: 128px; }
@@ -114,7 +133,8 @@
   .series-hero.au-hero { flex-direction: column; align-items: flex-start; padding: 16px calc(14px + var(--hero-pic-w-phone, 0px)) 16px 14px; }
   .au-hero-portrait { width: 96px; height: 128px; }
   .au-hero-plate { --pw: 96px; }
-  .au-portrait-edit { right: 6px; bottom: 6px; width: 34px; height: 34px; }
+  .au-portrait-edit { right: 4px; top: 4px; width: 28px; height: 28px; }
+  .au-portrait-edit svg { width: 15px; height: 15px; }
   .au-hero .hero-text { width: 100%; }
   .au-title { font-size: 30px; }
   .au-bio-text { -webkit-line-clamp: 5; }

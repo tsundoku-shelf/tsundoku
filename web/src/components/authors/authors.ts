@@ -108,3 +108,12 @@ export function uploadPortrait(id: number, file: File): Promise<PortraitState> {
 export const removePortrait = (id: number) => api<PortraitState>('DELETE', `/authors/${id}/portrait`)
 
 export const refetchPortrait = (id: number) => api<PortraitState>('POST', `/authors/${id}/portrait/refetch`)
+
+const HUES = [8, 28, 44, 96, 160, 196, 224, 268, 322]
+
+/** A calm hue (degrees) for the cover of an author, the same one every time. */
+export function hueOf(name: string): number {
+  let h = 0
+  for (const c of name) h = (h * 31 + (c.codePointAt(0) ?? 0)) >>> 0
+  return HUES[h % HUES.length]
+}
