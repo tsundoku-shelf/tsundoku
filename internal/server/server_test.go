@@ -340,10 +340,13 @@ func TestLibraryAPI(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &series); err != nil || series.Total != 1 || series.Items[0].Title != "Saga" || series.Items[0].BookCount != 1 {
 		t.Fatalf("series: %s", rec.Body)
 	}
+	if !strings.Contains(rec.Body.String(), `"library_kind":"manga"`) {
+		t.Errorf("series list lacks library_kind: %s", rec.Body)
+	}
 	if rec := c.mustDo("GET", series.Items[0].CoverURL, "", 200); rec.Header().Get("Content-Type") != "image/jpeg" {
 		t.Errorf("series cover: %v", rec.Header())
 	}
-	if rec := c.mustDo("GET", "/api/v1/series/1", "", 200); !strings.Contains(rec.Body.String(), `"number":1`) {
+	if rec := c.mustDo("GET", "/api/v1/series/1", "", 200); !strings.Contains(rec.Body.String(), `"number":1`) || !strings.Contains(rec.Body.String(), `"library_kind":"manga"`) {
 		t.Errorf("series detail: %s", rec.Body)
 	}
 	if rec := c.mustDo("GET", "/api/v1/libraries/1/scan", "", 200); !strings.Contains(rec.Body.String(), `"added":1`) {

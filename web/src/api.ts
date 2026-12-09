@@ -212,9 +212,21 @@ export type Series = {
   genres?: string[]
   tags?: string[]
   book_count: number
+  /** Kind of the series' library. */
+  library_kind?: 'book' | 'manga' | 'comic'
   cover_url: string
+  /** "rtl" for manga; null or absent: the library's default (manga: right to left). */
+  reading_direction?: string | null
   /** Cover URLs of the first volumes (at most 6, by volume number); "" where a volume has no cover. Series lists only. */
   volume_covers?: string[]
+  /** Cover colours ("#rrggbb", "" if unknown) of the same volumes. Series lists only. */
+  volume_colors?: string[]
+  /** Own titles of the same volumes ("" for none or the series title); shown on colour spines. Series lists only. */
+  volume_titles?: string[]
+  /** Version of the series picture (a wide image, banner.* / fanart.* or AniList), 0 or absent: none. Fetch it from /series/{id}/banner?v=<banner>. */
+  banner?: number
+  /** Where the picture comes from: "upload", "file", a provider ID, "generated" or "". */
+  banner_source?: string
 }
 
 export type Book = {
@@ -228,6 +240,8 @@ export type Book = {
   size_bytes?: number
   year: number | null
   cover_url: string
+  /** Dominant colour of the cover ("#rrggbb"), "" if there is no cover or no colour yet. */
+  cover_color?: string
   authors: Author[]
   series_title: string | null
   library_kind: Library['kind']

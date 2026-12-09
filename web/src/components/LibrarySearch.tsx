@@ -111,7 +111,7 @@ export function SearchResults({ q, library, kind }: { q: string; library?: numbe
 
   const seriesEntry = useCallback(
     (it: LibraryItem): ShelfEntry => ({
-      ...libraryEntry(it, t, (id) => navigate(`/series/${id}`)),
+      ...libraryEntry(it, t, (id) => navigate(`/series/${id}`), false),
       below: it.type === 'series' ? <Caption text={it.series.title} /> : undefined,
     }),
     [t, navigate],
@@ -121,8 +121,8 @@ export function SearchResults({ q, library, kind }: { q: string; library?: numbe
     (b: Book): ShelfEntry => {
       const base =
         b.series_id === null
-          ? libraryEntry({ type: 'book', book: b }, t, () => {})
-          : volumeEntry(b, t, undefined, { pathname: `/series/${b.series_id}`, search: `?band=${b.id}` })
+          ? libraryEntry({ type: 'book', book: b }, t, () => {}, false)
+          : volumeEntry(b, t, undefined, { pathname: `/series/${b.series_id}`, search: `?band=${b.id}` }, false, undefined, false)
       return { ...base, below: <Caption text={b.series_title ?? b.title} full={b.series_title ? `${b.series_title} · ${b.title}` : b.title} /> }
     },
     [t],

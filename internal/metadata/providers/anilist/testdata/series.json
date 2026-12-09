@@ -1,7 +1,7 @@
 {"data":{"Media":{"id":30013,"idMal":104,"title":{"romaji":"Yotsuba to!","english":"Yotsuba&!","native":"よつばと!"},
  "synonyms":["Yotsubato!","Yotsuba&!","よつばと！"],
  "description":"The daily life of a curious girl.<br><br><i>Her father is a translator.</i><br>Very funny.",
- "status":"RELEASING","format":"MANGA","startDate":{"year":2003,"month":3,"day":21},"volumes":null,
+ "status":"RELEASING","format":"MANGA","startDate":{"year":2003,"month":3,"day":21},"volumes":null,"bannerImage":"https://s4.anilist.co/file/anilistcdn/media/manga/banner/30013-abc.jpg",
  "genres":["Comedy","Slice of Life"],"isAdult":false,"siteUrl":"https://anilist.co/manga/30013",
  "coverImage":{"extraLarge":"https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30013.jpg","large":"https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx30013.jpg"},
  "tags":[{"name":"Primarily Child Cast","rank":95,"isMediaSpoiler":false,"isGeneralSpoiler":false},

@@ -3,12 +3,14 @@ package metadata
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media"
 )
 
@@ -90,6 +92,19 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 				JOIN authors a ON a.id = ba.author_id WHERE b.series_id = ? LIMIT 5`, t.ID)
 		}
 		if err == nil {
+			// Other titles the series is known by (from an earlier lookup or its NFO).
+			var alts, orig sql.NullString
+			if e := q.QueryRowContext(ctx, `SELECT alt_titles, original_title FROM series WHERE id = ?`, t.ID).Scan(&alts, &orig); e == nil {
+				var list []string
+				if alts.Valid && json.Unmarshal([]byte(alts.String), &list) != nil {
+					list = nil
+				}
+				for _, a := range append([]string{orig.String}, list...) {
+					if a = strings.TrimSpace(a); a != "" && a != qu.Title && !slices.Contains(qu.AltTitles, a) && len(qu.AltTitles) < 8 {
+						qu.AltTitles = append(qu.AltTitles, a)
+					}
+				}
+			}
 			// A series is found by the ISBN of its first volume, where a provider knows it.
 			var first sql.NullString
 			e := q.QueryRowContext(ctx, `SELECT isbn FROM books WHERE series_id = ? AND isbn IS NOT NULL
@@ -245,6 +260,8 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	var vols []providerVolumes
 	extIDs := map[string]string{}
 	var fetched []accepted
+	var banner bannerSource
+	var knownTitles []string // titles the providers gave the series, for the banner lookup below
 	for _, a := range use {
 		var f Fields
 		var common *Common
@@ -259,6 +276,10 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 				continue
 			}
 			f, common = md.Fields(), &md.Common
+			knownTitles = append(append(knownTitles, md.Title, md.OriginalTitle), md.AltTitles...)
+			if banner.url == "" && md.BannerURL != "" {
+				banner = bannerSource{provider: a.Info.ID, url: md.BannerURL}
+			}
 			if len(md.Volumes) > 0 {
 				vols = append(vols, providerVolumes{provider: a.Info.ID, series: md.Title, list: md.Volumes})
 			}
@@ -335,6 +356,19 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		thumbs[i] = th
 	}
 
+	if isSeries && banner.url == "" {
+		banner, err = s.findBanner(ctx, all, info, knownTitles)
+		if err != nil {
+			return err
+		}
+	}
+	var bannerData []byte
+	if isSeries && banner.url != "" {
+		if bannerData, err = s.fetchBanner(ctx, t, banner); err != nil {
+			return err
+		}
+	}
+
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -387,6 +421,15 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	}
 	if isSeries && len(fetched) > 0 {
 		if err := saveKnownVolumes(ctx, tx, t.ID, vols); err != nil {
+			return err
+		}
+	}
+	if bannerData != nil {
+		if err := media.WriteFileAtomic(library.SeriesBannerPath(s.DataDir, t.ID), bannerData); err != nil {
+			return fmt.Errorf("write series picture: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE series SET banner_source = ?, banner_url = ?, banner_mtime = NULL,
+			banner_version = ? WHERE id = ?`, banner.provider, banner.url, time.Now().Unix(), t.ID); err != nil {
 			return err
 		}
 	}
@@ -449,4 +492,83 @@ func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string]coverIma
 		return nil, nil
 	}
 	return map[string]coverImages{url: {Thumb: thumb, Orig: resp.Body}}, nil
+}
+
+// bannerSource is the series picture a provider offers.
+type bannerSource struct{ provider, url string }
+
+// fetchBanner downloads the series picture of a provider and scales it down, unless the series has one from its
+// folder or this very picture was stored before. nil (and no error) means there is nothing to write; a failed
+// download only costs the picture.
+func (s *Service) fetchBanner(ctx context.Context, t Target, b bannerSource) ([]byte, error) {
+	var source string
+	var last sql.NullString
+	if err := s.DB.QueryRowContext(ctx, `SELECT banner_source, banner_url FROM series WHERE id = ?`, t.ID).Scan(&source, &last); err != nil {
+		return nil, err
+	}
+	if source == library.BannerFile || source == library.BannerUpload || (source == b.provider && last.String == b.url) {
+		return nil, nil
+	}
+	client, err := s.Registry.ClientFor(ctx, b.provider)
+	if err != nil {
+		return nil, nil
+	}
+	resp, err := client.Do(ctx, Request{URL: b.url, NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
+	if err == nil && resp.Status != 200 {
+		err = fmt.Errorf("HTTP %d", resp.Status)
+	}
+	var data []byte
+	if err == nil {
+		data, err = media.ThumbnailAt(resp.Body, library.BannerWidth)
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		s.log().Warn("metadata: series picture download failed", "provider", b.provider, "target", t, "err", err)
+		return nil, nil
+	}
+	return data, nil
+}
+
+// findBanner asks the providers that only know pictures (Kitsu) for the series picture, when no matched provider gave
+// one. It does nothing for a series that has a better picture already (an upload, a file in the folder, a picture
+// from another provider), and only for media types such a provider serves. A failed lookup only costs the picture.
+func (s *Service) findBanner(ctx context.Context, all []Active, info *targetInfo, titles []string) (bannerSource, error) {
+	var finders []Active
+	for _, a := range all {
+		if _, ok := a.Provider.(BannerFinder); ok && a.Info.Capabilities.Banner {
+			finders = append(finders, a)
+		}
+	}
+	if len(finders) == 0 {
+		return bannerSource{}, nil
+	}
+	var source string
+	if err := s.DB.QueryRowContext(ctx, `SELECT banner_source FROM series WHERE id = ?`, info.ID).Scan(&source); err != nil {
+		return bannerSource{}, err
+	}
+	q := info.Query
+	for _, t := range titles {
+		if t = strings.TrimSpace(t); t != "" && t != q.Title && !slices.Contains(q.AltTitles, t) && len(q.AltTitles) < 8 {
+			q.AltTitles = append(q.AltTitles, t)
+		}
+	}
+	for _, a := range finders {
+		if source != "" && source != library.BannerGenerated && source != a.Info.ID {
+			continue // a better picture is there; only a refresh from the same provider may replace it
+		}
+		u, err := a.Provider.(BannerFinder).FindBanner(ctx, q)
+		if err != nil {
+			if ctx.Err() != nil {
+				return bannerSource{}, ctx.Err()
+			}
+			s.log().Warn("metadata: series picture lookup failed", "provider", a.Info.ID, "target", info.Target, "err", err)
+			continue
+		}
+		if u != "" {
+			return bannerSource{provider: a.Info.ID, url: u}, nil
+		}
+	}
+	return bannerSource{}, nil
 }

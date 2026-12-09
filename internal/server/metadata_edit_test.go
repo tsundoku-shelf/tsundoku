@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -254,6 +255,114 @@ func TestMetadataIdentifyListsAllBookProvidersForSeries(t *testing.T) {
 		}
 	}
 	librarian.mustDo("GET", "/api/v1/series/2/metadata/search?provider=goodreads&q=Discworld", "", http.StatusOK)
+}
+
+type bannerResp struct {
+	Banner struct {
+		Version     int64  `json:"version"`
+		Source      string `json:"source"`
+		BookID      int64  `json:"book_id"`
+		CanGenerate bool   `json:"can_generate"`
+		Volumes     []struct {
+			ID int64 `json:"id"`
+		} `json:"volumes"`
+	} `json:"banner"`
+}
+
+func decodeBanner(t *testing.T, rec *httptest.ResponseRecorder) bannerResp {
+	t.Helper()
+	var b bannerResp
+	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
+		t.Fatalf("%v: %s", err, rec.Body)
+	}
+	return b
+}
+
+func TestSeriesBannerUploadRemoveGenerate(t *testing.T) {
+	ts, admin, librarian, limited, reader := metadataFixture(t)
+	anon := admin.ts.client()
+	img := testPNG()
+	multi := func() (string, string) {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fw, _ := mw.CreateFormFile("file", "banner.png")
+		fw.Write(img)
+		mw.Close()
+		return buf.String(), mw.FormDataContentType()
+	}
+
+	// Roles: nobody without a login, no reader, no librarian of another library.
+	body, ct := multi()
+	for _, c := range []struct{ method, path string }{{"POST", "/api/v1/series/1/banner"}, {"DELETE", "/api/v1/series/1/banner"}, {"POST", "/api/v1/series/1/banner/generate"}} {
+		anon.mustDo(c.method, c.path, "", http.StatusUnauthorized)
+		reader.mustDo(c.method, c.path, "", http.StatusForbidden)
+	}
+	limited.header.Set("Content-Type", ct)
+	limited.mustDo("POST", "/api/v1/series/2/banner", body, http.StatusNotFound)
+	limited.header.Del("Content-Type")
+
+	// Upload as the web UI sends it.
+	librarian.header.Set("Content-Type", ct)
+	b := decodeBanner(t, librarian.mustDo("POST", "/api/v1/series/1/banner", body, http.StatusOK))
+	librarian.header.Del("Content-Type")
+	if b.Banner.Source != "upload" || b.Banner.Version == 0 || !b.Banner.CanGenerate {
+		t.Fatalf("%+v", b)
+	}
+	if _, err := os.Stat(library.SeriesBannerPath(ts.data, 1)); err != nil {
+		t.Error(err)
+	}
+	var series struct {
+		Series struct {
+			Banner       int64  `json:"banner"`
+			BannerSource string `json:"banner_source"`
+		} `json:"series"`
+	}
+	json.Unmarshal(librarian.mustDo("GET", "/api/v1/series/1", "", http.StatusOK).Body.Bytes(), &series)
+	if series.Series.Banner != b.Banner.Version || series.Series.BannerSource != "upload" {
+		t.Errorf("series JSON %+v", series)
+	}
+	if rec := reader.mustDo("GET", "/api/v1/series/1/banner", "", http.StatusOK); rec.Body.Len() == 0 {
+		t.Error("empty picture")
+	}
+
+	// Not an image.
+	librarian.header.Set("Content-Type", "image/png")
+	librarian.mustDo("POST", "/api/v1/series/1/banner", "<html>", http.StatusBadRequest)
+	librarian.header.Del("Content-Type")
+
+	// Generate: the volume has no cover yet, then it has; a volume of another series is refused.
+	librarian.mustDo("POST", "/api/v1/series/1/banner/generate", `{}`, http.StatusBadRequest)
+	librarian.mustDo("POST", "/api/v1/series/1/banner/generate", `{"book_id":2}`, http.StatusBadRequest)
+	if err := os.MkdirAll(filepath.Dir(library.BookCoverPath(ts.data, 1)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(library.BookCoverPath(ts.data, 1), img, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ts.db.Exec(`UPDATE books SET has_cover = 1 WHERE id = 1`)
+	b = decodeBanner(t, librarian.mustDo("POST", "/api/v1/series/1/banner/generate", `{"book_id":1}`, http.StatusOK))
+	if b.Banner.Source != "generated" || b.Banner.BookID != 1 || len(b.Banner.Volumes) != 1 {
+		t.Fatalf("%+v", b)
+	}
+	// Book libraries keep the colour fallback.
+	librarian.mustDo("POST", "/api/v1/series/2/banner/generate", `{}`, http.StatusBadRequest)
+
+	// Removing an upload falls back at once: here to the picture made from the cover.
+	librarian.header.Set("Content-Type", ct)
+	librarian.mustDo("POST", "/api/v1/series/1/banner", body, http.StatusOK)
+	librarian.header.Del("Content-Type")
+	b = decodeBanner(t, librarian.mustDo("DELETE", "/api/v1/series/1/banner", "", http.StatusOK))
+	if b.Banner.Source != "generated" {
+		t.Errorf("after removal: %+v", b)
+	}
+	// In a book library there is nothing to fall back to.
+	librarian.header.Set("Content-Type", ct)
+	librarian.mustDo("POST", "/api/v1/series/2/banner", body, http.StatusOK)
+	librarian.header.Del("Content-Type")
+	b = decodeBanner(t, librarian.mustDo("DELETE", "/api/v1/series/2/banner", "", http.StatusOK))
+	if b.Banner.Source != "" || b.Banner.Version != 0 {
+		t.Errorf("book series after removal: %+v", b)
+	}
 }
 
 func TestMetadataCandidateDetails(t *testing.T) {

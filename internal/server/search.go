@@ -124,7 +124,7 @@ func (a *libraryAPI) search(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.db.QueryContext(r.Context(), `
 		SELECT s.id, s.library_id, s.title, s.sort_title, a.name, s.year, s.publisher, s.status, s.language,
 		       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
-		       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id)`+seriesFrom+`
+		       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version, s.banner_source, lb.kind`+seriesFrom+`
 		ORDER BY `+searchRank+`, COALESCE(s.sort_title, s.title) COLLATE NOCASE, s.id
 		LIMIT ? OFFSET ?`, append(append([]any{}, seriesArgs...), limit, offset)...)
 	if err != nil {
@@ -157,7 +157,7 @@ func (a *libraryAPI) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for i := range series {
-		series[i].VolumeCovers = covers[series[i].ID]
+		series[i].setVolumeCovers(covers[series[i].ID])
 	}
 	var seriesTotal int
 	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*)`+seriesFrom, seriesArgs...).Scan(&seriesTotal); err != nil {

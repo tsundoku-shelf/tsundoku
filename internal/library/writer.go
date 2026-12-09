@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -396,7 +397,13 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 		if err := media.WriteFileAtomic(cover, it.thumb); err != nil {
 			return 0, fmt.Errorf("write thumbnail: %w", err)
 		}
+		if _, err := w.tx.ExecContext(ctx, `UPDATE books SET cover_color = ? WHERE id = ?`, it.color, it.bookID); err != nil {
+			return 0, err
+		}
 	} else {
+		if _, err := w.tx.ExecContext(ctx, `UPDATE books SET cover_color = '' WHERE id = ?`, it.bookID); err != nil {
+			return 0, err
+		}
 		os.Remove(cover)
 	}
 	return it.bookID, nil
@@ -423,6 +430,7 @@ func (w *writer) removeOrphans(ctx context.Context) error {
 	rows.Close()
 	for _, id := range gone {
 		os.Remove(SeriesCoverPath(w.s.DataDir, id))
+		os.Remove(SeriesBannerPath(w.s.DataDir, id))
 	}
 	_, err = w.tx.ExecContext(ctx, `
 		DELETE FROM authors
@@ -437,6 +445,85 @@ var seriesCoverNames = []string{
 	"folder.jpg", "folder.png", "poster.jpg", "poster.png",
 }
 
+// seriesBannerNames are the file names of a series picture in the series folder, in order of preference.
+var seriesBannerNames = func() []string {
+	var out []string
+	for _, n := range []string{"banner", "fanart", "background"} {
+		for _, e := range []string{".jpg", ".jpeg", ".png", ".webp"} {
+			out = append(out, n+e)
+		}
+	}
+	return out
+}()
+
+// FindSeriesBanner returns the series picture in a series folder (banner.*, fanart.*, background.*; jpg, png or
+// webp) and its modification time, or "" if there is none.
+func FindSeriesBanner(folder string) (string, int64) {
+	for _, n := range seriesBannerNames {
+		if st, err := os.Stat(filepath.Join(folder, n)); err == nil && st.Mode().IsRegular() {
+			return filepath.Join(folder, n), st.ModTime().UnixNano()
+		}
+	}
+	return "", 0
+}
+
+// bannerState is what the database knows about a series picture.
+type bannerState struct {
+	source string // '' (none), "file" or a provider id
+	mtime  int64
+}
+
+// applySeriesBanner stores the picture from the series folder as the series' banner, or drops a picture that came
+// from a file which is gone. An upload stays; a picture from a provider or one made from a cover is replaced.
+func (w *writer) applySeriesBanner(ctx context.Context, id int64, folder string, st bannerState, force bool) error {
+	return applyBannerFile(ctx, w.tx, w.s.DataDir, w.s.log(), id, folder, st, force)
+}
+
+func applyBannerFile(ctx context.Context, db bannerDB, dataDir string, log *slog.Logger, id int64, folder string, st bannerState, force bool) error {
+	if st.source == BannerUpload {
+		return nil
+	}
+	file, mt := FindSeriesBanner(folder)
+	dst := SeriesBannerPath(dataDir, id)
+	switch {
+	case file != "":
+		if !force && st.source == "file" && st.mtime == mt {
+			return nil
+		}
+		data, err := os.ReadFile(file)
+		if err == nil {
+			var thumb []byte
+			if thumb, err = media.ThumbnailAt(data, BannerWidth); err == nil {
+				err = media.WriteFileAtomic(dst, thumb)
+			}
+		}
+		if err != nil {
+			log.Warn("scan: unusable series picture", "path", file, "err", err)
+			return nil
+		}
+		_, err = db.ExecContext(ctx, `UPDATE series SET banner_source = 'file', banner_mtime = ?, banner_url = NULL,
+			banner_version = ? WHERE id = ?`, mt, bannerVersion(), id)
+		return err
+	case st.source == "file":
+		os.Remove(dst)
+		_, err := db.ExecContext(ctx, `UPDATE series SET banner_source = '', banner_mtime = NULL, banner_url = NULL,
+			banner_version = 0 WHERE id = ?`, id)
+		return err
+	}
+	return nil
+}
+
+// generateBanners makes pictures from the covers of manga and comic series that have none.
+func (w *writer) generateBanners(ctx context.Context) error {
+	if w.lib.Kind != KindManga && w.lib.Kind != KindComic {
+		return nil
+	}
+	_, err := generateBanners(ctx, w.s.DB, w.s.DataDir, w.lib.ID, w.s.log(), func(fn func(bannerDB) error) error {
+		return w.run(ctx, func() error { return fn(w.tx) })
+	})
+	return err
+}
+
 // applySeriesNFOs reads series.nfo and cover images of series folders that changed since the
 // last scan.
 func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
@@ -445,9 +532,11 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 		key, folder          string
 		nfoMtime, coverMtime int64
 		nfoHash              string
+		banner               bannerState
 	}
 	rows, err := w.s.DB.QueryContext(ctx, `
-		SELECT id, scan_key, folder, COALESCE(nfo_mtime, 0), COALESCE(cover_mtime, 0), COALESCE(nfo_hash, '')
+		SELECT id, scan_key, folder, COALESCE(nfo_mtime, 0), COALESCE(cover_mtime, 0), COALESCE(nfo_hash, ''),
+		       banner_source, COALESCE(banner_mtime, 0)
 		FROM series WHERE library_id = ? AND folder IS NOT NULL`, w.lib.ID)
 	if err != nil {
 		return err
@@ -455,7 +544,7 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 	var list []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.id, &r.key, &r.folder, &r.nfoMtime, &r.coverMtime, &r.nfoHash); err != nil {
+		if err := rows.Scan(&r.id, &r.key, &r.folder, &r.nfoMtime, &r.coverMtime, &r.nfoHash, &r.banner.source, &r.banner.mtime); err != nil {
 			rows.Close()
 			return err
 		}
@@ -475,7 +564,7 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 		}
 		if err := w.run(ctx, func() error {
 			for _, r := range chunk {
-				if err := w.applySeriesNFOOf(ctx, r.id, r.key, r.folder, r.nfoMtime, r.coverMtime, r.nfoHash, force); err != nil {
+				if err := w.applySeriesNFOOf(ctx, r.id, r.key, r.folder, r.nfoMtime, r.coverMtime, r.nfoHash, r.banner, force); err != nil {
 					return err
 				}
 			}
@@ -488,7 +577,7 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 }
 
 // applySeriesNFOOf applies series.nfo and the cover image of one series folder (inside a transaction).
-func (w *writer) applySeriesNFOOf(ctx context.Context, id int64, key, folder string, nfoMtime, coverMtime int64, nfoHash string, force bool) error {
+func (w *writer) applySeriesNFOOf(ctx context.Context, id int64, key, folder string, nfoMtime, coverMtime int64, nfoHash string, banner bannerState, force bool) error {
 	r := struct {
 		id                   int64
 		key, folder          string
@@ -518,6 +607,9 @@ func (w *writer) applySeriesNFOOf(ctx context.Context, id int64, key, folder str
 				coverFile, cmt = filepath.Join(r.folder, n), st.ModTime().UnixNano()
 				break
 			}
+		}
+		if err := w.applySeriesBanner(ctx, r.id, r.folder, banner, force); err != nil {
+			return err
 		}
 		if !force && cmt == r.coverMtime {
 			return nil

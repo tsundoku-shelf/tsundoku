@@ -52,6 +52,7 @@ Wikipedia is also a manga and comic provider (same row semantics, see "Wikipedia
 | Provider | ID | Key | Series | Terms |
 |---|---|---|---|---|
 | AniList | `anilist` | none | search, titles in several scripts, summary, status, genres, tags (no spoilers), staff, cover; no volumes | non-commercial use under AniList's terms; 90 requests/min nominal, currently 30, so 0.5 requests/s |
+| Kitsu | `kitsu` | none | **banner only**: looks a series up by title (and alternative titles) and takes `coverImage` (the wide picture, original size or large) of the entry with the same normalised title; no matching, no fields | public API; 1 request/s; on by default, can be switched off like any provider |
 | MangaDex | `mangadex` | none | search, localized summary, tags, status, content rating, links; **a cover for every volume** | free API; descriptive User-Agent (sent), credit MangaDex, no advertising around the content; about 5 requests/s allowed, 2 used |
 | MangaUpdates | `mangaupdates` | none | search, titles, summary, genres, voted categories, authors and artists, publishers, year, status text ("12 Volumes (Complete)") | public API; about 1 request/s |
 | ComicVine | `comicvine` | free API key (see Comic providers) | manga published in Western editions (for example English volumes): series search, issues as volumes with number, date and cover; last in the default order | see Comic providers |
@@ -64,6 +65,14 @@ volume cover in that language, then German, English, the original language (Japa
 MangaDex also tells the AniList and MyAnimeList IDs of a series, which are stored as provider IDs.
 Age ratings use the ComicInfo words ("Teen", "Mature 17+", "Adults Only 18+"); a "safe" content rating
 leaves the field empty.
+
+**Series picture from Kitsu.** After a manga series has been matched, if no matched provider offered a picture (AniList
+`bannerImage`), Kitsu is asked, unless the series already has an upload, a picture file in its folder or a picture from
+another provider; it replaces a picture made from a cover. Kitsu is queried at most three times per lookup (the title, then
+alternative titles from the series and from the matched providers); only an entry whose title equals one of them after
+normalising (or differs by romanisation only) counts. A failed lookup costs nothing but the picture. Uploads are never
+replaced. Kitsu takes no part in matching or merging, so it does not appear among the providers of the identify dialog. See
+"Series pictures" in scanning.md.
 
 Notes from live checks (2026-12-02): AniList answers `"volumes": null` for series that are still
 releasing; that sets no `total_volumes` (not 0). Staff roles are "Story", "Art" and "Story & Art"
@@ -90,7 +99,7 @@ scanner turns `v01`, `Vol. 1` and `#001` into 1, and providers' `"1"`, `"01"`, `
 through `metadata.ParseNumber` into 1 and 1.5, so they meet. Numbers that are not plain numbers
 (`1AU`, `Annual 1`, `½`) are left out, and only the first entry with a number is used.
 
-Default priority per media type is the order in the tables: manga AniList, MangaDex, MangaUpdates, ComicVine (Western editions, last);
+Default priority per media type is the order in the tables: manga AniList, MangaDex, MangaUpdates, Kitsu (pictures only), ComicVine (Western editions, last);
 comics Metron, ComicVine. Because the first non-empty value wins per field, AniList provides the
 series data and MangaDex the covers of the volumes (nobody else has them).
 

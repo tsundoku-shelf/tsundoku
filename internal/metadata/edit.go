@@ -558,7 +558,7 @@ func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, 
 			*coverPath = library.SeriesCoverPath(s.DataDir, t.ID)
 			_, err = tx.ExecContext(ctx, `UPDATE series SET cover_url = NULL, cover_mtime = NULL WHERE id = ?`, t.ID)
 		} else {
-			_, err = tx.ExecContext(ctx, `UPDATE books SET cover_url = NULL, has_cover = 0 WHERE id = ?`, t.ID)
+			_, err = tx.ExecContext(ctx, `UPDATE books SET cover_url = NULL, has_cover = 0, cover_color = '' WHERE id = ?`, t.ID)
 			*origPath = library.BookOriginalCoverPath(s.DataDir, t.ID)
 		}
 	case FieldTitle:
@@ -635,10 +635,14 @@ func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) erro
 	}
 	set := `cover_url = NULL`
 	if t.Type == TargetBook {
-		set += `, has_cover = 1, updated_at = datetime('now')`
+		set += `, has_cover = 1, cover_color = ?, updated_at = datetime('now')`
+	}
+	args := []any{}
+	if t.Type == TargetBook {
+		args = append(args, media.DominantColor(thumb))
 	}
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, t.ID)
+		res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, append(args, t.ID)...)
 		if err != nil {
 			return err
 		}

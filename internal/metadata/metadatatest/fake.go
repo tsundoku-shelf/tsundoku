@@ -28,6 +28,8 @@ type Fake struct {
 
 	SearchSeriesFn func(ctx context.Context, q metadata.Query) ([]metadata.Candidate, error)
 	SearchBookFn   func(ctx context.Context, q metadata.Query) ([]metadata.Candidate, error)
+	// BannerFn answers FindBanner (the provider needs Caps.Banner to be asked); nil means "no picture".
+	BannerFn func(ctx context.Context, q metadata.Query) (string, error)
 	// Credentials and Settings as the factory last received them.
 	Credentials string
 	Settings    map[string]any
@@ -98,6 +100,17 @@ func (f *Fake) enter(method string) error {
 	defer f.mu.Unlock()
 	f.calls[method]++
 	return f.err
+}
+
+// FindBanner implements metadata.BannerFinder.
+func (f *Fake) FindBanner(ctx context.Context, q metadata.Query) (string, error) {
+	if err := f.enter("FindBanner"); err != nil {
+		return "", err
+	}
+	if f.BannerFn == nil {
+		return "", nil
+	}
+	return f.BannerFn(ctx, q)
 }
 
 // SearchSeries implements metadata.Provider.

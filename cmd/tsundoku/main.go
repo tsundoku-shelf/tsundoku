@@ -119,6 +119,22 @@ func run() error {
 		downloads.Run(ctx)
 	}()
 	go scans.Run(ctx)
+	// Books scanned before cover colours existed get theirs in the background.
+	go func() {
+		if n, err := library.BackfillCoverColors(ctx, database, cfg.DataDir); err != nil && ctx.Err() == nil {
+			slog.Warn("cover colours: backfill failed", "err", err)
+		} else if n > 0 {
+			slog.Info("cover colours: backfilled", "books", n)
+		}
+	}()
+	// Manga and comic series without a picture get one cut from their cover.
+	go func() {
+		if n, err := library.BackfillGeneratedBanners(ctx, database, cfg.DataDir); err != nil && ctx.Err() == nil {
+			slog.Warn("series pictures: backfill failed", "err", err)
+		} else if n > 0 {
+			slog.Info("series pictures: made from covers", "series", n)
+		}
+	}()
 	defer func() {
 		stop() // cancel running scans and metadata jobs, also when the server failed to start
 		scans.Wait()

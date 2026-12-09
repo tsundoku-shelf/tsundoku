@@ -10,8 +10,8 @@ import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
 import { SeriesOffline } from '../components/SeriesOffline'
 import { EditSheet } from '../components/metadata/EditSheet'
-import { Summary } from '../components/Summary'
-import { Cover } from '../components/shelf/Cover'
+import { SeriesHero } from '../components/SeriesHero'
+import { isRtl } from '../components/shelf/traces'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
@@ -116,7 +116,7 @@ export default function SeriesPage() {
   const card = useRef<HTMLElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   // The card follows the height of its content, so switching between series and volume does not jump.
-  const hasSeries = !!q.data?.series
+  const hasCard = !!q.data?.series && detail !== undefined
   const [height, setHeight] = useState<number>()
   useLayoutEffect(() => {
     const el = inner.current
@@ -124,8 +124,11 @@ export default function SeriesPage() {
     const ro = new ResizeObserver(() => setHeight(el.offsetHeight))
     ro.observe(el)
     setHeight(el.offsetHeight)
-    return () => ro.disconnect()
-  }, [hasSeries])
+    return () => {
+      ro.disconnect()
+      setHeight(undefined)
+    }
+  }, [hasCard])
   const volumeTo = (b: Book) => ({ search: `?band=${b.id}` })
   const closeDetail = () => {
     if (sawClosed.current) navigate(-1)
@@ -162,152 +165,115 @@ export default function SeriesPage() {
     const to = volumeNumber(nums[nums.length - 1])
     return from === to ? t('library.rangeOne', { n: from }) : t('library.range', { from, to })
   }
-  const chips: string[] = series?.genres ?? []
-  const facts: { label: string; value: string }[] = []
-  if (series) {
-    if (series.author) facts.push({ label: t('library.fact.author'), value: series.author })
-    if (series.publisher) facts.push({ label: t('library.fact.publisher'), value: series.publisher })
-    if (series.year) facts.push({ label: t('library.fact.year'), value: String(series.year) })
-    facts.push({ label: t('library.fact.volumes'), value: String(series.book_count) })
-    if (books) facts.push({ label: t('library.fact.read'), value: t('library.fact.readOf', { read, total: books.length }) })
-    if (series.status) facts.push({ label: t('library.fact.status'), value: t(`metadata.edit.option.status.${series.status}`) })
+  const back = <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} />
+  const actions = series && (
+    <>
+      {canEdit && (
+        <button type="button" className="btn" aria-label={t('metadata.edit.open')} onClick={() => setEditing({ type: 'series', id: series.id, title: series.title })}>
+          <PencilIcon />
+          <span className="lbl-long">{t('metadata.edit.open')}</span>
+          <span className="lbl-short">{t('actions.edit')}</span>
+        </button>
+      )}
+      {books && <SeriesOffline books={books} />}
+      {next && (
+        <Link to={`/read/${next.book.id}`} className="btn primary" aria-label={t(next.resume ? 'library.continueReading' : 'library.startReading')}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v12" />
+          </svg>
+          {next.resume ? (
+            t('library.continueReading')
+          ) : (
+            <>
+              <span className="lbl-long">{t('library.startReading')}</span>
+              <span className="lbl-short">{t('library.read')}</span>
+            </>
+          )}
+        </Link>
+      )}
+    </>
+  )
+  const readAll =
+    books && books.length > 0 ? (
+      allRead ? (
+        <ConfirmButton label={t('library.markAllUnread')} question={t('library.markAllUnreadAsk')} disabled={markAll.isPending} onConfirm={() => markAll.mutate(false)} />
+      ) : (
+        <button type="button" className="btn" disabled={markAll.isPending} onClick={() => markAll.mutate(true)}>
+          <CheckIcon />
+          {t('library.markAllRead')}
+        </button>
+      )
+    ) : undefined
+  const fade = {
+    initial: reduce ? false : { opacity: 0, y: 10 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: -6, transition: { duration: reduce ? 0 : 0.1 } },
+    transition: { duration: reduce ? 0 : 0.2, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] },
   }
   return (
     <div className="page-wide">
-      <div className="page-head">
-        <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} />
-        <div className="page-head-text">
-          <h1 className="page-title">{series?.title}</h1>
-          {series && (
-            <span className="page-meta">
-              {[series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          )}
-        </div>
-        <div className="page-actions pair">
-          {series && canEdit && (
-            <button type="button" className="btn" aria-label={t('metadata.edit.open')} onClick={() => setEditing({ type: 'series', id: series.id, title: series.title })}>
-              <PencilIcon />
-              <span className="lbl-long">{t('metadata.edit.open')}</span>
-              <span className="lbl-short">{t('actions.edit')}</span>
-            </button>
-          )}
-          {books && <SeriesOffline books={books} />}
-          {next && (
-            <Link to={`/read/${next.book.id}`} className="btn primary" aria-label={t(next.resume ? 'library.continueReading' : 'library.startReading')}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v12" />
-              </svg>
-              {next.resume ? (
-                t('library.continueReading')
-              ) : (
-                <>
-                  <span className="lbl-long">{t('library.startReading')}</span>
-                  <span className="lbl-short">{t('library.read')}</span>
-                </>
-              )}
-            </Link>
-          )}
-        </div>
-      </div>
-      {series && (
-        <motion.section
-          ref={card}
-          className={`series-card${series.summary || detail ? '' : ' bare'}`}
-          aria-label={t('metadata.about')}
-          initial={false}
-          animate={height === undefined ? undefined : { height }}
-          transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 30, mass: 0.9 }}
-        >
-          <div ref={inner}>
-            <AnimatePresence mode="wait" initial={false}>
-              {detail ? (
-                <motion.div
-                  key={`b${detail.id}`}
-                  initial={reduce ? false : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6, transition: { duration: reduce ? 0 : 0.1 } }}
-                  transition={{ duration: reduce ? 0 : 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-                >
-                  <BookDetail
-                    book={full.data ?? detail}
-                    siblings={books ?? []}
-                    variant="card"
-                    volumeTo={volumeTo}
-                    replace
-                    onEdit={canEdit ? () => setEditing({ type: 'book', id: detail.id, title: detail.title }) : undefined}
-                    onClose={closeDetail}
-                    manage={canEdit}
-                  />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="series"
-                  initial={reduce ? false : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6, transition: { duration: reduce ? 0 : 0.1 } }}
-                  transition={{ duration: reduce ? 0 : 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-                >
-                  <div className="series-main">
-                    <span className="series-cover">
-                      <Cover src={series.cover_url} title={series.title} />
-                    </span>
-                    <div className="series-text">
-                      {series.summary ? <Summary className="series-summary" text={series.summary} /> : <p className="series-summary muted small">{t('library.noDescription')}</p>}
-                      {chips.length > 0 && (
-                        <ul className="chips series-chips">
-                          {chips.map((c) => (
-                            <li key={c} className="chip">
-                              {c}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <dl className="series-facts">
-                        {facts.map((f) => (
-                          <div key={f.label} className="series-fact">
-                            <dt>{f.label}</dt>
-                            <dd>{f.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      {books && books.length > 0 && (
-                        <div className="series-read">
-                          {allRead ? (
-                            <ConfirmButton
-                              label={t('library.markAllUnread')}
-                              question={t('library.markAllUnreadAsk')}
-                              disabled={markAll.isPending}
-                              onConfirm={() => markAll.mutate(false)}
-                            />
-                          ) : (
-                            <button type="button" className="btn" disabled={markAll.isPending} onClick={() => markAll.mutate(true)}>
-                              <CheckIcon />
-                              {t('library.markAllRead')}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {vs && (
-                    <VolumesBar
-                      status={vs}
-                      onShelf={books?.length ?? series.book_count}
-                      lang={lang}
-                      busy={request.isPending}
-                      done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
-                      error={request.error}
-                      onRequestAll={() => request.mutate(undefined)}
-                    />
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+      {(detail || !series) && (
+        <div className="page-head">
+          {back}
+          <div className="page-head-text">
+            <h1 className="page-title">{series?.title}</h1>
+            {series && (
+              <span className="page-meta">
+                {[series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            )}
           </div>
-        </motion.section>
+          <div className="page-actions pair">{actions}</div>
+        </div>
+      )}
+      {series && (
+        <AnimatePresence mode="wait" initial={false}>
+          {detail ? (
+            <motion.section
+              key="card"
+              ref={card}
+              className="series-card"
+              aria-label={t('metadata.about')}
+              initial={false}
+              animate={height === undefined ? undefined : { height }}
+              transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 30, mass: 0.9 }}
+            >
+              <div ref={inner}>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div key={`b${detail.id}`} {...fade}>
+                    <BookDetail
+                      book={full.data ?? detail}
+                      siblings={books ?? []}
+                      variant="card"
+                      volumeTo={volumeTo}
+                      replace
+                      onEdit={canEdit ? () => setEditing({ type: 'book', id: detail.id, title: detail.title }) : undefined}
+                      onClose={closeDetail}
+                      manage={canEdit}
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </motion.section>
+          ) : (
+            <motion.div key="series" className="series-top" {...fade}>
+              <SeriesHero series={series} books={books} read={read} back={back} actions={actions} readAll={readAll} />
+              {vs && (
+                <VolumesBar
+                  status={vs}
+                  onShelf={books?.length ?? series.book_count}
+                  lang={lang}
+                  busy={request.isPending}
+                  done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
+                  error={request.error}
+                  onRequestAll={() => request.mutate(undefined)}
+                />
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       )}
       {q.isError && (
         <p className="error">{q.error instanceof ApiError && q.error.status === 404 ? t('library.notFound') : t('errors.network')}</p>
@@ -325,7 +291,7 @@ export default function SeriesPage() {
                 gap={gap}
                 entries={row.map((it) =>
                   it.type === 'book'
-                    ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band)
+                    ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band, isRtl(it.book, series))
                     : slotEntry(it.slot, t, lang, (n) => request.mutate([n])),
                 )}
               />
@@ -356,7 +322,7 @@ function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll
   if (vs.total === null && !next && missing === 0 && vs.requested.length === 0 && !vs.can_watch && !vs.watched) return null
   const nextDate = next ? formatRelease(next.date, lang) : ''
   return (
-    <section className="vol-bar" aria-label={t('req.vol.section')}>
+    <section className="vol-bar solo" aria-label={t('req.vol.section')}>
       <div className="vol-bar-text">
         {vs.total !== null ? <strong>{t('req.vol.have', { have, total: vs.total })}</strong> : <strong>{t('req.vol.onShelf', { count: onShelf })}</strong>}
         {vs.total === null && <span className="muted small">{t('req.vol.noTotal')}</span>}

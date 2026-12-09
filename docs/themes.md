@@ -49,6 +49,15 @@ image at `<data dir>/avatars/<user id>.png`, 256 x 256 PNG); `users.avatar_versi
 (multipart field `file`, PNG, JPEG or WebP up to 5 MB) uploads one, and `GET /api/v1/users/{id}/avatar?v=<version>`
 serves it to every signed-in user.
 
+## Shelf tokens: series pictures, colour spines, reading traces, series header
+
+Series bundles in the library (not the series page, not standalone volumes) show a series picture across their spines
+(`--spine-bw`, `--spine-pic-filter`, `--spine-chip-*`) or, without one, colour spines in the colour of each volume's cover
+(`--spine-col-bg`/`-fg`, `--spine-tint-*`, `--spine-title-*`, `--spine-mark-*`; a theme that defines none uses the cover colour as
+the whole spine, Ink uses a paper spine with a colour block). Covers standing frontal show reading traces: `--ribbon*` (being read),
+`--ear-*`, `--wear`, `--tr-read-filter`, `--cover-drop` (finished), `--sheen-bg` (unread). The series page header uses `--hero-*`
+(picture width, filter, scale, veil, box and side box). Dark values: see the dark blocks of both theme files.
+
 ## Adding a theme
 
 1. Copy `web/src/themes/papier.css` to `web/src/themes/<id>.css` and change the selector to

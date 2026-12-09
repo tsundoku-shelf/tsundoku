@@ -14,18 +14,18 @@
 /* A book standing frontal. The link stays put and the cover moves, so the pointer cannot lose it. */
 .cover-link { cursor: pointer; }
 .cover-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
-.cover-link .cover { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s; }
+.cover-link .cover, .cover-lift { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s; }
 .shelf-item { z-index: 0; }
 .shelf-item:hover { z-index: 5; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cover-link:hover .cover { transform: translateY(-12px); }
+  .cover-link:hover > .cover, .cover-link:hover > .cover-lift { transform: translateY(-12px); }
 }
 
 /* The volume shown in the series card stands lifted, its tag inverted. */
 .shelf-item.is-selected { z-index: 4; }
-.shelf-item.is-selected .cover-link .cover { transform: translateY(-12px); }
+.shelf-item.is-selected .cover-link > .cover, .shelf-item.is-selected .cover-link > .cover-lift { transform: translateY(-12px); }
 .shelf-tag-cell.is-selected .tag, .shelf-tag-cell.is-selected .tag:not(.tag-new):not(.tag-read) { background: var(--fg); color: var(--surface); }
-@media (prefers-reduced-motion: reduce) { .cover-link .cover { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cover-link .cover, .cover-lift { transition: none; } }
 
 /* Boards that opt in (Shelf gap prop) spread their items with a computed gap; the tags use the same one. */
 .shelf-items, .shelf-tags { column-gap: var(--gap, 18px); }
@@ -153,3 +153,84 @@
 .slot-btn { box-sizing: border-box; width: 100%; max-width: 100%; height: 36px; padding: 0 6px; font-size: 12px; box-shadow: var(--ui-shadow); }
 .slot-btn:focus-visible { outline-offset: -3px; }
 @media (max-width: 720px) { .slot-btn { height: 40px; font-size: 11.5px; padding: 0 2px; letter-spacing: 0; } }
+
+/* ---------- Series bundle: series picture and colour spines ----------
+   With a picture one wide image runs over all spines of the bundle: every spine is a window (overflow hidden) onto the same
+   image, which is as wide as the bundle, as tall as the shelf and shifted left by the spine's own place (--x), so the slices
+   line up across the gaps. --spine-bw is the spine's border width: the image is positioned from the padding box.
+   Without one, each spine takes the colour of its volume's cover (--c, set per spine; the theme's palette colour where the
+   volume has none) and carries the title, the number and a round mark cut from the first cover. */
+.bundle { --bw: calc(var(--n) * var(--sw) + (var(--n) - 1) * var(--spine-gap)); }
+.v3 { --x: calc(var(--i) * (var(--sw) + var(--spine-gap))); }
+.v3 > .spine.spine-pic { background: var(--surface-2); padding: 0; }
+.spine-slice {
+  position: absolute; bottom: calc(-1 * var(--spine-bw, 0px)); left: calc(-1 * (var(--x) + var(--spine-bw, 0px))); width: var(--bw); height: var(--shelf-h);
+  max-width: none; object-fit: cover; object-position: 50% 50%; filter: var(--spine-pic-filter, none); pointer-events: none; user-select: none;
+}
+.spine-chip {
+  position: absolute; left: 50%; bottom: 6px; translate: -50% 0; z-index: 1; min-width: 16px; height: 16px; padding: 0 2px; box-sizing: border-box;
+  display: grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  background: var(--spine-chip-bg); color: var(--spine-chip-fg); border: var(--spine-chip-border, 0); border-radius: var(--ui-chip-radius);
+}
+@media (max-width: 720px) { .spine-chip { min-width: 14px; height: 14px; font-size: 9px; bottom: 5px; } }
+
+.v3 > .spine.spine-col {
+  --c: var(--a-bg); --cf: var(--a-fg);
+  background: var(--spine-col-bg, var(--c)); color: var(--spine-col-fg, var(--cf));
+}
+.v3:nth-child(even) > .spine.spine-col {
+  --c: color-mix(in srgb, var(--b-bg) calc(var(--spine-alt) * 100%), var(--a-bg));
+  --cf: color-mix(in srgb, var(--b-fg) calc(var(--spine-alt) * 100%), var(--a-fg));
+}
+/* Themes that keep a paper spine put a block of the cover colour on its upper part instead. */
+.spine-tint { display: var(--spine-tint-display, none); position: absolute; left: 0; right: 0; top: 0; height: var(--spine-tint-h, 46%); background: var(--c); border-bottom: var(--spine-tint-line, 0); }
+.spine-col > :not(.spine-tint) { position: relative; z-index: 1; }
+.spine-mark {
+  flex: none; width: 16px; height: 16px; overflow: hidden; border-radius: var(--spine-mark-radius, 50%); box-shadow: var(--spine-mark-ring, 0 0 0 1.5px rgb(255 255 255 / 0.7));
+  background: var(--surface-2);
+}
+.spine-mark img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; filter: var(--spine-pic-filter, none); }
+@media (max-width: 720px) { .spine-mark { width: 13px; height: 13px; } }
+.spine-col .spine-title { flex: 0 1 auto; min-height: 0; margin: auto 0; color: var(--spine-title-fg, currentcolor); background: var(--spine-title-bg, transparent); border: var(--spine-title-border, 0); padding: var(--spine-title-pad, 0); }
+.spine-col .spine-no { margin-top: auto; }
+.spine-col .spine-title + .spine-no { margin-top: 0; }
+
+/* ---------- Reading traces on covers standing frontal ----------
+   Finished: a dog-ear on the side away from the spine, soft dark edges, a little less colour, a tilt below one degree (--tilt, from
+   the id). Being read: a ribbon that peeks out above the book and hangs below it, at the same place close to the spine (left,
+   right for manga: .tr-rtl). Untouched: crisp, with a faint sheen. The wrapper lifts on hover instead of the cover, so
+   the ribbon goes with it. Colours come from tokens (--ribbon, --wear, --ear-*, --sheen-bg, --tr-read-filter, --cover-drop). */
+.cover-lift { position: relative; display: block; width: 100%; height: 100%; }
+.cover-lift > .cover { position: relative; z-index: 2; }
+.tr-read { --ear: 16px; rotate: var(--tilt, 0deg); transform-origin: 50% 100%; filter: var(--cover-drop, none); }
+.tr-read > .cover { box-shadow: none; clip-path: polygon(0 0, calc(100% - var(--ear)) 0, 100% var(--ear), 100% 100%, 0 100%); }
+.tr-read.tr-rtl > .cover { clip-path: polygon(var(--ear) 0, 100% 0, 100% 100%, 0 100%, 0 var(--ear)); }
+/* Manga: the spine is on the right, so the fold shading and the rounded corners mirror with the dog-ear and ribbon. */
+.tr-rtl > .cover { border-radius: var(--cover-radius-rtl, var(--cover-radius)); }
+.tr-rtl .cover-fold { transform: scaleX(-1); }
+.tr-read .cover img { filter: var(--tr-read-filter, none); }
+.tr-ear {
+  position: absolute; z-index: 3; top: 0; right: 0; width: var(--ear); height: var(--ear); pointer-events: none;
+  background: linear-gradient(225deg, transparent 50%, var(--ear-a) 50%, var(--ear-b) 100%); border-left: var(--ear-line, 0); border-bottom: var(--ear-line, 0);
+  filter: drop-shadow(-1px 1px 1px rgb(0 0 0 / 0.25)); box-sizing: border-box;
+}
+.tr-rtl .tr-ear { right: auto; left: 0; background: linear-gradient(135deg, transparent 50%, var(--ear-a) 50%, var(--ear-b) 100%); border-left: 0; border-right: var(--ear-line, 0); filter: drop-shadow(1px 1px 1px rgb(0 0 0 / 0.25)); }
+.tr-wear {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, var(--wear) 0, transparent 7px), linear-gradient(0deg, var(--wear) 0, transparent 6px), linear-gradient(180deg, var(--wear) 0, transparent 5px),
+    repeating-linear-gradient(90deg, transparent 0 10px, rgb(255 255 255 / 0.1) 10px 11px, transparent 11px 23px);
+}
+.tr-rtl .tr-wear { background: linear-gradient(270deg, var(--wear) 0, transparent 7px), linear-gradient(0deg, var(--wear) 0, transparent 6px), linear-gradient(180deg, var(--wear) 0, transparent 5px), repeating-linear-gradient(90deg, transparent 0 10px, rgb(255 255 255 / 0.1) 10px 11px, transparent 11px 23px); }
+.tr-sheen { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--sheen-bg); }
+.tr-ribbon, .tr-ribbon-top { position: absolute; z-index: 1; left: 14%; width: var(--ribbon-w, 8px); background: var(--ribbon); box-shadow: var(--ribbon-edge, inset -2px 0 0 rgb(0 0 0 / 0.18)); pointer-events: none; }
+.tr-rtl .tr-ribbon, .tr-rtl .tr-ribbon-top { left: auto; right: 14%; }
+.tr-ribbon-top { top: -7px; height: 16px; border-radius: 2px 2px 0 0; }
+.tr-ribbon { bottom: -22px; height: 36px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+@media (max-width: 720px) { .tr-read { --ear: 13px; } .tr-ribbon { bottom: -18px; height: 30px; } }
+
+/* Caption title above the tag: one line, as wide as the item, centred. Rows are measured, so the extra line needs no fixed height. */
+.shelf-tag-cell .cap-title { box-sizing: border-box; display: block; max-width: 100%; width: 100%; align-self: center; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 12.5px; line-height: 1.3; font-weight: 600; color: var(--fg); }
+@media (max-width: 720px) { .shelf-tag-cell .cap-title { font-size: 11.5px; } }
+.shelf-tag-cell.is-selected .cap-title { color: var(--fg); }
+/* With a title above it, the tag no longer hangs from the board: close its top edge */
+.shelf-tag-cell .cap-title ~ .tag { border-top: var(--tag-border); }

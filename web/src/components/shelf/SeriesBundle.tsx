@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Series } from '../../api'
 import { Cover } from './Cover'
 import { COMPACT_QUERY, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia } from './spines'
+import { inkOn, validColor } from './traces'
 
 /** Fan geometry per cover step (keep in sync with --spread and --step in shelf.css). */
 const FAN = { wide: { spread: 30, step: 9 }, compact: { spread: 12, step: 5 } }
@@ -20,7 +21,14 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
   const more = series.book_count > shown
   /** Cover of volume k: its own, or the series cover where the volume has none. */
   const cover = (k: number) => series.volume_covers?.[k] || series.cover_url
+  // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones.
+  const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k])
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
+  // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
+  // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from the first cover.
+  const picture = (series.banner ?? 0) > 0 ? `/api/v1/series/${series.id}/banner?v=${series.banner}` : ''
+  const mark = cover(0)
+  const [markFailed, setMarkFailed] = useState(false)
 
   // Side faces are shown (data-turn) while the group is out: from pointer enter until it is back (leave + 320ms).
   const timers = useRef<number[]>([])
@@ -77,6 +85,7 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
       type="button"
       className="bundle"
       style={{ '--n': shown } as CSSProperties}
+      data-pic={picture ? '' : undefined}
       onClick={onOpen}
       onPointerEnter={fan ? enter : undefined}
       onPointerLeave={fan ? leave : undefined}
@@ -90,13 +99,15 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
             const style = {
               '--i': k,
               '--off': k - (shown - 1) / 2,
-              '--hr': SPINE_HEIGHTS[k],
-              '--h': `calc(var(--shelf-h) * ${SPINE_HEIGHTS[k]})`,
+              '--hr': heightOf(k),
+              '--h': `calc(var(--shelf-h) * ${heightOf(k)})`,
               '--a-bg': `var(--spine-${pair(series.id)}-bg)`,
               '--a-fg': `var(--spine-${pair(series.id)}-fg)`,
               '--b-bg': `var(--spine-${pair(series.id + 1)}-bg)`,
               '--b-fg': `var(--spine-${pair(series.id + 1)}-fg)`,
             } as CSSProperties
+            const color = validColor(series.volume_colors?.[k])
+            const spineStyle = color ? ({ '--c': color, '--cf': inkOn(color) } as CSSProperties) : undefined
             return (
               <span key={k} className="v3" style={style}>
                 {fan && armed && (
@@ -108,10 +119,23 @@ export function SeriesBundle({ series, onOpen }: { series: Series; onOpen: () =>
                     </span>
                   </>
                 )}
-                <span className="spine">
-                  <span className="spine-title">{series.title}</span>
-                  <span className="spine-no">{n}</span>
-                </span>
+                {picture ? (
+                  <span className="spine spine-pic">
+                    <img className="spine-slice" src={picture} alt="" loading="lazy" decoding="async" draggable={false} />
+                    <span className="spine-chip">{n}</span>
+                  </span>
+                ) : (
+                  <span className="spine spine-col" style={spineStyle}>
+                    <span className="spine-tint" aria-hidden="true" />
+                    {mark && !markFailed && (
+                      <span className="spine-mark" aria-hidden="true">
+                        <img src={mark} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setMarkFailed(true)} />
+                      </span>
+                    )}
+                    <span className="spine-title">{series.volume_titles?.[k] || t('library.spineVolume', { n: k + 1 })}</span>
+                    <span className="spine-no">{n}</span>
+                  </span>
+                )}
               </span>
             )
           })}

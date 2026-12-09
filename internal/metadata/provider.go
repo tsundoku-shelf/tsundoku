@@ -27,6 +27,9 @@ type Capabilities struct {
 	BookSearch   bool `json:"book_search"`   // SearchBook / GetBook (single volumes or books)
 	ISBNLookup   bool `json:"isbn_lookup"`   // SearchBook honors Query.ISBN
 	VolumeCovers bool `json:"volume_covers"` // series metadata lists volumes with their own cover
+	// Banner: the provider can name a wide picture for a series (see BannerFinder). Such a provider needs no series or
+	// book search; it takes no part in matching.
+	Banner bool `json:"banner"`
 	// SeriesViaBooks is set by the registry (never by a provider) on a book provider whose
 	// SeriesSearch is emulated with its book search; see seriesfallback.go.
 	SeriesViaBooks bool `json:"series_via_books"`
@@ -141,6 +144,13 @@ var (
 	ErrNotFound    = errors.New("metadata: not found at the provider")
 )
 
+// BannerFinder is implemented by providers that know a wide picture (banner) of a series without matching it:
+// they look the series up by its titles. The result is a URL, or "" if there is none. It is only asked when the series
+// has no better picture (see Service.findBanner).
+type BannerFinder interface {
+	FindBanner(ctx context.Context, q Query) (string, error)
+}
+
 // Env is what a provider factory gets.
 type Env struct {
 	Client      *Client
@@ -157,8 +167,9 @@ type Factory struct {
 // Query is what we know about the thing we look for.
 type Query struct {
 	MediaType    MediaType
-	Title        string // series title for SearchSeries, volume title for SearchBook
-	SeriesTitle  string // SearchBook: the series the volume belongs to, if any
+	Title        string   // series title for SearchSeries, volume title for SearchBook
+	AltTitles    []string // other titles of the series, where known (series only)
+	SeriesTitle  string   // SearchBook: the series the volume belongs to, if any
 	Authors      []string
 	Year         int
 	ISBN         string // normalized ISBN-13 if known
@@ -269,7 +280,9 @@ type SeriesMetadata struct {
 	Common
 	Status       string // ongoing, ended, hiatus, cancelled
 	TotalVolumes int
-	Volumes      []VolumeMetadata // per-volume details where the provider has them
+	// BannerURL is a wide picture of the series (AniList bannerImage), shown behind the series page header. Optional.
+	BannerURL string
+	Volumes   []VolumeMetadata // per-volume details where the provider has them
 }
 
 // VolumeMetadata is a volume listed inside SeriesMetadata.

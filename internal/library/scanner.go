@@ -143,6 +143,7 @@ type item struct {
 	meta  *media.Meta
 	hash  string
 	thumb []byte // encoded JPEG thumbnail; nil if the file has no usable cover
+	color string // dominant colour of the cover ("#rrggbb"), "" if none
 	err   error
 	// ownWrite: the file's metadata is exactly what Tsundoku wrote itself, so the database is
 	// authoritative and only the file's size, modification time and hash are taken over.
@@ -159,6 +160,14 @@ func BookCoverPath(dataDir string, bookID int64) string {
 func BookOriginalCoverPath(dataDir string, bookID int64) string {
 	return filepath.Join(dataDir, "covers", "original", "books", fmt.Sprintf("%d", bookID))
 }
+
+// SeriesBannerPath is where the series picture (banner) is stored: a JPEG scaled to BannerWidth.
+func SeriesBannerPath(dataDir string, seriesID int64) string {
+	return filepath.Join(dataDir, "covers", "banners", fmt.Sprintf("%d.jpg", seriesID))
+}
+
+// BannerWidth is the width series pictures are scaled down to.
+const BannerWidth = 1600
 
 // SeriesCoverPath is where the thumbnail of a series' own cover image (cover.jpg in its folder) is stored.
 func SeriesCoverPath(dataDir string, seriesID int64) string {
@@ -474,6 +483,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	if err := w.applySeriesNFOs(ctx, opt.Force); err != nil {
 		return res, err
 	}
+	if err := w.generateBanners(ctx); err != nil {
+		return res, err
+	}
 	if err := w.run(ctx, func() error {
 		if err := w.applyAuthorNFOs(ctx, authorNFOs, opt.Force); err != nil {
 			return err
@@ -696,6 +708,9 @@ func readItem(kind Kind, j job, authorNFOs map[string]*nfo.Author) item {
 	}
 	if len(it.meta.Cover) > 0 {
 		it.thumb, _ = media.Thumbnail(it.meta.Cover)
+		if it.thumb != nil {
+			it.color = media.DominantColor(it.thumb)
+		}
 		it.meta.Cover = nil // free memory early
 	}
 	return it

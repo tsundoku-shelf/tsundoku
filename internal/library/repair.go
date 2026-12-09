@@ -153,6 +153,7 @@ func removeSeriesIfUnused(ctx context.Context, db execer, dataDir string, id int
 	n, _ := res.RowsAffected()
 	if n > 0 && dataDir != "" {
 		os.Remove(SeriesCoverPath(dataDir, id))
+		os.Remove(SeriesBannerPath(dataDir, id))
 	}
 	return n > 0, nil
 }
