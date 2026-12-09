@@ -1805,6 +1805,7 @@
     "pickVolume": "Band wählen",
     "volumeN": "Band {{n}}",
     "more": "+{{count}}",
+    "moreRows": "+{{count}} weitere",
     "taken": "Band {{n}} ist schon vorhanden.",
     "addToSeries": "Zu Serie hinzufügen",
     "changeSeries": "Serie ändern",

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, type Book, type Library } from '../api'
 import { errorText } from '../pages/errors'
-import { volumesKey, type VolumesStatus } from '../requests'
+import { formatRelease, volumesKey, type VolumesStatus } from '../requests'
 import { ConfirmButton } from './ConfirmButton'
 import { SeriesCombobox, type SeriesChoice } from './SeriesCombobox'
 import { Sheet } from './Sheet'
@@ -77,7 +77,7 @@ function parseNumber(text: string): number | null | 'invalid' {
 
 const FIRST_GAPS = 12
 
-type Offer = { number: number; kind: 'missing' | 'requested' | 'announced' | 'next' | 'current' }
+type Offer = { number: number; kind: 'missing' | 'requested' | 'announced' | 'next' | 'current'; title?: string; date?: string }
 
 /** The numbers worth offering for a series: gaps, requested and announced volumes not on the shelf, the next one. */
 function volumeOffers(vs: VolumesStatus, own: number | null): { offers: Offer[]; occupied: Set<number> } {
@@ -88,7 +88,7 @@ function volumeOffers(vs: VolumesStatus, own: number | null): { offers: Offer[];
   const add = (number: number, kind: Offer['kind']) => {
     if (occupied.has(number) || seen.has(number)) return
     seen.add(number)
-    offers.push({ number, kind })
+    offers.push({ number, kind, title: vs.titles?.[String(number)] })
   }
   if (own !== null) add(own, 'current')
   // Gaps from the metadata plus every whole number below the highest present volume that is not there.
@@ -99,10 +99,14 @@ function volumeOffers(vs: VolumesStatus, own: number | null): { offers: Offer[];
   for (const n of [...gaps].sort((a, b) => a - b)) add(n, 'missing')
   for (const r of vs.requested) add(r.number, 'requested')
   for (const a of vs.announced) add(a.number, 'announced')
+  for (const o of offers) if (o.kind === 'announced') o.date = vs.announced.find((a) => a.number === o.number)?.date
   const top = Math.max(0, ...vs.owned, ...vs.requested.map((r) => r.number))
   add(Math.floor(top) + 1, 'next')
   return { offers, occupied }
 }
+
+/** Rows shown before "+N weitere" when the volumes have titles. */
+const FIRST_ROWS = 6
 
 const KIND_ORDER: Offer['kind'][] = ['current', 'missing', 'requested', 'announced', 'next']
 
@@ -110,6 +114,8 @@ const KIND_ORDER: Offer['kind'][] = ['current', 'missing', 'requested', 'announc
 function VolumePicker({ offers, value, onPick }: { offers: Offer[]; value: number | null; onPick: (n: number) => void }) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
+  // With titles the volumes are told apart by name: one row each, the number in a column, the state at the end.
+  if (offers.some((o) => o.title)) return <VolumeRows offers={offers} value={value} onPick={onPick} />
   const groups = KIND_ORDER.map((kind) => ({ kind, items: offers.filter((o) => o.kind === kind) })).filter((g) => g.items.length > 0)
   return (
     <div className="bm-vols" role="group" aria-label={t('bookManage.pickVolume')}>
@@ -144,6 +150,45 @@ function VolumePicker({ offers, value, onPick }: { offers: Offer[]; value: numbe
           </div>
         )
       })}
+    </div>
+  )
+}
+
+const Check = () => (
+  <svg className="bm-row-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+)
+
+/** The offered volumes as a short list: "3  Title  fehlt". Same selected look as the series list. */
+function VolumeRows({ offers, value, onPick }: { offers: Offer[]; value: number | null; onPick: (n: number) => void }) {
+  const { t, i18n } = useTranslation()
+  const [all, setAll] = useState(false)
+  const sorted = [...offers].sort((a, b) => a.number - b.number)
+  // The chosen row stays visible even when it lies beyond the first rows.
+  const limited = !all && sorted.length > FIRST_ROWS + 1
+  const shown = limited ? sorted.filter((o, i) => i < FIRST_ROWS || o.number === value) : sorted
+  return (
+    <div className="bm-rows" role="group" aria-label={t('bookManage.pickVolume')}>
+      {shown.map((o) => {
+        const tag = t(`bookManage.tag.${o.kind}`)
+        const date = o.kind === 'announced' && o.date ? formatRelease(o.date, i18n.language) : ''
+        const state = date ? `${tag} · ${date}` : tag
+        const label = `${t('bookManage.volumeN', { n: o.number })}${o.title ? `: ${o.title}` : ''}, ${state}`
+        return (
+          <button type="button" key={o.number} className="bm-row" aria-pressed={value === o.number} aria-label={label} title={o.title ? `${o.number}: ${o.title}` : undefined} onClick={() => onPick(o.number)}>
+            <span className="bm-row-no">{o.number}</span>
+            <span className={`bm-row-title${o.title ? '' : ' none'}`}>{o.title ?? ''}</span>
+            <span className="bm-row-state">{state}</span>
+            <Check />
+          </button>
+        )
+      })}
+      {limited && (
+        <button type="button" className="bm-rows-more" aria-label={t('bookManage.moreLabel', { count: sorted.length - shown.length })} onClick={() => setAll(true)}>
+          {t('bookManage.moreRows', { count: sorted.length - shown.length })}
+        </button>
+      )}
     </div>
   )
 }

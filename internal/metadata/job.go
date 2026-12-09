@@ -260,7 +260,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			}
 			f, common = md.Fields(), &md.Common
 			if len(md.Volumes) > 0 {
-				vols = append(vols, providerVolumes{a.Info.ID, md.Volumes})
+				vols = append(vols, providerVolumes{provider: a.Info.ID, series: md.Title, list: md.Volumes})
 			}
 		} else {
 			md, err := a.Provider.GetBook(ctx, a.externalID)

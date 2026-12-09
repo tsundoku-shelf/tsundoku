@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -76,6 +77,7 @@ type volumesStatusJSON struct {
 	CheckedAt  *string               `json:"checked_at"` // when the providers were last read
 	Owned      []float64             `json:"owned"`
 	Missing    []float64             `json:"missing"`
+	Titles     map[string]string     `json:"titles"` // volume number ("3", "10.5") to its title, where known
 	Requested  []requestedVolumeJSON `json:"requested"`
 	Announced  []announcedJSON       `json:"announced"`
 	Watched    bool                  `json:"watched"`
@@ -101,7 +103,7 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plan := v.Plan(time.Now().UTC())
-	out := volumesStatusJSON{SeriesID: ref.ID, Owned: nonNilF(v.Owned), Missing: nonNilF(plan.Missing), Requested: []requestedVolumeJSON{},
+	out := volumesStatusJSON{SeriesID: ref.ID, Owned: nonNilF(v.Owned), Missing: nonNilF(plan.Missing), Titles: map[string]string{}, Requested: []requestedVolumeJSON{},
 		Announced: []announcedJSON{}, Watched: watch != nil, CanWatch: isStaff(u), AutoStatus: startStatus(u)}
 	if v.Info.Total > 0 {
 		out.Total = &v.Info.Total
@@ -111,6 +113,9 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if watch != nil && isStaff(u) {
 		out.WatchedBy = watch.UserName
+	}
+	for n, title := range v.Info.Titles {
+		out.Titles[strconv.FormatFloat(n, 'f', -1, 64)] = title
 	}
 	for _, k := range plan.Announced {
 		out.Announced = append(out.Announced, announcedJSON{Number: k.Number, Date: k.Date})

@@ -22,9 +22,10 @@ type volStatus struct {
 		Number float64 `json:"number"`
 		Date   string  `json:"date"`
 	} `json:"announced"`
-	Watched   bool   `json:"watched"`
-	WatchedBy string `json:"watched_by"`
-	CanWatch  bool   `json:"can_watch"`
+	Watched   bool              `json:"watched"`
+	WatchedBy string            `json:"watched_by"`
+	CanWatch  bool              `json:"can_watch"`
+	Titles    map[string]string `json:"titles"`
 }
 
 // volumesFixture: series 1 "Berserk" (manga library 1) owns volumes 1, 2 and 4 and has 6 volumes in
@@ -38,7 +39,7 @@ func volumesFixture(t *testing.T) (ts *testServer, admin, librarian, limited, re
 			(10, 1, 1, '/lib/manga/b2.cbz', 'cbz', 'Berserk v02', 2, 1), (11, 1, 1, '/lib/manga/b4.cbz', 'cbz', 'Berserk v04', 4, 1),
 			(12, 1, 1, '/lib/manga/b45.cbz', 'cbz', 'Berserk v04.5', 4.5, 1)`,
 		`UPDATE series SET total_volumes = 6, volumes_checked_at = datetime('now') WHERE id = 1`,
-		`INSERT INTO series_known_volumes (series_id, number, release_date, provider) VALUES (1, 7, '2999-01-06', 'fake')`,
+		`INSERT INTO series_known_volumes (series_id, number, release_date, provider, title) VALUES (1, 7, '2999-01-06', 'fake', 'Die Eklipse'), (1, 3, '', 'fake', 'Der Schwarze Schwertkämpfer'), (1, 4.5, '', 'fake', '')`,
 	} {
 		if _, err := ts.db.Exec(q); err != nil {
 			t.Fatal(err)
@@ -61,6 +62,9 @@ func TestVolumesStatus(t *testing.T) {
 	if len(v.Announced) != 1 || v.Announced[0].Number != 7 || v.Announced[0].Date != "2999-01-06" {
 		t.Fatalf("announced: %+v", v.Announced)
 	}
+	if len(v.Titles) != 2 || v.Titles["3"] != "Der Schwarze Schwertkämpfer" || v.Titles["7"] != "Die Eklipse" {
+		t.Fatalf("titles: %+v", v.Titles)
+	}
 	if v.Watched || v.CanWatch {
 		t.Fatalf("reader: %+v", v)
 	}
@@ -68,7 +72,7 @@ func TestVolumesStatus(t *testing.T) {
 		t.Fatalf("admin: %+v", v)
 	}
 	// A series without volume information has no gaps.
-	if v := volumes(t, reader, 2, http.StatusOK); len(v.Missing) != 0 || v.Total != nil {
+	if v := volumes(t, reader, 2, http.StatusOK); len(v.Missing) != 0 || v.Total != nil || v.Titles == nil || len(v.Titles) != 0 {
 		t.Fatalf("unknown total: %+v", v)
 	}
 	volumes(t, reader, 99, http.StatusNotFound)

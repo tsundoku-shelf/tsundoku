@@ -682,7 +682,8 @@ func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
 	}
 	md := berserk()
 	md.Volumes = []metadata.VolumeMetadata{
-		{Number: 1}, {Number: 41, ReleaseDate: "2999-05-01"}, {Number: 10.5, ReleaseDate: "2001-01-01"}, {Number: 0},
+		{Number: 1, Title: "Berserk, Vol. 1"}, {Number: 41, Title: "Berserk, Vol. 41: The Hawk", ReleaseDate: "2999-05-01"}, {Number: 10.5, ReleaseDate: "2001-01-01"}, {Number: 0},
+		{Number: 1, Title: "The Black Swordsman"}, {Number: 2, Title: "Berserk"},
 	}
 	e.enable(metadatatest.New("anilist").AddSeries(md))
 	e.start()
@@ -690,8 +691,12 @@ func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.idle()
-	if got := e.str(`SELECT group_concat(trim(trim(number, '0'), '.') || '@' || release_date, ' ') FROM (SELECT * FROM series_known_volumes ORDER BY number)`); got != "1@ 10.5@2001-01-01 41@2999-05-01" {
+	if got := e.str(`SELECT group_concat(trim(trim(number, '0'), '.') || '@' || release_date, ' ') FROM (SELECT * FROM series_known_volumes ORDER BY number)`); got != "1@ 2@ 10.5@2001-01-01 41@2999-05-01" {
 		t.Errorf("known volumes: %q", got)
+	}
+	// Boilerplate titles are dropped, the first meaningful title per number stays, the series name alone is none.
+	if got := e.str(`SELECT group_concat(trim(trim(number, '0'), '.') || '=' || title, '|') FROM (SELECT * FROM series_known_volumes ORDER BY number)`); got != "1=The Black Swordsman|2=|10.5=|41=The Hawk" {
+		t.Errorf("known volume titles: %q", got)
 	}
 	if got := e.str(`SELECT volumes_checked_at IS NOT NULL FROM series WHERE id = 1`); got != "1" {
 		t.Errorf("volumes_checked_at: %q", got)

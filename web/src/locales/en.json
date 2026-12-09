@@ -1805,6 +1805,7 @@
     "pickVolume": "Choose volume",
     "volumeN": "Volume {{n}}",
     "more": "+{{count}}",
+    "moreRows": "+{{count}} more",
     "taken": "Volume {{n}} is already in the series.",
     "addToSeries": "Add to series",
     "changeSeries": "Change series",

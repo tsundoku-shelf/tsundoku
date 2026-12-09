@@ -309,6 +309,8 @@ export type VolumesStatus = {
   owned: number[]
   /** Released volumes that are neither on the shelf nor requested. */
   missing: number[]
+  /** Titles of the known volumes by number ("3", "10.5"); volumes without a known title are left out. */
+  titles?: Record<string, string>
   requested: { number: number; request_id: number; status: RequestStatus; progress: number | null; mine: boolean }[]
   announced: { number: number; date: string }[]
   watched: boolean
