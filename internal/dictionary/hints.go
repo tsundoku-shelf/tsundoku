@@ -22,8 +22,8 @@ import (
 // into hints(word_norm, hint). At read time the thresholds below decide which words get one.
 
 const (
-	maxHintLen   = 32 // bytes
-	maxHintWords = 5
+	maxHintLen   = 40 // bytes
+	maxHintWords = 6
 	// A synonym is only used if it is clearly more common than the word and common enough in itself.
 	synonymMargin = 1.0
 	synonymMinZ   = 3.0
@@ -31,15 +31,13 @@ const (
 	unknownZipf = 0.0
 	// An unknown word is only hinted if it looks like a real word.
 	minUnknownLen = 4
-	// A complete phrase (a gloss with a relative clause, "wer jemanden rettet") may be a bit longer.
-	maxPhraseLen   = 40 // bytes
-	maxPhraseWords = 6
 	// Two readings of a word whose lemmas are this close in Zipf are too close to call: no hint.
 	ambiguityMargin = 0.5
 	// hintsVersion is stored in meta.hints. 1: first version; 2: casefolded frequencies, no cut before
-	// relative clauses, no pronoun-only hints. Older installs keep working (the reading side
-	// compensates) but are reported as outdated.
-	hintsVersion = 2
+	// relative clauses, no pronoun-only hints; 3: hints are complete phrases or nothing (see
+	// hintFromGloss). Older installs keep working (the reading side compensates) but are reported as
+	// outdated.
+	hintsVersion = 3
 )
 
 // HintLevels maps the reader's level (1..5) to the Zipf threshold: words rarer than this get a
@@ -149,63 +147,6 @@ func rewriteWer(g string) (string, bool) {
 	return "", false
 }
 
-// hintFromGloss shortens a gloss to a few words: leading "(tags)" are dropped and the text is cut at
-// the first ";", "," or "(". A comma before a relative pronoun is never a cut ("jemand, der ..."
-// would be left as "jemand"): "jemand, der X" becomes "wer X", other such glosses are used whole if
-// they are short enough, or not at all. It returns "" if nothing short and clear is left.
-func hintFromGloss(gloss, wordNorm string) string {
-	g := strings.TrimSpace(gloss)
-	// Leading markers: "(transitive) to walk" and "[1] Haus".
-	for {
-		switch {
-		case strings.HasPrefix(g, "("):
-			if i := strings.Index(g, ")"); i > 0 {
-				g = strings.TrimSpace(g[i+1:])
-				continue
-			}
-		case strings.HasPrefix(g, "["):
-			if i := strings.Index(g, "]"); i > 0 {
-				g = strings.TrimSpace(g[i+1:])
-				continue
-			}
-		}
-		break
-	}
-	if i := strings.IndexAny(g, ";([:"); i >= 0 {
-		g = g[:i]
-	}
-	g = strings.TrimSpace(g)
-	maxLen, maxWords := maxHintLen, maxHintWords
-	if hasRelativeComma(g) {
-		if w, ok := rewriteWer(g); ok {
-			g = w
-		}
-		maxLen, maxWords = maxPhraseLen, maxPhraseWords
-	} else if i := strings.Index(g, ","); i >= 0 {
-		g = g[:i]
-	}
-	g = strings.Trim(strings.TrimSpace(g), ".!?\"'„“«», ")
-	if g == "" || len(g) > maxLen || utf8.RuneCountInString(g) < 2 {
-		return ""
-	}
-	if len(strings.Fields(g)) > maxWords {
-		return ""
-	}
-	low := strings.ToLower(g)
-	for _, p := range badGlossPrefixes {
-		if strings.HasPrefix(low, p) {
-			return ""
-		}
-	}
-	if strings.Contains(low, wordNorm) && len(wordNorm) >= 4 {
-		return ""
-	}
-	if isWeakHint(g) {
-		return ""
-	}
-	return g
-}
-
 // hintFromSynonyms picks the most common synonym of one or two words that is clearly more common
 // than the word itself.
 func hintFromSynonyms(syns []string, wordNorm string, zipf map[string]float32) string {
@@ -270,7 +211,7 @@ func buildFreq(ctx context.Context, tx *sql.Tx, zipf map[string]float32) error {
 
 // buildHints fills hints from hint_src and drops hint_src. Names are skipped; of a word with several
 // entries the first one that is not a name decides.
-func buildHints(ctx context.Context, tx *sql.Tx, zipf map[string]float32) (int64, error) {
+func buildHints(ctx context.Context, tx *sql.Tx, lang string, zipf map[string]float32) (int64, error) {
 	if _, err := tx.ExecContext(ctx, `CREATE TABLE hints (word_norm TEXT PRIMARY KEY, hint TEXT NOT NULL) WITHOUT ROWID`); err != nil {
 		return 0, err
 	}
@@ -298,7 +239,7 @@ func buildHints(ctx context.Context, tx *sql.Tx, zipf map[string]float32) (int64
 		}
 		h := hintFromSynonyms(list, wn, zipf)
 		if h == "" {
-			h = hintFromGloss(gloss, wn)
+			h = hintFromGloss(gloss, wn, pos, lang)
 		}
 		if h != "" && Normalize(h) != wn {
 			out = append(out, hint{wn, h})

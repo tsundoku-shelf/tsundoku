@@ -131,17 +131,33 @@ The numbers are `HintLevels` in `internal/dictionary/hints.go`. Words that are n
 ### Where the hints come from
 
 While installing, each headword (proper names are skipped; of several entries of a word the first that is no name
-counts) gets at most one hint of up to 32 bytes and five words:
+counts) gets at most one hint of up to 40 bytes and six words:
 
 1. a synonym (`synonyms` of the senses or of the entry) of one or two words that is clearly more common: its Zipf
    value is at least the word's plus 1 and at least 3. The most common such synonym wins.
-2. otherwise the first plain meaning (not an inflected form, not obsolete, archaic, dialectal or vulgar), leading
-   "(tags)" removed and cut at the first `;`, `,` or `(`, if what is left is short; meanings such as "plural of ..."
-   or "abbreviation of ..." are not used. A comma before a relative pronoun (German der, die, das, welcher, dem, den,
-   deren, dessen, wo, wer, was; English who, which, that, whose) is never a cut, because it would leave a bare
-   fragment ("jemand, der jemanden oder etwas rettet" must not become "jemand"). Such a definition is rewritten
-   when it has the common German shape ("jemand/Person, der/die X" becomes "wer X", "etwas, das X" becomes "was X":
-   "wer jemanden oder etwas rettet"), otherwise used whole if it is at most 40 bytes and six words, otherwise dropped.
+2. otherwise the first plain meaning (not an inflected form, not obsolete, archaic, dialectal or vulgar; meanings such
+   as "plural of ..." or "abbreviation of ..." are not used), shortened to **a complete phrase or nothing** (never a
+   fragment such as "An unspecified" from "An unspecified, absurdly large number (of)."), by `hintFromGloss`
+   (`internal/dictionary/hintgloss.go`):
+   1. Clean: parentheticals and `[1]` markers are removed anywhere, the gloss is cut at the first `;` or `:`, trailing
+      punctuation and a leading article followed by more words (a, an, the, ein, eine, der, die, das, ...) are dropped.
+   2. A relative clause is never cut off: "jemand/Person, der/die X" becomes "wer X", "etwas, das X" becomes "was X"
+      ("wer jemanden oder etwas rettet"); other glosses with ", der/die/das/wo/who/which/that ..." are used whole if they
+      fit, otherwise dropped.
+   3. If the whole cleaned text fits and is a complete phrase, it is the hint ("unspecified, absurdly large number",
+      "having great weight, size or importance", "tired, exhausted").
+   4. Otherwise commas separate a list of alternatives: the leading items that are each a complete phrase and fit are
+      used ("tired, exhausted, worn out, spent, ..." becomes "tired, exhausted").
+   5. Otherwise the gloss is compressed: the longest complete phrase that fits, from the start, or (nouns) after
+      dropping leading adjectives/adverbs, and not ending before an "and"/"or" ("large, heavy, slow-moving animal" from
+      "A large, heavy, slow-moving animal of the family ..."; "to delay or linger" is kept with "to").
+   6. Otherwise no hint.
+
+   "Complete" is decided with the part-of-speech tagger (de or en, the language of the dictionary; the gloss is tagged
+   as a phrase): the phrase has a head word that suits the entry's part of speech (noun: NOUN/PROPN; verb: VERB/AUX;
+   adjective: ADJ, VERB or NOUN, as in "having great weight"; adverb similarly; unknown: any content word), does not
+   start with a conjunction and does not end with a determiner, preposition, conjunction, pronoun, auxiliary or
+   particle, nor, for a noun, with an adjective or adverb. Without a tagger only a gloss that fits whole is used.
 3. otherwise no hint.
 
 A hint that consists only of pronouns, indefinite words and articles ("jemand", "etwas", "someone", "a person",
@@ -192,9 +208,9 @@ shown; "Die Wand ist weiß": ADJ, the colour.
 
 ### Reinstall
 
-The hints are built while installing, so the better glosses (relative clauses, no pronoun-only hints) need a
+The hints are built while installing, so the better glosses (relative clauses, no pronoun-only hints, complete phrases instead of fragments) need a
 reinstall. The frequency lookup and the choice between readings happen when reading, so they also fix a dictionary
-installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 2 (`hintsVersion`).
+installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 3 (`hintsVersion`; 3 = hints are complete phrases or nothing).
 `GET /dictionaries` reports it as `hints_outdated: true` and the page says "Word hints were built by an older version.
 Reinstall for improved hints." The hints keep working meanwhile (a useless stored "jemand" is simply not shown). The context features (tagging, ranking of
 readings and senses) need no new data in the dictionary file: no schema change, no reinstall, and they work for dictionaries
