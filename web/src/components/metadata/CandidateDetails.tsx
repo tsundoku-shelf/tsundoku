@@ -1,9 +1,10 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { providerName, type Candidate, type TargetType } from '../../metadata'
+import { providerName, useCandidateDetails, withDetails, type Candidate, type TargetType } from '../../metadata'
 import { ExternalIcon, InfoIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
+import { Summary } from '../Summary'
 
 /** A score as a subtle bar with the percentage. */
 export function Score({ value }: { value: number }) {
@@ -59,9 +60,11 @@ const Chips = ({ items }: { items: string[] }) => (
  * One compact candidate: cover, title, authors, chips, score, the action and a Details button.
  * A click on the card (not on a button) opens the same details.
  */
-export function CandidateRow({ c, kind, provider, best = false, actions, sheetActions, stacked = false }: {
+export function CandidateRow({ c, kind, targetId, provider, best = false, actions, sheetActions, stacked = false }: {
   c: Candidate
   kind: TargetType
+  /** The series or book the candidate is for; the details are asked for in its name. */
+  targetId: number
   provider?: string
   best?: boolean
   /** Buttons next to the card. */
@@ -102,14 +105,17 @@ export function CandidateRow({ c, kind, provider, best = false, actions, sheetAc
           {t('metadata.cand.details')}
         </button>
       </div>
-      {open && <CandidateSheet c={c} kind={kind} provider={provider} stacked={stacked} onClose={close} footer={sheetActions(close)} />}
+      {open && <CandidateSheet c={c} kind={kind} targetId={targetId} provider={provider} stacked={stacked} onClose={close} footer={sheetActions(close)} />}
     </div>
   )
 }
 
 /** Everything we know about a candidate, in a sheet. */
-export function CandidateSheet({ c, kind, provider, stacked, onClose, footer }: { c: Candidate; kind: TargetType; provider?: string; stacked: boolean; onClose: () => void; footer: ReactNode }) {
+export function CandidateSheet({ c: found, kind, targetId, provider, stacked, onClose, footer }: { c: Candidate; kind: TargetType; targetId: number; provider?: string; stacked: boolean; onClose: () => void; footer: ReactNode }) {
   const { t, i18n } = useTranslation()
+  // The search list only has an excerpt; the full record arrives while the sheet is open.
+  const details = useCandidateDetails(kind, targetId, found)
+  const c = withDetails(found, details.data)
   const name = provider ?? providerName(c.provider)
   const alts = (c.alt_titles ?? []).filter((a) => a !== c.title)
   const facts: [string, string][] = []
@@ -146,9 +152,9 @@ export function CandidateSheet({ c, kind, provider, stacked, onClose, footer }: 
         ))}
       </dl>
       {c.summary && (
-        <section className="cs-summary">
+        <section className={details.isPending ? 'cs-summary loading' : 'cs-summary'} aria-busy={details.isPending}>
           <h3>{t('metadata.cand.summary')}</h3>
-          <p>{c.summary}</p>
+          <Summary text={c.summary} clamp={false} />
         </section>
       )}
       {safeUrl && (
