@@ -12,6 +12,8 @@
 {"word": "Qux", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Dummy"]}]}
 {"word": "Ross", "lang": "Deutsch", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Pferd"], "tags": ["obsolete"]}, {"glosses": ["Plural von Ros"]}]}
 {"redirect": "Hunde", "from": "Hündchen"}
-{"word": "go", "lang": "Englisch", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["fortbewegen"]}]}
+{"word": "go", "lang": "Englisch", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["gehen, fahren"]}, {"glosses": ["funktionieren (Maschine)"]}]}
+{"word": "to walk", "lang": "Englisch", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["zu Fuß gehen, wandern, spazieren"]}]}
+{"word": "went", "lang": "Englisch", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["Präteritum von go"], "form_of": [{"word": "go"}]}]}
 {"word": "ice cream", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Eiscreme"]}]}
 this line is not json but mentions "lang_code": "de"

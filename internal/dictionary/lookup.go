@@ -51,6 +51,12 @@ type Result struct {
 	FormOf      *FormOf      `json:"form_of,omitempty"`
 	Compound    *Compound    `json:"compound,omitempty"`
 	Attribution *Attribution `json:"attribution,omitempty"`
+
+	// Set when a target language was asked for (Service.LookupTarget): the translation of the word
+	// into it, with the attribution of the Wiktionary it comes from.
+	Target                 string       `json:"target,omitempty"`
+	Translations           []TransGroup `json:"translations,omitempty"`
+	TranslationAttribution *Attribution `json:"translation_attribution,omitempty"`
 }
 
 // Store is a read-only dictionary file.
@@ -60,7 +66,8 @@ type Store struct {
 	byWord  *sql.Stmt
 	hasWord *sql.Stmt
 	formsOf *sql.Stmt
-	hints   *hintStmts // nil if installed before word hints existed
+	hints   *hintStmts  // nil if installed before word hints existed
+	trans   *transStmts // nil if installed before translations existed
 }
 
 // OpenStore opens the dictionary file of a language read-only.
@@ -87,6 +94,7 @@ func OpenStore(lang, path string) (*Store, error) {
 		return nil, err
 	}
 	s.prepareHints()
+	s.prepareTrans()
 	return s, nil
 }
 
@@ -188,7 +196,7 @@ func (s *Store) viaForms(ctx context.Context, form, display string) (*Result, er
 
 // Lookup finds a word. The context (the sentence) is accepted for later use and ignored today.
 func (s *Store) Lookup(ctx context.Context, raw, _ string) (*Result, error) {
-	display := strings.TrimFunc(strings.TrimSpace(raw), func(r rune) bool { return !isWordRune(r) })
+	display := queryDisplay(raw)
 	norm := Normalize(raw)
 	res := &Result{Lang: s.lang, Query: display, Entries: []Entry{}}
 	if norm == "" {
@@ -372,4 +380,9 @@ func (s *Store) knownWithFuge(ctx context.Context, w string) string {
 		}
 	}
 	return ""
+}
+
+// queryDisplay is the word as shown: without the punctuation around it.
+func queryDisplay(raw string) string {
+	return strings.TrimFunc(strings.TrimSpace(raw), func(r rune) bool { return !isWordRune(r) })
 }

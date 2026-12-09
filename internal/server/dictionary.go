@@ -35,6 +35,12 @@ func dictionaryError(w http.ResponseWriter, err error) {
 		writeErrorCode(w, http.StatusNotFound, "not_installed", "the dictionary for this language is not installed")
 	case errors.Is(err, dictionary.ErrNoHints):
 		writeErrorCode(w, http.StatusConflict, "hints_unavailable", "reinstall the dictionary to get word hints")
+	case errors.Is(err, dictionary.ErrTargetNotInstalled):
+		writeErrorCode(w, http.StatusNotFound, "target_not_installed", "the dictionary of the target language is not installed")
+	case errors.Is(err, dictionary.ErrNoTranslations):
+		writeErrorCode(w, http.StatusConflict, "translations_unavailable", "reinstall the dictionary of the target language to get translations")
+	case errors.Is(err, dictionary.ErrSameLanguage):
+		writeErrorCode(w, http.StatusBadRequest, "same_language", "the target language is the language of the word")
 	case errors.Is(err, dictionary.ErrBusy):
 		writeErrorCode(w, http.StatusConflict, "busy", "the dictionary is being installed")
 	case errors.Is(err, dictionary.ErrNotRunning):
@@ -55,7 +61,7 @@ func (a *dictionaryAPI) lookup(w http.ResponseWriter, r *http.Request) {
 	if len(sentence) > 2000 {
 		sentence = sentence[:2000]
 	}
-	res, err := a.svc.Lookup(r.Context(), q.Get("lang"), word, sentence)
+	res, err := a.svc.LookupTarget(r.Context(), q.Get("lang"), q.Get("target"), word, sentence)
 	if err != nil {
 		dictionaryError(w, err)
 		return
@@ -71,6 +77,9 @@ func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 		Lang  string   `json:"lang"`
 		Words []string `json:"words"`
 		Level int      `json:"level"`
+		// Mode is "explain" (default) or "translate"; Target is the language of the translations.
+		Mode   string `json:"mode"`
+		Target string `json:"target"`
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
 	if err := dec.Decode(&req); err != nil {
@@ -85,7 +94,17 @@ func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "too many words (at most 2000)")
 		return
 	}
-	hints, err := a.svc.Hints(r.Context(), req.Lang, req.Words, req.Level)
+	var hints map[string]string
+	var err error
+	switch req.Mode {
+	case "", "explain":
+		hints, err = a.svc.Hints(r.Context(), req.Lang, req.Words, req.Level)
+	case "translate":
+		hints, err = a.svc.TranslationHints(r.Context(), req.Lang, req.Target, req.Words, req.Level)
+	default:
+		writeError(w, http.StatusBadRequest, "mode must be explain or translate")
+		return
+	}
 	if err != nil {
 		dictionaryError(w, err)
 		return

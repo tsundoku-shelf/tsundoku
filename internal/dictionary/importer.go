@@ -29,6 +29,7 @@ type Stats struct {
 	Entries int64
 	Forms   int64
 	Skipped int64 // records of the language that could not be used
+	Trans   int64 // translation rows (words of the other languages, see translate.go)
 }
 
 // Progress is reported every few thousand records.
@@ -51,6 +52,7 @@ type rec struct {
 		Synonyms []struct {
 			Word string `json:"word"`
 		} `json:"synonyms"`
+		Translations []recTranslation `json:"translations"`
 	} `json:"senses"`
 	Forms []struct {
 		Form string   `json:"form"`
@@ -59,6 +61,21 @@ type rec struct {
 	Synonyms []struct {
 		Word string `json:"word"`
 	} `json:"synonyms"`
+	Translations []recTranslation `json:"translations"`
+}
+
+// recTranslation is an item of translations[] of an entry or sense.
+type recTranslation struct {
+	LangCode string `json:"lang_code"`
+	Code     string `json:"code"`
+	Word     string `json:"word"`
+}
+
+func (t recTranslation) lang() string {
+	if t.LangCode != "" {
+		return t.LangCode
+	}
+	return t.Code
 }
 
 // SenseJSON is one sense as stored in entries.senses_json.
@@ -73,6 +90,7 @@ CREATE TABLE entries (id INTEGER PRIMARY KEY, word TEXT NOT NULL, word_norm TEXT
 CREATE TABLE forms_raw (form_norm TEXT NOT NULL, lemma_norm TEXT NOT NULL, tags TEXT NOT NULL);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE hint_src (entry_id INTEGER PRIMARY KEY, gloss TEXT NOT NULL, syns TEXT NOT NULL);
+CREATE TABLE trans (src_lang TEXT NOT NULL, tgt_lang TEXT NOT NULL, word_norm TEXT NOT NULL, pos TEXT NOT NULL, glosses_json TEXT NOT NULL);
 `
 
 const finish = `
@@ -81,6 +99,7 @@ INSERT INTO forms SELECT form_norm, lemma_norm, MIN(tags) FROM forms_raw GROUP B
 DROP TABLE forms_raw;
 CREATE INDEX entries_word_norm ON entries (word_norm);
 CREATE INDEX forms_lemma ON forms (lemma_norm);
+CREATE INDEX trans_word ON trans (src_lang, tgt_lang, word_norm);
 `
 
 // Import streams a Wiktextract JSONL dump (gzip is detected by its header) record by record and
@@ -150,10 +169,25 @@ func importDump(ctx context.Context, src io.Reader, lang, dest, source string, p
 		return st, err
 	}
 
-	// Cheap pre-filter: a line that does not mention the language code cannot be a record of it
+	insTrans, err := tx.PrepareContext(ctx, `INSERT INTO trans (src_lang, tgt_lang, word_norm, pos, glosses_json) VALUES (?, ?, ?, ?, ?)`)
+	if err != nil {
+		return st, err
+	}
+	// The records of the other supported languages describe their words in this language: they
+	// become translations into it (translate.go).
+	others := map[string]bool{}
+	for _, l := range Languages {
+		if l.Code != lang {
+			others[l.Code] = true
+		}
+	}
+
+	// Cheap pre-filter: a line that does not mention a language code cannot be a record of it
 	// (the English dump holds all languages, most records are skipped here without parsing).
-	needle1 := []byte(`"lang_code": "` + lang + `"`)
-	needle2 := []byte(`"lang_code":"` + lang + `"`)
+	var needles [][]byte
+	for _, code := range append([]string{lang}, otherCodes(others)...) {
+		needles = append(needles, []byte(`"lang_code": "`+code+`"`), []byte(`"lang_code":"`+code+`"`))
+	}
 	n := 0
 	for {
 		line, rerr := lines.ReadBytes('\n')
@@ -167,7 +201,7 @@ func importDump(ctx context.Context, src io.Reader, lang, dest, source string, p
 					progress(Progress{st.Entries, st.Forms})
 				}
 			}
-			if bytes.Contains(line, needle1) || bytes.Contains(line, needle2) {
+			if containsAny(line, needles) {
 				var rc rec
 				if err := json.Unmarshal(line, &rc); err != nil {
 					st.Skipped++
@@ -178,6 +212,9 @@ func importDump(ctx context.Context, src io.Reader, lang, dest, source string, p
 					if !used {
 						st.Skipped++
 					}
+					st.Trans += convertTranslations(&rc, lang, others, insTrans)
+				} else if others[rc.LangCode] {
+					st.Trans += convertForeign(&rc, rc.LangCode, lang, insTrans)
 				}
 			}
 		}
@@ -194,13 +231,16 @@ func importDump(ctx context.Context, src io.Reader, lang, dest, source string, p
 	if st.Entries == 0 {
 		return st, errors.New("the dump has no usable entries for this language")
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO meta (key, value) VALUES ('lang', ?), ('source', ?)`, lang, source); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO meta (key, value) VALUES ('lang', ?), ('source', ?), ('trans', '1')`, lang, source); err != nil {
 		return st, err
 	}
 	if err := tx.Commit(); err != nil {
 		return st, err
 	}
 	if _, err := conn.ExecContext(ctx, finish); err != nil {
+		return st, err
+	}
+	if err := buildTransHints(ctx, conn); err != nil {
 		return st, err
 	}
 	var forms int64
@@ -411,4 +451,23 @@ func hintSource(rc *rec) (gloss, syns string) {
 		add(x.Word)
 	}
 	return gloss, strings.Join(list, "\n")
+}
+
+func containsAny(line []byte, needles [][]byte) bool {
+	for _, n := range needles {
+		if bytes.Contains(line, n) {
+			return true
+		}
+	}
+	return false
+}
+
+func otherCodes(m map[string]bool) []string {
+	var out []string
+	for _, l := range Languages {
+		if m[l.Code] {
+			out = append(out, l.Code)
+		}
+	}
+	return out
 }

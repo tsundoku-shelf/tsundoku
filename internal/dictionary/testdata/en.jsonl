@@ -2,7 +2,9 @@
 {"word": "go", "lang": "English", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["A turn at something."]}]}
 {"word": "went", "lang": "English", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["simple past tense of go"], "form_of": [{"word": "go"}], "tags": ["form-of", "past"]}]}
 {"word": "walk", "lang": "English", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["To move on foot."]}]}
-{"word": "city", "lang": "English", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["A large settlement."]}]}
+{"word": "city", "lang": "English", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["A large settlement."]}], "translations": [{"lang_code": "de", "lang": "German", "word": "Stadt", "sense": "large settlement"}, {"code": "de", "word": "Gro\u00dfstadt"}, {"lang_code": "fr", "word": "ville"}]}
 {"word": "stop", "lang": "English", "lang_code": "en", "pos": "verb", "senses": [{"glosses": ["To cease moving."]}]}
-{"word": "gehen", "lang": "German", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["to go"]}]}
+{"word": "gehen", "lang": "German", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["to go, walk (move on foot)"]}, {"glosses": ["to work, function"]}]}
+{"word": "Haus", "lang": "German", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["house"]}]}
+{"word": "ging", "lang": "German", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["simple past of gehen"], "form_of": [{"word": "gehen"}]}]}
 {"word": "Gehen", "lang_code": "en", "pos": "name", "senses": []}

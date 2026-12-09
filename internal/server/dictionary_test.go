@@ -92,6 +92,17 @@ func TestDictionaryAPI(t *testing.T) {
 	reader.mustDo("POST", "/api/v1/dictionary/hints", big, http.StatusBadRequest)
 	anon.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach"],"level":2}`, http.StatusUnauthorized)
 
+	// Translations: English words into German need only the German dictionary for the card.
+	rec = reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=en&target=de&word=go", "", http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"translations":[{"pos":"verb","glosses":["gehen, fahren"`) || !strings.Contains(rec.Body.String(), "de.wiktionary.org") {
+		t.Errorf("translation %s", rec.Body)
+	}
+	reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=de&target=en&word=gehen", "", http.StatusNotFound)
+	reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=de&target=de&word=gehen", "", http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"en","target":"de","mode":"translate","words":["city"],"level":2}`, http.StatusNotFound)
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","target":"en","mode":"translate","words":["Obdach"],"level":2}`, http.StatusNotFound)
+	reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","mode":"nope","words":["Obdach"],"level":2}`, http.StatusBadRequest)
+
 	admin.mustDo("DELETE", "/api/v1/dictionaries/de", "", http.StatusNoContent)
 	reader.mustDo("GET", "/api/v1/dictionary/lookup?lang=de&word=ging", "", http.StatusNotFound)
 	rec = reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach"],"level":2}`, http.StatusNotFound)

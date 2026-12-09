@@ -45,6 +45,9 @@ type Status struct {
 	// Hints is true if the installed dictionary can serve word hints; false for one installed before
 	// they existed (reinstall it).
 	Hints bool `json:"hints"`
+	// Translations is true if the installed dictionary can translate words of the other language
+	// (reinstall one installed before that existed).
+	Translations bool `json:"translations"`
 	// FreqSource is where the frequency list comes from.
 	FreqSource string `json:"freq_source,omitempty"`
 }
@@ -178,6 +181,7 @@ func (s *Service) Status(lang string) (Status, error) {
 		st.State = StateInstalled
 		st.SizeBytes = fi.Size()
 		st.Hints = s.hasHints(lang)
+		st.Translations = s.hasTranslations(lang)
 		st.Entries, st.Forms, st.InstalledAt = p.Entries, p.Forms, p.InstalledAt
 		if p.Source != "" {
 			st.Source = p.Source
@@ -231,6 +235,11 @@ func (s *Service) Install(lang string) error {
 func (s *Service) hasHints(lang string) bool {
 	st, err := s.store(lang)
 	return err == nil && st.HasHints()
+}
+
+func (s *Service) hasTranslations(lang string) bool {
+	st, err := s.store(lang)
+	return err == nil && st.HasTranslations()
 }
 
 func (s *Service) run(ctx context.Context, lang string, j *job) error {
@@ -449,4 +458,137 @@ func (s *Service) Hints(ctx context.Context, lang string, words []string, level 
 		return nil, err
 	}
 	return st.Hints(ctx, words, level)
+}
+
+// LookupTarget is Lookup plus the translation of the word into the language target (the book's
+// language is lang). Only the dictionary of the target is needed for the translation: if the one of
+// lang is not installed the result is not found, but may have translations. An empty target is a
+// plain Lookup. ErrTargetNotInstalled and ErrNoTranslations say what is missing.
+func (s *Service) LookupTarget(ctx context.Context, lang, target, word, sentence string) (*Result, error) {
+	if target == "" {
+		return s.Lookup(ctx, lang, word, sentence)
+	}
+	if !Supported(lang) || !Supported(target) {
+		return nil, ErrUnsupported
+	}
+	if lang == target {
+		return nil, ErrSameLanguage
+	}
+	tst, err := s.store(target)
+	if err != nil {
+		if errors.Is(err, ErrNotInstalled) {
+			return nil, ErrTargetNotInstalled
+		}
+		return nil, err
+	}
+	if !tst.HasTranslations() {
+		return nil, ErrNoTranslations
+	}
+	lst, err := s.store(lang)
+	if err != nil && !errors.Is(err, ErrNotInstalled) {
+		return nil, err
+	}
+	var res *Result
+	if lst != nil {
+		if res, err = lst.Lookup(ctx, word, sentence); err != nil {
+			return nil, err
+		}
+	} else {
+		display := queryDisplay(word)
+		res = &Result{Lang: lang, Query: display, Entries: []Entry{}}
+	}
+	norm := Normalize(word)
+	if norm == "" {
+		return res, nil
+	}
+	// The lemma first (the translations are of headwords), then the word itself.
+	var cands []string
+	if res.Found && res.FormOf != nil {
+		if l := Normalize(res.FormOf.Lemma); l != "" {
+			cands = append(cands, l)
+		}
+	}
+	cands = append(cands, norm)
+	if lang == "en" && !res.Found {
+		cands = append(cands, englishStems(norm)...)
+	}
+	for _, c := range cands {
+		from := target
+		groups, err := tst.Translations(ctx, lang, target, c)
+		if err != nil {
+			return nil, err
+		}
+		if len(groups) == 0 && lst != nil {
+			// The dictionary of the word's own language lists translations in its entries.
+			if groups, err = lst.Translations(ctx, lang, target, c); err != nil {
+				return nil, err
+			}
+			from = lang
+		}
+		if len(groups) > 0 {
+			shown := res.Query
+			if res.Found {
+				shown = res.Word
+			}
+			a := attribution(from, shown)
+			res.Target, res.Translations, res.TranslationAttribution = target, groups, &a
+			break
+		}
+	}
+	if res.Target == "" {
+		res.Target = target
+	}
+	return res, nil
+}
+
+// TranslationHints is Hints with the hint texts translated into target: which words are rare comes
+// from the frequency list of lang (the book's language, installed with word hints), the texts from
+// the dictionary of target.
+func (s *Service) TranslationHints(ctx context.Context, lang, target string, words []string, level int) (map[string]string, error) {
+	if !Supported(lang) || !Supported(target) {
+		return nil, ErrUnsupported
+	}
+	if lang == target {
+		return nil, ErrSameLanguage
+	}
+	lst, err := s.store(lang)
+	if err != nil {
+		return nil, err
+	}
+	if !lst.HasHints() {
+		return nil, ErrNoHints
+	}
+	tst, err := s.store(target)
+	if err != nil {
+		if errors.Is(err, ErrNotInstalled) {
+			return nil, ErrTargetNotInstalled
+		}
+		return nil, err
+	}
+	if !tst.HasTranslations() {
+		return nil, ErrNoTranslations
+	}
+	text := func(ctx context.Context, keys []string, fn func(a, b string, z float64)) error {
+		seen := map[string]bool{}
+		for _, st := range []*Store{tst, lst} {
+			in := st.transHints(lang, target)
+			if in == nil {
+				continue
+			}
+			var todo []string
+			for _, k := range keys {
+				if !seen[k] {
+					todo = append(todo, k)
+				}
+			}
+			if err := in.each(ctx, todo, func(a, b string, z float64) {
+				seen[a] = true
+				fn(a, b, z)
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return lst.hintsVia(ctx, words, level, text)
 }

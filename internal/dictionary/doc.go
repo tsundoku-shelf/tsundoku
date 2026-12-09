@@ -56,6 +56,10 @@ var (
 	ErrBusy         = errors.New("dictionary is being installed")
 	ErrNotRunning   = errors.New("no installation is running")
 	ErrNoHints      = errors.New("dictionary was installed without word hints")
+
+	ErrTargetNotInstalled = errors.New("dictionary of the target language not installed")
+	ErrNoTranslations     = errors.New("dictionary was installed without translations")
+	ErrSameLanguage       = errors.New("target language is the language of the word")
 )
 
 // Attribution is what Wiktionary's licence asks us to show next to its content.
