@@ -34,10 +34,23 @@ type Manager struct {
 	// not "new") nor when nothing was added. It runs in the scan's goroutine, before AfterScan.
 	OnAdded func(ctx context.Context, libID int64, bookIDs []int64)
 
+	// RetryDelay is the wait before a failed scan is tried again (multiplied by the attempt); default 5 s.
+	RetryDelay time.Duration
+
 	mu     sync.Mutex
 	status map[int64]*Status
 	wg     sync.WaitGroup
 	ctx    context.Context
+}
+
+// scanAttempts is how often a failed scan is run before it is given up (and reported as failed).
+const scanAttempts = 4
+
+func (m *Manager) retryDelay() time.Duration {
+	if m.RetryDelay > 0 {
+		return m.RetryDelay
+	}
+	return 5 * time.Second
 }
 
 // NewManager creates a Manager. Scans started through it are cancelled when ctx ends.
@@ -65,14 +78,39 @@ func (m *Manager) Start(libID int64, force bool) error {
 		defer m.wg.Done()
 		log := m.Scanner.log().With("library", libID)
 		log.Info("scan started", "roots", lib.Roots, "force", force)
-		res, err := m.Scanner.Scan(m.ctx, lib, Options{
-			Force: force,
-			Progress: func(p Progress) {
-				m.mu.Lock()
-				st.Progress = p
-				m.mu.Unlock()
-			},
-		})
+		var res Result
+		var err error
+		var carried []int64 // books added by attempts that failed later on; their batches are committed
+		for attempt := 1; ; attempt++ {
+			res, err = m.Scanner.Scan(m.ctx, lib, Options{
+				Force: force,
+				Progress: func(p Progress) {
+					m.mu.Lock()
+					st.Progress = p
+					m.mu.Unlock()
+				},
+			})
+			if err == nil {
+				res.AddedIDs = append(carried, res.AddedIDs...)
+				res.Added += len(carried)
+				break
+			}
+			carried = append(carried, res.AddedIDs...)
+			// A scan that ends half-done is not left that way: try again (the scan is incremental, what
+			// was written stays). Not for a missing folder or a shutdown, which a retry does not fix.
+			if attempt >= scanAttempts || m.ctx.Err() != nil || errors.Is(err, ErrLibraryUnavailable) {
+				break
+			}
+			delay := m.retryDelay() * time.Duration(attempt)
+			log.Warn("scan failed, trying again", "err", err, "attempt", attempt, "in", delay)
+			select {
+			case <-m.ctx.Done():
+			case <-time.After(delay):
+			}
+			m.mu.Lock()
+			st.Progress = Progress{Phase: "walking"}
+			m.mu.Unlock()
+		}
 		m.mu.Lock()
 		st.Running = false
 		st.FinishedAt = time.Now()

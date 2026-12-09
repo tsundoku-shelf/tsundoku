@@ -432,6 +432,90 @@ func TestConcurrentScans(t *testing.T) {
 	}
 }
 
+// Several big libraries scanning at once (all of them do at startup) must all complete: a scan used to keep
+// its write transaction open while it read files, so another library's scan (or any other writer) waited
+// out busy_timeout and failed with SQLITE_BUSY, leaving that library half scanned. While they scan, a
+// bystander keeps writing small transactions, as metadata jobs and the UI do.
+func TestConcurrentScansComplete(t *testing.T) {
+	data := t.TempDir()
+	conn, err := db.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	s := &library.Scanner{DB: conn, DataDir: data, Workers: 2}
+
+	const nLibs, nSeries, nVols = 3, 120, 5
+	var libs []library.Library
+	for i := range nLibs {
+		root := t.TempDir()
+		for j := range nSeries {
+			for v := 1; v <= nVols; v++ {
+				mediatest.Write(t, root, fmt.Sprintf("S%03d/S%03d v%02d.cbz", j, j, v), mediatest.Zip(
+					mediatest.File{Name: "1.png", Data: mediatest.PNG(8+i, 8+j%50, color.RGBA{uint8(j), uint8(v * 40), uint8(i * 80), 255})}))
+			}
+		}
+		var id int64
+		if err := conn.QueryRow(`INSERT INTO libraries (name, root_path, kind) VALUES (?, ?, 'manga') RETURNING id`,
+			fmt.Sprintf("L%d", i), root).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		libs = append(libs, library.Library{ID: id, Root: root, Kind: library.KindManga})
+	}
+
+	stop := make(chan struct{})
+	probeErr := make(chan error, 1)
+	go func() {
+		defer close(probeErr)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
+			if _, err := conn.Exec(`UPDATE libraries SET name = name`); err != nil {
+				probeErr <- err
+				return
+			}
+		}
+	}()
+
+	type out struct {
+		res library.Result
+		err error
+	}
+	results := make(chan out, nLibs)
+	for _, l := range libs {
+		go func() {
+			res, err := s.Scan(context.Background(), l, library.Options{})
+			results <- out{res, err}
+		}()
+	}
+	for range libs {
+		o := <-results
+		if o.err != nil {
+			t.Error(o.err)
+		} else if o.res.Added != nSeries*nVols {
+			t.Errorf("added %d books, want %d", o.res.Added, nSeries*nVols)
+		}
+	}
+	close(stop)
+	if err := <-probeErr; err != nil {
+		t.Errorf("a bystanding writer failed during the scans: %v", err)
+	}
+
+	for _, l := range libs {
+		var books, series int
+		var last sql.NullString
+		conn.QueryRow(`SELECT COUNT(*) FROM books WHERE library_id = ?`, l.ID).Scan(&books)
+		conn.QueryRow(`SELECT COUNT(*) FROM series WHERE library_id = ?`, l.ID).Scan(&series)
+		conn.QueryRow(`SELECT last_scan_at FROM libraries WHERE id = ?`, l.ID).Scan(&last)
+		if books != nSeries*nVols || series != nSeries || !last.Valid {
+			t.Errorf("library %d: %d books, %d series, last_scan_at %v; want %d, %d, set", l.ID, books, series, last, nSeries*nVols, nSeries)
+		}
+	}
+}
+
 func TestScanReportsAddedBooksAndFirstScan(t *testing.T) {
 	e := newEnv(t, library.KindBook)
 	e.write("A/One (2000).epub", mediatest.EPUB(mediatest.EPUBOptions{Title: "One"}))

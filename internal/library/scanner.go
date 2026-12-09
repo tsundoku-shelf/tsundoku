@@ -99,6 +99,10 @@ type Scanner struct {
 	Gate *Gate
 
 	nfoCache sync.Map // author.nfo path -> cachedAuthorNFO
+
+	// writeMu lets the scans of different libraries take turns for the database's write lock. Each holds it
+	// only for one short batch, so they interleave, but none of them waits out its busy_timeout on another.
+	writeMu sync.Mutex
 }
 
 type cachedAuthorNFO struct {
@@ -330,13 +334,64 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 
 	authorNFOs := s.readAuthorNFOs(authorDirs)
 
-	// 2. Read new and changed files in parallel; write them from this goroutine in batches.
+	// 2. Read new and changed files in parallel; write them from this goroutine in batches. A transaction
+	// is only open while a batch that is read already is written: the readers are slow, and a write
+	// transaction held meanwhile would lock out every other writer (other libraries' scans, metadata
+	// jobs) until their busy_timeout runs out.
 	progress("reading", len(jobs), 0)
 	w := &writer{s: s, lib: lib, authorDirs: authorDirs, authorIDs: map[string]int64{}, seriesIDs: map[string]int64{}}
-	if err := w.begin(ctx); err != nil {
-		return res, err
+
+	type entry struct {
+		it           item
+		moved, isNew bool
+		hidden       bool // an excluded file under a new name: only remembered
+		id           int64
 	}
-	defer w.rollback()
+	var batch []entry
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		err := w.run(ctx, func() error {
+			clear(w.authorIDs)
+			for i := range batch {
+				e := &batch[i]
+				if e.hidden {
+					// A hidden file that was renamed or moved: remember the new path, so later scans skip it unread.
+					if _, err := w.tx.ExecContext(ctx, `
+						INSERT OR IGNORE INTO book_exclusions (library_id, path, file_hash) VALUES (?, ?, ?)`,
+						lib.ID, e.it.path, e.it.hash); err != nil {
+						return err
+					}
+					continue
+				}
+				id, err := w.store(ctx, e.it)
+				if err != nil {
+					return fmt.Errorf("store %s: %w", e.it.path, err)
+				}
+				e.id = id
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		// Counted only now that the batch is committed.
+		for _, e := range batch {
+			switch {
+			case e.hidden:
+			case e.moved:
+				res.Moved++
+			case e.isNew:
+				res.Added++
+				res.AddedIDs = append(res.AddedIDs, e.id)
+			default:
+				res.Updated++
+			}
+		}
+		batch = batch[:0]
+		return nil
+	}
 
 	items := s.readAll(ctx, lib.Kind, jobs, authorNFOs)
 	done := 0
@@ -349,66 +404,68 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			res.Failed++
 			s.log().Warn("scan: could not read file", "path", it.path, "err", it.err)
 		}
-		moved := false
+		e := entry{it: it}
 		if it.bookID == 0 && it.hash != "" {
-			if e, ok := missingByHash[it.hash]; ok {
-				it.bookID = e.id
+			if m, ok := missingByHash[it.hash]; ok {
+				e.it.bookID = m.id
 				delete(missingByHash, it.hash)
-				delete(missing, e.path)
-				moved = true
+				delete(missing, m.path)
+				e.moved = true
 			}
 		}
-		isNew := it.bookID == 0
-		if isNew && it.hash != "" && excl.hashes[it.hash] {
-			// A hidden file that was renamed or moved: remember the new path, so later scans skip it unread.
-			if _, err := w.tx.ExecContext(ctx, `
-				INSERT OR IGNORE INTO book_exclusions (library_id, path, file_hash) VALUES (?, ?, ?)`,
-				lib.ID, it.path, it.hash); err != nil {
+		e.isNew = e.it.bookID == 0
+		e.hidden = e.isNew && it.hash != "" && excl.hashes[it.hash]
+		batch = append(batch, e)
+		if len(batch) >= batchSize {
+			if err := flush(); err != nil {
 				return res, err
 			}
-			continue
-		}
-		id, err := w.store(ctx, it)
-		if err != nil {
-			return res, fmt.Errorf("store %s: %w", it.path, err)
-		}
-		switch {
-		case moved:
-			res.Moved++
-		case isNew:
-			res.Added++
-			res.AddedIDs = append(res.AddedIDs, id)
-		default:
-			res.Updated++
-		}
-		if err := w.maybeCommit(ctx); err != nil {
-			return res, err
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return res, err
 	}
+	if err := flush(); err != nil {
+		return res, err
+	}
 
 	// 3. Remove files that are gone, then series and authors that became empty.
 	progress("cleanup", len(missing), 0)
+	gone := make([]*existingBook, 0, len(missing))
 	for _, e := range missing {
-		if _, err := w.tx.ExecContext(ctx, `DELETE FROM books WHERE id = ?`, e.id); err != nil {
+		gone = append(gone, e)
+	}
+	for len(gone) > 0 {
+		chunk := gone[:min(len(gone), batchSize)]
+		gone = gone[len(chunk):]
+		if err := w.run(ctx, func() error {
+			for _, e := range chunk {
+				if _, err := w.tx.ExecContext(ctx, `DELETE FROM books WHERE id = ?`, e.id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
 			return res, err
 		}
-		os.Remove(BookCoverPath(s.DataDir, e.id))
-		os.Remove(BookOriginalCoverPath(s.DataDir, e.id))
-		res.Removed++
-	}
-	// Series earlier scans made of author folders ("_oneshots/Author/Title") go, also when the files did
-	// not change and so were not read again.
-	if lib.Kind == KindBook {
-		if n, rm, err := RepairAuthorSeries(ctx, w.tx, s.DataDir, lib.ID); err != nil {
-			return res, err
-		} else if n > 0 {
-			s.log().Info("scan: books taken out of author-named series", "library", lib.ID, "books", n, "series", rm)
+		for _, e := range chunk {
+			os.Remove(BookCoverPath(s.DataDir, e.id))
+			os.Remove(BookOriginalCoverPath(s.DataDir, e.id))
+			res.Removed++
 		}
 	}
-	if err := w.removeOrphans(ctx); err != nil {
+	if err := w.run(ctx, func() error {
+		// Series earlier scans made of author folders ("_oneshots/Author/Title") go, also when the files did
+		// not change and so were not read again.
+		if lib.Kind == KindBook {
+			if n, rm, err := RepairAuthorSeries(ctx, w.tx, s.DataDir, lib.ID); err != nil {
+				return err
+			} else if n > 0 {
+				s.log().Info("scan: books taken out of author-named series", "library", lib.ID, "books", n, "series", rm)
+			}
+		}
+		return w.removeOrphans(ctx)
+	}); err != nil {
 		return res, err
 	}
 
@@ -417,13 +474,13 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	if err := w.applySeriesNFOs(ctx, opt.Force); err != nil {
 		return res, err
 	}
-	if err := w.applyAuthorNFOs(ctx, authorNFOs, opt.Force); err != nil {
-		return res, err
-	}
-	if _, err := w.tx.ExecContext(ctx, `UPDATE libraries SET last_scan_at = datetime('now') WHERE id = ?`, lib.ID); err != nil {
-		return res, err
-	}
-	if err := w.commit(); err != nil {
+	if err := w.run(ctx, func() error {
+		if err := w.applyAuthorNFOs(ctx, authorNFOs, opt.Force); err != nil {
+			return err
+		}
+		_, err := w.tx.ExecContext(ctx, `UPDATE libraries SET last_scan_at = datetime('now') WHERE id = ?`, lib.ID)
+		return err
+	}); err != nil {
 		return res, err
 	}
 	res.Duration = time.Since(start)
@@ -465,7 +522,7 @@ func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error
 		  AND NOT EXISTS (SELECT 1 FROM metadata_field_sources WHERE target_type = 'book' AND target_id = books.id AND field = ?)`
 	for _, f := range fixes {
 		if f.setNumber {
-			res, err := s.DB.ExecContext(ctx, `
+			res, err := s.execWrite(ctx, `
 				UPDATE books SET number = ?, updated_at = datetime('now'), writeback_fp = NULL, writeback_spec = NULL
 				WHERE id = ?`+free, f.number, f.id, "number", "number")
 			if err != nil {
@@ -476,7 +533,7 @@ func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error
 			}
 		}
 		if f.setTitle {
-			res, err := s.DB.ExecContext(ctx, `
+			res, err := s.execWrite(ctx, `
 				UPDATE books SET title = ?, updated_at = datetime('now'), writeback_fp = NULL, writeback_spec = NULL
 				WHERE id = ?`+free, f.title, f.id, "title", "title")
 			if err != nil {
@@ -488,6 +545,24 @@ func (s *Scanner) applyNumberFixes(ctx context.Context, fixes []numberFix) error
 		}
 	}
 	return nil
+}
+
+// execWrite runs one write statement, taking its turn among the scans and trying again when another
+// writer holds the database for longer than busy_timeout.
+func (s *Scanner) execWrite(ctx context.Context, q string, args ...any) (sql.Result, error) {
+	for attempt := 0; ; attempt++ {
+		s.writeMu.Lock()
+		res, err := s.DB.ExecContext(ctx, q, args...)
+		s.writeMu.Unlock()
+		if err == nil || !isBusy(err) || attempt+1 >= writeAttempts {
+			return res, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 100 * time.Millisecond):
+		}
+	}
 }
 
 // exclusions are the files of a library that a person deleted from Tsundoku (book_exclusions).

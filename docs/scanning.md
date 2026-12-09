@@ -20,7 +20,12 @@ Only new and changed files are opened, so rescanning a large library that did no
 little more than listing its folders (5,000 volumes: about 20 ms on a test machine).
 
 Files are read in parallel (one worker per CPU, at least 4) and written in batches of 200 per
-transaction, so the web UI stays responsive during a scan.
+transaction, so the web UI stays responsive during a scan. A write transaction is only open while a batch
+that has been read already is written, never while files are read. Scans of different libraries take
+turns for the database's write lock and leave it free for a moment after each batch, so other writers
+(metadata jobs, the UI) are not starved. A batch that still meets a locked database (`SQLITE_BUSY`) is
+tried again, and a scan that fails anyway is logged and run again (up to 4 attempts, with growing pauses);
+what it had written stays, so the retry only does the rest.
 
 - **Moved or renamed files** are recognized by a fingerprint (size plus the first and last 64 KiB)
   and keep their ID, so reading progress survives a rename.
