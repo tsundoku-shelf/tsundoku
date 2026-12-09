@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/Jeansy91/tsundoku/internal/auth"
 	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/Jeansy91/tsundoku/internal/dictionary"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
@@ -28,18 +30,19 @@ import (
 const adminPassword = "correct horse battery"
 
 type testServer struct {
-	t     *testing.T
-	h     http.Handler
-	db    *sql.DB
-	data  string
-	scans *library.Manager
-	setup *auth.SetupToken
-	token string
-	now   time.Time // the server's clock
-	box   *secrets.Box
-	guard *auth.Guard
-	meta  *metadata.Service
-	dl    *requests.Service // the downloads worker; tests run it step by step
+	t        *testing.T
+	h        http.Handler
+	db       *sql.DB
+	data     string
+	scans    *library.Manager
+	setup    *auth.SetupToken
+	token    string
+	now      time.Time // the server's clock
+	box      *secrets.Box
+	guard    *auth.Guard
+	meta     *metadata.Service
+	dl       *requests.Service // the downloads worker; tests run it step by step
+	dictURLs map[string]string // sources of the dictionaries, set by tests before installing
 }
 
 func (ts *testServer) dist() fstest.MapFS {
@@ -64,13 +67,16 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	meta.Registry.Register(metadatatest.New("fake").Factory())
 	guard := auth.NewGuard()
 	guard.IPBurst = 1000 // all test requests come from one address; per-address limits are tested in package auth
-	ts := &testServer{t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now(),
+	ts := &testServer{dictURLs: map[string]string{}, t: t, db: conn, data: data, scans: scans, setup: setup, token: setup.Generate(), now: time.Now(),
 		box: box, guard: guard, meta: meta, dl: &requests.Service{Store: &requests.Store{DB: conn, Box: box}}}
+	freqAbs, _ := filepath.Abs("../dictionary/testdata/wordfreq_de.msgpack.gz")
+	dicts := dictionary.New(t.Context(), data, ts.dictURLs)
+	dicts.SetFrequencyURLs(map[string]string{"de": "file://" + freqAbs, "en": "file://" + freqAbs})
 	ts.h = New(Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
 		Scans: scans, Metadata: meta, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
 		Now:   func() time.Time { return ts.now },
-		Guard: guard, Downloads: ts.dl,
+		Guard: guard, Downloads: ts.dl, Dictionaries: dicts,
 	})
 	return ts
 }

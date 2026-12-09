@@ -48,6 +48,10 @@ export type BookSettings = {
   justify: boolean
   hyphenation: boolean
   gutter: boolean
+  /** Word hints: a short explanation above rare words (needs the offline dictionary of the book's language). */
+  hints: boolean
+  /** How many words get one, 1 (very rare ones only) to 5. */
+  hintLevel: number
 }
 
 /** Fields for page-image readers: manga, comics, and fixed-layout files (PDF). */
@@ -94,6 +98,8 @@ export const BOOK_DEFAULTS: BookSettings = {
   justify: true,
   hyphenation: true,
   gutter: true,
+  hints: false,
+  hintLevel: 2,
 }
 
 const COMIC_DEFAULTS: ComicSettings = {
@@ -148,6 +154,8 @@ const BOOK_VALID: Validators<BookSettings> = {
   justify: bool,
   hyphenation: bool,
   gutter: bool,
+  hints: bool,
+  hintLevel: (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 5,
 }
 
 const COMIC_VALID: Validators<ComicSettings> = {

@@ -17,6 +17,7 @@ import (
 	"github.com/Jeansy91/tsundoku/internal/config"
 	"github.com/Jeansy91/tsundoku/internal/convert"
 	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/Jeansy91/tsundoku/internal/dictionary"
 	"github.com/Jeansy91/tsundoku/internal/library"
 	"github.com/Jeansy91/tsundoku/internal/metadata"
 	"github.com/Jeansy91/tsundoku/internal/metadata/providers"
@@ -71,6 +72,11 @@ func run() error {
 		return err
 	}
 
+	// Offline dictionaries for the reader; installing one is a background download started by an admin.
+	dicts := dictionary.New(ctx, cfg.DataDir, cfg.DictionaryURLs)
+	dicts.SetFrequencyURLs(cfg.WordfreqURLs)
+	defer dicts.Close()
+
 	// Metadata lookups run in background jobs once a scan has found something new. Providers
 	// without a key start enabled; the others wait for an admin to set their key.
 	meta := metadata.NewService(database, cfg.DataDir, box)
@@ -120,6 +126,7 @@ func run() error {
 		conv.Wait()
 		org.Wait()
 		downloadsDone.Wait()
+		dicts.Wait()
 	}()
 	store := &auth.Store{DB: database, Box: box}
 	setup := &auth.SetupToken{}
@@ -138,7 +145,7 @@ func run() error {
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
-			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org,
+			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org, Dictionaries: dicts,
 			DisableKoboStoreProxy: !cfg.KoboStoreProxy,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

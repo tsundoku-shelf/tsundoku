@@ -352,3 +352,49 @@ export function markRead(bookId: number, read: boolean) {
 export function markSeriesRead(seriesId: number, read: boolean) {
   return api<{ changed: number }>('PUT', `/series/${seriesId}/read`, { read })
 }
+
+/** GET /dictionaries: one offline dictionary per language. */
+export type DictionaryStatus = {
+  lang: string
+  name: string
+  state: 'not_installed' | 'installing' | 'installed' | 'failed'
+  bytes_read?: number
+  bytes_total?: number
+  entries: number
+  forms: number
+  size_bytes?: number
+  source: string
+  installed_at?: string
+  error?: string
+  license: string
+  /** While installing: "dictionary", "frequencies" or "hints". */
+  step?: 'dictionary' | 'frequencies' | 'hints'
+  /** False for a dictionary installed before word hints existed (reinstall it). */
+  hints: boolean
+  /** False for a dictionary installed before translations existed (reinstall it). */
+  translations?: boolean
+  freq_source?: string
+}
+
+/** POST /dictionary/hints: a short explanation for each of the rarer words (by the word as sent). */
+export function dictionaryHints(lang: string, words: string[], level: number) {
+  return api<{ hints: Record<string, string> }>('POST', '/dictionary/hints', { lang, words, level }).then((r) => r.hints)
+}
+
+export type DictionarySense = { gloss: string; example?: string; tags?: string[] }
+export type DictionaryEntry = { word: string; pos: string; senses: DictionarySense[]; url: string }
+/** GET /dictionary/lookup. `found` is false for an unknown word. */
+export type DictionaryResult = {
+  lang: string
+  query: string
+  found: boolean
+  word?: string
+  entries: DictionaryEntry[]
+  form_of?: { form: string; lemma: string; tags?: string[] }
+  compound?: { parts: string[]; head: string }
+  attribution?: { source: string; license: string; url: string }
+  /** Set when a target language was asked for: the word translated into it. */
+  target?: string
+  translations?: { pos: string; glosses: string[] }[]
+  translation_attribution?: { source: string; license: string; url: string }
+}
