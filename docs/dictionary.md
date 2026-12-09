@@ -130,11 +130,42 @@ counts) gets at most one hint of up to 32 bytes and five words:
    value is at least the word's plus 1 and at least 3. The most common such synonym wins.
 2. otherwise the first plain meaning (not an inflected form, not obsolete, archaic, dialectal or vulgar), leading
    "(tags)" removed and cut at the first `;`, `,` or `(`, if what is left is short; meanings such as "plural of ..."
-   or "abbreviation of ..." are not used.
+   or "abbreviation of ..." are not used. A comma before a relative pronoun (German der, die, das, welcher, dem, den,
+   deren, dessen, wo, wer, was; English who, which, that, whose) is never a cut, because it would leave a bare
+   fragment ("jemand, der jemanden oder etwas rettet" must not become "jemand"). Such a definition is rewritten
+   when it has the common German shape ("jemand/Person, der/die X" becomes "wer X", "etwas, das X" becomes "was X":
+   "wer jemanden oder etwas rettet"), otherwise used whole if it is at most 40 bytes and six words, otherwise dropped.
 3. otherwise no hint.
 
-For an inflected form the hint of its lemma is used (`zauderte` shows the hint of `zaudern`), and the form counts as
-common as the more common of itself and its lemma.
+A hint that consists only of pronouns, indefinite words and articles ("jemand", "etwas", "someone", "a person",
+"eine Person") is rejected, both when building and when reading.
+
+For an inflected form the hint of its lemma is used (`zauderte` shows the hint of `zaudern`).
+
+### Frequencies and ambiguous words
+
+wordfreq preprocesses its words with Python's `str.casefold()` (after NFC), so its list holds `weiss`, `gross` and
+`strasse` where our keys keep `ß`. Frequencies are therefore looked up under both the word's key and its casefolded
+form (`cases.Fold`, which also maps `ß` to `ss`), the higher value counts. The list itself is stored as wordfreq
+has it (this is also what makes installs from before this fix work).
+
+A surface form can have several readings: it is a headword itself and/or a form of one or more lemmas (`weiß` is the
+adjective "white" and the first person of `wissen`). The API only gets words, no sentence, so there is no part-of-speech
+tagging; the reading is chosen by frequency instead:
+
+- The word is as common as its most common reading (the word's own frequency for the headword, the lemma's for a
+  lemma); a word is only hinted if that is rarer than the level's threshold.
+- Only the hint of the most common reading is shown. If that reading has no hint, there is none.
+- If another reading with a different hint is within 0.5 Zipf of the most common one, there is no hint either:
+  a missing hint is better than a wrong one.
+
+### Reinstall
+
+The hints are built while installing, so the better glosses (relative clauses, no pronoun-only hints) need a
+reinstall. The frequency lookup and the choice between readings happen when reading, so they also fix a dictionary
+installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 2 (`hintsVersion`).
+`GET /dictionaries` reports it as `hints_outdated: true` and the page says "Word hints were built by an older version.
+Reinstall for improved hints." The hints keep working meanwhile (a useless stored "jemand" is simply not shown).
 
 ### How they are shown
 
@@ -189,7 +220,7 @@ All paths below `/api/v1`, session cookie as everywhere.
 |---|---|---|
 | `GET /dictionary/lookup?lang=de&word=ging[&target=en][&sentence=...]` | signed in | result with `found`, `word`, `entries[]` (`word`, `pos`, `senses[]`, `url`), `form_of`, `compound`, `attribution`; `found: false` and empty `entries` for an unknown word. Error code `not_installed` (404) if the language is not installed, `unsupported_language` (400). With `target` the result also has `target`, `translations[]` (`pos`, `glosses[]`) and `translation_attribution`; then a missing dictionary of `lang` is not an error (`found: false`, translations only), but a missing one of the target is: `target_not_installed` (404), `translations_unavailable` (409, installed before translations), `same_language` (400). The sentence is accepted for later use and ignored today. |
 | `POST /dictionary/hints` with `{"lang": "de", "words": ["Obdach", "Hund"], "level": 2}` | signed in | `{"hints": {"Obdach": "Unterkunft"}}`: the words as sent (at most 2000, body at most 256 KiB) that are rarer than the threshold of the level (1 to 5) and have a hint; 400 for a bad level, language or too many words. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. |
-| `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `translations` (whether translations work), date, error |
+| `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `hints_outdated` (built by an older version, reinstall improves them), `translations` (whether translations work), date, error |
 | `POST /dictionaries/{lang}/install` | admin | starts the installation in the background (409 if one is running) |
 | `POST /dictionaries/{lang}/cancel` | admin | cancels a running installation |
 | `DELETE /dictionaries/{lang}` | admin | removes the dictionary |
