@@ -1105,7 +1105,8 @@
       "onShelf_one": "{{count}} Band im Regal",
       "onShelf_other": "{{count}} Bände im Regal",
       "noTotal": "Wie viele Bände die Reihe insgesamt hat, ist noch nicht bekannt. Darum zeigt Tsundoku noch keine Lücken.",
-      "section": "Fehlende Bände"
+      "section": "Fehlende Bände",
+      "slotAriaTitled": "Band {{number}}, {{title}}: {{state}}"
     },
     "watch": {
       "label": "Neue Bände automatisch laden",
@@ -1140,6 +1141,16 @@
       "editions_one": "{{count}} Ausgabe",
       "editions_other": "{{count}} Ausgaben",
       "editionsList": "Ausgaben"
+    },
+    "complete": {
+      "mark": "Als vollständig markieren",
+      "undo": "Aufheben",
+      "done": "Reihe als vollständig markiert"
+    },
+    "extras": {
+      "title_one": "Zusatzbände ({{count}})",
+      "title_other": "Zusatzbände ({{count}})",
+      "untitled": "Ohne Titel"
     }
   },
   "metadata": {
@@ -1496,7 +1507,12 @@
       "volumeList": "Bände",
       "allVolumes": "Alle {{count}} Bände anzeigen",
       "fewerVolumes": "Weniger anzeigen",
-      "status": { "ongoing": "laufend", "ended": "abgeschlossen", "hiatus": "pausiert", "cancelled": "abgebrochen" }
+      "status": {
+        "ongoing": "laufend",
+        "ended": "abgeschlossen",
+        "hiatus": "pausiert",
+        "cancelled": "abgebrochen"
+      }
     }
   },
   "libraries": {
@@ -1922,7 +1938,13 @@
     }
   },
   "bookManage": {
-    "tag": { "current": "aktuell", "missing": "fehlt", "requested": "angefragt", "announced": "angekündigt", "next": "nächster" },
+    "tag": {
+      "current": "aktuell",
+      "missing": "fehlt",
+      "requested": "angefragt",
+      "announced": "angekündigt",
+      "next": "nächster"
+    },
     "moreLabel": "{{count}} weitere Bände anzeigen",
     "newOption": "„{{title}}“ als neue Serie anlegen",
     "newSeries": "Neue Serie",

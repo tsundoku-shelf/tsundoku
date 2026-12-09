@@ -1105,7 +1105,8 @@
       "onShelf_one": "{{count}} volume on the shelf",
       "onShelf_other": "{{count}} volumes on the shelf",
       "noTotal": "The total number of volumes isn't known yet, so gaps can't be shown.",
-      "section": "Missing volumes"
+      "section": "Missing volumes",
+      "slotAriaTitled": "Volume {{number}}, {{title}}: {{state}}"
     },
     "watch": {
       "label": "Fetch new volumes automatically",
@@ -1140,6 +1141,16 @@
       "editions_one": "{{count}} edition",
       "editions_other": "{{count}} editions",
       "editionsList": "Editions"
+    },
+    "complete": {
+      "mark": "Mark as complete",
+      "undo": "Undo",
+      "done": "Series marked as complete"
+    },
+    "extras": {
+      "title_one": "Extra volumes ({{count}})",
+      "title_other": "Extra volumes ({{count}})",
+      "untitled": "No title"
     }
   },
   "metadata": {
@@ -1496,7 +1507,12 @@
       "volumeList": "Volumes",
       "allVolumes": "Show all {{count}} volumes",
       "fewerVolumes": "Show fewer",
-      "status": { "ongoing": "Ongoing", "ended": "Completed", "hiatus": "On hiatus", "cancelled": "Cancelled" }
+      "status": {
+        "ongoing": "Ongoing",
+        "ended": "Completed",
+        "hiatus": "On hiatus",
+        "cancelled": "Cancelled"
+      }
     }
   },
   "libraries": {
@@ -1922,7 +1938,13 @@
     }
   },
   "bookManage": {
-    "tag": { "current": "current", "missing": "missing", "requested": "requested", "announced": "announced", "next": "next" },
+    "tag": {
+      "current": "current",
+      "missing": "missing",
+      "requested": "requested",
+      "announced": "announced",
+      "next": "next"
+    },
     "moreLabel": "Show {{count}} more volumes",
     "newOption": "Create “{{title}}” as a new series",
     "newSeries": "New series",

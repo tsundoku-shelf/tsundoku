@@ -312,7 +312,11 @@ export type VolumesStatus = {
   /** Titles of the known volumes by number ("3", "10.5"); volumes without a known title are left out. */
   titles?: Record<string, string>
   requested: { number: number; request_id: number; status: RequestStatus; progress: number | null; mine: boolean }[]
-  announced: { number: number; date: string }[]
+  announced: { number: number; date: string; title?: string }[]
+  /** Fractions (0.5, 1.5) and, for finished series, numbers beyond the total: not gaps, requested one by one. */
+  extras: { number: number; date: string; title?: string }[]
+  /** Staff marked the series as complete: no gaps, announced or extra volumes are reported. */
+  marked_complete: boolean
   watched: boolean
   /** Only for librarians and admins. */
   watched_by?: string

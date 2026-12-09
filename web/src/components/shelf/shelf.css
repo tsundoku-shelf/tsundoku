@@ -146,11 +146,13 @@
 .slot-soon { color: var(--slot-soon-fg); background: var(--slot-soon-bg); border: var(--slot-soon-border); }
 .slot-no { font-family: var(--font-display); font-size: 24px; line-height: 1; font-weight: 700; }
 .slot-label { max-width: 100%; font-size: 11.5px; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.slot-title { max-width: 100%; font-size: 11px; line-height: 1.25; opacity: 0.85; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .slot-bar { width: 72%; flex: none; background: var(--track); }
 @media (max-width: 720px) {
   .slot { gap: 4px; padding: 4px; }
   .slot-no { font-size: 20px; }
   .slot-label { font-size: 10.5px; }
+  .slot-title { font-size: 10px; -webkit-line-clamp: 2; line-clamp: 2; }
 }
 /* The Request button sits in the tag row, as wide as the book above. It must not grow past the cell. */
 .slot-btn { box-sizing: border-box; width: 100%; max-width: 100%; height: 36px; padding: 0 6px; font-size: 12px; box-shadow: var(--ui-shadow); }

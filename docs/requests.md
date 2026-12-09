@@ -372,6 +372,14 @@ the active requests of the series:
   A decimal such as 10.5 is known only if a provider lists it; a decimal in the library never counts as 10 or 11.
 - A known volume whose date is ahead (a month or year counts once it is over) is **announced**, unless owned.
 - **Missing** = released known volumes, minus volumes in the library, minus volumes with an active request.
+- **Extras** are known volumes outside the series proper: every fraction (0.5, 1.5, 10.5), and, when the metadata
+  status is `ended` and the total is known, every whole number beyond the total (a running series may just have a
+  lagging total, so there such numbers stay normal volumes). Extras that are neither owned nor requested are listed in
+  `extras` (released or not), never in `missing` or `announced`. They are not requested by "Request missing" and never by
+  the watcher, and `complete` ignores them. A request that names one explicitly is allowed. Owned extras are shelved as usual.
+- **Marked complete** (`series.marked_complete`, migration `0033`): staff can mark a series as complete. Then `missing`,
+  `announced` and `extras` are empty, `complete` is true, `can_watch` is false, the watch is removed and cannot be switched
+  on (409). Taking the mark away restores everything.
 - Without total and list nothing is missing: gaps are not guessed from the numbers in the library (chapter numbering).
 
 Books of the series that the user may not see by age limit still count as owned, so they do not show up as gaps.
@@ -401,8 +409,9 @@ are `approved`, in the name of whoever switched watching on (the first active ad
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /series/{id}/volumes-status` | `total`, `checked_at`, `owned`, `missing`, `requested` (`number`, `request_id`, `status`, `progress`, `mine`), `announced` (`number`, `date`), `watched`, `watched_by` (staff), `can_watch`, `finished` (metadata status `ended`), `complete` (nothing missing or announced), `request_status` |
+| `GET /series/{id}/volumes-status` | `total`, `checked_at`, `owned`, `missing`, `requested` (`number`, `request_id`, `status`, `progress`, `mine`), `announced` and `extras` (`number`, `date`, `title` where known; `titles` maps every known number to its title), `marked_complete`, `watched`, `watched_by` (staff), `can_watch`, `finished` (metadata status `ended`), `complete` (nothing missing or announced), `request_status` |
 | `POST /series/{id}/request-missing` | `{"numbers": [..]}` (default: all missing; at most 200). One request per volume, started like any request (pending, or approved for staff and `auto_approve_requests`). Numbers that are not missing are returned in `skipped`. 201 if something was created, else 200: `created`, `existing`, `skipped` |
+| `PUT /series/{id}/complete` | `{"on": bool}`; marks the series as complete (ends its watch) or undoes it; librarian, admin |
 | `PUT /series/{id}/watch` | `{"on": bool}`; librarian, admin |
 | `GET /requests/watched` | watched series the user may see with `next` (the next announced volume) and `missing`; librarian, admin |
 
@@ -415,3 +424,7 @@ button), a slot with the state and progress for a requested one (the page polls 
 dotted for an announced one ("Out 6 Jan., will be fetched" when watched). Above the shelves: the summary, the switch
 "Fetch new volumes automatically" (staff) and **Request missing (n)** (hidden when n is 0). The Requests page has the
 card "New volumes automatically" in its right column (staff). Slot colours are the `--slot-*` theme tokens.
+Slots show the volume's title (small, up to 3 lines, full title as tooltip) where a provider gave one. Extras are
+not slots: a collapsed list "Extra volumes (n)" under the shelf has number, title, date and a **Request** button each.
+Staff get a quiet "Mark as complete" button in the bar while volumes are missing, announced or extra; a marked series
+shows "Series marked as complete" with **Undo**.
