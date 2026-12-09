@@ -200,6 +200,40 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 	return out, nil
 }
 
+const bannersQuery = `query ($search: String!, $perPage: Int!) {
+  Page(page: 1, perPage: $perPage) {
+    media(search: $search, type: MANGA, format_in: [MANGA, ONE_SHOT], sort: SEARCH_MATCH) {
+      id title { romaji english native } bannerImage
+    }
+  }
+}`
+
+// ListBanners implements metadata.BannerLister: the bannerImage of every entry the title finds that has one.
+func (p *Provider) ListBanners(ctx context.Context, q metadata.Query) ([]metadata.BannerHit, error) {
+	if strings.TrimSpace(q.Title) == "" {
+		return nil, nil
+	}
+	var r struct {
+		Page struct {
+			Media []media `json:"media"`
+		} `json:"Page"`
+	}
+	err := p.query(ctx, bannersQuery, map[string]any{"search": strings.TrimSpace(q.Title), "perPage": maxResults}, p.c.SearchTTL(), &r)
+	if err != nil {
+		if errors.Is(err, metadata.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []metadata.BannerHit
+	for _, m := range r.Page.Media {
+		if title, _, _ := names(m); m.ID != 0 && m.Banner != "" {
+			out = append(out, metadata.BannerHit{ExternalID: strconv.Itoa(m.ID), Title: title, URL: m.Banner})
+		}
+	}
+	return out, nil
+}
+
 // names returns the display title (English if there is one, else romaji), the other titles and the
 // original title (native script).
 func names(m media) (title string, alts []string, original string) {

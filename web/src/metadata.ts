@@ -206,3 +206,19 @@ export function withDetails(c: Candidate, d: Candidate | undefined): Candidate {
 /** Providers that read web pages (slow, rate limited); mirrors `Scraper` in the provider infos. For lists that do not carry the flag. */
 const scrapers = new Set(['amazon', 'buecherserien', 'goodreads', 'kobo', 'thalia'])
 export const isScraper = (id: string) => scrapers.has(id)
+
+/** A picture a provider offers for the series (GET /series/{id}/banner/candidates). */
+export type BannerOffer = {
+  provider: string
+  provider_name: string
+  external_id: string
+  title: string
+  /** Names the offer in POST /series/{id}/banner/choose. */
+  token: string
+  /** Where to show it from (our own server). */
+  url: string
+  width: number
+  height: number
+  /** The picture of the entry the series is matched with. */
+  matched?: boolean
+}
