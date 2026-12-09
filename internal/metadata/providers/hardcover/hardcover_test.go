@@ -181,6 +181,9 @@ func TestSearchSeries(t *testing.T) {
 	if c.ExternalID != "1001" || c.Title != "The Lord of the Rings" || !slices.Equal(c.Authors, []string{"J.R.R. Tolkien"}) || c.URL != "https://hardcover.app/series/the-lord-of-the-rings" {
 		t.Errorf("%+v", c)
 	}
+	if c.Status != metadata.StatusEnded || c.SeriesCount != 7 {
+		t.Errorf("status %q count %d", c.Status, c.SeriesCount)
+	}
 	if calls := s.all(); calls[0].Variables["q"] != "Lord of the Rings" {
 		t.Errorf("the series search does not include the author: %+v", calls[0].Variables)
 	}

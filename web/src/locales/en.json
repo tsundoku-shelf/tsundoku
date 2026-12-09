@@ -1474,7 +1474,15 @@
       "year": "Year",
       "series": "Series",
       "provider": "Source",
-      "summary": "Summary"
+      "summary": "Summary",
+      "author_one": "Author",
+      "author_other": "Authors",
+      "volumesLabel": "Volumes",
+      "statusLabel": "Status",
+      "volumeList": "Volumes",
+      "allVolumes": "Show all {{count}} volumes",
+      "fewerVolumes": "Show fewer",
+      "status": { "ongoing": "Ongoing", "ended": "Completed", "hiatus": "On hiatus", "cancelled": "Cancelled" }
     }
   },
   "libraries": {

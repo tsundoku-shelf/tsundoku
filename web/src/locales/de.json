@@ -1474,7 +1474,15 @@
       "year": "Jahr",
       "series": "Reihe",
       "provider": "Quelle",
-      "summary": "Zusammenfassung"
+      "summary": "Zusammenfassung",
+      "author_one": "Autor",
+      "author_other": "Autoren",
+      "volumesLabel": "Bände",
+      "statusLabel": "Status",
+      "volumeList": "Bände",
+      "allVolumes": "Alle {{count}} Bände anzeigen",
+      "fewerVolumes": "Weniger anzeigen",
+      "status": { "ongoing": "laufend", "ended": "abgeschlossen", "hiatus": "pausiert", "cancelled": "abgebrochen" }
     }
   },
   "libraries": {

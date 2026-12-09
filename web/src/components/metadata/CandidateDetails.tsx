@@ -1,6 +1,6 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { providerName, useCandidateDetails, withDetails, type Candidate, type TargetType } from '../../metadata'
+import { providerName, useCandidateDetails, withDetails, type Candidate, type CandidateVolume, type TargetType } from '../../metadata'
 import { ExternalIcon, InfoIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
@@ -35,6 +35,7 @@ function chipsOf(t: T, c: Candidate, kind: TargetType, provider?: string) {
   const chips: string[] = []
   if (c.year) chips.push(String(c.year))
   chips.push(provider ?? providerName(c.provider))
+  if (kind === 'series' && c.status) chips.push(t(`metadata.cand.status.${c.status}`, { defaultValue: c.status }))
   if (c.format) chips.push(c.format)
   const s = seriesText(t, c, kind)
   if (s) chips.push(s)
@@ -60,7 +61,7 @@ const Chips = ({ items }: { items: string[] }) => (
  * One compact candidate: cover, title, authors, chips, score, the action and a Details button.
  * A click on the card (not on a button) opens the same details.
  */
-export function CandidateRow({ c, kind, targetId, provider, best = false, actions, sheetActions, stacked = false }: {
+export function CandidateRow({ c: found, kind, targetId, provider, best = false, actions, sheetActions, stacked = false, prefetch = false }: {
   c: Candidate
   kind: TargetType
   /** The series or book the candidate is for; the details are asked for in its name. */
@@ -73,8 +74,13 @@ export function CandidateRow({ c, kind, targetId, provider, best = false, action
   sheetActions: (close: () => void) => ReactNode
   /** The details open on top of another sheet. */
   stacked?: boolean
+  /** Fetch the full record in the background, so count, status and author show without opening it. */
+  prefetch?: boolean
 }) {
   const { t } = useTranslation()
+  const details = useCandidateDetails(kind, targetId, found, prefetch)
+  // Only the facts of the row come from the details; the search excerpt stays until the sheet opens.
+  const c = prefetch && details.data ? withDetails(found, { ...details.data, summary: undefined, cover_url: undefined, cover_proxy: undefined, alt_titles: undefined } as Candidate) : found
   const [open, setOpen] = useState(false)
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
   const close = () => {
@@ -119,6 +125,11 @@ export function CandidateSheet({ c: found, kind, targetId, provider, stacked, on
   const name = provider ?? providerName(c.provider)
   const alts = (c.alt_titles ?? []).filter((a) => a !== c.title)
   const facts: [string, string][] = []
+  if (kind === 'series') {
+    if (c.authors?.length) facts.push([t('metadata.cand.author', { count: c.authors.length }), c.authors.join(', ')])
+    if (c.series_count) facts.push([t('metadata.cand.volumesLabel'), String(c.series_count)])
+    if (c.status) facts.push([t('metadata.cand.statusLabel'), t(`metadata.cand.status.${c.status}`, { defaultValue: c.status })])
+  }
   if (c.isbns?.length) facts.push([t('metadata.cand.isbn'), c.isbns.join(', ')])
   if (c.publisher) facts.push([t('metadata.cand.publisher'), c.publisher])
   if (c.pages) facts.push([t('metadata.cand.pages'), String(c.pages)])
@@ -127,7 +138,7 @@ export function CandidateSheet({ c: found, kind, targetId, provider, stacked, on
   if (c.year) facts.push([t('metadata.cand.year'), String(c.year)])
   const s = seriesText(t, c, kind)
   if (c.series && kind === 'book') facts.push([t('metadata.cand.series'), s ? `${c.series} · ${s}` : c.series])
-  else if (s) facts.push([t('metadata.cand.series'), s])
+  else if (s && kind !== 'series') facts.push([t('metadata.cand.series'), s])
   facts.push([t('metadata.cand.provider'), name])
   const safeUrl = c.url && /^https?:\/\//.test(c.url) ? c.url : ''
   return (
@@ -151,6 +162,7 @@ export function CandidateSheet({ c: found, kind, targetId, provider, stacked, on
           </div>
         ))}
       </dl>
+      {kind === 'series' && <VolumeList volumes={c.volumes} loading={details.isPending} />}
       {c.summary && (
         <section className={details.isPending ? 'cs-summary loading' : 'cs-summary'} aria-busy={details.isPending}>
           <h3>{t('metadata.cand.summary')}</h3>
@@ -164,5 +176,40 @@ export function CandidateSheet({ c: found, kind, targetId, provider, stacked, on
         </a>
       )}
     </Sheet>
+  )
+}
+
+/** Volumes shown at first; longer lists fold. */
+const FOLDED = 8
+
+const volNum = (n: number) => String(Math.round(n * 100) / 100)
+
+/** The volumes of a series candidate: number, title and year, folded after a few. */
+function VolumeList({ volumes, loading }: { volumes?: CandidateVolume[]; loading: boolean }) {
+  const { t } = useTranslation()
+  const [all, setAll] = useState(false)
+  const id = useId()
+  if (!volumes?.length) {
+    return loading ? <section className="cs-volumes loading" aria-busy="true"><h3>{t('metadata.cand.volumeList')}</h3><div className="cs-vol-skel" /></section> : null
+  }
+  const shown = all ? volumes : volumes.slice(0, FOLDED)
+  return (
+    <section className="cs-volumes">
+      <h3>{t('metadata.cand.volumeList')}</h3>
+      <ol id={id} className="cs-vol-list">
+        {shown.map((v, i) => (
+          <li key={i}>
+            <span className="cs-vol-num">{volNum(v.number)}</span>
+            <span className="cs-vol-title">{v.title || t('metadata.cand.volume', { index: volNum(v.number) })}</span>
+            {v.year ? <span className="cs-vol-year">{v.year}</span> : null}
+          </li>
+        ))}
+      </ol>
+      {volumes.length > FOLDED && (
+        <button type="button" className="link" aria-expanded={all} aria-controls={id} onClick={() => setAll(!all)}>
+          {all ? t('metadata.cand.fewerVolumes') : t('metadata.cand.allVolumes', { count: volumes.length })}
+        </button>
+      )}
+    </section>
   )
 }

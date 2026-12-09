@@ -153,6 +153,7 @@ export function IdentifyDialog({
                 targetId={id}
                 provider={names.get(c.provider)}
                 stacked
+                prefetch={type === 'series' && i < 3 && !providers.find((p) => p.id === c.provider)?.scraper}
                 actions={
                   <button type="button" className="btn primary small" disabled={picking} onClick={() => pick(() => choose.mutateAsync(c))}>
                     {choose.isPending && choose.variables === c && <Spinner />}

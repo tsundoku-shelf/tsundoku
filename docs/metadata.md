@@ -348,6 +348,30 @@ and upcoming titles, so it would add little for a library of older books.
 - **Google Images** (a cover search of Calibre): scraping a search engine is fragile and clearly
   against Google's terms, and the cover sources above already deliver covers.
 
+## Series results
+
+What a series hit shows: the number of volumes, the volume titles, the author, the plot and the
+status. The search answer of a provider carries what it has for free; the full record comes from
+`GET .../metadata/candidate` (`Service.CandidateDetails`), which the Identify dialog fetches for the top
+three hits of providers that are not scrapers (in the background, cached) and for any hit that is
+opened. Scrapers load on open only.
+
+| Provider | Count | Volume titles | Author | Plot | Status |
+|---|---|---|---|---|---|
+| AniList | search | no | search | details | search |
+| MangaUpdates | search | no | details | search | search |
+| MangaDex | search | numbers only | search | search | search |
+| Hardcover | search | details | search | details | only if the search index has `is_completed`, else details |
+| ComicVine | search | details | no | search (deck) | no |
+| Metron | search | numbers only | no | no | search if the list has it, else details |
+| Wikipedia / Wikidata | search (P527) | details | search | details | end date (P582) means `ended`, otherwise empty |
+| Goodreads | details | details | search | no | no |
+
+The count in the details is `TotalVolumes`, else the highest whole volume number, else the length of
+the list. Status is never guessed from counts; without a signal it stays empty ("unknown"). A series
+plot is only taken from the provider's series record: volume entries carry no book ID, so a fallback
+to the blurb of volume 1 would cost a search or a scraper request and is not done.
+
 ## Matching
 
 For every series (and for volumes that are not part of a series) Tsundoku looks for the entry at each

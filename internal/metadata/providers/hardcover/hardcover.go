@@ -198,6 +198,8 @@ type seriesDoc struct {
 	AuthorName string   `json:"author_name"`
 	BooksCount int      `json:"primary_books_count"`
 	BooksAll   int      `json:"books_count"`
+	// Completed is only there if the search index has the flag; absent says nothing.
+	Completed *bool `json:"is_completed"`
 }
 
 func (p *Provider) search(ctx context.Context, kind, text string) ([]json.RawMessage, error) {
@@ -245,6 +247,12 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		}
 		if d.AuthorName != "" {
 			c.Authors = []string{d.AuthorName}
+		}
+		if d.Completed != nil {
+			c.Status = metadata.StatusOngoing
+			if *d.Completed {
+				c.Status = metadata.StatusEnded
+			}
 		}
 		if d.Slug != "" {
 			c.URL = "https://hardcover.app/series/" + d.Slug

@@ -1,17 +1,20 @@
 package metadata
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -884,7 +887,8 @@ func (s *Service) CandidateDetails(ctx context.Context, t Target, provider, exte
 			return nil, s.detailsError(a, err)
 		}
 		if common == nil {
-			common, c.SeriesCount = &sm.Common, sm.TotalVolumes
+			common, c.Status = &sm.Common, sm.Status
+			c.SeriesCount, c.Volumes = seriesVolumes(sm)
 		}
 	} else {
 		bm, err := a.Provider.GetBook(ctx, externalID)
@@ -935,3 +939,39 @@ func (e *SearchError) Unwrap() error { return e.Err }
 
 // Temporary reports whether the provider is just busy or unreachable.
 func (e *SearchError) Temporary() bool { return IsTemporary(e.Err) }
+
+// maxCandidateVolumes bounds the volume list of a details answer (long running comics).
+const maxCandidateVolumes = 500
+
+// seriesVolumes turns the volumes of a series into the list of a candidate and gives the number of
+// volumes: the total the provider states, else the highest whole volume number, else the length of
+// the list. The list is sorted by number.
+func seriesVolumes(sm *SeriesMetadata) (int, []CandidateVolume) {
+	var vols []CandidateVolume
+	highest := 0.0
+	for _, v := range sm.Volumes {
+		if v.Number <= 0 && strings.TrimSpace(v.Title) == "" {
+			continue
+		}
+		cv := CandidateVolume{Number: v.Number, Title: strings.TrimSpace(v.Title)}
+		if len(v.ReleaseDate) >= 4 {
+			cv.Year, _ = strconv.Atoi(v.ReleaseDate[:4])
+		}
+		if v.Number == math.Trunc(v.Number) && v.Number > highest {
+			highest = v.Number
+		}
+		vols = append(vols, cv)
+	}
+	slices.SortStableFunc(vols, func(a, b CandidateVolume) int { return cmp.Compare(a.Number, b.Number) })
+	if len(vols) > maxCandidateVolumes {
+		vols = vols[:maxCandidateVolumes]
+	}
+	count := sm.TotalVolumes
+	if count == 0 {
+		count = int(highest)
+	}
+	if count == 0 {
+		count = len(vols)
+	}
+	return count, vols
+}

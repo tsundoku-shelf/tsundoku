@@ -480,6 +480,7 @@ func (p *Provider) SearchSeries(ctx context.Context, q metadata.Query) ([]metada
 		_, c.AltTitles = allTitles(m, t)
 		c.Year = int(m.Attributes.Year)
 		c.SeriesCount, _ = strconv.Atoi(strings.TrimSpace(string(m.Attributes.LastVolume)))
+		c.Status = status(m.Attributes.Status)
 		c.Format = "Manga"
 		for _, pp := range people(m) {
 			if pp.Role == metadata.RoleWriter {
