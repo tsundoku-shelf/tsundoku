@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
 import { base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
+import { Spinner } from '../busy'
+import { useOnce } from '../useOnce'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { CandidateRow } from './CandidateDetails'
@@ -38,6 +40,8 @@ export function IdentifyDialog({
   const [provider, setProvider] = useState(providers[0]?.id ?? '')
   const [text, setText] = useState(title)
   const [submitted, setSubmitted] = useState<{ provider: string; q: string } | null>(null)
+  const once = useOnce()
+  const searching = useRef(false)
   const names = new Map(providers.map((p) => [p.id, p.name]))
 
   const search = useQuery({
@@ -78,11 +82,22 @@ export function IdentifyDialog({
     },
   })
 
+  // The guard is released when the search has finished (or was answered from the cache).
+  useEffect(() => {
+    if (!search.isFetching) searching.current = false
+  }, [search.isFetching, submitted])
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (provider && text.trim()) setSubmitted({ provider, q: text.trim() })
+    const q = text.trim()
+    if (searching.current || search.isFetching || !provider || !q) return
+    searching.current = true
+    if (submitted?.provider === provider && submitted.q === q) void search.refetch().finally(() => { searching.current = false })
+    else setSubmitted({ provider, q })
   }
-  const items = search.data?.items
+  const picking = choose.isPending || cover.isPending
+  const pick = (fn: () => Promise<unknown>) => { if (!picking) once(() => fn().catch(() => undefined)) }
+  const items = search.isFetching ? undefined : search.data?.items
   const failure = choose.error ?? cover.error ?? search.error
 
   return (
@@ -114,8 +129,8 @@ export function IdentifyDialog({
             <div className="identify-search">
               <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.identify.query')} placeholder={t('metadata.identify.placeholder')} enterKeyHint="search" />
               <button type="submit" className="btn primary" disabled={!text.trim() || search.isFetching}>
-                <SearchIcon />
-                <span>{t('metadata.identify.search')}</span>
+                {search.isFetching ? <Spinner /> : <SearchIcon />}
+                <span>{search.isFetching ? t('metadata.identify.searchingShort') : t('metadata.identify.search')}</span>
               </button>
             </div>
             {providers.find((p) => p.id === provider)?.series_via_books && <p className="muted small">{t('metadata.identify.viaBooks')}</p>}
@@ -139,18 +154,21 @@ export function IdentifyDialog({
                 provider={names.get(c.provider)}
                 stacked
                 actions={
-                  <button type="button" className="btn primary small" disabled={choose.isPending} onClick={() => choose.mutate(c)}>
+                  <button type="button" className="btn primary small" disabled={picking} onClick={() => pick(() => choose.mutateAsync(c))}>
+                    {choose.isPending && choose.variables === c && <Spinner />}
                     {t('metadata.identify.use')}
                   </button>
                 }
                 sheetActions={(close) => (
                   <>
                     {c.cover_url && (
-                      <button type="button" className="btn" disabled={cover.isPending} onClick={() => { close(); cover.mutate(c) }}>
+                      <button type="button" className="btn" disabled={picking} onClick={() => { close(); pick(() => cover.mutateAsync(c)) }}>
+                        {cover.isPending && <Spinner />}
                         {t('metadata.identify.useCover')}
                       </button>
                     )}
-                    <button type="button" className="btn primary" disabled={choose.isPending} onClick={() => { close(); choose.mutate(c) }}>
+                    <button type="button" className="btn primary" disabled={picking} onClick={() => { close(); pick(() => choose.mutateAsync(c)) }}>
+                      {choose.isPending && choose.variables === c && <Spinner />}
                       {t('metadata.identify.use')}
                     </button>
                   </>

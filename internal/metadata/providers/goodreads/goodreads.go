@@ -127,6 +127,13 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 	if err != nil {
 		return nil, err
 	}
+	// Auto-complete matches prefixes of the whole text: a long translated title with an author's name
+	// often finds nothing. One more try with the first words of the title and the author.
+	if short := shortQuery(title, q.Authors); len(hits) == 0 && short != query {
+		if hits, err = p.autoComplete(ctx, short, maxResults); err != nil {
+			return nil, err
+		}
+	}
 	var out []metadata.Candidate
 	for _, h := range hits {
 		c := metadata.Candidate{Provider: ID, ExternalID: h.BookID, Title: h.title(), CoverURL: scrape.StripSize(h.ImageURL),
@@ -137,6 +144,19 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// shortQuery is the first two words of the title and the first author; the title itself when it has
+// no more than three words.
+func shortQuery(title string, authors []string) string {
+	words := strings.Fields(title)
+	if len(words) > 3 {
+		title = strings.Join(words[:2], " ")
+	}
+	if len(authors) > 0 {
+		title += " " + authors[0]
+	}
+	return title
 }
 
 // autoHit is one result of the auto-complete endpoint.

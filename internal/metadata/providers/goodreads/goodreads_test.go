@@ -52,6 +52,10 @@ func newServer(t *testing.T) *server {
 				_, _ = w.Write(fixture(t, "autocomplete-series.json"))
 				return
 			}
+			if strings.Contains(r.URL.Query().Get("q"), "bösen") {
+				_, _ = w.Write([]byte("[]")) // the long German title finds nothing
+				return
+			}
 			_, _ = w.Write(fixture(t, "autocomplete.json"))
 		case r.URL.Path == "/book/show/3":
 			_, _ = w.Write(fixture(t, "book-hp2.html"))
@@ -115,6 +119,20 @@ func TestSearchByTitle(t *testing.T) {
 		t.Errorf("series suffix kept: %q", got[1].Title)
 	}
 	if !strings.Contains(s.reqs[0], "q=Fantastic+Mr+Fox+Roald+Dahl") {
+		t.Errorf("%v", s.reqs)
+	}
+}
+
+func TestSearchLongTitleRetriesWithFirstWords(t *testing.T) {
+	s := newServer(t)
+	got, err := provider(s).SearchBook(context.Background(), metadata.Query{Title: "Alcatraz gegen die bösen Bibliothekare", Authors: []string{"Brandon Sanderson"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 || len(s.reqs) != 2 {
+		t.Fatalf("%d candidates, requests %v", len(got), s.reqs)
+	}
+	if !strings.Contains(s.reqs[0], "q=Alcatraz+gegen+die+b%C3%B6sen+Bibliothekare+Brandon+Sanderson") || !strings.Contains(s.reqs[1], "q=Alcatraz+gegen+Brandon+Sanderson") {
 		t.Errorf("%v", s.reqs)
 	}
 }
