@@ -2,8 +2,8 @@ package server
 
 import (
 	"bytes"
-	"image"
 	"encoding/json"
+	"image"
 	"image/color"
 	"net/http"
 	"net/http/httptest"

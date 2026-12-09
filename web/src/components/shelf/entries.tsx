@@ -94,9 +94,9 @@ export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => v
 
 /** A place on a series shelf for a volume that is not there (yet). */
 export type VolumeSlot =
-  | { kind: 'missing'; number: number }
-  | { kind: 'requested'; number: number; status: RequestStatus; progress: number | null }
-  | { kind: 'announced'; number: number; date: string; fetch: boolean }
+  | { kind: 'missing'; number: number; title?: string }
+  | { kind: 'requested'; number: number; status: RequestStatus; progress: number | null; title?: string }
+  | { kind: 'announced'; number: number; date: string; fetch: boolean; title?: string }
 
 /** Text on a slot, and the state it stands for. */
 function slotLabel(slot: VolumeSlot, t: TFunction, lang: string): string {
@@ -126,8 +126,9 @@ export function slotEntry(slot: VolumeSlot, t: TFunction, lang: string, onReques
     key: `slot${slot.number}`,
     width: COVER_WIDTH,
     node: (
-      <div className={`slot slot-${tone}`} role="group" aria-label={t('req.vol.slotAria', { number, state: label })}>
+      <div className={`slot slot-${tone}`} role="group" aria-label={slot.title ? t('req.vol.slotAriaTitled', { number, title: slot.title, state: label }) : t('req.vol.slotAria', { number, state: label })} title={slot.title}>
         <span className="slot-no">{number}</span>
+        {slot.title && <span className="slot-title">{slot.title}</span>}
         <span className="slot-label">{label}</span>
         {progress !== null && (
           <span className="bar slot-bar" aria-hidden="true">

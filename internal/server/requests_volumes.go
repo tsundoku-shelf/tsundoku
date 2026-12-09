@@ -22,6 +22,7 @@ func (a *requestsAPI) volumeRoutes(r chi.Router) {
 	r.Post("/series/{id}/request-missing", a.requestMissing)
 	staff := r.With(requireRole(auth.RoleLibrarian))
 	staff.Put("/series/{id}/watch", a.watch)
+	staff.Put("/series/{id}/complete", a.markComplete)
 	staff.Get("/requests/watched", a.watchedList)
 }
 
@@ -60,7 +61,8 @@ func (a *requestsAPI) seriesRef(w http.ResponseWriter, r *http.Request, id int64
 
 type announcedJSON struct {
 	Number float64 `json:"number"`
-	Date   string  `json:"date"` // YYYY-MM-DD, YYYY-MM or YYYY; empty if unknown
+	Date   string  `json:"date"`            // YYYY-MM-DD, YYYY-MM or YYYY; empty if unknown
+	Title  string  `json:"title,omitempty"` // cleaned title of the volume, where a provider gives one
 }
 
 type requestedVolumeJSON struct {
@@ -72,20 +74,22 @@ type requestedVolumeJSON struct {
 }
 
 type volumesStatusJSON struct {
-	SeriesID   int64                 `json:"series_id"`
-	Total      *int                  `json:"total"`
-	CheckedAt  *string               `json:"checked_at"` // when the providers were last read
-	Owned      []float64             `json:"owned"`
-	Missing    []float64             `json:"missing"`
-	Titles     map[string]string     `json:"titles"` // volume number ("3", "10.5") to its title, where known
-	Requested  []requestedVolumeJSON `json:"requested"`
-	Announced  []announcedJSON       `json:"announced"`
-	Watched    bool                  `json:"watched"`
-	WatchedBy  string                `json:"watched_by,omitempty"` // librarians and admins
-	CanWatch   bool                  `json:"can_watch"`
-	Finished   bool                  `json:"finished"` // the metadata says the series is over
-	Complete   bool                  `json:"complete"` // nothing missing, nothing announced (needs volume information)
-	AutoStatus requests.Status       `json:"request_status"` // the state a request of this user starts in
+	SeriesID       int64                 `json:"series_id"`
+	Total          *int                  `json:"total"`
+	CheckedAt      *string               `json:"checked_at"` // when the providers were last read
+	Owned          []float64             `json:"owned"`
+	Missing        []float64             `json:"missing"`
+	Titles         map[string]string     `json:"titles"` // volume number ("3", "10.5") to its title, where known
+	Requested      []requestedVolumeJSON `json:"requested"`
+	Announced      []announcedJSON       `json:"announced"`
+	Extras         []announcedJSON       `json:"extras"`          // fractions and numbers beyond the total: not gaps, requested one by one
+	MarkedComplete bool                  `json:"marked_complete"` // staff marked the series as complete
+	Watched        bool                  `json:"watched"`
+	WatchedBy      string                `json:"watched_by,omitempty"` // librarians and admins
+	CanWatch       bool                  `json:"can_watch"`
+	Finished       bool                  `json:"finished"`       // the metadata says the series is over
+	Complete       bool                  `json:"complete"`       // nothing missing, nothing announced (needs volume information)
+	AutoStatus     requests.Status       `json:"request_status"` // the state a request of this user starts in
 }
 
 func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
@@ -106,9 +110,12 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	plan := v.Plan(time.Now().UTC())
 	out := volumesStatusJSON{SeriesID: ref.ID, Owned: nonNilF(v.Owned), Missing: nonNilF(plan.Missing), Titles: map[string]string{}, Requested: []requestedVolumeJSON{},
-		Announced: []announcedJSON{}, Watched: watch != nil, CanWatch: isStaff(u), AutoStatus: startStatus(u)}
+		Announced: []announcedJSON{}, Extras: []announcedJSON{}, MarkedComplete: v.MarkedComplete, Watched: watch != nil, CanWatch: isStaff(u), AutoStatus: startStatus(u)}
 	out.Finished, out.Complete = v.Finished(), plan.Complete(v.Info)
-	if out.Finished && out.Complete {
+	if v.MarkedComplete {
+		out.Complete = true
+	}
+	if v.MarkedComplete || (out.Finished && out.Complete) {
 		out.CanWatch = false // nothing left to fetch
 	}
 	if v.Info.Total > 0 {
@@ -124,7 +131,10 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 		out.Titles[strconv.FormatFloat(n, 'f', -1, 64)] = title
 	}
 	for _, k := range plan.Announced {
-		out.Announced = append(out.Announced, announcedJSON{Number: k.Number, Date: k.Date})
+		out.Announced = append(out.Announced, announcedJSON{Number: k.Number, Date: k.Date, Title: v.Info.Titles[k.Number]})
+	}
+	for _, k := range plan.Extras {
+		out.Extras = append(out.Extras, announcedJSON{Number: k.Number, Date: k.Date, Title: v.Info.Titles[k.Number]})
 	}
 	for _, q := range v.Requested {
 		item := requestedVolumeJSON{Number: *q.Volume, RequestID: q.ID, Status: q.Status, Mine: q.UserID == u.ID}
@@ -183,13 +193,19 @@ func (a *requestsAPI) requestMissing(w http.ResponseWriter, r *http.Request) {
 		requestsError(w, err)
 		return
 	}
-	missing := v.Plan(time.Now().UTC()).Missing
+	plan := v.Plan(time.Now().UTC())
+	missing := plan.Missing
+	// Without numbers, all gaps are requested, never the extras. A number named explicitly may be an extra.
+	allowed := slices.Clone(missing)
+	for _, k := range plan.Extras {
+		allowed = append(allowed, k.Number)
+	}
 	want := missing
 	skipped := []float64{}
 	if in.Numbers != nil {
 		want = nil
 		for _, n := range *in.Numbers {
-			if slices.Contains(missing, n) && !slices.Contains(want, n) {
+			if slices.Contains(allowed, n) && !slices.Contains(want, n) {
 				want = append(want, n)
 			} else if !slices.Contains(skipped, n) {
 				skipped = append(skipped, n)
@@ -241,6 +257,17 @@ func (a *requestsAPI) watch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "on is required", "field": "on"})
 		return
 	}
+	if *in.On {
+		v, err := a.store.SeriesVolumes(r.Context(), ref.ID)
+		if err != nil {
+			requestsError(w, err)
+			return
+		}
+		if v.MarkedComplete {
+			writeError(w, http.StatusConflict, "series is marked as complete")
+			return
+		}
+	}
 	if err := a.store.SetWatch(r.Context(), ref.ID, u.ID, *in.On, time.Now().UTC()); err != nil {
 		requestsError(w, err)
 		return
@@ -258,6 +285,29 @@ func (a *requestsAPI) watch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"watched": watch != nil})
+}
+
+// markComplete marks the series as complete (or takes the mark away). Marked series are not watched.
+func (a *requestsAPI) markComplete(w http.ResponseWriter, r *http.Request) {
+	ref, ok := a.visibleSeries(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		On *bool `json:"on"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.On == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "on is required", "field": "on"})
+		return
+	}
+	if err := a.store.SetMarkedComplete(r.Context(), ref.ID, *in.On); err != nil {
+		requestsError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"marked_complete": *in.On})
 }
 
 type watchedJSON struct {

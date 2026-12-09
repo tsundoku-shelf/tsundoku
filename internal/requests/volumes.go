@@ -31,6 +31,9 @@ type VolumeInfo struct {
 	Known []KnownVolume
 	// Titles are the cleaned titles of the known volumes by number; volumes without one are left out.
 	Titles map[float64]string
+	// Finished is true when the metadata says the series is over. Only then are whole numbers beyond Total
+	// extra volumes; for a running series the total may simply lag behind.
+	Finished bool
 	// Checked is true once a metadata job read the series from its providers, or a total is set.
 	Checked bool
 }
@@ -44,6 +47,10 @@ type VolumePlan struct {
 	Missing []float64
 	// Announced are known volumes whose release date is still ahead, and that are not in the library.
 	Announced []KnownVolume
+	// Extras are known volumes outside the series proper (fractions such as 0.5 or 1.5, and, for a
+	// finished series, numbers beyond the total) that are neither in the library nor requested, released
+	// or not. They are never counted as missing and never requested automatically.
+	Extras []KnownVolume
 	// Released are all released known numbers, in the library or not (the watcher's baseline).
 	Released []float64
 }
@@ -81,12 +88,23 @@ func periodEnd(date string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// isExtra tells whether a known number lies outside the series proper: a fraction, or a whole number
+// beyond the known total of a finished series.
+func (v VolumeInfo) isExtra(n float64, total int) bool {
+	if n != math.Trunc(n) {
+		return true
+	}
+	return total > 0 && v.Finished && n > float64(total)
+}
+
 // PlanVolumes works out the gaps of a series. Known volumes are the whole numbers 1 to Total plus every
 // volume the providers list: a listed volume without a date only counts if Total is unknown or it lies
 // within it, so a cover list of another edition does not invent volumes. Numbers of zero or below are
 // not volumes. owned are the numbers of the books in the library (books without a number are not
 // passed); requested are the numbers with an active request. A decimal number such as 10.5 is known only
 // when a provider lists it; it never follows from the total.
+//
+// Extra volumes (see VolumePlan.Extras) are listed apart from the gaps.
 //
 // Without a known total or list there are no gaps: guessing them from the numbers in the library would
 // mislabel series numbered by chapter.
@@ -118,6 +136,15 @@ func PlanVolumes(info VolumeInfo, owned, requested []float64, today time.Time) V
 	var plan VolumePlan
 	for _, n := range nums {
 		date := dates[n]
+		if info.isExtra(n, total) {
+			if released(date, today) {
+				plan.Released = append(plan.Released, n)
+			}
+			if !slices.Contains(owned, n) && !slices.Contains(requested, n) {
+				plan.Extras = append(plan.Extras, KnownVolume{Number: n, Date: date})
+			}
+			continue
+		}
 		if !released(date, today) {
 			if !slices.Contains(owned, n) && !slices.Contains(requested, n) {
 				plan.Announced = append(plan.Announced, KnownVolume{Number: n, Date: date})
@@ -153,6 +180,8 @@ type SeriesVolumes struct {
 	CheckedAt string
 	// Status is the series status from the metadata ("ongoing", "ended", ...); empty if unknown.
 	Status string
+	// MarkedComplete is set by staff: the series is complete as it stands, whatever the providers list.
+	MarkedComplete bool
 }
 
 // SeriesRef is the series a request for missing volumes is filed for.
@@ -185,7 +214,8 @@ func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolum
 	out := &SeriesVolumes{}
 	var total sql.NullInt64
 	var checked, status sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT total_volumes, volumes_checked_at, status FROM series WHERE id = ?`, seriesID).Scan(&total, &checked, &status)
+	var marked bool
+	err := s.DB.QueryRowContext(ctx, `SELECT total_volumes, volumes_checked_at, status, marked_complete FROM series WHERE id = ?`, seriesID).Scan(&total, &checked, &status, &marked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -193,6 +223,8 @@ func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolum
 		return nil, err
 	}
 	out.Info.Total, out.Info.Checked, out.CheckedAt, out.Status = int(total.Int64), checked.Valid, checked.String, status.String
+	out.MarkedComplete = marked
+	out.Info.Finished = out.Finished()
 	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date, title FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
 	if err != nil {
 		return nil, err
@@ -246,9 +278,28 @@ func (v *SeriesVolumes) RequestedNumbers() []float64 {
 	return out
 }
 
-// Plan applies PlanVolumes to what is stored.
+// Plan applies PlanVolumes to what is stored. A series marked as complete has no gaps, announced or extra volumes.
 func (v *SeriesVolumes) Plan(today time.Time) VolumePlan {
-	return PlanVolumes(v.Info, v.Owned, v.RequestedNumbers(), today)
+	plan := PlanVolumes(v.Info, v.Owned, v.RequestedNumbers(), today)
+	if v.MarkedComplete {
+		plan.Missing, plan.Announced, plan.Extras = nil, nil, nil
+	}
+	return plan
+}
+
+// SetMarkedComplete marks a series as complete or takes the mark away. Marking also ends its watch.
+func (s *Store) SetMarkedComplete(ctx context.Context, seriesID int64, on bool) error {
+	res, err := s.DB.ExecContext(ctx, `UPDATE series SET marked_complete = ? WHERE id = ?`, on, seriesID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	if on {
+		_, err = s.DB.ExecContext(ctx, `DELETE FROM series_watch WHERE series_id = ?`, seriesID)
+	}
+	return err
 }
 
 // Finished reports whether the metadata says the series is over. An unknown status is not finished.
