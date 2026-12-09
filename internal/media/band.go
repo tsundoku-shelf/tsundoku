@@ -53,48 +53,73 @@ func CoverBand(cover []byte, maxWidth int) ([]byte, error) {
 }
 
 // bandTop returns the row (from the top of the image, in source pixels) where a band of ch rows starts.
+//
+// Edge energy would pick titles, logos and publisher bars, so the bands are rated by colour instead, on a small copy
+// (at most 96 columns): colourfulness (saturation) and soft, mid-contrast detail count for a band; text counts
+// against it (many hard near-black/near-white transitions) and so do flat dark or light bars. Only bands inside
+// 25%..85% of the height are candidates (titles sit above, publisher and volume info below), and equal bands go
+// to the one nearest the middle.
 func bandTop(src image.Image, h, ch int) int {
 	b := src.Bounds()
-	// Analyse a small grey copy: at most 96 columns.
 	sw := min(b.Dx(), 96)
 	sh := max(h*sw/b.Dx(), 2)
-	grey := image.NewGray(image.Rect(0, 0, sw, sh))
-	draw.ApproxBiLinear.Scale(grey, grey.Bounds(), src, b, draw.Src, nil)
-	// Energy of each row: horizontal and vertical differences, without the outer 8% (borders, white margins).
-	margin := sw / 12
-	energy := make([]float64, sh)
-	for y := 0; y < sh-1; y++ {
-		var sum float64
+	small := image.NewRGBA(image.Rect(0, 0, sw, sh))
+	draw.ApproxBiLinear.Scale(small, small.Bounds(), src, b, draw.Src, nil)
+	margin := sw / 12 // borders and white margins
+	cols := float64(max(sw-2*margin-1, 1))
+	// Per row: good (colour and soft detail) and bad (text-like edges, flat bars), each 0..1.
+	score := make([]float64, sh)
+	luma := func(x, y int) int {
+		c := small.RGBAAt(x, y)
+		return (int(c.R)*299 + int(c.G)*587 + int(c.B)*114) / 1000
+	}
+	for y := 0; y < sh; y++ {
+		var sat, mid, hard float64
+		lo, hi, sum := 255, 0, 0
 		for x := margin; x < sw-margin-1; x++ {
-			p := int(grey.GrayAt(x, y).Y)
-			sum += math.Abs(float64(p-int(grey.GrayAt(x+1, y).Y))) + math.Abs(float64(p-int(grey.GrayAt(x, y+1).Y)))
+			c := small.RGBAAt(x, y)
+			mx, mn := max(c.R, c.G, c.B), min(c.R, c.G, c.B)
+			if mx > 0 {
+				sat += float64(mx-mn) / float64(mx)
+			}
+			l, l2 := luma(x, y), luma(x+1, y)
+			lo, hi, sum = min(lo, l), max(hi, l), sum+l
+			d := l - l2
+			if d < 0 {
+				d = -d
+			}
+			switch {
+			case d > 110 && (min(l, l2) < 70 || max(l, l2) > 190):
+				hard++
+			case d > 10 && d <= 70:
+				mid++
+			}
 		}
-		energy[y] = sum
+		v := sat/cols + mid/cols - 2.5*hard/cols
+		if hi-lo < 14 && (sum/int(cols) < 45 || sum/int(cols) > 215) { // a flat dark or light bar
+			v -= 0.8
+		}
+		score[y] = v
 	}
 	band := max(ch*sh/h, 1)
 	if band >= sh {
 		return 0
 	}
-	run := 0.0
-	for y := 0; y < band; y++ {
-		run += energy[y]
+	lo, hi := int(0.25*float64(sh)), int(0.85*float64(sh))-band // allowed tops
+	if hi < lo {
+		lo, hi = 0, sh-band
 	}
-	bestY, best := 0, -1.0
-	for y := 0; y+band <= sh; y++ {
-		if y > 0 {
-			run += energy[y+band-1] - energy[y-1]
+	run := 0.0
+	for y := lo; y < lo+band; y++ {
+		run += score[y]
+	}
+	bestY, best := lo, -1e18
+	for y := lo; y <= hi; y++ {
+		if y > lo {
+			run += score[y+band-1] - score[y-1]
 		}
-		frac := float64(y) / float64(sh)
-		weight := 1.0
-		if frac < 0.2 { // title area
-			weight = 0.55 + 0.45*frac/0.2
-		}
-		if float64(y+band)/float64(sh) > 0.93 { // publisher logos, barcodes
-			weight *= 0.8
-		}
-		// A weak pull to the upper middle, where the artwork usually is, decides between equal bands.
-		weight *= 1 - 0.15*math.Abs(frac+float64(band)/float64(sh)/2-0.45)
-		if s := run * weight; s > best {
+		centre := (float64(y) + float64(band)/2) / float64(sh)
+		if s := run/float64(band) - 0.1*math.Abs(centre-0.5); s > best {
 			bestY, best = y, s
 		}
 	}

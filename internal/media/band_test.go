@@ -73,3 +73,55 @@ func TestCoverBandScalesDownAndKeepsWide(t *testing.T) {
 		t.Error("garbage accepted")
 	}
 }
+
+// A cover with a big black-and-white title block at the top, an art region in the middle and a flat dark bar at the bottom:
+// the band must show the art, not the title.
+func TestCoverBandAvoidsText(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 200, 300))
+	rnd := uint32(7)
+	next := func() uint32 { rnd = rnd*1664525 + 1013904223; return rnd >> 8 }
+	palette := []color.RGBA{{220, 60, 40, 255}, {240, 170, 30, 255}, {50, 140, 220, 255}, {70, 190, 110, 255}, {170, 70, 200, 255}}
+	for y := 0; y < 300; y++ {
+		for x := 0; x < 200; x++ {
+			c := color.RGBA{235, 230, 215, 255}
+			switch {
+			case y < 90 && (x/3+y/3)%2 == 0: // big high-contrast "text"
+				c = color.RGBA{0, 0, 0, 255}
+			case y >= 100 && y < 230:
+				c = palette[(next()+uint32(x/8)+uint32(y/8))%5] // colourful art
+				if y%8 < 4 {
+					c = palette[(x/8+y/8)%5]
+				}
+			case y >= 250:
+				c = color.RGBA{10, 10, 12, 255}
+			}
+			img.Set(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	out, err := media.CoverBand(buf.Bytes(), 1600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	band, _ := jpeg.Decode(bytes.NewReader(out))
+	var sat, dark, total int
+	for y := 0; y < band.Bounds().Dy(); y++ {
+		for x := 0; x < 200; x++ {
+			r, g, b, _ := band.At(x, y).RGBA()
+			mx, mn := max(r, g, b)>>8, min(r, g, b)>>8
+			if mx-mn > 80 {
+				sat++
+			}
+			if mx < 40 {
+				dark++
+			}
+			total++
+		}
+	}
+	if float64(sat)/float64(total) < 0.6 || dark > total/50 {
+		t.Errorf("band is not the art: coloured %d/%d, near-black %d", sat, total, dark)
+	}
+}

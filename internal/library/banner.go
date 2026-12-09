@@ -60,8 +60,12 @@ func coverFile(dataDir string, bookID int64) (path string, st os.FileInfo) {
 	return "", nil
 }
 
+// generatorVersion is part of the key of a generated picture: raising it makes the next scan or startup backfill make
+// all generated pictures again (never uploads, files or provider pictures). v2: bands chosen by colour, not edges.
+const generatorVersion = "v2"
+
 func coverKey(tag string, st os.FileInfo) string {
-	return fmt.Sprintf("gen:%s:%d:%d", tag, st.ModTime().UnixNano(), st.Size())
+	return fmt.Sprintf("gen:%s:%d:%d:%s", tag, st.ModTime().UnixNano(), st.Size(), generatorVersion)
 }
 
 // planGenerated works out the picture a series would get from its cover. bookID picks the volume (0: the volume of the
@@ -89,7 +93,7 @@ func planGenerated(ctx context.Context, db bannerDB, dataDir string, id, bookID 
 	}
 	if bookID == 0 && source == BannerGenerated {
 		// The picture keeps the volume it was made from, as long as that volume has a cover.
-		if parts := strings.Split(key, ":"); len(parts) == 4 && parts[0] == "gen" {
+		if parts := strings.Split(key, ":"); len(parts) >= 4 && parts[0] == "gen" {
 			if n, err := strconv.ParseInt(parts[1], 10, 64); err == nil && n > 0 && hasCover(n) {
 				bookID = n
 			}
@@ -365,7 +369,7 @@ func LoadBannerInfo(ctx context.Context, db bannerDB, id int64) (BannerInfo, err
 	}
 	b.CanGenerate = kind == string(KindManga) || kind == string(KindComic)
 	if b.Source == BannerGenerated {
-		if parts := strings.Split(key, ":"); len(parts) == 4 {
+		if parts := strings.Split(key, ":"); len(parts) >= 4 {
 			b.BookID, _ = strconv.ParseInt(parts[1], 10, 64)
 		}
 	}
