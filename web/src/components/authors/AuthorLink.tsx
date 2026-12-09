@@ -1,11 +1,12 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router'
+import { displayName } from './authors'
 
 /** An author's name as a link to their page. */
 export function AuthorLink({ id, name }: { id: number; name: string }) {
   return (
     <Link to={`/author/${id}`} className="author-link">
-      {name}
+      {displayName(name)}
     </Link>
   )
 }

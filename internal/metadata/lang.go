@@ -1,6 +1,9 @@
 package metadata
 
-import "strings"
+import (
+	"context"
+	"strings"
+)
 
 // languages maps ISO 639-2 codes (bibliographic and terminological, as MARC and Open Library use
 // them) and English names to ISO 639-1.
@@ -38,4 +41,21 @@ func LanguageCode(s string) string {
 		return ""
 	}
 	return languages[s]
+}
+
+type langKey struct{}
+
+// WithLanguage returns a context that carries the preferred language (ISO 639-1 after
+// normalization) for providers whose answers depend on it, e.g. the volume titles of a series.
+func WithLanguage(ctx context.Context, lang string) context.Context {
+	if c := LanguageCode(lang); c != "" {
+		return context.WithValue(ctx, langKey{}, c)
+	}
+	return ctx
+}
+
+// LanguageFrom returns the preferred language set by WithLanguage, or "".
+func LanguageFrom(ctx context.Context) string {
+	s, _ := ctx.Value(langKey{}).(string)
+	return s
 }

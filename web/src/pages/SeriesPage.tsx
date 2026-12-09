@@ -46,9 +46,10 @@ function shelfItems(books: Book[], vs: VolumesStatus | undefined): ShelfItem[] {
         list.push({ item: { type: 'slot', slot }, n: slot.number })
       }
     }
-    for (const r of vs.requested) add({ kind: 'requested', number: r.number, status: r.status, progress: r.progress })
-    for (const n of vs.missing) add({ kind: 'missing', number: n })
-    for (const a of vs.announced) add({ kind: 'announced', number: a.number, date: a.date, fetch: vs.watched })
+    const title = (n: number) => vs.titles?.[String(n)] || undefined
+    for (const r of vs.requested) add({ kind: 'requested', number: r.number, status: r.status, progress: r.progress, title: title(r.number) })
+    for (const n of vs.missing) add({ kind: 'missing', number: n, title: title(n) })
+    for (const a of vs.announced) add({ kind: 'announced', number: a.number, date: a.date, fetch: vs.watched, title: a.title || title(a.number) })
   }
   // Volumes without a number stay at the end; the sort is stable, so books keep their order.
   list.sort((a, b) => (a.n === null ? 1 : 0) - (b.n === null ? 1 : 0) || (a.n !== null && b.n !== null ? a.n - b.n : 0))
@@ -305,8 +306,39 @@ export default function SeriesPage() {
           )
         })}
       </div>
+      {vs && vs.extras.length > 0 && <ExtraVolumes extras={vs.extras} owned={books ?? []} lang={lang} busy={request.isPending} onRequest={(n) => request.mutate([n])} />}
       {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
     </div>
+  )
+}
+
+/** Extra volumes (fractions, companion books, numbers beyond the total): not gaps, so apart from the shelf and collapsed. */
+function ExtraVolumes({ extras, owned, lang, busy, onRequest }: { extras: VolumesStatus['extras']; owned: Book[]; lang: string; busy: boolean; onRequest: (n: number) => void }) {
+  const { t } = useTranslation()
+  const have = new Set(owned.map((b) => b.number))
+  const list = extras.filter((e) => !have.has(e.number))
+  if (list.length === 0) return null
+  return (
+    <details className="extras">
+      <summary className="extras-sum">{t('req.extras.title', { count: list.length })}</summary>
+      <ul className="extras-list">
+        {list.map((e) => {
+          const date = formatRelease(e.date, lang)
+          return (
+            <li key={e.number} className="extras-row">
+              <span className="extras-no">{volumeNumber(e.number)}</span>
+              <span className="extras-name" title={e.title}>
+                {e.title || t('req.extras.untitled')}
+                {date && <span className="muted small"> · {date}</span>}
+              </span>
+              <button type="button" className="btn" disabled={busy} aria-label={t('req.vol.requestAria', { number: volumeNumber(e.number) })} onClick={() => onRequest(e.number)}>
+                {t('req.vol.request')}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </details>
   )
 }
 
@@ -322,12 +354,32 @@ function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll
       qc.invalidateQueries({ queryKey: requestsKey })
     },
   })
+  const complete = useMutation({
+    mutationFn: (on: boolean) => api('PUT', `/series/${vs.series_id}/complete`, { on }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: volumesKey(vs.series_id) })
+      qc.invalidateQueries({ queryKey: watchedKey })
+    },
+  })
   const missing = vs.missing.length
+  const canMark = vs.can_watch || vs.marked_complete
   const have = vs.total === null ? 0 : vs.owned.filter((n) => Number.isInteger(n) && n >= 1 && n <= vs.total!).length
   const next = vs.announced[0]
   // A finished series gets no new volumes: with gaps the button replaces the switch, without gaps the switch goes away.
   const finishedGaps = vs.finished && missing > 0
-  if (vs.total === null && !next && missing === 0 && vs.requested.length === 0 && !vs.can_watch && !vs.watched) return null
+  if (vs.total === null && !next && missing === 0 && vs.requested.length === 0 && !vs.can_watch && !vs.watched && !vs.marked_complete) return null
+  const open = missing > 0 || vs.announced.length > 0 || vs.extras.length > 0
+  const markButton =
+    canMark && vs.marked_complete ? (
+      <button type="button" className="btn" disabled={complete.isPending} onClick={() => complete.mutate(false)}>
+        {t('req.complete.undo')}
+      </button>
+    ) : canMark && open ? (
+      <button type="button" className="btn" disabled={complete.isPending} onClick={() => complete.mutate(true)}>
+        <CheckIcon />
+        {t('req.complete.mark')}
+      </button>
+    ) : null
   const nextDate = next ? formatRelease(next.date, lang) : ''
   return (
     <section className="vol-bar solo" aria-label={t('req.vol.section')}>
@@ -341,7 +393,9 @@ function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll
         )}
       </div>
       <div className="vol-bar-ctl">
-        {finishedGaps || (vs.finished && vs.complete) ? null : vs.can_watch ? (
+        {vs.marked_complete ? (
+          <p className="vol-watch-note muted small">{t('req.complete.done')}</p>
+        ) : finishedGaps || (vs.finished && vs.complete) ? null : vs.can_watch ? (
           <div className="vol-watch">
             <span className="vol-watch-text">
               <span id="vol-watch-label">{t('req.watch.label')}</span>
@@ -358,9 +412,10 @@ function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll
             {finishedGaps ? t('req.vol.loadMissing', { count: missing }) : t('req.vol.requestMissing', { n: missing })}
           </button>
         )}
+        {markButton}
       </div>
       <p className="vol-bar-status" role="status">
-        {watch.isError && <span className="error">{t('req.watch.failed')}</span>}
+        {(watch.isError || complete.isError) && <span className="error">{t('req.watch.failed')}</span>}
         {error != null && <span className="error">{errorText(t, error)}</span>}
         {done && done.count > 0 && !error && <span className="ok">{t(done.pending ? 'req.vol.requestedDonePending' : 'req.vol.requestedDone', { count: done.count })}</span>}
       </p>

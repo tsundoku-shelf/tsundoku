@@ -1,10 +1,11 @@
 import { useState, type CSSProperties } from 'react'
-import { clothOf, initials, surnameOf } from './authors'
+import { clothOf, displayName, initials, surnameOf } from './authors'
 
 /** The cover of an author: a designed book cover (look from the theme tokens --mono-*, see authors.css) with a round medallion
  * holding the portrait, or the initials where there is none, and the name set below it. The cover keeps its size while the
  * picture loads; the initials stay until it has faded in, and stay if it fails. `years` (optional) is set small under the name. */
 export function Monogram({ name, sortName, portrait, years, className = '' }: { name: string; sortName?: string; portrait?: string | null; years?: string; className?: string }) {
+  name = displayName(name)
   const ini = initials(name)
   const short = surnameOf(name, sortName)
   const len = name.length

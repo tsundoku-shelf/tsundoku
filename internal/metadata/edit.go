@@ -871,8 +871,13 @@ func (s *Service) CandidateDetails(ctx context.Context, t Target, provider, exte
 	}
 	var c Candidate
 	var common *Common
+	var lang string
 	if t.Type == TargetSeries {
-		sm, err := a.Provider.GetSeries(ctx, externalID)
+		lang = preferredLanguage(ctx, s.DB, info)
+		if lang == "" {
+			lang = LanguageFrom(ctx)
+		}
+		sm, err := a.Provider.GetSeries(WithLanguage(ctx, lang), externalID)
 		if err != nil && a.Info.Capabilities.SeriesViaBooks && !errors.Is(err, ErrUnsupported) {
 			// The hit may be a single book that stands in for a series.
 			if bm, err2 := a.Provider.GetBook(ctx, externalID); err2 == nil {
@@ -888,7 +893,7 @@ func (s *Service) CandidateDetails(ctx context.Context, t Target, provider, exte
 		}
 		if common == nil {
 			common, c.Status = &sm.Common, sm.Status
-			c.SeriesCount, c.Volumes = seriesVolumes(sm)
+			c.SeriesCount, c.Volumes = seriesVolumes(sm, lang)
 		}
 	} else {
 		bm, err := a.Provider.GetBook(ctx, externalID)
@@ -943,35 +948,117 @@ func (e *SearchError) Temporary() bool { return IsTemporary(e.Err) }
 // maxCandidateVolumes bounds the volume list of a details answer (long running comics).
 const maxCandidateVolumes = 500
 
+// preferredLanguage is the language (ISO 639-1) a series or book is in: its own language, else for a
+// series the most common language of its books; "" if unknown.
+func preferredLanguage(ctx context.Context, q queryer, info *targetInfo) string {
+	if c := LanguageCode(info.Query.Language); c != "" {
+		return c
+	}
+	if info.Type != TargetSeries {
+		return ""
+	}
+	rows, err := q.QueryContext(ctx, `SELECT language, COUNT(*) FROM books
+		WHERE series_id = ? AND language IS NOT NULL AND language <> '' GROUP BY language`, info.ID)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var l string
+		var n int
+		if rows.Scan(&l, &n) == nil {
+			if c := LanguageCode(l); c != "" {
+				counts[c] += n
+			}
+		}
+	}
+	best, bestN := "", 0
+	for c, n := range counts {
+		if n > bestN || (n == bestN && c < best) {
+			best, bestN = c, n
+		}
+	}
+	return best
+}
+
+// reJunkVolume matches titles that are no single volume: box sets, collections, bundles, audio
+// editions and titles that name several books at once. Word boundaries keep ordinary titles such as
+// "The Collector" apart from "Collection".
+var reJunkVolume = regexp.MustCompile(`(?i)` + strings.Join([]string{
+	`\bbox(ed)? ?set`, `\bboxset`, `\bcollections?\b`, `\bbundle`,
+	`\bbooks? \d+\s*[-–]\s*\d+`, `#\d+\s*[-–]\s*\d+`, `\bseries:? \d+\s*[-–]\s*\d+`, `\b\d+ books\b`,
+	`\baudio ?(book|collection|libro)`, `\baudiolibro`, `\bhörbuch`, `\bfull[- ]cast`,
+	`\bread by\b`, `\bletto da\b`, `\bgelesen von\b`, ` / `,
+}, "|"))
+
 // seriesVolumes turns the volumes of a series into the list of a candidate and gives the number of
 // volumes: the total the provider states, else the highest whole volume number, else the length of
-// the list. The list is sorted by number.
-func seriesVolumes(sm *SeriesMetadata) (int, []CandidateVolume) {
-	var vols []CandidateVolume
-	highest := 0.0
+// the list. The list is sorted by number. Box sets, collections and audio editions are left out,
+// volumes in another language than lang (ISO 639-1, may be "") too as long as others remain, and
+// there is one entry per number: the one in the preferred language, else the first.
+func seriesVolumes(sm *SeriesMetadata, lang string) (int, []CandidateVolume) {
+	type item struct {
+		v    VolumeMetadata
+		lang string
+	}
+	var items []item
 	for _, v := range sm.Volumes {
-		if v.Number <= 0 && strings.TrimSpace(v.Title) == "" {
+		title := strings.TrimSpace(v.Title)
+		if v.Number <= 0 && title == "" {
 			continue
 		}
+		if reJunkVolume.MatchString(title) {
+			continue
+		}
+		items = append(items, item{v, LanguageCode(v.Language)})
+	}
+	if lang != "" && slices.ContainsFunc(items, func(i item) bool { return i.lang == "" || i.lang == lang }) {
+		items = slices.DeleteFunc(items, func(i item) bool { return i.lang != "" && i.lang != lang })
+	}
+	var vols []volEntry
+	highest := 0.0
+	seen := map[float64]int{} // number -> index in vols
+	for _, it := range items {
+		v := it.v
 		cv := CandidateVolume{Number: v.Number, Title: strings.TrimSpace(v.Title)}
 		if len(v.ReleaseDate) >= 4 {
 			cv.Year, _ = strconv.Atoi(v.ReleaseDate[:4])
 		}
+		if v.Number > 0 {
+			if i, dup := seen[v.Number]; dup {
+				// Keep the first, unless this one is in the preferred language and the first is not.
+				if lang != "" && it.lang == lang && vols[i].lang != lang {
+					vols[i] = volEntry{cv, it.lang}
+				}
+				continue
+			}
+			seen[v.Number] = len(vols)
+		}
 		if v.Number == math.Trunc(v.Number) && v.Number > highest {
 			highest = v.Number
 		}
-		vols = append(vols, cv)
+		vols = append(vols, volEntry{cv, it.lang})
 	}
-	slices.SortStableFunc(vols, func(a, b CandidateVolume) int { return cmp.Compare(a.Number, b.Number) })
-	if len(vols) > maxCandidateVolumes {
-		vols = vols[:maxCandidateVolumes]
+	out := make([]CandidateVolume, len(vols))
+	for i, e := range vols {
+		out[i] = e.CandidateVolume
+	}
+	slices.SortStableFunc(out, func(a, b CandidateVolume) int { return cmp.Compare(a.Number, b.Number) })
+	if len(out) > maxCandidateVolumes {
+		out = out[:maxCandidateVolumes]
 	}
 	count := sm.TotalVolumes
 	if count == 0 {
 		count = int(highest)
 	}
 	if count == 0 {
-		count = len(vols)
+		count = len(out)
 	}
-	return count, vols
+	return count, out
+}
+
+type volEntry struct {
+	CandidateVolume
+	lang string
 }

@@ -1,0 +1,9 @@
+{
+  "data": {
+    "books": [
+      {"id": 11, "editions": [{"title": "Der Herr der Ringe: Die Gefährten"}]},
+      {"id": 12, "editions": []},
+      {"id": 13, "editions": [{"title": "Der Herr der Ringe: Die Rückkehr des Königs"}]}
+    ]
+  }
+}

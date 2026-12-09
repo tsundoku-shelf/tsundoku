@@ -49,11 +49,12 @@ func TestPlanVolumesDecimals(t *testing.T) {
 	}
 	// A provider that lists 10.5 with a date makes it a known volume; owning it clears it.
 	info := VolumeInfo{Total: 11, Known: []KnownVolume{{10.5, "2020-05-01"}}}
-	if m := PlanVolumes(info, []float64{1}, nil, today).Missing; !contains(m, 10.5) {
-		t.Fatalf("listed decimal: %v", m)
+	// A listed decimal is an extra volume, not a gap.
+	if p := PlanVolumes(info, []float64{1}, nil, today); contains(p.Missing, 10.5) || len(p.Extras) != 1 || p.Extras[0].Number != 10.5 {
+		t.Fatalf("listed decimal: %+v", p)
 	}
-	if m := PlanVolumes(info, []float64{10.5}, nil, today).Missing; contains(m, 10.5) {
-		t.Fatalf("owned decimal: %v", m)
+	if p := PlanVolumes(info, []float64{10.5}, nil, today); contains(p.Missing, 10.5) || len(p.Extras) != 0 {
+		t.Fatalf("owned decimal: %+v", p)
 	}
 	// An undated decimal of a list is ignored when the total is known; zero and negative numbers are no volumes.
 	info = VolumeInfo{Total: 3, Known: []KnownVolume{{1.5, ""}, {0, ""}, {-1, ""}}}
@@ -102,5 +103,37 @@ func TestVolumePlanBaseline(t *testing.T) {
 	}
 	if b := PlanVolumes(VolumeInfo{Checked: true}, nil, nil, today).Baseline([]float64{12}); b != 12 {
 		t.Fatalf("baseline of the library: %v", b)
+	}
+}
+
+func TestPlanVolumesExtras(t *testing.T) {
+	// A finished series of 7: 0.5, 1.5 (released) and 8 (released), 9 (announced) are extras, not gaps.
+	info := VolumeInfo{Total: 7, Finished: true, Known: []KnownVolume{{0.5, "2001-11-01"}, {1.5, "2001-03-01"}, {8, "2016-07-31"}, {9, "2999-01-01"}}}
+	owned := []float64{1, 2, 3, 4, 5, 6, 7}
+	plan := PlanVolumes(info, owned, nil, today)
+	if len(plan.Missing) != 0 || len(plan.Announced) != 0 {
+		t.Fatalf("extras leaked into gaps: %+v", plan)
+	}
+	if want := []KnownVolume{{0.5, "2001-11-01"}, {1.5, "2001-03-01"}, {8, "2016-07-31"}, {9, "2999-01-01"}}; !reflect.DeepEqual(plan.Extras, want) {
+		t.Fatalf("extras: %v", plan.Extras)
+	}
+	if !plan.Complete(info) {
+		t.Fatal("a series with only extras left is complete")
+	}
+	// Owned or requested extras are not listed again.
+	plan = PlanVolumes(info, append([]float64{8}, owned...), []float64{0.5}, today)
+	if len(plan.Extras) != 2 || plan.Extras[0].Number != 1.5 || plan.Extras[1].Number != 9 {
+		t.Fatalf("owned or requested extras: %v", plan.Extras)
+	}
+	// A running series: its total may lag, so a whole number beyond it is a normal volume.
+	info.Finished = false
+	plan = PlanVolumes(info, owned, nil, today)
+	if want := []float64{8}; !reflect.DeepEqual(plan.Missing, want) || len(plan.Announced) != 1 || plan.Announced[0].Number != 9 || len(plan.Extras) != 2 {
+		t.Fatalf("running series: %+v", plan)
+	}
+	// Unknown total: whole numbers stay as they are, fractions are extras.
+	plan = PlanVolumes(VolumeInfo{Known: []KnownVolume{{1, ""}, {2, ""}, {2.5, ""}}}, []float64{1}, nil, today)
+	if !reflect.DeepEqual(plan.Missing, []float64{2}) || len(plan.Extras) != 1 || plan.Extras[0].Number != 2.5 {
+		t.Fatalf("unknown total: %+v", plan)
 	}
 }

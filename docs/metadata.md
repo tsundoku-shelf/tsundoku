@@ -732,3 +732,17 @@ The package also has a small tree search on top of `golang.org/x/net/html` (`Fin
 predicates, `Text`, `InnerHTML`), `Date` for English and German dates and `Language` for language
 names. A provider with a fixed choice (a store, a language) declares `Info.SettingFields`; the admin
 page renders them and `PUT` rejects values that are not listed.
+
+## Volume list of the details sheet
+
+The volumes ("Bände") of a series candidate are cleaned up in `seriesVolumes` for all providers: box sets,
+collections, bundles and audio editions are dropped (one documented regexp), volumes whose language is known and
+differs from the preferred language are dropped (never emptying the list), and there is one entry per volume number
+(preferring the preferred language, else the provider's order). The preferred language is the series language, else
+the most common language of its books, else the optional `lang` query parameter of
+`GET /api/v1/{series|books}/{id}/metadata/candidate` (the web UI sends its interface language). Providers read it with
+`metadata.LanguageFrom(ctx)`.
+
+Hardcover lists a series like its website does (`distinct_on: position`, most shelved book per position, no
+canonical duplicates, partial books or compilations). For a preferred language other than English a separate query
+fetches the most shelved edition title of each volume in that language; if it fails, the original titles are kept.

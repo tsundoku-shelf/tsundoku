@@ -6,7 +6,7 @@ import { ConfirmButton } from '../ConfirmButton'
 import { UploadIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Monogram } from './Monogram'
-import { PORTRAIT_MAX_BYTES, PORTRAIT_TYPES, refetchPortrait, removePortrait, uploadPortrait, type AuthorDetail } from './authors'
+import { PORTRAIT_MAX_BYTES, PORTRAIT_TYPES, displayName, refetchPortrait, removePortrait, uploadPortrait, type AuthorDetail } from './authors'
 
 /** Librarians: upload, remove or look up the portrait of an author again. An upload is never replaced by a lookup; a removed
  * portrait is not looked up again until "Look up again". */
@@ -41,7 +41,7 @@ export function PortraitSheet({ author, onClose }: { author: AuthorDetail; onClo
   const failure = upload.error ?? remove.error ?? again.error
   const source = author.portrait_url ? t(`authors.portrait.source.${author.portrait_source}`, { defaultValue: author.portrait_source }) : ''
   return (
-    <Sheet open title={t('authors.portrait.title')} subtitle={author.name} onClose={onClose}>
+    <Sheet open title={t('authors.portrait.title')} subtitle={displayName(author.name)} onClose={onClose}>
       <div className="sheet-sec">
         <div className="au-pp">
           <Monogram name={author.name} portrait={author.portrait_url} />

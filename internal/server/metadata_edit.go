@@ -331,7 +331,7 @@ func (a *metadataAPI) candidate(typ metadata.TargetType) http.HandlerFunc {
 			return
 		}
 		q := r.URL.Query()
-		c, err := a.svc.CandidateDetails(r.Context(), t, q.Get("provider"), q.Get("id"))
+		c, err := a.svc.CandidateDetails(metadata.WithLanguage(r.Context(), q.Get("lang")), t, q.Get("provider"), q.Get("id"))
 		if err != nil {
 			metadataError(w, err)
 			return
