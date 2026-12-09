@@ -486,8 +486,16 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 	if err := w.generateBanners(ctx); err != nil {
 		return res, err
 	}
+	// Portraits in the author folders are read and scaled outside the transaction.
+	portraits, err := w.readAuthorPortraits(ctx, authorNFOs, opt.Force)
+	if err != nil {
+		return res, err
+	}
 	if err := w.run(ctx, func() error {
 		if err := w.applyAuthorNFOs(ctx, authorNFOs, opt.Force); err != nil {
+			return err
+		}
+		if err := w.applyAuthorPortraits(ctx, portraits); err != nil {
 			return err
 		}
 		_, err := w.tx.ExecContext(ctx, `UPDATE libraries SET last_scan_at = datetime('now') WHERE id = ?`, lib.ID)

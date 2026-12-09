@@ -1,0 +1,58 @@
+{
+ "searchinfo": {
+  "search": "John Doe"
+ },
+ "search": [
+  {
+   "id": "Q9100001",
+   "title": "Q9100001",
+   "pageid": 9100001,
+   "concepturi": "http://www.wikidata.org/entity/Q9100001",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q9100001",
+   "display": {
+    "label": {
+     "value": "John Doe",
+     "language": "en"
+    },
+    "description": {
+     "value": "American novelist",
+     "language": "en"
+    }
+   },
+   "label": "John Doe",
+   "description": "American novelist",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "John Doe"
+   }
+  },
+  {
+   "id": "Q9100002",
+   "title": "Q9100002",
+   "pageid": 9100002,
+   "concepturi": "http://www.wikidata.org/entity/Q9100002",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q9100002",
+   "display": {
+    "label": {
+     "value": "John Doe",
+     "language": "en"
+    },
+    "description": {
+     "value": "British writer",
+     "language": "en"
+    }
+   },
+   "label": "John Doe",
+   "description": "British writer",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "John Doe"
+   }
+  }
+ ],
+ "success": 1
+}

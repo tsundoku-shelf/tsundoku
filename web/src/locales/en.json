@@ -370,7 +370,55 @@
     "none": "No results for “{{q}}”",
     "summary": "{{series}} series, {{books}} volumes found"
   },
+  "authors": {
+    "title": "Author",
+    "back": "Back",
+    "open": "Open author {{name}}",
+    "empty": "No authors in this library.",
+    "notFound": "This author does not exist, or you cannot see any of their works.",
+    "jumpLabel": "Jump to a letter",
+    "jump": "Authors starting with {{letter}}",
+    "group": "Authors starting with {{letter}}",
+    "count_one": "{{count}} author",
+    "count_other": "{{count}} authors",
+    "about": "About {{name}}",
+    "born": "Born {{date}}",
+    "died": "Died {{date}}",
+    "sortedAs": "Sorted as {{name}}",
+    "noBio": "No biography.",
+    "more": "Show more",
+    "less": "Show less",
+    "website": "Website",
+    "portrait": {
+      "title": "Author portrait",
+      "edit": "Change portrait",
+      "current": "Portrait",
+      "empty": "No portrait yet",
+      "from": "Source: {{source}}",
+      "upload": "Upload picture",
+      "refetch": "Look up again",
+      "remove": "Remove",
+      "removeAsk": "Remove the portrait? It is not looked up again until you ask.",
+      "note": "JPEG, PNG or WebP, up to 8 MB. An uploaded picture is kept; a photo in the author folder (author.jpg) always takes precedence.",
+      "none": "No portrait was found.",
+      "errorType": "Please choose a JPEG, PNG or WebP image.",
+      "errorSize": "The picture is larger than 8 MB.",
+      "source": {
+        "local": "File in the author folder",
+        "upload": "Upload",
+        "wikipedia": "Wikipedia",
+        "openlibrary": "Open Library",
+        "anilist": "AniList",
+        "comicvine": "ComicVine"
+      }
+    }
+  },
   "library": {
+    "view": {
+      "label": "View",
+      "shelf": "Shelf",
+      "authors": "Authors"
+    },
     "heroRead": "{{read}} of {{total}} read",
     "markAllRead": "Mark all as read",
     "markAllUnread": "Mark all as unread",

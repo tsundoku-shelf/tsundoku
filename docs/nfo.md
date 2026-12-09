@@ -78,3 +78,13 @@ Metadata for single volumes stays inside the file itself (OPF in EPUB, ComicInfo
   [metadata](metadata.md#which-value-wins-precedence).
 - Unknown elements are ignored when reading, and **kept** when Tsundoku writes the file again (comments are not).
 - `author.nfo`: authors have no provider IDs in the database, so existing `<uniqueid>` entries are preserved, not generated.
+
+## Author portraits
+
+An image named `author`, `portrait` or `folder` (`.jpg`, `.jpeg`, `.png` or `.webp`) next to `author.nfo`
+is used as the author's portrait and always wins. Without one, Tsundoku looks the portrait up in the
+background: Wikidata (P18 via Wikimedia Commons) first, then Open Library, AniList (staff) or ComicVine,
+depending on which providers are enabled. Librarians can upload, remove or look up a portrait again on
+the author page; an uploaded or removed portrait is never replaced by a refresh. In managed book
+libraries with writeback enabled, a fetched or uploaded portrait is written as `author.jpg` into the
+author folder unless a file of that name already exists.

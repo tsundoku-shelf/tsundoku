@@ -1,0 +1,5 @@
+{"numFound":3,"start":0,"numFoundExact":true,"docs":[
+ {"key":"OL23919A","type":"author","name":"J. K. Rowling","alternate_names":["Joanne Rowling"],"birth_date":"31 July 1965","top_work":"Harry Potter and the Philosopher's Stone","work_count":410},
+ {"key":"OL9999999A","type":"author","name":"J K Rowling","birth_date":"1901","work_count":2},
+ {"key":"OL1111111A","type":"author","name":"Joanne Rowling Smith","work_count":1}
+]}

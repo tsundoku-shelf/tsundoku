@@ -1,0 +1,4 @@
+{"data":{"Page":{"staff":[
+ {"id":1,"name":{"full":"Ken Example","native":null},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/n1.jpg"},"dateOfBirth":{"year":1960}},
+ {"id":2,"name":{"full":"Ken Example","native":null},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/n2.jpg"},"dateOfBirth":{"year":1980}}
+]}}}

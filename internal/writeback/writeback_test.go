@@ -425,3 +425,62 @@ func TestComicInfoWriteback(t *testing.T) {
 }
 
 func color(n uint8) stdcolor.Color { return stdcolor.RGBA{R: n * 60, A: 255} }
+
+// A fetched or uploaded portrait is written as author.jpg into the author folder; the scanner does not take Tsundoku's own file for a
+// local picture, and somebody else's picture in the folder is never overwritten.
+func TestAuthorPortraitWriteback(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed")
+	e.write(colour, colourEPUB("The Colour of Magic", false))
+	e.scan(false)
+	aid := e.id(`SELECT id FROM authors WHERE name = 'Terry Pratchett'`)
+	sid := e.id(`SELECT id FROM series`)
+	png := mediatest.PNG(500, 700, stdcolor.RGBA{10, 120, 200, 255})
+	_, hash, err := library.StoreAuthorPortrait(e.data, aid, png)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filePath(e, "Terry Pratchett/author.jpg")
+
+	// No portrait yet: nothing written.
+	if out, err := e.w.WriteSeries(context.Background(), sid); err != nil || out == writeback.Wrote && fileExists(dst) {
+		t.Fatalf("%v %v", out, err)
+	}
+	e.exec(`UPDATE authors SET image_source = 'upload', image_hash = ?, image_version = 5 WHERE id = ?`, hash, aid)
+	if _, err := e.w.WriteSeries(context.Background(), sid); err != nil {
+		t.Fatal(err)
+	}
+	if !fileExists(dst) {
+		t.Fatal("author.jpg not written")
+	}
+	st, _ := os.Stat(dst)
+	if got := e.id(`SELECT image_mtime FROM authors WHERE id = ?`, aid); got != st.ModTime().UnixNano() {
+		t.Errorf("image_mtime %d, file %d", got, st.ModTime().UnixNano())
+	}
+	// The scan sees its own file and keeps the source.
+	e.scan(false)
+	if got := e.str(`SELECT image_source FROM authors WHERE id = ?`, aid); got != "upload" {
+		t.Errorf("own file read as %q", got)
+	}
+	// Written again with nothing to change: no new write.
+	if out, err := e.w.WriteSeries(context.Background(), sid); err != nil || out == writeback.Wrote && !fileExists(dst) {
+		t.Fatalf("%v %v", out, err)
+	}
+
+	// Somebody else's picture is not touched.
+	other := mediatest.PNG(100, 100, stdcolor.RGBA{200, 0, 0, 255})
+	e.exec(`UPDATE authors SET image_mtime = 1 WHERE id = ?`, aid)
+	if err := os.WriteFile(dst, other, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.w.WriteSeries(context.Background(), sid); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dst); string(got) != string(other) {
+		t.Error("a picture of the librarian was overwritten")
+	}
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}

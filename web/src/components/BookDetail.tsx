@@ -1,9 +1,10 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { useMemo, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, type To } from 'react-router'
 import type { Book } from '../api'
 import { formatRelease, formatSize } from '../requests'
+import { AuthorList } from './authors/AuthorLink'
 import { PencilIcon } from './icons'
 import { OfflineButton } from './OfflineButton'
 import { useMarkRead } from './readState'
@@ -100,7 +101,9 @@ export function BookDetail({
   const { prev, next } = useMemo(() => neighbours(siblings, book.id), [siblings, book.id])
   const percent = book.progress?.percent ?? 0
   const number = volumeNumber(book.number)
-  const authors = book.authors.map((a) => a.name).join(', ')
+  // Each person once (a writer who also draws is listed twice), as links to their page.
+  const people = book.authors.filter((a, i) => book.authors.findIndex((o) => o.id === a.id) === i)
+  const authors = people.length > 0 ? <AuthorList people={people} /> : null
   const inCard = variant === 'card'
 
   const facts: { label: string; value: ReactNode }[] = []
@@ -191,7 +194,7 @@ export function BookDetail({
         <div className="series-text book-text">
           <div className="book-head">
             <h2 className="book-title">{book.title}</h2>
-            {(number || authors) && <p className="book-top-meta">{[number && t('book.volume', { n: number }), authors].filter(Boolean).join(' · ')}</p>}
+            {(number || authors) && <p className="book-top-meta">{[number && t('book.volume', { n: number }), authors].filter(Boolean).map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>)}</p>}
           </div>
           {about}
           {progress}

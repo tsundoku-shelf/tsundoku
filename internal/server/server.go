@@ -90,6 +90,7 @@ func New(d Deps) http.Handler {
 	if d.Metadata == nil {
 		d.Metadata = metadata.NewService(d.DB, d.DataDir, d.Box)
 	}
+	libs.meta = d.Metadata
 	if d.Gate == nil {
 		d.Gate = &library.Gate{}
 	}

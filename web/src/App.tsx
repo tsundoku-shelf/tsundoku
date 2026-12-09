@@ -7,6 +7,7 @@ import { lastUser, rememberUser } from './offline/session'
 import { useOffline } from './offline/store'
 import { useProgressSync } from './offline/sync'
 import Account from './pages/Account'
+import AuthorPage from './pages/AuthorPage'
 import Conversions from './pages/Conversions'
 import DictionarySettings from './pages/DictionarySettings'
 import Home from './pages/Home'
@@ -112,6 +113,7 @@ export default function App() {
           <Route path="requests" element={<Requests user={me} />} />
           <Route path="offline" element={<Offline />} />
           <Route path="series/:id" element={<SeriesPage />} />
+          <Route path="author/:id" element={<AuthorPage />} />
           <Route path="book/:id" element={<BookPage />} />
           <Route path="account" element={<Account user={me} minLength={minLength} sso={sso} />} />
           {me.role === 'admin' && <Route path="admin/users" element={<Users me={me} minLength={minLength} />} />}

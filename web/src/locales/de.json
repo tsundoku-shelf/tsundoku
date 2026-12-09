@@ -370,7 +370,55 @@
     "none": "Keine Treffer für „{{q}}“",
     "summary": "{{series}} Serien, {{books}} Bände gefunden"
   },
+  "authors": {
+    "title": "Autor",
+    "back": "Zurück",
+    "open": "Autor {{name}} öffnen",
+    "empty": "In dieser Bibliothek gibt es keine Autoren.",
+    "notFound": "Diesen Autor gibt es nicht, oder du siehst keines seiner Werke.",
+    "jumpLabel": "Zu einem Buchstaben springen",
+    "jump": "Autoren mit {{letter}}",
+    "group": "Autoren mit {{letter}}",
+    "count_one": "{{count}} Autor",
+    "count_other": "{{count}} Autoren",
+    "about": "Über {{name}}",
+    "born": "Geboren {{date}}",
+    "died": "Gestorben {{date}}",
+    "sortedAs": "Einsortiert als {{name}}",
+    "noBio": "Keine Biografie.",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
+    "website": "Webseite",
+    "portrait": {
+      "title": "Autorenporträt",
+      "edit": "Porträt ändern",
+      "current": "Porträt",
+      "empty": "Noch kein Porträt",
+      "from": "Quelle: {{source}}",
+      "upload": "Bild hochladen",
+      "refetch": "Erneut suchen",
+      "remove": "Entfernen",
+      "removeAsk": "Porträt entfernen? Es wird erst wieder gesucht, wenn du es anstößt.",
+      "note": "JPEG, PNG oder WebP, bis 8 MB. Ein hochgeladenes Bild bleibt erhalten; ein Foto im Autorenordner (author.jpg) hat immer Vorrang.",
+      "none": "Es wurde kein Porträt gefunden.",
+      "errorType": "Bitte wähle ein JPEG-, PNG- oder WebP-Bild.",
+      "errorSize": "Das Bild ist größer als 8 MB.",
+      "source": {
+        "local": "Datei im Autorenordner",
+        "upload": "Upload",
+        "wikipedia": "Wikipedia",
+        "openlibrary": "Open Library",
+        "anilist": "AniList",
+        "comicvine": "ComicVine"
+      }
+    }
+  },
   "library": {
+    "view": {
+      "label": "Ansicht",
+      "shelf": "Regal",
+      "authors": "Autoren"
+    },
     "heroRead": "{{read}} von {{total}} gelesen",
     "markAllRead": "Alle als gelesen markieren",
     "markAllUnread": "Alle als ungelesen markieren",

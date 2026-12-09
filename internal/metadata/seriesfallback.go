@@ -76,6 +76,9 @@ func withSeriesFallback(a Active) Active {
 
 type seriesViaBooks struct{ Provider }
 
+// Unwrap returns the provider that is wrapped.
+func (p *seriesViaBooks) Unwrap() Provider { return p.Provider }
+
 func (p *seriesViaBooks) SearchSeries(ctx context.Context, q Query) ([]Candidate, error) {
 	bq := Query{MediaType: q.MediaType, Title: q.Title, Authors: q.Authors, Year: q.Year, Language: q.Language}
 	found, err := p.Provider.SearchBook(ctx, bq)

@@ -40,6 +40,8 @@ const (
 	DefaultWikiURL = "https://{lang}.wikipedia.org"
 	// DefaultWikidataURL is Wikidata.
 	DefaultWikidataURL = "https://www.wikidata.org"
+	// DefaultCommonsURL serves the pictures of Wikidata items (Wikimedia Commons).
+	DefaultCommonsURL = "https://commons.wikimedia.org"
 
 	// SettingLanguage names the wiki the summaries are read from; empty means the language of the
 	// library (the search knows it, a later refresh only has the ID) and German without one.
@@ -92,11 +94,12 @@ type Provider struct {
 	c        *metadata.Client
 	wiki     string // with {lang}
 	wikidata string
+	commons  string // where the pictures of Wikidata items are served (Special:FilePath)
 }
 
 // New creates the provider; the URLs can point to a test server ({lang} is replaced in wikiURL).
 func New(c *metadata.Client, wikiURL, wikidataURL string) *Provider {
-	return &Provider{c: c, wiki: strings.TrimRight(wikiURL, "/"), wikidata: strings.TrimRight(wikidataURL, "/")}
+	return &Provider{c: c, wiki: strings.TrimRight(wikiURL, "/"), wikidata: strings.TrimRight(wikidataURL, "/"), commons: DefaultCommonsURL}
 }
 
 // Info implements metadata.Provider.

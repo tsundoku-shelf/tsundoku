@@ -77,6 +77,8 @@ export type Library = {
   /** Per-library switch for writing metadata into files (only meaningful in managed libraries). */
   writeback: boolean
   series_count: number
+  /** Some series or volume has an author: the authors view has something to show. */
+  has_authors?: boolean
   book_count: number
   /** Admins only: the first folder; `paths` lists all of them. */
   root_path?: string
@@ -203,6 +205,8 @@ export type Series = {
   library_id: number
   title: string
   author: string | null
+  /** The author the series is filed under; the name links to /author/:id. */
+  author_id?: number | null
   year: number | null
   status: string | null
   total_volumes: number | null

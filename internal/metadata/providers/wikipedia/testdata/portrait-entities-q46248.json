@@ -1,0 +1,31 @@
+{
+ "entities": {
+  "Q46248": {
+   "type": "item",
+   "id": "Q46248",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Terry Pratchett"
+    }
+   },
+   "claims": {
+    "P18": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P18",
+       "datatype": "commonsMedia",
+       "datavalue": {
+        "value": "10.12.12TerryPratchettByLuigiNovi1.jpg",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  }
+ }
+}
