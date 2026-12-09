@@ -3,7 +3,7 @@
 Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
 This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
 Nationalbibliothek, Google Books, Hardcover, ISBNdb, Wikipedia, AniList, MangaDex, MangaUpdates, ComicVine, Metron,
-and the web page providers Goodreads, Thalia, Amazon and Kobo) are all there, see the tables below. Metadata is written to the **database**; in *managed* libraries it is also written back into the files, see "Writing metadata to files".
+and the web page providers Goodreads, Thalia, Bücherserien.de, Amazon and Kobo) are all there, see the tables below. Metadata is written to the **database**; in *managed* libraries it is also written back into the files, see "Writing metadata to files".
 
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
 provider, so the web UI stays fast however large the library is.
@@ -41,6 +41,7 @@ by ISBN, per-volume covers. Admins configure each provider:
 | ISBNdb | `isbndb` | paid key | no | commercial; basic plan 1 request/s; cover links are temporary |
 | Goodreads | `goodreads` | none; off by default | **native**: series search through the books' first series, series page with title, description, volume count and volumes with numbers and covers (see "Goodreads series") | reads web pages, see "Web page providers" |
 | Thalia | `thalia` | none; off by default | "(X 1)" at the end of the title and the "Band 1" badge | reads web pages, see "Web page providers" and "Thalia" |
+| Bücherserien.de | `buecherserien` | none; off by default | **native**: the best source for **German book series**: series in reading order with German volume titles and years, see "Bücherserien.de" | reads web pages, see "Web page providers"; 1 request per 2 seconds |
 | Amazon | `amazon` | none; off by default | "Book 1 of 7 : X" and "(X 1)" in titles | reads web pages, see "Web page providers" |
 | Kobo | `kobo` | none; off by default | "Book 1 - X" | reads web pages, see "Web page providers" |
 
@@ -276,9 +277,39 @@ the product page (`ld+json` Book plus the details table). Only books and e-books
 - Blocked pages (no schema.org Book, no result markers, HTTP 403) pause the provider for an hour and
   are not cached.
 
+## Bücherserien.de
+
+Provider `buecherserien` (book; web page provider; off by default; one request per 2 seconds; the normal
+Tsundoku User-Agent). A small German site and **the best source for German book series**: the volumes of a
+series in reading order with their German titles and years. Two WordPress installs: author pages on the
+main site and one page per book under `/de/`. Search uses the WordPress REST endpoints (JSON):
+`/wp-json/wp/v2/search` finds author pages, `/de/wp-json/wp/v2/search` book pages ("Author: Title").
+Titles are unescaped, "Rezension zu ..." results are skipped. The search is word based; it does not find
+series names or long titles.
+
+- **IDs.** Series: `<author slug>#<heading anchor>` (`brandon-sanderson#Alcatraz-Serie_in_der_richtigen_Reihenfolge`);
+  book: the slug under `/de/`. Both are checked against the slug charset before a URL is built.
+- **Series search** (at most 4 requests, cached): book search with the title (a title of more than three
+  words that finds nothing is retried with its first two words); the best hit's book page names its author
+  page and its series ("Serie: Alcatraz 1"). Without that, and with a known author, the author search of the main site.
+  Then the author page: every section "<Name> in der richtigen Reihenfolge" with an `<ol>` whose name matches
+  the title (or the series of the found book) is a candidate; count = number of `<ol>` items, year = first
+  volume. "Name (Mistborn-Series)" keeps the German name and has the part in parentheses as alternative title.
+  Sections with a `<ul>` only (extras, parts of series by other authors, "Weitere Bücher von ...") are not series.
+- **`GetSeries`**: the numbered `<ol>` items are the volumes (position, title, year; notes such as "nicht
+  erhältlich" or "noch nicht übersetzt" are dropped from the title, the volume stays). Extras in an `<ul>` are not volumes.
+  The summary and cover come from the page of volume 1 if it is linked (one more request): the site's
+  "Inhaltsangabe" is a blurb-like text and is stored as a **blurb**, not as a plot. **No status**: the site
+  does not say whether a series is finished, so it stays empty.
+- **`GetBook`**: title (after "Author: "), author, series and position ("Serie: Alcatraz 1"), publisher,
+  pages, date (d.m.yyyy), ISBN, summary ("Inhaltsangabe", until "Zurück zur Autorenseite"), cover
+  (250x400, small). The language is German.
+- Answers that are not what is expected (search without a JSON list, author page without "in der richtigen
+  Reihenfolge", book page without "Infos über das Buch", HTTP 403) pause the provider for an hour and are never cached.
+
 ## Web page providers
 
-Goodreads, Thalia, Amazon and Kobo have no usable API. Like Calibre's metadata sources, these providers read
+Goodreads, Thalia, Bücherserien.de, Amazon and Kobo have no usable API. Like Calibre's metadata sources, these providers read
 the sites' **web pages**. The admin page marks them with a "Web page" badge and the note "Reads the
 website. Off by default; can break when the site changes and may be against the site's terms."
 (`Info.Scraper`, `scraper` in the API). Please read that note seriously:
@@ -286,8 +317,8 @@ website. Off by default; can break when the site changes and may be against the 
 - They are **off by default** and nobody should switch them on without knowing the terms of the site.
   Reading pages automatically is against the conditions of use of all of these sites.
 - They **break when the site changes** its pages. The parsers follow the structure of the pages as
-  seen in a desktop browser on 2026-12-02 (Goodreads series and Thalia: 2026-12-04; the tests use trimmed fixtures of exactly that structure).
-- They are **slow on purpose**: Goodreads, Thalia and Kobo about one request per 3 seconds, Amazon one per
+  seen in a desktop browser on 2026-12-02 (Goodreads series and Thalia: 2026-12-04; Bücherserien.de: 2026-12-09; the tests use trimmed fixtures of exactly that structure).
+- They are **slow on purpose**: Goodreads, Thalia and Kobo about one request per 3 seconds, Bücherserien.de one per 2 seconds, Amazon one per
   5 seconds. Responses are cached for 30 days like everywhere else.
 - They send a **desktop browser User-Agent** (only these providers; API providers keep the Tsundoku
   one), because the sites serve little but a bot check to unknown clients.

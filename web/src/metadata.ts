@@ -202,5 +202,5 @@ export function withDetails(c: Candidate, d: Candidate | undefined): Candidate {
 }
 
 /** Providers that read web pages (slow, rate limited); mirrors `Scraper` in the provider infos. For lists that do not carry the flag. */
-const scrapers = new Set(['amazon', 'goodreads', 'kobo', 'thalia'])
+const scrapers = new Set(['amazon', 'buecherserien', 'goodreads', 'kobo', 'thalia'])
 export const isScraper = (id: string) => scrapers.has(id)
