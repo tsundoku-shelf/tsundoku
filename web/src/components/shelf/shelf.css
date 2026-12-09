@@ -83,11 +83,14 @@
   .bundle[data-armed] .bundle-hopper { perspective: 520px; perspective-origin: calc(50% + var(--fx, 0px)) 50%; }
   /* The front face is pulled back to z = 0, so at rest the spines look exactly like flat ones. --fx keeps the fan inside the shelf. */
   .bundle[data-armed] .b3 { transform-style: preserve-3d; transform: translateX(0px) translateZ(calc(var(--d) / -2)) rotateY(0deg); }
-  .bundle[data-ready] .b3 { transition: transform 220ms cubic-bezier(0.6, 0, 0.7, 0.9) 80ms; }
+  /* Folding back is opening played backwards: same durations, every easing mirrored (x1,y1,x2,y2 -> 1-x2,1-y2,1-x1,1-y1),
+     the stagger reversed. Opening takes T = 370ms + (n-1) * 18ms (turn 0-240ms; book i 70 + i*18 to 370 + i*18; neighbours 70-370ms),
+     so a part that ran from a to b when opening runs from T-b to T-a when closing. */
+  .bundle[data-ready] .b3 { transition: transform 240ms cubic-bezier(0.7, 0, 0.9, 0.6) calc(130ms + (var(--n) - 1) * 18ms); }
   .bundle[data-ready]:hover .b3 { transform: translateX(var(--fx, 0px)) translateZ(calc(var(--d) / -2)) rotateY(-90deg); transition: transform 240ms cubic-bezier(0.4, 0.1, 0.3, 1) 0ms; }
   .bundle[data-armed] .v3 { transform-style: preserve-3d; transform-origin: 100% 100% 0; translate: 0 0 0; scale: 1 1; }
   .bundle[data-ready] .v3 {
-    transition: translate 200ms cubic-bezier(0.5, 0, 0.8, 0.4) calc((var(--n) - 1 - var(--i)) * 10ms), scale 200ms ease-in calc((var(--n) - 1 - var(--i)) * 10ms);
+    transition: translate 300ms cubic-bezier(0.5, 0, 0.75, -0.3) calc((var(--n) - 1 - var(--i)) * 18ms), scale 300ms cubic-bezier(0.8, 0, 0.7, 1) calc((var(--n) - 1 - var(--i)) * 18ms);
   }
   /* Fanned: a straight row of upright covers on the shelf board, same baseline, no rotation, no lift. --off is the volume's
      place from the middle, --spread the distance between two covers. Local X is the view axis once the group has turned, and a book's resting place along the spine row (--i * pitch)
@@ -98,7 +101,7 @@
     transition: translate 300ms cubic-bezier(0.25, 1.3, 0.5, 1) calc(70ms + var(--i) * 18ms), scale 300ms cubic-bezier(0.3, 0, 0.2, 1) calc(70ms + var(--i) * 18ms);
   }
   /* Neighbours on the shelf make room: items and their tags slide aside by --push (set by place(), same ease as the fan). */
-  .shelf-item, .shelf-tag-cell { translate: var(--push, 0px) 0; transition: translate 200ms cubic-bezier(0.5, 0, 0.8, 0.4); }
+  .shelf-item, .shelf-tag-cell { translate: var(--push, 0px) 0; transition: translate 300ms cubic-bezier(0.5, 0, 0.75, -0.3) var(--fold, 0ms); }
   .shelf-inner[data-fanned] .shelf-item, .shelf-inner[data-fanned] .shelf-tag-cell { transition: translate 300ms cubic-bezier(0.25, 1.3, 0.5, 1) 70ms; }
   .v3 > :not(.spine) { position: absolute; display: block; }
   .bundle[data-armed] .v3 > .spine { transform: translateZ(calc(var(--d) / 2)); }
@@ -116,7 +119,7 @@
     background: var(--surface-2) repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 14%, transparent) 0 1px, transparent 1px 3px); border: var(--spine-border);
   }
   /* Light from the front: the spine darkens as it turns away, the cover brightens as it turns in. */
-  .spine::after, .v3-cv::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #000; pointer-events: none; transition: opacity 220ms cubic-bezier(0.6, 0, 0.7, 0.9) 80ms; }
+  .spine::after, .v3-cv::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #000; pointer-events: none; transition: opacity 240ms cubic-bezier(0.7, 0, 0.9, 0.6) calc(130ms + (var(--n) - 1) * 18ms); }
   .spine::after { opacity: 0; }
   .v3-cv::after { opacity: 0.45; }
   .bundle:hover .spine::after { opacity: 0.5; transition: opacity 240ms cubic-bezier(0.4, 0.1, 0.3, 1) 0ms; }

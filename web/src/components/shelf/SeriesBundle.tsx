@@ -72,7 +72,8 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   const leave = () => {
     reset()
     unpush()
-    later(320, () => turn(false))
+    // The fold-back is opening backwards and takes as long (see shelf.css); the faces stay until it has fully ended.
+    later(370 + (shown - 1) * 18 + 40, () => turn(false))
   }
 
   /** Keeps the fan inside the visible part of the shelf: shifts it away from the row's edges. */
@@ -122,6 +123,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
         pushed.current.push(c as HTMLElement)
       })
     }
+    ;(inner as HTMLElement).style.setProperty('--fold', `${(shown - 1) * 18}ms`)
     inner.setAttribute('data-fanned', '')
   }
 
