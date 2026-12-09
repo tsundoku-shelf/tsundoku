@@ -369,6 +369,7 @@
     "summary": "{{series}} series, {{books}} volumes found"
   },
   "library": {
+    "heroRead": "{{read}} of {{total}} read",
     "markAllRead": "Mark all as read",
     "markAllUnread": "Mark all as unread",
     "markAllUnreadAsk": "Discard the reading progress of all volumes?",

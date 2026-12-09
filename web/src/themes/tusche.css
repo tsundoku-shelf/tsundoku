@@ -128,6 +128,56 @@
   --spine-8-bg: var(--surface-2); --spine-8-fg: var(--ink);
   /* Alternate neighbouring spines of one bundle between two pairs (1 = yes, 0 = no). */
   --spine-alt: 1;
+  /* Series picture on the spines: black and white, high contrast, inside the black spine borders. --spine-bw: border width. */
+  --spine-bw: 3px;
+  --spine-pic-filter: grayscale(1) contrast(1.5);
+  --spine-chip-bg: var(--accent);
+  --spine-chip-fg: var(--on-accent);
+  --spine-chip-border: 2px solid var(--ink);
+  /* Colour spines (no series picture): a paper spine, a block of the cover colour on its upper part, the title in a bordered label. */
+  --spine-col-bg: var(--surface);
+  --spine-col-fg: var(--ink);
+  --spine-tint-display: block;
+  --spine-tint-h: 46%;
+  --spine-tint-line: 2px solid var(--ink);
+  --spine-title-bg: var(--surface);
+  --spine-title-fg: var(--ink);
+  --spine-title-border: 2px solid var(--ink);
+  --spine-title-pad: 6px 2px;
+  --spine-mark-radius: 0;
+  --spine-mark-ring: 0 0 0 2px var(--ink);
+
+  /* Reading traces on covers: ribbon (being read), dog-ear, wear and softened colours (finished), sheen (untouched). */
+  --ribbon: var(--accent);
+  --ribbon-edge: inset 0 0 0 2px var(--ink);
+  --ribbon-w: 9px;
+  --wear: color-mix(in srgb, var(--ink) 55%, transparent);
+  --ear-a: var(--surface);
+  --ear-b: var(--surface);
+  --ear-line: 2px solid var(--ink);
+  --tr-read-filter: saturate(0.6) contrast(1.08);
+  --sheen-bg: linear-gradient(115deg, transparent 36%, rgb(255 255 255 / 0.55) 38%, transparent 40%, transparent 60%, rgb(255 255 255 / 0.4) 61%, transparent 63%);
+  --cover-drop: drop-shadow(5px 5px 0 var(--ink));
+
+  /* Series header: boxed, the picture only in the right third (grey, under halftone dots); the text sits on paper. */
+  --hero-bg: var(--surface);
+  --hero-border: 3px solid var(--ink);
+  --hero-shadow: 8px 8px 0 var(--ink);
+  --hero-radius: 0;
+  --hero-pic-w: 34%;
+  --hero-pic-filter: grayscale(1) contrast(1.6) brightness(1.05);
+  --hero-pic-scale: 1;
+  --hero-pic-edge: 3px solid var(--ink);
+  --hero-veil: radial-gradient(rgb(255 255 255 / 0.4) 1.2px, transparent 1.6px) 0 0 / 6px 6px;
+  --hero-veil-left: 66%;
+  --hero-pic-w-phone: 22%;
+  --hero-veil-left-phone: 78%;
+  --hero-text-clear: 18%;
+  --hero-text: var(--fg);
+  --hero-side-bg: var(--surface);
+  --hero-side-border: 2px solid var(--ink);
+  --hero-side-shadow: 4px 4px 0 var(--ink);
+  --hero-side-pad: 14px;
 
   /* Shelf board */
   --board-h: 12px;
@@ -355,6 +405,7 @@
   --ok: #4fd189;
   --focus: #f4f1ea;
   --backdrop: rgb(0 0 0 / 0.7);
+  --hero-veil: radial-gradient(rgb(0 0 0 / 0.55) 1.2px, transparent 1.6px) 0 0 / 6px 6px;
   --pattern: radial-gradient(#2b2b2b 1.2px, transparent 1.4px);
 
   --input-bg: #111111;

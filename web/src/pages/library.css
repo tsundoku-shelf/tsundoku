@@ -37,6 +37,60 @@
   .series-facts { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px 16px; }
 }
 
+/* ---------- Series header (SeriesHero): the series picture behind cover, title and summary ----------
+   The theme decides how the picture is shown (tokens --hero-*): Paper blurs it over the whole header and fades it into the page;
+   Ink shows it grey in the right third only, under halftone dots, so the text sits on plain paper. */
+.series-top { position: relative; display: grid; gap: 16px; min-width: 0; }
+.series-top-in { position: relative; min-width: 0; }
+.series-hero {
+  position: relative; display: flex; align-items: flex-end; gap: 32px; min-width: 0; box-sizing: border-box; overflow: hidden;
+  padding: 32px calc(36px + 300px + 32px) 28px 36px;
+  background: var(--hero-bg, transparent); border: var(--hero-border, 0); border-radius: var(--hero-radius, var(--ui-radius-lg)); box-shadow: var(--hero-shadow, none);
+}
+.hero-bg { position: absolute; z-index: 0; top: 0; right: 0; bottom: 0; width: var(--hero-pic-w, 100%); overflow: hidden; border-left: var(--hero-pic-edge, 0); }
+.hero-bg img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: var(--hero-pic-filter, none); transform: scale(var(--hero-pic-scale, 1)); }
+.hero-veil { position: absolute; z-index: 0; top: 0; right: 0; bottom: 0; left: var(--hero-veil-left, 0); background: var(--hero-veil, none); pointer-events: none; }
+.series-hero > :not(.hero-bg, .hero-veil) { position: relative; z-index: 1; }
+.hero-cover { --shelf-h: 255px; flex: none; display: block; width: 170px; }
+.hero-text { display: grid; gap: 12px; flex: 1; min-width: 0; align-content: end; }
+.hero-kicker { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.hero-kicker .page-meta { min-width: 0; overflow-wrap: anywhere; }
+.hero-title { margin: 0; font-family: var(--font-display); font-weight: var(--title-weight); font-size: 52px; line-height: 1.02; letter-spacing: -0.02em; text-transform: var(--caps); overflow-wrap: anywhere; }
+.hero-summary { margin: 0; max-width: 62ch; font-size: 15px; line-height: 1.6; color: var(--hero-text, var(--fg)); }
+.hero-summary.muted { font-size: 14px; color: var(--muted); }
+.hero-chips { margin: 0; padding: 0; list-style: none; }
+.hero-chips .chip { min-height: 0; padding: 0 9px; cursor: default; }
+.hero-side { position: absolute; right: 36px; bottom: 28px; z-index: 2; box-sizing: border-box; width: 300px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: var(--hero-side-pad, 0); background: var(--hero-side-bg, transparent); border: var(--hero-side-border, 0); box-shadow: var(--hero-side-shadow, none); min-width: 0; }
+.hero-prog { display: grid; gap: 6px; }
+.hero-prog-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hero-prog .bar { height: max(var(--bar-h), 6px); }
+.hero-side > * { min-width: 0; }
+.hero-actions { flex-wrap: wrap; justify-content: flex-start; }
+.hero-actions .btn { max-width: 100%; min-width: 0; white-space: normal; text-align: left; }
+.hero-actions .btn.primary { order: -1; }
+.hero-readall .btn { width: 100%; justify-content: center; }
+.hero-readall .confirm { width: 100%; }
+/* The gaps card below the header */
+.vol-bar.solo { background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); }
+@media (max-width: 900px) {
+  .series-hero { padding-right: 24px; }
+  .hero-side { position: static; width: auto; margin-top: 14px; right: auto; }
+}
+@media (max-width: 720px) {
+  .series-hero { gap: 14px; padding: 16px 14px 16px; align-items: flex-end; }
+  .hero-cover { --shelf-h: 144px; width: 96px; }
+  .hero-title { font-size: 30px; }
+  .hero-bg { width: var(--hero-pic-w-phone, var(--hero-pic-w, 100%)); }
+  .hero-veil { left: var(--hero-veil-left-phone, var(--hero-veil-left, 0)); }
+  .hero-text { margin-right: var(--hero-text-clear, 0px); }
+  .hero-kicker { gap: 10px; }
+  .hero-kicker .page-meta { font-size: 12.5px; }
+  .hero-summary { font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-text { gap: 8px; }
+  .hero-chips .chip:nth-child(n + 4) { display: none; }
+  .hero-actions .btn { flex: 1 1 calc(50% - 5px); }
+}
+
 /* Missing volumes: summary, the switch for new volumes and the button that requests the gaps (requests, stage 5) */
 .vol-bar {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; padding: 16px 28px; min-width: 0;

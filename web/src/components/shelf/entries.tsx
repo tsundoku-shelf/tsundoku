@@ -7,17 +7,19 @@ import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
 import { shelfMetrics, spineCount } from './spines'
+import { isRtl, readState } from './traces'
 
 /** Item of a library shelf: a series bundle or a standalone volume. */
 export type LibraryItem = { type: 'series'; series: Series } | { type: 'book'; book: Book }
 
 const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
 
-/** A cover that opens the detail of the volume (the page, or `to`); reading starts from there. */
-function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, current = false) {
+/** A cover that opens the detail of the volume (the page, or `to`); reading starts from there. With `traces` it shows
+ * the reading state (ribbon, dog-ear, sheen); `rtl` puts the traces on the manga side. */
+function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, current = false, traces = true, rtl = isRtl(book)) {
   return (
     <Link to={to} className="cover-link" aria-current={current || undefined} aria-label={t('library.openVolume', { title: book.title })}>
-      <Cover src={book.cover_url} title={book.title} />
+      <Cover src={book.cover_url} title={book.title} traces={traces ? { state: readState(book), rtl, id: book.id } : undefined} />
     </Link>
   )
 }
@@ -39,7 +41,8 @@ export function volumeNumber(n: number | null) {
   return n === null ? undefined : String(Number.isInteger(n) ? n : Math.round(n * 10) / 10)
 }
 
-export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: number) => void): ShelfEntry {
+/** `traces` shows the reading state on standalone covers; leave it off where the list carries no progress (search). */
+export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: number) => void, traces = true): ShelfEntry {
   if (item.type === 'series') {
     const s = item.series
     const n = spineCount(s)
@@ -54,27 +57,27 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
   return {
     key: itemKey(item),
     width: COVER_WIDTH,
-    node: readCover(b, t),
+    node: readCover(b, t, undefined, false, traces),
     tag: { text: b.format.toUpperCase(), progress: b.progress?.percent },
   }
 }
 
 /** A volume on a shelf; `detailTo` is where its cover leads (default: the detail page), and librarians get a small
  * button that opens the metadata editor. */
-export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false): ShelfEntry {
+export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true): ShelfEntry {
   return {
     key: book.id,
     selected,
     width: COVER_WIDTH,
     node: onEdit ? (
       <>
-        {readCover(book, t, detailTo, selected)}
+        {readCover(book, t, detailTo, selected, traces, rtl)}
         <button type="button" className="vol-edit" onClick={() => onEdit(book)} aria-label={t('metadata.edit.editVolume', { title: book.title })}>
           <PencilIcon />
         </button>
       </>
     ) : (
-      readCover(book, t, detailTo, selected)
+      readCover(book, t, detailTo, selected, traces, rtl)
     ),
     tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent },
   }

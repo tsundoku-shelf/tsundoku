@@ -128,6 +128,42 @@
   --spine-8-bg: #2b2a27; --spine-8-fg: #f4f1ea;
   /* 1 = alternate neighbouring spines of one bundle between two colour pairs, 0 = all alike. */
   --spine-alt: 0;
+  /* Series picture on the spines (one image over the whole bundle), colour spines, number chip. --spine-bw: border width of a spine. */
+  --spine-bw: 0px;
+  --spine-pic-filter: none;
+  --spine-chip-bg: rgb(255 255 255 / 0.9);
+  --spine-chip-fg: #22211f;
+  --spine-chip-border: 0;
+  --spine-mark-ring: 0 0 0 1.5px rgb(255 255 255 / 0.7);
+
+  /* Reading traces on covers: ribbon (being read), dog-ear, wear and softened colours (finished), sheen (untouched). */
+  --ribbon: #8f2a2a;
+  --ribbon-edge: inset -2px 0 0 rgb(0 0 0 / 0.18);
+  --ribbon-w: 8px;
+  --wear: rgb(120 90 50 / 0.22);
+  --ear-a: #e9dfcb;
+  --ear-b: #d9ccb2;
+  --ear-line: 0;
+  --tr-read-filter: saturate(0.78) sepia(0.12) brightness(0.98);
+  --sheen-bg: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.28) 42%, transparent 52%, transparent 70%, rgb(255 255 255 / 0.14) 76%, transparent 82%);
+  --cover-drop: drop-shadow(0 10px 12px rgb(60 45 25 / 0.28));
+
+  /* Series header: the picture blurred behind the whole header, fading into the page. */
+  --hero-bg: transparent;
+  --hero-border: 0;
+  --hero-shadow: none;
+  --hero-radius: var(--ui-radius-lg);
+  --hero-pic-w: 100%;
+  --hero-pic-filter: blur(26px) saturate(1.3);
+  --hero-pic-scale: 1.15;
+  --hero-pic-edge: 0;
+  --hero-veil: linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent) 0%, color-mix(in srgb, var(--bg) 72%, transparent) 55%, var(--bg) 100%);
+  --hero-veil-left: 0;
+  --hero-text: var(--fg);
+  --hero-side-bg: transparent;
+  --hero-side-border: 0;
+  --hero-side-shadow: none;
+  --hero-side-pad: 0;
 
   /* Shelf board */
   --board-h: 14px;
@@ -401,6 +437,14 @@
   --cover-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 18px rgb(0 0 0 / 0.45);
   --thumb-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
   --spine-shadow: inset -4px 0 6px rgb(0 0 0 / 0.3), 0 2px 4px rgb(0 0 0 / 0.35);
+  --spine-chip-bg: rgb(30 28 24 / 0.88);
+  --spine-chip-fg: #ece7dc;
+  --spine-mark-ring: 0 0 0 1.5px rgb(255 255 255 / 0.4);
+  --ribbon: #c0473f;
+  --wear: rgb(0 0 0 / 0.3);
+  --ear-a: #8a7f6b;
+  --ear-b: #6f6553;
+  --cover-drop: drop-shadow(0 8px 12px rgb(0 0 0 / 0.5));
 
   --board: linear-gradient(180deg, #6b5338 0%, #574229 55%, #45331f 100%);
   --board-shadow: 0 12px 18px -8px rgb(0 0 0 / 0.7);

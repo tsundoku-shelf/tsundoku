@@ -369,6 +369,7 @@
     "summary": "{{series}} Serien, {{books}} Bände gefunden"
   },
   "library": {
+    "heroRead": "{{read}} von {{total}} gelesen",
     "markAllRead": "Alle als gelesen markieren",
     "markAllUnread": "Alle als ungelesen markieren",
     "markAllUnreadAsk": "Lesefortschritt aller Bände verwerfen?",
