@@ -1,0 +1,22 @@
+{"word": "unerforscht", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["noch nicht erforscht"]}], "etymology_texts": ["Ableitung zum Verb erforschen mit dem Derivatem un-"]}
+{"word": "unerforschten", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["flektierte Form von unerforscht"], "form_of": [{"word": "unerforscht"}], "tags": ["form-of"]}]}
+{"word": "erforschen", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["wissenschaftlich untersuchen"]}], "etymology_texts": ["Ableitung zum Verb forschen mit dem Derivatem (Präfix) er-"], "forms": [{"form": "erforsche", "tags": ["x"]}, {"form": "erforscht", "tags": ["x"]}]}
+{"word": "forschen", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["systematisch nach Erkenntnissen suchen"]}]}
+{"word": "Spiralarm", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Arm einer Spiralgalaxie"]}], "etymology_texts": ["Determinativkompositum aus den Substantiven Spirale und Arm"], "forms": [{"form": "des Spiralarms", "tags": ["x"]}, {"form": "die Spiralarme", "tags": ["x"]}]}
+{"word": "Spirale", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["gewundene Linie"]}]}
+{"word": "Arm", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Körperteil"]}]}
+{"word": "nageln", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["mit Nägeln befestigen"]}], "etymology_texts": ["Ableitung (Derivation) zum Substantiv Nagel"]}
+{"word": "Nagel", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Metallstift"]}]}
+{"word": "genagelt", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["Partizip II des Verbs nageln"], "form_of": [{"word": "nageln"}], "tags": ["form-of"]}]}
+{"word": "Lichtstrahl", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["von einer Lichtquelle ausgehender Strahl"]}], "etymology_texts": ["Determinativkompositum aus den Substantiven Licht und Strahl"]}
+{"word": "Licht", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Helligkeit"]}]}
+{"word": "Strahl", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["gebündelte Linie"]}]}
+{"word": "Regenmantel", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["wasserdichter Mantel"]}], "etymology_texts": ["Determinativkompositum aus den Substantiven Regen und Mantel mit dem Fugenelement -s"]}
+{"word": "Kleinod", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["wertvolles Stück"]}], "etymology_texts": ["mittelhochdeutsch kleinōt, Kompositum aus klein und ōt"]}
+{"word": "drollig", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["spaßig und niedlich"]}], "etymology_texts": ["mittelniederdeutsch drollich"]}
+{"word": "Odem", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["Atem, Hauch"]}]}
+{"word": "Freundlichkeit", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["freundliches Wesen"]}], "etymology_texts": ["Ableitung zum Adjektiv freundlich mit dem Derivatem (Suffix) -keit"]}
+{"word": "freundlich", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["wohlwollend"]}]}
+{"word": "Hyäne", "lang_code": "de", "pos": "noun", "senses": [{"glosses": ["in Afrika und Südwestasien lebendes, hundeähnliches Raubtier"]}]}
+{"word": "balancierend", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["Partizip Präsens des Verbs balancieren"]}]}
+{"word": "balancieren", "lang_code": "de", "pos": "verb", "senses": [{"glosses": ["sich im Gleichgewicht halten"]}]}
