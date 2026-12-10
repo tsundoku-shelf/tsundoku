@@ -203,8 +203,52 @@ loops: the **search** (every 30 s, and at once when a request is approved) and t
 ### Search
 
 For every `approved` request, and every `searching` one whose `next_search_at` has come, the worker asks
-Prowlarr (`Prowlarr.Search`, with the categories of the media type). Queries: books `title author`
-then `title`; manga and comics `title volume` (if a volume is set) then `title`. Hits are merged by GUID.
+Prowlarr (`Prowlarr.Search`, with the categories of the media type). Queries, at most three per run:
+books the clean title (no edition words, no subtitle) with the author's surname, the clean title alone,
+then series and volume number (`Das NEINhorn 2`); manga and comics `title volume` (if a volume is set)
+then `title`. Hits are merged by GUID. The worker stops at the first query that has a release it would grab;
+the manual list (`GET /requests/{id}/releases`) runs all of them.
+With `?q=` (trimmed, at most 200 characters; staff only like the rest of the endpoint) the manual list asks
+Prowlarr with exactly that query (same categories) and only once, and scores the results against the request
+as usual. The response carries `query`, the first generated query, which the release sheet prefills in its
+search field. Grabbing from a custom search uses the normal manual grab. The sheet lists rejected releases in
+a collapsed "Rejected" group; they can be picked, too.
+
+A request made from a series (request missing, one volume, extras, watcher) stores the volume's own title
+where the metadata knows it, and the series name in `requests.series` (the web UI shows "Series · Vol. N").
+Older requests carry the series name as title; the scorer takes the series from `series_id` and treats a
+title equal to the series name as "series name only".
+
+### Matching rules for books
+
+Besides the score, a release has a reason not to be grabbed automatically (`not_auto`). Such a release is
+still listed and can be picked by hand; hard rejections (`rejected`) stay hidden by default.
+
+- **Title** is matched as a word sequence (stop words kept, scene group tag such as `-BitBook` and edition
+  words such as German Edition, Retail, Taschenbuch removed). One run of words gets the full title score.
+  Words inside the title ("The *Deeper* Meaning of Liff"), more title words after it ("Dune Messiah" for
+  "Dune", "Das NEINhorn" does not satisfy "Das NEINhorn und die Schlangeweile"), a content word right before a
+  short title ("Children of Dune"), or only part of the words: not automatic. Below 75 % of the content words
+  the release is rejected.
+- **Author**: the surname must be in the release (one letter off is fine for names of four letters or more,
+  so Mark/Marc; word order and hyphens do not matter). Without it: not automatic. A short title with no
+  author word at all is rejected.
+- **Volume** (books with a volume): markers `Band`, `Bd.`, `Book`, `Buch`, `Vol`, `Teil`, `Folge`, `Part`,
+  `Nr.`, `#`, a number with a leading zero (`Cryptos.02.-.Canvas`, `03 - Title`) or a number before a
+  dash. Another number: rejected. Fractions (4.5) need exact numbers; a range does not stand for them. No
+  number: automatic only when the request has its own volume title (different from the series name) and
+  the release has it whole; otherwise "no volume number" (not automatic). A release that names the series
+  and the exact volume number, but not the volume title, is accepted.
+- **Size**: EPUB, AZW3 and MOBI over 40 MB: -40 and not automatic, unless the name says illustrated,
+  collection, omnibus, complete and the like.
+- **Minimum**: the list recommends releases from `MinScore` (50) up, the worker grabs only from
+  `AutoMinScore` (55) up and only releases without a `not_auto` reason.
+- **One release, one request**: the worker skips a release that another request holds (downloading,
+  importing or available), by indexer GUID, hash of the download address (`requests.release_guid`,
+  `release_addr`; the address itself is not stored) or, when neither is known, the normalized name.
+
+Every automatic grab is logged at info (request, release, indexer, score and its parts); at debug level the
+best three candidates that were not taken are logged with their reasons.
 
 **Scoring** (`requests.ScoreRelease`, a pure function; weights are constants in `score.go`):
 
@@ -231,8 +275,8 @@ still wins. It is set on the Downloads settings page (Usenet / Torrent / Either,
 
 Languages are read from tags (German, Deutsch, GER, DE, English, EN and more; two and three letter codes
 count only in capitals). The wanted language is the request's, else its series'. Audiobooks are rejected.
-The best release with at least **50** points is *recommended*; the worker grabs it. A release in the wrong
-language can never reach 50.
+The best release the worker would grab (see the matching rules above) is *recommended*; the worker grabs
+it. A release in the wrong language can never reach the minimum.
 
 ### Retries
 

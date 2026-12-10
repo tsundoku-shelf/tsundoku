@@ -175,33 +175,54 @@ func (s *Service) pollLoop(ctx context.Context) {
 
 // Wanted describes what a request is looking for. The language is the request's, else its series'.
 func (s *Service) Wanted(ctx context.Context, r *Request) Wanted {
-	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Language: r.Language}
+	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: r.Author, Series: r.Series, Volume: r.Volume, Language: r.Language}
 	w.Prefer, _ = s.Store.PreferredProtocol(ctx)
-	if w.Language == "" && r.SeriesID != nil {
-		var lang sql.NullString
-		if err := s.Store.DB.QueryRowContext(ctx, `SELECT language FROM series WHERE id = ?`, *r.SeriesID).Scan(&lang); err == nil {
-			w.Language = lang.String
+	if (w.Language == "" || w.Series == "") && r.SeriesID != nil {
+		// Requests made before the series was stored apart carry its name as title; take it from the series.
+		var lang, title sql.NullString
+		if err := s.Store.DB.QueryRowContext(ctx, `SELECT language, title FROM series WHERE id = ?`, *r.SeriesID).Scan(&lang, &title); err == nil {
+			if w.Language == "" {
+				w.Language = lang.String
+			}
+			if w.Series == "" {
+				w.Series = title.String
+			}
 		}
 	}
 	return w
 }
 
-// Queries are the search terms for a request, the most specific first.
+// maxQueries is how many searches one run makes for a request at most.
+const maxQueries = 3
+
+// Queries are the search terms for a request, the most specific first, at most maxQueries. For a book:
+// the clean title (no edition words, no subtitle) with the surname of the author, the clean title alone,
+// then the series with the volume number.
 func Queries(w Wanted) []string {
 	var qs []string
 	add := func(q string) {
 		q = strings.Join(strings.Fields(q), " ")
-		if q != "" && !slices.Contains(qs, q) {
+		if q != "" && !slices.Contains(qs, q) && len(qs) < maxQueries {
 			qs = append(qs, q)
 		}
 	}
+	num := func() string { return strconv.FormatFloat(*w.Volume, 'f', -1, 64) }
 	switch w.MediaType {
 	case metadata.MediaBook:
-		add(w.Title + " " + firstAuthor(w.Author))
-		add(w.Title)
+		title := metadata.SearchTitle(w.Title)
+		if title == "" {
+			title = w.Title
+		}
+		if f := strings.Fields(firstAuthor(w.Author)); len(f) > 0 {
+			add(title + " " + f[len(f)-1])
+		}
+		add(title)
+		if w.Series != "" && w.Volume != nil {
+			add(metadata.SearchTitle(w.Series) + " " + num())
+		}
 	default:
 		if w.Volume != nil {
-			add(w.Title + " " + strconv.FormatFloat(*w.Volume, 'f', -1, 64))
+			add(w.Title + " " + num())
 		}
 		add(w.Title)
 	}
@@ -231,7 +252,24 @@ func (s *Service) prowlarr(ctx context.Context) (*Prowlarr, *IndexerConfig, erro
 
 // Releases searches Prowlarr for a request now and returns every release found with its score, the
 // best first. A search that fails for all queries returns the error.
-func (s *Service) Releases(ctx context.Context, r *Request) ([]Scored, error) {
+//
+// With custom set, Prowlarr is asked with exactly that query instead of the generated ones; the
+// results are scored against the request as usual.
+func (s *Service) Releases(ctx context.Context, r *Request, custom string) ([]Scored, error) {
+	return s.search(ctx, r, custom, nil)
+}
+
+// AutoQuery is the first query of the automatic search, what the manual search starts with.
+func (s *Service) AutoQuery(ctx context.Context, r *Request) string {
+	if qs := Queries(s.Wanted(ctx, r)); len(qs) > 0 {
+		return qs[0]
+	}
+	return ""
+}
+
+// search is Releases; with stop it asks the next query only while stop finds no release in the ranked
+// results of the ones asked so far (the worker stops at the first query that has a release to grab).
+func (s *Service) search(ctx context.Context, r *Request, custom string, stop func([]Scored) bool) ([]Scored, error) {
 	p, cfg, err := s.prowlarr(ctx)
 	if err != nil {
 		return nil, err
@@ -241,7 +279,11 @@ func (s *Service) Releases(ctx context.Context, r *Request) ([]Scored, error) {
 	seen := map[string]bool{}
 	var firstErr error
 	ok := false
-	for _, q := range Queries(w) {
+	queries := Queries(w)
+	if custom != "" {
+		queries = []string{custom}
+	}
+	for _, q := range queries {
 		rs, err := p.Search(ctx, q, cfg.categoriesFor(r.MediaType))
 		if err != nil {
 			if firstErr == nil {
@@ -259,6 +301,9 @@ func (s *Service) Releases(ctx context.Context, r *Request) ([]Scored, error) {
 				seen[key] = true
 				all = append(all, rel)
 			}
+		}
+		if stop != nil && stop(Rank(w, all, s.now())) {
+			break
 		}
 	}
 	if !ok && firstErr != nil {
@@ -302,10 +347,33 @@ func (s *Service) searchOne(ctx context.Context, r *Request) {
 			return // changed in the meantime
 		}
 	}
-	ranked, err := s.Releases(ctx, r)
+	// taken: another request has this release; checked once per release, the answer is kept.
+	taken := map[string]bool{}
+	isTaken := func(rel Release) bool {
+		key := rel.GUID + "\x00" + rel.Title + "\x00" + rel.Indexer
+		if t, ok := taken[key]; ok {
+			return t
+		}
+		t, err := s.Store.ReleaseTaken(ctx, r.ID, rel)
+		if err != nil {
+			slog.Warn("requests: checking whether a release is taken failed", "request", r.ID, "err", err)
+		}
+		taken[key] = t
+		return t
+	}
+	pick := func(ranked []Scored) *Scored {
+		for i := range ranked {
+			if ranked[i].Score.AutoOK() && !isTaken(ranked[i].Release) {
+				return &ranked[i]
+			}
+		}
+		return nil
+	}
+	ranked, err := s.search(ctx, r, "", func(rs []Scored) bool { return pick(rs) != nil })
 	var rel *Scored
-	if err == nil && len(ranked) > 0 && ranked[0].Recommended {
-		rel = &ranked[0]
+	if err == nil {
+		rel = pick(ranked)
+		s.logCandidates(r, ranked, rel, isTaken)
 	}
 	switch {
 	case ctx.Err() != nil:
@@ -319,6 +387,10 @@ func (s *Service) searchOne(ctx context.Context, r *Request) {
 		s.searchDone(ctx, r, DetailNoRelease, now, now.Add(RetryDelay(n)), true)
 	default:
 		_, err := s.Grab(ctx, r.ID, rel.Release, []Status{StatusSearching})
+		if err == nil {
+			slog.Info("requests: release grabbed", "request", r.ID, "title", r.Title, "release", rel.Release.Title,
+				"indexer", rel.Release.Indexer, "score", rel.Score.Total, "parts", formatParts(rel.Score.Parts))
+		}
 		switch {
 		case err == nil, errors.Is(err, ErrConflict), ctx.Err() != nil:
 		case errors.Is(err, ErrNoClient):
@@ -326,6 +398,47 @@ func (s *Service) searchOne(ctx context.Context, r *Request) {
 		default:
 			s.searchDone(ctx, r, DetailGrabFailed+": "+err.Error(), now, now.Add(RetryService), false)
 		}
+	}
+}
+
+// formatParts is a score as one line: "title +40, author +15, ...".
+func formatParts(ps []Part) string {
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		out[i] = p.Name + " " + strconv.FormatFloat(p.Points, 'f', -1, 64)
+	}
+	return strings.Join(out, ", ")
+}
+
+// logCandidates tells at debug level why the best releases that were not grabbed were not.
+func (s *Service) logCandidates(r *Request, ranked []Scored, grabbed *Scored, isTaken func(Release) bool) {
+	if !slog.Default().Enabled(context.Background(), slog.LevelDebug) {
+		return
+	}
+	n := 0
+	for i := range ranked {
+		c := &ranked[i]
+		if grabbed != nil && c == grabbed {
+			continue
+		}
+		why := c.Score.Rejected
+		switch {
+		case why != "":
+		case c.Score.NotAuto != "":
+			why = "not automatic: " + c.Score.NotAuto
+		case c.Score.AutoOK() && isTaken(c.Release):
+			why = "already grabbed by another request"
+		default:
+			continue
+		}
+		slog.Debug("requests: release not grabbed", "request", r.ID, "release", c.Release.Title, "indexer", c.Release.Indexer,
+			"reason", why, "score", c.Score.Total, "parts", formatParts(c.Score.Parts))
+		if n++; n == 3 {
+			return
+		}
+	}
+	if len(ranked) == 0 {
+		slog.Debug("requests: no releases found", "request", r.ID, "title", r.Title)
 	}
 }
 
@@ -421,7 +534,7 @@ func (s *Service) Grab(ctx context.Context, id int64, rel Release, from []Status
 			continue
 		}
 		out, err := s.Store.MarkGrabbed(ctx, id, from, Grabbed{ReleaseTitle: rel.Title, Indexer: rel.Indexer, Protocol: rel.Protocol,
-			Size: rel.Size, ClientID: rec.ID, ClientItemID: itemID, At: s.now()})
+			Size: rel.Size, ClientID: rec.ID, ClientItemID: itemID, At: s.now(), GUID: rel.GUID, Addr: addr})
 		if err != nil && itemID != "" {
 			_ = c.Remove(context.WithoutCancel(ctx), itemID, true) // the request moved on; do not leave a stray download
 		}
@@ -466,7 +579,7 @@ func (s *Service) findRelease(ctx context.Context, r *Request, guid string) (*Re
 			return rel, nil
 		}
 	}
-	if _, err := s.Releases(ctx, r); err != nil {
+	if _, err := s.Releases(ctx, r, ""); err != nil {
 		return nil, err
 	}
 	s.cacheMu.Lock()

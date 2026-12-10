@@ -910,6 +910,7 @@
       "request": "Anfragen"
     },
     "volume": "Band {{n}}",
+    "seriesVolume": "{{series}} · Band {{n}}",
     "kind": {
       "book": "Buch",
       "manga": "Manga",
@@ -1056,12 +1057,17 @@
       "filters": "Releases filtern",
       "torrent": "Torrent",
       "usenet": "Usenet",
-      "unsuitable": "Unpassend ({{count}})",
+      "rejected": "Abgelehnt ({{count}})",
+      "query": "Suchbegriff",
+      "queryPlaceholder": "Mit eigenem Titel bei den Indexern suchen",
+      "searchBtn": "Suchen",
+      "reset": "Zurücksetzen",
       "hidden": "Nichts passt zu den Filtern.",
       "seeders_one": "{{count}} Seeder",
       "seeders_other": "{{count}} Seeder",
       "score": "Wertung {{n}}",
       "scoreHint": "Wie gut es passt: Format, Sprache, Titel, Band, Verfügbarkeit.",
+      "notAutoHint": "Wird nicht automatisch geladen; du kannst es trotzdem wählen",
       "footer": "Empfohlen nach Formatwunsch, Sprache, Titeltreffer und Verfügbarkeit. Unpassende lädt Tsundoku nicht von selbst, du kannst sie aber trotzdem wählen.",
       "reason": {
         "title": "Titel passt nicht",
@@ -1073,6 +1079,12 @@
         "volume": "Anderer Band",
         "format": "Format unerwünscht",
         "protocol": "Unbekanntes Protokoll",
+        "inside": "Zusätzliche Wörter im Titel",
+        "incomplete": "Titel passt nur teilweise",
+        "continues": "Titel geht weiter (anderes Buch?)",
+        "noVolume": "Keine Bandnummer im Namen",
+        "bigEbook": "Für ein E-Book ungewöhnlich groß",
+        "low": "Wertung zu niedrig",
         "other": "Nicht geeignet"
       },
       "lang": {

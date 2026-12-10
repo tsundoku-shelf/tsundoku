@@ -585,7 +585,7 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
   const meta = [
     t(`req.kind.${r.media_type}`),
     r.author || null,
-    r.volume != null ? t('req.volume', { n: r.volume }) : null,
+    r.series && r.volume != null ? t('req.seriesVolume', { series: r.series, n: r.volume }) : r.volume != null ? t('req.volume', { n: r.volume }) : null,
     by,
     relativeTime(r.created_at, i18n.language),
   ]
@@ -914,6 +914,12 @@ function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose: () => 
 }
 
 const REASONS: [string, string][] = [
+  ['words inside the title', 'inside'],
+  ['the title is incomplete', 'incomplete'],
+  ['the title continues', 'continues'],
+  ['no volume number', 'noVolume'],
+  ['too large for an ebook', 'bigEbook'],
+  ['score too low', 'low'],
   ['the title does not match', 'title'],
   ['the author does not match', 'author'],
   ['audiobook', 'audiobook'],
@@ -930,16 +936,18 @@ const reasonText = (t: TFunction, why: string) => t(`req.releases.reason.${REASO
 /** The releases the indexers have for a request, best first; the librarian or admin picks one. */
 function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: () => void; onDone: () => void }) {
   const { t, i18n } = useTranslation()
+  // custom is the query the librarian searched for; null is the automatic search.
+  const [custom, setCustom] = useState<string | null>(null)
+  const [text, setText] = useState<string | null>(null)
   const q = useQuery({
-    queryKey: ['requests', 'releases', item.id],
-    queryFn: () => api<ReleaseList>('GET', `/requests/${item.id}/releases`),
+    queryKey: ['requests', 'releases', item.id, custom],
+    queryFn: () => api<ReleaseList>('GET', `/requests/${item.id}/releases${custom ? `?q=${encodeURIComponent(custom)}` : ''}`),
     staleTime: 0,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
   })
   const [filters, setFilters] = useState<{ kind: 'format' | 'lang' | 'protocol'; value: string }[]>([])
-  const [showBad, setShowBad] = useState(false)
   const grab = useMutation({
     mutationFn: (guid: string) => api('POST', `/requests/${item.id}/grab`, { guid }),
     onSuccess: () => {
@@ -948,8 +956,17 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
     },
   })
   const all = q.data?.items ?? []
-  const bad = all.filter((r) => r.rejected).length
-  const pool = all.filter((r) => showBad || !r.rejected)
+  const field = text ?? custom ?? q.data?.query ?? ''
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const v = field.trim()
+    if (v && v !== custom) setCustom(v)
+  }
+  const reset = () => {
+    setCustom(null)
+    setText(null)
+  }
+  const pool = all
   const options = (kind: 'format' | 'lang' | 'protocol') => [...new Set(pool.map((r) => (kind === 'format' ? r.format : kind === 'lang' ? r.language : r.protocol)).filter(Boolean))]
   const active = (kind: string, value: string) => filters.some((f) => f.kind === kind && f.value === value)
   const toggle = (kind: 'format' | 'lang' | 'protocol', value: string) => setFilters(active(kind, value) ? filters.filter((f) => !(f.kind === kind && f.value === value)) : [...filters, { kind, value }])
@@ -959,6 +976,8 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
       return picked.length === 0 || picked.includes(kind === 'format' ? r.format : kind === 'lang' ? r.language : r.protocol)
     })
   const shown = pool.filter(pass)
+  const good = shown.filter((r) => !r.rejected)
+  const bad = shown.filter((r) => r.rejected)
   const langName = (code: string) => t(`req.releases.lang.${code}`, { defaultValue: code.toUpperCase() })
   const chips = [
     ...options('format').map((v) => ({ kind: 'format' as const, value: v, label: v.toUpperCase() })),
@@ -967,6 +986,21 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
   ]
   return (
     <Sheet open title={t('req.releases.title')} subtitle={q.data ? `${item.title} · ${t('req.releases.subtitle', { count: all.length })}` : item.title} onClose={onClose} className="req-release-sheet">
+      <form className="sheet-sec req-rel-search" role="search" onSubmit={submit}>
+        <label className="req-field">
+          <Svg d={PATH.search} size={18} />
+          <input type="search" value={field} placeholder={t('req.releases.queryPlaceholder')} aria-label={t('req.releases.query')} maxLength={200} onChange={(e) => setText(e.target.value)} enterKeyHint="search" autoComplete="off" />
+        </label>
+        <button type="submit" className="btn primary" disabled={field.trim() === ''}>
+          <Svg d={PATH.search} />
+          {t('req.releases.searchBtn')}
+        </button>
+        {custom !== null && (
+          <button type="button" className="req-rel-reset" onClick={reset}>
+            {t('req.releases.reset')}
+          </button>
+        )}
+      </form>
       <section className="sheet-sec req-rel-filters" aria-label={t('req.releases.filters')}>
         <div className="chips">
           {chips.map((c) => (
@@ -974,29 +1008,40 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
               {c.label}
             </button>
           ))}
-          {bad > 0 && (
-            <button type="button" className="chip" aria-pressed={showBad} onClick={() => setShowBad(!showBad)}>
-              {t('req.releases.unsuitable', { count: bad })}
-            </button>
-          )}
         </div>
       </section>
-      {q.isPending && (
+      {q.isFetching && (
         <section className="sheet-sec">
           <Searching label={t('req.releases.searching')} shape="release" rows={5} />
         </section>
       )}
       {q.isError && <p className="error sheet-sec">{requestErrorText(t, q.error)}</p>}
       {grab.isError && <p className="error sheet-sec">{requestErrorText(t, grab.error)}</p>}
-      {q.data && all.length === 0 && <p className="muted sheet-sec">{t('req.releases.none')}</p>}
-      {q.data && all.length > 0 && shown.length === 0 && <p className="muted sheet-sec">{t('req.releases.hidden')}</p>}
-      <ul className="req-rels">
-        {shown.map((r) => (
-          <li key={r.guid || r.title + r.indexer}>
-            <ReleaseRow release={r} lang={i18n.language} busy={grab.isPending} onGrab={() => grab.mutate(r.guid)} />
-          </li>
-        ))}
-      </ul>
+      {q.data && !q.isFetching && all.length === 0 && <p className="muted sheet-sec">{t('req.releases.none')}</p>}
+      {q.data && !q.isFetching && all.length > 0 && shown.length === 0 && <p className="muted sheet-sec">{t('req.releases.hidden')}</p>}
+      {q.data && !q.isFetching && (
+        <>
+          <ul className="req-rels">
+            {good.map((r) => (
+              <li key={r.guid || r.title + r.indexer}>
+                <ReleaseRow release={r} lang={i18n.language} busy={grab.isPending} onGrab={() => grab.mutate(r.guid)} />
+              </li>
+            ))}
+          </ul>
+          {bad.length > 0 && (
+            <details className="req-rel-rejected">
+              <summary>{t('req.releases.rejected', { count: bad.length })}</summary>
+              <ul className="req-rels">
+                {bad.map((r) => (
+                  <li key={r.guid || r.title + r.indexer}>
+                    <ReleaseRow release={r} lang={i18n.language} busy={grab.isPending} onGrab={() => grab.mutate(r.guid)} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
       {q.data && all.length > 0 && <p className="muted small sheet-sec req-rel-foot">{t('req.releases.footer')}</p>}
     </Sheet>
   )
@@ -1032,7 +1077,14 @@ function ReleaseRow({ release: r, lang, busy, onGrab }: { release: Release; lang
             {info.join(' · ')}
           </span>
           <span className="req-rel-score" title={score || t('req.releases.scoreHint')}>
-            {r.rejected ? <span className="req-rel-why">{reasonText(t, r.rejected)}</span> : t('req.releases.score', { n: Math.round(r.score) })}
+            {r.rejected ? (
+              <span className="req-rel-why">{reasonText(t, r.rejected)}</span>
+            ) : (
+              <>
+                {t('req.releases.score', { n: Math.round(r.score) })}
+                {r.not_auto && <span className="req-rel-why" title={t('req.releases.notAutoHint')}> · {reasonText(t, r.not_auto)}</span>}
+              </>
+            )}
           </span>
         </div>
       </div>

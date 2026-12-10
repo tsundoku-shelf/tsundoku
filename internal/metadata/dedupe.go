@@ -283,3 +283,40 @@ func authorsCompatible(a, b []string) bool {
 	}
 	return false
 }
+
+// StripEdition removes bracketed parts, a volume suffix and trailing edition words ("German Edition",
+// "Taschenbuch") from a title, keeping its case and spelling.
+func StripEdition(s string) string {
+	s = ParseTitle(s).Title
+	for changed := true; changed; {
+		changed = false
+		low := strings.ToLower(s)
+		for _, w := range editionNoise {
+			if len(low) != len(s) || low == w {
+				continue
+			}
+			if strings.HasSuffix(low, " "+w) {
+				s = strings.TrimRight(s[:len(s)-len(w)-1], " -–—:,._")
+				changed = true
+				break
+			}
+		}
+	}
+	return s
+}
+
+// SearchTitle is a title as a search term: without edition words and without a subtitle after ":" or a
+// dash ("Dune: Roman" -> "Dune"), keeping its case and spelling.
+func SearchTitle(s string) string {
+	s = StripEdition(s)
+	cut := -1
+	for _, sep := range subtitleSeps {
+		if i := strings.Index(s, sep); i > 0 && (cut < 0 || i < cut) {
+			cut = i
+		}
+	}
+	if cut > 0 {
+		s = s[:cut]
+	}
+	return strings.TrimSpace(s)
+}

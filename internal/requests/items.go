@@ -52,21 +52,24 @@ var filterStatuses = map[string][]Status{
 
 // Request is what a user asked for.
 type Request struct {
-	ID           int64
-	UserID       int64
-	UserName     string // display name, else user name
-	MediaType    metadata.MediaType
-	Title        string
-	Author       string
-	Volume       *float64
-	Year         int
-	ISBN         string
-	Provider     string
-	ProviderID   string
-	CoverURL     string
-	Description  string
-	Language     string
-	SeriesID     *int64
+	ID          int64
+	UserID      int64
+	UserName    string // display name, else user name
+	MediaType   metadata.MediaType
+	Title       string
+	Author      string
+	Volume      *float64
+	Year        int
+	ISBN        string
+	Provider    string
+	ProviderID  string
+	CoverURL    string
+	Description string
+	Language    string
+	SeriesID    *int64
+	// Series is the name of the series of a volume request; Title is then the title of the volume where it
+	// was known. Empty for requests without a series, and for old requests that carry the series name as title.
+	Series       string
 	BookID       *int64 // the volume the import created
 	Status       Status
 	StatusDetail string
@@ -111,7 +114,9 @@ type NewRequest struct {
 	Description string
 	Language    string
 	SeriesID    *int64
-	Status      Status // pending or approved
+	// Series is the series name; filled from the series when empty (see Create).
+	Series string
+	Status Status // pending or approved
 	// DecidedBy is set when the request starts approved.
 	DecidedBy *int64
 }
@@ -123,7 +128,7 @@ const requestCols = `r.id, r.user_id, COALESCE(NULLIF(u.display_name, ''), u.use
 	r.status, r.status_detail, r.decided_by, r.decided_at, r.created_at, r.updated_at,
 	r.search_attempts, r.last_search_at, r.next_search_at, r.release_title, r.release_indexer, r.release_protocol,
 	r.release_size, r.client_id, COALESCE(c.name, ''), COALESCE(c.kind, ''), r.client_item_id, r.grabbed_at,
-	r.download_state, r.download_progress, r.download_speed, r.download_eta, r.download_path, r.book_id`
+	r.download_state, r.download_progress, r.download_speed, r.download_eta, r.download_path, r.book_id, r.series`
 
 const requestFrom = ` FROM requests r JOIN users u ON u.id = r.user_id LEFT JOIN download_clients c ON c.id = r.client_id`
 
@@ -140,7 +145,7 @@ func scanRequest(s scanner) (*Request, error) {
 		&r.ProviderID, &r.CoverURL, &r.Description, &r.Language, &seriesID, &st, &r.StatusDetail, &decidedBy,
 		&decidedAt, &created, &updated, &r.SearchAttempts, &lastSearch, &nextSearch, &r.ReleaseTitle, &r.ReleaseIndexer,
 		&r.ReleaseProtocol, &r.ReleaseSize, &clientID, &r.ClientName, &kind, &r.ClientItemID, &grabbed, &dlState,
-		&r.DownloadProgress, &r.DownloadSpeed, &r.DownloadETA, &r.DownloadPath, &bookID); err != nil {
+		&r.DownloadProgress, &r.DownloadSpeed, &r.DownloadETA, &r.DownloadPath, &bookID, &r.Series); err != nil {
 		return nil, err
 	}
 	r.MediaType, r.Status = metadata.MediaType(mt), Status(st)
@@ -205,6 +210,7 @@ const (
 func (n *NewRequest) validate() error {
 	n.Title, n.Author = strings.TrimSpace(n.Title), strings.TrimSpace(n.Author)
 	n.Description, n.CoverURL = strings.TrimSpace(n.Description), strings.TrimSpace(n.CoverURL)
+	n.Series = strings.TrimSpace(n.Series)
 	switch {
 	case !n.MediaType.Valid():
 		return invalid("media_type", "unknown media type")
@@ -214,6 +220,8 @@ func (n *NewRequest) validate() error {
 		return invalid("title", "the title is too long")
 	case utf8.RuneCountInString(n.Author) > maxText:
 		return invalid("author", "the author is too long")
+	case utf8.RuneCountInString(n.Series) > maxTitle:
+		return invalid("series", "the series name is too long")
 	case utf8.RuneCountInString(n.Description) > maxDesc:
 		n.Description = string([]rune(n.Description)[:maxDesc])
 	case len(n.Provider) > 60 || len(n.ProviderID) > 200:
@@ -262,6 +270,10 @@ func (r *Request) Same(n *NewRequest) bool {
 	if n.Provider != "" && r.Provider == n.Provider && r.ProviderID == n.ProviderID {
 		return true
 	}
+	// One volume of one series, whatever its title says (the series name or the title of the volume).
+	if n.SeriesID != nil && r.SeriesID != nil && *n.SeriesID == *r.SeriesID && n.Volume != nil {
+		return true
+	}
 	if n.ISBN != "" && r.ISBN == n.ISBN {
 		return true
 	}
@@ -282,6 +294,7 @@ func (s *Store) Create(ctx context.Context, n NewRequest) (r *Request, created b
 	if err := n.validate(); err != nil {
 		return nil, false, err
 	}
+	s.fillSeries(ctx, &n)
 	createMu.Lock()
 	defer createMu.Unlock()
 	open, err := s.Active(ctx, n.MediaType)
@@ -301,10 +314,10 @@ func (s *Store) Create(ctx context.Context, n NewRequest) (r *Request, created b
 	}
 	res, err := s.DB.ExecContext(ctx, `
 		INSERT INTO requests (user_id, media_type, title, author, volume, year, isbn, provider, provider_id, cover_url,
-		                      description, language, series_id, status, decided_by, decided_at)
-		VALUES (?, ?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                      description, language, series_id, series, status, decided_by, decided_at)
+		VALUES (?, ?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		n.UserID, string(n.MediaType), n.Title, n.Author, n.Volume, n.Year, n.ISBN, n.Provider, n.ProviderID, n.CoverURL,
-		n.Description, n.Language, n.SeriesID, string(n.Status), n.DecidedBy, decidedAt)
+		n.Description, n.Language, n.SeriesID, n.Series, string(n.Status), n.DecidedBy, decidedAt)
 	if err != nil {
 		return nil, false, err
 	}
@@ -459,4 +472,34 @@ func (s *Store) Transition(ctx context.Context, id int64, from []Status, to Stat
 		return nil, ErrConflict
 	}
 	return s.Request(ctx, id)
+}
+
+// fillSeries completes a request for a volume of a series: it records the series name and, where the
+// title is only the series name (or empty) and the metadata knows the title of the volume, replaces the
+// title by the volume's own. A title the requester chose is kept. Errors are not fatal: the request is
+// made with what it has.
+func (s *Store) fillSeries(ctx context.Context, n *NewRequest) {
+	if n.SeriesID == nil {
+		return
+	}
+	ref, err := s.Series(ctx, *n.SeriesID)
+	if err != nil {
+		return
+	}
+	if n.Series == "" {
+		n.Series = ref.Title
+	}
+	if n.Volume == nil {
+		return
+	}
+	if t := strings.TrimSpace(n.Title); t != "" && metadata.NormalizeTitle(t) != metadata.NormalizeTitle(ref.Title) {
+		return
+	}
+	v, err := s.SeriesVolumes(ctx, *n.SeriesID)
+	if err != nil {
+		return
+	}
+	if title := v.Info.Titles[*n.Volume]; title != "" {
+		n.Title = title
+	}
 }

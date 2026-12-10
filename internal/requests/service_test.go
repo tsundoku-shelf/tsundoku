@@ -21,6 +21,7 @@ import (
 type prowlarrFake struct {
 	mu       sync.Mutex
 	releases []map[string]any
+	byQuery  map[string][]map[string]any // answers for single queries; the others get releases
 	queries  []string
 	fail     bool
 }
@@ -41,6 +42,10 @@ func (f *prowlarrFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.queries = append(f.queries, r.URL.Query().Get("query"))
+	if rs, ok := f.byQuery[r.URL.Query().Get("query")]; ok {
+		json.NewEncoder(w).Encode(rs)
+		return
+	}
 	json.NewEncoder(w).Encode(f.releases)
 }
 
@@ -281,7 +286,7 @@ func TestWorkerGrabsFollowsAndCompletes(t *testing.T) {
 	if len(f.qb.added) != 1 || f.qb.added[0] != magnet(hashA) || f.qb.cats[0] != "tsundoku" {
 		t.Fatalf("client got %v %v", f.qb.added, f.qb.cats)
 	}
-	if got := strings.Join(f.prow.queries, "|"); got != "Dune Frank Herbert|Dune" {
+	if got := strings.Join(f.prow.queries, "|"); got != "Dune Herbert" {
 		t.Fatalf("queries: %s", got)
 	}
 
@@ -588,7 +593,10 @@ func TestQueries(t *testing.T) {
 		w    Wanted
 		want string
 	}{
-		{Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert, Brian"}, "Dune Frank Herbert|Dune"},
+		{Wanted{MediaType: metadata.MediaBook, Title: "Dune", Author: "Frank Herbert, Brian"}, "Dune Herbert|Dune"},
+		{Wanted{MediaType: metadata.MediaBook, Title: "Das NEINhorn und die Schlangeweile (German Edition)", Author: "Marc-Uwe Kling", Series: "Das NEINhorn", Volume: &v},
+			"Das NEINhorn und die Schlangeweile Kling|Das NEINhorn und die Schlangeweile|Das NEINhorn 3"},
+		{Wanted{MediaType: metadata.MediaBook, Title: "Canvas: Roman", Author: "Poznanski, Ursula"}, "Canvas Poznanski|Canvas"},
 		{Wanted{MediaType: metadata.MediaBook, Title: "Dune"}, "Dune"},
 		{Wanted{MediaType: metadata.MediaManga, Title: "Berserk", Volume: &v}, "Berserk 3|Berserk"},
 		{Wanted{MediaType: metadata.MediaComic, Title: "Saga", Author: "ignored"}, "Saga"},
@@ -596,6 +604,80 @@ func TestQueries(t *testing.T) {
 		if got := strings.Join(Queries(c.w), "|"); got != c.want {
 			t.Errorf("Queries(%+v) = %q, want %q", c.w, got, c.want)
 		}
+	}
+}
+
+func TestWorkerFallsBackToTheNextQuery(t *testing.T) {
+	f := newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	good := rel("g1", "Frank Herbert - Dune [EPUB]", "torrent", 2<<20, 40)
+	good["magnetUrl"] = magnet(hashA)
+	f.prow.releases = []map[string]any{}
+	f.prow.byQuery = map[string][]map[string]any{"Dune": {good}}
+	r := f.request(StatusApproved, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+	f.svc.SearchDue(ctx(t))
+	if r = f.get(r.ID); r.Status != StatusDownloading {
+		t.Fatalf("status %s", r.Status)
+	}
+	if got := strings.Join(f.prow.queries, "|"); got != "Dune Herbert|Dune" {
+		t.Fatalf("queries: %s", got)
+	}
+}
+
+func TestWorkerDoesNotGrabAReleaseAnotherRequestHas(t *testing.T) {
+	f := newFixture(t, true)
+	f.addQB(1, PathMapping{})
+	one := rel("g1", "Frank Herbert - Dune [EPUB]", "torrent", 2<<20, 40)
+	one["magnetUrl"] = magnet(hashA)
+	f.prow.releases = []map[string]any{one}
+	a := f.request(StatusApproved, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+	b := f.request(StatusApproved, metadata.MediaBook, "Dune", "F. Herbert", nil, "")
+	if a.ID == b.ID {
+		t.Fatal("two requests expected")
+	}
+	f.svc.SearchDue(ctx(t))
+	a, b = f.get(a.ID), f.get(b.ID)
+	if a.Status != StatusDownloading || b.Status != StatusSearching || b.StatusDetail != DetailNoRelease || len(f.qb.added) != 1 {
+		t.Fatalf("a: %s, b: %s %q, added %v", a.Status, b.Status, b.StatusDetail, f.qb.added)
+	}
+	// The same request may grab its own release again (after the download was removed), another release goes to the other.
+	other := rel("g2", "Frank Herbert - Dune epub", "torrent", 2<<20, 40)
+	other["magnetUrl"] = magnet("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+	f.prow.releases = []map[string]any{one, other}
+	*f.clock = f.clock.Add(48 * time.Hour)
+	f.svc.SearchDue(ctx(t))
+	if b = f.get(b.ID); b.Status != StatusDownloading || b.ReleaseTitle != "Frank Herbert - Dune epub" {
+		t.Fatalf("b: %s %q", b.Status, b.ReleaseTitle)
+	}
+}
+
+func TestRequestOfASeriesVolumeKeepsTheVolumeTitle(t *testing.T) {
+	f := newFixture(t, false)
+	d := f.store.DB
+	for _, q := range []string{
+		`INSERT INTO libraries (id, name, root_path, kind, mode) VALUES (1, 'Books', '/x', 'book', 'managed')`,
+		`INSERT INTO series (id, library_id, title) VALUES (1, 1, 'Das NEINhorn')`,
+		`INSERT INTO series_known_volumes (series_id, number, release_date, provider, title) VALUES (1, 2, '', 'p', 'Das NEINhorn und die Schlangeweile')`,
+	} {
+		if _, err := d.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := int64(1)
+	two, one := 2.0, 1.0
+	r, _, err := f.store.Create(ctx(t), NewRequest{UserID: f.user, MediaType: metadata.MediaBook, Title: "Das NEINhorn", Volume: &two, SeriesID: &id, Status: StatusApproved})
+	if err != nil || r.Title != "Das NEINhorn und die Schlangeweile" || r.Series != "Das NEINhorn" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	// No known title: the series name stays as title.
+	r, _, err = f.store.Create(ctx(t), NewRequest{UserID: f.user, MediaType: metadata.MediaBook, Title: "Das NEINhorn", Volume: &one, SeriesID: &id, Status: StatusApproved})
+	if err != nil || r.Title != "Das NEINhorn" || r.Series != "Das NEINhorn" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	// The same volume asked for under the volume's title is the same request.
+	_, created, err := f.store.Create(ctx(t), NewRequest{UserID: f.user, MediaType: metadata.MediaBook, Title: "Something else", Volume: &two, SeriesID: &id, Status: StatusApproved})
+	if err != nil || created {
+		t.Fatalf("created %v %v", created, err)
 	}
 }
 

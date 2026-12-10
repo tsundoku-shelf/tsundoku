@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -121,6 +122,7 @@ type releaseJSON struct {
 	Score       float64         `json:"score"`
 	Breakdown   []requests.Part `json:"breakdown"`
 	Rejected    string          `json:"rejected,omitempty"`
+	NotAuto     string          `json:"not_auto,omitempty"` // why the worker would not grab it by itself
 	Recommended bool            `json:"recommended"`
 }
 
@@ -130,7 +132,12 @@ func (a *requestsAPI) releases(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ranked, err := a.dl.Releases(r.Context(), req)
+	custom := strings.TrimSpace(r.URL.Query().Get("q"))
+	if utf8.RuneCountInString(custom) > 200 {
+		writeError(w, http.StatusBadRequest, "the query is too long (200 characters at most)")
+		return
+	}
+	ranked, err := a.dl.Releases(r.Context(), req, custom)
 	if err != nil {
 		serviceError(w, err)
 		return
@@ -141,7 +148,7 @@ func (a *requestsAPI) releases(w http.ResponseWriter, r *http.Request) {
 		rl := s.Release
 		j := releaseJSON{GUID: rl.GUID, Title: rl.Title, Indexer: rl.Indexer, Protocol: rl.Protocol, Size: rl.Size, Seeders: rl.Seeders,
 			Leechers: rl.Leechers, InfoURL: safeInfoURL(rl.InfoURL), Format: s.Score.Format, Language: s.Score.Language, Score: s.Score.Total,
-			Breakdown: s.Score.Parts, Rejected: s.Score.Rejected, Recommended: s.Recommended}
+			Breakdown: s.Score.Parts, Rejected: s.Score.Rejected, NotAuto: s.Score.NotAuto, Recommended: s.Recommended}
 		if !rl.PublishDate.IsZero() && rl.PublishDate.Year() > 1970 {
 			t := rl.PublishDate
 			days := int(now.Sub(t).Hours() / 24)
@@ -149,7 +156,7 @@ func (a *requestsAPI) releases(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, j)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": out, "wanted_language": requests.LanguageCode(a.dl.Wanted(r.Context(), req).Language)})
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "query": a.dl.AutoQuery(r.Context(), req), "wanted_language": requests.LanguageCode(a.dl.Wanted(r.Context(), req).Language)})
 }
 
 // safeInfoURL keeps only web addresses; the page links to it.

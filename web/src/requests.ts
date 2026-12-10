@@ -100,6 +100,8 @@ export type RequestItem = {
   media_type: RequestKind
   title: string
   author: string
+  /** Series name of a volume request; empty if the title is all there is. */
+  series?: string
   volume: number | null
   year: number
   isbn: string
@@ -171,10 +173,12 @@ export type Release = {
   breakdown: { name: string; points: number }[]
   /** Why it is out of the question; empty if it is not. */
   rejected?: string
+  /** Why the worker would not grab it by itself; it can still be picked by hand. */
+  not_auto?: string
   recommended: boolean
 }
 
-export type ReleaseList = { items: Release[]; wanted_language: string }
+export type ReleaseList = { items: Release[]; query: string; wanted_language: string }
 
 /** GET /requests/downloads/status */
 export type ClientStatus = {
