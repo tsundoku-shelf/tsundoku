@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"mime/multipart"
@@ -466,4 +468,27 @@ func TestSeriesBannerChoose(t *testing.T) {
 	if len(asked) != 2 || asked[1] == "" || asked[1] == "Naruto" {
 		t.Errorf("asked %v", asked)
 	}
+}
+
+// A provider without a match is no error (an empty list); only when every provider failed is the answer an error.
+func TestSeriesBannerCandidatesNoMatch(t *testing.T) {
+	ts, admin, librarian, _, _ := metadataFixture(t)
+	mode := "notfound"
+	f := metadatatest.New("wide")
+	f.Caps = metadata.Capabilities{Banner: true}
+	f.BannersFn = func(context.Context, metadata.Query) ([]metadata.BannerHit, error) {
+		if mode == "notfound" {
+			return nil, fmt.Errorf("anilist: %w", metadata.ErrNotFound)
+		}
+		return nil, errors.New("boom")
+	}
+	ts.meta.Registry.Register(f.Factory())
+	admin.mustDo("PUT", "/api/v1/metadata/providers/wide", `{"enabled":true}`, http.StatusOK)
+
+	rec := librarian.mustDo("GET", "/api/v1/series/1/banner/candidates", "", http.StatusOK)
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"items":[]}` {
+		t.Errorf("no match answered %s", got)
+	}
+	mode = "failed"
+	librarian.mustDo("GET", "/api/v1/series/1/banner/candidates?q=x", "", http.StatusServiceUnavailable)
 }

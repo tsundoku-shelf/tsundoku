@@ -192,6 +192,10 @@ func (s *Service) BannerOffers(ctx context.Context, seriesID int64, q string) ([
 		if !r.asked {
 			continue
 		}
+		// "No match" is an answer, not a failure: the provider just has no picture for this title.
+		if errors.Is(r.err, ErrNotFound) || errors.Is(r.err, ErrUnsupported) {
+			r.err = nil
+		}
 		if r.err != nil {
 			s.log().Warn("metadata: series picture offers failed", "provider", active[i].Info.ID, "series", seriesID, "err", r.err)
 			var rl *RateLimitedError

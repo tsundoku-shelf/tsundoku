@@ -2,19 +2,20 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
-import type { BannerOffer, MetadataEntry } from '../../metadata'
+import type { BannerOffer, MetadataEntry, SeriesBanner } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import { Spinner } from '../busy'
-import { SearchIcon } from '../icons'
+import { ImageIcon, SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { useOnce } from '../useOnce'
+import { BannerMake } from './BannerMake'
 
 /**
  * Pick the series picture from what the providers offer (AniList, Kitsu): wide thumbnails with provider, size and the
  * title of the entry they belong to. The search starts with the title of the series; the text can be changed to look for
  * another entry. A click stores the picture like an upload.
  */
-export function BannerPicker({ id, title, onClose, onChosen }: { id: number; title: string; onClose: () => void; onChosen: (entry: MetadataEntry) => void }) {
+export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: number; title: string; banner: SeriesBanner; onClose: () => void; onChosen: (entry: MetadataEntry) => void }) {
   const { t } = useTranslation()
   const once = useOnce()
   const [text, setText] = useState(title)
@@ -44,11 +45,13 @@ export function BannerPicker({ id, title, onClose, onChosen }: { id: number; tit
   }
   const items = (offers.data?.items ?? []).filter((o) => !broken[o.token])
   const searching = offers.isFetching
-  const failure = choose.error ?? offers.error
+  const chooseFailure = choose.error
+  const empty = !searching && !offers.error && items.length === 0
+  const make = <BannerMake id={id} banner={banner} onDone={onChosen} />
 
   return (
-    <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker">
-      <p className="muted small">{t('metadata.edit.banner.pick.intro')}</p>
+    <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker" footer={empty ? undefined : <div className="banner-pick-foot"><p className="muted small">{t('metadata.edit.banner.pick.footer')}</p>{make}</div>}>
+      <p className="muted small">{t(banner.can_generate ? 'metadata.edit.banner.pick.introCover' : 'metadata.edit.banner.pick.introBook')}</p>
       <form className="identify-search" onSubmit={submit}>
         <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.edit.banner.pick.query')} placeholder={t('metadata.edit.banner.pick.placeholder')} enterKeyHint="search" />
         <button type="submit" className="btn primary" disabled={!text.trim() || searching}>
@@ -56,11 +59,33 @@ export function BannerPicker({ id, title, onClose, onChosen }: { id: number; tit
           <span>{t('metadata.identify.search')}</span>
         </button>
       </form>
-      <p role="status" className="small">
-        {searching && <span className="muted"><Spinner /> {t('metadata.edit.banner.pick.searching')}</span>}
-        {!searching && !offers.error && items.length === 0 && <span className="muted">{t('metadata.edit.banner.pick.none')}</span>}
-        {!searching && failure && <span className="error">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</span>}
-      </p>
+      {searching && (
+        <div role="status" aria-live="polite">
+          <p className="muted small banner-pick-wait"><Spinner /> {t('metadata.edit.banner.pick.searching')}</p>
+          <ul className="banner-grid" aria-hidden="true">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} className="banner-skel"><span className="banner-skel-img" /><span className="banner-skel-line" /></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!searching && offers.error && (
+        <div className="banner-state" role="alert">
+          <span className="banner-state-icon"><ImageIcon /></span>
+          <h3>{t('metadata.edit.banner.pick.failedTitle')}</h3>
+          <p className="muted small">{offers.error instanceof ApiError && offers.error.status === 400 ? offers.error.message : t('metadata.edit.banner.pick.failed')}</p>
+          <button type="button" className="btn" onClick={() => void offers.refetch()}>{t('loadError.retry')}</button>
+        </div>
+      )}
+      {empty && (
+        <div className="banner-state" role="status">
+          <span className="banner-state-icon"><ImageIcon /></span>
+          <h3>{t('metadata.edit.banner.pick.noneTitle')}</h3>
+          <p className="muted small">{t('metadata.edit.banner.pick.noneHint')}</p>
+          {make}
+        </div>
+      )}
+      {chooseFailure && <p className="error small" role="alert">{chooseFailure instanceof ApiError && chooseFailure.status === 400 ? chooseFailure.message : errorText(t, chooseFailure)}</p>}
       {!searching && items.length > 0 && (
         <ul className="banner-grid">
           {items.map((o) => {
