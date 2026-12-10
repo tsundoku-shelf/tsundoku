@@ -19,7 +19,7 @@ export function SeriesList({ items, band, volumeTo, lang, onEdit, onRequest }: {
         if (it.type === 'slot') {
           const s = it.slot
           const number = volumeNumber(s.number) ?? ''
-          const tone = s.kind === 'missing' ? 'miss' : s.kind === 'requested' ? 'load' : 'soon'
+          const tone = s.kind === 'missing' || s.kind === 'extra' ? 'miss' : s.kind === 'requested' ? 'load' : 'soon'
           return (
             <li key={`slot${s.number}`} className="sl-row sl-slot">
               <div className="sl-main">
@@ -30,7 +30,7 @@ export function SeriesList({ items, band, volumeTo, lang, onEdit, onRequest }: {
                   {s.title && <span className="sl-sub">{slotLabel(s, t, lang)}</span>}
                 </span>
               </div>
-              {s.kind === 'missing' && (
+              {(s.kind === 'missing' || s.kind === 'extra') && (
                 <button type="button" className="btn sl-btn" aria-label={t('req.vol.requestAria', { number })} onClick={() => onRequest(s.number)}>
                   {t('req.vol.request')}
                 </button>

@@ -1162,6 +1162,8 @@
     "extras": {
       "title_one": "Sonderband ({{count}})",
       "title_other": "Sonderbände ({{count}})",
+      "head": "Sonderbände · {{count}}",
+      "hint": "Zählen nicht als fehlend",
       "label": "Sonderband",
       "labelDate": "Sonderband · {{date}}"
     }

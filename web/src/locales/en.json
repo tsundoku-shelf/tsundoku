@@ -1162,6 +1162,8 @@
     "extras": {
       "title_one": "Special volume ({{count}})",
       "title_other": "Special volumes ({{count}})",
+      "head": "Special volumes · {{count}}",
+      "hint": "Not counted as missing",
       "label": "Special volume",
       "labelDate": "Special volume · {{date}}"
     }

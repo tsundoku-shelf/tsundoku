@@ -253,7 +253,20 @@
   .lib-sort .btn.icon.lib-sort-dir { flex: none; width: 44px; height: 44px; min-height: 0; }
 }
 
-/* Extra volumes of a series (collapsed list under the shelf) */
-.extras { margin-top: 18px; border: var(--card-border); border-radius: var(--ui-radius-lg); background: var(--surface); }
-.extras-sum { padding: 12px 18px; cursor: pointer; font-weight: 600; font-size: 14px; }
-.extras-shelves { padding: 0 6px 10px; display: grid; gap: 8px; }
+/* Extra volumes of a series: a collapsed part of the shelf area, header like a shelf heading, same rows below */
+.extras { margin-top: 14px; }
+.extras-h { margin: 0; font: inherit; }
+.extras-toggle {
+  width: 100%; margin: 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  align-items: center; border-radius: var(--ui-radius);
+}
+.extras-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.extras-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.extras-chev { flex: none; color: var(--muted); transition: rotate 0.2s ease; rotate: -90deg; }
+.extras-toggle[aria-expanded='true'] .extras-chev { rotate: 0deg; }
+.extras-toggle:hover .extras-chev { color: inherit; }
+.extras-hint { font-size: 13px; color: var(--muted); text-align: right; }
+.extras-panel { overflow: hidden; padding-top: 6px; margin-top: -6px; }
+.extras-rows { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .extras-chev { transition: none; } }
+@media (max-width: 720px) { .extras-hint { font-size: 12px; } }
