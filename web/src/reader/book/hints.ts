@@ -249,6 +249,46 @@ export class HintRun {
   }
 
   /**
+   * Maps an x position in the document to the [left, right] of the text column it is in (the column's content box,
+   * so excluding the gutter and the page's outer padding), or null where there is no such limit (vertical text).
+   * Paged: foliate sets the root as one page wide with CSS columns and the next pages overflow to the right (left in rtl).
+   * Scrolled: the text is the body, centred.
+   */
+  private columnBounds(): (x: number) => [number, number] | null {
+    const none = () => null
+    const view = this.doc.defaultView
+    const root = this.doc.documentElement
+    if (!view || !this.doc.body) return none
+    const cs = view.getComputedStyle(root)
+    if (cs.writingMode && !cs.writingMode.startsWith('horizontal')) return none
+    const padL = Number.parseFloat(cs.paddingLeft) || 0
+    const padR = Number.parseFloat(cs.paddingRight) || 0
+    if (cs.columnWidth === 'auto') {
+      const b = this.doc.body.getBoundingClientRect()
+      const bs = view.getComputedStyle(this.doc.body)
+      const l = b.left + (Number.parseFloat(bs.paddingLeft) || 0)
+      const rr = b.right - (Number.parseFloat(bs.paddingRight) || 0)
+      return rr - l > 40 ? () => [l, rr] : none
+    }
+    const page = root.getBoundingClientRect().width
+    const gap = Number.parseFloat(cs.columnGap) || 0
+    const spec = Number.parseFloat(cs.columnWidth) || 0
+    const content = page - padL - padR
+    if (page < 40 || content < 40 || spec <= 0) return none
+    const n = Math.max(1, Math.floor((content + gap) / (spec + gap)))
+    const cw = (content - (n - 1) * gap) / n
+    const rtl = cs.direction === 'rtl'
+    return (x) => {
+      const pg = Math.floor(x / page)
+      let rel = x - pg * page
+      if (rtl) rel = page - rel
+      const k = Math.min(n - 1, Math.max(0, Math.floor((rel - (rtl ? padR : padL)) / (cw + gap))))
+      const a = (rtl ? padR : padL) + k * (cw + gap)
+      return rtl ? [pg * page + page - a - cw, pg * page + page - a] : [pg * page + a, pg * page + a + cw]
+    }
+  }
+
+  /**
    * Draws every hint centred above its word. A hint that would run into the one before it on the same line is
    * left out: the layout of the book is not changed to make room, so crowded places stay unexplained.
    */
@@ -266,18 +306,30 @@ export class HintRun {
       g.setAttribute('class', 'ts-hints')
       let lastRight = -Infinity
       let lastTop = -Infinity
+      const bounds = this.columnBounds()
       for (const p of list) {
         let r: DOMRect | undefined
         try {
-          r = p.range.getClientRects()[0]
+          // A word split across lines (hyphenation) has one rect per fragment: the hint goes over the longest one.
+          for (const q of p.range.getClientRects()) if (q.width >= 1 && (!r || q.width > r.width + 0.5)) r = q
         } catch {
           continue
         }
-        if (!r || r.width < 1) continue
+        if (!r) continue
         const fs = fontSize(p.range.startContainer.parentElement)
-        const size = Math.max(7.5, Math.round(fs * SCALE * 10) / 10)
-        const w = Math.max(textWidth(p.hint, size), r.width)
-        const cx = r.left + r.width / 2
+        let size = Math.max(7.5, Math.round(fs * SCALE * 10) / 10)
+        // Keep the text inside the column it belongs to: shifted sideways, or slightly smaller if it is wider than the column.
+        const col = bounds(r.left + r.width / 2)
+        let tw = textWidth(p.hint, size)
+        if (col && tw > col[1] - col[0]) {
+          const shrunk = Math.floor(((size * (col[1] - col[0])) / tw) * 10) / 10
+          if (shrunk < Math.max(6.5, size * 0.85)) continue
+          size = shrunk
+          tw = textWidth(p.hint, size)
+        }
+        const w = Math.max(tw, r.width)
+        let cx = r.left + r.width / 2
+        if (col) cx = Math.min(Math.max(cx, col[0] + w / 2), col[1] - w / 2)
         const left = cx - w / 2
         const sameLine = Math.abs(r.top - lastTop) < fs * 0.6
         if (sameLine && left < lastRight + 4) continue
