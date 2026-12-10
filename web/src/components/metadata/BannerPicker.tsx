@@ -47,9 +47,15 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
   const searching = offers.isFetching
   const chooseFailure = choose.error
   const empty = !searching && !offers.error && items.length === 0
-  
+  const failed = !searching && !!offers.error
+  const fills = empty || failed
+  const failStatus = offers.error instanceof ApiError ? offers.error.status : 0
+  // 503: providers busy or unreachable; 502: a provider reported an error; anything else (network, 500, proxy timeout): generic.
+  const failKind = failStatus === 503 ? { title: 'failedTitle', text: 'failed' } : failStatus === 502 ? { title: 'failedProviderTitle', text: 'failedProvider' } : { title: 'failedOtherTitle', text: 'failedOther' }
+  const detail = offers.error instanceof ApiError && (failStatus === 502 || failStatus === 503) ? offers.error.message.replace(/^[^:]*(busy or unreachable, try again later|failed):\s*/i, '') : ''
+
   return (
-    <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker" footer={empty ? undefined : <div className="banner-pick-foot"><p className="muted small">{t('metadata.edit.banner.pick.footer')}</p><BannerMake id={id} banner={banner} onDone={onChosen} variant="compact" /></div>}>
+    <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker" footer={fills ? undefined : <div className="banner-pick-foot"><p className="muted small">{t('metadata.edit.banner.pick.footer')}</p><BannerMake id={id} banner={banner} onDone={onChosen} variant="compact" /></div>}>
       <p className="muted small">{t(banner.can_generate ? 'metadata.edit.banner.pick.introCover' : 'metadata.edit.banner.pick.introBook')}</p>
       <form className="identify-search" onSubmit={submit}>
         <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.edit.banner.pick.query')} placeholder={t('metadata.edit.banner.pick.placeholder')} enterKeyHint="search" />
@@ -58,34 +64,40 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
           <span>{t('metadata.identify.search')}</span>
         </button>
       </form>
-      {searching && (
-        <div role="status" aria-live="polite">
-          <p className="muted small banner-pick-wait"><Spinner /> {t('metadata.edit.banner.pick.searching')}</p>
-          <ul className="banner-grid" aria-hidden="true">
-            {[0, 1, 2, 3].map((i) => (
-              <li key={i} className="banner-skel"><span className="banner-skel-img" /><span className="banner-skel-line" /></li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {!searching && offers.error && (
-        <div className="banner-state" role="alert">
-          <span className="banner-state-icon"><ImageIcon /></span>
-          <h3>{t('metadata.edit.banner.pick.failedTitle')}</h3>
-          <p className="muted small">{offers.error instanceof ApiError && offers.error.status === 400 ? offers.error.message : t('metadata.edit.banner.pick.failed')}</p>
-          <button type="button" className="btn" onClick={() => void offers.refetch()}>{t('loadError.retry')}</button>
-        </div>
-      )}
-      {empty && (
-        <div className="banner-empty">
-          <div className="banner-state" role="status">
-            <span className="banner-state-icon"><ImageIcon /></span>
-            <h3>{t('metadata.edit.banner.pick.noneTitle')}</h3>
-            <p className="muted small">{t('metadata.edit.banner.pick.noneHint')}</p>
+      <div className={`banner-fill${fills ? ' centered' : ''}`}>
+        {searching && (
+          <div role="status" aria-live="polite">
+            <p className="muted small banner-pick-wait"><Spinner /> {t('metadata.edit.banner.pick.searching')}</p>
+            <ul className="banner-grid" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <li key={i} className="banner-skel"><span className="banner-skel-img" /><span className="banner-skel-line" /></li>
+              ))}
+            </ul>
           </div>
-          <BannerMake id={id} banner={banner} onDone={onChosen} />
-        </div>
-      )}
+        )}
+        {!searching && offers.error && (
+          <div className="banner-empty">
+            <div className="banner-state" role="alert">
+              <span className="banner-state-icon"><ImageIcon /></span>
+              <h3>{t(`metadata.edit.banner.pick.${failKind.title}`)}</h3>
+              <p className="muted small">{failStatus === 400 && offers.error instanceof ApiError ? offers.error.message : t(`metadata.edit.banner.pick.${failKind.text}`)}</p>
+              {detail && failStatus !== 400 && <p className="banner-state-detail muted">{detail}</p>}
+              <button type="button" className="btn" onClick={() => void offers.refetch()}>{t('loadError.retry')}</button>
+            </div>
+            <BannerMake id={id} banner={banner} onDone={onChosen} />
+          </div>
+        )}
+        {empty && (
+          <div className="banner-empty">
+            <div className="banner-state" role="status">
+              <span className="banner-state-icon"><ImageIcon /></span>
+              <h3>{t('metadata.edit.banner.pick.noneTitle')}</h3>
+              <p className="muted small">{t('metadata.edit.banner.pick.noneHint')}</p>
+            </div>
+            <BannerMake id={id} banner={banner} onDone={onChosen} />
+          </div>
+        )}
+      </div>
       {chooseFailure && <p className="error small" role="alert">{chooseFailure instanceof ApiError && chooseFailure.status === 400 ? chooseFailure.message : errorText(t, chooseFailure)}</p>}
       {!searching && items.length > 0 && (
         <ul className="banner-grid">

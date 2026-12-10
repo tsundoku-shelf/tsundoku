@@ -83,15 +83,17 @@ export function BannerMake({ id, banner, onDone, variant = 'cards' }: { id: numb
     return (
       <div className="banner-make compact">
         {chooser}
-        <div className="banner-make-row">
-          <button type="button" className="btn" disabled={busy} onClick={() => file.current?.click()}>
-            {upload.isPending ? <Spinner /> : <UploadIcon size={16} />}
-            <span>{t('metadata.edit.banner.ownShort')}</span>
+        <div className={`banner-mini${canGenerate ? '' : ' single'}`}>
+          <button type="button" className="banner-opt mini" disabled={busy} onClick={() => file.current?.click()}>
+            <span className="banner-opt-icon">{upload.isPending ? <Spinner /> : <UploadIcon size={18} />}</span>
+            <span className="banner-opt-title">{t('metadata.edit.banner.ownShort')}</span>
+            <span className="banner-opt-desc">{t('metadata.edit.banner.uploadShortDesc')}</span>
           </button>
           {canGenerate && (
-            <button type="button" className="btn" disabled={busy} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              <ImageIcon size={16} />
-              <span>{t('metadata.edit.banner.coverShort')}</span>
+            <button type="button" className={`banner-opt mini${open ? ' on' : ''}`} disabled={busy} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <span className="banner-opt-icon"><ImageIcon size={18} /></span>
+              <span className="banner-opt-title">{t('metadata.edit.banner.coverShort')}</span>
+              <span className="banner-opt-desc">{t('metadata.edit.banner.coverShortDesc')}</span>
             </button>
           )}
         </div>
