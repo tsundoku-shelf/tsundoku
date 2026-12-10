@@ -467,7 +467,19 @@
       "ascTitle": "Aufsteigend – klicken zum Umkehren",
       "descTitle": "Absteigend – klicken zum Umkehren"
     },
-    "spineVolume": "Bd. {{n}}"
+    "spineVolume": "Bd. {{n}}",
+    "seriesView": {
+      "label": "Ansicht",
+      "shelf": "Regal",
+      "list": "Liste"
+    },
+    "state": {
+      "read": "Gelesen",
+      "started": "Angefangen",
+      "unread": "Ungelesen"
+    },
+    "pageCount_one": "{{count}} Seite",
+    "pageCount_other": "{{count}} Seiten"
   },
   "reader": {
     "loading": "Wird geöffnet …",
@@ -1150,7 +1162,10 @@
     "extras": {
       "title_one": "Sonderband ({{count}})",
       "title_other": "Sonderbände ({{count}})",
-      "untitled": "Ohne Titel"
+      "head": "Sonderbände · {{count}}",
+      "hint": "Zählen nicht als fehlend",
+      "label": "Sonderband",
+      "labelDate": "Sonderband · {{date}}"
     }
   },
   "metadata": {
@@ -1329,6 +1344,13 @@
         "volumeLabel": "Band, aus dem das Bild entsteht",
         "volume": "Band {{number}}",
         "generate": "Aus Cover erzeugen",
+        "uploadTitle": "Eigenes Bild hochladen",
+        "uploadDesc": "JPEG, PNG oder WebP, bis 10 MB",
+        "coverTitle": "Aus einem Cover erzeugen",
+        "coverDesc": "Tippe auf einen Band, aus dessen Cover das Bild entsteht",
+        "ownShort": "Eigenes Bild",
+        "coverShort": "Aus Cover",
+        "generateFrom": "Bild aus {{volume}} erzeugen",
         "hint": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter. Beim Entfernen greift die nächste Quelle.",
         "hintWriteback": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter; es wird auch als banner.jpg im Serienordner gespeichert.",
         "source": {
@@ -1342,13 +1364,18 @@
         "search": "Von Anbietern wählen",
         "pick": {
           "title": "Serienbild wählen",
-          "intro": "Breite Bilder, die AniList und Kitsu zu dieser Serie anbieten. Ein gewähltes Bild bleibt erhalten: Scans und Aktualisierungen der Anbieter ersetzen es nicht.",
           "query": "Suchtext",
           "placeholder": "Titel der Serie",
           "searching": "Anbieter werden gefragt…",
-          "none": "Keine Bilder gefunden. Versuche einen anderen Titel.",
           "use": "Bild von {{label}} verwenden ({{title}})",
-          "matched": "Zugeordnet"
+          "matched": "Zugeordnet",
+          "introCover": "Breite Bilder, die AniList und Kitsu zu dieser Serie anbieten. Comics und Manga haben dort oft keines: Lade dann ein eigenes Bild hoch oder erzeuge eins aus einem Cover. Ein gewähltes Bild bleibt erhalten: Scans und Aktualisierungen der Anbieter ersetzen es nicht.",
+          "introBook": "Für Bücher haben Anbieter selten breite Bilder. Passt nichts, lade ein eigenes Bild hoch. Ein gewähltes Bild bleibt erhalten: Scans und Aktualisierungen der Anbieter ersetzen es nicht.",
+          "footer": "Nichts Passendes? Mach das Bild selbst.",
+          "noneTitle": "Keine Serienbilder gefunden",
+          "noneHint": "AniList und Kitsu kennen vor allem Manga und Anime. Versuche einen anderen Titel oder füge selbst ein Bild hinzu.",
+          "failedTitle": "Die Anbieter antworten nicht",
+          "failed": "Die Anbieter für Serienbilder sind gerade nicht erreichbar. Versuche es gleich noch einmal."
         }
       },
       "locked": "Gesperrt",
@@ -1502,6 +1529,8 @@
       "publisher": "Verlag",
       "pages": "Seiten",
       "language": "Sprache",
+      "languageTag": "Sprache: {{name}}",
+      "languageMatch": "Sprache: {{name}} (passt zu diesem Eintrag)",
       "volumes_one": "{{count}} Band",
       "volumes_other": "{{count}} Bände",
       "volume": "Band {{index}}",
@@ -1525,7 +1554,28 @@
         "ended": "abgeschlossen",
         "hiatus": "pausiert",
         "cancelled": "abgebrochen"
-      }
+      },
+      "reasons": "Warum dieser Treffer",
+      "reasonLabel": "{{signal}}: {{verdict}}",
+      "reason": {
+        "title": "Titel",
+        "author": "Autor",
+        "year": "Jahr",
+        "isbn": "ISBN",
+        "language": "Sprache",
+        "publisher": "Verlag",
+        "volumes": "Bände",
+        "volume_number": "Bandnr.",
+        "media": "Art",
+        "agreement": "Zweitquelle"
+      },
+      "verdict": {
+        "match": "passt",
+        "partial": "passt teilweise",
+        "mismatch": "passt nicht"
+      },
+      "completeness": "Vollständigkeit",
+      "completenessLabel": "Vollständigkeit des Eintrags: {{percent}} %"
     }
   },
   "libraries": {

@@ -146,8 +146,10 @@
   --ribbon-edge: inset -2px 0 0 rgb(0 0 0 / 0.18);
   --ribbon-w: 8px;
   --wear: rgb(120 90 50 / 0.22);
-  --ear-a: #e9dfcb;
-  --ear-b: #d9ccb2;
+  --ear-a: #e2d3b3;
+  --ear-b: #c9b68f;
+  --ear-edge: #a8946b; /* thin crease line along the fold */
+  --ear-shadow: rgb(60 40 10 / 0.42);
   --ear-line: 0;
   --tr-read-filter: saturate(0.78) sepia(0.12) brightness(0.98);
   --sheen-bg: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.28) 42%, transparent 52%, transparent 70%, rgb(255 255 255 / 0.14) 76%, transparent 82%);
@@ -206,6 +208,16 @@
   --tag-fg: #5f5b53;
   --tag-new-bg: transparent;
   --tag-new-fg: #2d4a8a;
+
+  /* Volume title under the number on a series shelf */
+  --vol-title-font: var(--font-display);
+  --vol-title-size: 13.5px;
+  --vol-title-size-phone: 11.5px;
+  --vol-title-weight: 500;
+  --vol-title-line: 1.28;
+  --vol-title-caps: none;
+  --vol-title-track: 0;
+  --vol-title-fg: var(--fg);
 
   /* Badges (volume numbers) */
   --badge-bg: rgb(247 245 240 / 0.92);
@@ -472,6 +484,8 @@
   --wear: rgb(0 0 0 / 0.3);
   --ear-a: #8a7f6b;
   --ear-b: #6f6553;
+  --ear-edge: #b3a68c;
+  --ear-shadow: rgb(0 0 0 / 0.5);
   --cover-drop: drop-shadow(0 8px 12px rgb(0 0 0 / 0.5));
 
   --board: linear-gradient(180deg, #6b5338 0%, #574229 55%, #45331f 100%);

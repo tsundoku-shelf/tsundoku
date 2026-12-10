@@ -781,6 +781,19 @@ func (s *Service) activeProvider(ctx context.Context, info *targetInfo, id strin
 	return active[i], nil
 }
 
+// SearchLanguage is the language (ISO 639-1) a manual search of the entry ranks for: the entry's own,
+// else the most common one of its books, else the one in ctx (see WithLanguage); "" if unknown.
+func (s *Service) SearchLanguage(ctx context.Context, t Target) (string, error) {
+	info, err := loadInfo(ctx, s.DB, t)
+	if err != nil {
+		return "", err
+	}
+	if info.Query.Language == "" {
+		return LanguageFrom(ctx), nil
+	}
+	return info.Query.Language, nil
+}
+
 // MaxSearchResults is how many candidates a manual search returns.
 const MaxSearchResults = 20
 
@@ -796,12 +809,18 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	if err != nil {
 		return nil, err
 	}
+	if info.Query.Language == "" {
+		// Nothing known about the entry: the language the person uses (see WithLanguage).
+		info.Query.Language = LanguageFrom(ctx)
+	}
 	query := info.Query
 	if q = strings.TrimSpace(q); q != "" {
 		if utf8.RuneCountInString(q) > 200 {
 			return nil, bad("q", "the search text is too long")
 		}
-		query = Query{MediaType: info.Media, Title: q, Language: info.Query.Language, ISBN: NormalizeISBN(q)}
+		query = Query{MediaType: info.Media, Title: q, Language: info.Query.Language, ISBN: NormalizeISBN(q),
+			// What the library knows about the entry holds whatever the person typed.
+			LocalVolumes: info.Query.LocalVolumes, HighestVolume: info.Query.HighestVolume, Publisher: info.Query.Publisher}
 		if t.Type == TargetBook {
 			query.SeriesTitle = info.Query.SeriesTitle
 		}
@@ -832,17 +851,18 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	out := make([]Candidate, 0, len(found))
 	for _, c := range found {
 		c.Provider = provider
-		c.Score = Score(query, c)
+		c.rate(query, false)
 		if r := []rune(c.Summary); len(r) > 300 {
 			c.Summary = strings.TrimSpace(string(r[:300])) + "…"
 		}
 		out = append(out, c)
 	}
+	// Best first; a complete record wins between equally good matches (see Candidate.Rank).
 	slices.SortStableFunc(out, func(x, y Candidate) int {
 		switch {
-		case x.Score > y.Score:
+		case x.Rank > y.Rank:
 			return -1
-		case x.Score < y.Score:
+		case x.Rank < y.Rank:
 			return 1
 		}
 		return 0
@@ -998,52 +1018,19 @@ var reJunkVolume = regexp.MustCompile(`(?i)` + strings.Join([]string{
 // volumes in another language than lang (ISO 639-1, may be "") too as long as others remain, and
 // there is one entry per number: the one in the preferred language, else the first.
 func seriesVolumes(sm *SeriesMetadata, lang string) (int, []CandidateVolume) {
-	type item struct {
-		v    VolumeMetadata
-		lang string
-	}
-	var items []item
-	for _, v := range sm.Volumes {
-		title := strings.TrimSpace(v.Title)
-		if v.Number <= 0 && title == "" {
-			continue
-		}
-		if reJunkVolume.MatchString(title) {
-			continue
-		}
-		items = append(items, item{v, LanguageCode(v.Language)})
-	}
-	if lang != "" && slices.ContainsFunc(items, func(i item) bool { return i.lang == "" || i.lang == lang }) {
-		items = slices.DeleteFunc(items, func(i item) bool { return i.lang != "" && i.lang != lang })
-	}
-	var vols []volEntry
+	var vols []CandidateVolume
 	highest := 0.0
-	seen := map[float64]int{} // number -> index in vols
-	for _, it := range items {
-		v := it.v
+	for _, v := range CleanVolumes(sm.Volumes, lang) {
 		cv := CandidateVolume{Number: v.Number, Title: strings.TrimSpace(v.Title)}
 		if len(v.ReleaseDate) >= 4 {
 			cv.Year, _ = strconv.Atoi(v.ReleaseDate[:4])
 		}
-		if v.Number > 0 {
-			if i, dup := seen[v.Number]; dup {
-				// Keep the first, unless this one is in the preferred language and the first is not.
-				if lang != "" && it.lang == lang && vols[i].lang != lang {
-					vols[i] = volEntry{cv, it.lang}
-				}
-				continue
-			}
-			seen[v.Number] = len(vols)
-		}
 		if v.Number == math.Trunc(v.Number) && v.Number > highest {
 			highest = v.Number
 		}
-		vols = append(vols, volEntry{cv, it.lang})
+		vols = append(vols, cv)
 	}
-	out := make([]CandidateVolume, len(vols))
-	for i, e := range vols {
-		out[i] = e.CandidateVolume
-	}
+	out := vols
 	slices.SortStableFunc(out, func(a, b CandidateVolume) int { return cmp.Compare(a.Number, b.Number) })
 	if len(out) > maxCandidateVolumes {
 		out = out[:maxCandidateVolumes]
@@ -1058,7 +1045,63 @@ func seriesVolumes(sm *SeriesMetadata, lang string) (int, []CandidateVolume) {
 	return count, out
 }
 
-type volEntry struct {
-	CandidateVolume
-	lang string
+// CleanVolumes is the cleanup every volume list of a provider goes through, for the details sheet and
+// for the known volumes of a series: box sets, collections and audio editions are left out, volumes in
+// another language than lang (ISO 639-1, may be "") too as long as others remain, and there is one
+// entry per number: the one in the preferred language, else the first. Entries without a number are
+// kept (when they have a title). The order of first appearance is kept.
+func CleanVolumes(in []VolumeMetadata, lang string) []VolumeMetadata {
+	return dedupeVolumes(filterVolumes(in, lang), lang)
+}
+
+// filterVolumes drops junk (box sets, collections, audio editions) and, as long as others remain, the
+// volumes in another language than lang.
+func filterVolumes(in []VolumeMetadata, lang string) []VolumeMetadata {
+	var out []VolumeMetadata
+	for _, v := range in {
+		title := strings.TrimSpace(v.Title)
+		if v.Number <= 0 && title == "" {
+			continue
+		}
+		if reJunkVolume.MatchString(title) {
+			continue
+		}
+		out = append(out, v)
+	}
+	if lang != "" && slices.ContainsFunc(out, func(v VolumeMetadata) bool { c := LanguageCode(v.Language); return c == "" || c == lang }) {
+		out = slices.DeleteFunc(out, func(v VolumeMetadata) bool { c := LanguageCode(v.Language); return c != "" && c != lang })
+	}
+	return out
+}
+
+// dedupeVolumes keeps one entry per number: the first, unless a later one is in lang and the first is not.
+func dedupeVolumes(in []VolumeMetadata, lang string) []VolumeMetadata {
+	type item struct {
+		v    VolumeMetadata
+		lang string
+	}
+	var items []item
+	for _, v := range in {
+		items = append(items, item{v, LanguageCode(v.Language)})
+	}
+	var out []item
+	seen := map[float64]int{} // number -> index in out
+	for _, it := range items {
+		if it.v.Number > 0 {
+			if i, dup := seen[it.v.Number]; dup {
+				// Keep the first, unless this one is in the preferred language and the first is not.
+				if lang != "" && it.lang == lang && out[i].lang != lang {
+					out[i] = it
+				}
+				continue
+			}
+			seen[it.v.Number] = len(out)
+		}
+		out = append(out, it)
+	}
+	res := make([]VolumeMetadata, len(out))
+	for i, it := range out {
+		res[i] = it.v
+	}
+	return res
 }

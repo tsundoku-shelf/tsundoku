@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"image"
 	"slices"
@@ -120,6 +122,9 @@ func (s *Service) BannerOffers(ctx context.Context, seriesID int64, q string) ([
 	if err != nil {
 		return nil, err
 	}
+	if q == "" {
+		query.AltTitles = loadAltTitles(ctx, s.DB, seriesID)
+	}
 	var matches map[string]MatchState
 	if q == "" {
 		if matches, err = loadMatches(ctx, s.DB, t); err != nil {
@@ -149,25 +154,29 @@ func (s *Service) BannerOffers(ctx context.Context, seriesID int64, q string) ([
 			defer wg.Done()
 			var out []rawOffer
 			var firstErr error
-			if stored {
+			lq := query
+			if stored && isLister {
+				lq.ExternalID = m.ExternalID
+			}
+			if isLister {
+				hits, err := lister.ListBanners(ctx, lq)
+				switch {
+				case err == nil:
+					for _, h := range hits {
+						out = append(out, rawOffer{hit: h, matched: h.Matched})
+					}
+				case errors.Is(err, ErrNotFound) || errors.Is(err, ErrUnsupported):
+				default:
+					firstErr = err
+				}
+			}
+			hasMatched := slices.ContainsFunc(out, func(o rawOffer) bool { return o.matched })
+			if stored && !hasMatched {
 				md, err := a.Provider.GetSeries(WithLanguage(ctx, preferredLanguage(ctx, s.DB, info)), m.ExternalID)
 				switch {
 				case err == nil && md != nil && md.BannerURL != "":
 					out = append(out, rawOffer{hit: BannerHit{ExternalID: m.ExternalID, Title: md.Title, URL: md.BannerURL}, matched: true})
 				case err != nil && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrUnsupported):
-					firstErr = err
-				}
-			}
-			if isLister {
-				hits, err := lister.ListBanners(ctx, query)
-				switch {
-				case err == nil:
-					for _, h := range hits {
-						out = append(out, rawOffer{hit: h})
-					}
-					firstErr = nil
-				case errors.Is(err, ErrNotFound) || errors.Is(err, ErrUnsupported):
-				case firstErr == nil:
 					firstErr = err
 				}
 			}
@@ -191,6 +200,10 @@ func (s *Service) BannerOffers(ctx context.Context, seriesID int64, q string) ([
 	for i, r := range results {
 		if !r.asked {
 			continue
+		}
+		// "No match" is an answer, not a failure: the provider just has no picture for this title.
+		if errors.Is(r.err, ErrNotFound) || errors.Is(r.err, ErrUnsupported) {
+			r.err = nil
 		}
 		if r.err != nil {
 			s.log().Warn("metadata: series picture offers failed", "provider", active[i].Info.ID, "series", seriesID, "err", r.err)
@@ -284,4 +297,25 @@ func (s *Service) ChooseBanner(ctx context.Context, seriesID int64, provider, to
 		return err
 	}
 	return s.SetBannerImage(ctx, seriesID, data)
+}
+
+// loadAltTitles reads the other titles of a series (the original and the alternative ones) for the title search.
+func loadAltTitles(ctx context.Context, db queryer, seriesID int64) []string {
+	var orig, alt sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT original_title, alt_titles FROM series WHERE id = ?`, seriesID).Scan(&orig, &alt); err != nil {
+		return nil
+	}
+	var out []string
+	if o := strings.TrimSpace(orig.String); o != "" {
+		out = append(out, o)
+	}
+	var list []string
+	if alt.String != "" && json.Unmarshal([]byte(alt.String), &list) == nil {
+		for _, t := range list {
+			if t = strings.TrimSpace(t); t != "" && !slices.Contains(out, t) {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
 }

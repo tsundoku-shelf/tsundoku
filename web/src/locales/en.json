@@ -467,7 +467,19 @@
       "ascTitle": "Ascending – click to reverse",
       "descTitle": "Descending – click to reverse"
     },
-    "spineVolume": "Vol. {{n}}"
+    "spineVolume": "Vol. {{n}}",
+    "seriesView": {
+      "label": "View",
+      "shelf": "Shelf",
+      "list": "List"
+    },
+    "state": {
+      "read": "Read",
+      "started": "Started",
+      "unread": "Unread"
+    },
+    "pageCount_one": "{{count}} page",
+    "pageCount_other": "{{count}} pages"
   },
   "reader": {
     "loading": "Opening…",
@@ -1150,7 +1162,10 @@
     "extras": {
       "title_one": "Special volume ({{count}})",
       "title_other": "Special volumes ({{count}})",
-      "untitled": "No title"
+      "head": "Special volumes · {{count}}",
+      "hint": "Not counted as missing",
+      "label": "Special volume",
+      "labelDate": "Special volume · {{date}}"
     }
   },
   "metadata": {
@@ -1329,6 +1344,13 @@
         "volumeLabel": "Volume to make the picture from",
         "volume": "Volume {{number}}",
         "generate": "Generate from cover",
+        "uploadTitle": "Upload your own picture",
+        "uploadDesc": "JPEG, PNG or WebP, up to 10 MB",
+        "coverTitle": "Make one from a cover",
+        "coverDesc": "Tap a volume to cut the picture from its cover",
+        "ownShort": "Own picture",
+        "coverShort": "From cover",
+        "generateFrom": "Make picture from {{volume}}",
         "hint": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers. Removing it brings back the next source.",
         "hintWriteback": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers, and is also saved as banner.jpg in the series folder.",
         "source": {
@@ -1342,13 +1364,18 @@
         "search": "Search providers",
         "pick": {
           "title": "Choose a series picture",
-          "intro": "Wide pictures that AniList and Kitsu offer for this series. A picture you choose is kept: scans and provider refreshes will not replace it.",
           "query": "Search text",
           "placeholder": "Title of the series",
           "searching": "Asking the providers…",
-          "none": "No pictures found. Try another title.",
           "use": "Use the picture from {{label}} ({{title}})",
-          "matched": "Matched"
+          "matched": "Matched",
+          "introCover": "Wide pictures that AniList and Kitsu offer for this series. Comics and manga often have none: then upload your own or cut one from a cover. A picture you choose is kept: scans and provider refreshes will not replace it.",
+          "introBook": "Providers rarely have wide pictures for books. If nothing fits, upload your own picture. A picture you choose is kept: scans and provider refreshes will not replace it.",
+          "footer": "Nothing fitting? Make the picture yourself.",
+          "noneTitle": "No series pictures found",
+          "noneHint": "AniList and Kitsu mostly know manga and anime. Try another title, or add a picture yourself.",
+          "failedTitle": "The providers did not answer",
+          "failed": "The picture providers cannot be reached right now. Try again in a moment."
         }
       },
       "locked": "Locked",
@@ -1502,6 +1529,8 @@
       "publisher": "Publisher",
       "pages": "Pages",
       "language": "Language",
+      "languageTag": "Language: {{name}}",
+      "languageMatch": "Language: {{name}} (matches this entry)",
       "volumes_one": "{{count}} volume",
       "volumes_other": "{{count}} volumes",
       "volume": "Volume {{index}}",
@@ -1525,7 +1554,28 @@
         "ended": "Completed",
         "hiatus": "On hiatus",
         "cancelled": "Cancelled"
-      }
+      },
+      "reasons": "Why this hit",
+      "reasonLabel": "{{signal}}: {{verdict}}",
+      "reason": {
+        "title": "Title",
+        "author": "Author",
+        "year": "Year",
+        "isbn": "ISBN",
+        "language": "Language",
+        "publisher": "Publisher",
+        "volumes": "Volumes",
+        "volume_number": "Volume no.",
+        "media": "Type",
+        "agreement": "Other source"
+      },
+      "verdict": {
+        "match": "matches",
+        "partial": "partly matches",
+        "mismatch": "does not match"
+      },
+      "completeness": "Completeness",
+      "completenessLabel": "Completeness of the record: {{percent}} %"
     }
   },
   "libraries": {

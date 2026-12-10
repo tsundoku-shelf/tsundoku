@@ -31,21 +31,23 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   const shown = spineFit?.shown ?? spineCount(series)
   // Long series do not fan out (hundreds of 3D layers and covers); they only lift.
   const more = series.book_count > shown
+  const narrow = !!spineFit && spineFit.sw < 16
   const fan = useMedia(FAN_QUERY) && shown <= FAN_MAX && !more
   const ref = useRef<HTMLButtonElement>(null)
   /** Cover of volume k: only its own (never another volume's, the series cover is volume 1); "" shows the cover face of the volume. */
   const cover = (k: number) => series.volume_covers?.[k] || ''
-  const mark = series.volume_covers?.[0] || series.cover_url
+  /** Mark of spine k: its own volume's cover; the series cover only for volume 1 (it is that cover); else none. */
+  const markOf = (k: number) => series.volume_covers?.[k] || (k === 0 ? series.cover_url : '')
   // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones.
   const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k % SPINE_HEIGHTS.length])
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
-  // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from the first cover.
+  // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from its own cover.
   const picture = (series.banner ?? 0) > 0 ? `/api/v1/series/${series.id}/banner?v=${series.banner}` : ''
   // Where the motif is: the slices are cut around it (see .spine-slice[data-focus] in shelf.css).
   const focus = picture && series.banner_focus && (series.banner_aspect ?? 0) > 0 ? series.banner_focus : null
   const sliceStyle = focus ? ({ '--fx': focus[0], '--fy': focus[1], '--ar': series.banner_aspect } as CSSProperties) : undefined
-  const [markFailed, setMarkFailed] = useState(false)
+  const [failed, setFailed] = useState<ReadonlySet<number>>(new Set())
 
   // Side faces are shown (data-turn) while the group is out: from pointer enter until it is back (leave + 320ms).
   const timers = useRef<number[]>([])
@@ -136,7 +138,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
       type="button"
       className="bundle"
       style={{ '--n': shown, ...(spineFit ? fitVars(spineFit, more) : null) } as CSSProperties}
-      data-narrow={spineFit && spineFit.sw < 16 ? '' : undefined}
+      data-narrow={narrow ? '' : undefined}
       data-tiny={spineFit && spineFit.sw < 6 * `${series.book_count}`.length + 4 ? '' : undefined}
       data-pic={picture ? '' : undefined}
       onClick={onOpen}
@@ -180,9 +182,9 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
                 ) : (
                   <span className="spine spine-col" style={spineStyle}>
                     <span className="spine-tint" aria-hidden="true">
-                      {mark && !markFailed && (
+                      {!last && !narrow && markOf(k) && !failed.has(k) && (
                         <span className="spine-mark">
-                          <img src={mark} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setMarkFailed(true)} />
+                          <img src={markOf(k)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed((s) => new Set(s).add(k))} />
                         </span>
                       )}
                     </span>

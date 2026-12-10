@@ -428,3 +428,7 @@ Slots show the volume's title (small, up to 3 lines, full title as tooltip) wher
 not slots: a collapsed list "Special volumes (n)" under the shelf has number, title, date and a **Request** button each.
 Staff get a quiet "Mark as complete" button in the bar while volumes are missing, announced or extra; a marked series
 shows "Series marked as complete" with **Undo**.
+
+Titles and dates of missing, announced and extra volumes come from the providers of the series and, where those are not
+in the language of the series, from an extra lookup per volume (see metadata.md). Extras stand as slots like missing
+volumes, in a collapsed `<details>` section.
