@@ -465,6 +465,10 @@ func hintSource(rc *rec) (gloss, syns string) {
 				bad = true
 			}
 		}
+		// "Hilfsverb haben:" and the like are grammar notes, not meanings.
+		if g := strings.TrimSpace(s.Glosses[len(s.Glosses)-1]); strings.HasSuffix(g, ":") || isGrammarHint(g) {
+			bad = true
+		}
 		if !bad {
 			gloss = truncate(strings.TrimSpace(s.Glosses[len(s.Glosses)-1]), 120)
 		}

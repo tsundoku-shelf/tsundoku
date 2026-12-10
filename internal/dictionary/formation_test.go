@@ -243,3 +243,23 @@ func TestRealGermanFormations(t *testing.T) {
 	}
 	t.Logf("%d entries with etymology, %d with word formation", n, got)
 }
+
+func TestGrammarGlossIsNoHintSource(t *testing.T) {
+	rc := &rec{Senses: []struct {
+		Glosses  []string `json:"glosses"`
+		Tags     []string `json:"tags"`
+		Examples []struct {
+			Text string `json:"text"`
+		} `json:"examples"`
+		FormOf []struct {
+			Word string `json:"word"`
+		} `json:"form_of"`
+		Synonyms []struct {
+			Word string `json:"word"`
+		} `json:"synonyms"`
+		Translations []recTranslation `json:"translations"`
+	}{{Glosses: []string{"Hilfsverb haben:"}}, {Glosses: []string{"etwas im Gleichgewicht halten"}}}}
+	if g, _ := hintSource(rc); g != "etwas im Gleichgewicht halten" {
+		t.Errorf("gloss %q", g)
+	}
+}
