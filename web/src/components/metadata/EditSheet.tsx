@@ -7,10 +7,13 @@ import { base as apiBase, bustCover, entryKey, useEntry, type MetadataEntry, typ
 import { errorText } from '../../pages/errors'
 import '../../pages/conversions.css'
 import { Spinner } from '../busy'
+import { ResetIcon, SearchIcon, UploadIcon } from '../icons'
 import { useOnce } from '../useOnce'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
 import { BannerSection } from './BannerSection'
+import { ChangeMenu, type ChangeItem } from './ChangeMenu'
+import { ProviderStrip } from './ProviderStrip'
 import { FieldRow, FreshMark, Origin } from './FieldRow'
 import { MatchProgress, type MatchResult, type MatchRun } from './MatchProgress'
 import { applyPatch, diff, GROUPS, toForm, validate, type Form, type FormValue } from './form'
@@ -27,7 +30,7 @@ export function EditSheet({ type, id, title, onClose, stacked = false }: { type:
   const guard = useRef<() => boolean>(() => true)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   return (
-    <Sheet open headerExtra={<span ref={setSlot} className="sheet-head-slot" />} title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} stacked={stacked} onClose={() => guard.current() && onClose()}>
+    <Sheet open headerExtra={<span ref={setSlot} className="sheet-head-slot" />} title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} stacked={stacked} className="edit-sheet" onClose={() => guard.current() && onClose()}>
       {entry.isPending && <p className="muted" aria-busy>{t('library.loading')}</p>}
       {entry.isError && <p className="error">{errorText(t, entry.error)}</p>}
       {entry.data && <EditForm type={type} id={id} title={title} initial={entry.data} onClose={onClose} guardRef={guard} slot={slot} />}
@@ -170,110 +173,111 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
   }
   const canReset = (field: string) => ['file', 'nfo', 'manual'].includes(entry.origins[field])
 
+  const coverItems: ChangeItem[] = [
+    { id: 'search', icon: <SearchIcon />, label: t('metadata.edit.coverMenu.search'), description: t('metadata.edit.coverMenu.searchDesc'), onSelect: () => setCovers(true) },
+    { id: 'upload', icon: <UploadIcon size={18} />, label: t('metadata.edit.coverMenu.upload'), description: t('metadata.edit.coverMenu.uploadDesc'), onSelect: () => file.current?.click() },
+    ...(entry.origins.cover && entry.origins.cover !== 'file'
+      ? [{ id: 'remove', icon: <ResetIcon />, label: t('metadata.edit.coverMenu.remove'), description: t('metadata.edit.coverMenu.removeDesc'), onSelect: () => askReset('cover') }]
+      : []),
+  ]
+  const changes = Object.keys(patch).length + Object.keys(lockChanges).length
+
   const failure = save.error ?? reset.error ?? upload.error ?? refresh.error
   const showFailure = failure && !(failure instanceof ApiError && failure.field && failure.status === 400 && failure === save.error)
 
   return (
     <>
-      <div className="sheet-actions">
-        <button type="button" className="btn" onClick={() => setIdentify(true)}>
-          {t('metadata.edit.identify')}
-        </button>
-        <button type="button" className="btn" onClick={() => once(() => refresh.mutateAsync().catch(() => undefined))} disabled={refresh.isPending}>
-          {refresh.isPending && <Spinner />}
-          {t('metadata.refresh')}
-        </button>
-        {note && <span role="status" className="ok small">{note}</span>}
-        {refresh.error instanceof ApiError && refresh.error.status === 409 && <span className="error small">{t('metadata.noProvider')}</span>}
-      </div>
-
-      {run && (
-        <MatchProgress
-          key={run.nonce}
-          type={type}
-          id={id}
-          run={run}
-          result={result}
-          slot={slot}
-          onResult={matched}
-          onRetry={() => {
-            once(() => refresh.mutateAsync().catch(() => undefined))
-            setResult(null)
-            setRun({ ...run, nonce: run.nonce + 1 })
-          }}
-        />
-      )}
-
-      {type === 'book' && <FileSection id={id} />}
-
-      <section className="edit-cover" aria-labelledby="edit-cover-h">
-        <div className="edit-cover-img">
-          <Cover src={entry.cover_url} title={title} />
+      <aside className="edit-side">
+        <div className="side-prov">
+          <ProviderStrip matches={entry.matches ?? []} onIdentify={() => setIdentify(true)} onRefresh={() => once(() => refresh.mutateAsync().catch(() => undefined))} refreshing={refresh.isPending} />
+          {(note || (refresh.error instanceof ApiError && refresh.error.status === 409)) && (
+            <p className="prov-note small">
+              {note && <span role="status" className="ok">{note}</span>}
+              {refresh.error instanceof ApiError && refresh.error.status === 409 && <span className="error">{t('metadata.noProvider')}</span>}
+            </p>
+          )}
         </div>
-        <div className="edit-cover-text">
-          <div className="fld-head">
-            <h3 id="edit-cover-h">{t('metadata.edit.cover')}</h3>
-            <Origin origin={entry.origins.cover} providers={entry.search_providers} />
-            {result?.cover && run && <FreshMark provider={run.providerName} />}
-          </div>
-          <div className="edit-cover-buttons">
-            <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) once(() => upload.mutateAsync(f).catch(() => undefined)); e.target.value = '' }} />
-            <button type="button" disabled={upload.isPending} onClick={() => file.current?.click()}>
-              {t('metadata.edit.upload')}
-            </button>
-            <button type="button" className="btn" onClick={() => setCovers(true)}>
-              {t('metadata.edit.coverFromCandidates')}
-            </button>
-            {entry.origins.cover && entry.origins.cover !== 'file' && (
-              <button type="button" className="link" disabled={reset.isPending} onClick={() => askReset('cover')}>
-                {t('metadata.edit.resetCover')}
-              </button>
-            )}
-          </div>
-          <p className="muted small">{t('metadata.edit.uploadHint')}</p>
-          {upload.error && <p className="error small">{upload.error instanceof ApiError && upload.error.status === 400 ? upload.error.message : errorText(t, upload.error)}</p>}
-        </div>
-      </section>
-
-      {type === 'series' && entry.banner && <BannerSection id={id} title={String(form.title || title)} banner={entry.banner} />}
-
-      <form
-        id="edit-form"
-        className="edit-form"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit()
-        }}
-      >
-        {GROUPS[type].map((g) => (
-          <fieldset key={g.id} className="edit-group">
-            <legend>{t(`metadata.edit.group.${g.id}`)}</legend>
-            <div className="edit-grid">
-              {g.fields.map((d) => (
-                <FieldRow
-                  key={d.name}
-                  def={d}
-                  value={form[d.name]}
-                  onChange={(v) => set(d.name, v)}
-                  origin={entry.origins[d.name]}
-                  providers={entry.search_providers}
-                  locked={locked.includes(d.name)}
-                  onLock={() => toggle(d.name)}
-                  onReset={canReset(d.name) ? () => askReset(d.name) : undefined}
-                  resetting={reset.isPending}
-                  error={errors[d.name]}
-                  fresh={freshOf(d.name)}
-                  roles={entry.roles}
-                />
-              ))}
+        <fieldset className="edit-group edit-pics">
+          <legend>{t(type === 'series' ? 'metadata.edit.picturesTitle' : 'metadata.edit.coverFileTitle')}</legend>
+          <div className="pics">
+            <div className="pic-col pic-cover">
+              <div className="pic-frame pic-frame-cover">
+                <Cover src={entry.cover_url} title={title} />
+                <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) once(() => upload.mutateAsync(f).catch(() => undefined)); e.target.value = '' }} />
+                <ChangeMenu label={t('metadata.edit.coverChange')} disabled={upload.isPending || reset.isPending} items={coverItems} />
+              </div>
+              <div className="pic-cap">
+                <span className="pic-cap-title">{t('metadata.edit.cover')}</span>
+                <Origin origin={entry.origins.cover} providers={entry.search_providers} />
+                {result?.cover && run && <FreshMark provider={run.providerName} />}
+              </div>
+              {upload.error && <p className="error small">{upload.error instanceof ApiError && upload.error.status === 400 ? upload.error.message : errorText(t, upload.error)}</p>}
             </div>
-          </fieldset>
-        ))}
-      </form>
-      {showFailure && <p className="error" role="alert">{failure instanceof ApiError && failure.status < 500 && failure.status !== 429 ? failure.message : errorText(t, failure)}</p>}
+            {type === 'series' ? entry.banner && <BannerSection id={id} title={String(form.title || title)} banner={entry.banner} /> : <FileSection id={id} />}
+          </div>
+        </fieldset>
+      </aside>
+      <div className="edit-main">
+        {run && (
+          <MatchProgress
+            key={run.nonce}
+            type={type}
+            id={id}
+            run={run}
+            result={result}
+            slot={slot}
+            onResult={matched}
+            onRetry={() => {
+              once(() => refresh.mutateAsync().catch(() => undefined))
+              setResult(null)
+              setRun({ ...run, nonce: run.nonce + 1 })
+            }}
+          />
+        )}
+        <form
+          id="edit-form"
+          className="edit-form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            submit()
+          }}
+        >
+          {GROUPS[type].map((g) => (
+            <fieldset key={g.id} className="edit-group">
+              <legend>{t(`metadata.edit.group.${g.id}`)}</legend>
+              <div className="edit-grid">
+                {g.fields.map((d) => (
+                  <FieldRow
+                    key={d.name}
+                    def={d}
+                    value={form[d.name]}
+                    onChange={(v) => set(d.name, v)}
+                    origin={entry.origins[d.name]}
+                    providers={entry.search_providers}
+                    locked={locked.includes(d.name)}
+                    onLock={() => toggle(d.name)}
+                    onReset={canReset(d.name) ? () => askReset(d.name) : undefined}
+                    resetting={reset.isPending}
+                    error={errors[d.name]}
+                    fresh={freshOf(d.name)}
+                    roles={entry.roles}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </form>
+        {showFailure && <p className="error" role="alert">{failure instanceof ApiError && failure.status < 500 && failure.status !== 429 ? failure.message : errorText(t, failure)}</p>}
+      </div>
       {/* The footer is part of the sheet, rendered in place to share the form's state. */}
       <div className="sheet-foot-slot">
+        {dirty && (
+          <span className="foot-dirty" role="status">
+            <span className="foot-dot" aria-hidden="true" />
+            {t('metadata.edit.changes', { count: changes })}
+          </span>
+        )}
         <button type="button" className="btn" onClick={() => guardRef.current() && onClose()}>
           {t('actions.cancel')}
         </button>
@@ -325,7 +329,7 @@ function FileSection({ id }: { id: number }) {
   const managed = f.managed && !!f.target_format
   const keep = f.keep_days < 0 ? t('conversions.book.keepForever') : f.keep_days === 0 ? t('conversions.book.keepNone') : t('conversions.book.hint', { days: f.keep_days })
   return (
-    <section className="cvh-file" aria-labelledby="cvh-file-h">
+    <section className="pic-col cvh-file" aria-labelledby="cvh-file-h">
       <div className="cvh-file-head">
         <h3 id="cvh-file-h">{t('conversions.book.section')}</h3>
         <span className="chip">{t('conversions.book.format', { format: fmt(f.format) })}</span>

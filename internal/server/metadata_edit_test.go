@@ -76,6 +76,34 @@ func TestMetadataEditRoles(t *testing.T) {
 	librarian.mustDo("GET", "/api/v1/series/99/metadata", "", http.StatusNotFound)
 }
 
+func TestMetadataEntryMatches(t *testing.T) {
+	ts, _, librarian, _, _ := metadataFixture(t)
+	var before struct {
+		Matches []map[string]any `json:"matches"`
+	}
+	if err := json.Unmarshal(librarian.mustDo("GET", "/api/v1/series/1/metadata", "", http.StatusOK).Body.Bytes(), &before); err != nil || before.Matches == nil || len(before.Matches) != 0 {
+		t.Fatalf("matches must be an empty list: %v %+v", err, before)
+	}
+	exec(t, ts, `INSERT INTO metadata_matches (target_type, target_id, provider, library_id, status, matched_at) VALUES
+		('series', 1, 'fake', 1, 'auto', '2024-05-01 10:00:00'),
+		('series', 1, 'other', 1, 'confirmed', '2024-06-01 10:00:00'),
+		('series', 1, 'skipped', 1, 'pending', NULL)`)
+	var got struct {
+		Matches []struct {
+			Provider  string  `json:"provider"`
+			Status    string  `json:"status"`
+			MatchedAt *string `json:"matched_at"`
+		} `json:"matches"`
+	}
+	if err := json.Unmarshal(librarian.mustDo("GET", "/api/v1/series/1/metadata", "", http.StatusOK).Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Matches) != 2 || got.Matches[0].Provider != "other" || got.Matches[0].Status != "confirmed" || got.Matches[1].Provider != "fake" ||
+		got.Matches[0].MatchedAt == nil || *got.Matches[0].MatchedAt != "2024-06-01T10:00:00Z" {
+		t.Fatalf("%+v", got.Matches)
+	}
+}
+
 func TestMetadataEditSeriesAndBook(t *testing.T) {
 	ts, admin, librarian, _, reader := metadataFixture(t)
 	e := decodeEntry(t, librarian.mustDo("GET", "/api/v1/series/1/metadata", "", http.StatusOK))

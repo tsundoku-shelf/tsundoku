@@ -1331,16 +1331,11 @@
       "editVolume": "Edit metadata of {{title}}",
       "identify": "Identify",
       "cover": "Cover",
-      "upload": "Upload image",
-      "coverFromCandidates": "Find covers at all providers",
-      "resetCover": "Remove cover",
-      "uploadHint": "JPEG, PNG or WebP, up to 10 MB. Providers will not replace a cover you set.",
       "banner": {
         "title": "Series picture",
         "alt": "Current series picture",
         "none": "No picture yet",
-        "upload": "Upload picture",
-        "remove": "Remove picture",
+        "remove": "Remove",
         "volumeLabel": "Volume to make the picture from",
         "volume": "Volume {{number}}",
         "generate": "Generate from cover",
@@ -1353,17 +1348,14 @@
         "uploadShortDesc": "JPEG, PNG or WebP",
         "coverShortDesc": "From a volume",
         "generateFrom": "Make picture from {{volume}}",
-        "hint": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers. Removing it brings back the next source.",
-        "hintWriteback": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers, and is also saved as banner.jpg in the series folder.",
+        "hint": "Shown at the top of the series page.",
+        "hintWriteback": "Also saved as banner.jpg in the series folder.",
         "source": {
           "none": "No picture",
           "upload": "Own picture",
           "file": "From folder",
           "generated": "Made from cover"
         },
-        "current": "Current picture",
-        "change": "Change picture",
-        "search": "Search providers",
         "pick": {
           "title": "Choose a series picture",
           "query": "Search text",
@@ -1382,7 +1374,8 @@
           "failedProvider": "A picture provider reported an error. Try again later.",
           "failedOtherTitle": "The search failed",
           "failedOther": "Searching for series pictures did not work. Check the connection and try again."
-        }
+        },
+        "changeLabel": "Change series picture"
       },
       "locked": "Locked",
       "lock": "Lock {{field}}",
@@ -1471,7 +1464,27 @@
         "date": "Use the form 2019, 2019-05 or 2019-05-17.",
         "isbn": "This does not look like an ISBN.",
         "long": "This is too long (at most {{max}} characters)."
-      }
+      },
+      "strip": {
+        "matched": "Matched with: {{providers}}",
+        "none": "Not matched with a provider yet",
+        "last": "Last matched {{relative}}",
+        "refresh": "Refresh"
+      },
+      "picturesTitle": "Pictures",
+      "coverFileTitle": "Cover and file",
+      "change": "Change",
+      "coverChange": "Change cover",
+      "coverMenu": {
+        "search": "Search all providers",
+        "searchDesc": "Grid with resolution, like Calibre",
+        "upload": "Upload picture",
+        "uploadDesc": "JPEG, PNG or WebP, up to 10 MB",
+        "remove": "Remove own cover",
+        "removeDesc": "The cover from the file is used again"
+      },
+      "changes_one": "{{count}} change",
+      "changes_other": "{{count}} changes"
     },
     "covers": {
       "title": "Find covers",

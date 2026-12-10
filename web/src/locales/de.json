@@ -1331,16 +1331,11 @@
       "editVolume": "Metadaten von {{title}} bearbeiten",
       "identify": "Identifizieren",
       "cover": "Cover",
-      "upload": "Bild hochladen",
-      "coverFromCandidates": "Cover bei allen Anbietern suchen",
-      "resetCover": "Cover entfernen",
-      "uploadHint": "JPEG, PNG oder WebP, bis 10 MB. Anbieter ersetzen ein Cover, das du gesetzt hast, nicht.",
       "banner": {
         "title": "Serienbild",
         "alt": "Aktuelles Serienbild",
         "none": "Noch kein Bild",
-        "upload": "Bild hochladen",
-        "remove": "Bild entfernen",
+        "remove": "Entfernen",
         "volumeLabel": "Band, aus dem das Bild entsteht",
         "volume": "Band {{number}}",
         "generate": "Aus Cover erzeugen",
@@ -1353,17 +1348,14 @@
         "uploadShortDesc": "JPEG, PNG oder WebP",
         "coverShortDesc": "Aus einem Band",
         "generateFrom": "Bild aus {{volume}} erzeugen",
-        "hint": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter. Beim Entfernen greift die nächste Quelle.",
-        "hintWriteback": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter; es wird auch als banner.jpg im Serienordner gespeichert.",
+        "hint": "Wird oben auf der Serienseite gezeigt.",
+        "hintWriteback": "Wird auch als banner.jpg im Serienordner gespeichert.",
         "source": {
           "none": "Kein Bild",
           "upload": "Eigenes Bild",
           "file": "Aus Ordner",
           "generated": "Aus Cover erzeugt"
         },
-        "current": "Aktuelles Bild",
-        "change": "Bild ändern",
-        "search": "Von Anbietern wählen",
         "pick": {
           "title": "Serienbild wählen",
           "query": "Suchtext",
@@ -1382,7 +1374,8 @@
           "failedProvider": "Ein Anbieter für Serienbilder hat einen Fehler gemeldet. Versuche es später noch einmal.",
           "failedOtherTitle": "Die Suche ist fehlgeschlagen",
           "failedOther": "Die Suche nach Serienbildern hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal."
-        }
+        },
+        "changeLabel": "Serienbild ändern"
       },
       "locked": "Gesperrt",
       "lock": "{{field}} sperren",
@@ -1471,7 +1464,27 @@
         "date": "Nimm die Form 2019, 2019-05 oder 2019-05-17.",
         "isbn": "Das sieht nicht wie eine ISBN aus.",
         "long": "Das ist zu lang (höchstens {{max}} Zeichen)."
-      }
+      },
+      "strip": {
+        "matched": "Zugeordnet: {{providers}}",
+        "none": "Noch keinem Anbieter zugeordnet",
+        "last": "Zuletzt abgeglichen {{relative}}",
+        "refresh": "Aktualisieren"
+      },
+      "picturesTitle": "Bilder",
+      "coverFileTitle": "Cover und Datei",
+      "change": "Ändern",
+      "coverChange": "Cover ändern",
+      "coverMenu": {
+        "search": "Bei allen Anbietern suchen",
+        "searchDesc": "Raster mit Auflösung, wie in Calibre",
+        "upload": "Bild hochladen",
+        "uploadDesc": "JPEG, PNG oder WebP, bis 10 MB",
+        "remove": "Eigenes Cover entfernen",
+        "removeDesc": "Das Cover aus der Datei wird wieder verwendet"
+      },
+      "changes_one": "{{count}} Änderung",
+      "changes_other": "{{count}} Änderungen"
     },
     "covers": {
       "title": "Cover suchen",
