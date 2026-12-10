@@ -60,6 +60,7 @@ type Service struct {
 	images    imageFetcher
 	banners   bannerOffers
 	portraits portraitQueue
+	localize  localizer
 	wg        sync.WaitGroup
 }
 
@@ -159,6 +160,9 @@ func (s *Service) run(ctx context.Context, job *Job) {
 		qerr = s.Queue.Complete(bg, job)
 		if qerr == nil && err == nil && s.AfterSeriesRefresh != nil && job.Kind != JobWriteback && job.Target.Type == TargetSeries {
 			s.AfterSeriesRefresh(bg, job.Target.ID)
+		}
+		if qerr == nil && err == nil && job.Kind != JobWriteback && job.Target.Type == TargetSeries {
+			s.goLocalize(ctx, job.Target.ID) // extra lookup per volume, in the background
 		}
 		if qerr == nil && err == nil && job.Changed && job.Kind != JobWriteback {
 			// Complete first: the job's row would otherwise swallow the write-back of the same target.

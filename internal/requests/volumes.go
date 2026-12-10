@@ -31,6 +31,9 @@ type VolumeInfo struct {
 	Known []KnownVolume
 	// Titles are the cleaned titles of the known volumes by number; volumes without one are left out.
 	Titles map[float64]string
+	// Sources are the providers the localized title or date of a volume came from (the extra lookup per
+	// volume in the language of the series); volumes without one are left out.
+	Sources map[float64]string
 	// Finished is true when the metadata says the series is over. Only then are whole numbers beyond Total
 	// extra volumes; for a running series the total may simply lag behind.
 	Finished bool
@@ -247,6 +250,9 @@ func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolum
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
+	if err := s.applyLookups(ctx, seriesID, out); err != nil {
+		return nil, err
+	}
 	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT number FROM books WHERE series_id = ? AND number IS NOT NULL ORDER BY number`, seriesID)
 	if err != nil {
 		return nil, err
@@ -265,6 +271,47 @@ func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolum
 	out.Requested, err = s.query(ctx, `r.series_id = ? AND r.volume IS NOT NULL AND r.status IN `+placeholders(len(Active)),
 		append([]any{seriesID}, statusArgs(Active)...)...)
 	return out, err
+}
+
+// applyLookups lays the result of the per-volume lookups in the language of the series (series_volume_lookups)
+// over what the providers of the series listed: a volume found there takes its title (a found volume
+// without a distinct title loses the title in the other language), and its date where the volume is already
+// known or within the total; a lookup never makes up volumes.
+func (s *Store) applyLookups(ctx context.Context, seriesID int64, out *SeriesVolumes) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT number, title, release_date, provider FROM series_volume_lookups
+		WHERE series_id = ? AND provider <> ''`, seriesID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n float64
+		var title, date, provider string
+		if err := rows.Scan(&n, &title, &date, &provider); err != nil {
+			return err
+		}
+		if out.Info.Titles == nil {
+			out.Info.Titles = map[float64]string{}
+		}
+		if title != "" {
+			out.Info.Titles[n] = title
+		} else {
+			delete(out.Info.Titles, n)
+		}
+		if out.Info.Sources == nil {
+			out.Info.Sources = map[float64]string{}
+		}
+		out.Info.Sources[n] = provider
+		if date == "" {
+			continue
+		}
+		if i := slices.IndexFunc(out.Info.Known, func(k KnownVolume) bool { return k.Number == n }); i >= 0 {
+			out.Info.Known[i].Date = date
+		} else if n == math.Trunc(n) && n >= 1 && n <= float64(min(out.Info.Total, maxKnownTotal)) {
+			out.Info.Known = append(out.Info.Known, KnownVolume{Number: n, Date: date})
+		}
+	}
+	return rows.Err()
 }
 
 // RequestedNumbers are the volume numbers of the active requests.

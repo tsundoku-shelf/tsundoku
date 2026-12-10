@@ -801,3 +801,20 @@ the most common language of its books, else the optional `lang` query parameter 
 Hardcover lists a series like its website does (`distinct_on: position`, most shelved book per position, no
 canonical duplicates, partial books or compilations). For a preferred language other than English a separate query
 fetches the most shelved edition title of each volume in that language; if it fails, the original titles are kept.
+
+## Known volumes in the language of the series
+
+When a series is identified, the volume lists of its providers go through the same cleanup as the details sheet
+(`filterVolumes`/`CleanVolumes`: no box sets, collections or audio editions; volumes of another language only while
+none in the series' language remain; one entry per number, the one in the series' language preferred) before they are
+stored in `series_known_volumes` (new column `language`; migration `0035_volume_lookups.sql`).
+
+Volumes that are not in the library and whose title is not in the series' language (the provider gave another
+language, or none and is not DNB/Buecherserien, or there is no title) are looked up one by one after the job
+(`Service.LocalizeVolumes`, in the background, one run at a time): a book search with the series title, volume number,
+language and authors on the enabled book providers (for German DNB, Buecherserien, Google Books, Open Library first).
+A candidate counts if its `SeriesIndex` equals the number (so 0.5 works for extras), its language (or, without one, its
+ISBN group, 978-3 for German) is the series' language, it belongs to the series and is no box set or audio edition.
+Title (cleaned), date, ISBN and cover are stored in `series_volume_lookups` with the provider. At most 30 volumes per
+series and run; a volume, found or not, is not asked again for 30 days. A busy provider ends the run.
+`requests.Store.SeriesVolumes` lays the lookups over the known volumes; volumes-status has `title_sources`.

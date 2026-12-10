@@ -17,30 +17,42 @@ type providerVolumes struct {
 }
 
 // saveKnownVolumes replaces the volumes providers know of for a series (table series_known_volumes)
-// and notes the time. The lists are in provider priority order: the first provider that knows a number
-// wins, but a later one may add the release date or the title the first did not have. Numbers of zero or
-// below are not volumes. Titles are cleaned by CleanVolumeTitle; a volume without a meaningful one gets none.
-// Providers that list no volumes (AniList, MangaUpdates) only set series.total_volumes.
-func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []providerVolumes) error {
+// and notes the time. Each list first goes through filterVolumes (the junk and language filter of CleanVolumes) with the language of the series (lang,
+// ISO 639-1, may be ""): no box sets, no volumes of other languages while others remain. The lists are in provider priority order: the first provider that knows a number wins, but a
+// later one may add the release date or the title the first did not have, and a volume in the language
+// of the series replaces one that is not. Numbers of zero or below are not volumes. Titles are cleaned
+// by CleanVolumeTitle; a volume without a meaningful one gets none. Providers that list no volumes
+// (AniList, MangaUpdates) only set series.total_volumes.
+func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []providerVolumes, lang string) error {
 	var ownTitle string
 	if err := tx.QueryRowContext(ctx, `SELECT title FROM series WHERE id = ?`, seriesID).Scan(&ownTitle); err != nil {
 		return err
 	}
-	type known struct{ date, provider, title string }
+	lang = LanguageCode(lang)
+	type known struct{ date, provider, title, lang string }
 	seen := map[float64]known{}
 	var order []float64
 	for _, l := range lists {
-		for _, v := range l.list {
+		for _, v := range filterVolumes(l.list, lang) {
 			if v.Number <= 0 {
 				continue
 			}
 			title := CleanVolumeTitle(v.Title, v.Number, ownTitle, l.series)
+			vl := LanguageCode(v.Language)
 			cur, ok := seen[v.Number]
 			switch {
 			case !ok:
-				seen[v.Number] = known{v.ReleaseDate, l.provider, title}
+				seen[v.Number] = known{v.ReleaseDate, l.provider, title, vl}
 				order = append(order, v.Number)
 			default:
+				if lang != "" && vl == lang && cur.lang != lang && title != "" {
+					// The same volume in the language of the series: its title and date are the better ones.
+					date := v.ReleaseDate
+					if date == "" {
+						date = cur.date
+					}
+					cur = known{date, l.provider, title, vl}
+				}
 				if cur.date == "" && v.ReleaseDate != "" {
 					cur.date = v.ReleaseDate
 				}
@@ -56,8 +68,8 @@ func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []p
 	}
 	for _, n := range order {
 		k := seen[n]
-		if _, err := tx.ExecContext(ctx, `INSERT INTO series_known_volumes (series_id, number, release_date, provider, title) VALUES (?, ?, ?, ?, ?)`,
-			seriesID, n, k.date, k.provider, k.title); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO series_known_volumes (series_id, number, release_date, provider, title, language) VALUES (?, ?, ?, ?, ?, ?)`,
+			seriesID, n, k.date, k.provider, k.title, k.lang); err != nil {
 			return err
 		}
 	}
