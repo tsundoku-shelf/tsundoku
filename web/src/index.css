@@ -236,7 +236,7 @@ ol.codes li { padding: 0.2rem 0; }
 /* Shelf */
 .shelf { --shelf-h: 150px; min-width: 0; }
 /* Headroom on top is for the rotated covers of a fanned bundle. */
-.shelf-scroll { padding: var(--shelf-head, 44px) 0 14px; }
+.shelf-scroll { padding: var(--shelf-head, 44px) 0 14px; overflow-x: clip; }
 .shelf-inner { width: 100%; }
 .shelf-items { display: flex; align-items: flex-end; gap: 18px; height: var(--shelf-h); padding: 0 16px; }
 .shelf-item { position: relative; flex: none; height: 100%; display: flex; align-items: flex-end; }
@@ -400,11 +400,10 @@ ol.codes li { padding: 0.2rem 0; }
 .edit-cover-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .edit-cover-buttons .btn { max-width: 100%; height: auto; min-height: 42px; padding-block: 6px; white-space: normal; text-align: center; line-height: 1.25; }
 /* Series picture in the editor: preview in the 3:1 shape of the picture, then the buttons. */
-.edit-banner { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); box-shadow: var(--card-shadow); }
-.edit-banner h3 { margin: 0; font-family: var(--font-display); font-weight: var(--title-weight); }
-.edit-banner p { margin: 0; }
 .edit-banner-preview { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 1; overflow: hidden; background: var(--surface-2); border: var(--card-border); border-radius: calc(var(--card-radius) / 2); }
 .edit-banner-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.edit-banner p { margin: 0; }
+.edit-banner .fld { gap: 8px; }
 .edit-banner .edit-cover-buttons .btn { max-width: 100%; height: auto; min-height: 42px; padding-block: 6px; white-space: normal; text-align: center; line-height: 1.25; }
 .edit-banner-gen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .edit-banner-gen .edit-banner-vol { flex: 1 1 140px; min-width: 0; max-width: 100%; }
@@ -498,7 +497,8 @@ ol.codes li { padding: 0.2rem 0; }
 .fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; container: fld / inline-size; }
 .fld.wide { grid-column: 1 / -1; }
 .fld-head { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; height: 32px; min-width: 0; }
-.fld-head label, .fld-head h3 { flex: none; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; font-weight: 600; }
+.fld-head h4 { margin: 0; }
+.fld-head label, .fld-head h3, .fld-head h4 { flex: none; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; font-weight: 600; }
 .fld-head .origin { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 /* Too narrow for the label and its origin: the origin shrinks to a dot (the title tooltip names it). */
 @container fld (max-width: 285px) {

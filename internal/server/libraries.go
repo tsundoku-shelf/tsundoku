@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -846,22 +847,33 @@ type seriesJSON struct {
 	Banner int64 `json:"banner"`
 	// BannerSource says where the picture comes from: "upload", "file" (picture file in the folder), a provider ID
 	// ("anilist", "kitsu"), "generated" (cut from a cover) or "" (none).
-	BannerSource string   `json:"banner_source"`
-	Genres       []string `json:"genres,omitempty"`
-	Tags         []string `json:"tags,omitempty"`
+	BannerSource string `json:"banner_source"`
+	// BannerFocus is where the motif of the picture is, [x, y] as fractions (0..1) of its width and height, and
+	// BannerAspect its width / height; both are absent while not worked out. The shelf crops the picture around it.
+	BannerFocus  []float64 `json:"banner_focus,omitempty"`
+	BannerAspect float64   `json:"banner_aspect,omitempty"`
+	Genres       []string  `json:"genres,omitempty"`
+	Tags         []string  `json:"tags,omitempty"`
 }
 
 const seriesSelect = `
 	SELECT s.id, s.library_id, s.title, s.sort_title, a.name, s.year, s.publisher, s.status, s.language,
 	       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
 	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version, s.banner_source,
+	       s.banner_focus_x, s.banner_focus_y, s.banner_aspect,
 	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id), s.author_id
 	FROM series s LEFT JOIN authors a ON a.id = s.author_id`
 
 func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	var s seriesJSON
+	var fx, fy, fa sql.NullFloat64
 	err := row.Scan(&s.ID, &s.LibraryID, &s.Title, &s.SortTitle, &s.Author, &s.Year, &s.Publisher,
-		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.BannerSource, &s.LibraryKind, &s.AuthorID)
+		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.BannerSource,
+		&fx, &fy, &fa, &s.LibraryKind, &s.AuthorID)
+	if fx.Valid && fy.Valid && fa.Valid && fa.Float64 > 0 && s.Banner > 0 {
+		s.BannerFocus = []float64{math.Round(fx.Float64*1000) / 1000, math.Round(fy.Float64*1000) / 1000}
+		s.BannerAspect = math.Round(fa.Float64*1000) / 1000
+	}
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
 }

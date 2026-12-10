@@ -378,3 +378,68 @@ func LoadBannerInfo(ctx context.Context, db bannerDB, id int64) (BannerInfo, err
 	}
 	return b, nil
 }
+
+// RefreshBannerFocus works out the focal point of series pictures that have none yet for their current version (see
+// media.FindFocus) and stores it. seriesID narrows it down (0: all series). A picture whose file cannot be read is marked
+// as done without a focus, so it is not tried again until it changes. It returns how many it did.
+func RefreshBannerFocus(ctx context.Context, db *sql.DB, dataDir string, seriesID int64, log *slog.Logger) (int, error) {
+	return refreshBannerFocus(ctx, db, dataDir, seriesID, 0, log, func(fn func(bannerDB) error) error { return fn(db) })
+}
+
+// refreshBannerFocus reads and rates the pictures outside of write (the scanner's write transaction), a batch at a time.
+func refreshBannerFocus(ctx context.Context, db bannerDB, dataDir string, seriesID, libraryID int64, log *slog.Logger, write func(fn func(bannerDB) error) error) (int, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, banner_version FROM series
+		WHERE banner_version != 0 AND banner_focus_version != banner_version AND (? = 0 OR id = ?) AND (? = 0 OR library_id = ?)`,
+		seriesID, seriesID, libraryID, libraryID)
+	if err != nil {
+		return 0, err
+	}
+	type todo struct {
+		id, version  int64
+		x, y, aspect any
+	}
+	var list []todo
+	for rows.Next() {
+		var t todo
+		if err := rows.Scan(&t.id, &t.version); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		list = append(list, t)
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	done := 0
+	for len(list) > 0 {
+		chunk := list[:min(len(list), 50)]
+		list = list[len(chunk):]
+		for i := range chunk {
+			if err := ctx.Err(); err != nil {
+				return done, err
+			}
+			t := &chunk[i]
+			if data, err := os.ReadFile(SeriesBannerPath(dataDir, t.id)); err == nil {
+				if f, err := media.FindFocus(data); err == nil {
+					t.x, t.y, t.aspect = f.X, f.Y, f.Aspect
+				} else {
+					log.Warn("series picture focus failed", "series", t.id, "err", err)
+				}
+			}
+		}
+		if err := write(func(ex bannerDB) error {
+			for _, t := range chunk {
+				// Only if the picture is still the one that was rated.
+				if _, err := ex.ExecContext(ctx, `UPDATE series SET banner_focus_x = ?, banner_focus_y = ?, banner_aspect = ?, banner_focus_version = ?
+					WHERE id = ? AND banner_version = ?`, t.x, t.y, t.aspect, t.version, t.id, t.version); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return done, err
+		}
+		done += len(chunk)
+	}
+	return done, nil
+}

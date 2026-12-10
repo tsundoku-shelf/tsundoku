@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"image"
 	"image/png"
@@ -399,4 +400,70 @@ func TestMetadataCandidateDetails(t *testing.T) {
 	librarian.mustDo("GET", "/api/v1/books/1/metadata/candidate?provider=detail&id=nope", "", http.StatusNotFound)
 	librarian.mustDo("GET", "/api/v1/books/1/metadata/candidate?provider=detail", "", http.StatusBadRequest)
 	librarian.mustDo("GET", "/api/v1/books/1/metadata/candidate?provider=unknown&id=b1", "", http.StatusBadRequest)
+}
+
+func TestSeriesBannerChoose(t *testing.T) {
+	ts, admin, librarian, limited, reader := metadataFixture(t)
+	anon := admin.ts.client()
+	pic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(testPNG())
+	}))
+	defer pic.Close()
+	ts.meta.AllowPrivateHosts = true
+	f := metadatatest.New("wide")
+	f.Caps = metadata.Capabilities{Banner: true}
+	var asked []string
+	f.BannersFn = func(_ context.Context, q metadata.Query) ([]metadata.BannerHit, error) {
+		asked = append(asked, q.Title)
+		return []metadata.BannerHit{
+			{ExternalID: "7", Title: "Berserk", URL: pic.URL + "/a.png"},
+			{ExternalID: "8", Title: "Berserk (dup)", URL: pic.URL + "/a.png"},
+			{ExternalID: "9", Title: "Other", URL: pic.URL + "/b.png"},
+		}, nil
+	}
+	ts.meta.Registry.Register(f.Factory())
+	admin.mustDo("PUT", "/api/v1/metadata/providers/wide", `{"enabled":true}`, http.StatusOK)
+
+	for _, p := range []string{"/banner/candidates", "/banner/candidate-image?provider=wide&token=x"} {
+		anon.mustDo("GET", "/api/v1/series/1"+p, "", http.StatusUnauthorized)
+		reader.mustDo("GET", "/api/v1/series/1"+p, "", http.StatusForbidden)
+	}
+	anon.mustDo("POST", "/api/v1/series/1/banner/choose", `{}`, http.StatusUnauthorized)
+	reader.mustDo("POST", "/api/v1/series/1/banner/choose", `{}`, http.StatusForbidden)
+	limited.mustDo("GET", "/api/v1/series/2/banner/candidates", "", http.StatusNotFound)
+
+	var list struct {
+		Items []struct {
+			Provider, Title, Token, URL string
+			Width, Height               int
+		} `json:"items"`
+	}
+	rec := librarian.mustDo("GET", "/api/v1/series/1/banner/candidates?q=Naruto", "", http.StatusOK)
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Items) != 2 || list.Items[0].Width == 0 || list.Items[0].Height == 0 || list.Items[0].Provider != "wide" ||
+		!strings.HasPrefix(list.Items[0].URL, "/api/v1/series/1/banner/candidate-image?provider=wide&token=") || len(asked) != 1 || asked[0] != "Naruto" {
+		t.Fatalf("%+v asked %v", list, asked)
+	}
+	librarian.mustDo("GET", list.Items[0].URL, "", http.StatusOK)
+	librarian.mustDo("GET", "/api/v1/series/1/banner/candidate-image?provider=wide&token=unknown", "", http.StatusNotFound)
+	// An offer belongs to its series.
+	librarian.mustDo("GET", strings.Replace(list.Items[0].URL, "series/1/", "series/3/", 1), "", http.StatusNotFound)
+	// Only what was offered can be chosen.
+	librarian.mustDo("POST", "/api/v1/series/1/banner/choose", `{"provider":"wide","token":"x"}`, http.StatusBadRequest)
+
+	b := decodeBanner(t, librarian.mustDo("POST", "/api/v1/series/1/banner/choose", `{"provider":"wide","token":"`+list.Items[1].Token+`"}`, http.StatusOK))
+	if b.Banner.Source != "upload" || b.Banner.Version == 0 {
+		t.Fatalf("%+v", b)
+	}
+	if _, err := os.Stat(library.SeriesBannerPath(ts.data, 1)); err != nil {
+		t.Error(err)
+	}
+	// Without q the title of the series is searched.
+	librarian.mustDo("GET", "/api/v1/series/1/banner/candidates", "", http.StatusOK)
+	if len(asked) != 2 || asked[1] == "" || asked[1] == "Naruto" {
+		t.Errorf("asked %v", asked)
+	}
 }

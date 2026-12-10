@@ -112,3 +112,14 @@ func TestFindBannerNoMatch(t *testing.T) {
 		t.Errorf("empty title gave %q", got)
 	}
 }
+
+func TestListBanners(t *testing.T) {
+	s := newServer(t, map[string]string{"Berserk": berserkAnswer})
+	hits, err := kitsu.New(metadatatest.Client("kitsu"), s.URL).ListBanners(context.Background(), metadata.Query{Title: "Berserk"})
+	if err != nil || len(hits) != 2 || hits[1].ExternalID != "2" || hits[1].Title != "Berserk" || hits[1].URL != "https://media.example/original.jpg" {
+		t.Fatalf("%v %+v", err, hits)
+	}
+	if hits, err := kitsu.New(metadatatest.Client("kitsu"), s.URL).ListBanners(context.Background(), metadata.Query{Title: "Nothing"}); err != nil || len(hits) != 0 {
+		t.Errorf("%v %+v", err, hits)
+	}
+}

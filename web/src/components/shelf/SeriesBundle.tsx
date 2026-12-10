@@ -17,6 +17,8 @@ function fitVars(f: SpineFit, more: boolean) {
 
 /** The books turn out in a straight row on the shelf board; the distance between two covers is --spread (set per bundle in place()). */
 const FAN_MIN_SPREAD = 12
+/** Free room kept between the fanned row and the neighbours that make way. */
+const PAD = 10
 
 /**
  * A series as a group of real 3D books, one per volume (narrower spines when the row is tight; if even the narrowest do not
@@ -40,6 +42,9 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
   // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from the first cover.
   const picture = (series.banner ?? 0) > 0 ? `/api/v1/series/${series.id}/banner?v=${series.banner}` : ''
+  // Where the motif is: the slices are cut around it (see .spine-slice[data-focus] in shelf.css).
+  const focus = picture && series.banner_focus && (series.banner_aspect ?? 0) > 0 ? series.banner_focus : null
+  const sliceStyle = focus ? ({ '--fx': focus[0], '--fy': focus[1], '--ar': series.banner_aspect } as CSSProperties) : undefined
   const [markFailed, setMarkFailed] = useState(false)
 
   // Side faces are shown (data-turn) while the group is out: from pointer enter until it is back (leave + 320ms).
@@ -50,7 +55,6 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
     timers.current.forEach(clearTimeout)
     timers.current = []
   }
-  useEffect(() => reset, [])
   // A bundle is flat spines until the pointer first comes: then it gets its 3D structure (data-armed), the faces of
   // the fan with their cover images, and a frame later the transitions (data-ready, see shelf.css). A library of
   // thousands of series would otherwise carry thousands of 3D layers and six more covers per bundle, unseen.
@@ -70,7 +74,9 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   }
   const leave = () => {
     reset()
-    later(320, () => turn(false))
+    unpush()
+    // The fold-back is opening backwards and takes as long (see shelf.css); the faces stay until it has fully ended.
+    later(370 + (shown - 1) * 18 + 40, () => turn(false))
   }
 
   /** Keeps the fan inside the visible part of the shelf: shifts it away from the row's edges. */
@@ -83,7 +89,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
     const area = scroller.getBoundingClientRect()
     const depth = (box.height * 2) / 3
     const half = (shown - 1) / 2
-    // Covers side by side with a small gap; a row wider than the shelf overlaps (later covers on top) instead of leaving it.
+    // Covers side by side with a small gap; a row wider than the shelf overlaps itself (later covers on top) instead of lying over the neighbours.
     const room = area.width - 12
     const spread = shown > 1 ? Math.max(FAN_MIN_SPREAD, Math.min(depth + 6, (room - depth * 1.06) / (shown - 1))) : 0
     el.style.setProperty('--spread', `${spread}px`)
@@ -91,7 +97,37 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
     const centre = box.left + box.width / 2
     const left = area.left + 6 - (centre - reach)
     const right = area.right - 6 - (centre + reach)
-    el.style.setProperty('--fx', `${left > 0 ? left : right < 0 ? right : 0}px`)
+    const fx = left > 0 ? left : right < 0 ? right : 0
+    el.style.setProperty('--fx', `${fx}px`)
+    // The fan's extent beyond the resting box (plus a margin): the neighbours on the shelf make room for it.
+    const fanL = centre + fx - reach - PAD
+    const fanR = centre + fx + reach + PAD
+    push(Math.max(0, box.left - fanL), Math.max(0, fanR - box.right))
+  }
+
+  /** Neighbours on the same shelf (items and their tags) slide aside by --push (see shelf.css); no React state, only custom properties. */
+  const pushed = useRef<HTMLElement[]>([])
+  const unpush = () => {
+    pushed.current.forEach((n) => n.style.removeProperty('--push'))
+    pushed.current = []
+    ref.current?.closest('.shelf-inner')?.removeAttribute('data-fanned')
+  }
+  useEffect(() => () => { reset(); unpush() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const push = (l: number, r: number) => {
+    unpush()
+    const item = ref.current?.closest('.shelf-item')
+    const inner = item?.closest('.shelf-inner')
+    if (!item || !inner) return
+    const at = Array.prototype.indexOf.call(item.parentElement?.children ?? [], item)
+    for (const row of [item.parentElement, inner.querySelector('.shelf-tags')]) {
+      Array.from(row?.children ?? []).forEach((c, i) => {
+        if (i === at) return
+        ;(c as HTMLElement).style.setProperty('--push', `${i < at ? -l : r}px`)
+        pushed.current.push(c as HTMLElement)
+      })
+    }
+    ;(inner as HTMLElement).style.setProperty('--fold', `${(shown - 1) * 18}ms`)
+    inner.setAttribute('data-fanned', '')
   }
 
   return (
@@ -138,7 +174,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
                 )}
                 {picture ? (
                   <span className="spine spine-pic">
-                    <img className="spine-slice" src={picture} alt="" loading="lazy" decoding="async" draggable={false} />
+                    <img className="spine-slice" data-focus={focus ? '' : undefined} style={sliceStyle} src={picture} alt="" loading="lazy" decoding="async" draggable={false} />
                     <span className={last ? 'spine-chip spine-no-more' : 'spine-chip'}>{n}</span>
                   </span>
                 ) : (
