@@ -35,23 +35,6 @@ var lookupOrder = map[string][]string{
 	"de": {"dnb", "buecherserien", "googlebooks", "openlibrary"},
 }
 
-// isbnGroupLanguage maps ISBN-13 registration group prefixes to a language.
-var isbnGroupLanguage = []struct{ prefix, lang string }{
-	{"9783", "de"}, {"9782", "fr"}, {"9780", "en"}, {"9781", "en"}, {"97884", "es"}, {"97888", "it"},
-	{"97890", "nl"}, {"97894", "nl"}, {"9784", "ja"}, {"97889", "ko"}, {"97885", "pt"},
-}
-
-// isbnLanguage guesses the language of a book from the group of its ISBN-13 ("" if unknown).
-func isbnLanguage(isbn string) string {
-	isbn = NormalizeISBN(isbn)
-	for _, g := range isbnGroupLanguage {
-		if strings.HasPrefix(isbn, g.prefix) {
-			return g.lang
-		}
-	}
-	return ""
-}
-
 // needsLocalization tells whether a known volume still has to be looked up in the language lang: it has
 // no title, or the provider gave it in another language, or did not say and is not a provider of that
 // language.
@@ -88,7 +71,7 @@ func pickLocalized(cands []Candidate, number float64, lang, seriesTitle string) 
 		} else {
 			var il string
 			for _, i := range c.ISBNs {
-				if il = isbnLanguage(i); il != "" {
+				if il = ISBNLanguage(i); il != "" {
 					break
 				}
 			}

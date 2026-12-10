@@ -7,9 +7,9 @@ func idx(f float64) *float64 { return &f }
 func TestPickLocalized(t *testing.T) {
 	cands := []Candidate{
 		{Title: "Berserk, Vol. 3", Language: "en", Series: "Berserk", SeriesIndex: idx(3)},
-		{Title: "Berserk 4", Language: "de", Series: "Berserk", SeriesIndex: idx(4)},       // wrong number
+		{Title: "Berserk 4", Language: "de", Series: "Berserk", SeriesIndex: idx(4)},           // wrong number
 		{Title: "Berserk Box Set 1-3", Language: "de", Series: "Berserk", SeriesIndex: idx(3)}, // junk
-		{Title: "Naruto 3", Language: "de", Series: "Naruto", SeriesIndex: idx(3)},         // other series
+		{Title: "Naruto 3", Language: "de", Series: "Naruto", SeriesIndex: idx(3)},             // other series
 		{Title: "Berserk 3: Schwarzer Ritter", Language: "de", Series: "Berserk", SeriesIndex: idx(3)},
 	}
 	c, ok := pickLocalized(cands, 3, "de", "Berserk")
