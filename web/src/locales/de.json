@@ -1150,7 +1150,8 @@
     "extras": {
       "title_one": "Sonderband ({{count}})",
       "title_other": "Sonderbände ({{count}})",
-      "untitled": "Ohne Titel"
+      "label": "Sonderband",
+      "labelDate": "Sonderband · {{date}}"
     }
   },
   "metadata": {
