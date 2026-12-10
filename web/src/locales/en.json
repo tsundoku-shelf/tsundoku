@@ -245,7 +245,8 @@
     "copy": "Copy",
     "copied": "Copied",
     "download": "Download",
-    "close": "Close"
+    "close": "Close",
+    "moreActions": "More actions"
   },
   "errors": {
     "invalidCredentials": "Wrong username or password.",
@@ -1113,6 +1114,8 @@
       "requestedDonePending_one": "{{count}} volume requested; it waits for approval.",
       "requestedDonePending_other": "{{count}} volumes requested; they wait for approval.",
       "have": "{{have}} of {{total}} volumes on the shelf",
+      "haveNum": "{{have}} of {{total}}",
+      "haveRest": "on the shelf",
       "next": "Volume {{number}} out {{date}}",
       "onShelf_one": "{{count}} volume on the shelf",
       "onShelf_other": "{{count}} volumes on the shelf",
@@ -1979,6 +1982,8 @@
     "noDescription": "No description yet",
     "progress": "{{percent}}% read",
     "progressLabel": "Reading progress",
+    "unread": "Unread",
+    "finished": "Finished",
     "prev": "Volume {{n}}",
     "next": "Volume {{n}}",
     "prevAria": "Previous volume: {{title}}",

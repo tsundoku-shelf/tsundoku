@@ -47,10 +47,31 @@ function useRefresh() {
  * The buttons to put a book into a series (or change or leave it) and to delete it, with their sheets.
  * Only given to librarians and admins; the server enforces the role as well.
  */
-export function BookManage({ book }: { book: Book }) {
+export function BookManage({ book, menu = false }: { book: Book; /** Menu items for ActionMenu instead of buttons. */ menu?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<'series' | 'delete' | null>(null)
   const inSeries = book.series_id !== null
+  const sheets = (
+    <>
+      {open === 'series' && <SeriesSheet book={book} onClose={() => setOpen(null)} />}
+      {open === 'delete' && <DeleteSheet book={book} onClose={() => setOpen(null)} />}
+    </>
+  )
+  if (menu) {
+    return (
+      <>
+        <button type="button" role="menuitem" className="menuitem" onClick={() => setOpen('series')}>
+          <SeriesIcon />
+          {t(inSeries ? 'bookManage.changeSeries' : 'bookManage.addToSeries')}
+        </button>
+        <button type="button" role="menuitem" className="menuitem bad" onClick={() => setOpen('delete')}>
+          <TrashIcon />
+          {t('bookManage.delete')}
+        </button>
+        {sheets}
+      </>
+    )
+  }
   return (
     <div className="book-manage">
       <button type="button" className="btn" onClick={() => setOpen('series')}>
@@ -61,8 +82,7 @@ export function BookManage({ book }: { book: Book }) {
         <TrashIcon />
         {t('bookManage.delete')}
       </button>
-      {open === 'series' && <SeriesSheet book={book} onClose={() => setOpen(null)} />}
-      {open === 'delete' && <DeleteSheet book={book} onClose={() => setOpen(null)} />}
+      {sheets}
     </div>
   )
 }

@@ -174,10 +174,13 @@
   --hero-veil-left-phone: 78%;
   --hero-text-clear: 18%;
   --hero-text: var(--fg);
-  --hero-side-bg: var(--surface);
-  --hero-side-border: 2px solid var(--ink);
-  --hero-side-shadow: 4px 4px 0 var(--ink);
-  --hero-side-pad: 14px;
+  /* Head card of the series page: ink frame with offset shadow, the toolbar under a 3px ink line; the text keeps out of the picture strip. */
+  --head-bg: var(--surface);
+  --head-border: 3px solid var(--ink);
+  --head-shadow: 8px 8px 0 var(--ink);
+  --head-bar-bg: var(--surface);
+  --head-bar-line: 3px solid var(--ink);
+  --head-clear: var(--hero-pic-w);
 
   /* Author covers (authors.css): a white (negative in dark mode) cover with a 2px border, a round black-and-white halftone portrait
      with an inked ring and a signal-orange disc offset behind it, like a misregistered print. */

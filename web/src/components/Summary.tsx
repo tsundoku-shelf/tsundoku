@@ -16,10 +16,10 @@ const LINES = 6
 
 /**
  * A summary as plain text with its paragraphs (React escapes it, nothing is parsed as HTML). Long
- * texts are clamped to about six lines with a toggle that only appears when the text overflows;
+ * texts are clamped to about six lines (`lines` changes that) with a toggle that only appears when the text overflows;
  * the height animates unless the person prefers reduced motion.
  */
-export function Summary({ text, className = '', clamp = true }: { text: string; className?: string; clamp?: boolean }) {
+export function Summary({ text, className = '', clamp = true, lines = LINES }: { text: string; className?: string; clamp?: boolean; lines?: number }) {
   const { t } = useTranslation()
   const reduce = useReducedMotion()
   const id = useId()
@@ -34,10 +34,10 @@ export function Summary({ text, className = '', clamp = true }: { text: string; 
     const el = inner.current
     if (!el) return
     const line = parseFloat(getComputedStyle(el).lineHeight) || 24
-    const short = Math.round(line * LINES)
+    const short = Math.round(line * lines)
     const full = el.offsetHeight
     setSize((s) => (s && s.full === full && s.short === short ? s : { full, short }))
-  }, [])
+  }, [lines])
   useLayoutEffect(() => { if (clamp) measure() }, [clamp, measure, text])
   useEffect(() => {
     const el = inner.current

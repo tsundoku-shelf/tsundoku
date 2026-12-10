@@ -1,17 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
-import { AuthorLink } from '../components/authors/AuthorLink'
-import { ConfirmButton } from '../components/ConfirmButton'
+import { ActionMenu, MenuConfirm } from '../components/ActionMenu'
 import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
 import { SeriesOffline } from '../components/SeriesOffline'
 import { EditSheet } from '../components/metadata/EditSheet'
-import { SeriesHero } from '../components/SeriesHero'
+import { SeriesBanner, SeriesHero } from '../components/SeriesHero'
 import { isRtl } from '../components/shelf/traces'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
 import { shortVolumeTitle } from '../components/shelf/volumeTitle'
@@ -161,6 +160,16 @@ export default function SeriesPage() {
   const read = books?.filter((b) => (b.progress?.percent ?? 0) >= 0.999).length ?? 0
   const markAll = useMarkSeriesRead(id)
   const allRead = !!books && books.length > 0 && read === books.length
+  const shelfStatus = useShelfStatus({
+    id,
+    status: vs,
+    onShelf: books?.length ?? series?.book_count ?? 0,
+    lang,
+    busy: request.isPending,
+    done: request.isSuccess ? { count: request.data.created.length, pending: vs?.request_status === 'pending' } : null,
+    error: request.error,
+    onRequestAll: () => request.mutate(undefined),
+  })
 
   /** Heading of a board: the numbers of its first and last numbered volume, as the tags show them. */
   const rangeLabel = (row: ShelfItem[]) => {
@@ -171,16 +180,33 @@ export default function SeriesPage() {
     return from === to ? t('library.rangeOne', { n: from }) : t('library.range', { from, to })
   }
   const back = <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} />
+  const hasBooks = !!books && books.length > 0
+  // Rare actions in the "⋯" menu: offline, mark all read or unread, mark the series as complete.
+  const readAllItem = hasBooks ? (
+    allRead ? (
+      <MenuConfirm label={t('library.markAllUnread')} question={t('library.markAllUnreadAsk')} disabled={markAll.isPending} onConfirm={() => markAll.mutate(false)} />
+    ) : (
+      <button type="button" role="menuitem" className="menuitem" disabled={markAll.isPending} onClick={() => markAll.mutate(true)}>
+        <CheckIcon />
+        {t('library.markAllRead')}
+      </button>
+    )
+  ) : null
   const actions = series && (
     <>
+      {(hasBooks || shelfStatus.mark) && (
+        <ActionMenu label={t('actions.moreActions')}>
+          {books && <SeriesOffline books={books} menu />}
+          {readAllItem}
+          {shelfStatus.mark}
+        </ActionMenu>
+      )}
       {canEdit && (
-        <button type="button" className="btn" aria-label={t('metadata.edit.open')} onClick={() => setEditing({ type: 'series', id: series.id, title: series.title })}>
+        <button type="button" className="btn edit" aria-label={t('metadata.edit.open')} title={t('metadata.edit.open')} onClick={() => setEditing({ type: 'series', id: series.id, title: series.title })}>
           <PencilIcon />
-          <span className="lbl-long">{t('metadata.edit.open')}</span>
-          <span className="lbl-short">{t('actions.edit')}</span>
+          <span className="head-edit-lbl">{t('actions.edit')}</span>
         </button>
       )}
-      {books && <SeriesOffline books={books} />}
       {next && (
         <Link to={`/read/${next.book.id}`} className="btn primary" aria-label={t(next.resume ? 'library.continueReading' : 'library.startReading')}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -198,17 +224,6 @@ export default function SeriesPage() {
       )}
     </>
   )
-  const readAll =
-    books && books.length > 0 ? (
-      allRead ? (
-        <ConfirmButton label={t('library.markAllUnread')} question={t('library.markAllUnreadAsk')} disabled={markAll.isPending} onConfirm={() => markAll.mutate(false)} />
-      ) : (
-        <button type="button" className="btn" disabled={markAll.isPending} onClick={() => markAll.mutate(true)}>
-          <CheckIcon />
-          {t('library.markAllRead')}
-        </button>
-      )
-    ) : undefined
   const fade = {
     initial: reduce ? false : { opacity: 0, y: 10 },
     animate: { opacity: 1, y: 0 },
@@ -217,25 +232,12 @@ export default function SeriesPage() {
   }
   return (
     <div className="page-wide">
-      {(detail || !series) && (
+      {!series && (
         <div className="page-head">
           {back}
           <div className="page-head-text">
-            <h1 className="page-title">{series?.title}</h1>
-            {series && (
-              <span className="page-meta">
-                {[series.author && series.author_id ? <AuthorLink key="a" id={series.author_id} name={series.author} /> : series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
-                  .filter(Boolean)
-                  .map((part, i) => (
-                    <Fragment key={i}>
-                      {i > 0 && ' · '}
-                      {part}
-                    </Fragment>
-                  ))}
-              </span>
-            )}
+            <h1 className="page-title" />
           </div>
-          <div className="page-actions pair">{actions}</div>
         </div>
       )}
       {series && (
@@ -244,8 +246,7 @@ export default function SeriesPage() {
             <motion.section
               key="card"
               ref={card}
-              className="series-card"
-              aria-label={t('metadata.about')}
+              className="head-slot"
               initial={false}
               animate={height === undefined ? undefined : { height }}
               transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 30, mass: 0.9 }}
@@ -262,6 +263,7 @@ export default function SeriesPage() {
                       onEdit={canEdit ? () => setEditing({ type: 'book', id: detail.id, title: detail.title }) : undefined}
                       onClose={closeDetail}
                       manage={canEdit}
+                      banner={<SeriesBanner series={series} />}
                     />
                   </motion.div>
                 </AnimatePresence>
@@ -269,18 +271,7 @@ export default function SeriesPage() {
             </motion.section>
           ) : (
             <motion.div key="series" className="series-top" {...fade}>
-              <SeriesHero series={series} books={books} read={read} back={back} actions={actions} readAll={readAll} />
-              {vs && (
-                <VolumesBar
-                  status={vs}
-                  onShelf={books?.length ?? series.book_count}
-                  lang={lang}
-                  busy={request.isPending}
-                  done={request.isSuccess ? { count: request.data.created.length, pending: vs.request_status === 'pending' } : null}
-                  error={request.error}
-                  onRequestAll={() => request.mutate(undefined)}
-                />
-              )}
+              <SeriesHero series={series} books={books} read={read} back={back} shelf={shelfStatus.shelf} actions={actions} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -390,83 +381,95 @@ function ExtraVolumes({ extras, owned, lang, seriesTitle, view, width, compact, 
   )
 }
 
-/** Summary of the gaps, the switch for fetching new volumes and the button that requests what is missing. */
-function VolumesBar({ status: vs, onShelf, lang, busy, done, error, onRequestAll }: { status: VolumesStatus; onShelf: number; lang: string; busy: boolean; done: { count: number; pending: boolean } | null; error: unknown; onRequestAll: () => void }) {
+/**
+ * The state of the shelf for the toolbar of the head card: how many volumes are there, the switch for fetching new
+ * volumes and the button that requests what is missing, plus the result of the request. `mark` is the menu item that
+ * marks the series as complete (or undoes it). Both are null when there is nothing to show.
+ */
+function useShelfStatus({ id, status: vs, onShelf, lang, busy, done, error, onRequestAll }: { id: number; status: VolumesStatus | undefined; onShelf: number; lang: string; busy: boolean; done: { count: number; pending: boolean } | null; error: unknown; onRequestAll: () => void }): { shelf: ReactNode; mark: ReactNode } {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const watch = useMutation({
-    mutationFn: (on: boolean) => api('PUT', `/series/${vs.series_id}/watch`, { on }),
+    mutationFn: (on: boolean) => api('PUT', `/series/${id}/watch`, { on }),
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: volumesKey(vs.series_id) })
+      qc.invalidateQueries({ queryKey: volumesKey(id) })
       qc.invalidateQueries({ queryKey: watchedKey })
       qc.invalidateQueries({ queryKey: requestsKey })
     },
   })
   const complete = useMutation({
-    mutationFn: (on: boolean) => api('PUT', `/series/${vs.series_id}/complete`, { on }),
+    mutationFn: (on: boolean) => api('PUT', `/series/${id}/complete`, { on }),
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: volumesKey(vs.series_id) })
+      qc.invalidateQueries({ queryKey: volumesKey(id) })
       qc.invalidateQueries({ queryKey: watchedKey })
     },
   })
+  const none = { shelf: null, mark: null }
+  if (!vs) return none
   const missing = vs.missing.length
   const canMark = vs.can_watch || vs.marked_complete
   const have = vs.total === null ? 0 : vs.owned.filter((n) => Number.isInteger(n) && n >= 1 && n <= vs.total!).length
   const next = vs.announced[0]
   // A finished series gets no new volumes: with gaps the button replaces the switch, without gaps the switch goes away.
   const finishedGaps = vs.finished && missing > 0
-  if (vs.total === null && !next && missing === 0 && vs.requested.length === 0 && !vs.can_watch && !vs.watched && !vs.marked_complete) return null
+  if (vs.total === null && !next && missing === 0 && vs.requested.length === 0 && !vs.can_watch && !vs.watched && !vs.marked_complete) return none
   const open = missing > 0 || vs.announced.length > 0 || vs.extras.length > 0
-  const markButton =
+  const mark =
     canMark && vs.marked_complete ? (
-      <button type="button" className="btn" disabled={complete.isPending} onClick={() => complete.mutate(false)}>
+      <button type="button" role="menuitem" className="menuitem" disabled={complete.isPending} onClick={() => complete.mutate(false)}>
         {t('req.complete.undo')}
       </button>
     ) : canMark && open ? (
-      <button type="button" className="btn" disabled={complete.isPending} onClick={() => complete.mutate(true)}>
+      <button type="button" role="menuitem" className="menuitem" disabled={complete.isPending} onClick={() => complete.mutate(true)}>
         <CheckIcon />
         {t('req.complete.mark')}
       </button>
     ) : null
   const nextDate = next ? formatRelease(next.date, lang) : ''
-  return (
-    <section className="vol-bar solo" aria-label={t('req.vol.section')}>
-      <div className="vol-bar-text">
-        {vs.total !== null ? <strong>{t('req.vol.have', { have, total: vs.total })}</strong> : <strong>{t('req.vol.onShelf', { count: onShelf })}</strong>}
-        {vs.total === null && <span className="muted small">{t('req.vol.noTotal')}</span>}
-        {next && (
-          <span className="muted small">
-            {nextDate ? t('req.vol.next', { number: next.number, date: nextDate }) : t('req.vol.announced')}
-          </span>
-        )}
-      </div>
-      <div className="vol-bar-ctl">
+  const shelf = (
+    <>
+      <div className="head-shelf" role="group" aria-label={t('req.vol.section')}>
+        <span className="head-have">
+          <span className={`head-dot${vs.total !== null ? (missing === 0 ? ' ok' : ' gap') : ''}`} aria-hidden="true" />
+          {vs.total !== null ? (
+            <>
+              <strong>{t('req.vol.haveNum', { have, total: vs.total })}</strong>
+              <span>{t('req.vol.haveRest')}</span>
+            </>
+          ) : (
+            <strong>{t('req.vol.onShelf', { count: onShelf })}</strong>
+          )}
+          {vs.total === null && <span className="muted small head-sub">{t('req.vol.noTotal')}</span>}
+          {next && <span className="muted small head-sub">{nextDate ? t('req.vol.next', { number: next.number, date: nextDate }) : t('req.vol.announced')}</span>}
+        </span>
         {vs.marked_complete ? (
-          <p className="vol-watch-note muted small">{t('req.complete.done')}</p>
+          <span className="muted small">{t('req.complete.done')}</span>
         ) : finishedGaps || (vs.finished && vs.complete) ? null : vs.can_watch ? (
-          <div className="vol-watch">
-            <span className="vol-watch-text">
-              <span id="vol-watch-label">{t('req.watch.label')}</span>
-              <span className="muted small">{t('req.watch.hint')}</span>
+          <span className="head-watch">
+            <span id="vol-watch-label" title={t('req.watch.hint')}>
+              {t('req.watch.label')}
             </span>
-            <button type="button" className="switch" role="switch" aria-checked={vs.watched} aria-labelledby="vol-watch-label" disabled={watch.isPending} onClick={() => watch.mutate(!vs.watched)} />
-          </div>
+            <span id="vol-watch-hint" className="head-sr">
+              {t('req.watch.hint')}
+            </span>
+            <button type="button" className="switch" role="switch" aria-checked={vs.watched} aria-labelledby="vol-watch-label" aria-describedby="vol-watch-hint" disabled={watch.isPending} onClick={() => watch.mutate(!vs.watched)} />
+          </span>
         ) : (
-          vs.watched && !(vs.finished && vs.complete) && <p className="vol-watch-note muted small">{t('req.watch.passive')}</p>
+          vs.watched && !(vs.finished && vs.complete) && <span className="muted small">{t('req.watch.passive')}</span>
         )}
         {missing > 0 && (
-          <button type="button" className="btn primary" disabled={busy} onClick={onRequestAll}>
+          <button type="button" className="btn" disabled={busy} onClick={onRequestAll}>
             {finishedGaps && <DownloadIcon size={16} />}
             {finishedGaps ? t('req.vol.loadMissing', { count: missing }) : t('req.vol.requestMissing', { n: missing })}
           </button>
         )}
-        {markButton}
       </div>
-      <p className="vol-bar-status" role="status">
+      <p className="head-status" role="status">
         {(watch.isError || complete.isError) && <span className="error">{t('req.watch.failed')}</span>}
         {error != null && <span className="error">{errorText(t, error)}</span>}
         {done && done.count > 0 && !error && <span className="ok">{t(done.pending ? 'req.vol.requestedDonePending' : 'req.vol.requestedDone', { count: done.count })}</span>}
       </p>
-    </section>
+    </>
   )
+  return { shelf, mark }
 }
