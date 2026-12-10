@@ -36,18 +36,32 @@ func (s *Service) SetBannerImage(ctx context.Context, seriesID int64, data []byt
 	if err != nil {
 		return bad("banner", "the image cannot be read")
 	}
-	return bannerError(library.SetUploadedBanner(ctx, s.DB, s.DataDir, seriesID, jpg))
+	err = bannerError(library.SetUploadedBanner(ctx, s.DB, s.DataDir, seriesID, jpg))
+	s.refreshFocus(ctx, seriesID)
+	return err
+}
+
+// refreshFocus works out where the motif of a new series picture is (the shelf crops around it). Failing only costs
+// the centred crop, so it is logged, not returned.
+func (s *Service) refreshFocus(ctx context.Context, seriesID int64) {
+	if _, err := library.RefreshBannerFocus(ctx, s.DB, s.DataDir, seriesID, s.log()); err != nil {
+		s.log().Warn("series picture focus failed", "series", seriesID, "err", err)
+	}
 }
 
 // RemoveBanner removes the series picture; the next source (a file in the folder, a picture made from a cover) takes over
 // at once, a provider's picture comes back with the next refresh.
 func (s *Service) RemoveBanner(ctx context.Context, seriesID int64) error {
-	return bannerError(library.RemoveBanner(ctx, s.DB, s.DataDir, seriesID, s.log()))
+	err := bannerError(library.RemoveBanner(ctx, s.DB, s.DataDir, seriesID, s.log()))
+	s.refreshFocus(ctx, seriesID)
+	return err
 }
 
 // GenerateBanner makes the series picture from the cover of a volume (bookID 0: the first one with a cover).
 func (s *Service) GenerateBanner(ctx context.Context, seriesID, bookID int64) error {
-	return bannerError(library.GenerateBanner(ctx, s.DB, s.DataDir, seriesID, bookID))
+	err := bannerError(library.GenerateBanner(ctx, s.DB, s.DataDir, seriesID, bookID))
+	s.refreshFocus(ctx, seriesID)
+	return err
 }
 
 // BannerInfo describes the picture of a series for the editor.

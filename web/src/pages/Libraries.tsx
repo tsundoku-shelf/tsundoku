@@ -11,6 +11,7 @@ import { LibrarySheet } from './LibrarySheet'
 import { OrganiseSheet } from './OrganiseSheet'
 import { AlertIcon, FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from './libraryIcons'
 import './conversions.css'
+import { LoadError } from '../components/LoadError'
 
 /** Admin page: create, edit, scan and remove libraries. */
 export default function Libraries() {
@@ -58,7 +59,7 @@ export default function Libraries() {
           </button>
         </div>
       </div>
-      {libs.isError && <p className="error">{t('errors.network')}</p>}
+      {libs.isError && <LoadError onRetry={() => void libs.refetch()} />}
       {scan.isError && <p className="error">{errorText(t, scan.error)}</p>}
 
       {libs.data && list.length > 0 && (

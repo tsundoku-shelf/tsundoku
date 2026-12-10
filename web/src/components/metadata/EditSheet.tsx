@@ -235,7 +235,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
         </div>
       </section>
 
-      {type === 'series' && entry.banner && <BannerSection id={id} banner={entry.banner} />}
+      {type === 'series' && entry.banner && <BannerSection id={id} title={String(form.title || title)} banner={entry.banner} />}
 
       <form
         id="edit-form"

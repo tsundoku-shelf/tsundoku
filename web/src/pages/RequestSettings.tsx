@@ -29,6 +29,7 @@ import {
   type TestResult,
 } from '../requests'
 import { errorText } from './errors'
+import { LoadError } from '../components/LoadError'
 
 /** Admin page: the connection to Prowlarr and to the download clients that requests use. */
 export default function RequestSettings() {
@@ -233,7 +234,7 @@ function Clients() {
         </button>
       </div>
       <PreferredProtocolSetting />
-      {list.isError && <p className="error">{t('errors.network')}</p>}
+      {list.isError && <LoadError onRetry={() => void list.refetch()} />}
       {toggle.isError && <p className="error">{errorText(t, toggle.error)}</p>}
       {list.data && list.data.length === 0 && <p className="muted prov-empty">{t('requests.clients.empty')}</p>}
       <ul className="prov-list">
@@ -542,7 +543,7 @@ function ImportCard() {
           <p>{t('requests.import.intro')}</p>
         </div>
       </div>
-      {q.isError && <p className="error">{t('errors.network')}</p>}
+      {q.isError && <LoadError onRetry={() => void q.refetch()} />}
       <div className="import-grid">
         {q.data &&
           (['book', 'manga', 'comic'] as const).map((k) => {

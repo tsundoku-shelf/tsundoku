@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router'
 import { ApiError } from './api'
+import { ServerDown } from './components/ServerDown'
+import { Splash } from './components/Splash'
 import { atLeast, useAuth } from './auth'
 import { lastUser, rememberUser } from './offline/session'
 import { useOffline } from './offline/store'
@@ -32,7 +33,6 @@ import Users from './pages/Users'
 const ReaderPage = lazy(() => import('./reader/ReaderPage'))
 
 export default function App() {
-  const { t } = useTranslation()
   const auth = useAuth()
   // The signed-in user's theme wins over the one cached on this device.
   const theme = auth.data?.user?.theme
@@ -55,25 +55,11 @@ export default function App() {
   // books of the last signed-in user the app opens as a small offline shell instead of an error.
   const { books } = useOffline()
   const previous = lastUser()
-  const unreachable = auth.isError && !(auth.error instanceof ApiError)
+  // A proxy answering 502-504 (app down) counts as unreachable too.
+  const unreachable = auth.isError && (!(auth.error instanceof ApiError) || [502, 503, 504].includes(auth.error.status))
   const offlineUser = unreachable && previous && books?.some((b) => b.userId === previous.id) ? previous : null
-  // When the connection is back, the auth state is fetched again and the normal app takes over.
-  useEffect(() => {
-    if (!unreachable) return
-    const retry = () => void auth.refetch()
-    window.addEventListener('online', retry)
-    return () => window.removeEventListener('online', retry)
-  }, [unreachable, auth])
-
-  if (auth.isPending || (unreachable && books === null)) return <main className="auth-page" aria-busy />
-  if (auth.isError && !offlineUser) {
-    return (
-      <main className="auth-page">
-        <p className="error">{t('errors.network')}</p>
-        <button onClick={() => auth.refetch()}>{t('actions.retry')}</button>
-      </main>
-    )
-  }
+  if (auth.isPending || (unreachable && books === null)) return <Splash />
+  if (auth.isError && !offlineUser) return <ServerDown checking={auth.isFetching} onRetry={() => void auth.refetch()} />
   let minLength = 0
   let sso: string | null = null
   if (!offlineUser && auth.data) {
@@ -92,7 +78,7 @@ export default function App() {
       <Route
         path="read/:bookId"
         element={
-          <Suspense fallback={<main className="auth-page" aria-busy />}>
+          <Suspense fallback={<Splash />}>
             <ReaderPage />
           </Suspense>
         }

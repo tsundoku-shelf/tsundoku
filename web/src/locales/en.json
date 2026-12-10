@@ -1336,6 +1336,19 @@
           "upload": "Own picture",
           "file": "From folder",
           "generated": "Made from cover"
+        },
+        "current": "Current picture",
+        "change": "Change picture",
+        "search": "Search providers",
+        "pick": {
+          "title": "Choose a series picture",
+          "intro": "Wide pictures that AniList and Kitsu offer for this series. A picture you choose is kept: scans and provider refreshes will not replace it.",
+          "query": "Search text",
+          "placeholder": "Title of the series",
+          "searching": "Asking the providers…",
+          "none": "No pictures found. Try another title.",
+          "use": "Use the picture from {{label}} ({{title}})",
+          "matched": "Matched"
         }
       },
       "locked": "Locked",
@@ -2155,5 +2168,22 @@
       "action": "Browse the library"
     },
     "banner": "You are offline. Books saved on this device can still be read."
+  },
+  "serverDown": {
+    "title": "Can't reach the server",
+    "body": "Tsundoku cannot reach the server right now. It may be restarting, or your device is offline.",
+    "checking": "Connecting…",
+    "offline": "Your device is offline. As soon as it is back online, this continues on its own.",
+    "countdown": "Next attempt in {{n}} s",
+    "waiting": "Trying again automatically soon.",
+    "retry": "Try again now",
+    "hint": "Tip: books you save on this device can also be read without the server."
+  },
+  "splash": {
+    "loading": "Loading…"
+  },
+  "loadError": {
+    "retry": "Try again",
+    "notFound": "Nothing found here."
   }
 }

@@ -41,6 +41,70 @@ func (a *metadataAPI) editRoutes(lib chi.Router) {
 	lib.Post("/series/{id}/banner", a.postBanner)
 	lib.Delete("/series/{id}/banner", a.deleteBanner)
 	lib.Post("/series/{id}/banner/generate", a.generateBanner)
+	// Choose the picture from what the providers offer: list offers, show one, take one.
+	lib.Get("/series/{id}/banner/candidates", a.bannerCandidates)
+	lib.Get("/series/{id}/banner/candidate-image", a.bannerCandidateImage)
+	lib.Post("/series/{id}/banner/choose", a.chooseBanner)
+}
+
+// bannerCandidateJSON is a picture a provider offers, with the address to show it from.
+type bannerCandidateJSON struct {
+	metadata.BannerOffer
+	// URL shows the picture through this server (the page only loads images from its own origin).
+	URL string `json:"url"`
+}
+
+// bannerCandidates lists the pictures the providers offer for the series; q (default: the series title) searches by text.
+func (a *metadataAPI) bannerCandidates(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.canSeeTarget(w, r, metadata.Target{Type: metadata.TargetSeries, ID: id}) {
+		return
+	}
+	offers, err := a.svc.BannerOffers(r.Context(), id, r.URL.Query().Get("q"))
+	if err != nil {
+		metadataError(w, err)
+		return
+	}
+	out := make([]bannerCandidateJSON, len(offers))
+	for i, o := range offers {
+		out[i] = bannerCandidateJSON{BannerOffer: o, URL: fmt.Sprintf("/api/v1/series/%d/banner/candidate-image?provider=%s&token=%s",
+			id, url.QueryEscape(o.Provider), url.QueryEscape(o.Token))}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+// bannerCandidateImage shows an offered picture; only pictures a provider offered in a recent search can be asked for.
+func (a *metadataAPI) bannerCandidateImage(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if !a.canSeeTarget(w, r, metadata.Target{Type: metadata.TargetSeries, ID: id}) {
+		return
+	}
+	q := r.URL.Query()
+	data, err := a.svc.BannerOfferImage(r.Context(), id, q.Get("provider"), q.Get("token"))
+	if err != nil {
+		metadataError(w, err)
+		return
+	}
+	writeCoverImage(w, r, data)
+}
+
+// chooseBanner makes an offered picture the series picture: {"provider": "anilist", "token": "..."}.
+func (a *metadataAPI) chooseBanner(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Provider string `json:"provider"`
+		Token    string `json:"token"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	a.bannerAction(w, r, func(id int64) error { return a.svc.ChooseBanner(r.Context(), id, in.Provider, in.Token) })
 }
 
 // bannerAction runs a change of the series picture and answers with the entry of the editor.

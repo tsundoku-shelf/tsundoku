@@ -322,3 +322,16 @@ func (c *Candidate) FillFrom(b *BookMetadata) {
 	c.Publisher, c.Language, c.Pages = b.Publisher, b.Language, b.PageCount
 	c.Series, c.SeriesIndex = b.SeriesName, b.SeriesIndex
 }
+
+// BannerHit is one wide picture a BannerLister offers.
+type BannerHit struct {
+	ExternalID string // the entry at the provider
+	Title      string
+	URL        string // the picture
+}
+
+// BannerLister is implemented by providers that can list the wide pictures of the entries matching a title, for the
+// manual choice in the series editor (BannerFinder only returns the one best fit).
+type BannerLister interface {
+	ListBanners(ctx context.Context, q Query) ([]BannerHit, error)
+}

@@ -14,6 +14,7 @@ import { engineFor, type BookSettings, type ComicSettings, type SettingsResponse
 import type { ReaderSettingsApi } from './useReaderSettings'
 import { useReaderSettings } from './useReaderSettings'
 import { useProgressSaver } from './useProgress'
+import { LoadError } from '../components/LoadError'
 
 const ComicReader = lazy(() => import('./comic/ComicReader'))
 const BookReader = lazy(() => import('./book/BookReader'))
@@ -67,8 +68,11 @@ export default function ReaderPage() {
     return (
       <div className="reader rd-fill" data-dark="false">
         <div className="rd-status">
-          <p>{failed instanceof ApiError && failed.status === 404 ? t('reader.notFound') : t('errors.network')}</p>
-          <button onClick={exit}>{t('reader.back')}</button>
+          <LoadError kind={failed instanceof ApiError && failed.status === 404 ? 'notFound' : 'network'} message={failed instanceof ApiError && failed.status === 404 ? t('reader.notFound') : undefined}>
+            <button type="button" className="btn" onClick={exit}>
+              {t('reader.back')}
+            </button>
+          </LoadError>
         </div>
       </div>
     )
