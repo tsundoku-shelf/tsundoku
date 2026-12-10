@@ -175,6 +175,9 @@ type Query struct {
 	ISBN         string // normalized ISBN-13 if known
 	Language     string // ISO 639-1, e.g. "de"
 	VolumeNumber *float64
+	// ExternalID is the provider's own ID of the entry the series is matched with, set only for BannerLister (the
+	// provider then lists the pictures of that entry first).
+	ExternalID string
 }
 
 // Candidate is a search result.
@@ -328,6 +331,8 @@ type BannerHit struct {
 	ExternalID string // the entry at the provider
 	Title      string
 	URL        string // the picture
+	// Matched marks a picture of (or reached from) the entry named by Query.ExternalID.
+	Matched bool
 }
 
 // BannerLister is implemented by providers that can list the wide pictures of the entries matching a title, for the
