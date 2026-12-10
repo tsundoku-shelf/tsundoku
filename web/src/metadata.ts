@@ -70,8 +70,22 @@ export type Candidate = {
   status?: string
   /** Series details: the volumes the provider lists. */
   volumes?: CandidateVolume[]
+  /** How well the evidence says this is the entry looked for, 0..1 ("Übereinstimmung"). */
   score: number
+  /** How much the record says about itself, 0..1; only orders hits of equal score. */
+  completeness?: number
+  /** Score plus a little for completeness; the order of the hits. Absent in matches stored before it existed. */
+  rank?: number
+  /** What each signal found out; unknown signals are not listed. */
+  reasons?: MatchReason[]
 }
+
+export type MatchSignal = 'title' | 'author' | 'year' | 'isbn' | 'language' | 'publisher' | 'volumes' | 'volume_number' | 'media' | 'agreement'
+export type MatchVerdict = 'match' | 'partial' | 'mismatch'
+export type MatchReason = { signal: MatchSignal; verdict: MatchVerdict }
+
+/** Orders hits best first: by rank (score plus completeness), else by score. */
+export const byRank = (x: Candidate, y: Candidate) => (y.rank ?? y.score) - (x.rank ?? x.score)
 
 export type CandidateVolume = { number: number; title?: string; year?: number }
 

@@ -1527,7 +1527,28 @@
         "ended": "Completed",
         "hiatus": "On hiatus",
         "cancelled": "Cancelled"
-      }
+      },
+      "reasons": "Why this hit",
+      "reasonLabel": "{{signal}}: {{verdict}}",
+      "reason": {
+        "title": "Title",
+        "author": "Author",
+        "year": "Year",
+        "isbn": "ISBN",
+        "language": "Language",
+        "publisher": "Publisher",
+        "volumes": "Volumes",
+        "volume_number": "Volume no.",
+        "media": "Type",
+        "agreement": "Other source"
+      },
+      "verdict": {
+        "match": "matches",
+        "partial": "partly matches",
+        "mismatch": "does not match"
+      },
+      "completeness": "Completeness",
+      "completenessLabel": "Completeness of the record: {{percent}} %"
     }
   },
   "libraries": {

@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
-import { base, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
+import { base, byRank, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import { Spinner } from '../busy'
 import { useOnce } from '../useOnce'
@@ -64,8 +64,8 @@ export function IdentifyDialog({
   // The language the server ranked for (the entry's own, else the UI language).
   const preferredLanguage = results.find((r) => r.data?.language)?.data?.language
   const merged = results.flatMap((r) => r.data?.items ?? [])
-  // Most relevant first; the scorer is the same for every provider, so the scores compare. A tie goes to the provider the person listed first.
-  merged.sort((x, y) => y.score - x.score || (rank.get(x.provider) ?? 0) - (rank.get(y.provider) ?? 0))
+  // Most relevant first; the scorer is the same for every provider, so the ranks compare (the score plus a little for a complete record). A tie goes to the provider the person listed first.
+  merged.sort((x, y) => byRank(x, y) || (rank.get(x.provider) ?? 0) - (rank.get(y.provider) ?? 0))
   const items = submitted == null ? undefined : merged
   const errors = results.flatMap((r, i) => (r.error ? [{ p: active[i], error: r.error }] : []))
 

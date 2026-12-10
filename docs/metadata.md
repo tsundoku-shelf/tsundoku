@@ -472,9 +472,43 @@ volume suffixes (`v01`, `Vol. 1`, `Volume 1`, `Band 1`, `Tome 1`, `#1`) and brac
 score (which tolerates typos per word and subtitles). All of this is implemented in Go without
 dependencies.
 
-**Score** (0 to 1): weighted title similarity (70 %), author overlap (20 %), year proximity (10 %).
-Signals that are unknown on either side are left out and the rest scaled up. An equal ISBN is certain
-(1.0). A poor title is never rescued by author and year.
+**Score** (0 to 1) rates evidence, not just similarity. The base is the weighted title similarity
+(70 %), author overlap (20 %) and year proximity (10 %); signals unknown on either side are left out
+and the rest scaled up. Title similarity is the best over the query's title and alternative titles
+against the candidate's title and alternative titles. Then:
+
+- **A missing signal confirms nothing.** If no signal besides the title positively matches, the score is
+  capped at **0.80** (soft cap `min(s, 0.6 + 0.2 s)`, so the order of title-only hits is kept).
+- **Positive signals:** equal ISBN (certain, score 1.0), author overlap of at least half, year within
+  one, library volume count within 20 % of the candidate's `series_count` (at least 2), equal publisher
+  (normalized: case, punctuation and Verlag/GmbH/AG/Inc/Ltd/LLC/S.A. dropped, equality or containment) or
+  an equal ISBN publisher prefix, equal language, equal volume number, and agreement of another provider.
+- **Contradictions weigh more than gaps:** known authors with no overlap x0.5 (names in another script
+  are not compared); a novel, light novel or audiobook format in a manga/comic library, or a manga in a
+  book library x0.6; a different volume number (book search) x0.6; more local volumes (or a higher
+  volume number) than the candidate's series has x0.8 when the series is ended or the library is more
+  than two ahead (a running series may have grown); language mismatch x0.85, unknown candidate language
+  x0.95 (see below). A standalone book standing in for a series x0.95. A poor title (< 0.5) is never
+  rescued by the rest.
+- **Local facts in the query:** volume count and highest volume number of the series, publisher (series,
+  else most common of its books), the ISBNs of the series' books (an equal ISBN of any volume is certain),
+  alternative titles.
+- **ISBN hints** (`isbn.go`): the registration group gives a language hint (978-3 de, 978-0/1 en, 978-2
+  fr, 978-84 es, 978-88 it, 978-90/94 nl, 978-4 ja, ...). It is a hint only: 978-3 covers Germany, Austria
+  and Switzerland. It serves as the candidate's language when it has none, and as the query language of
+  an entry without a language (after the usual fallbacks). The publisher prefix uses an embedded range
+  table of group 3 only (German registrant lengths); for other groups it is unknown, never "equal".
+- **Cross-provider agreement:** when several providers are searched for one entry (automatic matching),
+  a candidate that another provider confirms (shared ISBN, or same normalized title with overlapping
+  authors) gets one extra positive signal. The manual search asks one provider per request and does not
+  use it.
+- **Completeness and rank:** each candidate has `completeness` (0 to 1: summary, cover, authors,
+  publisher, year, pages, series and position, series count, status, language, ISBNs; a plot summary
+  counts more than a blurb where `summary_kind` is known). `rank = score + 0.05 x completeness` only
+  orders the hits (server and Identify dialog); the shown score and the auto-apply decision do not use
+  it. `reasons` lists per signal (`title`, `author`, `year`, `isbn`, `language`, `publisher`, `volumes`,
+  `volume_number`, `media`, `agreement`) a verdict `match`, `partial` or `mismatch`; unknown signals are
+  omitted. The hit rows show them as small chips and the completeness as a label with five segments.
 
 **Language.** The query language is the entry's own, else the most common language of its books; a
 manual search falls back to the UI language (`lang` parameter of `.../metadata/search`). If it and the
@@ -499,13 +533,32 @@ searches carry no language either.
 
 | Result | Condition | Status |
 |---|---|---|
-| applied automatically | best score at least **0.90** and at least **0.05** ahead of the runner-up, or the only ISBN match | `auto` |
+| applied automatically | best score at least **0.90**, title similarity at least **0.90**, at least one more positive signal, and at least **0.05** ahead of the runner-up; or the only ISBN match | `auto` |
 | needs review | best score at least **0.60** but not clearly ahead; the best 5 candidates are stored | `pending` |
 | nothing found | best score below **0.60** | `none` |
 
 Further statuses: `confirmed` (a person chose a candidate or entered an ID, or an ID was pinned) and
 `rejected` ("none of these"; never searched automatically again, a manual `set` overrides it).
-A match is stored per entry **and provider**, so several providers can contribute to one series.
+A match is stored per entry **and provider**, so several providers can contribute to one series. The
+best 5 candidates (with reasons, summary cut to 300 characters) stay with every decided match, also
+`auto`, `confirmed` and `rejected`, for the corpus below.
+
+### Match corpus: export and replay
+
+To measure a change of the scoring on real decisions, export the decided matches and replay them offline:
+
+- Admin API: `GET /api/v1/admin/metadata/match-corpus[?limit=N]`, or on the server
+  `tsundoku export-match-corpus [file]` (stdout without a file). The JSON has per case the query the
+  matcher builds now, the stored candidates and the label: `confirmed` (a person chose `external_id`, or
+  an ID was pinned), `rejected` ("none of these") or `auto` (applied by the matcher, unchecked, not
+  measured). Entries confirmed by hand in the Identify dialog carry the candidates of an earlier review
+  only; the corpus grows mostly from the review queue and from automatic matches. It contains titles
+  and authors of your library: check it before sharing.
+- Replay: put the file into `internal/metadata/testdata/match-corpus/` and run
+  `go test ./internal/metadata -run TestMatchCorpus -v`. The test logs the auto-apply share, the
+  auto-apply error rate, correct at rank 1 and correct in the top 5, and fails if more than 2 % of the
+  automatic matches are wrong. A case may set `"expect"` (`auto`, `pending`, `none`) to pin the decision;
+  `handmade.json` is a small hand-made corpus (editions, authors, media types, ISBNs, volume counts).
 
 ## Series through book search
 

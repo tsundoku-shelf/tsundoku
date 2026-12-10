@@ -1527,7 +1527,28 @@
         "ended": "abgeschlossen",
         "hiatus": "pausiert",
         "cancelled": "abgebrochen"
-      }
+      },
+      "reasons": "Warum dieser Treffer",
+      "reasonLabel": "{{signal}}: {{verdict}}",
+      "reason": {
+        "title": "Titel",
+        "author": "Autor",
+        "year": "Jahr",
+        "isbn": "ISBN",
+        "language": "Sprache",
+        "publisher": "Verlag",
+        "volumes": "Bände",
+        "volume_number": "Bandnr.",
+        "media": "Art",
+        "agreement": "Zweitquelle"
+      },
+      "verdict": {
+        "match": "passt",
+        "partial": "passt teilweise",
+        "mismatch": "passt nicht"
+      },
+      "completeness": "Vollständigkeit",
+      "completenessLabel": "Vollständigkeit des Eintrags: {{percent}} %"
     }
   },
   "libraries": {
