@@ -11,6 +11,7 @@ import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { errorText } from './errors'
 import { segStyle } from '../components/seg'
+import { LoadError } from '../components/LoadError'
 
 const KINDS: MediaKind[] = ['book', 'manga', 'comic']
 const providersKey = ['metadata', 'providers']
@@ -34,7 +35,7 @@ export default function MetadataSettings() {
       </div>
       <Jobs />
       <PlotSetting />
-      {providers.isError && <p className="error">{t('errors.network')}</p>}
+      {providers.isError && <LoadError onRetry={() => void providers.refetch()} />}
       <div className={`meta-cards${providers.data && libs.data && libs.data.length > 0 ? ' two' : ''}`}>
       {providers.data && (
         <section className="card" aria-labelledby="meta-providers">
@@ -92,7 +93,7 @@ function PlotSetting() {
     mutationFn: (v: boolean) => api<MetadataOptions>('PUT', '/metadata/settings', { prefer_plot_summaries: v }),
     onSuccess: (data) => qc.setQueryData(key, data),
   })
-  if (settings.isError) return <p className="error">{t('errors.network')}</p>
+  if (settings.isError) return <LoadError onRetry={() => void settings.refetch()} />
   if (!settings.data) return null
   const on = settings.data.prefer_plot_summaries
   return (

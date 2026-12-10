@@ -10,6 +10,7 @@ import { BookDetail, ReadButton, ReadToggle } from '../components/BookDetail'
 import { OfflineButton } from '../components/OfflineButton'
 import { bookMeta } from '../components/bookMeta'
 import { BackButton } from './BackButton'
+import { LoadError } from '../components/LoadError'
 
 /** Detail page of one volume or book: summary, metadata and reading progress. Reading starts from here. */
 export default function BookPage() {
@@ -52,7 +53,8 @@ export default function BookPage() {
           </div>
         )}
       </div>
-      {q.isError && <p className="error">{q.error instanceof ApiError && q.error.status === 404 ? t('book.notFound') : t('errors.network')}</p>}
+      {q.isError &&
+        (q.error instanceof ApiError && q.error.status === 404 ? <LoadError kind="notFound" message={t('book.notFound')} /> : <LoadError onRetry={() => void q.refetch()} />)}
       {book && (
         <BookDetail
           book={book}
