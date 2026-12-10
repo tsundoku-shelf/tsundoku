@@ -16,6 +16,7 @@ import { AlertIcon, RescanIcon, ShieldOkIcon } from './libraryIcons'
 import './libraries.css'
 import './conversion.css'
 import './conversions.css'
+import { useBackClose } from '../components/useBackClose'
 
 type Filter = 'all' | 'active' | 'failed' | 'done' | 'restored'
 const FILTERS: Filter[] = ['all', 'active', 'failed', 'done', 'restored']
@@ -291,6 +292,7 @@ function ConfirmRestore({ job, busy, error, onCancel, onConfirm }: { job: Conver
 function RestoreDialog({ job: j, busy, error, onCancel, onConfirm }: { job: Conversion; busy: boolean; error: unknown; onCancel: () => void; onConfirm: () => void }) {
   const { t } = useTranslation()
   const root = useRef<HTMLDivElement>(null)
+  useBackClose(true, onCancel)
   const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
   return (
     <motion.div className="lb-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>

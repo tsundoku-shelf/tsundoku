@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { segStyle } from '../../components/seg'
 import { IconClose, IconSearch } from '../icons'
 import type { FlatToc, SearchGroup } from './controller'
+import { useBackClose } from '../../components/useBackClose'
 
 const EASE = [0.2, 0.8, 0.2, 1] as const
 
@@ -68,6 +69,7 @@ export function TocContent({ items, currentId, onSelect, onClose, open, totalPag
 /** Side drawer with the table of contents; bookmarks and notes are placeholders for now. */
 export function TocDrawer({ open, onClose, items, currentId, onSelect }: { open: boolean; onClose: () => void; items: FlatToc[]; currentId: number | null; onSelect: (item: FlatToc) => void }) {
   const { t } = useTranslation()
+  useBackClose(open, onClose)
   return (
     <AnimatePresence>
       {open && (
@@ -97,6 +99,7 @@ export function SearchPanel({
   onClear: () => void
 }) {
   const { t } = useTranslation()
+  useBackClose(open, onClose)
   const [query, setQuery] = useState('')
   const [groups, setGroups] = useState<SearchGroup[]>([])
   const [progress, setProgress] = useState<number | null>(null)

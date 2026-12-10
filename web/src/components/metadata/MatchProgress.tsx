@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
 import { base, entryChanges, entryKey, useTargetJob, type Candidate, type MetadataEntry, type TargetType } from '../../metadata'
+import { useBackClose } from '../useBackClose'
 
 /** What the edit sheet remembers about a chosen match. */
 export type MatchRun = {
@@ -165,6 +166,7 @@ function MatchModal({
   const { t } = useTranslation()
   const reduce = useReducedMotion()
   const root = useRef<HTMLDivElement>(null)
+  useBackClose(true, onClose)
   const [coverOk, setCoverOk] = useState(true)
   const [showDetails, setShowDetails] = useState(false)
   // The technical text, for the "Details" disclosure.

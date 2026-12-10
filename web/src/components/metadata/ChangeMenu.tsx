@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { PencilIcon } from '../icons'
+import { useBackClose } from '../useBackClose'
 
 export type ChangeItem = { id: string; icon: ReactNode; label: string; description: string; onSelect: () => void; disabled?: boolean }
 
@@ -13,6 +14,7 @@ export function ChangeMenu({ items, onClick, disabled, label }: { items?: Change
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const menuId = useId()
+  useBackClose(open, () => setOpen(false))
   // The menu is fixed to the viewport (in the body), so no scrolling column or the edges of the sheet can clip it.
   const [pos, setPos] = useState<CSSProperties>({})
 

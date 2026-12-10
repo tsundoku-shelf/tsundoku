@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { CloseIcon } from './icons'
 import { lockScroll } from './scrollLock'
+import { useBackClose } from './useBackClose'
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
@@ -34,6 +35,8 @@ export function Sheet({
   stacked?: boolean
   className?: string
 }) {
+  // Taken back as soon as `open` turns false, not only after the exit animation.
+  useBackClose(open, onClose)
   // In the body, so a transformed page transition above cannot become the containing block.
   return createPortal(<AnimatePresence>{open && <Panel title={title} subtitle={subtitle} headerExtra={headerExtra} onClose={onClose} footer={footer} stacked={stacked} className={className}>{children}</Panel>}</AnimatePresence>, document.body)
 }

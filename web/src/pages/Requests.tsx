@@ -35,6 +35,7 @@ import {
   watchedKey,
 } from '../requests'
 import { errorText } from './errors'
+import { useBackClose } from '../components/useBackClose'
 
 type TypeChoice = 'all' | RequestKind
 
@@ -513,6 +514,7 @@ function Progress({ value, paused }: { value: number; paused: boolean }) {
 function RowMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
+  useBackClose(open, () => setOpen(false))
   useEffect(() => {
     if (!open) return
     const away = (e: MouseEvent) => {
