@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useBackClose } from './useBackClose'
 
 export type SelectOption = {
   value: string
@@ -87,6 +88,8 @@ export function Select({ value, onChange, options, id, disabled, size = 'field',
     if (o && o.value !== value) onChange(o.value)
     close(refocus)
   }
+
+  useBackClose(open, () => close())
 
   const place = useCallback(() => {
     const t = trigger.current

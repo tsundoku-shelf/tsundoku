@@ -9,6 +9,7 @@ import { IconClose } from '../icons'
 import type { WordHit } from './controller'
 import { posLabel, tagLabel } from './dictionaryLabels'
 import { targetLang, translationsReady, useDictionaries } from './useHints'
+import { useBackClose } from '../../components/useBackClose'
 
 const SHOWN = 3
 const GAP = 10
@@ -57,6 +58,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
     retry: false,
     staleTime: 5 * 60_000,
   })
+  useBackClose(true, onClose)
   const [more, setMore] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<Place | null>(null)

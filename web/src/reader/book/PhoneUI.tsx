@@ -5,6 +5,7 @@ import type { BookSettings, Scope } from '../settings'
 import type { ReaderSettingsApi } from '../useReaderSettings'
 import { segStyle } from '../../components/seg'
 import { sheetHeights } from './style'
+import { useBackClose } from '../../components/useBackClose'
 
 export type Snap = 'closed' | 'half' | 'full'
 /**
@@ -13,6 +14,7 @@ export type Snap = 'closed' | 'half' | 'full'
  */
 export function Sheet({ snap, onSnap, snaps, viewH, label, top, children }: { snap: Snap; onSnap: (s: Snap) => void; snaps: Snap[]; viewH: number; label: string; top: ReactNode; children: ReactNode }) {
   const { t } = useTranslation()
+  useBackClose(snap !== 'closed', () => onSnap('closed'))
   const el = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; y0: number; base: number; last: number; t: number; v: number; moved: boolean } | null>(null)
   const heights = sheetHeights(viewH)

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import './actionmenu.css'
+import { useBackClose } from './useBackClose'
 
 const OpenContext = createContext(false)
 
@@ -19,6 +20,7 @@ export function ActionMenu({ label, children }: { label: string; children: React
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const id = useId()
+  useBackClose(open, () => setOpen(false))
 
   const place = useCallback(() => {
     const b = button.current

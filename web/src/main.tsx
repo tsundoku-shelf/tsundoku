@@ -1,5 +1,7 @@
 // First, so that the browser's install prompt event is caught before the app has started.
 import './pwa/install'
+// Also early: its popstate listener must be registered before the router's.
+import './components/useBackClose'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'

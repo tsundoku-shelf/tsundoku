@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { errorText } from '../pages/errors'
+import { useBackClose } from './useBackClose'
 
 export type PickerSeries = { id: number; title: string; book_count: number; author: string | null; next_number: number }
 export type SeriesChoice = { kind: 'existing'; series: PickerSeries } | { kind: 'new'; title: string }
@@ -93,6 +94,8 @@ export function SeriesCombobox({
     setActive(Math.max(0, rows.findIndex((r) => r.key === selectedKey)))
     setOpen(true)
   }
+
+  useBackClose(open, () => close())
 
   const place = () => {
     const w = wrap.current

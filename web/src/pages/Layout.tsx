@@ -6,10 +6,11 @@ import { recallScroll } from '../components/shelf/scrollMemory'
 import type { User } from '../api'
 import { AccountMenu } from '../components/AccountMenu'
 import { Logo } from '../components/Logo'
+import { healScrollLock } from '../components/scrollLock'
 
 export default function Layout({ user }: { user: User }) {
   const { t } = useTranslation()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const nav = useNavigationType()
 
   // Block body on purpose: newer browsers return a Promise from scrollTo, and React would call a
@@ -21,6 +22,11 @@ export default function Layout({ user }: { user: User }) {
     // Only a new page scrolls to the top, not a change of the query string.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
+
+  // A route change must never leave the page locked by a dialog that is gone.
+  useEffect(() => {
+    healScrollLock()
+  }, [pathname, search])
 
   // A series belongs to the library, so keep that entry highlighted there too.
   const inLibrary = pathname.startsWith('/library') || pathname.startsWith('/series')
