@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/convert"
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/convert"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // Status is the state of the last apply of a library.

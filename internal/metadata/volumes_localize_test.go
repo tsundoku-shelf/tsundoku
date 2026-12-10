@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
 )
 
 func f64(f float64) *float64 { return &f }

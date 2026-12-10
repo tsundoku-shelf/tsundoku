@@ -1,6 +1,6 @@
 services:
   tsundoku:
-    image: ghcr.io/jeansy91/tsundoku:latest
+    image: ghcr.io/tsundoku-shelf/tsundoku:latest
     build: .
     container_name: tsundoku
     ports:

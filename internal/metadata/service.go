@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/secrets"
-	"github.com/Jeansy91/tsundoku/internal/writeback"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/writeback"
 )
 
 // Service runs the metadata jobs in the background and offers what the HTTP API needs. Everything

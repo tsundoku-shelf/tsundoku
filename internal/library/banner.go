@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // Sources of a series picture (series.banner_source), best first: an upload from the series editor, a picture file in the

@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // queryer is what *sql.DB and *sql.Tx have in common.

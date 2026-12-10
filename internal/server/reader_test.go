@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 // readerFixture has library 1 (comic, with a CBZ, a CBR and an EPUB-ish file) and library 2 (book,

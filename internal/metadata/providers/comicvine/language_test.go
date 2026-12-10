@@ -6,9 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers/comicvine"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers/comicvine"
 )
 
 // Two editions of Bleach, modelled on ComicVine's entries: the German one has no language field, only

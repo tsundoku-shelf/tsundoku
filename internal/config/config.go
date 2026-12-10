@@ -4,7 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
-	"github.com/Jeansy91/tsundoku/internal/dictionary"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary"
 	"net/netip"
 	"net/url"
 	"os"

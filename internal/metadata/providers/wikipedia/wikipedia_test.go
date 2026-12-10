@@ -11,9 +11,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers/wikipedia"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers/wikipedia"
 )
 
 // The fixtures reproduce the structure of the Wikipedia and Wikidata answers as captured in a browser

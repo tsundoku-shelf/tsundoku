@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 )
 
 func TestTOTPLogin(t *testing.T) {

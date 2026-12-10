@@ -8,7 +8,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 func pngOf(t *testing.T, img image.Image) []byte {

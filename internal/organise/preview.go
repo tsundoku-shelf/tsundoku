@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Jeansy91/tsundoku/internal/convert"
-	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/convert"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
 // Example is a book named with the templates being edited.

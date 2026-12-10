@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 const opf2 = `<?xml version="1.0" encoding="UTF-8"?>

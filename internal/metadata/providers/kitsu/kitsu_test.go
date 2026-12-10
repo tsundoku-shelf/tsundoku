@@ -8,9 +8,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers/kitsu"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers/kitsu"
 )
 
 // The answers have the shape of Kitsu's JSON:API (kitsu.io/api/edge/manga?filter[text]=...); written by hand, not captured

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // testdata/series.html reproduces the structure of /series/45175-harry-potter as captured on

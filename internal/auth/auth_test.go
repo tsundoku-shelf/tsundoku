@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 func TestPasswordHash(t *testing.T) {

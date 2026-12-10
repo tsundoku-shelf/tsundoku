@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // bookEmbed builds what the file of a book should say from the database.

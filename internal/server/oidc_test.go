@@ -16,7 +16,7 @@ import (
 
 	jose "github.com/go-jose/go-jose/v4"
 
-	"github.com/Jeansy91/tsundoku/internal/config"
+	"github.com/tsundoku-shelf/tsundoku/internal/config"
 )
 
 // fakeIdP is a minimal OpenID Connect provider: discovery, JWKS, token and userinfo endpoints.

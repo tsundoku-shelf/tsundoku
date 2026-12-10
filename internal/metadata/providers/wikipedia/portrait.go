@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Portraits of authors: the picture (P18) of the Wikidata item of the person, served by Wikimedia Commons as a

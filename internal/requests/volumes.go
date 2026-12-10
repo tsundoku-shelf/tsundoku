@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Stage 5: which volumes of a series are missing, requested or announced. See docs/requests.md.

@@ -16,12 +16,12 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/Jeansy91/tsundoku/internal/version"
+	"github.com/tsundoku-shelf/tsundoku/internal/version"
 )
 
 // UserAgent is sent with every request to a provider.
 func UserAgent() string {
-	return "Tsundoku/" + version.Version + " (+https://github.com/Jeansy91/tsundoku)"
+	return "Tsundoku/" + version.Version + " (+https://github.com/tsundoku-shelf/tsundoku)"
 }
 
 // HTTPError is a response with an error status. Temporary errors (5xx, 408) are worth retrying

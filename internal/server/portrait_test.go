@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
-	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
 func portraitPNG(w, h int) []byte {

@@ -16,7 +16,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 )
 
 // Session cookie names. Over HTTPS the __Host- prefix makes the browser insist on Secure, Path=/

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers/anilist"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers/anilist"
 )
 
 // The staff fixtures have the shape of AniList's Page { staff } answer (2026-12-09); the second and third entry of the first one are

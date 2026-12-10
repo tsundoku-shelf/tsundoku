@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // originalsDir is where the originals of converted files are kept.

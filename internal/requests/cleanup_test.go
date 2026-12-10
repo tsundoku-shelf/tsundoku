@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 func TestRemoveEmptyDirsClimbsToTheCategoryFolderOnly(t *testing.T) {

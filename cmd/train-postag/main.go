@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/dictionary/postag"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary/postag"
 )
 
 var tuning postag.TrainOptions

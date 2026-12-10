@@ -6,8 +6,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 var red = color.RGBA{200, 30, 30, 255}

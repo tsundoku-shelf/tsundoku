@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // specVersion is part of every spec hash; raise it when the way metadata is written changes, so

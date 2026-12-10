@@ -52,6 +52,6 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/jeansy91/tsundoku:latest
+          tags: ghcr.io/tsundoku-shelf/tsundoku:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max

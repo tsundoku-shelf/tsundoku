@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/writeback"
+	"github.com/tsundoku-shelf/tsundoku/internal/writeback"
 )
 
 func TestLibraryWritebackSettingAndAction(t *testing.T) {

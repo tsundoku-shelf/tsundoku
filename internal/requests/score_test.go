@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 var scoreNow = time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)

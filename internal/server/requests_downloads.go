@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Jeansy91/tsundoku/internal/requests"
+	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 )
 
 // Searching the indexers and downloading, for librarians and admins: the list of releases found,

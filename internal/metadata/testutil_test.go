@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 func openDB(t testing.TB) (*sql.DB, string) {

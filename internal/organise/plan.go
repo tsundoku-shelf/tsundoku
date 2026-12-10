@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Jeansy91/tsundoku/internal/convert"
-	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/convert"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
 // Kinds of an Item.

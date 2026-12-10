@@ -13,8 +13,8 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/version"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/version"
 )
 
 // fakeClock lets tests run through Retry-After and backoff without waiting.
@@ -59,7 +59,7 @@ func TestClientUserAgent(t *testing.T) {
 	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
-	want := "Tsundoku/" + version.Version + " (+https://github.com/Jeansy91/tsundoku)"
+	want := "Tsundoku/" + version.Version + " (+https://github.com/tsundoku-shelf/tsundoku)"
 	if got != want {
 		t.Errorf("User-Agent = %q, want %q", got, want)
 	}

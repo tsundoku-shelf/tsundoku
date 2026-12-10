@@ -5,7 +5,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Fake is a Provider that serves metadata from memory. Searching returns every entry whose title is

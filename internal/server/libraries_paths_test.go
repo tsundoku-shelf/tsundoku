@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 func quoteJSON(v ...string) string {

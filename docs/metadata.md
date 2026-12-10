@@ -751,7 +751,7 @@ All providers use one HTTP client wrapper:
   made while such a long pause is on fail at once instead of sleeping. Other temporary errors (5xx, network) are retried with exponential backoff and
   jitter (1 s, 2 s, 4 s, ... up to 30 s, 3 retries). 4xx errors are not retried.
 - **Timeouts**: 30 seconds per request, responses over 16 MiB are refused.
-- **User-Agent**: `Tsundoku/<version> (+https://github.com/Jeansy91/tsundoku)`.
+- **User-Agent**: `Tsundoku/<version> (+https://github.com/tsundoku-shelf/tsundoku)`.
 - **Cache**: responses are stored in `metadata_cache` for 24 hours by default (`cache_ttl_hours`
   setting; `0` disables caching; "not found" is kept 1/8 of that, at least a minute). The key is a
   SHA-256 of method, normalized URL and body. Headers are never part of it, and providers name the

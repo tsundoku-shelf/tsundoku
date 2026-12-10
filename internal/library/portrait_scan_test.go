@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 // A portrait in the author folder (author.*, portrait.*, folder.*) becomes the author's portrait and is not read again while it

@@ -14,7 +14,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	qrcode "github.com/skip2/go-qrcode"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 )
 
 // Cookies that carry the id of a pending ceremony between two steps. They are only sent to the

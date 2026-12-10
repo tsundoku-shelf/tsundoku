@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/version"
+	"github.com/tsundoku-shelf/tsundoku/internal/version"
 )
 
 // ErrorCode says what went wrong when talking to Prowlarr or a download client, so the web UI can

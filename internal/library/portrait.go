@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
-	"github.com/Jeansy91/tsundoku/internal/nfo"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/nfo"
 )
 
 // PortraitWidth is the width author portraits are scaled down to (they are shown at most 150 CSS pixels wide).

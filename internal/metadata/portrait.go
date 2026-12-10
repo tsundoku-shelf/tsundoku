@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
 // Author portraits. A portrait found in the author folder (the scanner reads it) or uploaded by a librarian always

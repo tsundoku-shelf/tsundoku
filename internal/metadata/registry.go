@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
 // ErrUnknownProvider is returned for provider IDs nobody registered.

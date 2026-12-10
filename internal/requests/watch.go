@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Watched series: new volumes are requested by the system once they are released. See docs/requests.md.

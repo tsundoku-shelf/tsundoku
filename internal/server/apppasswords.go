@@ -9,7 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 )
 
 // App passwords are per-device secrets for clients that cannot sign in the normal way (OPDS

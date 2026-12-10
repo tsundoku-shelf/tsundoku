@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/text/cases"
 
-	"github.com/Jeansy91/tsundoku/internal/dictionary/postag"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary/postag"
 )
 
 // Word hints: a short explanation for rare words, shown above them in the reader ("Word Wise").

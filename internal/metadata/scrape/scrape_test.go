@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/scrape"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/scrape"
 )
 
 const page = `<html><body><div id="a" class="x y"><span>von</span><a href="/author/1">J.K. Rowling</a><p>One</p><p>Two <b>b</b>c</p>

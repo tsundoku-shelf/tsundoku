@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Client returns a client for provider tests: no rate limit, no cache, no real sleeping between

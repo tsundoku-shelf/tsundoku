@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Author photos: covers.openlibrary.org/a/olid/<id>-L.jpg. The author is found by the Open Library ID of the NFO, or by
