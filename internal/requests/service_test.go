@@ -598,3 +598,77 @@ func TestQueries(t *testing.T) {
 		}
 	}
 }
+
+func TestDismissHidesFinishedRequestsOnly(t *testing.T) {
+	f := newFixture(t, false)
+	c := ctx(t)
+	if _, err := f.store.DB.Exec(`INSERT INTO users (username, password_hash, role) VALUES ('other', 'x', 'reader')`); err != nil {
+		t.Fatal(err)
+	}
+	var other int64
+	if err := f.store.DB.QueryRow(`SELECT id FROM users WHERE username = 'other'`).Scan(&other); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`INSERT INTO libraries (id, name, root_path, kind) VALUES (1, 'M', '/m', 'manga')`,
+		`INSERT INTO series (id, library_id, title) VALUES (1, 1, 'S')`} {
+		if _, err := f.store.DB.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(user int64, vol float64, status Status) int64 {
+		t.Helper()
+		res, err := f.store.DB.Exec(`INSERT INTO requests (user_id, media_type, title, volume, status) VALUES (?, 'book', 'T', ?, ?)`, user, vol, string(status))
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := res.LastInsertId()
+		return id
+	}
+	done1, done2 := add(f.user, 1, StatusAvailable), add(other, 2, StatusDenied)
+	failed, active := add(f.user, 3, StatusFailed), add(f.user, 4, StatusPending)
+
+	if err := f.store.Dismiss(c, active, nil); err != ErrConflict {
+		t.Fatalf("active: %v", err)
+	}
+	if err := f.store.Dismiss(c, done2, &f.user); err != ErrNotFound {
+		t.Fatalf("someone else's: %v", err)
+	}
+	if err := f.store.Dismiss(c, 9999, nil); err != ErrNotFound {
+		t.Fatalf("missing: %v", err)
+	}
+	if err := f.store.Dismiss(c, done1, &f.user); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Dismiss(c, done1, &f.user); err != ErrNotFound {
+		t.Fatalf("twice: %v", err)
+	}
+	if l, _ := f.store.List(c, FilterDone, nil); len(l) != 1 || l[0].ID != done2 {
+		t.Fatalf("list: %+v", l)
+	}
+	if cnt, _ := f.store.Counts(c, nil); cnt[FilterDone] != 1 || cnt[FilterFailed] != 1 || cnt[FilterOpen] != 1 {
+		t.Fatalf("counts: %v", cnt)
+	}
+
+	if _, err := f.store.DismissFinished(c, FilterOpen, nil); err == nil {
+		t.Fatal("open must not be clearable")
+	}
+	if n, err := f.store.DismissFinished(c, FilterDone, nil); err != nil || n != 1 {
+		t.Fatalf("bulk: %d %v", n, err)
+	}
+	if cnt, _ := f.store.Counts(c, nil); cnt[FilterDone] != 0 || cnt[FilterFailed] != 1 || cnt[FilterOpen] != 1 {
+		t.Fatalf("counts after bulk: %v", cnt)
+	}
+	if n, _ := f.store.DismissFinished(c, FilterFailed, &other); n != 0 {
+		t.Fatalf("other user's failed: %d", n)
+	}
+	_ = failed
+
+	// The watcher still remembers the volumes.
+	if _, err := f.store.DB.Exec(`UPDATE requests SET series_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	ever, err := f.store.EverRequested(c, 1)
+	if err != nil || !ever[1] || !ever[2] || !ever[3] {
+		t.Fatalf("ever requested: %v %v", ever, err)
+	}
+}

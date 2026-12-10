@@ -27,7 +27,9 @@ func (a *requestsAPI) itemRoutes(r chi.Router) {
 	r.Get("/requests/cover", a.cover)
 	r.Get("/requests", a.list)
 	r.Post("/requests", a.create)
+	r.Post("/requests/dismiss", a.dismissFinished)
 	r.Post("/requests/{id}/cancel", a.cancel)
+	r.Post("/requests/{id}/dismiss", a.dismiss)
 	staff := r.With(requireRole(auth.RoleLibrarian))
 	staff.Post("/requests/{id}/approve", a.approve)
 	staff.Post("/requests/{id}/deny", a.deny)
@@ -596,4 +598,41 @@ func (a *requestsAPI) cancel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.transition(w, r, from, requests.StatusCancelled, false, "")
+}
+
+// dismiss hides one finished request from the lists. Readers may only hide their own.
+func (a *requestsAPI) dismiss(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := a.store.Dismiss(r.Context(), id, a.ownerOnly(r)); err != nil {
+		requestsError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// dismissFinished hides all finished requests of a filter ("done" or "failed"); readers' own only.
+func (a *requestsAPI) dismissFinished(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Filter string `json:"filter"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	n, err := a.store.DismissFinished(r.Context(), in.Filter, a.ownerOnly(r))
+	if err != nil {
+		requestsError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"dismissed": n})
+}
+
+// ownerOnly is the user whose requests the caller may touch: nil for staff, who may touch all.
+func (a *requestsAPI) ownerOnly(r *http.Request) *int64 {
+	if u := currentUser(r); !isStaff(u) {
+		return &u.ID
+	}
+	return nil
 }

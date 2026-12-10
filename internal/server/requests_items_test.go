@@ -365,3 +365,40 @@ func TestRequestsSearchMergesEditions(t *testing.T) {
 		t.Fatalf("items: %+v", r.Items)
 	}
 }
+
+func TestRequestsDismiss(t *testing.T) {
+	_, admin, librarian, _, reader := metadataFixture(t)
+	mk := func(c *client, title string) int64 {
+		return decodeJSON[createResp](t, c.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"`+title+`"}`, http.StatusCreated)).Request.ID
+	}
+	path := func(id int64, what string) string { return "/api/v1/requests/" + itoa(id) + "/" + what }
+	a, b, active := mk(reader, "Emma"), mk(reader, "Ulysses"), mk(reader, "Dune")
+	other := mk(librarian, "Saga")
+	librarian.mustDo("POST", path(a, "deny"), "", http.StatusOK)
+	librarian.mustDo("POST", path(b, "deny"), "", http.StatusOK)
+	librarian.mustDo("POST", path(other, "cancel"), "", http.StatusOK)
+
+	reader.mustDo("POST", path(active, "dismiss"), "", http.StatusConflict)
+	reader.mustDo("POST", path(other, "dismiss"), "", http.StatusNotFound)
+	reader.mustDo("POST", path(a, "dismiss"), "", http.StatusOK)
+	reader.mustDo("POST", path(a, "dismiss"), "", http.StatusNotFound)
+	if l := listReqs(t, reader, "done"); len(l.Items) != 1 || l.Counts["done"] != 1 {
+		t.Fatalf("after dismiss: %+v", l)
+	}
+	reader.mustDo("POST", "/api/v1/requests/dismiss", `{"filter":"open"}`, http.StatusBadRequest)
+	// A reader clears only their own; the librarian's cancelled request stays.
+	r := decodeJSON[map[string]int](t, reader.mustDo("POST", "/api/v1/requests/dismiss", `{"filter":"done"}`, http.StatusOK))
+	if r["dismissed"] != 1 {
+		t.Fatalf("reader bulk: %v", r)
+	}
+	if l := listReqs(t, admin, "done"); len(l.Items) != 1 || l.Items[0].ID != other {
+		t.Fatalf("admin done: %+v", l)
+	}
+	r = decodeJSON[map[string]int](t, admin.mustDo("POST", "/api/v1/requests/dismiss", `{"filter":"done"}`, http.StatusOK))
+	if r["dismissed"] != 1 {
+		t.Fatalf("admin bulk: %v", r)
+	}
+	if l := listReqs(t, admin, "open"); len(l.Items) != 1 || l.Counts["done"] != 0 {
+		t.Fatalf("open stays: %+v", l)
+	}
+}

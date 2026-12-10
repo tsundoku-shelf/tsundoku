@@ -169,6 +169,14 @@ state answers 409. Creating a request for an item that already has an active one
 same ISBN, or same normalized title and author for the same volume) returns the existing one with
 HTTP 200 and `created: false`; a new one answers 201.
 
+### Clearing finished requests
+
+Finished requests (`available`, `denied`, `cancelled`, `failed`) can be removed from the list one by one
+or all at once ("Clear finished" on the Done tab). This only hides them: the row stays with
+`dismissed_at` set (migration `0036_request_dismissed.sql`), the lists and counts skip it, and imported
+books stay in the library. The series watcher still remembers the volume as asked for, so it does not
+request it again. Active requests cannot be hidden.
+
 ### API
 
 | Method and path | Purpose |
@@ -180,6 +188,8 @@ HTTP 200 and `created: false`; a new one answers 201.
 | `POST /requests/{id}/approve` | librarian, admin |
 | `POST /requests/{id}/deny` | librarian, admin; optional `{"reason": "..."}` |
 | `POST /requests/{id}/cancel` | owner or librarian, admin |
+| `POST /requests/{id}/dismiss` | hide a finished request; owner or librarian, admin; 409 while active |
+| `POST /requests/dismiss` | `{"filter": "done"}` (or `"failed"`) hides all of them, answers `{"dismissed": n}`; readers: their own, librarians and admins: everyone's |
 
 Each item also says what the caller may do (`can_approve`, `can_deny`, `can_cancel`). Table
 `requests` is in migration `0014_request_items.sql`; `decided_by` and `decided_at` record who approved or
