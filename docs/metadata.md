@@ -16,6 +16,14 @@ first: an upload or a choice from the provider offers (see below), a picture fil
 libraries, a band cut from a cover. Scans and metadata refreshes only replace a picture by a better source. See
 "Series pictures" in scanning.md.
 
+**AniList banners come from the anime adaptation.** Most AniList manga entries have no `bannerImage`; their anime
+adaptations do. When the matched manga has none, the series record takes the banner of its related media (relations
+ADAPTATION, ALTERNATIVE, SOURCE, PARENT, SEQUEL, PREQUEL; anime and manga), adaptations first, then the main TV series
+before movies and OVAs. The picker lists the entry's own banner and each related banner as its own offer, titled with
+where it comes from (e.g. "Attack on Titan (Anime, TV)"), at most 10, without repeated pictures. If the series is matched
+with AniList, that entry is fetched by its stored ID and listed first as "matched"; then come the title search results
+(the original and alternative titles of the series are tried in turn if the title finds nothing).
+
 **Choosing a picture from the providers.** In the edit dialog, "Search providers" lists the pictures the enabled providers
 offer for the series: the picture of the entry the series is matched with (if any), plus the pictures of the entries the
 series title finds (or the text typed into the search field). AniList and Kitsu implement `metadata.BannerLister` for
@@ -472,19 +480,93 @@ volume suffixes (`v01`, `Vol. 1`, `Volume 1`, `Band 1`, `Tome 1`, `#1`) and brac
 score (which tolerates typos per word and subtitles). All of this is implemented in Go without
 dependencies.
 
-**Score** (0 to 1): weighted title similarity (70 %), author overlap (20 %), year proximity (10 %).
-Signals that are unknown on either side are left out and the rest scaled up. An equal ISBN is certain
-(1.0). A poor title is never rescued by author and year.
+**Score** (0 to 1) rates evidence, not just similarity. The base is the weighted title similarity
+(70 %), author overlap (20 %) and year proximity (10 %); signals unknown on either side are left out
+and the rest scaled up. Title similarity is the best over the query's title and alternative titles
+against the candidate's title and alternative titles. Then:
+
+- **A missing signal confirms nothing.** If no signal besides the title positively matches, the score is
+  capped at **0.80** (soft cap `min(s, 0.6 + 0.2 s)`, so the order of title-only hits is kept).
+- **Positive signals:** equal ISBN (certain, score 1.0), author overlap of at least half, year within
+  one, library volume count within 20 % of the candidate's `series_count` (at least 2), equal publisher
+  (normalized: case, punctuation and Verlag/GmbH/AG/Inc/Ltd/LLC/S.A. dropped, equality or containment) or
+  an equal ISBN publisher prefix, equal language, equal volume number, and agreement of another provider.
+- **Contradictions weigh more than gaps:** known authors with no overlap x0.5 (names in another script
+  are not compared); a novel, light novel or audiobook format in a manga/comic library, or a manga in a
+  book library x0.6; a different volume number (book search) x0.6; more local volumes (or a higher
+  volume number) than the candidate's series has x0.8 when the series is ended or the library is more
+  than two ahead (a running series may have grown); language mismatch x0.85, unknown candidate language
+  x0.95 (see below). A standalone book standing in for a series x0.95. A poor title (< 0.5) is never
+  rescued by the rest.
+- **Local facts in the query:** volume count and highest volume number of the series, publisher (series,
+  else most common of its books), the ISBNs of the series' books (an equal ISBN of any volume is certain),
+  alternative titles.
+- **ISBN hints** (`isbn.go`): the registration group gives a language hint (978-3 de, 978-0/1 en, 978-2
+  fr, 978-84 es, 978-88 it, 978-90/94 nl, 978-4 ja, ...). It is a hint only: 978-3 covers Germany, Austria
+  and Switzerland. It serves as the candidate's language when it has none, and as the query language of
+  an entry without a language (after the usual fallbacks). The publisher prefix uses an embedded range
+  table of group 3 only (German registrant lengths); for other groups it is unknown, never "equal".
+- **Cross-provider agreement:** when several providers are searched for one entry (automatic matching),
+  a candidate that another provider confirms (shared ISBN, or same normalized title with overlapping
+  authors) gets one extra positive signal. The manual search asks one provider per request and does not
+  use it.
+- **Completeness and rank:** each candidate has `completeness` (0 to 1: summary, cover, authors,
+  publisher, year, pages, series and position, series count, status, language, ISBNs; a plot summary
+  counts more than a blurb where `summary_kind` is known). `rank = score + 0.05 x completeness` only
+  orders the hits (server and Identify dialog); the shown score and the auto-apply decision do not use
+  it. `reasons` lists per signal (`title`, `author`, `year`, `isbn`, `language`, `publisher`, `volumes`,
+  `volume_number`, `media`, `agreement`) a verdict `match`, `partial` or `mismatch`; unknown signals are
+  omitted. The hit rows show them as small chips and the completeness as a label with five segments.
+
+**Language.** The query language is the entry's own, else the most common language of its books; a
+manual search falls back to the UI language (`lang` parameter of `.../metadata/search`). If it and the
+candidate's `language` (ISO 639-1) are both known and differ, the score is multiplied by 0.85, so the
+edition in the right language ranks first and an exact title in another language drops below the
+auto-apply threshold, but stays far above unrelated titles. A candidate of unknown language is scaled by
+0.95 when the query language is known: it is not certain, so it never shows as 100 % and ranks below a
+confirmed match, but a lone exact title is still applied. Without a query language nothing changes. Every hit row in the Identify dialog shows the language as a tag (highlighted when it is the
+searched language) and the publisher.
+
+Which providers know the language of a hit: Google Books (`volumeInfo.language`), Open Library (the
+`language` list, if it has one entry), DNB (MARC 041/008), ISBNdb (`language`), Bücherserien.de (German),
+Metron (US publisher list, English). ComicVine has no language field and lists editions of every
+country, so it is derived (`metadata.DetectLanguage`): first an explicit phrase in the description
+("German language edition of ..."), then the publisher (`metadata.PublisherLanguage`: a list of known
+publishers; company forms such as GmbH or Ediciones are weak hints; ambiguous names such as "Panini" or
+"Tokyopop" stay empty), then a stopword guess over titles and description (`metadata.GuessLanguage`,
+de/en/fr/es/it/nl, needs 8 words). Otherwise it is unknown, never "en" by default. MangaDex, Kitsu,
+AniList and MangaUpdates describe the work, not an edition, so they give no language (MangaDex's
+`originalLanguage` is the language of the original, not of an edition). Thalia and Hardcover/Apple Books
+searches carry no language either.
 
 | Result | Condition | Status |
 |---|---|---|
-| applied automatically | best score at least **0.90** and at least **0.05** ahead of the runner-up, or the only ISBN match | `auto` |
+| applied automatically | best score at least **0.90**, title similarity at least **0.90**, at least one more positive signal, and at least **0.05** ahead of the runner-up; or the only ISBN match | `auto` |
 | needs review | best score at least **0.60** but not clearly ahead; the best 5 candidates are stored | `pending` |
 | nothing found | best score below **0.60** | `none` |
 
 Further statuses: `confirmed` (a person chose a candidate or entered an ID, or an ID was pinned) and
 `rejected` ("none of these"; never searched automatically again, a manual `set` overrides it).
-A match is stored per entry **and provider**, so several providers can contribute to one series.
+A match is stored per entry **and provider**, so several providers can contribute to one series. The
+best 5 candidates (with reasons, summary cut to 300 characters) stay with every decided match, also
+`auto`, `confirmed` and `rejected`, for the corpus below.
+
+### Match corpus: export and replay
+
+To measure a change of the scoring on real decisions, export the decided matches and replay them offline:
+
+- Admin API: `GET /api/v1/admin/metadata/match-corpus[?limit=N]`, or on the server
+  `tsundoku export-match-corpus [file]` (stdout without a file). The JSON has per case the query the
+  matcher builds now, the stored candidates and the label: `confirmed` (a person chose `external_id`, or
+  an ID was pinned), `rejected` ("none of these") or `auto` (applied by the matcher, unchecked, not
+  measured). Entries confirmed by hand in the Identify dialog carry the candidates of an earlier review
+  only; the corpus grows mostly from the review queue and from automatic matches. It contains titles
+  and authors of your library: check it before sharing.
+- Replay: put the file into `internal/metadata/testdata/match-corpus/` and run
+  `go test ./internal/metadata -run TestMatchCorpus -v`. The test logs the auto-apply share, the
+  auto-apply error rate, correct at rank 1 and correct in the top 5, and fails if more than 2 % of the
+  automatic matches are wrong. A case may set `"expect"` (`auto`, `pending`, `none`) to pin the decision;
+  `handmade.json` is a small hand-made corpus (editions, authors, media types, ISBNs, volume counts).
 
 ## Series through book search
 
@@ -780,3 +862,20 @@ the most common language of its books, else the optional `lang` query parameter 
 Hardcover lists a series like its website does (`distinct_on: position`, most shelved book per position, no
 canonical duplicates, partial books or compilations). For a preferred language other than English a separate query
 fetches the most shelved edition title of each volume in that language; if it fails, the original titles are kept.
+
+## Known volumes in the language of the series
+
+When a series is identified, the volume lists of its providers go through the same cleanup as the details sheet
+(`filterVolumes`/`CleanVolumes`: no box sets, collections or audio editions; volumes of another language only while
+none in the series' language remain; one entry per number, the one in the series' language preferred) before they are
+stored in `series_known_volumes` (new column `language`; migration `0035_volume_lookups.sql`).
+
+Volumes that are not in the library and whose title is not in the series' language (the provider gave another
+language, or none and is not DNB/Buecherserien, or there is no title) are looked up one by one after the job
+(`Service.LocalizeVolumes`, in the background, one run at a time): a book search with the series title, volume number,
+language and authors on the enabled book providers (for German DNB, Buecherserien, Google Books, Open Library first).
+A candidate counts if its `SeriesIndex` equals the number (so 0.5 works for extras), its language (or, without one, its
+ISBN group, 978-3 for German) is the series' language, it belongs to the series and is no box set or audio edition.
+Title (cleaned), date, ISBN and cover are stored in `series_volume_lookups` with the provider. At most 30 volumes per
+series and run; a volume, found or not, is not asked again for 30 days. A busy provider ends the run.
+`requests.Store.SeriesVolumes` lays the lookups over the known volumes; volumes-status has `title_sources`.

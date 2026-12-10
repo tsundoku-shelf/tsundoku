@@ -1,6 +1,6 @@
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { providerName, useCandidateDetails, withDetails, type Candidate, type CandidateVolume, type TargetType } from '../../metadata'
+import { providerName, useCandidateDetails, withDetails, type Candidate, type CandidateVolume, type MatchReason, type TargetType } from '../../metadata'
 import { ExternalIcon, InfoIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
@@ -20,6 +20,53 @@ export function Score({ value }: { value: number }) {
   )
 }
 
+const MARKS = { match: '✓', partial: '~', mismatch: '✗' } as const
+
+/** Why a hit scored as it did: one small chip per signal, e.g. "Titel ✓", "Sprache ✗", "Bände ~". */
+function Reasons({ reasons }: { reasons?: MatchReason[] }) {
+  const { t } = useTranslation()
+  if (!reasons?.length) return null
+  return (
+    <ul className="cand-reasons" aria-label={t('metadata.cand.reasons')}>
+      {reasons.map((r) => {
+        const label = t('metadata.cand.reasonLabel', { signal: t(`metadata.cand.reason.${r.signal}`), verdict: t(`metadata.cand.verdict.${r.verdict}`) })
+        return (
+          <li key={r.signal} className={`cand-chip reason ${r.verdict}`} title={label} aria-label={label}>
+            <span aria-hidden="true">{t(`metadata.cand.reason.${r.signal}`)} {MARKS[r.verdict]}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+const SEGMENTS = 5
+
+/** How complete the provider's record is, as a label with five small segments. Not part of the match. */
+function Completeness({ value }: { value: number }) {
+  const { t } = useTranslation()
+  const pct = Math.round(value * 100)
+  const on = Math.round(value * SEGMENTS)
+  return (
+    <span className="comp-row" role="img" aria-label={t('metadata.cand.completenessLabel', { percent: pct })} title={t('metadata.cand.completenessLabel', { percent: pct })}>
+      <span className="comp-label" aria-hidden="true">{t('metadata.cand.completeness')}</span>
+      <span className="comp" aria-hidden="true">
+        {Array.from({ length: SEGMENTS }, (_, i) => <span key={i} className={i < on ? 'on' : undefined} />)}
+      </span>
+    </span>
+  )
+}
+
+/** The match bar, with the completeness next to it where the hit has one. */
+function Metrics({ c }: { c: Candidate }) {
+  return (
+    <span className="cand-metrics">
+      <Score value={c.score} />
+      {c.rank != null && c.completeness != null && <Completeness value={c.completeness} />}
+    </span>
+  )
+}
+
 const num = (n: number) => String(Math.round(n * 100) / 100)
 
 type T = ReturnType<typeof useTranslation>['t']
@@ -31,9 +78,23 @@ function seriesText(t: T, c: Candidate, kind: TargetType) {
   return c.series_count ? t('metadata.cand.volumes', { count: c.series_count }) : ''
 }
 
-function chipsOf(t: T, c: Candidate, kind: TargetType, provider?: string) {
-  const chips: string[] = []
+/** A chip: plain text, or with a hover/screen reader text and a marker class (the language tag). */
+type ChipItem = string | { text: string; label: string; cls: string }
+
+function chipsOf(t: T, c: Candidate, kind: TargetType, provider: string | undefined, lang: string, preferred?: string): ChipItem[] {
+  const chips: ChipItem[] = []
   if (c.year) chips.push(String(c.year))
+  const code = (c.language ?? '').toLowerCase()
+  if (code) {
+    const match = !!preferred && code === preferred.toLowerCase()
+    const name = languageName(code, lang)
+    chips.push({
+      text: code.toUpperCase(),
+      label: t(match ? 'metadata.cand.languageMatch' : 'metadata.cand.languageTag', { name }),
+      cls: match ? 'cand-lang match' : 'cand-lang',
+    })
+  }
+  if (c.publisher) chips.push(c.publisher)
   chips.push(provider ?? providerName(c.provider))
   if (kind === 'series' && c.status) chips.push(t(`metadata.cand.status.${c.status}`, { defaultValue: c.status }))
   if (c.format) chips.push(c.format)
@@ -51,9 +112,12 @@ function languageName(code: string, lang: string) {
   }
 }
 
-const Chips = ({ items }: { items: string[] }) => (
+const Chips = ({ items }: { items: ChipItem[] }) => (
   <span className="cand-chips">
-    {items.map((x, i) => <span key={i} className="cand-chip">{x}</span>)}
+    {items.map((x, i) =>
+      typeof x === 'string'
+        ? <span key={i} className="cand-chip">{x}</span>
+        : <span key={i} className={`cand-chip ${x.cls}`} title={x.label} aria-label={x.label} role="img">{x.text}</span>)}
   </span>
 )
 
@@ -61,12 +125,14 @@ const Chips = ({ items }: { items: string[] }) => (
  * One compact candidate: cover, title, authors, chips, score, the action and a Details button.
  * A click on the card (not on a button) opens the same details.
  */
-export function CandidateRow({ c: found, kind, targetId, provider, best = false, actions, sheetActions, stacked = false, prefetch = false }: {
+export function CandidateRow({ c: found, kind, targetId, provider, preferredLanguage, best = false, actions, sheetActions, stacked = false, prefetch = false }: {
   c: Candidate
   kind: TargetType
   /** The series or book the candidate is for; the details are asked for in its name. */
   targetId: number
   provider?: string
+  /** Language (ISO 639-1) the search ranks for; a hit in it gets a highlighted language tag. */
+  preferredLanguage?: string
   best?: boolean
   /** Buttons next to the card. */
   actions: ReactNode
@@ -77,7 +143,8 @@ export function CandidateRow({ c: found, kind, targetId, provider, best = false,
   /** Fetch the full record in the background, so count, status and author show without opening it. */
   prefetch?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const details = useCandidateDetails(kind, targetId, found, prefetch)
   // Only the facts of the row come from the details; the search excerpt stays until the sheet opens.
   const c = prefetch && details.data ? withDetails(found, { ...details.data, summary: undefined, cover_url: undefined, cover_proxy: undefined, alt_titles: undefined } as Candidate) : found
@@ -101,8 +168,9 @@ export function CandidateRow({ c: found, kind, targetId, provider, best = false,
       <div className="cand-main">
         <strong className="cand-title">{c.title}</strong>
         {authors && <span className="cand-authors">{authors}</span>}
-        <Chips items={chipsOf(t, c, kind, provider)} />
-        <Score value={c.score} />
+        <Chips items={chipsOf(t, c, kind, provider, lang, preferredLanguage)} />
+        <Reasons reasons={c.reasons} />
+        <Metrics c={c} />
       </div>
       <div className="cand-act">
         {actions}
@@ -111,13 +179,13 @@ export function CandidateRow({ c: found, kind, targetId, provider, best = false,
           {t('metadata.cand.details')}
         </button>
       </div>
-      {open && <CandidateSheet c={c} kind={kind} targetId={targetId} provider={provider} stacked={stacked} onClose={close} footer={sheetActions(close)} />}
+      {open && <CandidateSheet c={c} kind={kind} targetId={targetId} provider={provider} preferredLanguage={preferredLanguage} stacked={stacked} onClose={close} footer={sheetActions(close)} />}
     </div>
   )
 }
 
 /** Everything we know about a candidate, in a sheet. */
-export function CandidateSheet({ c: found, kind, targetId, provider, stacked, onClose, footer }: { c: Candidate; kind: TargetType; targetId: number; provider?: string; stacked: boolean; onClose: () => void; footer: ReactNode }) {
+export function CandidateSheet({ c: found, kind, targetId, provider, preferredLanguage, stacked, onClose, footer }: { c: Candidate; kind: TargetType; targetId: number; provider?: string; preferredLanguage?: string; stacked: boolean; onClose: () => void; footer: ReactNode }) {
   const { t, i18n } = useTranslation()
   // The search list only has an excerpt; the full record arrives while the sheet is open.
   const details = useCandidateDetails(kind, targetId, found)
@@ -150,8 +218,9 @@ export function CandidateSheet({ c: found, kind, targetId, provider, stacked, on
         <div className="cs-head">
           {alts.length > 0 && <p className="cs-alts">{alts.join(' · ')}</p>}
           {c.authors && c.authors.length > 0 && <p className="cs-authors">{c.authors.join(', ')}</p>}
-          <Chips items={chipsOf(t, c, kind, provider)} />
-          <Score value={c.score} />
+          <Chips items={chipsOf(t, c, kind, provider, i18n.resolvedLanguage ?? i18n.language, preferredLanguage)} />
+          <Reasons reasons={c.reasons} />
+          <Metrics c={c} />
         </div>
       </div>
       <dl className="cand-facts cs-facts">

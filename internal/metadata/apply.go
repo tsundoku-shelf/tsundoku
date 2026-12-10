@@ -455,11 +455,32 @@ func loadMatches(ctx context.Context, q queryer, t Target) (map[string]MatchStat
 	return out, rows.Err()
 }
 
+// Bounds of the candidates kept with a match.
+const (
+	maxStoredCandidates = 5
+	maxStoredSummary    = 300 // runes
+)
+
+// storableCandidates is the list of candidates that is kept with a match: the best few, without
+// the volume lists of details, with a short summary. Pending matches wait for review with them;
+// decided ones keep them for the match corpus (see Corpus).
+func storableCandidates(in []Candidate) []Candidate {
+	out := make([]Candidate, 0, min(len(in), maxStoredCandidates))
+	for _, c := range in[:min(len(in), maxStoredCandidates)] {
+		c.Volumes = nil
+		if r := []rune(c.Summary); len(r) > maxStoredSummary {
+			c.Summary = strings.TrimSpace(string(r[:maxStoredSummary])) + "…"
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
 // saveMatch stores the match of an entry with a provider.
 func saveMatch(ctx context.Context, q queryer, t Target, libID int64, m MatchState) error {
 	var cands any
-	if len(m.Candidates) > 0 && m.Status == MatchPending {
-		b, err := json.Marshal(m.Candidates)
+	if len(m.Candidates) > 0 && m.Status != MatchNone {
+		b, err := json.Marshal(storableCandidates(m.Candidates))
 		if err != nil {
 			return err
 		}

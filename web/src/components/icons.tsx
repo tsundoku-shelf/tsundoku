@@ -142,6 +142,13 @@ export const UploadIcon = ({ size = 22 }: S) => (
     <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
   </Icon>
 )
+export const ImageIcon = ({ size = 22 }: S) => (
+  <Icon size={size}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-9 9" />
+  </Icon>
+)
 export const LogoutIcon = ({ size = 18 }: S) => (
   <Icon size={size}>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />

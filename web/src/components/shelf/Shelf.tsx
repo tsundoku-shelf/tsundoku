@@ -3,7 +3,7 @@ import { splitRows, useWidth } from './rows'
 import { ShelfBoard } from './ShelfBoard'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from './spines'
 
-export type ShelfTag = { /** First line of a caption: the title of the item, one line, centred. */ title?: string; text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number }
+export type ShelfTag = { /** First line of a caption: the title of the item, one line, centred. */ title?: string; text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number; /** Title of the volume under the number and progress bar: up to two lines, centred. */ volTitle?: string; /** Tooltip of volTitle: the full title. */ volTitleFull?: string }
 
 export type ShelfEntry = {
   key: string | number
@@ -47,6 +47,11 @@ export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; 
                   {e.tag?.progress !== undefined && e.tag.progress > 0 && (
                     <span className="mini-bar" aria-hidden="true">
                       <span style={{ width: `${Math.round(e.tag.progress * 100)}%` }} />
+                    </span>
+                  )}
+                  {e.tag?.volTitle && (
+                    <span className="vol-title" title={e.tag.volTitleFull ?? e.tag.volTitle}>
+                      {e.tag.volTitle}
                     </span>
                   )}
                   {e.below}

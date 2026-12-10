@@ -7,6 +7,7 @@ import { base as apiBase, entryKey, providerName, type MetadataEntry, type Serie
 import { errorText } from '../../pages/errors'
 import { SearchIcon } from '../icons'
 import { Select } from '../Select'
+import { volumeLabel } from './volumeLabel'
 import { BannerPicker } from './BannerPicker'
 
 /** Name of a picture source for the label: "Own picture", "From folder", a provider, "Made from cover". */
@@ -21,11 +22,6 @@ function bannerSourceLabel(source: string, t: TFunction) {
     default:
       return providerName(source)
   }
-}
-
-/** "Vol. 3" or the title of a volume without a number. */
-function volumeLabel(v: SeriesBanner['volumes'][number], t: TFunction) {
-  return v.number !== null ? t('metadata.edit.banner.volume', { number: Number.isInteger(v.number) ? v.number : Math.round(v.number * 10) / 10 }) : v.title
 }
 
 /**
@@ -123,7 +119,7 @@ export function BannerSection({ id, title, banner }: { id: number; title: string
         <p className="muted small">{t(banner.writeback ? 'metadata.edit.banner.hintWriteback' : 'metadata.edit.banner.hint')}</p>
         {failure && <p className="error small">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</p>}
       </div>
-      {search && <BannerPicker id={id} title={title} onClose={() => setSearch(false)} onChosen={(e) => { setSearch(false); done(e) }} />}
+      {search && <BannerPicker id={id} title={title} banner={banner} onClose={() => setSearch(false)} onChosen={(e) => { setSearch(false); done(e) }} />}
     </fieldset>
   )
 }

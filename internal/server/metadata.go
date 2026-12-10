@@ -30,6 +30,7 @@ func (a *metadataAPI) routes(r chi.Router) {
 	admin.Put("/metadata/priority/{mediaType}", a.setPriority)
 	admin.Get("/metadata/settings", a.getSettings)
 	admin.Put("/metadata/settings", a.putSettings)
+	admin.Get("/admin/metadata/match-corpus", a.matchCorpus)
 
 	lib := r.With(requireRole(auth.RoleLibrarian))
 	lib.Get("/metadata/jobs", a.jobs)
@@ -234,6 +235,20 @@ func (a *metadataAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// matchCorpus exports the decided matches with their queries and candidates, to replay the matching
+// offline (see docs/metadata.md). ?limit=N bounds the number of cases.
+func (a *metadataAPI) matchCorpus(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	c, err := a.svc.ExportCorpus(r.Context(), limit)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="match-corpus.json"`)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, c)
 }
 
 func (a *metadataAPI) putSettings(w http.ResponseWriter, r *http.Request) {

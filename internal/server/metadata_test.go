@@ -55,6 +55,7 @@ func TestMetadataRoleChecks(t *testing.T) {
 		{"PUT", "/api/v1/metadata/priority/manga", `{"providers":["fake"]}`},
 		{"GET", "/api/v1/metadata/settings", ""},
 		{"PUT", "/api/v1/metadata/settings", `{"prefer_plot_summaries":false}`},
+		{"GET", "/api/v1/admin/metadata/match-corpus", ""},
 	}
 	librarianUp := []struct{ method, path, body string }{
 		{"GET", "/api/v1/metadata/jobs", ""},
@@ -458,4 +459,26 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 	// The default priority puts the providers in registration order, per media type.
 	admin.mustDo("PUT", "/api/v1/metadata/priority/book", `{"providers":["dnb","hardcover"]}`, http.StatusOK)
 	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["dnb"]}`, http.StatusBadRequest)
+}
+
+func TestMetadataMatchCorpusExport(t *testing.T) {
+	ts, admin, _, _, _ := metadataFixture(t)
+	cands := `[{"provider":"fake","external_id":"7","title":"Berserk","score":0.8}]`
+	for _, q := range []string{
+		`INSERT INTO metadata_matches (target_type, target_id, provider, library_id, external_id, score, status, candidates) VALUES ('series', 1, 'fake', 1, '7', 1, 'confirmed', '` + cands + `')`,
+		`INSERT INTO metadata_matches (target_type, target_id, provider, library_id, status) VALUES ('series', 2, 'fake', 2, 'none')`,
+	} {
+		if _, err := ts.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec := admin.mustDo("GET", "/api/v1/admin/metadata/match-corpus", "", http.StatusOK)
+	var c metadata.Corpus
+	if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.Version != metadata.CorpusVersion || len(c.Cases) != 1 || c.Cases[0].Query.Title != "Berserk" ||
+		c.Cases[0].Label.ExternalID != "7" || len(c.Cases[0].Candidates) != 1 {
+		t.Errorf("%+v", c)
+	}
 }

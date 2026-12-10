@@ -8,6 +8,7 @@ import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
 import { fitSpines, shelfMetrics, spineCount, type SpineFit } from './spines'
 import { isRtl, readState } from './traces'
+import { shortVolumeTitle } from './volumeTitle'
 
 /** Item of a library shelf: a series bundle or a standalone volume. */
 export type LibraryItem = { type: 'series'; series: Series; fit?: SpineFit } | { type: 'book'; book: Book }
@@ -72,8 +73,10 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
 }
 
 /** A volume on a shelf; `detailTo` is where its cover leads (default: the detail page), and librarians get a small
- * button that opens the metadata editor. */
-export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true): ShelfEntry {
+ * button that opens the metadata editor. With `seriesTitle` (the series page) the title of the volume, shortened by the
+ * series name, stands under the number. */
+export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true, seriesTitle?: string | null): ShelfEntry {
+  const volTitle = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle)
   return {
     key: book.id,
     selected,
@@ -88,21 +91,26 @@ export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => v
     ) : (
       readCover(book, t, detailTo, selected, traces, rtl)
     ),
-    tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent },
+    tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent, volTitle: volTitle ?? undefined, volTitleFull: volTitle ? book.title : undefined },
   }
 }
 
 /** A place on a series shelf for a volume that is not there (yet). */
 export type VolumeSlot =
   | { kind: 'missing'; number: number; title?: string }
+  | { kind: 'extra'; number: number; date: string; title?: string }
   | { kind: 'requested'; number: number; status: RequestStatus; progress: number | null; title?: string }
   | { kind: 'announced'; number: number; date: string; fetch: boolean; title?: string }
 
 /** Text on a slot, and the state it stands for. */
-function slotLabel(slot: VolumeSlot, t: TFunction, lang: string): string {
+export function slotLabel(slot: VolumeSlot, t: TFunction, lang: string): string {
   switch (slot.kind) {
     case 'missing':
       return t('req.vol.missing')
+    case 'extra': {
+      const date = formatRelease(slot.date, lang)
+      return date ? t('req.extras.labelDate', { date }) : t('req.extras.label')
+    }
     case 'requested':
       if (slot.status === 'downloading') return t('req.vol.downloading', { percent: Math.round((slot.progress ?? 0) * 100) })
       if (slot.status === 'importing') return t('req.vol.importing')
@@ -120,7 +128,7 @@ function slotLabel(slot: VolumeSlot, t: TFunction, lang: string): string {
 export function slotEntry(slot: VolumeSlot, t: TFunction, lang: string, onRequest?: (number: number) => void): ShelfEntry {
   const number = volumeNumber(slot.number) ?? ''
   const label = slotLabel(slot, t, lang)
-  const tone = slot.kind === 'missing' ? 'miss' : slot.kind === 'requested' ? 'load' : 'soon'
+  const tone = slot.kind === 'missing' || slot.kind === 'extra' ? 'miss' : slot.kind === 'requested' ? 'load' : 'soon'
   const progress = slot.kind === 'requested' && slot.status === 'downloading' ? slot.progress : null
   return {
     key: `slot${slot.number}`,
@@ -138,7 +146,7 @@ export function slotEntry(slot: VolumeSlot, t: TFunction, lang: string, onReques
       </div>
     ),
     below:
-      slot.kind === 'missing' && onRequest ? (
+      (slot.kind === 'missing' || slot.kind === 'extra') && onRequest ? (
         <button type="button" className="btn slot-btn" aria-label={t('req.vol.requestAria', { number })} onClick={() => onRequest(slot.number)}>
           {t('req.vol.request')}
         </button>

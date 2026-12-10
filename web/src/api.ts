@@ -221,7 +221,7 @@ export type Series = {
   cover_url: string
   /** "rtl" for manga; null or absent: the library's default (manga: right to left). */
   reading_direction?: string | null
-  /** Cover URLs of the first volumes (at most 6, by volume number); "" where a volume has no cover. Series lists only. */
+  /** Cover URLs of every volume (by volume number; the hover fan uses the first FAN_MAX); "" where a volume has no cover. Series lists only. */
   volume_covers?: string[]
   /** Cover colours ("#rrggbb", "" if unknown) of every volume (one spine each). Series lists only. */
   volume_colors?: string[]

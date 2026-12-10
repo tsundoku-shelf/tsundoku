@@ -32,7 +32,7 @@
 @media (max-width: 720px) { .shelf-items, .shelf-tags { column-gap: var(--gap, 10px); } }
 
 /* Tags below the board */
-.tag-read { display: inline-flex; align-items: center; gap: 5px; background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+.tag-read { display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .tag-read::before { content: ''; flex: none; width: 7px; height: 4px; margin: -2px 1px 0 0; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; }
 .shelf-tag-cell .tag:not(.tag-new):not(.tag-read) { background: var(--tag-bg); }
 .tag-read, .shelf-tags .tag { text-align: center; }
@@ -152,7 +152,7 @@
 .slot-soon { color: var(--slot-soon-fg); background: var(--slot-soon-bg); border: var(--slot-soon-border); }
 .slot-no { font-family: var(--font-display); font-size: 24px; line-height: 1; font-weight: 700; }
 .slot-label { max-width: 100%; font-size: 11.5px; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
-.slot-title { max-width: 100%; font-size: 11px; line-height: 1.25; opacity: 0.85; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.slot-title { max-width: 100%; font-size: 11px; line-height: 1.25; opacity: 0.85; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .slot-bar { width: 72%; flex: none; background: var(--track); }
 @media (max-width: 720px) {
   .slot { gap: 4px; padding: 4px; }
@@ -255,10 +255,10 @@
 .tr-read .cover img { filter: var(--tr-read-filter, none); }
 .tr-ear {
   position: absolute; z-index: 3; top: 0; right: 0; width: var(--ear); height: var(--ear); pointer-events: none;
-  background: linear-gradient(225deg, transparent 50%, var(--ear-a) 50%, var(--ear-b) 100%); border-left: var(--ear-line, 0); border-bottom: var(--ear-line, 0);
-  filter: drop-shadow(-1px 1px 1px rgb(0 0 0 / 0.25)); box-sizing: border-box;
+  background: linear-gradient(225deg, transparent 50%, var(--ear-edge, var(--ear-a)) 50%, var(--ear-edge, var(--ear-a)) calc(50% + 1px), var(--ear-a) calc(50% + 1px), var(--ear-b) 100%); border-left: var(--ear-line, 0); border-bottom: var(--ear-line, 0);
+  filter: drop-shadow(-1px 1px 1.5px var(--ear-shadow, rgb(0 0 0 / 0.25))); box-sizing: border-box;
 }
-.tr-rtl .tr-ear { right: auto; left: 0; background: linear-gradient(135deg, transparent 50%, var(--ear-a) 50%, var(--ear-b) 100%); border-left: 0; border-right: var(--ear-line, 0); filter: drop-shadow(1px 1px 1px rgb(0 0 0 / 0.25)); }
+.tr-rtl .tr-ear { right: auto; left: 0; background: linear-gradient(135deg, transparent 50%, var(--ear-edge, var(--ear-a)) 50%, var(--ear-edge, var(--ear-a)) calc(50% + 1px), var(--ear-a) calc(50% + 1px), var(--ear-b) 100%); border-left: 0; border-right: var(--ear-line, 0); filter: drop-shadow(1px 1px 1.5px var(--ear-shadow, rgb(0 0 0 / 0.25))); }
 .tr-wear {
   position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: linear-gradient(90deg, var(--wear) 0, transparent 7px), linear-gradient(0deg, var(--wear) 0, transparent 6px), linear-gradient(180deg, var(--wear) 0, transparent 5px),
@@ -278,6 +278,16 @@
 .shelf-tag-cell.is-selected .cap-title { color: var(--fg); }
 /* With a title above it, the tag no longer hangs from the board: close its top edge */
 .shelf-tag-cell .cap-title ~ .tag { border-top: var(--tag-border); }
+
+/* Volume title under the number and progress bar (series page): two lines at most, balanced, centred. Rows are measured,
+   so boards still line up; the cell clips what is left. Tokens --vol-title-*. */
+.shelf-tag-cell .vol-title {
+  box-sizing: border-box; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; width: 100%; max-width: 100%; align-self: center; padding: 0 2px; overflow: hidden;
+  text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-overflow: ellipsis; margin-top: 2px;
+  font-family: var(--vol-title-font); font-size: var(--vol-title-size); font-weight: var(--vol-title-weight); line-height: var(--vol-title-line);
+  text-transform: var(--vol-title-caps); letter-spacing: var(--vol-title-track); color: var(--vol-title-fg);
+}
+@media (max-width: 720px) { .shelf-tag-cell .vol-title { font-size: var(--vol-title-size-phone); } }
 
 /* Tusche: on narrowed spines the 3px ink borders, gaps and offset shadows would outweigh the paper (a barcode). Spines
    then share thin ink lines: no gap, 1px borders, no per-spine shadow; the bundle keeps one shadow as a whole. The
