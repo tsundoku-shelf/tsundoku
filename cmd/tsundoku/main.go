@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,6 +27,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 	"github.com/tsundoku-shelf/tsundoku/internal/server"
+	"github.com/tsundoku-shelf/tsundoku/internal/version"
 	"github.com/tsundoku-shelf/tsundoku/internal/writeback"
 	"github.com/tsundoku-shelf/tsundoku/web"
 )
@@ -48,6 +50,7 @@ func main() {
 }
 
 func run() error {
+	slog.Info("starting tsundoku", "version", version.Version)
 	cfg, err := config.FromEnv()
 	if err != nil {
 		return err
@@ -231,12 +234,19 @@ func command(args []string) error {
 			out = args[1]
 		}
 		return exportMatchCorpus(out)
+	case "healthcheck":
+		return healthcheck()
+	case "version", "-v", "--version":
+		fmt.Println("tsundoku", version.Version)
+		return nil
 	case "help", "-h", "--help":
 		fmt.Println(`Usage:
   tsundoku                           start the server
   tsundoku reset-password <username> set a new random password and sign the user out everywhere
   tsundoku reset-mfa <username>      remove the user's passkeys, authenticator app and recovery codes
-  tsundoku export-match-corpus [file] write the decided metadata matches as JSON (stdout by default)`)
+  tsundoku export-match-corpus [file] write the decided metadata matches as JSON (stdout by default)
+  tsundoku healthcheck               exit 0 if the local server answers its health endpoint (for Docker)
+  tsundoku version                   print the version`)
 		return nil
 	}
 	return fmt.Errorf("unknown command %q (try: tsundoku help)", args[0])
@@ -321,6 +331,37 @@ func exportMatchCorpus(file string) error {
 	}
 	if file != "" {
 		fmt.Fprintf(os.Stderr, "Wrote %d cases to %s.\n", len(c.Cases), file)
+	}
+	return nil
+}
+
+// healthcheck probes the health endpoint of the server on this machine; the container image has no curl.
+func healthcheck() error {
+	addr := os.Getenv("TSUNDOKU_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("TSUNDOKU_ADDR %q: %w", addr, err)
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("http://" + net.JoinHostPort(host, port) + "/api/v1/health")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK || body.Status != "ok" {
+		return fmt.Errorf("unhealthy: HTTP %d, status %q", resp.StatusCode, body.Status)
 	}
 	return nil
 }

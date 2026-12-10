@@ -1,7 +1,7 @@
 services:
   tsundoku:
     image: ghcr.io/tsundoku-shelf/tsundoku:latest
-    build: .
+    # To build from source instead: remove "image" and use "build: ."
     container_name: tsundoku
     ports:
       - "8080:8080"
