@@ -104,40 +104,58 @@ func englishFormations(ts []recTemplate, lang string) []formation {
 }
 
 var (
-	deWordRe    = `\p{L}[\p{L}\-]*`
-	deKinds     = `(?:Verb|Verbs|Verben|Substantiv|Substantivs|Substantive|Substantiven|Adjektiv|Adjektivs|Adjektive|Adjektiven|Adverb|Adverbs|Nomen|Wort|Wortes|Stamm|Wortstamm|Verbstamm|Partizip|Infinitiv)`
-	deCompoundR = regexp.MustCompile(`(?i)(?:kompositum|zusammensetzung|zusammengesetzt|zusammenrückung|zusammenbildung)[^.;]*?\baus\b\s*(.*)`)
-	deBaseR     = regexp.MustCompile(`\b` + deKinds + `\s+(?:(?:II|I|2|1)\s+)?(` + deWordRe + `)`)
-	deAffixR    = regexp.MustCompile(`(?:^|[\s(,])(-\p{L}+|\p{L}+-)(?:[\s),.;]|$)`)
-	deTriggerR  = regexp.MustCompile(`(?i)\b(?:ableitung|derivation|abgeleitet|konversion|substantivierung|substantiviert|partizip|adjektivierung)`)
-	deFugenR    = regexp.MustCompile(`(?i)fugen`)
-	deCutR      = regexp.MustCompile(`\s(?:mit|unter|durch|wobei|plus|von)\s|[(;]|\.(?:\s|$)`)
+	deForeignRe  = regexp.MustCompile(`\s*\^\([^)]*\)`)
+	deParenRe    = regexp.MustCompile(`\s*\([^()]*\)`)
+	deCompoundR  = regexp.MustCompile(`(?i)(?:kompositum|zusammensetzung|zusammengesetzt|gebildet|wortverbindung|zusammenrückung|zusammenbildung)\b(.*)`)
+	deDerivR     = regexp.MustCompile(`^(?:\p{L}+:\s+)?(?:Ableitung|Derivation|Konversion|Substantivierung|Adjektivierung|Verbalisierung)\b(.*)`)
+	deTokenRe    = regexp.MustCompile(`-?\p{L}[\p{L}]*-?`)
+	deAffixTokRe = regexp.MustCompile(`(?:^|\s)(-\p{L}+|\p{L}+-)(?:[\s,.;]|$)`)
+	deVerbzusatz = regexp.MustCompile(`(?:der|die|das)?\s*(?:Partikel|Präposition|Adverb)\s+(\p{L}+)\s+als\s+Verbzusatz`)
+	deCompCutR   = regexp.MustCompile(`\s(?:mit|durch|wobei|plus|seit|ursprünglich|später|ersetzt|bzw|beziehungsweise|oder|und\s+zwar)\s|[;:]|\.(?:\s|$)`)
+	deDerivCutR  = regexp.MustCompile(`\s(?:mit|durch|entlehnt|seit|von\s+lateinisch|zu\s+lateinisch)\s|[,;:]|\.(?:\s|$)`)
+	deLangRe     = regexp.MustCompile(`(?i)\b(?:lateinisch|griechisch|französisch|englisch|italienisch|spanisch|niederländisch|arabisch|russisch|polnisch|tschechisch|schwedisch|dänisch|norwegisch|türkisch|persisch|hebräisch|japanisch|chinesisch|portugiesisch|mittelhochdeutsch|althochdeutsch|altgriechisch|altnordisch|jiddisch|romani|ungarisch|\w+(?:en|em|er|es)\s+(?:Lateinisch|Griechisch|Französisch|Englisch|Italienisch))\w*`)
 )
 
 var deSkip = map[string]bool{
 	"und": true, "sowie": true, "den": true, "dem": true, "der": true, "die": true, "das": true, "des": true,
 	"einem": true, "einer": true, "einen": true, "ein": true, "eine": true, "eines": true, "zum": true,
-	"zur": true, "vom": true, "von": true, "aus": true, "mit": true, "dem,": true, "ii": true, "i": true,
-	"dessen": true, "deren": true, "sich": true, "als": true, "zu": true, "im": true, "in": true,
+	"zur": true, "vom": true, "von": true, "aus": true, "mit": true, "ii": true, "i": true, "zu": true,
+	"dessen": true, "deren": true, "sich": true, "als": true, "im": true, "in": true, "an": true, "auf": true,
 	"verb": true, "verbs": true, "verben": true, "substantiv": true, "substantive": true, "substantiven": true,
 	"substantivs": true, "adjektiv": true, "adjektive": true, "adjektiven": true, "adjektivs": true,
 	"adverb": true, "adverbs": true, "stamm": true, "wortstamm": true, "wort": true, "wortes": true,
 	"nomen": true, "partizip": true, "infinitiv": true, "verbstamm": true, "präsens": true, "perfekt": true,
 	"präteritum": true, "ableitung": true, "derivation": true, "wortbildung": true, "bestimmungswort": true,
-	"grundwort": true, "wörtern": true, "wörter": true, "wörtern,": true, "zusammen": true, "oder": true,
+	"grundwort": true, "wörter": true, "wörtern": true, "zusammen": true, "oder": true, "femininum": true,
+	"femininums": true, "maskulinum": true, "neutrum": true, "wurzel": true, "verbzusatz": true, "adjektivstamm": true,
+	"substantivstamm": true, "nominalstamm": true, "präposition": true, "partikel": true, "pronomen": true,
+	"zahlwort": true, "numerale": true, "personalpronomen": true, "ersten": true, "zweiten": true,
+	"männlichen": true, "weiblichen": true, "form": true, "zusammengesetzt": true, "gebildet": true,
+	"determinativkompositum": true, "kompositum": true, "zusammensetzung": true, "von,": true, "nach": true,
+	"für": true, "bei": true, "auch": true, "wortgruppe": true, "lexem": true, "morphem": true, "stammes": true,
+	"abgeleitet": true, "konversion": true, "substantivierung": true, "implizite": true, "explizite": true,
+	"nominalisierung": true, "grundform": true, "gleichen": true, "gleichlautenden": true, "beiden": true,
+	"zwei": true, "gebundenen": true, "umlaut": true, "gebundene": true, "drei": true, "ersatz": true, "dativ": true, "genitiv": true, "plural": true, "singular": true,
 }
 
 // germanFormations reads the "Herkunft" text of a German entry.
 func germanFormations(text string) []formation {
-	text = strings.NewReplacer("‚", "", "’", "", "„", "", "“", "", "'", "", " ", " ", "\n", " ").Replace(text)
-	text = strings.Join(strings.Fields(text), " ")
+	text = strings.NewReplacer("‚", "", "’", "", "„", "", "“", "", "'", "", "\u00a0", " ", "\n", " ").Replace(text)
 	var out []formation
 	for _, sent := range splitSentences(text) {
-		if f, ok := germanCompound(sent); ok {
-			out = append(out, f)
+		foreign := deForeignRe.MatchString(sent) // a word of another language: no analysis
+		sent = deForeignRe.ReplaceAllString(sent, "")
+		for deParenRe.MatchString(sent) {
+			sent = deParenRe.ReplaceAllString(sent, "")
+		}
+		sent = strings.TrimSpace(strings.Join(strings.Fields(sent), " "))
+		sent = strings.TrimPrefix(sent, "strukturell: ")
+		if sent == "" || foreign {
 			continue
 		}
-		if f, ok := germanDerivation(sent); ok {
+		if f, ok := germanCompound(sent); ok {
+			out = append(out, f)
+		} else if f, ok := germanDerivation(sent); ok {
 			out = append(out, f)
 		}
 	}
@@ -154,66 +172,77 @@ func splitSentences(t string) []string {
 	return out
 }
 
-// germanCompound: "Determinativkompositum aus den Substantiven Spirale und Arm", "... aus dem
-// Adjektiv klein und dem Substantiv Od mit dem Fugenelement -s".
+// germanCompound: "Determinativkompositum aus den Substantiven Spirale und Arm", "Determinativkompositum
+// (Zusammensetzung) von Substantiv Straße, Fugenelement -n und Substantiv Bahn", "gebildet aus der
+// Partikel ab als Verbzusatz und dem Verb brechen". The trigger must stand at the start.
 func germanCompound(s string) (formation, bool) {
-	m := deCompoundR.FindStringSubmatch(s)
-	if m == nil {
+	loc := deCompoundR.FindStringSubmatchIndex(s)
+	if loc == nil || loc[0] > 20 {
 		return formation{}, false
 	}
-	rest := m[1]
-	if loc := deCutR.FindStringIndex(" " + rest); loc != nil && loc[0] > 0 {
-		rest = (" " + rest)[1:loc[0]]
+	rest := s[loc[2]:]
+	if l := deCompCutR.FindStringIndex(" " + rest); l != nil && l[0] > 0 {
+		rest = (" " + rest)[1:l[0]]
 	}
-	if loc := deFugenR.FindStringIndex(rest); loc != nil {
-		rest = rest[:loc[0]]
+	if deLangRe.MatchString(rest) {
+		return formation{}, false
 	}
 	var f formation
-	for _, tok := range regexp.MustCompile(deWordRe).FindAllString(rest, -1) {
-		if deSkip[strings.ToLower(tok)] {
+	rest = deVerbzusatz.ReplaceAllString(rest, " -$1- ")
+	toks := deTokenRe.FindAllString(rest, -1)
+	for i := 0; i < len(toks); i++ {
+		tok := toks[i]
+		low := strings.ToLower(strings.Trim(tok, "-"))
+		if strings.HasPrefix(low, "fugen") {
+			if i+1 < len(toks) && (strings.HasPrefix(toks[i+1], "-") || len([]rune(toks[i+1])) <= 3) && !deSkip[strings.ToLower(toks[i+1])] {
+				i++
+			}
+			continue
+		}
+		if deSkip[low] {
 			continue
 		}
 		w, affix := cleanPart(tok)
 		if w == "" {
 			continue
 		}
-		if affix || strings.HasSuffix(tok, "-") || strings.HasPrefix(tok, "-") {
+		if affix {
 			f.affixes = append(f.affixes, w)
 		} else {
 			f.parts = append(f.parts, w)
 		}
 	}
-	// A compound has at least two members; one single token is something else.
-	return f, len(f.parts) >= 2
+	return f, len(f.parts) >= 2 || (len(f.parts) == 1 && len(f.affixes) >= 1)
 }
 
 // germanDerivation: "Ableitung zum Verb erforschen mit dem Derivatem un-", "Ableitung (Derivation) zum
-// Substantiv Nagel", "Partizip II von erforschen", "Konversion des Verbs ...".
+// Substantiv Nagel", "Ableitung zu brechen mit dem Derivatem zer-", "Substantivierung des Grußworts hallo".
+// The base is the last word before "mit" (or the end), affixes are the hyphenated words after it.
 func germanDerivation(s string) (formation, bool) {
-	loc := deTriggerR.FindStringIndex(s)
-	if loc == nil {
+	m := deDerivR.FindStringSubmatch(s)
+	if m == nil {
 		return formation{}, false
 	}
-	s = s[loc[0]:]
-	var f formation
-	// "Partizip II/Perfekt von X", "Partizip Präsens des Verbs X"
-	if pm := regexp.MustCompile(`(?i)^partizip(?:\s+(?:II|I|1|2|Perfekt|Präsens|Präteritum|Partizip))?\s+(?:des\s+Verbs\s+|vom\s+Verb\s+|von\s+|des\s+)(\p{L}+)`).FindStringSubmatch(s); pm != nil && !deSkip[strings.ToLower(pm[1])] {
-		f.parts = append(f.parts, pm[1])
-		return f, true
+	rest := m[1]
+	region := rest
+	if l := deDerivCutR.FindStringIndex(" " + rest); l != nil && l[0] > 0 {
+		region = (" " + rest)[1:l[0]]
 	}
-	for _, m := range deBaseR.FindAllStringSubmatch(s, -1) {
-		w := m[1]
-		if deSkip[strings.ToLower(w)] || strings.HasSuffix(w, "-") || strings.HasPrefix(w, "-") {
+	if deLangRe.MatchString(region) {
+		return formation{}, false
+	}
+	var f formation
+	for _, tok := range deTokenRe.FindAllString(region, -1) {
+		if strings.HasPrefix(tok, "-") || strings.HasSuffix(tok, "-") || deSkip[strings.ToLower(tok)] {
 			continue
 		}
-		f.parts = append(f.parts, w)
-		break
+		f.parts = []string{tok} // the last one counts
 	}
-	if len(f.parts) == 0 {
-		return f, false
+	if len(f.parts) == 0 || len([]rune(f.parts[0])) < 3 {
+		return formation{}, false
 	}
-	for _, m := range deAffixR.FindAllStringSubmatch(s, -1) {
-		if w, _ := cleanPart(m[1]); w != "" {
+	for _, am := range deAffixTokRe.FindAllStringSubmatch(rest, -1) {
+		if w, _ := cleanPart(am[1]); w != "" {
 			f.affixes = append(f.affixes, w)
 		}
 	}

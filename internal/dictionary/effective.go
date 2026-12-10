@@ -25,6 +25,7 @@ const (
 	formationPartZipf = 3.3
 	formationPenalty  = 0.3
 	familyDepth       = 1
+	relaxedPartLen    = 3 // parts of the relaxed guesses
 )
 
 var (
@@ -52,7 +53,17 @@ func (s *Store) zipfOfWord(ctx context.Context, w string) (float64, bool) {
 }
 
 // easyPart reports the frequency of w if it is a headword (or form) at least as common as easyPartZipf.
-func (s *Store) easyPart(ctx context.Context, w string) (float64, bool) {
+func (s *Store) easyPart(ctx context.Context, w string, relaxed bool) (float64, bool) {
+	if relaxed {
+		// Relaxed guesses: longer parts, judged by the frequency of their family ("Spirale" with "Spiralen").
+		if utf8.RuneCountInString(w) < relaxedPartLen || !s.has(ctx, w) {
+			return 0, false
+		}
+		if z := s.familyZipf(ctx, w, 0); z >= formationPartZipf {
+			return z, true
+		}
+		return 0, false
+	}
 	if utf8.RuneCountInString(w) < minPartLen {
 		return 0, false
 	}
@@ -102,12 +113,18 @@ func (s *Store) easyZipf(ctx context.Context, w string) float64 {
 		best = z
 	}
 	if utf8.RuneCountInString(w) >= 2*minPartLen {
-		z, ok := s.compoundZipf(ctx, w, 0)
-		if dz, dok := s.derivedZipf(ctx, w, 0); dok && (!ok || dz > z) {
-			z, ok = dz, true
-		}
-		if ok {
-			best = max(best, roundZipf(z-easyPenalty))
+		for _, relaxed := range []bool{false, true} {
+			z, ok := s.compoundZipf(ctx, w, 0, relaxed)
+			if dz, dok := s.derivedZipf(ctx, w, 0, relaxed); dok && (!ok || dz > z) {
+				z, ok = dz, true
+			}
+			if ok {
+				pen := easyPenalty
+				if relaxed {
+					pen = formationPenalty
+				}
+				best = max(best, roundZipf(z-pen))
+			}
 		}
 	}
 	if best == 0 || s.figurativeOnly(ctx, w) {
@@ -221,19 +238,19 @@ func (s *Store) formationZipf(ctx context.Context, w string) (float64, bool) {
 
 // compoundZipf splits w into parts that are all common words: the lowest frequency of the parts.
 // German parts may carry a Fugen letter ("Regen|s|mantel"); English compounds are closed ("rain|coat").
-func (s *Store) compoundZipf(ctx context.Context, w string, depth int) (float64, bool) {
+func (s *Store) compoundZipf(ctx context.Context, w string, depth int, relaxed bool) (float64, bool) {
 	r := []rune(w)
 	for i := len(r) - minPartLen; i >= minPartLen; i-- {
-		tz, ok := s.easyPart(ctx, string(r[i:]))
+		tz, ok := s.easyPart(ctx, string(r[i:]), relaxed)
 		if !ok {
 			continue
 		}
 		head := string(r[:i])
-		if hz, ok := s.easyHead(ctx, head); ok {
+		if hz, ok := s.easyHead(ctx, head, relaxed); ok {
 			return min(tz, hz), true
 		}
 		if depth < 2 {
-			if hz, ok := s.compoundZipf(ctx, head, depth+1); ok {
+			if hz, ok := s.compoundZipf(ctx, head, depth+1, relaxed); ok {
 				return min(tz, hz), true
 			}
 		}
@@ -241,17 +258,21 @@ func (s *Store) compoundZipf(ctx context.Context, w string, depth int) (float64,
 	return 0, false
 }
 
-func (s *Store) easyHead(ctx context.Context, head string) (float64, bool) {
-	if z, ok := s.easyPart(ctx, head); ok {
+func (s *Store) easyHead(ctx context.Context, head string, relaxed bool) (float64, bool) {
+	if z, ok := s.easyPart(ctx, head, relaxed); ok {
 		return z, true
 	}
 	if s.lang == "de" {
+		// The final -e of the first part may drop out: Spiral|arm from Spirale.
+		if z, ok := s.easyPart(ctx, head+"e", relaxed); ok {
+			return z, true
+		}
 		for _, f := range fugen {
 			if f == "" {
 				continue
 			}
 			if b, ok := strings.CutSuffix(head, f); ok {
-				if z, ok := s.easyPart(ctx, b); ok {
+				if z, ok := s.easyPart(ctx, b, relaxed); ok {
 					return z, true
 				}
 			}
@@ -261,7 +282,7 @@ func (s *Store) easyHead(ctx context.Context, head string) (float64, bool) {
 }
 
 // derivedZipf strips productive affixes: the frequency of the stem if it is a common word.
-func (s *Store) derivedZipf(ctx context.Context, w string, depth int) (float64, bool) {
+func (s *Store) derivedZipf(ctx context.Context, w string, depth int, relaxed bool) (float64, bool) {
 	pre, suf := enPrefixes, enSuffixes
 	if s.lang == "de" {
 		pre, suf = dePrefixes, deSuffixes
@@ -271,6 +292,10 @@ func (s *Store) derivedZipf(ctx context.Context, w string, depth int) (float64, 
 		if b, ok := strings.CutPrefix(w, p); ok {
 			stems = append(stems, b)
 		}
+	}
+	// German verbs from nouns: nageln from Nagel, hämmern from Hammer.
+	if s.lang == "de" && (strings.HasSuffix(w, "eln") || strings.HasSuffix(w, "ern")) {
+		stems = append(stems, strings.TrimSuffix(w, "n"))
 	}
 	for _, x := range suf {
 		if b, ok := strings.CutSuffix(w, x); ok && utf8.RuneCountInString(b) >= minPartLen+boolInt(x == "er" || x == "ly") {
@@ -282,13 +307,13 @@ func (s *Store) derivedZipf(ctx context.Context, w string, depth int) (float64, 
 			continue
 		}
 		for _, v := range stemVariants(st, s.lang) {
-			if z, ok := s.easyPart(ctx, v); ok {
+			if z, ok := s.easyPart(ctx, v, relaxed); ok {
 				return z, true
 			}
 		}
 		if depth < 2 {
 			for _, v := range stemVariants(st, s.lang) {
-				if z, ok := s.derivedZipf(ctx, v, depth+1); ok {
+				if z, ok := s.derivedZipf(ctx, v, depth+1, relaxed); ok {
 					return z, true
 				}
 			}

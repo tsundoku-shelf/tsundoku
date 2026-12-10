@@ -143,7 +143,12 @@ below the level's threshold is therefore compared with an **effective frequency*
    from a single word: "erforschen" counts with "erforscht" and "forschen" (3.9), "nageln" with "Nagel". Examples:
    unerforscht = erforschen + un- gives 3.9 - 0.3 = 3.6; Spiralarm = Spirale (3.3) + Arm gives 3.0; genagelt is a
    form of nageln, which is derived from Nagel (4.2), gives 3.9.
-2. **Guessed morphology** (the fallback, and the only source in dictionaries installed before parts existed):
+2. **Guessed morphology** (the fallback for words without formation data, such as "Spiralarm" or "nageln", which have
+   no etymology in the German Wiktionary, and the only source in dictionaries installed before parts existed). A
+   *strict* guess uses the rules below. A *relaxed* guess uses the same splits, but parts of at least three letters whose
+   family frequency is at least 3.3, minus 0.3 (the German first part may lose its final -e: Spiral|arm from Spirale;
+   German verbs on -eln/-ern also count as derived from the noun without the -n: nageln from Nagel). The higher result
+   wins. The strict rules:
    - a **transparent compound**: the lowest Zipf value of its parts minus 0.5. The word splits into parts of at least
      three letters that are dictionary headwords (or forms) with Zipf of at least 4.0 ("rain|coat", "book|shelf"; German
      also with a Fugen letter, "Regen|mantel", "Arbeit|s|zimmer", up to three parts);
@@ -161,7 +166,7 @@ list and the headwords are read on every request, so the guessed part also appli
 later as another source of easy words.
 
 The thresholds were tightened with this model: level 1 from 2.5 to 2.3 and levels 3 and 4 from 3.5 and 3.75 to 3.4 and 3.7
-(table above), because a rare word is not necessarily a hard one and level 1 should show only genuinely hard words.
+(table above), and the effect on a real book is below, because a rare word is not necessarily a hard one and level 1 should show only genuinely hard words.
 
 ### Word formation
 
@@ -173,19 +178,29 @@ While installing, the importer stores how a headword is formed (`parts`), from t
   another language (`fr:word`) are dropped.
 - **German** (`etymology_text` or `etymology_texts`, the "Herkunft" paragraph; both field names are read), by patterns of
   the stable phrasing:
-  - `Determinativkompositum|Kompositum|Zusammensetzung|zusammengesetzt aus X und Y ...`, with articles and word classes
-    ("den Substantiven", "dem Adjektiv") skipped and everything from "mit dem Fugenelement" on cut off:
-    "Determinativkompositum aus den Substantiven Spirale und Arm";
-  - `Ableitung (zum|vom|von|des) Verb|Substantiv|Adjektiv|Stamm des Verbs X [mit dem Derivatem|Suffix|Präfix Z]`: the
-    base X is a part, hyphenated affixes (`un-`, `-keit`) are affixes: "Ableitung zum Verb erforschen mit dem Derivatem un-",
-    "Ableitung (Derivation) zum Substantiv Nagel";
-  - `Partizip II|Präsens|... von|des Verbs X`, `Konversion|Substantivierung des Verbs X`: X is the base.
+  - Compounds, if `Kompositum`, `Determinativkompositum`, `Zusammensetzung`, `zusammengesetzt`, `gebildet` or
+    `Wortverbindung` stands at the start: the words after it are the parts; articles, word classes ("den Substantiven",
+    "dem Stamm des Verbs") and parentheticals are skipped, `Fugenelement X` is skipped, and the text is cut at "mit", "durch",
+    ";" and so on. "Determinativkompositum aus den Substantiven Spirale und Arm", "Determinativkompositum (Zusammensetzung)
+    von Substantiv Straße, Fugenelement -n und Substantiv Bahn", "gebildet aus der Partikel ab als Verbzusatz und dem Verb
+    brechen" (ab is an affix);
+  - Derivations, if `Ableitung`, `Derivation`, `Konversion`, `Substantivierung` or `Adjektivierung` stands at the start: the
+    last word before "mit" (or the end of the clause) is the base, hyphenated words after it are affixes: "Derivation
+    (Ableitung) des Adjektivs erforscht mit dem Derivatem (Präfix) un-", "Ableitung zu brechen mit dem Derivatem zer-",
+    "Ableitung vom Verb besitzen".
+  - Sentences that mention another language (`^(→ la)` markers, "lateinisch", ...) give no analysis: loanwords have no
+    German parts. Of the 132,500 German entries with an etymology in the dump 97,000 yield an analysis; "Partizip"
+    pages have no etymology and are forms (below).
 - Entries that only describe an inflected form ("Partizip Präsens des Verbs balancieren", "Genitiv Singular von Haus"),
   also when the dump has no `form_of` for them, are stored as forms of their lemma and never as entries, so that they
   never get a hint of their own: the lemma's hint and difficulty are used. A hint that contains a grammar term
   (Hilfsverb, Partizip, Präsens, Plural, Genitiv, auxiliary, participle, ...) is rejected, when building and when reading.
 
-Forms (genagelt to nageln) come from the `forms` table as before.
+Forms (genagelt to nageln) come from the `forms` table as before. A full German install of the real dump takes about 2
+minutes and the file is 470 MB (`parts` holds about 200,000 rows).
+
+Sample ("Per Anhalter durch die Galaxis", German, real dump and wordfreq list): at level 1 nothing is hinted ("unerforschten",
+"Spiralarms", "genagelt", "Lichtstrahl", "balancierend" are all easy), at level 2 only "drollig", at level 3 also "Einöden".
 
 ### Where the hints come from
 

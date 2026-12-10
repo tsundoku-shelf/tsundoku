@@ -1,12 +1,16 @@
 package dictionary
 
 import (
+	"bufio"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -64,7 +68,12 @@ func TestGermanFormationPatterns(t *testing.T) {
 		{"Ableitung (Derivation) zum Substantiv Nagel", []string{"Nagel"}, nil},
 		{"Ableitung vom Adjektiv freundlich mit dem Suffix -keit", []string{"freundlich"}, []string{"keit"}},
 		{"Ableitung zum Stamm des Verbs retten mit dem Derivatem -er", []string{"retten"}, []string{"er"}},
-		{"Partizip II von erforschen", []string{"erforschen"}, nil},
+		{"Ableitung zu brechen mit dem Derivatem (Ableitungsmorphem) zer-", []string{"brechen"}, []string{"zer"}},
+		{"Derivation (Ableitung) des Adjektivs erforscht mit dem Derivatem (Präfix) un-", []string{"erforscht"}, []string{"un"}},
+		{"Determinativkompositum (Zusammensetzung) von Substantiv Straße, Fugenelement -n und Substantiv Bahn", []string{"Straße", "Bahn"}, nil},
+		{"Determinativkompositum, zusammengesetzt aus dem Stamm des Verbs klären und dem Nomen Schlamm", []string{"klären", "Schlamm"}, nil},
+		{"gebildet aus der Partikel ab als Verbzusatz und dem Verb brechen", []string{"brechen"}, []string{"ab"}},
+		{"Kompositum aus der lateinischen Präposition super ^(→ la) sowie dem Substantiv Phylum", nil, nil},
 		{"Konversion des Verbs laufen", []string{"laufen"}, nil},
 		{"mittelhochdeutsch drollich", nil, nil},
 	} {
@@ -135,7 +144,7 @@ var deZipf = map[string]float64{
 	"drollig": 2.6, "odem": 1.9, "kleinod": 2.2, "unerforscht": 1.8, "unerforschten": 1.7, "erforschen": 3.4, "forschen": 3.9,
 	"spirale": 3.3, "arm": 4.6, "spiralarm": 1.2, "spiralarms": 1.0, "nageln": 2.8, "nagel": 4.2, "genagelt": 2.3,
 	"lichtstrahl": 2.4, "licht": 4.8, "strahl": 3.9, "hyäne": 2.4, "balancieren": 3.4, "balancierend": 2.5,
-	"regenmantel": 2.8, "regen": 4.6, "mantel": 4.2, "freundlichkeit": 2.9, "freundlich": 4.6, "klein": 5.4,
+	"spiralnebel": 1.5, "nebel": 4.4, "hämmern": 2.7, "hammer": 4.1, "regenmantel": 2.8, "regen": 4.6, "mantel": 4.2, "freundlichkeit": 2.9, "freundlich": 4.6, "klein": 5.4,
 }
 
 func TestEffectiveDifficultyFromWordFormation(t *testing.T) {
@@ -155,6 +164,7 @@ func TestEffectiveDifficultyFromWordFormation(t *testing.T) {
 		{de, "unerforschten", 1, false}, {de, "unerforschten", 2, false},
 		{de, "Spiralarms", 1, false}, {de, "Spiralarms", 2, false},
 		{de, "genagelt", 1, false}, {de, "genagelt", 2, false},
+		{de, "Spiralnebel", 2, false}, {de, "hämmern", 2, false}, // guessed: Spiral(e)+Nebel, Hammer+n
 		{de, "Lichtstrahl", 1, false}, {de, "Lichtstrahl", 2, false},
 		{de, "Regenmantel", 2, false}, {de, "Freundlichkeit", 2, false},
 		{en, "raincoat", 1, false}, {en, "raincoat", 2, false},
@@ -191,3 +201,45 @@ func TestEffectiveDifficultyFromWordFormation(t *testing.T) {
 }
 
 func raw(s string) json.RawMessage { b, _ := json.Marshal(s); return b }
+
+// TestRealGermanFormations reads a real dewiktionary dump (TSUNDOKU_TEST_DE_DUMP, gzipped JSONL) and
+// reports how many entries get an analysis. Skipped without it.
+func TestRealGermanFormations(t *testing.T) {
+	path := os.Getenv("TSUNDOKU_TEST_DE_DUMP")
+	if path == "" {
+		t.Skip("no dump")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := bufio.NewScanner(gz)
+	sc.Buffer(make([]byte, 1<<20), 1<<26)
+	n, got := 0, 0
+	shown := 0
+	for sc.Scan() {
+		line := sc.Bytes()
+		if !bytes.Contains(line, []byte(`"lang_code": "de"`)) || !bytes.Contains(line, []byte("etymology_texts")) {
+			continue
+		}
+		var rc rec
+		if json.Unmarshal(line, &rc) != nil || rc.LangCode != "de" {
+			continue
+		}
+		n++
+		fs := formationsOf(&rc, "de")
+		if len(fs) > 0 {
+			got++
+			if shown < 60 && n%350 == 0 {
+				shown++
+				t.Logf("%s | %.110s => %+v", rc.Word, strings.Join(rc.EtymologyTexts, " "), fs)
+			}
+		}
+	}
+	t.Logf("%d entries with etymology, %d with word formation", n, got)
+}
