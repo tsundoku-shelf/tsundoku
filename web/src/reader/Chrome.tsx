@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { IconBack, IconClose, IconSliders } from './icons'
+import { useBackClose } from '../components/useBackClose'
 
 const EASE = [0.2, 0.8, 0.2, 1] as const
 
@@ -36,6 +37,7 @@ export type ChromeProps = {
  * theme (CSS in reader.css), colours from the paper the engine paints (data-dark on .reader).
  */
 export function Chrome(p: ChromeProps) {
+  useBackClose(!!(p.visible && p.settingsOpen && p.panel), p.onSettings)
   return (
     <>
       <header className="rd-bar rd-top" data-hidden={!p.visible} inert={!p.visible}>

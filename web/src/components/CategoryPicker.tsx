@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { chipsOf, flatten, full, ids, toggleRow } from './categoryTree'
 import type { CategoryNode } from '../requests'
 import './categorypicker.css'
+import { useBackClose } from './useBackClose'
 
 const MARGIN = 8
 const GAP = 6
@@ -35,6 +36,8 @@ export function CategoryPicker({ label, value, onChange, tree, placeholder }: { 
     setPos(null)
     if (refocus) trigger.current?.focus()
   }, [])
+
+  useBackClose(open, () => close())
 
   const place = useCallback(() => {
     const f = field.current

@@ -4,6 +4,7 @@ import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from '
 import { useTranslation } from 'react-i18next'
 import { sheetHeights } from './heights'
 import './phone.css'
+import { useBackClose } from '../../components/useBackClose'
 
 export type Snap = 'closed' | 'half' | 'full'
 
@@ -33,6 +34,7 @@ export function Sheet({ snap, onSnap, snaps, viewH, label, top, bare, children }
   const yOf = (s: Snap) => fullH - heights[s] + (s === 'closed' ? 24 : 0)
 
   const canExpand = snaps.includes('half') && snaps.includes('full')
+  useBackClose(snap !== 'closed', () => onSnap('closed'))
   const tapHandle = () => onSnap(canExpand ? (snap === 'full' ? 'half' : 'full') : 'closed')
 
   const down = (e: ReactPointerEvent) => {

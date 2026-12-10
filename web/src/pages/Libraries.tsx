@@ -12,6 +12,7 @@ import { OrganiseSheet } from './OrganiseSheet'
 import { AlertIcon, FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from './libraryIcons'
 import './conversions.css'
 import { LoadError } from '../components/LoadError'
+import { useBackClose } from '../components/useBackClose'
 
 /** Admin page: create, edit, scan and remove libraries. */
 export default function Libraries() {
@@ -331,6 +332,7 @@ function ConfirmPanel({ library: l, onCancel, onDone }: { library: Library; onCa
   const qc = useQueryClient()
   const root = useRef<HTMLDivElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
+  useBackClose(true, onCancel)
   const remove = useMutation({
     mutationFn: () => api('DELETE', `/libraries/${l.id}`),
     onSuccess: () => {

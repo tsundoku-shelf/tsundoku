@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { lockScroll } from './scrollLock'
+import { useBackClose } from './useBackClose'
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
@@ -9,6 +10,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
  */
 export function useModal(root: RefObject<HTMLElement | null>, onClose: () => void) {
   const close = useRef(onClose)
+  useBackClose(true, onClose)
   useEffect(() => {
     close.current = onClose
   })

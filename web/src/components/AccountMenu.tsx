@@ -13,6 +13,7 @@ import { Avatar } from './Avatar'
 import { ColorModeControl } from './ColorModeControl'
 import { ConvertIcon, DictionaryIcon, DownloadIcon, LibrariesIcon, LogoutIcon, OfflineIcon, PhoneIcon, TagIcon, UserIcon, UsersIcon } from './icons'
 import './accountmenu.css'
+import { useBackClose } from './useBackClose'
 
 /** The avatar in the header and the menu below it: account, theme switch, admin links, sign out. */
 export function AccountMenu({ user }: { user: User }) {
@@ -33,6 +34,7 @@ export function AccountMenu({ user }: { user: User }) {
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  useBackClose(open, () => setOpen(false))
   const name = user.display_name || user.username
   const theme = themes.some((th) => th.id === user.theme) ? user.theme : themes[0].id
   const admin = user.role === 'admin'
