@@ -575,7 +575,7 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
   const meta = [
     t(`req.kind.${r.media_type}`),
     r.author || null,
-    r.volume != null ? t('req.volume', { n: r.volume }) : null,
+    r.series && r.volume != null ? t('req.seriesVolume', { series: r.series, n: r.volume }) : r.volume != null ? t('req.volume', { n: r.volume }) : null,
     by,
     relativeTime(r.created_at, i18n.language),
   ]
@@ -835,6 +835,12 @@ function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose: () => 
 }
 
 const REASONS: [string, string][] = [
+  ['words inside the title', 'inside'],
+  ['the title is incomplete', 'incomplete'],
+  ['the title continues', 'continues'],
+  ['no volume number', 'noVolume'],
+  ['too large for an ebook', 'bigEbook'],
+  ['score too low', 'low'],
   ['the title does not match', 'title'],
   ['the author does not match', 'author'],
   ['audiobook', 'audiobook'],
@@ -953,7 +959,14 @@ function ReleaseRow({ release: r, lang, busy, onGrab }: { release: Release; lang
             {info.join(' · ')}
           </span>
           <span className="req-rel-score" title={score || t('req.releases.scoreHint')}>
-            {r.rejected ? <span className="req-rel-why">{reasonText(t, r.rejected)}</span> : t('req.releases.score', { n: Math.round(r.score) })}
+            {r.rejected ? (
+              <span className="req-rel-why">{reasonText(t, r.rejected)}</span>
+            ) : (
+              <>
+                {t('req.releases.score', { n: Math.round(r.score) })}
+                {r.not_auto && <span className="req-rel-why" title={t('req.releases.notAutoHint')}> · {reasonText(t, r.not_auto)}</span>}
+              </>
+            )}
           </span>
         </div>
       </div>

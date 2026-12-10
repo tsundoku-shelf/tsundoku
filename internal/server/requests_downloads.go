@@ -121,6 +121,7 @@ type releaseJSON struct {
 	Score       float64         `json:"score"`
 	Breakdown   []requests.Part `json:"breakdown"`
 	Rejected    string          `json:"rejected,omitempty"`
+	NotAuto     string          `json:"not_auto,omitempty"` // why the worker would not grab it by itself
 	Recommended bool            `json:"recommended"`
 }
 
@@ -141,7 +142,7 @@ func (a *requestsAPI) releases(w http.ResponseWriter, r *http.Request) {
 		rl := s.Release
 		j := releaseJSON{GUID: rl.GUID, Title: rl.Title, Indexer: rl.Indexer, Protocol: rl.Protocol, Size: rl.Size, Seeders: rl.Seeders,
 			Leechers: rl.Leechers, InfoURL: safeInfoURL(rl.InfoURL), Format: s.Score.Format, Language: s.Score.Language, Score: s.Score.Total,
-			Breakdown: s.Score.Parts, Rejected: s.Score.Rejected, Recommended: s.Recommended}
+			Breakdown: s.Score.Parts, Rejected: s.Score.Rejected, NotAuto: s.Score.NotAuto, Recommended: s.Recommended}
 		if !rl.PublishDate.IsZero() && rl.PublishDate.Year() > 1970 {
 			t := rl.PublishDate
 			days := int(now.Sub(t).Hours() / 24)

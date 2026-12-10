@@ -2,6 +2,8 @@ package requests
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"time"
 )
@@ -110,16 +112,56 @@ type Grabbed struct {
 	ClientID     int64
 	ClientItemID string // "" if the client did not tell; the poller finds the download by its name
 	At           time.Time
+	GUID         string // the indexer's ID of the release
+	Addr         string // the address handed to the client; only its hash is stored
+}
+
+// addrHash is what is stored of a download address: it can carry an API key.
+func addrHash(addr string) string {
+	if addr == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(addr))
+	return hex.EncodeToString(sum[:])
+}
+
+// ReleaseTaken tells whether another request than id has grabbed the release and still has it (it is
+// downloading, importing or available): same indexer GUID, same download address, or, when neither is
+// known, the same release name.
+func (s *Store) ReleaseTaken(ctx context.Context, id int64, rel Release) (bool, error) {
+	hash := addrHash(downloadAddress(rel))
+	rows, err := s.DB.QueryContext(ctx, `SELECT release_title, release_guid, release_addr FROM requests
+		WHERE id <> ? AND release_title <> '' AND status IN ('downloading', 'importing', 'available')`, id)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	name := strings.Join(fold(trimExt(rel.Title)), " ")
+	for rows.Next() {
+		var title, guid, addr string
+		if err := rows.Scan(&title, &guid, &addr); err != nil {
+			return false, err
+		}
+		switch {
+		case guid != "" && rel.GUID != "" && guid == rel.GUID:
+			return true, nil
+		case addr != "" && hash != "" && addr == hash:
+			return true, nil
+		case (guid == "" || rel.GUID == "") && (addr == "" || hash == "") && name != "" && name == strings.Join(fold(trimExt(title)), " "):
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 // MarkGrabbed moves a request from one of the states in from to "downloading". ErrConflict if it
 // is in another state.
 func (s *Store) MarkGrabbed(ctx context.Context, id int64, from []Status, g Grabbed) (*Request, error) {
-	args := []any{g.ReleaseTitle, g.Indexer, g.Protocol, g.Size, g.ClientID, g.ClientItemID, fmtTime(g.At), id}
+	args := []any{g.ReleaseTitle, g.Indexer, g.Protocol, g.Size, g.ClientID, g.ClientItemID, fmtTime(g.At), g.GUID, addrHash(g.Addr), id}
 	args = append(args, statusArgs(from)...)
 	res, err := s.DB.ExecContext(ctx, `UPDATE requests SET status = 'downloading', status_detail = '', next_search_at = NULL,
 		release_title = ?, release_indexer = ?, release_protocol = ?, release_size = ?, client_id = ?, client_item_id = ?,
-		grabbed_at = ?, download_state = 'queued', download_progress = 0, download_speed = 0, download_eta = -1,
+		grabbed_at = ?, release_guid = ?, release_addr = ?, download_state = 'queued', download_progress = 0, download_speed = 0, download_eta = -1,
 		download_path = '', updated_at = datetime('now') WHERE id = ? AND status IN `+placeholders(len(from)), args...)
 	if err != nil {
 		return nil, err
@@ -190,7 +232,7 @@ func (s *Store) Fail(ctx context.Context, id int64, detail string) error {
 // ("approved": search again; "cancelled"). It works from downloading and importing.
 func (s *Store) ReleaseGrab(ctx context.Context, id int64, to Status) (*Request, error) {
 	res, err := s.DB.ExecContext(ctx, `UPDATE requests SET status = ?, status_detail = '', search_attempts = 0, next_search_at = NULL,
-		release_title = '', release_indexer = '', release_protocol = '', release_size = 0, client_id = NULL, client_item_id = '',
+		release_title = '', release_indexer = '', release_protocol = '', release_size = 0, release_guid = '', release_addr = '', client_id = NULL, client_item_id = '',
 		grabbed_at = NULL, download_state = '', download_progress = 0, download_speed = 0, download_eta = -1, download_path = '',
 		updated_at = datetime('now') WHERE id = ? AND status IN ('downloading', 'importing')`, string(to), id)
 	if err != nil {

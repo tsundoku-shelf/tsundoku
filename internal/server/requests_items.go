@@ -391,6 +391,7 @@ type requestJSON struct {
 	Description  string             `json:"description"`
 	Language     string             `json:"language"`
 	SeriesID     *int64             `json:"series_id"`
+	Series       string             `json:"series"`  // series name of a volume request, if stored apart from the title
 	BookID       *int64             `json:"book_id"` // the volume an import created
 	Status       requests.Status    `json:"status"`
 	StatusDetail string             `json:"status_detail"`
@@ -416,7 +417,7 @@ func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON
 	staff, mine := isStaff(u), r.UserID == u.ID
 	v := requestJSON{ID: r.ID, MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Year: r.Year,
 		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: a.coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL,
-		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, BookID: r.BookID, Status: r.Status, StatusDetail: r.StatusDetail,
+		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, Series: r.Series, BookID: r.BookID, Status: r.Status, StatusDetail: r.StatusDetail,
 		Mine: mine, DecidedAt: r.DecidedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	v.Download = downloadView(r, staff)
 	if r.Status == requests.StatusSearching {

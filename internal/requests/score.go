@@ -18,14 +18,25 @@ type Wanted struct {
 	MediaType metadata.MediaType
 	Title     string
 	Author    string
-	Volume    *float64 // volume or issue; nil for a whole book or series
-	Language  string   // "de", "German" ...; empty if it does not matter
+	// Series is the name of the series of a volume request. Title is the title of the volume if it differs
+	// from it; if both are the same, only the series name is known.
+	Series   string
+	Volume   *float64 // volume or issue; nil for a whole book or series
+	Language string   // "de", "German" ...; empty if it does not matter
 	// Prefer is the protocol that gets a bonus: "usenet", "torrent" or "" / "none".
 	Prefer string
 }
 
-// MinScore is the lowest score the worker grabs without a person looking at the release.
+// MinScore is the lowest score a release is recommended with in the list of releases.
 const MinScore = 50
+
+// AutoMinScore is the lowest score the worker grabs without a person looking at the release. A release
+// below it, or one that has a NotAuto reason, can still be picked by hand.
+const AutoMinScore = 55
+
+// A book release with one of these formats and more than this is no single ebook (unless it says it holds
+// a collection or an illustrated edition).
+const maxEbookSize = 40 * mib
 
 // The weights. A perfect release reaches about 150 points; rejected releases have none.
 const (
@@ -48,6 +59,13 @@ const (
 	// against 0.75 stays below that) or the right language (20 points).
 	wPrefer = 3.5
 	wSize   = 5.0
+
+	wInside     = -10.0 // words of the title in order, with other words in between
+	wContinues  = -10.0 // the title is followed by more title words
+	wBefore     = -8.0  // a content word right before the title
+	wBigEbook   = -40.0
+	wVolUnknown = -5.0 // no volume number, but the release has the title of the volume
+	wSeriesHit  = 0.8  // share of the title score for a release that names the series and the exact volume
 )
 
 // Format points per media type, from the best to the worst.
@@ -67,9 +85,11 @@ type Part struct {
 type Score struct {
 	Total    float64 `json:"total"`
 	Rejected string  `json:"rejected,omitempty"` // why the release is out of the question
-	Format   string  `json:"format"`             // "epub", "cbz" ... or ""
-	Language string  `json:"language"`           // "de", "en" ... or "" if the release names none; "multi"
-	Parts    []Part  `json:"parts"`
+	// NotAuto is why the worker does not grab the release by itself, although it is not out of the question.
+	NotAuto  string `json:"not_auto,omitempty"`
+	Format   string `json:"format"`   // "epub", "cbz" ... or ""
+	Language string `json:"language"` // "de", "en" ... or "" if the release names none; "multi"
+	Parts    []Part `json:"parts"`
 }
 
 func (s *Score) add(name string, pts float64) {
@@ -77,6 +97,11 @@ func (s *Score) add(name string, pts float64) {
 		s.Parts = append(s.Parts, Part{Name: name, Points: round1(pts)})
 		s.Total += pts
 	}
+}
+
+// AutoOK tells whether the worker may grab a release with this score without asking.
+func (s Score) AutoOK() bool {
+	return s.Rejected == "" && s.NotAuto == "" && s.Total >= AutoMinScore
 }
 
 func round1(f float64) float64 { return math.Round(f*10) / 10 }
@@ -101,75 +126,87 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 		}
 	}
 
-	// Title and author.
-	titleW, authorW := contentWords(w.Title), contentWords(firstAuthor(w.Author))
-	if len(titleW) == 0 {
-		return reject("the request has no title")
-	}
-	set := map[string]bool{}
-	for _, x := range words {
-		set[x] = true
-	}
-	cover := func(ws []string) float64 {
-		if len(ws) == 0 {
-			return 0
+	notAuto := func(why string) {
+		if sc.NotAuto == "" {
+			sc.NotAuto = why
 		}
-		n := 0
-		for _, x := range ws {
-			if set[x] {
-				n++
+	}
+	if w.MediaType == metadata.MediaBook {
+		if why := scoreBookText(&sc, w, r, notAuto); why != "" {
+			return reject(why)
+		}
+	} else {
+		// Title and author.
+		titleW, authorW := contentWords(w.Title), contentWords(firstAuthor(w.Author))
+		if len(titleW) == 0 {
+			return reject("the request has no title")
+		}
+		set := map[string]bool{}
+		for _, x := range words {
+			set[x] = true
+		}
+		cover := func(ws []string) float64 {
+			if len(ws) == 0 {
+				return 0
+			}
+			n := 0
+			for _, x := range ws {
+				if set[x] {
+					n++
+				}
+			}
+			return float64(n) / float64(len(ws))
+		}
+		tc := cover(titleW)
+		if tc < 0.75 {
+			return reject("the title does not match")
+		}
+		sc.add("title", wTitle*tc)
+		if len(authorW) > 0 {
+			ac := cover(authorW)
+			// A short title alone ("Dune") fits too many books; without the author it is not enough.
+			if ac == 0 && len(titleW) <= 2 && w.MediaType == metadata.MediaBook {
+				return reject("the author does not match")
+			}
+			sc.add("author", wAuthor*ac)
+		}
+		known := map[string]bool{}
+		for _, x := range append(append([]string{}, titleW...), authorW...) {
+			known[x] = true
+		}
+		extra := 0.0
+		for _, x := range words {
+			if !known[x] && !noiseWord(x) {
+				extra++
 			}
 		}
-		return float64(n) / float64(len(ws))
-	}
-	tc := cover(titleW)
-	if tc < 0.75 {
-		return reject("the title does not match")
-	}
-	sc.add("title", wTitle*tc)
-	if len(authorW) > 0 {
-		ac := cover(authorW)
-		// A short title alone ("Dune") fits too many books; without the author it is not enough.
-		if ac == 0 && len(titleW) <= 2 && w.MediaType == metadata.MediaBook {
-			return reject("the author does not match")
-		}
-		sc.add("author", wAuthor*ac)
-	}
-	known := map[string]bool{}
-	for _, x := range append(append([]string{}, titleW...), authorW...) {
-		known[x] = true
-	}
-	extra := 0.0
-	for _, x := range words {
-		if !known[x] && !noiseWord(x) {
-			extra++
-		}
-	}
-	sc.add("extra words", -math.Min(extra*wExtraWord, maxExtra))
+		sc.add("extra words", -math.Min(extra*wExtraWord, maxExtra))
 
-	// Volume. Only series have one.
-	if w.MediaType != metadata.MediaBook {
-		vs := detectVolumes(r.Title)
-		switch {
-		case w.Volume != nil:
+		// Volume. Only series have one.
+		if w.MediaType != metadata.MediaBook {
+			vs := detectVolumes(r.Title)
 			switch {
-			case vs.contains(*w.Volume) && !vs.pack():
-				sc.add("volume", wVolExact)
-			case vs.contains(*w.Volume), vs.complete && len(vs.ranges) == 0 && len(vs.singles) == 0:
-				sc.add("volume (pack)", wVolPack)
-			case vs.any():
-				return reject("another volume")
+			case w.Volume != nil:
+				switch {
+				case vs.contains(*w.Volume) && !vs.pack():
+					sc.add("volume", wVolExact)
+				case vs.contains(*w.Volume), vs.complete && len(vs.ranges) == 0 && len(vs.singles) == 0:
+					sc.add("volume (pack)", wVolPack)
+				case vs.any():
+					return reject("another volume")
+				default:
+					sc.add("volume unknown", wVolMissing)
+				}
 			default:
-				sc.add("volume unknown", wVolMissing)
-			}
-		default:
-			switch {
-			case vs.pack():
-				sc.add("complete", wVolPack)
-			case vs.any():
-				sc.add("single volume", wVolSingle)
+				switch {
+				case vs.pack():
+					sc.add("complete", wVolPack)
+				case vs.any():
+					sc.add("single volume", wVolSingle)
+				}
 			}
 		}
+
 	}
 
 	// Format.
@@ -235,7 +272,14 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 	if r.Size > 0 {
 		sc.add("size", wSize)
 	}
+	if w.MediaType == metadata.MediaBook && bigEbook(sc.Format, r.Size, r.Title) {
+		sc.add("large for an ebook", wBigEbook)
+		notAuto("too large for an ebook")
+	}
 	sc.Total = round1(sc.Total)
+	if sc.NotAuto == "" && sc.Total < AutoMinScore {
+		sc.NotAuto = "score too low"
+	}
 	return sc
 }
 
@@ -284,8 +328,12 @@ func Rank(w Wanted, rs []Release, now time.Time) []Scored {
 			out[j], out[j-1] = out[j-1], out[j]
 		}
 	}
-	if len(out) > 0 && out[0].Score.Rejected == "" && out[0].Score.Total >= MinScore {
-		out[0].Recommended = true
+	// The recommended release is the best one the worker would grab by itself.
+	for i := range out {
+		if out[i].Score.AutoOK() {
+			out[i].Recommended = true
+			break
+		}
 	}
 	return out
 }
@@ -352,6 +400,7 @@ func init() {
 		digital scan scans manga comic comics novel vol volume volumes v no issue issues ch chapter chapters
 		german deutsch ger deu english eng en de fr french francais spanish es italian it japanese jp jpn multi
 		complete collection series batch repack proper true web hq lq oebps kindle kobo calibre ocr
+		edition ausgabe hardcover paperback taschenbuch gebundene neuausgabe sonderausgabe roman illustrated nzb
 		by from the a of and der die das und `) {
 		noise[w] = true
 	}
