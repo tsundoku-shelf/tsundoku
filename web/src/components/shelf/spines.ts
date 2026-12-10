@@ -8,8 +8,7 @@ export function spineCount(series: Series) {
   return Math.max(1, series.book_count)
 }
 
-/** Longer series do not fan out on hover (too many 3D layers and covers); the bundle only lifts.
- * Keep equal to maxVolumeCovers in internal/server/libraries.go: the server sends a cover URL for every volume the fan shows. */
+/** Longer series do not fan out on hover (too many 3D layers and covers); the bundle only lifts. */
 export const FAN_MAX = 12
 
 /** Spacing assumed between spines when packing (the widest theme gap). */
