@@ -88,8 +88,9 @@
   .hero-veil { left: var(--hero-veil-left-phone, var(--hero-veil-left, 0)); }
   .head-card .hero-title { font-size: 26px; }
   .head-card .hero-title.vol { font-size: 22px; }
-  .head-card .hero-kicker { gap: 10px; align-items: flex-start; flex-wrap: wrap; }
-  .head-card .hero-kicker .page-meta { font-size: 12.5px; flex: 1 1 100%; }
+  /* Meta line beside the back button; it may wrap to a second line there. */
+  .head-card .hero-kicker { gap: 10px; align-items: center; flex-wrap: nowrap; }
+  .head-card .hero-kicker .page-meta { font-size: 12.5px; flex: 1 1 0; line-height: 1.35; }
   .head-card .hero-summary { font-size: 13.5px; line-height: 1.5; }
   .head-card .hero-chips .chip:nth-child(n + 4) { display: none; }
   .head-bar { gap: 12px; padding: 12px 14px; }
