@@ -467,7 +467,19 @@
       "ascTitle": "Ascending – click to reverse",
       "descTitle": "Descending – click to reverse"
     },
-    "spineVolume": "Vol. {{n}}"
+    "spineVolume": "Vol. {{n}}",
+    "seriesView": {
+      "label": "View",
+      "shelf": "Shelf",
+      "list": "List"
+    },
+    "state": {
+      "read": "Read",
+      "started": "Started",
+      "unread": "Unread"
+    },
+    "pageCount_one": "{{count}} page",
+    "pageCount_other": "{{count}} pages"
   },
   "reader": {
     "loading": "Opening…",

@@ -15,6 +15,7 @@ import { SeriesHero } from '../components/SeriesHero'
 import { isRtl } from '../components/shelf/traces'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
 import { Shelf } from '../components/shelf/Shelf'
+import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
 import { CheckIcon, DownloadIcon, PencilIcon } from '../components/icons'
@@ -22,6 +23,8 @@ import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, typ
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
 import { LoadError } from '../components/LoadError'
+import { SeriesList, type ShelfItem } from './SeriesList'
+import { seriesViews, useSeriesView } from './seriesView'
 
 /** The volume to read next: the one last read if unfinished, else the first unread, else the first. */
 function nextToRead(books: Book[]): { book: Book; resume: boolean } | null {
@@ -32,9 +35,6 @@ function nextToRead(books: Book[]): { book: Book; resume: boolean } | null {
   const unread = books.find((b) => !b.progress || b.progress.percent < 0.999)
   return { book: unread ?? books[0], resume: false }
 }
-
-/** What stands on the shelf: a volume in the library, or a place for one that is not there yet. */
-type ShelfItem = { type: 'book'; book: Book } | { type: 'slot'; slot: VolumeSlot }
 
 /** The volumes in the library and the slots for the missing, requested and announced ones, in the order of the numbers. */
 function shelfItems(books: Book[], vs: VolumesStatus | undefined): ShelfItem[] {
@@ -88,6 +88,7 @@ export default function SeriesPage() {
     queryFn: () => api<{ series: Series; books: Book[] }>('GET', `/series/${id}`),
     refetchInterval: moving ? 5_000 : false,
   })
+  const [view, setView] = useSeriesView()
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
   const compact = useMedia(COMPACT_QUERY)
@@ -285,26 +286,41 @@ export default function SeriesPage() {
       )}
       {q.isError &&
         (q.error instanceof ApiError && q.error.status === 404 ? <LoadError kind="notFound" message={t('library.notFound')} /> : <LoadError onRetry={() => void q.refetch()} />)}
+      {series && items.length > 0 && (
+        <div className="series-view-bar">
+          <span className="meta hint">{t('library.readHint')}</span>
+          <div className="seg" style={segStyle(seriesViews.length, seriesViews.indexOf(view))} role="group" aria-label={t('library.seriesView.label')}>
+            {seriesViews.map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+                {t(`library.seriesView.${v}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div ref={box} className="shelves">
-        {rows.map((row, i) => {
-          const range = rangeLabel(row)
-          return (
-            <section key={i} aria-label={range}>
-              <div className="section-head">
-                <h2 className="label">{range}</h2>
-                {i === 0 && <span className="meta hint">{t('library.readHint')}</span>}
-              </div>
-              <Shelf
-                gap={gap}
-                entries={row.map((it) =>
-                  it.type === 'book'
-                    ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band, isRtl(it.book, series))
-                    : slotEntry(it.slot, t, lang, (n) => request.mutate([n])),
-                )}
-              />
-            </section>
-          )
-        })}
+        {view === 'list' ? (
+          <SeriesList items={items} band={band} volumeTo={volumeTo} lang={lang} onEdit={canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined} onRequest={(n) => request.mutate([n])} />
+        ) : (
+          rows.map((row, i) => {
+            const range = rangeLabel(row)
+            return (
+              <section key={i} aria-label={range}>
+                <div className="section-head">
+                  <h2 className="label">{range}</h2>
+                </div>
+                <Shelf
+                  gap={gap}
+                  entries={row.map((it) =>
+                    it.type === 'book'
+                      ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band, isRtl(it.book, series), true, series?.title ?? it.book.series_title ?? null)
+                      : slotEntry(it.slot, t, lang, (n) => request.mutate([n])),
+                  )}
+                />
+              </section>
+            )
+          })
+        )}
       </div>
       {vs && vs.extras.length > 0 && <ExtraVolumes extras={vs.extras} owned={books ?? []} lang={lang} busy={request.isPending} onRequest={(n) => request.mutate([n])} />}
       {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
