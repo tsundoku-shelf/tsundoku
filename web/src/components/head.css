@@ -20,11 +20,34 @@
 .head-card .chips { margin: 0; padding: 0; list-style: none; }
 .head-card .chip { min-height: 0; padding: 0 9px; cursor: default; }
 
-/* Volume facts: a wrapping row of small label and value pairs. */
-.head-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; font-size: 13.5px; }
-.head-fact { display: flex; gap: 6px; min-width: 0; }
-.head-facts dt { color: var(--hero-muted, var(--muted)); }
-.head-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Volume facts: label small above the value. Three layouts: a datasheet column beside the text (wide), a strip under the
+   chips plus an expandable panel (medium) and the panel only, opened from the toolbar (phone). */
+.head-top.has-aside { grid-template-columns: 160px minmax(0, 1fr) 340px; column-gap: 40px; }
+.head-sheet, .head-strip dl, .head-panel { margin: 0; padding: 0; }
+.head-sheet dt, .head-strip dt, .head-panel dt { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--hero-muted, var(--muted)); }
+.head-sheet dd, .head-strip dd, .head-panel dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.head-sheet { align-self: start; display: grid; grid-template-columns: 1fr 1fr; min-width: 0; padding-left: 28px; border-left: var(--ui-line); }
+.head-sheet > div { display: grid; gap: 3px; align-content: start; min-width: 0; padding: 10px 0; border-top: var(--ui-line); }
+.head-sheet > div.first { border-top: 0; }
+.head-sheet > div.right { padding-left: 18px; }
+.head-sheet > div.wide { grid-column: 1 / -1; }
+.head-sheet dd { font-size: 15px; font-weight: 600; }
+.head-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.head-strip dl { display: flex; flex-wrap: wrap; gap: 10px 0; }
+.head-strip dl > div { display: grid; gap: 3px; min-width: 0; padding: 0 22px; border-left: var(--ui-line); }
+.head-strip dl > div:first-child { padding-left: 0; border-left: 0; }
+.head-strip dd { font-size: 15px; font-weight: 600; }
+.head-more { padding: 0; font: inherit; font-size: 13.5px; color: var(--fg); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.head-panel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; padding: 14px 16px; min-width: 0; border-top: var(--ui-line); background: color-mix(in srgb, var(--surface-2) 50%, transparent); }
+.head-panel > div { display: grid; gap: 3px; align-content: start; min-width: 0; }
+.head-panel dd { font-size: 14px; font-weight: 500; }
+.head-toggle { gap: 6px; }
+.head-toggle[aria-expanded='true'] { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.head-toggle svg { flex: none; transition: transform .2s ease; }
+.head-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .head-toggle svg { transition: none; }
+}
 
 /* Toolbar */
 .head-bar {
@@ -74,6 +97,8 @@
   .head-shelf { flex: 1 1 100%; min-width: 0; }
   .head-nav { width: 100%; }
   .head-nav .btn { flex: 1; min-width: 0; }
+  .head-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .head-panel > div.wide { grid-column: 1 / -1; }
   .head-actions { width: 100%; margin-left: 0; }
   .head-actions .btn.primary { flex: 1; min-width: 0; }
   .head-actions .lbl-long { display: none; }

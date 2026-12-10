@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import type { Series } from '../../api'
 
 /** Number of colour pairs a theme defines as --spine-N-bg / --spine-N-fg. */
@@ -45,18 +44,7 @@ export const COMPACT_QUERY = '(max-width: 720px)'
 /** Pointer devices that can hover, and no wish for reduced motion: the bundle turns and fans out. */
 export const FAN_QUERY = '(hover: hover) and (prefers-reduced-motion: no-preference)'
 
-/** Live result of a media query. */
-export function useMedia(query: string) {
-  const [match, setMatch] = useState(() => window.matchMedia(query).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(query)
-    const on = () => setMatch(mq.matches)
-    on()
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [query])
-  return match
-}
+export { useMediaQuery as useMedia } from '../../lib/useMediaQuery'
 
 /** Spine width, cover width and gaps in px at the default shelf height, for packing rows. */
 export function shelfMetrics(compact: boolean) {

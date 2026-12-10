@@ -5,10 +5,32 @@ import './head.css'
  * The card on top of the series page: cover, text and the picture behind them, with a toolbar attached at the bottom.
  * It shows the series, or (same shape, same place) the selected volume.
  */
-export function HeadCard({ label, banner, cover, kicker, title, body, bar }: { label: string; banner?: ReactNode; cover: ReactNode; kicker: ReactNode; title: ReactNode; body: ReactNode; bar: ReactNode }) {
+export function HeadCard({
+  label,
+  banner,
+  cover,
+  kicker,
+  title,
+  body,
+  bar,
+  aside,
+  panel,
+}: {
+  label: string
+  banner?: ReactNode
+  cover: ReactNode
+  kicker: ReactNode
+  title: ReactNode
+  body: ReactNode
+  bar: ReactNode
+  /** A third column right of the text (wide screens). */
+  aside?: ReactNode
+  /** Expandable extra part between the top part and the toolbar. */
+  panel?: ReactNode
+}) {
   return (
     <section className="head-card" aria-label={label}>
-      <div className="head-top">
+      <div className={aside ? 'head-top has-aside' : 'head-top'}>
         {banner}
         {cover}
         <div className="head-text">
@@ -18,7 +40,9 @@ export function HeadCard({ label, banner, cover, kicker, title, body, bar }: { l
           </div>
           <div className="head-body">{body}</div>
         </div>
+        {aside}
       </div>
+      {panel}
       <div className="head-bar">{bar}</div>
     </section>
   )
