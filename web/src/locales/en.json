@@ -1350,6 +1350,8 @@
         "coverDesc": "Tap a volume to cut the picture from its cover",
         "ownShort": "Own picture",
         "coverShort": "From cover",
+        "uploadShortDesc": "JPEG, PNG or WebP",
+        "coverShortDesc": "From a volume",
         "generateFrom": "Make picture from {{volume}}",
         "hint": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers. Removing it brings back the next source.",
         "hintWriteback": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers, and is also saved as banner.jpg in the series folder.",
@@ -1375,7 +1377,11 @@
           "noneTitle": "No series pictures found",
           "noneHint": "AniList and Kitsu mostly know manga and anime. Try another title, or add a picture yourself.",
           "failedTitle": "The providers did not answer",
-          "failed": "The picture providers cannot be reached right now. Try again in a moment."
+          "failed": "The picture providers cannot be reached right now. Try again in a moment.",
+          "failedProviderTitle": "A provider reported an error",
+          "failedProvider": "A picture provider reported an error. Try again later.",
+          "failedOtherTitle": "The search failed",
+          "failedOther": "Searching for series pictures did not work. Check the connection and try again."
         }
       },
       "locked": "Locked",
