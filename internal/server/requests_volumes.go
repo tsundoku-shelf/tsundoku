@@ -79,7 +79,8 @@ type volumesStatusJSON struct {
 	CheckedAt      *string               `json:"checked_at"` // when the providers were last read
 	Owned          []float64             `json:"owned"`
 	Missing        []float64             `json:"missing"`
-	Titles         map[string]string     `json:"titles"` // volume number ("3", "10.5") to its title, where known
+	Titles         map[string]string     `json:"titles"`                  // volume number ("3", "10.5") to its title, where known
+	TitleSources   map[string]string     `json:"title_sources,omitempty"` // volume number to the provider that gave its title and date in the language of the series
 	Requested      []requestedVolumeJSON `json:"requested"`
 	Announced      []announcedJSON       `json:"announced"`
 	Extras         []announcedJSON       `json:"extras"`          // fractions and numbers beyond the total: not gaps, requested one by one
@@ -129,6 +130,12 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	for n, title := range v.Info.Titles {
 		out.Titles[strconv.FormatFloat(n, 'f', -1, 64)] = title
+	}
+	for n, src := range v.Info.Sources {
+		if out.TitleSources == nil {
+			out.TitleSources = map[string]string{}
+		}
+		out.TitleSources[strconv.FormatFloat(n, 'f', -1, 64)] = src
 	}
 	for _, k := range plan.Announced {
 		out.Announced = append(out.Announced, announcedJSON{Number: k.Number, Date: k.Date, Title: v.Info.Titles[k.Number]})

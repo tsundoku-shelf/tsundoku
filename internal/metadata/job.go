@@ -510,7 +510,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		}
 	}
 	if isSeries && len(fetched) > 0 {
-		if err := saveKnownVolumes(ctx, tx, t.ID, vols); err != nil {
+		if err := saveKnownVolumes(ctx, tx, t.ID, vols, info.Query.Language); err != nil {
 			return err
 		}
 	}

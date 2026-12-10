@@ -306,38 +306,38 @@ export default function SeriesPage() {
           )
         })}
       </div>
-      {vs && vs.extras.length > 0 && <ExtraVolumes extras={vs.extras} owned={books ?? []} lang={lang} busy={request.isPending} onRequest={(n) => request.mutate([n])} />}
+      {vs && vs.extras.length > 0 && <ExtraVolumes extras={vs.extras} owned={books ?? []} lang={lang} width={width} compact={compact} onRequest={(n) => request.mutate([n])} />}
       {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
     </div>
   )
 }
 
-/** Extra volumes (fractions, companion books, numbers beyond the total): not gaps, so apart from the shelf and collapsed. */
-function ExtraVolumes({ extras, owned, lang, busy, onRequest }: { extras: VolumesStatus['extras']; owned: Book[]; lang: string; busy: boolean; onRequest: (n: number) => void }) {
+/** Extra volumes (fractions, companion books, numbers beyond the total): not gaps, so apart from the shelf and collapsed.
+ * They stand as slots like the missing volumes, in rows of the same width as the shelves above. */
+function ExtraVolumes({ extras, owned, lang, width, compact, onRequest }: { extras: VolumesStatus['extras']; owned: Book[]; lang: string; width: number; compact: boolean; onRequest: (n: number) => void }) {
   const { t } = useTranslation()
-  const have = new Set(owned.map((b) => b.number))
-  const list = extras.filter((e) => !have.has(e.number))
+  const list = useMemo(() => {
+    const have = new Set(owned.map((b) => b.number))
+    return extras.filter((e) => !have.has(e.number))
+  }, [extras, owned])
+  const { rows, gap } = useMemo(() => {
+    const m = shelfMetrics(compact)
+    const rows = splitRows(list, width, () => m.cover, m.gap, m.pad)
+    return { rows, gap: justifyGap(rows, width, m.cover, m.gap, m.pad) }
+  }, [list, width, compact])
   if (list.length === 0) return null
   return (
     <details className="extras">
       <summary className="extras-sum">{t('req.extras.title', { count: list.length })}</summary>
-      <ul className="extras-list">
-        {list.map((e) => {
-          const date = formatRelease(e.date, lang)
-          return (
-            <li key={e.number} className="extras-row">
-              <span className="extras-no">{volumeNumber(e.number)}</span>
-              <span className="extras-name" title={e.title}>
-                {e.title || t('req.extras.untitled')}
-                {date && <span className="muted small"> · {date}</span>}
-              </span>
-              <button type="button" className="btn" disabled={busy} aria-label={t('req.vol.requestAria', { number: volumeNumber(e.number) })} onClick={() => onRequest(e.number)}>
-                {t('req.vol.request')}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      <div className="extras-shelves">
+        {rows.map((row, i) => (
+          <Shelf
+            key={i}
+            gap={gap}
+            entries={row.map((e) => slotEntry({ kind: 'extra', number: e.number, date: e.date, title: e.title || undefined }, t, lang, onRequest))}
+          />
+        ))}
+      </div>
     </details>
   )
 }
