@@ -69,7 +69,7 @@ func TestSeriesViaBooksEndToEnd(t *testing.T) {
 		return []metadata.Candidate{
 			{ExternalID: "b2", Title: "The Light Fantastic", Series: "Discworld", SeriesIndex: fp(2)},
 			{ExternalID: "b1", Title: "The Colour of Magic", Series: "Discworld", SeriesIndex: fp(1)},
-			{ExternalID: "d1", Title: "Dune"},
+			{ExternalID: "d1", Title: "Dune", Year: 1989},
 		}, nil
 	}
 	e.enable(p)
@@ -124,14 +124,15 @@ func TestSeriesViaBooksEndToEnd(t *testing.T) {
 }
 
 func TestStandaloneFromBookNeedsHighScore(t *testing.T) {
-	q := metadata.Query{Title: "Dune Messiah"}
-	book := metadata.Candidate{ExternalID: "book:1", Title: "Dune Messiah"}
+	// The year is the second signal an automatic match needs besides the title.
+	q := metadata.Query{Title: "Dune Messiah", Year: 1969}
+	book := metadata.Candidate{ExternalID: "book:1", Title: "Dune Messiah", Year: 1969}
 	ser := book
 	book.FromBook = true
 	if a, b := metadata.Score(q, ser), metadata.Score(q, book); !(b < a) || b < 0.9 {
 		t.Errorf("series %v, standalone %v", a, b)
 	}
-	near := metadata.Candidate{ExternalID: "book:2", Title: "Dune Messiah Part Two", FromBook: true}
+	near := metadata.Candidate{ExternalID: "book:2", Title: "Dune Messiah Part Two", Year: 1969, FromBook: true}
 	th := metadata.DefaultThresholds
 	if d := metadata.Decide(q, []metadata.Candidate{near}, th); d.Status == metadata.MatchAuto {
 		t.Errorf("an inexact standalone book was applied: %+v", d)

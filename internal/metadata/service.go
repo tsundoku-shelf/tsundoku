@@ -417,6 +417,8 @@ func (s *Service) Resolve(ctx context.Context, t Target, provider, action, exter
 		return m, &InvalidError{Msg: `action must be "confirm", "set" or "reject"`}
 	}
 
+	// The candidates stay with the decision: they are what the person chose from or turned down.
+	m.Candidates = cur.Candidates
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return m, err

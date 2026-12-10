@@ -818,7 +818,9 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 		if utf8.RuneCountInString(q) > 200 {
 			return nil, bad("q", "the search text is too long")
 		}
-		query = Query{MediaType: info.Media, Title: q, Language: info.Query.Language, ISBN: NormalizeISBN(q)}
+		query = Query{MediaType: info.Media, Title: q, Language: info.Query.Language, ISBN: NormalizeISBN(q),
+			// What the library knows about the entry holds whatever the person typed.
+			LocalVolumes: info.Query.LocalVolumes, HighestVolume: info.Query.HighestVolume, Publisher: info.Query.Publisher}
 		if t.Type == TargetBook {
 			query.SeriesTitle = info.Query.SeriesTitle
 		}
@@ -849,17 +851,18 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	out := make([]Candidate, 0, len(found))
 	for _, c := range found {
 		c.Provider = provider
-		c.Score = Score(query, c)
+		c.rate(query, false)
 		if r := []rune(c.Summary); len(r) > 300 {
 			c.Summary = strings.TrimSpace(string(r[:300])) + "…"
 		}
 		out = append(out, c)
 	}
+	// Best first; a complete record wins between equally good matches (see Candidate.Rank).
 	slices.SortStableFunc(out, func(x, y Candidate) int {
 		switch {
-		case x.Score > y.Score:
+		case x.Rank > y.Rank:
 			return -1
-		case x.Score < y.Score:
+		case x.Rank < y.Rank:
 			return 1
 		}
 		return 0

@@ -28,19 +28,22 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 	var kind string
 	var title string
 	var year, authorID sql.NullInt64
-	var lang, authorName, isbn, seriesTitle sql.NullString
+	var lang, authorName, isbn, seriesTitle, publisher, seriesPublisher sql.NullString
+	var seriesID sql.NullInt64
 	var number sql.NullFloat64
 	var err error
 	if t.Type == TargetSeries {
 		err = q.QueryRowContext(ctx, `
-			SELECT s.library_id, l.kind, s.title, s.year, s.language, a.name
+			SELECT s.library_id, l.kind, s.title, s.year, s.language, a.name, s.publisher
 			FROM series s JOIN libraries l ON l.id = s.library_id LEFT JOIN authors a ON a.id = s.author_id
-			WHERE s.id = ?`, t.ID).Scan(&info.LibraryID, &kind, &title, &year, &lang, &authorName)
+			WHERE s.id = ?`, t.ID).Scan(&info.LibraryID, &kind, &title, &year, &lang, &authorName, &publisher)
 	} else {
 		err = q.QueryRowContext(ctx, `
-			SELECT b.library_id, l.kind, b.title, b.year, b.language, b.isbn, b.number, s.title, s.author_id
+			SELECT b.library_id, l.kind, b.title, b.year, b.language, b.isbn, b.number, s.title, s.author_id,
+			       b.publisher, s.publisher, b.series_id
 			FROM books b JOIN libraries l ON l.id = b.library_id LEFT JOIN series s ON s.id = b.series_id
-			WHERE b.id = ?`, t.ID).Scan(&info.LibraryID, &kind, &title, &year, &lang, &isbn, &number, &seriesTitle, &authorID)
+			WHERE b.id = ?`, t.ID).Scan(&info.LibraryID, &kind, &title, &year, &lang, &isbn, &number, &seriesTitle, &authorID,
+			&publisher, &seriesPublisher, &seriesID)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrTargetGone
@@ -51,7 +54,14 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 	info.Media = MediaType(kind)
 	parsed := ParseTitle(title)
 	qu := Query{MediaType: info.Media, Title: parsed.Title, Year: int(year.Int64), Language: lang.String,
-		ISBN: NormalizeISBN(isbn.String), SeriesTitle: ParseTitle(seriesTitle.String).Title}
+		ISBN: NormalizeISBN(isbn.String), SeriesTitle: ParseTitle(seriesTitle.String).Title,
+		Publisher: strings.TrimSpace(publisher.String)}
+	if qu.Publisher == "" {
+		qu.Publisher = strings.TrimSpace(seriesPublisher.String)
+	}
+	if qu.ISBN != "" {
+		qu.ISBNs = []string{qu.ISBN}
+	}
 	if qu.Title == "" {
 		qu.Title = title
 	}
@@ -105,6 +115,9 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 					}
 				}
 			}
+			if err = localFacts(ctx, q, t.ID, &qu, true); err != nil {
+				return nil, err
+			}
 			// A series is found by the ISBN of its first volume, where a provider knows it.
 			var first sql.NullString
 			e := q.QueryRowContext(ctx, `SELECT isbn FROM books WHERE series_id = ? AND isbn IS NOT NULL
@@ -118,6 +131,9 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 		if err == nil && len(names) == 0 && authorID.Valid {
 			err = collect(`SELECT name FROM authors WHERE id = ?`, authorID.Int64)
 		}
+		if err == nil && seriesID.Valid {
+			err = localFacts(ctx, q, seriesID.Int64, &qu, false)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -126,7 +142,56 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 	info.Query = qu
 	// The language of the series or book, else the most common one of its books.
 	info.Query.Language = preferredLanguage(ctx, q, info)
+	if info.Query.Language == "" {
+		// The ISBNs of the books hint at the language of the edition (see ISBNLanguage).
+		info.Query.Language = ISBNsLanguage(info.Query.ISBNs)
+	}
 	return info, nil
+}
+
+// maxQueryISBNs bounds the ISBNs of a series that go into a query.
+const maxQueryISBNs = 60
+
+// localFacts adds what the library knows about the volumes of a series to the query: how many there
+// are, the highest number, their ISBNs (series queries only: a book is not found by the ISBN of its
+// neighbours), and the publisher where the entry has none of its own.
+func localFacts(ctx context.Context, q queryer, seriesID int64, qu *Query, isbns bool) error {
+	var count int
+	var highest sql.NullFloat64
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*), MAX(number) FROM books WHERE series_id = ?`, seriesID).Scan(&count, &highest); err != nil {
+		return err
+	}
+	qu.LocalVolumes, qu.HighestVolume = count, highest.Float64
+	if isbns {
+		rows, err := q.QueryContext(ctx, `SELECT isbn FROM books WHERE series_id = ? AND isbn IS NOT NULL AND isbn <> ''
+			ORDER BY number IS NULL, number LIMIT ?`, seriesID, maxQueryISBNs)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var s string
+			if err := rows.Scan(&s); err != nil {
+				return err
+			}
+			if n := NormalizeISBN(s); n != "" && !slices.Contains(qu.ISBNs, n) {
+				qu.ISBNs = append(qu.ISBNs, n)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	if qu.Publisher == "" {
+		var p sql.NullString
+		err := q.QueryRowContext(ctx, `SELECT publisher FROM books WHERE series_id = ? AND publisher IS NOT NULL AND publisher <> ''
+			GROUP BY publisher ORDER BY COUNT(*) DESC, publisher LIMIT 1`, seriesID).Scan(&p)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		qu.Publisher = strings.TrimSpace(p.String)
+	}
+	return nil
 }
 
 // authSuspension is how long a provider that rejected our credentials is left alone.
@@ -161,6 +226,14 @@ func (s *Service) thresholds() Thresholds {
 type accepted struct {
 	Active
 	externalID string
+}
+
+// searchedHits are the hits of one provider's search, waiting for the decision; use and match are the
+// places reserved in the lists of accepted entries and new matches.
+type searchedHits struct {
+	provider   string
+	found      []Candidate
+	use, match int
 }
 
 // process runs one job: find the provider entries of the series or book (searching where needed),
@@ -198,6 +271,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 
 	var use []accepted
 	var newMatches []MatchState
+	var searched []searchedHits
 	for _, a := range active {
 		id := a.Info.ID
 		st, have := matches[id]
@@ -234,21 +308,35 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			for i := range found {
 				found[i].Provider = id
 			}
-			d := Decide(info.Query, found, s.thresholds())
-			m := MatchState{Provider: id, Status: d.Status}
-			if d.Best != nil {
-				m.Score = d.Best.Score
-			}
-			switch d.Status {
-			case MatchAuto:
-				m.ExternalID = d.Best.ExternalID
-				use = append(use, accepted{a, m.ExternalID})
-			case MatchPending:
-				m.Candidates = d.Candidates
-			}
-			newMatches = append(newMatches, m)
+			// Decided below, once every provider has answered (they confirm each other's hits).
+			searched = append(searched, searchedHits{provider: id, found: found, use: len(use), match: len(newMatches)})
+			use = append(use, accepted{a, ""})
+			newMatches = append(newMatches, MatchState{Provider: id})
 		}
 	}
+	for _, sh := range searched {
+		var others []Candidate // what the other providers found
+		for _, o := range searched {
+			if o.provider != sh.provider {
+				others = append(others, o.found...)
+			}
+		}
+		d := DecideWith(info.Query, sh.found, others, s.thresholds())
+		m := MatchState{Provider: sh.provider, Status: d.Status}
+		if d.Best != nil {
+			m.Score = d.Best.Score
+		}
+		switch d.Status {
+		case MatchAuto:
+			m.ExternalID = d.Best.ExternalID
+			use[sh.use].externalID = m.ExternalID
+			m.Candidates = d.Candidates
+		case MatchPending:
+			m.Candidates = d.Candidates
+		}
+		newMatches[sh.match] = m
+	}
+	use = slices.DeleteFunc(use, func(a accepted) bool { return a.externalID == "" })
 
 	// Fetch metadata of the matched entries.
 	settings, err := s.Settings(ctx)

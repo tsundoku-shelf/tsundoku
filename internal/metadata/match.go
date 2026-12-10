@@ -29,65 +29,14 @@ type Thresholds struct {
 // DefaultThresholds are used unless the runner is configured otherwise.
 var DefaultThresholds = Thresholds{Auto: 0.90, Margin: 0.05, Low: 0.60, MaxCandidates: 5}
 
-// Weights of the signals in the score. Signals that are unknown on either side are left out and the
-// remaining weights are scaled up, so a title-only query can still reach 1.0.
+// Weights of the signals in the weighted part of the score. Signals that are unknown on either
+// side are left out and the remaining weights are scaled up; evidence and contradictions are then
+// applied on top of it (see Score).
 const (
 	weightTitle  = 0.70
 	weightAuthor = 0.20
 	weightYear   = 0.10
 )
-
-// Score rates how well a candidate fits the query, 0..1. An equal ISBN is certain (1.0), an
-// unrelated title never scores high no matter what else fits. Score does not modify c.
-func Score(q Query, c Candidate) float64 {
-	if isbnMatch(q, c) {
-		return 1
-	}
-	titles := append([]string{c.Title}, c.AltTitles...)
-	title := bestTitleSimilarity(q.Title, titles...)
-	if q.SeriesTitle != "" {
-		// A volume may be found under its own title or under the series title plus number.
-		title = max(title, 0.95*bestTitleSimilarity(q.SeriesTitle, titles...))
-	}
-	sum, weight := title*weightTitle, weightTitle
-	if len(q.Authors) > 0 && len(c.Authors) > 0 {
-		sum += authorOverlap(q.Authors, c.Authors) * weightAuthor
-		weight += weightAuthor
-	}
-	if q.Year > 0 && c.Year > 0 {
-		var y float64
-		switch d := abs(q.Year - c.Year); {
-		case d == 0:
-			y = 1
-		case d == 1:
-			y = 0.8
-		case d == 2:
-			y = 0.5
-		}
-		sum += y * weightYear
-		weight += weightYear
-	}
-	s := sum / weight
-	// A poor title cannot be rescued by matching author and year alone.
-	if title < 0.5 {
-		s = min(s, title)
-	}
-	if ql, cl := LanguageCode(q.Language), LanguageCode(c.Language); ql != "" && cl != ql {
-		// The same title in another language is another edition: it ranks below the one in the
-		// library's language, but far above unrelated titles. A candidate of unknown language is
-		// not certain either: it stays below a confirmed match, so it never shows as 100 %.
-		if cl == "" {
-			s *= languageUnknownFactor
-		} else {
-			s *= languageMismatchFactor
-		}
-	}
-	if c.FromBook {
-		// A single book standing in for a series must match the title nearly exactly to be applied.
-		s *= fromBookFactor
-	}
-	return s
-}
 
 // languageMismatchFactor scales the score of a candidate known to be in another language than the
 // query. It keeps an exact title (1.0) below the auto-apply threshold of 0.90, so that a hit in the
@@ -104,11 +53,12 @@ const languageUnknownFactor = 0.95
 const fromBookFactor = 0.95
 
 func isbnMatch(q Query, c Candidate) bool {
-	if q.ISBN == "" {
+	if q.ISBN == "" && len(q.ISBNs) == 0 {
 		return false
 	}
 	for _, i := range c.ISBNs {
-		if NormalizeISBN(i) == q.ISBN {
+		n := NormalizeISBN(i)
+		if n != "" && (n == q.ISBN || slices.ContainsFunc(q.ISBNs, func(x string) bool { return NormalizeISBN(x) == n })) {
 			return true
 		}
 	}
@@ -130,36 +80,74 @@ type Decision struct {
 	Candidates []Candidate
 }
 
+// rate scores c against q and fills Score, Completeness, Rank and Reasons. agree says that another
+// provider found the same entry.
+func (c *Candidate) rate(q Query, agree bool) evaluation {
+	ev := evaluate(q, c.withHints(), agree)
+	c.Score, c.Reasons = ev.score, ev.reasons
+	c.Completeness = Completeness(*c)
+	c.Rank = c.Score + maxCompleteBonus*c.Completeness
+	return ev
+}
+
+// withHints is c with the language its ISBNs hint at, where it has none of its own.
+func (c Candidate) withHints() Candidate {
+	if LanguageCode(c.Language) == "" {
+		c.Language = ISBNsLanguage(c.ISBNs)
+	}
+	return c
+}
+
 // Decide scores the candidates and decides: auto-apply a clear winner, ask for review if there are
 // plausible but ambiguous candidates, and give up if nothing is similar enough. A candidate with
 // score 1 because of an ISBN match wins even if another one is also perfect by title.
+//
+// A match is applied automatically only on evidence: the title is at least 0.90 similar and at
+// least one more independent signal confirms it (an ISBN, an author in common, the year, a
+// plausible volume count, the publisher, the language, the volume number, another provider's
+// agreement), besides a score of Thresholds.Auto and a lead of Thresholds.Margin over the runner-up.
+// Candidates are sorted by Rank, which is the score plus a little for complete records.
 func Decide(q Query, found []Candidate, th Thresholds) Decision {
-	cands := make([]Candidate, 0, len(found))
-	certain := map[string]bool{} // by external ID
-	for _, c := range found {
-		c.Score = Score(q, c)
-		certain[c.ExternalID] = certain[c.ExternalID] || isbnMatch(q, c)
-		cands = append(cands, c)
+	return DecideWith(q, found, nil, th)
+}
+
+// DecideWith is Decide where the candidates that other providers found for the same entry are
+// known: a candidate they agree with (see Agrees) has one more positive signal.
+func DecideWith(q Query, found, others []Candidate, th Thresholds) Decision {
+	type rated struct {
+		c  Candidate
+		ev evaluation
 	}
-	sort.SliceStable(cands, func(i, j int) bool {
-		if cands[i].Score != cands[j].Score {
-			return cands[i].Score > cands[j].Score
+	var all []rated
+	for _, c := range found {
+		ev := c.rate(q, Agrees(c, others))
+		if c.Score >= th.Low {
+			all = append(all, rated{c, ev})
 		}
-		return certain[cands[i].ExternalID] && !certain[cands[j].ExternalID]
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		a, b := all[i], all[j]
+		if a.c.Rank != b.c.Rank {
+			return a.c.Rank > b.c.Rank
+		}
+		return a.ev.certain && !b.ev.certain
 	})
-	if len(cands) == 0 || cands[0].Score < th.Low {
+	if len(all) == 0 {
 		return Decision{Status: MatchNone}
 	}
-	i := 0
-	for i < len(cands) && cands[i].Score >= th.Low {
-		i++
+	n := min(len(all), max(th.MaxCandidates, 1))
+	all = all[:n]
+	cands := make([]Candidate, n)
+	for i, r := range all {
+		cands[i] = r.c
 	}
-	cands = cands[:min(i, max(th.MaxCandidates, 1))]
 	d := Decision{Status: MatchPending, Candidates: slices.Clone(cands), Best: &cands[0]}
+	best := all[0].ev
 	switch {
-	case certain[cands[0].ExternalID] && (len(cands) == 1 || !certain[cands[1].ExternalID]):
+	case best.certain && (n == 1 || !all[1].ev.certain):
 		d.Status = MatchAuto // the ISBN says it is this one
-	case cands[0].Score >= th.Auto && (len(cands) == 1 || cands[0].Score-cands[1].Score >= th.Margin):
+	case cands[0].Score >= th.Auto && best.titleSim >= autoTitleSimilarity && best.positive > 0 &&
+		(n == 1 || cands[0].Score-cands[1].Score >= th.Margin):
 		d.Status = MatchAuto
 	}
 	return d
