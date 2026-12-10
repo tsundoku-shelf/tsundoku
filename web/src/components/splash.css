@@ -1,0 +1,7 @@
+.splash { box-sizing: border-box; min-height: 100dvh; display: grid; place-items: center; color: var(--fg); background: var(--bg); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.splash-logo { animation: splashIn 500ms ease 400ms backwards; }
+.splash-logo .logo-word { font-size: 28px; }
+.splash-logo .logo-kanji { display: inline-block; font-size: 15px; color: var(--auth-kanji-fg); background: var(--auth-kanji-bg); border: var(--auth-kanji-border); padding: var(--auth-kanji-pad); }
+.splash-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes splashIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .splash-logo { animation-duration: 1ms; } }

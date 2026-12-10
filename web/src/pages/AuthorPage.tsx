@@ -11,6 +11,7 @@ import { Monogram } from '../components/authors/Monogram'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { BackButton } from './BackButton'
+import { LoadError } from '../components/LoadError'
 
 /** The picture behind the hero: the cover of their first work. */
 function pictureOf(items: LibraryItem[] | undefined): string {
@@ -182,7 +183,7 @@ export default function AuthorPage() {
           <span className="page-meta">{t('authors.title')}</span>
         </div>
       </div>
-      {q.isError && <p className="error">{missing ? t('authors.notFound') : t('errors.network')}</p>}
+      {q.isError && (missing ? <LoadError kind="notFound" message={t('authors.notFound')} /> : <LoadError onRetry={() => void q.refetch()} />)}
       {data && (
         <>
           <Hero author={data.author} items={data.items} total={totals} />
