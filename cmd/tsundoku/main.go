@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -216,11 +217,21 @@ func command(args []string) error {
 			return errors.New("usage: tsundoku reset-mfa <username>")
 		}
 		return resetMFA(args[1])
+	case "export-match-corpus":
+		if len(args) > 2 {
+			return errors.New("usage: tsundoku export-match-corpus [file]")
+		}
+		out := ""
+		if len(args) == 2 {
+			out = args[1]
+		}
+		return exportMatchCorpus(out)
 	case "help", "-h", "--help":
 		fmt.Println(`Usage:
   tsundoku                           start the server
   tsundoku reset-password <username> set a new random password and sign the user out everywhere
-  tsundoku reset-mfa <username>      remove the user's passkeys, authenticator app and recovery codes`)
+  tsundoku reset-mfa <username>      remove the user's passkeys, authenticator app and recovery codes
+  tsundoku export-match-corpus [file] write the decided metadata matches as JSON (stdout by default)`)
 		return nil
 	}
 	return fmt.Errorf("unknown command %q (try: tsundoku help)", args[0])
@@ -272,5 +283,39 @@ func resetMFA(username string) error {
 		return err
 	}
 	fmt.Printf("Removed all passkeys, the authenticator app and recovery codes of %s.\n", u.Username)
+	return nil
+}
+
+// exportMatchCorpus writes the decided metadata matches with their queries and candidates as JSON,
+// to replay the matching offline (see docs/metadata.md).
+func exportMatchCorpus(file string) error {
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return err
+	}
+	database, err := db.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	c, err := (&metadata.Service{DB: database}).ExportCorpus(context.Background(), 0)
+	if err != nil {
+		return err
+	}
+	w := os.Stdout
+	if file != "" {
+		if w, err = os.Create(file); err != nil {
+			return err
+		}
+		defer w.Close()
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(c); err != nil {
+		return err
+	}
+	if file != "" {
+		fmt.Fprintf(os.Stderr, "Wrote %d cases to %s.\n", len(c.Cases), file)
+	}
 	return nil
 }
