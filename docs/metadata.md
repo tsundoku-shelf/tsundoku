@@ -16,6 +16,14 @@ first: an upload or a choice from the provider offers (see below), a picture fil
 libraries, a band cut from a cover. Scans and metadata refreshes only replace a picture by a better source. See
 "Series pictures" in scanning.md.
 
+**AniList banners come from the anime adaptation.** Most AniList manga entries have no `bannerImage`; their anime
+adaptations do. When the matched manga has none, the series record takes the banner of its related media (relations
+ADAPTATION, ALTERNATIVE, SOURCE, PARENT, SEQUEL, PREQUEL; anime and manga), adaptations first, then the main TV series
+before movies and OVAs. The picker lists the entry's own banner and each related banner as its own offer, titled with
+where it comes from (e.g. "Attack on Titan (Anime, TV)"), at most 10, without repeated pictures. If the series is matched
+with AniList, that entry is fetched by its stored ID and listed first as "matched"; then come the title search results
+(the original and alternative titles of the series are tried in turn if the title finds nothing).
+
 **Choosing a picture from the providers.** In the edit dialog, "Search providers" lists the pictures the enabled providers
 offer for the series: the picture of the entry the series is matched with (if any), plus the pictures of the entries the
 series title finds (or the text typed into the search field). AniList and Kitsu implement `metadata.BannerLister` for

@@ -80,7 +80,7 @@ func TestListAllWithoutLimit(t *testing.T) {
 		}
 		seen[id] = true
 	}
-	// Eight volumes, all below the cap: every one has its own cover URL (the fan shows up to maxVolumeCovers = FAN_MAX).
+	// Eight volumes, every one has its own cover URL.
 	if got := covers[100]; len(got) != 8 || got[0] == "" || got[7] == "" {
 		t.Errorf("volume covers of series 100 = %v", got)
 	}
