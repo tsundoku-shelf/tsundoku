@@ -887,7 +887,7 @@
       "open": "Offen",
       "pending": "Freigabe",
       "done": "Erledigt",
-      "failed": "Fehlgeschlagen"
+      "failed": "Fehler"
     },
     "empty": {
       "open": "Keine offenen Requests",
@@ -981,7 +981,16 @@
       "removeDownload": "Download entfernen",
       "more": "Weitere Aktionen",
       "cancelRequest": "Request abbrechen",
-      "retryImport": "Import wiederholen"
+      "retryImport": "Import wiederholen",
+      "dismiss": "Aus der Liste entfernen",
+      "clearFinished": "Erledigte entfernen"
+    },
+    "clear": {
+      "title": "Erledigte Requests entfernen?",
+      "text_one": "Der {{count}} erledigte Request verschwindet aus der Liste. Importierte Bücher bleiben in der Bibliothek.",
+      "text_other": "Die {{count}} erledigten Requests verschwinden aus der Liste. Importierte Bücher bleiben in der Bibliothek.",
+      "staff": "Gilt für die Requests aller Benutzer.",
+      "confirm": "Entfernen"
     },
     "deny": {
       "title": "Request ablehnen",

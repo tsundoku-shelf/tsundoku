@@ -77,7 +77,12 @@
 /* The list: tabs, then rows with a fixed action column */
 .req-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .req-tabs { align-self: flex-start; margin-bottom: 8px; }
+.req-tabs { max-width: 100%; }
+.req-tabs.seg > button { min-width: 0; }
+.req-tabs .req-tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-tabs .count, .req-tabs .n { flex: none; }
 .req-tabs .count { margin-left: 2px; }
+.req-toolbar { display: flex; justify-content: flex-end; margin-bottom: 4px; }
 .req-rows { list-style: none; margin: 0; padding: 0; }
 .req-rows > li { border-bottom: var(--ui-line); }
 .req-row {
@@ -245,6 +250,7 @@
   .req-go { flex: 1 0 100%; height: 48px; }
   .req-tabs { align-self: stretch; display: grid; grid-auto-columns: minmax(0, 1fr); }
   .req-tabs.seg > button { height: 40px; padding: 0 4px; gap: 5px; font-size: 12px; letter-spacing: 0.02em; }
+  .req-toolbar .btn { flex: 1; min-width: 0; height: 44px; }
   .req-section-head { flex-wrap: wrap; gap: 6px 16px; }
   .req-section-head .label { flex: 1 1 100%; }
   .req-hits { grid-template-columns: minmax(0, 1fr); }

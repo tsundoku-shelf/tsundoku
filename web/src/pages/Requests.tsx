@@ -405,6 +405,7 @@ function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeCho
 function RequestsList({ staff }: { staff: boolean }) {
   const { t } = useTranslation()
   const [filter, setFilter] = useState<RequestFilter>('open')
+  const [clearing, setClearing] = useState(false)
   const q = useQuery({
     queryKey: [...requestsKey, filter],
     queryFn: () => api<RequestList>('GET', `/requests?filter=${filter}`),
@@ -418,13 +419,21 @@ function RequestsList({ staff }: { staff: boolean }) {
       <div className="seg req-tabs" style={segStyle(tabs.length, tabs.indexOf(filter))} role="group" aria-label={t('req.filter')}>
         {tabs.map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {t(`req.tab.${f}`)}
-            {counts && (f === 'pending' || f === 'failed') && counts[f] > 0 && <span className="count">{counts[f]}</span>}
-            {counts && !((f === 'pending' || f === 'failed') && counts[f] > 0) && <span className="n">{counts[f]}</span>}
+            <span className="req-tab-label">{t(`req.tab.${f}`)}</span>
+            {counts && counts[f] > 0 && <span className={f === 'pending' || f === 'failed' ? 'count' : 'n'}>{counts[f]}</span>}
           </button>
         ))}
       </div>
       {q.isError && <p className="error">{errorText(t, q.error)}</p>}
+      {filter === 'done' && q.data && q.data.items.length > 0 && (
+        <div className="req-toolbar">
+          <button type="button" className="btn" onClick={() => setClearing(true)}>
+            <Svg d={PATH.trash} />
+            {t('req.action.clearFinished')}
+          </button>
+        </div>
+      )}
+      {clearing && q.data && <ClearSheet count={q.data.items.length} staff={staff} onClose={() => setClearing(false)} />}
       {q.data && q.data.items.length === 0 && (
         <div className="req-empty">
           <strong>{t(`req.empty.${filter}`)}</strong>
@@ -569,7 +578,8 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
   const pause = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/${paused ? 'resume' : 'pause'}`), onSuccess: done })
   const search = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/search`), onSuccess: done })
   const retryImport = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/import`), onSuccess: done })
-  const error = approve.error ?? cancel.error ?? again.error ?? pause.error ?? search.error ?? retryImport.error
+  const dismiss = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/dismiss`), onSuccess: done })
+  const error = approve.error ?? cancel.error ?? again.error ?? pause.error ?? search.error ?? retryImport.error ?? dismiss.error
 
   const by = r.mine ? t('req.by.me') : r.requested_by ? t('req.by.name', { name: r.requested_by }) : ''
   const meta = [
@@ -602,6 +612,32 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
     <button type="button" className="btn icon" aria-label={t('req.action.details')} title={t('req.action.details')} onClick={() => setDetails(true)}>
       <Svg d={PATH.more} />
     </button>
+  )
+  // Finished requests can be taken off the list; the books stay.
+  const finished = r.status === 'available' || r.status === 'failed' || r.status === 'denied' || r.status === 'cancelled'
+  const dismissItem = (close: () => void) =>
+    finished && (
+      <MenuItem icon={PATH.trash} onClick={() => {
+          close()
+          dismiss.mutate()
+        }}>
+        {t('req.action.dismiss')}
+      </MenuItem>
+    )
+  const finishedBtn = (
+    <RowMenu label={t('req.action.more')}>
+      {(close) => (
+        <>
+          <MenuItem icon={PATH.more} onClick={() => {
+              close()
+              setDetails(true)
+            }}>
+            {t('req.action.details')}
+          </MenuItem>
+          {dismissItem(close)}
+        </>
+      )}
+    </RowMenu>
   )
   const mainCancel = r.can_cancel && !r.can_approve && !r.can_control && !r.can_pick
   // The more menu of librarians and admins; readers get the details button.
@@ -640,6 +676,7 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
               {t('req.action.cancelRequest')}
             </MenuItem>
           )}
+          {dismissItem(close)}
         </>
       )}
     </RowMenu>
@@ -700,7 +737,7 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
         {t(r.series_id || r.book_id ? 'req.action.read' : 'req.action.library')}
       </Link>
     )
-    side = detailsBtn
+    side = finishedBtn
   } else if (r.status === 'failed' || r.status === 'denied' || r.status === 'cancelled') {
     main = (
       <button type="button" className="btn" disabled={again.isPending} onClick={() => again.mutate()}>
@@ -708,7 +745,7 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
         {t('req.action.again')}
       </button>
     )
-    side = detailsBtn
+    side = finishedBtn
   } else {
     side = moreBtn
   }
@@ -738,6 +775,48 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
       {picking && <ReleaseSheet item={r} onClose={() => setPicking(false)} onDone={done} />}
       {removing && <RemoveSheet item={r} onClose={() => setRemoving(false)} onDone={done} />}
     </article>
+  )
+}
+
+function ClearSheet({ count, staff, onClose }: { count: number; staff: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const clear = useMutation({
+    mutationFn: () => api('POST', '/requests/dismiss', { filter: 'done' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: requestsKey })
+      onClose()
+    },
+  })
+  return (
+    <Sheet
+      open
+      title={t('req.clear.title')}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            {t('actions.cancel')}
+          </button>
+          <button type="submit" form="clear-form" className="btn primary danger" disabled={clear.isPending}>
+            {t('req.clear.confirm')}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="clear-form"
+        className="form sheet-sec"
+        onSubmit={(e) => {
+          e.preventDefault()
+          clear.mutate()
+        }}
+      >
+        <p className="req-sheet-detail">{t('req.clear.text', { count })}</p>
+        {staff && <small className="muted">{t('req.clear.staff')}</small>}
+        {clear.isError && <p className="error">{errorText(t, clear.error)}</p>}
+      </form>
+    </Sheet>
   )
 }
 
