@@ -427,11 +427,17 @@ func TestHints(t *testing.T) {
 	if len(h) != 1 || h["Quatschkopf"] != "alberner Mensch" {
 		t.Errorf("level 1: %v", h)
 	}
-	// Level 2 (< 3.0): Obdach (synonym, more common by a margin) and the compound with its forms.
+	// Level 2 (< 3.0): Obdach (synonym, more common by a margin).
 	h = hints(2)
-	if h["Obdach"] != "Unterkunft" || h["„Obdach“"] != "Unterkunft" || h["Dampfschiff"] != "Schiff mit Dampfantrieb" ||
-		h["Dampfschiffe"] != "Schiff mit Dampfantrieb" || h["Quatschkopf"] == "" {
+	if h["Obdach"] != "Unterkunft" || h["„Obdach“"] != "Unterkunft" || h["Quatschkopf"] == "" {
 		t.Errorf("level 2: %v", h)
+	}
+	// Dampf (3.8) + Schiff (4.7) is transparent: effective 3.5, so only the higher levels hint it.
+	if _, ok := h["Dampfschiff"]; ok {
+		t.Errorf("level 2 hints a transparent compound: %v", h)
+	}
+	if h4 := hints(4); h4["Dampfschiff"] != "Schiff mit Dampfantrieb" || h4["Dampfschiffe"] != "Schiff mit Dampfantrieb" {
+		t.Errorf("level 4: %v", h4)
 	}
 	for _, no := range []string{"Hund", "gehen", "ging", "Zuckmayer", "Qux", "Zzzz", "12", "Ross"} {
 		if _, ok := h[no]; ok {

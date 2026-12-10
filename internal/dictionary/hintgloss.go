@@ -133,7 +133,11 @@ type glossText struct {
 	toks []sentenceToken
 	tags []string
 	kind headKind
+	lang string
 }
+
+// germanNoun: the gloss of a German noun is a noun phrase whose head noun is its last word.
+func (g *glossText) germanNoun() bool { return g.lang == "de" && g.kind == kindNoun }
 
 func (g *glossText) isWord(k int) bool {
 	for _, r := range g.toks[k].Text {
@@ -192,7 +196,7 @@ func (g *glossText) heads() []string {
 func (g *glossText) complete(i, j int) bool {
 	heads := g.heads()
 	head := false
-	first, last := "", ""
+	first, last, prev, lastK := "", "", "", -1
 	for k := i; k <= j; k++ {
 		if !g.isWord(k) {
 			continue
@@ -201,7 +205,7 @@ func (g *glossText) complete(i, j int) bool {
 		if first == "" {
 			first = t
 		}
-		last = t
+		prev, last, lastK = last, t, k
 		for _, h := range heads {
 			if t == h {
 				head = true
@@ -210,6 +214,20 @@ func (g *glossText) complete(i, j int) bool {
 	}
 	if !head || first == postag.CCONJ || first == postag.PUNCT {
 		return false
+	}
+	if g.germanNoun() {
+		// The head noun ends the phrase (capitalised nominalisations count: "zum Schneiden").
+		first0, _ := utf8.DecodeRuneInString(g.text(lastK, lastK))
+		if last != postag.NOUN && last != postag.PROPN && !unicode.IsUpper(first0) {
+			return false
+		}
+	}
+	if first == postag.ADP {
+		// A bare prepositional phrase is no definition. A German noun phrase may open with one if a
+		// modifier directly precedes its head noun: "von einer Lichtquelle ausgehender Strahl".
+		if !(g.lang == "de" && (g.kind == kindNoun || g.kind == kindOther)) || (prev != postag.ADJ && prev != postag.VERB) {
+			return false
+		}
 	}
 	switch last {
 	case postag.DET, postag.ADP, postag.CCONJ, postag.SCONJ, postag.PRON, postag.AUX, postag.PART, postag.PUNCT, postag.SYM:
@@ -267,7 +285,7 @@ func compactGloss(s string, kind headKind, lang string) string {
 	for i, t := range toks {
 		words[i] = t.Text
 	}
-	g := &glossText{rs: rs, toks: toks, tags: tagger.Tag(words), kind: kind}
+	g := &glossText{rs: rs, toks: toks, tags: tagger.Tag(words), kind: kind, lang: lang}
 	if len(toks) == 0 || !g.isWord(0) {
 		return ""
 	}
@@ -326,6 +344,16 @@ func compactGloss(s string, kind headKind, lang string) string {
 				continue
 			}
 			return g.text(i, j)
+		}
+	}
+	// German noun phrases end in their head noun: keep the longest complete suffix that starts at a
+	// comma-separated item ("in Afrika lebendes, hundeähnliches Raubtier" gives "hundeähnliches Raubtier").
+	if g.germanNoun() && len(pieces) > 1 {
+		j := pieces[len(pieces)-1][1]
+		for p := 1; p < len(pieces); p++ {
+			if i := pieces[p][0]; g.fits(i, j) && g.complete(i, j) {
+				return g.text(i, j)
+			}
 		}
 	}
 	return ""

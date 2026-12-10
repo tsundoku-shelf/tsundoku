@@ -1,0 +1,10 @@
+{"word": "raincoat", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["a coat against rain"]}], "etymology_templates": [{"name": "compound", "args": {"1": "en", "2": "rain", "3": "coat"}}]}
+{"word": "rain", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["water falling"]}]}
+{"word": "coat", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["outer garment"]}]}
+{"word": "unhappiness", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["the state of being unhappy"]}], "etymology_templates": [{"name": "suffix", "args": {"1": "en", "2": "unhappy", "3": "-ness"}}]}
+{"word": "unhappy", "lang_code": "en", "pos": "adj", "senses": [{"glosses": ["not happy"]}], "etymology_templates": [{"name": "prefix", "args": {"1": "en", "2": "un", "3": "happy"}}]}
+{"word": "happy", "lang_code": "en", "pos": "adj", "senses": [{"glosses": ["feeling joy"]}]}
+{"word": "bajillion", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["an absurdly large number"]}], "etymology_templates": [{"name": "blend", "args": {"1": "en", "2": "ba", "3": "gazillion"}}]}
+{"word": "bookshelf", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["shelf for books"]}], "etymology_templates": [{"name": "af", "args": {"1": "en", "2": "book", "3": "shelf"}}]}
+{"word": "book", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["bound pages"]}]}
+{"word": "shelf", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["board"]}]}

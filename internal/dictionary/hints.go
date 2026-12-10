@@ -22,8 +22,8 @@ import (
 // into hints(word_norm, hint). At read time the thresholds below decide which words get one.
 
 const (
-	maxHintLen   = 40 // bytes
-	maxHintWords = 6
+	maxHintLen   = 44 // bytes
+	maxHintWords = 7
 	// A synonym is only used if it is clearly more common than the word and common enough in itself.
 	synonymMargin = 1.0
 	synonymMinZ   = 3.0
@@ -35,15 +35,16 @@ const (
 	ambiguityMargin = 0.5
 	// hintsVersion is stored in meta.hints. 1: first version; 2: casefolded frequencies, no cut before
 	// relative clauses, no pronoun-only hints; 3: hints are complete phrases or nothing (see
-	// hintFromGloss). Older installs keep working (the reading side compensates) but are reported as
+	// hintFromGloss); 4: word formation (parts), grammar-form entries are forms, German noun phrases end in
+	// their head noun. Older installs keep working (the reading side compensates) but are reported as
 	// outdated.
-	hintsVersion = 3
+	hintsVersion = 4
 )
 
 // HintLevels maps the reader's level (1..5) to the Zipf threshold: words rarer than this get a
 // hint. The Zipf scale is log10 of the frequency per billion words: 3 is one word in a million,
 // 4 one in 100,000, 5 one in 10,000.
-var HintLevels = [5]float64{2.5, 3.0, 3.5, 3.75, 4.0}
+var HintLevels = [5]float64{2.3, 3.0, 3.4, 3.7, 4.0}
 
 // MaxHintWords is how many words one request may ask about.
 const MaxHintWords = 2000
@@ -92,7 +93,7 @@ var weakWords = map[string]bool{
 // ("jemand", "etwas", "a person", "eine Person").
 func isWeakHint(h string) bool {
 	f := strings.Fields(strings.ToLower(h))
-	if len(f) == 0 {
+	if len(f) == 0 || isGrammarHint(h) {
 		return true
 	}
 	for _, w := range f {
@@ -101,6 +102,25 @@ func isWeakHint(h string) bool {
 		}
 	}
 	return true
+}
+
+// grammarWords describe inflection, not meaning: a hint with one of them is grammar metadata.
+var grammarWords = map[string]bool{
+	"hilfsverb": true, "partizip": true, "präsens": true, "präteritum": true, "plural": true, "singular": true,
+	"genitiv": true, "dativ": true, "akkusativ": true, "nominativ": true, "konjunktiv": true, "imperativ": true,
+	"infinitiv": true, "komparativ": true, "superlativ": true, "deklination": true, "konjugation": true,
+	"auxiliary": true, "participle": true, "inflection": true, "inflected": true, "gerund": true,
+	"flexion": true, "perfekt": true, "futur": true, "deklinierte": true, "konjugierte": true,
+}
+
+// isGrammarHint reports whether a hint contains a grammar term ("Hilfsverb", "plural of").
+func isGrammarHint(h string) bool {
+	for _, w := range strings.Fields(strings.ToLower(h)) {
+		if grammarWords[strings.Trim(w, ".,;:!?\"'„“«»()")] {
+			return true
+		}
+	}
+	return false
 }
 
 // startsRelative reports whether s begins with a relative pronoun.
