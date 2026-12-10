@@ -955,8 +955,15 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
       onClose()
     },
   })
+  // The automatic query comes without asking the indexers, so the field is filled while they search.
+  const auto = useQuery({
+    queryKey: ['requests', 'releases', item.id, 'query'],
+    queryFn: () => api<{ query: string }>('GET', `/requests/${item.id}/releases/query`),
+    staleTime: 60_000,
+    retry: false,
+  })
   const all = q.data?.items ?? []
-  const field = text ?? custom ?? q.data?.query ?? ''
+  const field = text ?? custom ?? auto.data?.query ?? q.data?.query ?? ''
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const v = field.trim()

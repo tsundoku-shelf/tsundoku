@@ -1059,7 +1059,7 @@
       "usenet": "Usenet",
       "rejected": "Abgelehnt ({{count}})",
       "query": "Suchbegriff",
-      "queryPlaceholder": "Mit eigenem Titel bei den Indexern suchen",
+      "queryPlaceholder": "Eigener Suchtext",
       "searchBtn": "Suchen",
       "reset": "Zurücksetzen",
       "hidden": "Nichts passt zu den Filtern.",
