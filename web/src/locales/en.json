@@ -1341,6 +1341,13 @@
         "volumeLabel": "Volume to make the picture from",
         "volume": "Volume {{number}}",
         "generate": "Generate from cover",
+        "uploadTitle": "Upload your own picture",
+        "uploadDesc": "JPEG, PNG or WebP, up to 10 MB",
+        "coverTitle": "Make one from a cover",
+        "coverDesc": "Tap a volume to cut the picture from its cover",
+        "ownShort": "Own picture",
+        "coverShort": "From cover",
+        "generateFrom": "Make picture from {{volume}}",
         "hint": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers. Removing it brings back the next source.",
         "hintWriteback": "JPEG, PNG or WebP, up to 10 MB. An uploaded picture is never replaced by scans or providers, and is also saved as banner.jpg in the series folder.",
         "source": {

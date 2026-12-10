@@ -1341,6 +1341,13 @@
         "volumeLabel": "Band, aus dem das Bild entsteht",
         "volume": "Band {{number}}",
         "generate": "Aus Cover erzeugen",
+        "uploadTitle": "Eigenes Bild hochladen",
+        "uploadDesc": "JPEG, PNG oder WebP, bis 10 MB",
+        "coverTitle": "Aus einem Cover erzeugen",
+        "coverDesc": "Tippe auf einen Band, aus dessen Cover das Bild entsteht",
+        "ownShort": "Eigenes Bild",
+        "coverShort": "Aus Cover",
+        "generateFrom": "Bild aus {{volume}} erzeugen",
         "hint": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter. Beim Entfernen greift die nächste Quelle.",
         "hintWriteback": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter; es wird auch als banner.jpg im Serienordner gespeichert.",
         "source": {

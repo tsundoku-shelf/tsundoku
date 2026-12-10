@@ -47,10 +47,9 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
   const searching = offers.isFetching
   const chooseFailure = choose.error
   const empty = !searching && !offers.error && items.length === 0
-  const make = <BannerMake id={id} banner={banner} onDone={onChosen} />
-
+  
   return (
-    <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker" footer={empty ? undefined : <div className="banner-pick-foot"><p className="muted small">{t('metadata.edit.banner.pick.footer')}</p>{make}</div>}>
+    <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker" footer={empty ? undefined : <div className="banner-pick-foot"><p className="muted small">{t('metadata.edit.banner.pick.footer')}</p><BannerMake id={id} banner={banner} onDone={onChosen} variant="compact" /></div>}>
       <p className="muted small">{t(banner.can_generate ? 'metadata.edit.banner.pick.introCover' : 'metadata.edit.banner.pick.introBook')}</p>
       <form className="identify-search" onSubmit={submit}>
         <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.edit.banner.pick.query')} placeholder={t('metadata.edit.banner.pick.placeholder')} enterKeyHint="search" />
@@ -78,11 +77,13 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
         </div>
       )}
       {empty && (
-        <div className="banner-state" role="status">
-          <span className="banner-state-icon"><ImageIcon /></span>
-          <h3>{t('metadata.edit.banner.pick.noneTitle')}</h3>
-          <p className="muted small">{t('metadata.edit.banner.pick.noneHint')}</p>
-          {make}
+        <div className="banner-empty">
+          <div className="banner-state" role="status">
+            <span className="banner-state-icon"><ImageIcon /></span>
+            <h3>{t('metadata.edit.banner.pick.noneTitle')}</h3>
+            <p className="muted small">{t('metadata.edit.banner.pick.noneHint')}</p>
+          </div>
+          <BannerMake id={id} banner={banner} onDone={onChosen} />
         </div>
       )}
       {chooseFailure && <p className="error small" role="alert">{chooseFailure instanceof ApiError && chooseFailure.status === 400 ? chooseFailure.message : errorText(t, chooseFailure)}</p>}
