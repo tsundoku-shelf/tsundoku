@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { Fragment, useMemo, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, type To } from 'react-router'
 import type { Book } from '../api'
@@ -15,6 +15,13 @@ import { volumeNumber } from './shelf/entries'
 import { neighbours } from './bookMeta'
 import { BookManage } from './BookManage'
 import { Summary } from './Summary'
+import { useMediaQuery } from '../lib/useMediaQuery'
+
+/** Facts in the strip of the medium layout, in this order (the rest is behind "All details"). */
+const STRIP_KEYS = ['released', 'pages', 'format', 'size', 'language']
+/** Phones and the wide layout (keep in sync with head.css). */
+const PHONE_QUERY = '(max-width: 720px)'
+const WIDE_QUERY = '(min-width: 1200px)'
 
 /** Language code ("en") as a name in the UI language; unknown codes are shown as they are. */
 function languageName(code: string, lang: string) {
@@ -111,24 +118,33 @@ export function BookDetail({
   const authors = people.length > 0 ? <AuthorList people={people} /> : null
   const inCard = variant === 'card'
 
-  const facts: { label: string; value: ReactNode }[] = []
+  const facts: { key: string; label: string; value: ReactNode }[] = []
   if (book.series_id !== null && book.series_title && !inCard) {
     facts.push({
-      label: t('book.fact.series'),
+      key: 'series', label: t('book.fact.series'),
       value: <Link to={`/series/${book.series_id}`}>{number ? `${book.series_title} · ${t('book.volume', { n: number })}` : book.series_title}</Link>,
     })
   }
   // In the card the authors are part of the meta line.
-  if (authors && !inCard) facts.push({ label: t('book.fact.authors'), value: authors })
-  if (book.publisher) facts.push({ label: t('book.fact.publisher'), value: book.publisher })
+  if (authors && !inCard) facts.push({ key: 'authors', label: t('book.fact.authors'), value: authors })
+  if (book.publisher) facts.push({ key: 'publisher', label: t('book.fact.publisher'), value: book.publisher })
   const released = book.release_date ? formatRelease(book.release_date, lang) : book.year ? String(book.year) : ''
-  if (released) facts.push({ label: t('book.fact.released'), value: released })
-  if (book.page_count) facts.push({ label: t('book.fact.pages'), value: String(book.page_count) })
-  if (book.format) facts.push({ label: t('book.fact.format'), value: book.format.toUpperCase() })
-  if (book.size_bytes) facts.push({ label: t('book.fact.size'), value: formatSize(book.size_bytes, lang) })
-  if (book.isbn) facts.push({ label: t('book.fact.isbn'), value: book.isbn })
-  if (book.language) facts.push({ label: t('book.fact.language'), value: languageName(book.language, lang) })
-  if (book.age_rating) facts.push({ label: t('book.fact.ageRating'), value: book.age_rating })
+  if (released) facts.push({ key: 'released', label: t('book.fact.released'), value: released })
+  if (book.page_count) facts.push({ key: 'pages', label: t('book.fact.pages'), value: String(book.page_count) })
+  if (book.format) facts.push({ key: 'format', label: t('book.fact.format'), value: book.format.toUpperCase() })
+  if (book.size_bytes) facts.push({ key: 'size', label: t('book.fact.size'), value: formatSize(book.size_bytes, lang) })
+  if (book.isbn) facts.push({ key: 'isbn', label: t('book.fact.isbn'), value: book.isbn })
+  if (book.language) facts.push({ key: 'language', label: t('book.fact.language'), value: languageName(book.language, lang) })
+  if (book.age_rating) facts.push({ key: 'ageRating', label: t('book.fact.ageRating'), value: book.age_rating })
+
+  // Wide: datasheet column; medium: strip plus panel; phone: panel from a toggle in the toolbar.
+  const wide = useMediaQuery(WIDE_QUERY)
+  const phone = useMediaQuery(PHONE_QUERY)
+  const [openFor, setOpenFor] = useState<number | null>(null)
+  const open = openFor === book.id
+  const panelId = useId()
+  const strip = facts.filter((f) => STRIP_KEYS.includes(f.key)).sort((a, b) => STRIP_KEYS.indexOf(a.key) - STRIP_KEYS.indexOf(b.key))
+  const toggle = () => setOpenFor(open ? null : book.id)
 
   const summary = book.summary?.trim()
   const genres = book.genres ?? []
@@ -199,6 +215,28 @@ export function BookDetail({
   )
 
   if (inCard) {
+    const showSheet = wide && facts.length > 0
+    const showStrip = !wide && !phone && strip.length > 0
+    const showToggle = phone && facts.length > 0
+    const moreFacts = !wide && !phone && facts.length > strip.length
+    const showPanel = open && !wide && ((phone && facts.length > 0) || moreFacts)
+    // Cells of the datasheet: remember the column of each one (the ISBN spans both).
+    let col = 0
+    let row = 0
+    // The ISBN goes last, so it does not leave a half-empty row in the middle.
+    const sheet = [...facts.filter((f) => f.key !== 'isbn'), ...facts.filter((f) => f.key === 'isbn')].map((f) => {
+      const span = f.key === 'isbn'
+      if (span && col === 1) {
+        col = 0
+        row++
+      }
+      const cell = { f, className: [span && 'wide', !span && col === 1 && 'right', row === 0 && 'first'].filter(Boolean).join(' ') }
+      if (span || col === 1) {
+        col = 0
+        row++
+      } else col = 1
+      return cell
+    })
     const finished = percent >= 0.999
     const meta = [book.series_title, number && t('book.volume', { n: number }), authors].filter(Boolean)
     return (
@@ -238,25 +276,64 @@ export function BookDetail({
                 ))}
               </ul>
             )}
-            {facts.length > 0 && (
-              <dl className="head-facts">
-                {facts.map((f) => (
-                  <div key={f.label} className="head-fact">
-                    <dt>{f.label}</dt>
-                    <dd>{f.value}</dd>
-                  </div>
-                ))}
-              </dl>
+            {showStrip && (
+              <div className="head-strip">
+                <dl>
+                  {strip.map((f) => (
+                    <div key={f.key}>
+                      <dt>{f.label}</dt>
+                      <dd>{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {moreFacts && (
+                  <button type="button" className="head-more" aria-expanded={open} aria-controls={panelId} onClick={toggle}>
+                    {t('book.allDetails')}
+                  </button>
+                )}
+              </div>
             )}
           </>
+        }
+        aside={
+          showSheet ? (
+            <dl className="head-sheet">
+              {sheet.map(({ f, className }) => (
+                <div key={f.key} className={className || undefined}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : undefined
+        }
+        panel={
+          showPanel ? (
+            <dl className="head-panel" id={panelId} aria-label={t('book.detailsLabel')}>
+              {facts.map((f) => (
+                <div key={f.key} className={f.key === 'isbn' ? 'wide' : undefined}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : undefined
         }
         bar={
           <>
             <HeadProgress text={finished ? t('book.finished') : percent > 0 ? t('book.progress', { percent: pct }) : t('book.unread')} percent={pct} label={t('book.progressLabel')} />
-            {(prev || next) && <span className="head-div" aria-hidden="true" />}
-            {(prev || next) && (
+            {(prev || next || showToggle) && <span className="head-div" aria-hidden="true" />}
+            {(prev || next || showToggle) && (
               <nav className="head-nav" aria-label={t('book.volumeNav')}>
                 {navLinks}
+                {showToggle && (
+                  <button type="button" className="btn head-toggle" aria-expanded={open} aria-controls={panelId} onClick={toggle}>
+                    {t('book.details')}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </button>
+                )}
               </nav>
             )}
             <div className="head-actions">
