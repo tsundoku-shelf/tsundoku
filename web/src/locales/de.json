@@ -245,7 +245,8 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "download": "Herunterladen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "moreActions": "Weitere Aktionen"
   },
   "errors": {
     "invalidCredentials": "Benutzername oder Passwort ist falsch.",
@@ -1113,6 +1114,8 @@
       "requestedDonePending_one": "{{count}} Band angefragt; er wartet auf Freigabe.",
       "requestedDonePending_other": "{{count}} Bände angefragt; sie warten auf Freigabe.",
       "have": "{{have}} von {{total}} Bänden im Regal",
+      "haveNum": "{{have}} von {{total}}",
+      "haveRest": "im Regal",
       "next": "Band {{number}} kommt {{date}}",
       "onShelf_one": "{{count}} Band im Regal",
       "onShelf_other": "{{count}} Bände im Regal",
@@ -1998,6 +2001,8 @@
     "noDescription": "Noch keine Beschreibung",
     "progress": "{{percent}} % gelesen",
     "progressLabel": "Lesefortschritt",
+    "unread": "Ungelesen",
+    "finished": "Gelesen",
     "prev": "Band {{n}}",
     "next": "Band {{n}}",
     "prevAria": "Vorheriger Band: {{title}}",

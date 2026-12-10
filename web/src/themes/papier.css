@@ -169,10 +169,13 @@
   --hero-muted: color-mix(in srgb, var(--fg) 80%, var(--bg));
   --hero-veil-left: 0;
   --hero-text: var(--fg);
-  --hero-side-bg: transparent;
-  --hero-side-border: 0;
-  --hero-side-shadow: none;
-  --hero-side-pad: 0;
+  /* Head card of the series page: a quiet frame, the toolbar on the surface colour; follows dark mode through the base tokens. */
+  --head-bg: var(--bg);
+  --head-border: var(--card-border);
+  --head-shadow: var(--card-shadow);
+  --head-bar-bg: var(--surface);
+  --head-bar-line: 1px solid var(--border);
+  --head-clear: 0px;
 
   /* Author covers (authors.css): book cloth in one of nine calm colours per author (--mh/--ms/--ml and the ink --mi come from the component), a gold rule,
      spine shading. The medallion is printed and blind-embossed into the cloth, not stuck on. */

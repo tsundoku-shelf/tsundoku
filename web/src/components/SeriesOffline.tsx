@@ -8,9 +8,13 @@ import { useFailureText } from './useFailureText'
 import { CheckIcon, OfflineIcon } from './icons'
 import './offline.css'
 
-/** Saves every volume of the series that is not finished yet, with the progress of all of them together. */
-export function SeriesOffline({ books }: { books: Book[] }) {
+/** Saves every volume of the series that is not finished yet, with the progress of all of them together.
+ * With `menu` it is a set of menu items (for ActionMenu) that keep the menu open, so the progress can be watched. */
+export function SeriesOffline({ books, menu = false }: { books: Book[]; menu?: boolean }) {
   const { t } = useTranslation()
+  const item = menu ? { role: 'menuitem', 'data-keep': true } : {}
+  const cls = menu ? 'menuitem' : 'btn'
+  const labels = (long: string, short: string) => menu ? long : <><span className="lbl-long">{long}</span><span className="lbl-short">{short}</span></>
   const userId = useAuth().data?.user?.id
   const online = useOnline()
   const { books: saved, jobs } = useOffline()
@@ -28,31 +32,28 @@ export function SeriesOffline({ books }: { books: Book[] }) {
     const percent = Math.min(99, Math.round((done / unread.length) * 100))
     const label = t('offline.series.saving', { percent })
     return (
-      <button type="button" className="btn offline-run" aria-label={`${label}. ${t('offline.cancel')}`} title={t('offline.cancel')} onClick={() => active.forEach((b) => cancelDownload(b.id))}>
+      <button type="button" {...item} className={`${cls} offline-run`} aria-label={`${label}. ${t('offline.cancel')}`} title={t('offline.cancel')} onClick={() => active.forEach((b) => cancelDownload(b.id))}>
         <span className="offline-fill" style={{ width: `${percent}%` }} aria-hidden="true" />
         <span className="offline-run-text">
           <OfflineIcon />
-          <span className="lbl-long">{label}</span>
-          <span className="lbl-short">{`${percent} %`}</span>
+          {labels(label, `${percent} %`)}
         </span>
       </button>
     )
   }
   if (missing.length === 0) {
     return (
-      <span className="btn offline-saved static" role="status">
+      <span className={`${cls} offline-saved static`} {...(menu ? { role: 'menuitem', 'aria-disabled': true } : { role: 'status' })}>
         <CheckIcon />
-        <span className="lbl-long">{t('offline.series.done')}</span>
-        <span className="lbl-short">{t('offline.savedShort')}</span>
+        {labels(t('offline.series.done'), t('offline.savedShort'))}
       </span>
     )
   }
   return (
     <>
-      <button type="button" className="btn" aria-label={t('offline.series.save')} disabled={!online} onClick={() => enqueueDownloads(missing.map((b) => b.id), userId)}>
+      <button type="button" {...item} className={cls} aria-label={t('offline.series.save')} disabled={!online} onClick={() => enqueueDownloads(missing.map((b) => b.id), userId)}>
         <OfflineIcon />
-        <span className="lbl-long">{t('offline.series.save')}</span>
-        <span className="lbl-short">{t('offline.saveShort')}</span>
+        {labels(t('offline.series.save'), t('offline.saveShort'))}
       </button>
       {failed && (
         <span role="status" className="small error offline-error">

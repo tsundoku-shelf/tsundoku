@@ -12,7 +12,6 @@ span.btn.offline-saved:hover:not(:disabled) { background: var(--surface); transl
 /* The series button only reports the state. */
 span.btn.offline-saved.static { padding: 0 16px; gap: 8px; pointer-events: none; }
 .offline-error { flex: 1 0 100%; }
-.book-actions .offline-error { flex-basis: 100%; }
 
 /* ---------- "On this device" page ---------- */
 .offline-page .page-actions .confirm { flex-wrap: wrap; }

@@ -1,0 +1,83 @@
+/* Head card of the series page (HeadCard): top part with cover, text and the series picture, toolbar at the bottom.
+   The picture is shown as the theme wants (tokens --hero-*); the frame and the toolbar ground come from --head-* tokens. */
+.head-card {
+  position: relative; display: grid; min-width: 0; overflow: hidden; color: var(--fg);
+  background: var(--head-bg); border: var(--head-border); border-radius: var(--hero-radius, var(--ui-radius-lg)); box-shadow: var(--head-shadow);
+}
+/* In the animated slot of the selected volume the slot itself carries frame and shadow. */
+.head-slot { min-width: 0; overflow: hidden; background: var(--head-bg); border: var(--head-border); border-radius: var(--hero-radius, var(--ui-radius-lg)); box-shadow: var(--head-shadow); scroll-margin-top: 80px; }
+.head-slot .head-card { border: 0; border-radius: 0; box-shadow: none; }
+
+.head-top { position: relative; display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; gap: 32px; min-width: 0; padding: 32px calc(36px + var(--head-clear, 0px)) 28px 36px; }
+.head-top > :not(.hero-bg, .hero-veil) { position: relative; z-index: 1; }
+.head-cover { --shelf-h: 240px; display: block; width: 160px; will-change: transform; }
+.head-text { display: grid; gap: 14px; align-content: end; min-width: 0; max-width: 80ch; }
+.head-id, .head-body { position: relative; z-index: 1; display: grid; gap: 12px; min-width: 0; }
+.head-body:empty { display: none; }
+.head-card .hero-title { font-size: 44px; }
+.head-card .hero-title.vol { font-size: 34px; line-height: 1.1; }
+.head-card .hero-summary { max-width: none; }
+.head-card .chips { margin: 0; padding: 0; list-style: none; }
+.head-card .chip { min-height: 0; padding: 0 9px; cursor: default; }
+
+/* Volume facts: a wrapping row of small label and value pairs. */
+.head-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; font-size: 13.5px; }
+.head-fact { display: flex; gap: 6px; min-width: 0; }
+.head-facts dt { color: var(--hero-muted, var(--muted)); }
+.head-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Toolbar */
+.head-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; min-width: 0; padding: 14px 32px;
+  background: var(--head-bar-bg); border-top: var(--head-bar-line);
+}
+.head-prog { display: grid; flex: none; gap: 6px; width: 250px; max-width: 100%; }
+.head-prog-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.head-prog .bar { height: max(var(--bar-h), 6px); }
+.head-div { align-self: stretch; flex: none; width: 0; border-left: var(--ui-line); }
+.head-shelf { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-width: 340px; font-size: 14px; }
+.head-have { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 2px 6px; }
+.head-have .head-sub { grid-column: 2 / -1; }
+.head-dot { align-self: center; margin-right: 2px; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.head-dot.ok { background: var(--ok); }
+.head-dot.gap { background: var(--danger); }
+.head-watch { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
+.head-status { flex: 1 0 100%; order: 9; margin: 0; font-size: 13px; }
+.head-status:empty { display: none; }
+.head-nav { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.head-actions { display: flex; align-items: center; gap: 10px; flex: none; margin-left: auto; }
+.head-actions .btn { height: 42px; }
+.head-actions .btn.primary { font-size: 14px; }
+/* Visually hidden, but read by screen readers (description of the switch). */
+.head-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  .head-div { display: none; }
+}
+@media (max-width: 720px) {
+  .head-top { grid-template-columns: 92px minmax(0, 1fr); gap: 12px 14px; align-items: center; padding: 16px calc(22px + var(--hero-text-clear, 0px)) 16px 14px; }
+  .head-cover { --shelf-h: 138px; width: 92px; }
+  /* Cover beside back, title and meta; summary and chips run underneath across the full width. */
+  .head-text { display: contents; }
+  .head-id { align-content: center; gap: 8px; }
+  .head-body { grid-column: 1 / -1; gap: 10px; }
+  .hero-bg { width: var(--hero-pic-w-phone, var(--hero-pic-w, 100%)); }
+  .hero-veil { left: var(--hero-veil-left-phone, var(--hero-veil-left, 0)); }
+  .head-card .hero-title { font-size: 26px; }
+  .head-card .hero-title.vol { font-size: 22px; }
+  .head-card .hero-kicker { gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .head-card .hero-kicker .page-meta { font-size: 12.5px; flex: 1 1 100%; }
+  .head-card .hero-summary { font-size: 13.5px; line-height: 1.5; }
+  .head-card .hero-chips .chip:nth-child(n + 4) { display: none; }
+  .head-bar { gap: 12px; padding: 12px 14px; }
+  .head-prog { width: 100%; }
+  .head-shelf { flex: 1 1 100%; min-width: 0; }
+  .head-nav { width: 100%; }
+  .head-nav .btn { flex: 1; min-width: 0; }
+  .head-actions { width: 100%; margin-left: 0; }
+  .head-actions .btn.primary { flex: 1; min-width: 0; }
+  .head-actions .lbl-long { display: none; }
+  .head-actions .lbl-short { display: inline; }
+  .head-actions .btn.edit { width: 42px; padding: 0; }
+  .head-edit-lbl { display: none; }
+}

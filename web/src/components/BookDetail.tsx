@@ -8,6 +8,8 @@ import { AuthorList } from './authors/AuthorLink'
 import { PencilIcon } from './icons'
 import { OfflineButton } from './OfflineButton'
 import { useMarkRead } from './readState'
+import { ActionMenu } from './ActionMenu'
+import { HeadCard, HeadProgress } from './HeadCard'
 import { Cover } from './shelf/Cover'
 import { volumeNumber } from './shelf/entries'
 import { neighbours } from './bookMeta'
@@ -43,14 +45,14 @@ export function ReadButton({ book }: { book: Book }) {
  * Toggle between read and unread. The check mark in the circle draws itself in when the book becomes read.
  * The short label is shown on phones in page headers (see .lbl-short); the full one is the accessible name.
  */
-export function ReadToggle({ book }: { book: Book }) {
+export function ReadToggle({ book, menu = false }: { book: Book; /** A menu item for ActionMenu. */ menu?: boolean }) {
   const { t } = useTranslation()
   const reduce = useReducedMotion()
   const mark = useMarkRead(book)
   const finished = (book.progress?.percent ?? 0) >= 0.999
   const label = t(finished ? 'book.markUnread' : 'book.markRead')
   return (
-    <button type="button" className="btn" aria-pressed={finished} aria-label={label} disabled={mark.isPending} onClick={() => mark.mutate(!finished)}>
+    <button type="button" {...(menu ? { role: 'menuitem' } : { 'aria-pressed': finished })} className={menu ? 'menuitem' : 'btn'} aria-label={label} disabled={mark.isPending} onClick={() => mark.mutate(!finished)}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
         <motion.path
@@ -60,15 +62,15 @@ export function ReadToggle({ book }: { book: Book }) {
           transition={reduce ? { duration: 0 } : { pathLength: { duration: 0.28, ease: [0.3, 0.7, 0.3, 1] }, opacity: { duration: 0.08 } }}
         />
       </svg>
-      <span className="lbl-long">{label}</span>
-      <span className="lbl-short">{t(finished ? 'book.markUnreadShort' : 'book.markReadShort')}</span>
+      {menu ? label : <><span className="lbl-long">{label}</span><span className="lbl-short">{t(finished ? 'book.markUnreadShort' : 'book.markReadShort')}</span></>}
     </button>
   )
 }
 
 /**
  * Detail of one volume or book: cover, summary, genres, progress, facts and the neighbouring volumes.
- * On the page the actions live in the page header; in a sheet (`variant="sheet"`) they sit beside the cover.
+ * On the page the actions live in the page header; in the series page (`variant="card"`) it is a head card like the
+ * one of the series: facts in a row, progress and neighbours in the toolbar, the rare actions in the "⋯" menu.
  */
 export function BookDetail({
   book,
@@ -79,6 +81,7 @@ export function BookDetail({
   onEdit,
   onClose,
   manage = false,
+  banner,
 }: {
   book: Book
   /** The volumes of the series in order; empty for a standalone book. */
@@ -94,6 +97,8 @@ export function BookDetail({
   onClose?: () => void
   /** Shows the series and delete actions; only given to librarians. */
   manage?: boolean
+  /** Card only: the picture behind the head card (the one of the series). */
+  banner?: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -113,7 +118,8 @@ export function BookDetail({
       value: <Link to={`/series/${book.series_id}`}>{number ? `${book.series_title} · ${t('book.volume', { n: number })}` : book.series_title}</Link>,
     })
   }
-  if (authors) facts.push({ label: t('book.fact.authors'), value: authors })
+  // In the card the authors are part of the meta line.
+  if (authors && !inCard) facts.push({ label: t('book.fact.authors'), value: authors })
   if (book.publisher) facts.push({ label: t('book.fact.publisher'), value: book.publisher })
   const released = book.release_date ? formatRelease(book.release_date, lang) : book.year ? String(book.year) : ''
   if (released) facts.push({ label: t('book.fact.released'), value: released })
@@ -160,8 +166,8 @@ export function BookDetail({
       ))}
     </dl>
   )
-  const nav = (prev || next) && (
-    <nav className="book-nav" aria-label={t('book.volumeNav')}>
+  const navLinks = (
+    <>
       {prev ? (
         <Link to={volumeTo(prev)} replace={replace} className="btn" aria-label={t('book.prevAria', { title: prev.title })}>
           ‹ {volumeNumber(prev.number) ? t('book.prev', { n: volumeNumber(prev.number) }) : prev.title}
@@ -172,13 +178,18 @@ export function BookDetail({
           {volumeNumber(next.number) ? t('book.next', { n: volumeNumber(next.number) }) : next.title} ›
         </Link>
       )}
+    </>
+  )
+  const nav = (prev || next) && (
+    <nav className="book-nav" aria-label={t('book.volumeNav')}>
+      {navLinks}
     </nav>
   )
   // Pulled off the shelf: a short spring from slightly smaller and lower to rest.
   const cover = (
     <motion.span
       key={book.id}
-      className="book-cover"
+      className={inCard ? 'head-cover' : 'book-cover'}
       initial={reduce ? false : { scale: 0.96, y: 14 }}
       animate={{ scale: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 260, damping: 24, mass: 0.9 }}
@@ -188,36 +199,83 @@ export function BookDetail({
   )
 
   if (inCard) {
+    const finished = percent >= 0.999
+    const meta = [book.series_title, number && t('book.volume', { n: number }), authors].filter(Boolean)
     return (
-      <div className="series-main book-in-card" role="region" aria-label={t('book.about')}>
-        {cover}
-        <div className="series-text book-text">
-          <div className="book-head">
-            <h2 className="book-title">{book.title}</h2>
-            {(number || authors) && <p className="book-top-meta">{[number && t('book.volume', { n: number }), authors].filter(Boolean).map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>)}</p>}
-          </div>
-          {about}
-          {progress}
-          {factList}
-          <div className="book-actions">
-            <ReadButton book={book} />
-            <ReadToggle book={book} />
-            <OfflineButton book={book} />
-            {onEdit && (
-              <button type="button" className="btn" onClick={onEdit}>
-                <PencilIcon />
-                {t('book.edit')}
+      <HeadCard
+        label={t('book.about')}
+        banner={banner}
+        cover={cover}
+        kicker={
+          <>
+            {onClose && (
+              <button type="button" className="btn icon back" aria-label={t('book.backToSeries')} title={t('book.backToSeries')} onClick={onClose}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
               </button>
             )}
-          </div>
-          {manage && <BookManage book={book} />}
-        </div>
-        {onClose && (
-          <button type="button" className="btn book-back" onClick={onClose}>
-            <span aria-hidden="true">‹</span> {t('book.backToSeries')}
-          </button>
-        )}
-      </div>
+            <span className="page-meta">
+              {meta.map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' · '}
+                  {part}
+                </Fragment>
+              ))}
+            </span>
+          </>
+        }
+        title={<h2 className="hero-title vol">{book.title}</h2>}
+        body={
+          <>
+            {summary ? <Summary className="hero-summary" text={summary} lines={3} /> : <p className="hero-summary muted small">{t('book.noDescription')}</p>}
+            {genres.length > 0 && (
+              <ul className="chips hero-chips">
+                {genres.map((g) => (
+                  <li key={g} className="chip">
+                    {g}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {facts.length > 0 && (
+              <dl className="head-facts">
+                {facts.map((f) => (
+                  <div key={f.label} className="head-fact">
+                    <dt>{f.label}</dt>
+                    <dd>{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
+        }
+        bar={
+          <>
+            <HeadProgress text={finished ? t('book.finished') : percent > 0 ? t('book.progress', { percent: pct }) : t('book.unread')} percent={pct} label={t('book.progressLabel')} />
+            {(prev || next) && <span className="head-div" aria-hidden="true" />}
+            {(prev || next) && (
+              <nav className="head-nav" aria-label={t('book.volumeNav')}>
+                {navLinks}
+              </nav>
+            )}
+            <div className="head-actions">
+              <ActionMenu label={t('actions.moreActions')}>
+                <ReadToggle book={book} menu />
+                <OfflineButton book={book} menu />
+                {manage && <BookManage book={book} menu />}
+              </ActionMenu>
+              {onEdit && (
+                <button type="button" className="btn edit" aria-label={t('book.edit')} title={t('book.edit')} onClick={onEdit}>
+                  <PencilIcon />
+                  <span className="head-edit-lbl">{t('actions.edit')}</span>
+                </button>
+              )}
+              <ReadButton book={book} />
+            </div>
+          </>
+        }
+      />
     )
   }
   return (
