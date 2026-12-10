@@ -108,13 +108,14 @@
 .cover-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .cover-tile { display: grid; gap: 4px; width: 100%; padding: 8px; text-align: center; justify-items: center; border: var(--ui-line); border-radius: var(--ui-radius); background: var(--surface); color: inherit; cursor: pointer; font: inherit; }
 .cover-tile:disabled { cursor: progress; opacity: 0.7; }
-.cover-tile-img { position: relative; display: grid; place-items: center; width: 100%; height: 190px; overflow: hidden; }
-.cover-tile-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cover-tile-img { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; overflow: hidden; }
+/* Absolutely placed, so the image is held to the 2:3 box and shows the whole cover whatever its own ratio. */
+.cover-tile-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .cover-tile-busy { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--surface) 60%, transparent); }
 .cover-tile-src { font-size: 12.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cover-tile-size { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (min-width: 440px) { .cover-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 900px) { .cover-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cover-tile-img { height: 210px; } }
+@media (min-width: 900px) { .cover-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* Language tag of a hit: the code in capitals; it is tinted when it is the language searched for. */
 .cand-chip.cand-lang { letter-spacing: 0.04em; cursor: help; }

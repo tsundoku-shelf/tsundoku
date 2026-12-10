@@ -38,19 +38,27 @@ type Volume struct {
 // it has one volume, is a one-shot; an ongoing one keeps its number. With no status known, a single
 // book whose file name is just the series name is one.
 func (v Volume) oneShot() bool {
-	if v.SeriesBooks != 1 {
+	return IsOneShot(v.SeriesBooks, v.SeriesStatus, v.SeriesTotal, v.FileStem, v.Series)
+}
+
+// IsOneShot is the rule behind Volume.oneShot, exported so that the shelf shows exactly the series the
+// naming treats as one-shots. books is the number of books in the series, status its status ("" if
+// unknown), total the volumes its metadata says it has (0 if unknown) and fileStem the file name of the
+// book without folder and extension.
+func IsOneShot(books int, status string, total int, fileStem, series string) bool {
+	if books != 1 {
 		return false
 	}
-	switch v.SeriesStatus {
+	switch status {
 	case "ongoing", "hiatus":
 		return false
 	case "ended", "cancelled":
 		return true
 	}
-	if v.SeriesTotal == 1 {
+	if total == 1 {
 		return true
 	}
-	return v.SeriesTotal == 0 && nameKey(v.FileStem) != "" && nameKey(v.FileStem) == nameKey(v.Series)
+	return total == 0 && nameKey(fileStem) != "" && nameKey(fileStem) == nameKey(series)
 }
 
 // seriesYear is the year of the series folder of a comic: its own, else the volume's. A negative

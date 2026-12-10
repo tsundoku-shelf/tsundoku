@@ -175,3 +175,66 @@ func TestSeriesBannerEndpoint(t *testing.T) {
 		}
 	}
 }
+
+// A series with one volume that is not going on is shown like a standalone volume: the shelf gets its volume as
+// one_shot, with the reader's progress. The rule is the one the naming uses.
+func TestLibraryItemsOneShot(t *testing.T) {
+	e := newSearchEnv(t)
+	e.exec(`INSERT INTO series (id, library_id, title, status, total_volumes) VALUES
+		(10, 1, 'Ended One', 'ended', NULL), (11, 1, 'Ongoing One', 'ongoing', NULL),
+		(12, 1, 'Total One', NULL, 1), (13, 1, 'Ended Two', 'ended', NULL), (14, 1, 'Stem One', NULL, NULL),
+		(15, 1, 'Other Stem', NULL, NULL)`)
+	e.exec(`INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes, has_cover) VALUES
+		(30, 10, 1, '/lib/m/Ended One/v1.cbz', 'cbz', 'Ended One', 1, 1, 1),
+		(31, 11, 1, '/lib/m/Ongoing One/v1.cbz', 'cbz', 'Ongoing One', 1, 1, 1),
+		(32, 12, 1, '/lib/m/Total One/v1.cbz', 'cbz', 'Total One', 1, 1, 1),
+		(33, 13, 1, '/lib/m/Ended Two/v1.cbz', 'cbz', 'Ended Two 1', 1, 1, 1),
+		(34, 13, 1, '/lib/m/Ended Two/v2.cbz', 'cbz', 'Ended Two 2', 2, 1, 1),
+		(35, 14, 1, '/lib/m/Stem One/Stem One.cbz', 'cbz', 'Stem One', NULL, 1, 1),
+		(36, 15, 1, '/lib/m/Other Stem/Something Else.cbz', 'cbz', 'Something Else', NULL, 1, 1)`)
+	e.exec(`INSERT INTO read_progress (user_id, book_id, locator, percent) VALUES (1, 30, 'x', 0.25)`)
+
+	req := httptest.NewRequest("GET", "/libraries/1/items", nil)
+	req.Header.Set("X-Test-User", "admin")
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("status %d", rec.Code)
+	}
+	var out struct {
+		Items []struct {
+			Series *struct {
+				Title   string `json:"title"`
+				OneShot *struct {
+					ID       int64  `json:"id"`
+					Path     string `json:"path"`
+					Progress *struct {
+						Percent float64 `json:"percent"`
+					} `json:"progress"`
+				} `json:"one_shot"`
+			} `json:"series"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, it := range out.Items {
+		if it.Series == nil {
+			continue
+		}
+		got[it.Series.Title] = it.Series.OneShot != nil
+		if it.Series.Title == "Ended One" {
+			os := it.Series.OneShot
+			if os == nil || os.ID != 30 || os.Progress == nil || os.Progress.Percent != 0.25 {
+				t.Errorf("Ended One: one_shot = %+v", os)
+			}
+		}
+	}
+	want := map[string]bool{"Ended One": true, "Ongoing One": false, "Total One": true, "Ended Two": false, "Stem One": true, "Other Stem": false}
+	for title, w := range want {
+		if g, ok := got[title]; !ok || g != w {
+			t.Errorf("%s: one_shot set = %v (listed %v), want %v", title, g, ok, w)
+		}
+	}
+}

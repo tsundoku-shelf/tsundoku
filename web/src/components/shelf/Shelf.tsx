@@ -3,7 +3,7 @@ import { splitRows, useWidth } from './rows'
 import { ShelfBoard } from './ShelfBoard'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from './spines'
 
-export type ShelfTag = { /** First line of a caption: the title of the item, one line, centred. */ title?: string; text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number; /** Title of the volume under the number and progress bar: up to two lines, centred. */ volTitle?: string; /** Tooltip of volTitle: the full title. */ volTitleFull?: string }
+export type ShelfTag = { /** First line of a caption: the title of the item, one line, centred. */ title?: string; /** Narrow cell: the title may wrap to two lines instead of being cut to a few letters. */ wrap?: boolean; text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number; /** Title of the volume under the number and progress bar: up to two lines, centred. */ volTitle?: string; /** Tooltip of volTitle: the full title. */ volTitleFull?: string }
 
 export type ShelfEntry = {
   key: string | number
@@ -37,7 +37,7 @@ export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; 
               {entries.map((e) => (
                 <div key={e.key} className={`shelf-tag-cell${e.selected ? ' is-selected' : ''}`} style={{ width: e.width }}>
                   {e.tag?.title && (
-                    <span className="cap-title" title={e.tag.title}>
+                    <span className={`cap-title${e.tag.wrap ? ' cap-title-wrap' : ''}`} title={e.tag.title}>
                       {e.tag.title}
                     </span>
                   )}

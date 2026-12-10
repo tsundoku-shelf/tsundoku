@@ -854,6 +854,9 @@ type seriesJSON struct {
 	BannerAspect float64   `json:"banner_aspect,omitempty"`
 	Genres       []string  `json:"genres,omitempty"`
 	Tags         []string  `json:"tags,omitempty"`
+	// OneShot is the only volume of a one-shot (see library.IsOneShot). Only set in shelf lists, where such a series
+	// is shown like a standalone volume.
+	OneShot *bookJSON `json:"one_shot,omitempty"`
 }
 
 const seriesSelect = `
@@ -1677,6 +1680,10 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 		items[i].Series.setVolumeCovers(covers[items[i].id])
 	}
 
+	if err := a.attachOneShots(r, items); err != nil {
+		return nil, err
+	}
+
 	bv, bargs := bookVisible(u)
 	bcond, bcargs := `b.library_id = ? AND b.series_id IS NULL`, []any{sc.libraryID}
 	if sc.authorID != 0 {
@@ -1699,6 +1706,96 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 	}
 	sortItemsBy(items, sortTitle, orderAsc)
 	return items, nil
+}
+
+// attachOneShots sets the volume of every series that is a one-shot (see library.IsOneShot), with the reader's
+// progress, so the shelf can show it like a standalone volume. The file name is looked up for all candidates in
+// chunks, to stay below SQLite's variable limit.
+func (a *libraryAPI) attachOneShots(r *http.Request, items []itemJSON) error {
+	var cand []int // indexes of series with a single book
+	for i, it := range items {
+		if it.Type == "series" && it.Series.BookCount == 1 {
+			cand = append(cand, i)
+		}
+	}
+	if len(cand) == 0 {
+		return nil
+	}
+	u := currentUser(r)
+	const chunk = 500
+	oneShotOf := map[int64]int{} // book id -> item index
+	for start := 0; start < len(cand); start += chunk {
+		part := cand[start:min(start+chunk, len(cand))]
+		args := make([]any, len(part))
+		bySeries := map[int64]int{}
+		for k, i := range part {
+			args[k] = items[i].id
+			bySeries[items[i].id] = i
+		}
+		rows, err := a.db.QueryContext(r.Context(), `SELECT id, series_id, path FROM books WHERE series_id IN (`+
+			strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")+`)`, args...)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var bid, sid int64
+			var path string
+			if err := rows.Scan(&bid, &sid, &path); err != nil {
+				rows.Close()
+				return err
+			}
+			i, ok := bySeries[sid]
+			if !ok {
+				continue
+			}
+			s := items[i].Series
+			total := 0
+			if s.TotalVolumes != nil {
+				total = *s.TotalVolumes
+			}
+			stem := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+			if library.IsOneShot(s.BookCount, derefString(s.Status), total, stem, s.Title) {
+				oneShotOf[bid] = i
+			}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	if len(oneShotOf) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(oneShotOf))
+	for bid := range oneShotOf {
+		ids = append(ids, bid)
+	}
+	for start := 0; start < len(ids); start += chunk {
+		part := ids[start:min(start+chunk, len(ids))]
+		args := make([]any, len(part))
+		for k, id := range part {
+			args[k] = id
+		}
+		bv, bargs := bookVisible(u)
+		books, err := a.queryBooks(r, ` WHERE b.id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")+`) AND `+bv,
+			append(args, bargs...))
+		if err != nil {
+			return err
+		}
+		// An author scope makes standaloneProgress look the given books up by id, which is what is wanted here.
+		prog, err := a.standaloneProgress(r, u.ID, itemScope{authorID: 1}, books)
+		if err != nil {
+			return err
+		}
+		for k := range books {
+			b := &books[k]
+			if p, ok := prog[b.ID]; ok {
+				b.Progress = &p
+			}
+			items[oneShotOf[b.ID]].Series.OneShot = b
+		}
+	}
+	return nil
 }
 
 // standaloneProgress returns the user's progress in the standalone volumes of a scope, by book id.
