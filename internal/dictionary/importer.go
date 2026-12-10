@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -62,6 +63,11 @@ type rec struct {
 		Word string `json:"word"`
 	} `json:"synonyms"`
 	Translations []recTranslation `json:"translations"`
+
+	// Word formation (see wordformation.go).
+	EtymologyTemplates []recTemplate `json:"etymology_templates"`
+	EtymologyText      string        `json:"etymology_text"`
+	EtymologyTexts     []string      `json:"etymology_texts"`
 }
 
 // recTranslation is an item of translations[] of an entry or sense.
@@ -90,6 +96,7 @@ CREATE TABLE entries (id INTEGER PRIMARY KEY, word TEXT NOT NULL, word_norm TEXT
 CREATE TABLE forms_raw (form_norm TEXT NOT NULL, lemma_norm TEXT NOT NULL, tags TEXT NOT NULL);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE hint_src (entry_id INTEGER PRIMARY KEY, gloss TEXT NOT NULL, syns TEXT NOT NULL);
+CREATE TABLE parts (word_norm TEXT NOT NULL, part_norm TEXT NOT NULL, kind TEXT NOT NULL, grp INTEGER NOT NULL);
 CREATE TABLE trans (src_lang TEXT NOT NULL, tgt_lang TEXT NOT NULL, word_norm TEXT NOT NULL, pos TEXT NOT NULL, glosses_json TEXT NOT NULL);
 `
 
@@ -99,6 +106,7 @@ INSERT INTO forms SELECT form_norm, lemma_norm, MIN(tags) FROM forms_raw GROUP B
 DROP TABLE forms_raw;
 CREATE INDEX entries_word_norm ON entries (word_norm);
 CREATE INDEX forms_lemma ON forms (lemma_norm);
+CREATE INDEX parts_word ON parts (word_norm);
 CREATE INDEX trans_word ON trans (src_lang, tgt_lang, word_norm);
 `
 
@@ -169,6 +177,10 @@ func importDump(ctx context.Context, src io.Reader, lang, dest, source string, p
 		return st, err
 	}
 
+	insParts, err := tx.PrepareContext(ctx, `INSERT INTO parts (word_norm, part_norm, kind, grp) VALUES (?, ?, ?, ?)`)
+	if err != nil {
+		return st, err
+	}
 	insTrans, err := tx.PrepareContext(ctx, `INSERT INTO trans (src_lang, tgt_lang, word_norm, pos, glosses_json) VALUES (?, ?, ?, ?, ?)`)
 	if err != nil {
 		return st, err
@@ -206,7 +218,7 @@ func importDump(ctx context.Context, src io.Reader, lang, dest, source string, p
 				if err := json.Unmarshal(line, &rc); err != nil {
 					st.Skipped++
 				} else if rc.LangCode == lang {
-					e, f, used := convert(&rc, insEntry, insForm, insHint)
+					e, f, used := convert(&rc, lang, insEntry, insForm, insHint, insParts)
 					st.Entries += e
 					st.Forms += f
 					if !used {
@@ -274,7 +286,7 @@ var skipFormTags = map[string]bool{"table-tags": true, "inflection-template": tr
 var germanArticles = map[string]bool{"der": true, "die": true, "das": true, "des": true, "dem": true, "den": true}
 
 // convert writes one record; it reports how many entry and form rows it added.
-func convert(rc *rec, insEntry, insForm, insHint execer) (entries, forms int64, used bool) {
+func convert(rc *rec, lang string, insEntry, insForm, insHint, insParts execer) (entries, forms int64, used bool) {
 	word := strings.TrimSpace(rc.Word)
 	if word == "" || rc.Pos == "" || len(rc.Senses) == 0 || !utf8.ValidString(word) {
 		return 0, 0, false
@@ -283,6 +295,7 @@ func convert(rc *rec, insEntry, insForm, insHint execer) (entries, forms int64, 
 	if lemmaNorm == "" {
 		return 0, 0, false
 	}
+	markGrammarForms(rc)
 	addForm := func(form, lemma string, tags []string) {
 		fn := Normalize(form)
 		if fn == "" || lemma == "" || fn == lemma || strings.ContainsAny(fn, " \t") {
@@ -363,6 +376,18 @@ func convert(rc *rec, insEntry, insForm, insHint execer) (entries, forms int64, 
 	}
 	entries = 1
 	if id, err := res.LastInsertId(); err == nil {
+		for _, f := range formationsOf(rc, lang) {
+			for _, p := range f.parts {
+				if pn := Normalize(p); pn != "" && pn != lemmaNorm {
+					insParts.Exec(lemmaNorm, pn, kindPart, id)
+				}
+			}
+			for _, a := range f.affixes {
+				if an := Normalize(a); an != "" {
+					insParts.Exec(lemmaNorm, an, kindAffix, id)
+				}
+			}
+		}
 		gloss, syns := hintSource(rc)
 		if gloss != "" || syns != "" {
 			insHint.Exec(id, gloss, syns)
@@ -440,6 +465,10 @@ func hintSource(rc *rec) (gloss, syns string) {
 				bad = true
 			}
 		}
+		// "Hilfsverb haben:" and the like are grammar notes, not meanings.
+		if g := strings.TrimSpace(s.Glosses[len(s.Glosses)-1]); strings.HasSuffix(g, ":") || isGrammarHint(g) {
+			bad = true
+		}
 		if !bad {
 			gloss = truncate(strings.TrimSpace(s.Glosses[len(s.Glosses)-1]), 120)
 		}
@@ -467,4 +496,25 @@ func otherCodes(m map[string]bool) []string {
 		}
 	}
 	return out
+}
+
+// grammarFormRe matches glosses of inflected forms that the dump does not mark as form_of ("Partizip
+// Präsens des Verbs balancieren", "Genitiv Singular von Haus").
+var grammarFormRe = regexp.MustCompile(`(?i)^(?:partizip|präteritum|präsens|konjunktiv|imperativ|infinitiv|komparativ|superlativ|genitiv|dativ|akkusativ|nominativ|plural|singular|\d\.?\s*person|flektierte form|gebeugte form)\b.*\b(?:von|vom|des|der|zu|zum)\s+(?:(?:Verbs?|Verben|Adjektivs?|Substantivs?|Wortes?|Nomens)\s+)?(\p{L}+)[\s.]*$`)
+
+// markGrammarForms gives the senses that only describe an inflected form a form_of, so that the entry
+// becomes a form of its lemma and is never explained by grammar words.
+func markGrammarForms(rc *rec) {
+	for i := range rc.Senses {
+		s := &rc.Senses[i]
+		if len(s.FormOf) > 0 || len(s.Glosses) == 0 {
+			continue
+		}
+		g := strings.TrimSpace(s.Glosses[len(s.Glosses)-1])
+		if m := grammarFormRe.FindStringSubmatch(g); m != nil {
+			s.FormOf = append(s.FormOf, struct {
+				Word string `json:"word"`
+			}{m[1]})
+		}
+	}
 }

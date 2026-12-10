@@ -65,7 +65,7 @@ func TestEffectiveDifficulty(t *testing.T) {
 		"klein": "", "freundlich": "", "regenschirm": "", "schirm": "",
 	}, map[string]float64{
 		"regen": 4.6, "mantel": 4.2, "regenmantel": 2.8, "freund": 5.0, "freundlich": 4.6, "freundlichkeit": 2.9, "odem": 2.6,
-		"kleinod": 2.4, "klein": 5.4, "regenschirm": 2.7, "schirm": 3.5,
+		"kleinod": 2.4, "klein": 5.4, "regenschirm": 2.7, "schirm": 3.1,
 	})
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -78,7 +78,7 @@ func TestEffectiveDifficulty(t *testing.T) {
 		{en, "headstrong", true}, // only figurative: not transparent
 		{de, "Regenmantel", false}, {de, "Freundlichkeit", false},
 		{de, "Odem", true}, {de, "Kleinod", true}, // od is no part
-		{de, "Regenschirm", true}, // schirm (3.5) is not common enough
+		{de, "Regenschirm", true}, // schirm (3.1) is not common enough
 	} {
 		h, err := c.s.Hints(ctx, []string{c.word}, 2)
 		if err != nil {
@@ -88,7 +88,7 @@ func TestEffectiveDifficulty(t *testing.T) {
 			t.Errorf("%s: hinted %v, want %v (easyZipf %.2f)", c.word, got, c.want, c.s.easyZipf(ctx, strings.ToLower(c.word)))
 		}
 	}
-	if z := en.easyZipf(ctx, "raincoat"); z < 3.89 || z > 3.91 {
-		t.Errorf("raincoat effective zipf %v, want 3.9", z)
+	if z := en.easyZipf(ctx, "raincoat"); z < 4.09 || z > 4.11 {
+		t.Errorf("raincoat effective zipf %v, want 4.1", z)
 	}
 }

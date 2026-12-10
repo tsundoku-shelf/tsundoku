@@ -86,6 +86,8 @@ The main database is not touched.
 - `forms(form_norm, lemma_norm, tags)`: inflected form to lemma.
 - `freq(word_norm, zipf)`: the Zipf value of every word of the wordfreq list (normalised the same way).
 - `hints(word_norm, hint)`: the precomputed hint of a headword, see below.
+- `parts(word_norm, part_norm, kind, grp)`: word formation of a headword from Wiktionary, see
+  [Word formation](#word-formation). `kind` is `part` or `affix`, `grp` numbers the alternative analyses.
 - `trans(src_lang, tgt_lang, word_norm, pos, glosses_json)`: words of the
   other language with their glosses in this one, see [Translations](#translations).
 - `meta(key, value)`.
@@ -119,10 +121,10 @@ The language is the book's, as for look-ups.
 
 | Level | Words rarer than (Zipf) | Roughly |
 |---|---|---|
-| 1 | 2.5 | only very rare words |
+| 1 | 2.3 | only genuinely hard words (about one in 2 million or rarer) |
 | 2 | 3.0 | rare words (one in a million or rarer) |
-| 3 | 3.5 | fairly rare words |
-| 4 | 3.75 | many words |
+| 3 | 3.4 | fairly rare words |
+| 4 | 3.7 | many words |
 | 5 | 4.0 | most uncommon words (one in 100,000 or rarer) |
 
 The numbers are `HintLevels` in `internal/dictionary/hints.go`. Words that are not in the frequency list at all
@@ -130,29 +132,80 @@ The numbers are `HintLevels` in `internal/dictionary/hints.go`. Words that are n
 
 ### Effective difficulty
 
-Rarity alone is not difficulty: "raincoat" is rare but made of two easy words. When reading, a word below the level's
-threshold is compared with an **effective frequency** instead (`internal/dictionary/effective.go`): the higher of its own
-Zipf value and
+Rarity alone is not difficulty: "raincoat", "Spiralarm" or "unerforscht" are rare but made of easy words. A word
+below the level's threshold is therefore compared with an **effective frequency** instead
+(`internal/dictionary/effective.go`): the highest of its own Zipf value and
 
-- for a **transparent compound**: the lowest Zipf value of its parts minus 0.5. The word splits into parts of at least
-  three letters that are dictionary headwords (or forms) with Zipf of at least 4.0 ("rain|coat", "book|shelf"; German
-  also with a Fugen letter, "Regen|mantel", "Arbeit|s|zimmer", up to three parts);
-- for a **transparent derivation**: the Zipf value of the stem minus 0.5, if the stem is a headword with Zipf of at
-  least 4.0. English prefixes un-, re- and suffixes -ness, -less, -ful, -able, -ish, -ly, -er; German un- and -ung,
-  -heit, -keit, -lich, -los, -bar, -chen, -lein, -er, -erin. The stem may be spelled differently ("happi" is "happy",
-  "runn" is "run", "Häus" is "Haus", "Rett" is "retten"); affixes can be stacked ("unhappiness").
+1. **Word formation from Wiktionary** (reliable, see [Word formation](#word-formation)): if a word has an analysis
+   whose parts (affixes do not count, they need no frequency) all have a family frequency of at least **3.3**, the word
+   is as easy as the least common part minus **0.3**. The **family frequency** of a part is the highest Zipf value of the
+   part, its lemmas and all inflected forms of them, and, once more, of the family of its base if it is itself derived
+   from a single word: "erforschen" counts with "erforscht" and "forschen" (3.9), "nageln" with "Nagel". Examples:
+   unerforscht = erforschen + un- gives 3.9 - 0.3 = 3.6; Spiralarm = Spirale (3.3) + Arm gives 3.0; genagelt is a
+   form of nageln, which is derived from Nagel (4.2), gives 3.9.
+2. **Guessed morphology** (the fallback for words without formation data, such as "Spiralarm" or "nageln", which have
+   no etymology in the German Wiktionary, and the only source in dictionaries installed before parts existed). A
+   *strict* guess uses the rules below. A *relaxed* guess uses the same splits, but parts of at least three letters whose
+   family frequency is at least 3.3, minus 0.3 (the German first part may lose its final -e: Spiral|arm from Spirale;
+   German verbs on -eln/-ern also count as derived from the noun without the -n: nageln from Nagel). The higher result
+   wins. The strict rules:
+   - a **transparent compound**: the lowest Zipf value of its parts minus 0.5. The word splits into parts of at least
+     three letters that are dictionary headwords (or forms) with Zipf of at least 4.0 ("rain|coat", "book|shelf"; German
+     also with a Fugen letter, "Regen|mantel", "Arbeit|s|zimmer", up to three parts);
+   - a **transparent derivation**: the Zipf value of the stem minus 0.5, if the stem is a headword with Zipf of at
+     least 4.0. English prefixes un-, re- and suffixes -ness, -less, -ful, -able, -ish, -ly, -er; German un- and -ung,
+     -heit, -keit, -lich, -los, -bar, -chen, -lein, -er, -erin. The stem may be spelled differently ("happi" is "happy",
+     "runn" is "run", "Häus" is "Haus", "Rett" is "retten"); affixes can be stacked ("unhappiness").
 
-Words whose every sense is tagged idiomatic or figurative are not treated as transparent. A compound with its own
-unrelated meaning cannot be told apart, so it is treated as easy too. Inflected forms use the frequency of their lemma
-as before. It is computed from the frequency list and the headwords on every request, so it also applies to
-dictionaries installed earlier (no reinstall needed for this part). No learner word list is used, as the common ones
+Words whose every sense is tagged idiomatic or figurative are not treated as easy. A compound with its own
+unrelated meaning cannot be told apart otherwise, so it is treated as easy too. Inflected forms use the frequency and
+the effective frequency of their lemma (the participle "genagelt" is easy through nageln and Nagel). The frequency
+list and the headwords are read on every request, so the guessed part also applies to dictionaries installed earlier
+(no reinstall needed); the Wiktionary part needs a reinstall. No learner word list is used, as the common ones
 (Oxford 3000, English Vocabulary Profile, Goethe, Kelly) are not freely licensed; a free CEFR list could be plugged in
 later as another source of easy words.
+
+The thresholds were tightened with this model: level 1 from 2.5 to 2.3 and levels 3 and 4 from 3.5 and 3.75 to 3.4 and 3.7
+(table above), and the effect on a real book is below, because a rare word is not necessarily a hard one and level 1 should show only genuinely hard words.
+
+### Word formation
+
+While installing, the importer stores how a headword is formed (`parts`), from the etymology data the dump already has:
+
+- **English** (`etymology_templates`): the templates `compound`/`com`, `affix`/`af`, `prefix`, `suffix`, `confix`,
+  `surf` and `blend`; the arguments 2, 3, ... are the parts. Affixes (`un-`, `-ness`, the first part of `prefix`, the last
+  of `suffix`, both ends of `confix`) are stored with the hyphens removed and `kind = affix`. Analyses with parts of
+  another language (`fr:word`) are dropped.
+- **German** (`etymology_text` or `etymology_texts`, the "Herkunft" paragraph; both field names are read), by patterns of
+  the stable phrasing:
+  - Compounds, if `Kompositum`, `Determinativkompositum`, `Zusammensetzung`, `zusammengesetzt`, `gebildet` or
+    `Wortverbindung` stands at the start: the words after it are the parts; articles, word classes ("den Substantiven",
+    "dem Stamm des Verbs") and parentheticals are skipped, `Fugenelement X` is skipped, and the text is cut at "mit", "durch",
+    ";" and so on. "Determinativkompositum aus den Substantiven Spirale und Arm", "Determinativkompositum (Zusammensetzung)
+    von Substantiv Straße, Fugenelement -n und Substantiv Bahn", "gebildet aus der Partikel ab als Verbzusatz und dem Verb
+    brechen" (ab is an affix);
+  - Derivations, if `Ableitung`, `Derivation`, `Konversion`, `Substantivierung` or `Adjektivierung` stands at the start: the
+    last word before "mit" (or the end of the clause) is the base, hyphenated words after it are affixes: "Derivation
+    (Ableitung) des Adjektivs erforscht mit dem Derivatem (Präfix) un-", "Ableitung zu brechen mit dem Derivatem zer-",
+    "Ableitung vom Verb besitzen".
+  - Sentences that mention another language (`^(→ la)` markers, "lateinisch", ...) give no analysis: loanwords have no
+    German parts. Of the 132,500 German entries with an etymology in the dump 97,000 yield an analysis; "Partizip"
+    pages have no etymology and are forms (below).
+- Entries that only describe an inflected form ("Partizip Präsens des Verbs balancieren", "Genitiv Singular von Haus"),
+  also when the dump has no `form_of` for them, are stored as forms of their lemma and never as entries, so that they
+  never get a hint of their own: the lemma's hint and difficulty are used. A hint that contains a grammar term
+  (Hilfsverb, Partizip, Präsens, Plural, Genitiv, auxiliary, participle, ...) is rejected, when building and when reading.
+
+Forms (genagelt to nageln) come from the `forms` table as before. A full German install of the real dump takes about 2
+minutes and the file is 470 MB (`parts` holds about 200,000 rows).
+
+Sample ("Per Anhalter durch die Galaxis", German, real dump and wordfreq list): at level 1 nothing is hinted ("unerforschten",
+"Spiralarms", "genagelt", "Lichtstrahl", "balancierend" are all easy), at level 2 only "drollig", at level 3 also "Einöden".
 
 ### Where the hints come from
 
 While installing, each headword (proper names are skipped; of several entries of a word the first that is no name
-counts) gets at most one hint of up to 40 bytes and six words:
+counts) gets at most one hint of up to 44 bytes and seven words:
 
 1. a synonym (`synonyms` of the senses or of the entry) of one or two words that is clearly more common: its Zipf
    value is at least the word's plus 1 and at least 3. The most common such synonym wins.
@@ -173,6 +226,12 @@ counts) gets at most one hint of up to 40 bytes and six words:
       dropping leading adjectives/adverbs, and not ending before an "and"/"or" ("large, heavy, slow-moving animal" from
       "A large, heavy, slow-moving animal of the family ..."; "to delay or linger" is kept with "to").
    6. Otherwise no hint.
+
+   Two rules for German noun glosses (the head noun ends a German noun phrase): a phrase never starts with a
+   preposition unless a modifier directly precedes its head noun ("von einer Lichtquelle ausgehender Strahl" is kept
+   whole, a bare "in Afrika und Südwestasien" is not), and a long gloss is compressed from the end: the longest complete
+   suffix starting at a comma-separated item ("in Afrika und Südwestasien lebendes, hundeähnliches Raubtier" becomes
+   "hundeähnliches Raubtier"). In every language a phrase never starts with a preposition ("of a kind" is no hint).
 
    "Complete" is decided with the part-of-speech tagger (de or en, the language of the dictionary; the gloss is tagged
    as a phrase): the phrase has a head word that suits the entry's part of speech (noun: NOUN/PROPN; verb: VERB/AUX;
@@ -231,7 +290,7 @@ shown; "Die Wand ist weiß": ADJ, the colour.
 
 The hints are built while installing, so the better glosses (relative clauses, no pronoun-only hints, complete phrases instead of fragments) need a
 reinstall. The frequency lookup and the choice between readings happen when reading, so they also fix a dictionary
-installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 3 (`hintsVersion`; 3 = hints are complete phrases or nothing).
+installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 4 (`hintsVersion`; 3 = hints are complete phrases or nothing; 4 = word formation `parts`, grammar-form entries are forms, German noun phrases end in their head noun).
 `GET /dictionaries` reports it as `hints_outdated: true` and the page says "Word hints were built by an older version.
 Reinstall for improved hints." The hints keep working meanwhile (a useless stored "jemand" is simply not shown). The context features (tagging, ranking of
 readings and senses) need no new data in the dictionary file: no schema change, no reinstall, and they work for dictionaries

@@ -78,7 +78,7 @@ func TestDictionaryAPI(t *testing.T) {
 	}
 
 	// Word hints.
-	rec = reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach","Hund","Dampfschiffe"],"level":2}`, http.StatusOK)
+	rec = reader.mustDo("POST", "/api/v1/dictionary/hints", `{"lang":"de","words":["Obdach","Hund","Dampfschiffe"],"level":4}`, http.StatusOK)
 	var hr struct{ Hints map[string]string }
 	json.Unmarshal(rec.Body.Bytes(), &hr)
 	if len(hr.Hints) != 2 || hr.Hints["Obdach"] != "Unterkunft" || hr.Hints["Dampfschiffe"] == "" {

@@ -64,13 +64,14 @@ type Result struct {
 
 // Store is a read-only dictionary file.
 type Store struct {
-	lang    string
-	db      *sql.DB
-	byWord  *sql.Stmt
-	hasWord *sql.Stmt
-	formsOf *sql.Stmt
-	hints   *hintStmts  // nil if installed before word hints existed
-	trans   *transStmts // nil if installed before translations existed
+	lang     string
+	db       *sql.DB
+	byWord   *sql.Stmt
+	hasWord  *sql.Stmt
+	formsOf  *sql.Stmt
+	hints    *hintStmts  // nil if installed before word hints existed
+	trans    *transStmts // nil if installed before translations existed
+	hasParts bool        // parts table (word formation) exists
 }
 
 // OpenStore opens the dictionary file of a language read-only.
@@ -98,6 +99,8 @@ func OpenStore(lang, path string) (*Store, error) {
 	}
 	s.prepareHints()
 	s.prepareTrans()
+	var one int
+	s.hasParts = db.QueryRow(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'parts'`).Scan(&one) == nil
 	return s, nil
 }
 

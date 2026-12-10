@@ -25,3 +25,21 @@ func TestHintFromGlossTable(t *testing.T) {
 		}
 	}
 }
+
+func TestHintFromGlossGermanNounPhrases(t *testing.T) {
+	for _, c := range []struct{ lang, pos, gloss, want string }{
+		{"de", "noun", "von einer Lichtquelle ausgehender Strahl", "von einer Lichtquelle ausgehender Strahl"},
+		{"de", "noun", "in Afrika und Südwestasien lebendes, hundeähnliches Raubtier", "hundeähnliches Raubtier"},
+		{"de", "noun", "in Afrika und Südwestasien", ""},
+		{"en", "noun", "of a kind", ""},
+		{"de", "noun", "Schiff mit Dampfantrieb", "Schiff mit Dampfantrieb"},
+		// grammar metadata is never a hint
+		{"de", "verb", "Hilfsverb", ""},
+		{"de", "adj", "Partizip Präsens des Verbs balancieren", ""},
+		{"en", "verb", "auxiliary verb", ""},
+	} {
+		if got := hintFromGloss(c.gloss, "xyzzy", c.pos, c.lang); got != c.want {
+			t.Errorf("hintFromGloss(%s %s %q) = %q, want %q", c.lang, c.pos, c.gloss, got, c.want)
+		}
+	}
+}
