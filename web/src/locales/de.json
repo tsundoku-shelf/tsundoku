@@ -1539,6 +1539,10 @@
       "scraper": "Dieser Anbieter liest eine Webseite aus. Die Suche kann dauern.",
       "viaBooks": "Dieser Anbieter hat keine Serien-Suche. Die Serie wird über ihre Bücher gesucht, der erste gefundene Band steht stellvertretend für sie.",
       "noProvider": "Für diese Art von Bibliothek ist kein Anbieter eingeschaltet. Ein Admin kann unter Metadaten einen einschalten.",
+      "noVolumes": "Keiner dieser Treffer nennt Bände.",
+      "showNoVolumes_one": "1 Treffer ohne Bandangaben zeigen",
+      "showNoVolumes_other": "{{count}} Treffer ohne Bandangaben zeigen",
+      "hideNoVolumes": "Treffer ohne Bandangaben ausblenden",
       "score": "Übereinstimmung {{percent}} %"
     },
     "review": {

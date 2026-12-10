@@ -47,6 +47,7 @@ export function IdentifyDialog({
   const [provider, setProvider] = useState<string>(providers.length > 1 ? ALL : providers[0]?.id ?? '')
   const [text, setText] = useState(() => identifyPrefill(title, seriesTitle, number))
   const [submitted, setSubmitted] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
   const once = useOnce()
   const searching = useRef(false)
   const names = new Map(providers.map((p) => [p.id, p.name]))
@@ -71,7 +72,15 @@ export function IdentifyDialog({
   const merged = results.flatMap((r) => r.data?.items ?? [])
   // Most relevant first; the scorer is the same for every provider, so the ranks compare (the score plus a little for a complete record). A tie goes to the provider the person listed first.
   merged.sort((x, y) => byRank(x, y) || (rank.get(x.provider) ?? 0) - (rank.get(y.provider) ?? 0))
-  const items = submitted == null ? undefined : merged
+  // Series: only hits that list volumes are shown at first; the others (single books standing in for a series, works without a count) can be revealed.
+  // If none lists volumes, all are shown with a note. The provider chip counts follow the shown hits.
+  const hasVolumes = (c: Candidate) => (c.series_count ?? 0) > 0 || (c.volumes?.length ?? 0) > 0
+  const withVolumes = type === 'series' ? merged.filter(hasVolumes) : merged
+  const hidden = merged.length - withVolumes.length
+  const noneHasVolumes = type === 'series' && merged.length > 0 && withVolumes.length === 0
+  const filtering = type === 'series' && !noneHasVolumes && !showAll
+  const shown = filtering ? withVolumes : merged
+  const items = submitted == null ? undefined : shown
   const errors = results.flatMap((r, i) => (r.error ? [{ p: active[i], error: r.error }] : []))
 
   const done = () => {
@@ -137,13 +146,14 @@ export function IdentifyDialog({
               )}
               {providers.map((p) => {
                 const r = results[active.findIndex((a) => a.id === p.id)]
+                const count = r?.data ? (type === 'series' && !noneHasVolumes && !showAll ? r.data.items.filter(hasVolumes).length : r.data.items.length) : 0
                 const state = submitted == null || !r ? '' : r.isFetching ? 'loading' : r.error ? 'error' : r.data ? 'done' : ''
                 return (
                   <button key={p.id} type="button" className={state === 'error' ? 'chip prov-err' : 'chip'} aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}
                     title={state === 'error' ? errorText(t, r.error) : undefined}>
                     {p.name}
                     {state === 'loading' && <Spinner />}
-                    {state === 'done' && <span className="prov-count" aria-label={t('metadata.identify.hits', { count: r.data!.items.length })}>{r.data!.items.length}</span>}
+                    {state === 'done' && <span className="prov-count" aria-label={t('metadata.identify.hits', { count })}>{count}</span>}
                     {state === 'error' && <span className="prov-count" aria-label={t('metadata.identify.failed')}>!</span>}
                   </button>
                 )
@@ -203,6 +213,12 @@ export function IdentifyDialog({
             </motion.li>
           ))}
         </ul>
+      )}
+      {noneHasVolumes && !fetching && <p className="muted small">{t('metadata.identify.noVolumes')}</p>}
+      {type === 'series' && !fetching && !noneHasVolumes && hidden > 0 && (
+        <button type="button" className="btn small identify-more" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? t('metadata.identify.hideNoVolumes') : t('metadata.identify.showNoVolumes', { count: hidden })}
+        </button>
       )}
     </Sheet>
   )
