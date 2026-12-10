@@ -834,8 +834,8 @@ type seriesJSON struct {
 	BookCount        int     `json:"book_count"`
 	LibraryKind      string  `json:"library_kind"` // book, manga or comic
 	CoverURL         string  `json:"cover_url"`
-	// VolumeCovers are the cover URLs of the first volumes (at most maxVolumeCovers, by volume number); "" where a
-	// volume has no cover. Only set in series lists.
+	// VolumeCovers are the cover URLs of all volumes by volume number (the colour spines' marks; the hover fan uses
+	// the first FAN_MAX); "" where a volume has no cover. Only set in series lists.
 	VolumeCovers []string `json:"volume_covers,omitempty"`
 	// VolumeColors are the cover colours ("#rrggbb", "" if unknown) of all volumes by volume number (one spine each).
 	VolumeColors []string `json:"volume_colors,omitempty"`
@@ -877,10 +877,6 @@ func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.ID)
 	return s, err
 }
-
-// maxVolumeCovers caps the cover URLs per series (the hover fan); colours and titles are sent for every volume.
-// Keep equal to FAN_MAX in web/src/components/shelf/spines.ts: the fan draws that many books, each with its own cover.
-const maxVolumeCovers = 12
 
 // volumeCover is the cover URL, colour and title of one volume of a series.
 type volumeCover struct{ url, color, title string }
@@ -934,10 +930,8 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 }
 
 func (s *seriesJSON) setVolumeCovers(list []volumeCover) {
-	for i, c := range list {
-		if i < maxVolumeCovers {
-			s.VolumeCovers = append(s.VolumeCovers, c.url)
-		}
+	for _, c := range list {
+		s.VolumeCovers = append(s.VolumeCovers, c.url)
 		s.VolumeColors = append(s.VolumeColors, c.color)
 		// The volume's own title, also where it equals the series title (the first book of many book series).
 		s.VolumeTitles = append(s.VolumeTitles, strings.TrimSpace(c.title))

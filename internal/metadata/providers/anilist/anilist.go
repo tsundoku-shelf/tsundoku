@@ -8,6 +8,7 @@ package anilist
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -148,6 +149,95 @@ type media struct {
 	Staff struct {
 		Edges []staffEdge `json:"edges"`
 	} `json:"staff"`
+	Relations struct {
+		Edges []relationEdge `json:"edges"`
+	} `json:"relations"`
+}
+
+type relationEdge struct {
+	RelationType string `json:"relationType"`
+	Node         struct {
+		ID     int    `json:"id"`
+		Type   string `json:"type"`
+		Format string `json:"format"`
+		Title  titles `json:"title"`
+		Banner string `json:"bannerImage"`
+	} `json:"node"`
+}
+
+const (
+	maxBanners = 10
+	// relationsFragment selects the related entries; most manga have no bannerImage of their own, the anime adaptations do.
+	relationsFragment = `relations { edges { relationType node { id type format title { romaji english native } bannerImage } } }`
+)
+
+// relatedBanners returns the banners of the related entries, best first: adaptations before other relations, the
+// main TV series before movies and OVAs, then the order of the relation kinds.
+func relatedBanners(m media) []metadata.BannerHit {
+	rank := map[string]int{"ADAPTATION": 0, "ALTERNATIVE": 1, "SOURCE": 2, "PARENT": 3, "SEQUEL": 4, "PREQUEL": 5}
+	type cand struct {
+		hit              metadata.BannerHit
+		adapt, tv, order int
+	}
+	var cs []cand
+	for _, e := range m.Relations.Edges {
+		r, ok := rank[e.RelationType]
+		if !ok || e.Node.ID == 0 || e.Node.Banner == "" || (e.Node.Type != "ANIME" && e.Node.Type != "MANGA") {
+			continue
+		}
+		title, _, _ := names(media{Title: e.Node.Title})
+		if title == "" {
+			title = strconv.Itoa(e.Node.ID)
+		}
+		kind := "Manga"
+		if e.Node.Type == "ANIME" {
+			kind = "Anime"
+		}
+		if f := formatLabel(e.Node.Format); f != "" {
+			kind += ", " + f
+		}
+		c := cand{hit: metadata.BannerHit{ExternalID: strconv.Itoa(e.Node.ID), Title: title + " (" + kind + ")", URL: e.Node.Banner}, order: r}
+		if e.RelationType != "ADAPTATION" {
+			c.adapt = 1
+		}
+		if e.Node.Format != "TV" {
+			c.tv = 1
+		}
+		cs = append(cs, c)
+	}
+	slices.SortStableFunc(cs, func(a, b cand) int {
+		return cmp.Or(cmp.Compare(a.adapt, b.adapt), cmp.Compare(a.tv, b.tv), cmp.Compare(a.order, b.order))
+	})
+	out := make([]metadata.BannerHit, len(cs))
+	for i, c := range cs {
+		out[i] = c.hit
+	}
+	return out
+}
+
+func formatLabel(f string) string {
+	switch f {
+	case "":
+		return ""
+	case "TV_SHORT":
+		return "TV Short"
+	case "MOVIE", "SPECIAL", "MUSIC", "NOVEL", "MANGA", "ONE_SHOT":
+		return map[string]string{"MOVIE": "Movie", "SPECIAL": "Special", "MUSIC": "Music", "NOVEL": "Novel", "MANGA": "Manga", "ONE_SHOT": "One-Shot"}[f]
+	}
+	return f // TV, OVA, ONA
+}
+
+// bannerHits lists the banners that belong to an entry: its own, then the related ones, without repeated pictures.
+func bannerHits(m media, matched bool) []metadata.BannerHit {
+	var out []metadata.BannerHit
+	if title, _, _ := names(m); m.ID != 0 && m.Banner != "" {
+		out = append(out, metadata.BannerHit{ExternalID: strconv.Itoa(m.ID), Title: title, URL: m.Banner, Matched: matched})
+	}
+	for _, h := range relatedBanners(m) {
+		h.Matched = matched
+		out = append(out, h)
+	}
+	return out
 }
 
 const searchQuery = `query ($search: String!, $perPage: Int!) {
@@ -204,31 +294,70 @@ const bannersQuery = `query ($search: String!, $perPage: Int!) {
   Page(page: 1, perPage: $perPage) {
     media(search: $search, type: MANGA, format_in: [MANGA, ONE_SHOT], sort: SEARCH_MATCH) {
       id title { romaji english native } bannerImage
+      ` + relationsFragment + `
     }
   }
 }`
 
-// ListBanners implements metadata.BannerLister: the bannerImage of every entry the title finds that has one.
+const bannersByIDQuery = `query ($id: Int!) {
+  Media(id: $id, type: MANGA) {
+    id title { romaji english native } bannerImage
+    ` + relationsFragment + `
+  }
+}`
+
+// ListBanners implements metadata.BannerLister: the banners of the entry the series is matched with (q.ExternalID)
+// first, then those of the entries the title finds (the next title is tried if one finds nothing). An entry
+// offers its own bannerImage and, as most manga have none, the banners of its related anime and manga.
 func (p *Provider) ListBanners(ctx context.Context, q metadata.Query) ([]metadata.BannerHit, error) {
-	if strings.TrimSpace(q.Title) == "" {
-		return nil, nil
-	}
-	var r struct {
-		Page struct {
-			Media []media `json:"media"`
-		} `json:"Page"`
-	}
-	err := p.query(ctx, bannersQuery, map[string]any{"search": strings.TrimSpace(q.Title), "perPage": maxResults}, p.c.SearchTTL(), &r)
-	if err != nil {
-		if errors.Is(err, metadata.ErrNotFound) {
-			return nil, nil
-		}
-		return nil, err
-	}
 	var out []metadata.BannerHit
-	for _, m := range r.Page.Media {
-		if title, _, _ := names(m); m.ID != 0 && m.Banner != "" {
-			out = append(out, metadata.BannerHit{ExternalID: strconv.Itoa(m.ID), Title: title, URL: m.Banner})
+	add := func(hits []metadata.BannerHit) {
+		for _, h := range hits {
+			if len(out) < maxBanners && !slices.ContainsFunc(out, func(o metadata.BannerHit) bool { return o.URL == h.URL }) {
+				out = append(out, h)
+			}
+		}
+	}
+	if id, err := strconv.Atoi(q.ExternalID); err == nil && id > 0 {
+		var r struct {
+			Media *media `json:"Media"`
+		}
+		err := p.query(ctx, bannersByIDQuery, map[string]any{"id": id}, p.c.SearchTTL(), &r)
+		switch {
+		case err == nil && r.Media != nil:
+			add(bannerHits(*r.Media, true))
+		case err != nil && !errors.Is(err, metadata.ErrNotFound):
+			return nil, err
+		}
+	}
+	titles := []string{}
+	for _, t := range append([]string{q.Title}, q.AltTitles...) {
+		if t = strings.TrimSpace(t); t != "" && !slices.Contains(titles, t) {
+			titles = append(titles, t)
+		}
+	}
+	if len(titles) > 3 {
+		titles = titles[:3]
+	}
+	for _, title := range titles {
+		var r struct {
+			Page struct {
+				Media []media `json:"media"`
+			} `json:"Page"`
+		}
+		err := p.query(ctx, bannersQuery, map[string]any{"search": title, "perPage": maxResults}, p.c.SearchTTL(), &r)
+		if err != nil {
+			if errors.Is(err, metadata.ErrNotFound) {
+				continue
+			}
+			return out, err
+		}
+		before := len(out)
+		for _, m := range r.Page.Media {
+			add(bannerHits(m, false))
+		}
+		if len(out) > before {
+			break
 		}
 	}
 	return out, nil
@@ -302,6 +431,7 @@ const seriesQuery = `query ($id: Int!) {
     id idMal title { romaji english native } synonyms description(asHtml: false)
     status format startDate { year month day } volumes genres isAdult siteUrl
     bannerImage coverImage { extraLarge large }
+    ` + relationsFragment + `
     tags { name rank isMediaSpoiler isGeneralSpoiler }
     staff(perPage: 25, sort: RELEVANCE) { edges { role node { name { full } } } }
   }
@@ -359,6 +489,11 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 		}
 	}
 	m.BannerURL = md.Banner
+	if m.BannerURL == "" { // most manga have none, the anime adaptation does
+		if rel := relatedBanners(*md); len(rel) > 0 {
+			m.BannerURL = rel[0].URL
+		}
+	}
 	if md.SiteURL != "" {
 		m.Links = []metadata.Link{{Name: "AniList", URL: md.SiteURL}}
 	}
