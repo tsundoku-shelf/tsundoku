@@ -1,0 +1,927 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "name": "bleach-de",
+   "note": "German library: the German edition wins",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Bleach",
+    "authors": [
+     "Tite Kubo"
+    ],
+    "language": "de",
+    "local_volumes": 74,
+    "highest_volume": 74
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "bleach-en",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2004,
+     "language": "en",
+     "publisher": "VIZ Media LLC",
+     "series_count": 74,
+     "status": "ended",
+     "cover_url": "https://x/c2.jpg",
+     "summary": "Ichigo sees ghosts.",
+     "isbns": [
+      "9781421506104"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "bleach-de",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2002,
+     "language": "de",
+     "publisher": "Carlsen Verlag GmbH",
+     "series_count": 74,
+     "status": "ended",
+     "cover_url": "https://x/c.jpg",
+     "summary": "Ichigo sieht Geister.",
+     "isbns": [
+      "9783551762290"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "bleach-xx",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2002,
+     "series_count": 74,
+     "status": "ended"
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "bleach-de"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "bleach-en",
+   "note": "English library: the English edition wins",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Bleach",
+    "authors": [
+     "Tite Kubo"
+    ],
+    "language": "en",
+    "local_volumes": 74,
+    "highest_volume": 74
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "bleach-de",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2002,
+     "language": "de",
+     "publisher": "Carlsen Verlag GmbH",
+     "series_count": 74,
+     "status": "ended",
+     "cover_url": "https://x/c.jpg",
+     "summary": "Ichigo sieht Geister.",
+     "isbns": [
+      "9783551762290"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "bleach-en",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2004,
+     "language": "en",
+     "publisher": "VIZ Media LLC",
+     "series_count": 74,
+     "status": "ended",
+     "cover_url": "https://x/c2.jpg",
+     "summary": "Ichigo sees ghosts.",
+     "isbns": [
+      "9781421506104"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "bleach-xx",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2002,
+     "series_count": 74,
+     "status": "ended"
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "bleach-en"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "bleach-unknown-language",
+   "note": "No language known: two editions are equally good, a person decides",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Bleach",
+    "authors": [
+     "Tite Kubo"
+    ],
+    "local_volumes": 74
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "bleach-de",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2002,
+     "language": "de",
+     "publisher": "Carlsen Verlag GmbH",
+     "series_count": 74,
+     "status": "ended",
+     "cover_url": "https://x/c.jpg",
+     "summary": "Ichigo sieht Geister.",
+     "isbns": [
+      "9783551762290"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "bleach-en",
+     "title": "Bleach",
+     "authors": [
+      "Tite Kubo"
+     ],
+     "year": 2004,
+     "language": "en",
+     "publisher": "VIZ Media LLC",
+     "series_count": 74,
+     "status": "ended",
+     "cover_url": "https://x/c2.jpg",
+     "summary": "Ichigo sees ghosts.",
+     "isbns": [
+      "9781421506104"
+     ]
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "bleach-en"
+   },
+   "expect": "pending"
+  },
+  {
+   "name": "harry-potter-de",
+   "note": "German title in a German library",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Harry Potter und der Stein der Weisen",
+    "series_title": "Harry Potter",
+    "authors": [
+     "J. K. Rowling"
+    ],
+    "year": 1998,
+    "language": "de",
+    "volume_number": 1
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "hp1-en",
+     "title": "Harry Potter and the Philosopher's Stone",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1997,
+     "language": "en",
+     "publisher": "Bloomsbury",
+     "series": "Harry Potter",
+     "series_index": 1,
+     "series_count": 7,
+     "isbns": [
+      "9780747532699"
+     ],
+     "cover_url": "c",
+     "pages": 223
+    },
+    {
+     "provider": "fake",
+     "external_id": "hp1-us",
+     "title": "Harry Potter and the Sorcerer's Stone",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1998,
+     "language": "en",
+     "publisher": "Scholastic",
+     "series": "Harry Potter",
+     "series_index": 1,
+     "series_count": 7,
+     "cover_url": "c"
+    },
+    {
+     "provider": "fake",
+     "external_id": "hp2-de",
+     "title": "Harry Potter und die Kammer des Schreckens",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1999,
+     "language": "de",
+     "publisher": "Carlsen",
+     "series": "Harry Potter",
+     "series_index": 2,
+     "series_count": 7
+    },
+    {
+     "provider": "fake",
+     "external_id": "hp1-de",
+     "title": "Harry Potter und der Stein der Weisen",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1998,
+     "language": "de",
+     "publisher": "Carlsen",
+     "series": "Harry Potter",
+     "series_index": 1,
+     "series_count": 7,
+     "isbns": [
+      "9783551556707"
+     ],
+     "cover_url": "c",
+     "pages": 336
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "hp1-de"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "harry-potter-en",
+   "note": "English title in an English library",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Harry Potter and the Philosopher's Stone",
+    "series_title": "Harry Potter",
+    "authors": [
+     "J. K. Rowling"
+    ],
+    "year": 1997,
+    "language": "en",
+    "volume_number": 1
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "hp1-de",
+     "title": "Harry Potter und der Stein der Weisen",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1998,
+     "language": "de",
+     "publisher": "Carlsen",
+     "series": "Harry Potter",
+     "series_index": 1,
+     "series_count": 7,
+     "isbns": [
+      "9783551556707"
+     ],
+     "cover_url": "c",
+     "pages": 336
+    },
+    {
+     "provider": "fake",
+     "external_id": "hp1-us",
+     "title": "Harry Potter and the Sorcerer's Stone",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1998,
+     "language": "en",
+     "publisher": "Scholastic",
+     "series": "Harry Potter",
+     "series_index": 1,
+     "series_count": 7,
+     "cover_url": "c"
+    },
+    {
+     "provider": "fake",
+     "external_id": "hp1-en",
+     "title": "Harry Potter and the Philosopher's Stone",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1997,
+     "language": "en",
+     "publisher": "Bloomsbury",
+     "series": "Harry Potter",
+     "series_index": 1,
+     "series_count": 7,
+     "isbns": [
+      "9780747532699"
+     ],
+     "cover_url": "c",
+     "pages": 223
+    },
+    {
+     "provider": "fake",
+     "external_id": "hp2-de",
+     "title": "Harry Potter und die Kammer des Schreckens",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1999,
+     "language": "de",
+     "publisher": "Carlsen",
+     "series": "Harry Potter",
+     "series_index": 2,
+     "series_count": 7
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "hp1-en"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "harry-potter-wrong-volume",
+   "note": "The title of volume 1 but the library says volume 2: the other volume must not win",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Harry Potter und die Kammer des Schreckens",
+    "series_title": "Harry Potter",
+    "authors": [
+     "J. K. Rowling"
+    ],
+    "language": "de",
+    "volume_number": 2
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "hp1-de",
+     "title": "Harry Potter und der Stein der Weisen",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1998,
+     "language": "de",
+     "publisher": "Carlsen",
+     "series": "Harry Potter",
+     "series_index": 1,
+     "series_count": 7,
+     "isbns": [
+      "9783551556707"
+     ],
+     "cover_url": "c",
+     "pages": 336
+    },
+    {
+     "provider": "fake",
+     "external_id": "hp2-de",
+     "title": "Harry Potter und die Kammer des Schreckens",
+     "authors": [
+      "J. K. Rowling"
+     ],
+     "year": 1999,
+     "language": "de",
+     "publisher": "Carlsen",
+     "series": "Harry Potter",
+     "series_index": 2,
+     "series_count": 7
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "hp2-de"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "naruto-title-only",
+   "note": "Only the title is known: never applied without asking",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Naruto"
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "naruto",
+     "title": "Naruto",
+     "year": 1999
+    },
+    {
+     "provider": "fake",
+     "external_id": "boruto",
+     "title": "Boruto",
+     "authors": [
+      "Ukyo Kodachi"
+     ],
+     "year": 2016
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "naruto"
+   },
+   "expect": "pending"
+  },
+  {
+   "name": "naruto-title-author",
+   "note": "Title and author: applied",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Naruto",
+    "authors": [
+     "Masashi Kishimoto"
+    ],
+    "year": 1999
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "naruto",
+     "title": "Naruto",
+     "authors": [
+      "Masashi Kishimoto"
+     ],
+     "year": 1999,
+     "series_count": 72,
+     "status": "ended"
+    },
+    {
+     "provider": "fake",
+     "external_id": "boruto",
+     "title": "Boruto",
+     "authors": [
+      "Ukyo Kodachi",
+      "Mikio Ikemoto"
+     ],
+     "year": 2016
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "naruto"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "dune-wrong-author",
+   "note": "Same title, another author: not Dune",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Dune",
+    "authors": [
+     "Frank Herbert"
+    ],
+    "year": 1965
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "art-book",
+     "title": "Dune",
+     "authors": [
+      "Cinzia Pellegrini"
+     ],
+     "year": 2012,
+     "language": "en",
+     "publisher": "Chronicle"
+    }
+   ],
+   "label": {
+    "status": "rejected"
+   },
+   "expect": "none"
+  },
+  {
+   "name": "dune-right-author",
+   "note": "Same title, same author",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Dune",
+    "authors": [
+     "Frank Herbert"
+    ],
+    "year": 1965
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "dune",
+     "title": "Dune",
+     "authors": [
+      "Frank Herbert"
+     ],
+     "year": 1965,
+     "language": "en"
+    },
+    {
+     "provider": "fake",
+     "external_id": "art-book",
+     "title": "Dune",
+     "authors": [
+      "Cinzia Pellegrini"
+     ],
+     "year": 2012
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "dune"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "overlord-manga",
+   "note": "The manga library takes the manga, not the light novel",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Overlord",
+    "authors": [
+     "Kugane Maruyama"
+    ],
+    "local_volumes": 18,
+    "highest_volume": 18
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "overlord-ln",
+     "title": "Overlord",
+     "authors": [
+      "Kugane Maruyama"
+     ],
+     "year": 2012,
+     "format": "Light Novel",
+     "series_count": 16,
+     "status": "ongoing"
+    },
+    {
+     "provider": "fake",
+     "external_id": "overlord-manga",
+     "title": "Overlord",
+     "authors": [
+      "Kugane Maruyama",
+      "Hugin Miyama"
+     ],
+     "year": 2014,
+     "format": "Manga",
+     "series_count": 18,
+     "status": "ongoing"
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "overlord-manga"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "berserk-novel-in-book-library",
+   "note": "A German novel called Berserk is not the manga",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Berserk",
+    "authors": [
+     "Anna Beispiel"
+    ]
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "miura",
+     "title": "Berserk",
+     "authors": [
+      "Kentaro Miura"
+     ],
+     "year": 1989,
+     "format": "Manga"
+    }
+   ],
+   "label": {
+    "status": "rejected"
+   },
+   "expect": "none"
+  },
+  {
+   "name": "isbn-poor-vs-rich",
+   "note": "Two records for the same ISBN: the complete one ranks first",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Name des Windes",
+    "isbn": "9783608939811",
+    "isbns": [
+     "9783608939811"
+    ]
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "poor",
+     "title": "Der Name des Windes",
+     "isbns": [
+      "9783608939811"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "rich",
+     "title": "Der Name des Windes",
+     "authors": [
+      "Patrick Rothfuss"
+     ],
+     "year": 2008,
+     "language": "de",
+     "publisher": "Klett-Cotta",
+     "isbns": [
+      "9783608939811"
+     ],
+     "cover_url": "c",
+     "pages": 864,
+     "summary": "Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. ",
+     "series": "Die Koenigsmoerder-Chronik",
+     "series_index": 1,
+     "series_count": 3
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "rich"
+   },
+   "expect": "pending"
+  },
+  {
+   "name": "isbn-different-title",
+   "note": "The ISBN is certain even if the working title is different",
+   "target": "book",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "scan_0042",
+    "isbn": "9783608939811",
+    "isbns": [
+     "9783608939811"
+    ]
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "other",
+     "title": "Der Name des Windes - Hoerbuch",
+     "authors": [
+      "Patrick Rothfuss"
+     ],
+     "isbns": [
+      "9783837101409"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "rich",
+     "title": "Der Name des Windes",
+     "authors": [
+      "Patrick Rothfuss"
+     ],
+     "year": 2008,
+     "language": "de",
+     "publisher": "Klett-Cotta",
+     "isbns": [
+      "9783608939811"
+     ],
+     "cover_url": "c",
+     "pages": 864,
+     "summary": "Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. Kvothe erzaehlt sein Leben. ",
+     "series": "Die Koenigsmoerder-Chronik",
+     "series_index": 1,
+     "series_count": 3
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "rich"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "fairy-tail-volume-count",
+   "note": "The library has 63 volumes: the 11-volume omnibus edition is not it",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Fairy Tail",
+    "authors": [
+     "Hiro Mashima"
+    ],
+    "local_volumes": 63,
+    "highest_volume": 63
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "omnibus",
+     "title": "Fairy Tail",
+     "authors": [
+      "Hiro Mashima"
+     ],
+     "series_count": 11,
+     "status": "ended",
+     "year": 2006
+    },
+    {
+     "provider": "fake",
+     "external_id": "full",
+     "title": "Fairy Tail",
+     "authors": [
+      "Hiro Mashima"
+     ],
+     "series_count": 63,
+     "status": "ended",
+     "year": 2006
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "full"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "aot-alt-title",
+   "note": "Found under an alternative title",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Shingeki no Kyojin",
+    "alt_titles": [
+     "Attack on Titan"
+    ],
+    "authors": [
+     "Hajime Isayama"
+    ]
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "aot",
+     "title": "Attack on Titan",
+     "authors": [
+      "Hajime Isayama"
+     ],
+     "year": 2009,
+     "series_count": 34,
+     "status": "ended"
+    },
+    {
+     "provider": "fake",
+     "external_id": "aot-junior",
+     "title": "Attack on Titan: Junior High",
+     "authors": [
+      "Saki Nakagawa"
+     ],
+     "year": 2012
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "aot"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "sailor-moon-publisher",
+   "note": "Only the title and the publisher tell the editions apart",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "Sailor Moon",
+    "publisher": "Carlsen Manga"
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "egmont",
+     "title": "Sailor Moon",
+     "publisher": "Egmont Manga",
+     "year": 1997
+    },
+    {
+     "provider": "fake",
+     "external_id": "carlsen",
+     "title": "Sailor Moon",
+     "publisher": "Carlsen Verlag GmbH",
+     "year": 2012
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "carlsen"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "one-piece-isbn-language",
+   "note": "The language of the library comes from the ISBNs of its books; the candidates have none",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "manga",
+    "title": "One Piece",
+    "authors": [
+     "Eiichiro Oda"
+    ],
+    "language": "de",
+    "isbns": [
+     "9783551744418"
+    ]
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "viz",
+     "title": "One Piece",
+     "authors": [
+      "Eiichiro Oda"
+     ],
+     "isbns": [
+      "9781421501604"
+     ]
+    },
+    {
+     "provider": "fake",
+     "external_id": "carlsen",
+     "title": "One Piece",
+     "authors": [
+      "Eiichiro Oda"
+     ],
+     "isbns": [
+      "9783551744425"
+     ]
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "carlsen"
+   },
+   "expect": "auto"
+  }
+ ]
+}

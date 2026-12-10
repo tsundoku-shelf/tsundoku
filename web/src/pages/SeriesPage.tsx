@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
@@ -14,6 +14,7 @@ import { EditSheet } from '../components/metadata/EditSheet'
 import { SeriesHero } from '../components/SeriesHero'
 import { isRtl } from '../components/shelf/traces'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
+import { shortVolumeTitle } from '../components/shelf/volumeTitle'
 import { Shelf } from '../components/shelf/Shelf'
 import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
@@ -24,7 +25,7 @@ import { BackButton } from './BackButton'
 import { errorText } from './errors'
 import { LoadError } from '../components/LoadError'
 import { SeriesList, type ShelfItem } from './SeriesList'
-import { seriesViews, useSeriesView } from './seriesView'
+import { seriesViews, useSeriesView, type SeriesView } from './seriesView'
 
 /** The volume to read next: the one last read if unfinished, else the first unread, else the first. */
 function nextToRead(books: Book[]): { book: Book; resume: boolean } | null {
@@ -321,40 +322,71 @@ export default function SeriesPage() {
             )
           })
         )}
+        {vs && vs.extras.length > 0 && (
+          <ExtraVolumes extras={vs.extras} owned={books ?? []} lang={lang} seriesTitle={series?.title ?? null} view={view} width={width} compact={compact} onRequest={(n) => request.mutate([n])} />
+        )}
       </div>
-      {vs && vs.extras.length > 0 && <ExtraVolumes extras={vs.extras} owned={books ?? []} lang={lang} busy={request.isPending} onRequest={(n) => request.mutate([n])} />}
       {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
     </div>
   )
 }
 
-/** Extra volumes (fractions, companion books, numbers beyond the total): not gaps, so apart from the shelf and collapsed. */
-function ExtraVolumes({ extras, owned, lang, busy, onRequest }: { extras: VolumesStatus['extras']; owned: Book[]; lang: string; busy: boolean; onRequest: (n: number) => void }) {
+/** Extra volumes (fractions, companion books, numbers beyond the total): not gaps, so apart from the main rows and
+ * collapsed. Same rows, board and slots as the shelf above (or list rows in the list view); the header opens them. */
+function ExtraVolumes({ extras, owned, lang, seriesTitle, view, width, compact, onRequest }: { extras: VolumesStatus['extras']; owned: Book[]; lang: string; seriesTitle: string | null; view: SeriesView; width: number; compact: boolean; onRequest: (n: number) => void }) {
   const { t } = useTranslation()
-  const have = new Set(owned.map((b) => b.number))
-  const list = extras.filter((e) => !have.has(e.number))
-  if (list.length === 0) return null
+  const reduce = useReducedMotion()
+  const [open, setOpen] = useState(false)
+  const panel = useId()
+  const slots = useMemo<VolumeSlot[]>(() => {
+    const have = new Set(owned.map((b) => b.number))
+    return extras
+      .filter((e) => !have.has(e.number))
+      .map((e) => ({ kind: 'extra', number: e.number, date: e.date, title: shortVolumeTitle(e.title, seriesTitle) ?? undefined }))
+  }, [extras, owned, seriesTitle])
+  const { rows, gap } = useMemo(() => {
+    const m = shelfMetrics(compact)
+    const rows = splitRows(slots, width, () => m.cover, m.gap, m.pad)
+    return { rows, gap: justifyGap(rows, width, m.cover, m.gap, m.pad) }
+  }, [slots, width, compact])
+  if (slots.length === 0) return null
   return (
-    <details className="extras">
-      <summary className="extras-sum">{t('req.extras.title', { count: list.length })}</summary>
-      <ul className="extras-list">
-        {list.map((e) => {
-          const date = formatRelease(e.date, lang)
-          return (
-            <li key={e.number} className="extras-row">
-              <span className="extras-no">{volumeNumber(e.number)}</span>
-              <span className="extras-name" title={e.title}>
-                {e.title || t('req.extras.untitled')}
-                {date && <span className="muted small"> · {date}</span>}
-              </span>
-              <button type="button" className="btn" disabled={busy} aria-label={t('req.vol.requestAria', { number: volumeNumber(e.number) })} onClick={() => onRequest(e.number)}>
-                {t('req.vol.request')}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </details>
+    <section className="extras" aria-label={t('req.extras.head', { count: slots.length })}>
+      <h2 className="extras-h">
+        <button type="button" className="section-head extras-toggle" aria-expanded={open} aria-controls={open ? panel : undefined} onClick={() => setOpen(!open)}>
+          <span className="extras-title">
+            <span className="label">{t('req.extras.head', { count: slots.length })}</span>
+            <svg className="extras-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+          <span className="extras-hint">{t('req.extras.hint')}</span>
+        </button>
+      </h2>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="panel"
+            id={panel}
+            className="extras-panel"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={reduce ? { duration: 0 } : { duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+          >
+            {view === 'list' ? (
+              <SeriesList items={slots.map((slot) => ({ type: 'slot', slot }))} band={null} volumeTo={() => ''} lang={lang} onRequest={onRequest} />
+            ) : (
+              <div className="extras-rows">
+                {rows.map((row, i) => (
+                  <Shelf key={i} gap={gap} entries={row.map((slot) => slotEntry(slot, t, lang, onRequest))} />
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
   )
 }
 

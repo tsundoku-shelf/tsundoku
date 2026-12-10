@@ -166,18 +166,23 @@ type Factory struct {
 
 // Query is what we know about the thing we look for.
 type Query struct {
-	MediaType    MediaType
-	Title        string   // series title for SearchSeries, volume title for SearchBook
-	AltTitles    []string // other titles of the series, where known (series only)
-	SeriesTitle  string   // SearchBook: the series the volume belongs to, if any
-	Authors      []string
-	Year         int
-	ISBN         string // normalized ISBN-13 if known
-	Language     string // ISO 639-1, e.g. "de"
-	VolumeNumber *float64
+	MediaType    MediaType `json:"media_type,omitempty"`
+	Title        string    `json:"title"`                  // series title for SearchSeries, volume title for SearchBook
+	AltTitles    []string  `json:"alt_titles,omitempty"`   // other titles of the series, where known (series only)
+	SeriesTitle  string    `json:"series_title,omitempty"` // SearchBook: the series the volume belongs to, if any
+	Authors      []string  `json:"authors,omitempty"`
+	Year         int       `json:"year,omitempty"`
+	ISBN         string    `json:"isbn,omitempty"`     // normalized ISBN-13 if known
+	Language     string    `json:"language,omitempty"` // ISO 639-1, e.g. "de"
+	VolumeNumber *float64  `json:"volume_number,omitempty"`
+	// What the library already knows, used to judge candidates (not sent to providers).
+	LocalVolumes  int      `json:"local_volumes,omitempty"`  // volumes in the library (of the series)
+	HighestVolume float64  `json:"highest_volume,omitempty"` // highest volume number in the library
+	Publisher     string   `json:"publisher,omitempty"`
+	ISBNs         []string `json:"isbns,omitempty"` // ISBNs of the volumes the library has (series queries)
 	// ExternalID is the provider's own ID of the entry the series is matched with, set only for BannerLister (the
 	// provider then lists the pictures of that entry first).
-	ExternalID string
+	ExternalID string `json:"external_id,omitempty"`
 }
 
 // Candidate is a search result.
@@ -210,8 +215,16 @@ type Candidate struct {
 	// FromBook marks a series candidate that is a single book without series name (series search
 	// through book search); Score rates it lower.
 	FromBook bool `json:"from_book,omitempty"`
-	// Score is set by the matcher, 0..1.
+	// SummaryKind says what Summary is (SummaryPlot, SummaryBlurb); empty when the provider does not say.
+	SummaryKind string `json:"summary_kind,omitempty"`
+	// Score is set by the matcher, 0..1: how well the evidence says this is the entry looked for.
 	Score float64 `json:"score"`
+	// Completeness is how much the record says about itself, 0..1; set by the matcher.
+	Completeness float64 `json:"completeness"`
+	// Rank orders the hits: Score plus up to 0.05 for a complete record. Set by the matcher.
+	Rank float64 `json:"rank,omitempty"`
+	// Reasons list what the matcher found out per signal; set by the matcher.
+	Reasons []MatchReason `json:"reasons,omitempty"`
 }
 
 // CandidateVolume is one volume of a series candidate.

@@ -1162,7 +1162,10 @@
     "extras": {
       "title_one": "Sonderband ({{count}})",
       "title_other": "Sonderbände ({{count}})",
-      "untitled": "Ohne Titel"
+      "head": "Sonderbände · {{count}}",
+      "hint": "Zählen nicht als fehlend",
+      "label": "Sonderband",
+      "labelDate": "Sonderband · {{date}}"
     }
   },
   "metadata": {
@@ -1526,6 +1529,8 @@
       "publisher": "Verlag",
       "pages": "Seiten",
       "language": "Sprache",
+      "languageTag": "Sprache: {{name}}",
+      "languageMatch": "Sprache: {{name}} (passt zu diesem Eintrag)",
       "volumes_one": "{{count}} Band",
       "volumes_other": "{{count}} Bände",
       "volume": "Band {{index}}",
@@ -1549,7 +1554,28 @@
         "ended": "abgeschlossen",
         "hiatus": "pausiert",
         "cancelled": "abgebrochen"
-      }
+      },
+      "reasons": "Warum dieser Treffer",
+      "reasonLabel": "{{signal}}: {{verdict}}",
+      "reason": {
+        "title": "Titel",
+        "author": "Autor",
+        "year": "Jahr",
+        "isbn": "ISBN",
+        "language": "Sprache",
+        "publisher": "Verlag",
+        "volumes": "Bände",
+        "volume_number": "Bandnr.",
+        "media": "Art",
+        "agreement": "Zweitquelle"
+      },
+      "verdict": {
+        "match": "passt",
+        "partial": "passt teilweise",
+        "mismatch": "passt nicht"
+      },
+      "completeness": "Vollständigkeit",
+      "completenessLabel": "Vollständigkeit des Eintrags: {{percent}} %"
     }
   },
   "libraries": {

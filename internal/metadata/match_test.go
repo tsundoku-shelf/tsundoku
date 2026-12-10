@@ -35,10 +35,15 @@ func TestDecide(t *testing.T) {
 			t.Fatalf("got %s with %d candidates", d.Status, len(d.Candidates))
 		}
 	})
-	t.Run("wrong author lowers the score below auto", func(t *testing.T) {
+	t.Run("a known but different author is a contradiction", func(t *testing.T) {
+		// Was: pending. The author is known on both sides and differs, which halves the score, so
+		// the hit is not even offered for review.
 		d := metadata.Decide(q, []metadata.Candidate{cand("1", "Berserk", 1989, "Somebody Else")}, th)
-		if d.Status != metadata.MatchPending {
-			t.Fatalf("got %s (score %.2f)", d.Status, d.Candidates[0].Score)
+		if d.Status != metadata.MatchNone {
+			t.Fatalf("got %s", d.Status)
+		}
+		if s := metadata.Score(q, cand("1", "Berserk", 1989, "Somebody Else")); s > 0.5 {
+			t.Errorf("score %.2f", s)
 		}
 	})
 	t.Run("nothing similar", func(t *testing.T) {
@@ -50,12 +55,20 @@ func TestDecide(t *testing.T) {
 			t.Fatalf("no results: %s", d.Status)
 		}
 	})
-	t.Run("a good title alone is enough when nothing else is known", func(t *testing.T) {
+	t.Run("a good title alone is not enough", func(t *testing.T) {
+		// Was: auto. A missing signal confirms nothing: the title is all there is, so a person decides.
 		d := metadata.Decide(metadata.Query{Title: "Die Känguru-Chroniken"}, []metadata.Candidate{
 			cand("1", "Die Kaenguru-Chroniken", 2009, "Marc-Uwe Kling"),
 		}, th)
+		if d.Status != metadata.MatchPending || d.Best.Score > 0.80 {
+			t.Fatalf("got %s %.2f", d.Status, d.Best.Score)
+		}
+		// With the year, one more signal confirms it.
+		d = metadata.Decide(metadata.Query{Title: "Die Känguru-Chroniken", Year: 2009}, []metadata.Candidate{
+			cand("1", "Die Kaenguru-Chroniken", 2009, "Marc-Uwe Kling"),
+		}, th)
 		if d.Status != metadata.MatchAuto {
-			t.Fatalf("got %s", d.Status)
+			t.Fatalf("with year: got %s", d.Status)
 		}
 	})
 	t.Run("ISBN is certain", func(t *testing.T) {
@@ -87,8 +100,39 @@ func TestScoreYearAndAuthors(t *testing.T) {
 	if !(full > off && full > half) || full < 0.99 {
 		t.Errorf("full %.2f, wrong year %.2f, one author %.2f", full, off, half)
 	}
-	// Unknown signals do not count against the candidate.
-	if s := metadata.Score(metadata.Query{Title: "Saga"}, cand("1", "Saga", 2012, "X")); s != 1 {
+	// Unknown signals do not count against the candidate, but they do not confirm it either (was: 1).
+	if s := metadata.Score(metadata.Query{Title: "Saga"}, cand("1", "Saga", 2012, "X")); s != 0.8 {
 		t.Errorf("title only: %.2f", s)
+	}
+}
+
+func TestScoreLanguage(t *testing.T) {
+	q := metadata.Query{Title: "Bleach", Language: "de", MediaType: metadata.MediaManga}
+	de, en, unknown := cand("de", "Bleach", 2006), cand("en", "Bleach", 2006), cand("x", "Bleach", 2006)
+	de.Language, en.Language = "de", "en"
+	sd, se, su := metadata.Score(q, de), metadata.Score(q, en), metadata.Score(q, unknown)
+	// The title alone is capped at 0.80, so the other editions are scored from there (was 0.95 / 0.85).
+	if sd != 1 || su >= sd || su < 0.75 || se >= su || se < 0.6 {
+		t.Errorf("de %.2f en %.2f unknown %.2f", sd, se, su)
+	}
+	if other := metadata.Score(q, cand("o", "Naruto", 2006)); other >= se {
+		t.Errorf("an unrelated title (%.2f) must stay below the other-language edition (%.2f)", other, se)
+	}
+	if s := metadata.Score(metadata.Query{Title: "Bleach"}, en); s != 0.8 {
+		t.Errorf("no query language: %.2f", s)
+	}
+	q.ISBN = "9783551762290"
+	en.ISBNs = []string{"9783551762290"}
+	if s := metadata.Score(q, en); s != 1 {
+		t.Errorf("an ISBN match stays certain: %.2f", s)
+	}
+}
+
+func TestDecideLanguage(t *testing.T) {
+	de, en := cand("de", "Bleach", 2006), cand("en", "Bleach", 2006)
+	de.Language, en.Language = "de", "en"
+	d := metadata.Decide(metadata.Query{Title: "Bleach", Language: "de"}, []metadata.Candidate{en, de}, metadata.DefaultThresholds)
+	if d.Status != metadata.MatchAuto || d.Best.ExternalID != "de" {
+		t.Errorf("%s %+v", d.Status, d.Best)
 	}
 }

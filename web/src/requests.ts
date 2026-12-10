@@ -311,6 +311,8 @@ export type VolumesStatus = {
   missing: number[]
   /** Titles of the known volumes by number ("3", "10.5"); volumes without a known title are left out. */
   titles?: Record<string, string>
+  /** Provider that gave the title and date of a volume in the language of the series, by number. */
+  title_sources?: Record<string, string>
   requested: { number: number; request_id: number; status: RequestStatus; progress: number | null; mine: boolean }[]
   announced: { number: number; date: string; title?: string }[]
   /** Fractions (0.5, 1.5) and, for finished series, numbers beyond the total: not gaps, requested one by one. */

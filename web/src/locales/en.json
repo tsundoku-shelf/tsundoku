@@ -1162,7 +1162,10 @@
     "extras": {
       "title_one": "Special volume ({{count}})",
       "title_other": "Special volumes ({{count}})",
-      "untitled": "No title"
+      "head": "Special volumes · {{count}}",
+      "hint": "Not counted as missing",
+      "label": "Special volume",
+      "labelDate": "Special volume · {{date}}"
     }
   },
   "metadata": {
@@ -1526,6 +1529,8 @@
       "publisher": "Publisher",
       "pages": "Pages",
       "language": "Language",
+      "languageTag": "Language: {{name}}",
+      "languageMatch": "Language: {{name}} (matches this entry)",
       "volumes_one": "{{count}} volume",
       "volumes_other": "{{count}} volumes",
       "volume": "Volume {{index}}",
@@ -1549,7 +1554,28 @@
         "ended": "Completed",
         "hiatus": "On hiatus",
         "cancelled": "Cancelled"
-      }
+      },
+      "reasons": "Why this hit",
+      "reasonLabel": "{{signal}}: {{verdict}}",
+      "reason": {
+        "title": "Title",
+        "author": "Author",
+        "year": "Year",
+        "isbn": "ISBN",
+        "language": "Language",
+        "publisher": "Publisher",
+        "volumes": "Volumes",
+        "volume_number": "Volume no.",
+        "media": "Type",
+        "agreement": "Other source"
+      },
+      "verdict": {
+        "match": "matches",
+        "partial": "partly matches",
+        "mismatch": "does not match"
+      },
+      "completeness": "Completeness",
+      "completenessLabel": "Completeness of the record: {{percent}} %"
     }
   },
   "libraries": {

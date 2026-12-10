@@ -373,12 +373,15 @@ func (a *metadataAPI) search(typ metadata.TargetType) http.HandlerFunc {
 			return
 		}
 		q := r.URL.Query()
-		found, err := a.svc.Search(r.Context(), t, q.Get("provider"), q.Get("q"))
+		// lang is the language of the UI: the fallback for an entry that has no language of its own.
+		ctx := metadata.WithLanguage(r.Context(), q.Get("lang"))
+		found, err := a.svc.Search(ctx, t, q.Get("provider"), q.Get("q"))
 		if err != nil {
 			metadataError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "items": withCoverProxy(t, found)})
+		lang, _ := a.svc.SearchLanguage(ctx, t)
+		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "language": lang, "items": withCoverProxy(t, found)})
 	}
 }
 

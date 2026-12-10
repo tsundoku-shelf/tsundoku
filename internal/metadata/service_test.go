@@ -97,8 +97,10 @@ func (e *env) str(q string, args ...any) string {
 	return s.String
 }
 
+// series adds a series with the year of berserk(): an automatic match needs more than the title to
+// go on (see Decide), and the fixtures' providers say 1989.
 func (e *env) series(id int64, title string, lib int) {
-	exec(e.t, e.db, `INSERT INTO series (id, library_id, title, sort_title) VALUES (?, ?, ?, ?)`, id, lib, title, title)
+	exec(e.t, e.db, `INSERT INTO series (id, library_id, title, sort_title, year) VALUES (?, ?, ?, ?, 1989)`, id, lib, title, title)
 }
 
 func berserk() metadata.SeriesMetadata {
@@ -306,8 +308,8 @@ func TestNoMatchBelowThreshold(t *testing.T) {
 func TestPriorityDecidesBetweenProviders(t *testing.T) {
 	e := newEnv(t)
 	e.series(1, "Berserk", 1)
-	a := metadatatest.New("a").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "1", Title: "Berserk", Summary: "from a", Publisher: "Pub A"}})
-	b := metadatatest.New("b").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "9", Title: "Berserk", Summary: "from b", Language: "en"}})
+	a := metadatatest.New("a").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "1", Title: "Berserk", Year: 1989, Summary: "from a", Publisher: "Pub A"}})
+	b := metadatatest.New("b").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "9", Title: "Berserk", Year: 1989, Summary: "from b", Language: "en"}})
 	e.enable(a)
 	e.enable(b)
 	ctx := context.Background()
@@ -771,9 +773,9 @@ func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
 func TestPlotSummaryWinsUnlessSwitchedOff(t *testing.T) {
 	e := newEnv(t)
 	e.series(1, "Berserk", 1)
-	blurb := metadatatest.New("a").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "1", Title: "Berserk",
+	blurb := metadatatest.New("a").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "1", Title: "Berserk", Year: 1989,
 		Summary: "SPIEGEL-Bestseller. Guts zieht mit seinem Schwert durch das Land und kämpft gegen Dämonen.", SummaryKind: metadata.SummaryBlurb}})
-	plot := metadatatest.New("b").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "9", Title: "Berserk",
+	plot := metadatatest.New("b").AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "9", Title: "Berserk", Year: 1989,
 		Summary: "Guts wird als Kind von Söldnern aufgezogen.", SummaryKind: metadata.SummaryPlot}})
 	e.enable(blurb)
 	e.enable(plot)
