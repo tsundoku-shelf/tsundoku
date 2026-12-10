@@ -467,7 +467,19 @@
       "ascTitle": "Aufsteigend – klicken zum Umkehren",
       "descTitle": "Absteigend – klicken zum Umkehren"
     },
-    "spineVolume": "Bd. {{n}}"
+    "spineVolume": "Bd. {{n}}",
+    "seriesView": {
+      "label": "Ansicht",
+      "shelf": "Regal",
+      "list": "Liste"
+    },
+    "state": {
+      "read": "Gelesen",
+      "started": "Angefangen",
+      "unread": "Ungelesen"
+    },
+    "pageCount_one": "{{count}} Seite",
+    "pageCount_other": "{{count}} Seiten"
   },
   "reader": {
     "loading": "Wird geöffnet …",
