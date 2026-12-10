@@ -1350,6 +1350,8 @@
         "coverDesc": "Tippe auf einen Band, aus dessen Cover das Bild entsteht",
         "ownShort": "Eigenes Bild",
         "coverShort": "Aus Cover",
+        "uploadShortDesc": "JPEG, PNG oder WebP",
+        "coverShortDesc": "Aus einem Band",
         "generateFrom": "Bild aus {{volume}} erzeugen",
         "hint": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter. Beim Entfernen greift die nächste Quelle.",
         "hintWriteback": "JPEG, PNG oder WebP, bis 10 MB. Ein hochgeladenes Bild ersetzen weder Scans noch Anbieter; es wird auch als banner.jpg im Serienordner gespeichert.",
@@ -1375,7 +1377,11 @@
           "noneTitle": "Keine Serienbilder gefunden",
           "noneHint": "AniList und Kitsu kennen vor allem Manga und Anime. Versuche einen anderen Titel oder füge selbst ein Bild hinzu.",
           "failedTitle": "Die Anbieter antworten nicht",
-          "failed": "Die Anbieter für Serienbilder sind gerade nicht erreichbar. Versuche es gleich noch einmal."
+          "failed": "Die Anbieter für Serienbilder sind gerade nicht erreichbar. Versuche es gleich noch einmal.",
+          "failedProviderTitle": "Ein Anbieter meldet einen Fehler",
+          "failedProvider": "Ein Anbieter für Serienbilder hat einen Fehler gemeldet. Versuche es später noch einmal.",
+          "failedOtherTitle": "Die Suche ist fehlgeschlagen",
+          "failedOther": "Die Suche nach Serienbildern hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal."
         }
       },
       "locked": "Gesperrt",
