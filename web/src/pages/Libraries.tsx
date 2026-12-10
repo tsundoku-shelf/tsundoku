@@ -12,6 +12,8 @@ import { OrganiseSheet } from './OrganiseSheet'
 import { AlertIcon, FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from './libraryIcons'
 import './conversions.css'
 import { LoadError } from '../components/LoadError'
+import { DuplicateCoverSheet } from '../components/DuplicateCovers'
+import '../components/duplicatecovers.css'
 import { useBackClose } from '../components/useBackClose'
 
 /** Admin page: create, edit, scan and remove libraries. */
@@ -22,10 +24,11 @@ export default function Libraries() {
     queryKey: ['libraries'],
     queryFn: () => api<Library[]>('GET', '/libraries'),
     // While a scan runs, follow its progress once a second.
-    refetchInterval: (q) => (q.state.data?.some((l) => l.scan?.running || l.organise?.running) ? 1000 : q.state.data?.some((l) => l.conversions && l.conversions.queued + l.conversions.running > 0) ? 5000 : false),
+    refetchInterval: (q) => (q.state.data?.some((l) => l.scan?.running || l.organise?.running || l.duplicate_covers?.status.running) ? 1000 : q.state.data?.some((l) => l.conversions && l.conversions.queued + l.conversions.running > 0) ? 5000 : false),
   })
   const [editing, setEditing] = useState<Library | 'new' | null>(null)
   const [organising, setOrganising] = useState<Library | null>(null)
+  const [dupOf, setDupOf] = useState<Library | null>(null)
   const [removing, setRemoving] = useState<Library | null>(null)
   const [toast, setToast] = useState('')
   const timer = useRef<number>(undefined)
@@ -66,7 +69,7 @@ export default function Libraries() {
       {libs.data && list.length > 0 && (
         <div className="lb-list">
           {list.map((l, i) => (
-            <LibraryCard key={l.id} library={l} index={i} at={libs.dataUpdatedAt} onScan={() => scan.mutate(l.id)} onEdit={() => setEditing(l)} onOrganise={() => setOrganising(l)} />
+            <LibraryCard key={l.id} library={l} index={i} at={libs.dataUpdatedAt} onScan={() => scan.mutate(l.id)} onEdit={() => setEditing(l)} onOrganise={() => setOrganising(l)} onDuplicates={() => setDupOf(l)} />
           ))}
         </div>
       )}
@@ -98,6 +101,7 @@ export default function Libraries() {
           onRemove={(l) => setRemoving(l)}
         />
       )}
+      {dupOf && <DuplicateCoverSheet key={dupOf.id} library={list.find((l) => l.id === dupOf.id) ?? dupOf} onClose={() => setDupOf(null)} />}
       {organising && <OrganiseSheet key={organising.id} library={list.find((l) => l.id === organising.id) ?? organising} onClose={() => setOrganising(null)} />}
       <ConfirmRemove
         library={removing}
@@ -165,8 +169,14 @@ function OrganiseIcon() {
   )
 }
 
-function LibraryCard({ library: l, index, at, onScan, onEdit, onOrganise }: { library: Library; index: number; at: number; onScan: () => void; onEdit: () => void; onOrganise: () => void }) {
+function LibraryCard({ library: l, index, at, onScan, onEdit, onOrganise, onDuplicates }: { library: Library; index: number; at: number; onScan: () => void; onEdit: () => void; onOrganise: () => void; onDuplicates: () => void }) {
   const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
+  const dup = l.duplicate_covers
+  const checkDup = useMutation({
+    mutationFn: () => api('POST', `/libraries/${l.id}/duplicate-covers/check`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['libraries'] }),
+  })
   const scan = l.scan
   const running = !!scan?.running
   const phase = scan?.progress.phase
@@ -215,6 +225,29 @@ function LibraryCard({ library: l, index, at, onScan, onEdit, onOrganise }: { li
               <Link to={`/conversions?library=${l.id}&status=active`} className="chip accent">
                 {t('conversions.card.queued', { count: l.conversions.queued + l.conversions.running })}
               </Link>
+            )}
+          </div>
+        )}
+        {dup && (dup.flagged > 0 || dup.unchecked > 0 || dup.status.running) && (
+          <div className="dc-line">
+            {dup.status.running ? (
+              <span className="chip accent">
+                {t(dup.status.task === 'remove' ? 'dupcover.running' : 'dupcover.checking', { done: dup.status.done, total: dup.status.total })}
+              </span>
+            ) : (
+              <>
+                {dup.flagged > 0 && <span className="chip warn">{t('dupcover.card', { count: dup.flagged })}</span>}
+                {dup.flagged > 0 && (
+                  <button type="button" className="btn" onClick={onDuplicates}>
+                    {l.mode === 'managed' ? t('dupcover.remove') : t('dupcover.show')}
+                  </button>
+                )}
+                {dup.unchecked > 0 && (
+                  <button type="button" className="btn" disabled={checkDup.isPending} onClick={() => checkDup.mutate()}>
+                    {t('dupcover.check')}
+                  </button>
+                )}
+              </>
             )}
           </div>
         )}

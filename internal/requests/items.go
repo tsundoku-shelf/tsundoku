@@ -360,7 +360,7 @@ func (s *Store) List(ctx context.Context, filter string, onlyUser *int64) ([]*Re
 	if !ok {
 		return nil, invalid("filter", "unknown filter")
 	}
-	where, args := `r.status IN `+placeholders(len(st)), statusArgs(st)
+	where, args := `r.dismissed_at IS NULL AND r.status IN `+placeholders(len(st)), statusArgs(st)
 	if onlyUser != nil {
 		where += ` AND r.user_id = ?`
 		args = append(args, *onlyUser)
@@ -372,7 +372,7 @@ func (s *Store) List(ctx context.Context, filter string, onlyUser *int64) ([]*Re
 func (s *Store) Counts(ctx context.Context, onlyUser *int64) (map[string]int, error) {
 	out := map[string]int{}
 	for f, st := range filterStatuses {
-		q := `SELECT COUNT(*) FROM requests WHERE status IN ` + placeholders(len(st))
+		q := `SELECT COUNT(*) FROM requests WHERE dismissed_at IS NULL AND status IN ` + placeholders(len(st))
 		args := statusArgs(st)
 		if onlyUser != nil {
 			q += ` AND user_id = ?`
@@ -385,6 +385,56 @@ func (s *Store) Counts(ctx context.Context, onlyUser *int64) (map[string]int, er
 		out[f] = n
 	}
 	return out, nil
+}
+
+// Dismiss hides a finished request from the lists. The row stays: the series watcher still counts its
+// volume as asked for. ErrNotFound if the request does not exist, is already hidden or (with onlyUser) is
+// someone else's, ErrConflict if it is still active.
+func (s *Store) Dismiss(ctx context.Context, id int64, onlyUser *int64) error {
+	where, args := `id = ? AND dismissed_at IS NULL`, []any{id}
+	if onlyUser != nil {
+		where += ` AND user_id = ?`
+		args = append(args, *onlyUser)
+	}
+	var st string
+	if err := s.DB.QueryRowContext(ctx, `SELECT status FROM requests WHERE `+where, args...).Scan(&st); errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if Status(st).IsActive() {
+		return ErrConflict
+	}
+	res, err := s.DB.ExecContext(ctx, `UPDATE requests SET dismissed_at = datetime('now') WHERE `+where+` AND status NOT IN `+placeholders(len(Active)),
+		append(args, statusArgs(Active)...)...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrConflict
+	}
+	return nil
+}
+
+// DismissFinished hides all finished requests of a filter ("done" or "failed") and returns how many;
+// onlyUser limits it to one user's.
+func (s *Store) DismissFinished(ctx context.Context, filter string, onlyUser *int64) (int, error) {
+	if filter != FilterDone && filter != FilterFailed {
+		return 0, invalid("filter", "only finished requests can be cleared")
+	}
+	st := filterStatuses[filter]
+	q := `UPDATE requests SET dismissed_at = datetime('now') WHERE dismissed_at IS NULL AND status IN ` + placeholders(len(st))
+	args := statusArgs(st)
+	if onlyUser != nil {
+		q += ` AND user_id = ?`
+		args = append(args, *onlyUser)
+	}
+	res, err := s.DB.ExecContext(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
 }
 
 // ErrConflict is returned when a request is no longer in a state that allows the change.

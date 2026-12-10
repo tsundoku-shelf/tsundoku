@@ -982,7 +982,16 @@
       "removeDownload": "Remove download",
       "more": "More actions",
       "cancelRequest": "Cancel request",
-      "retryImport": "Retry import"
+      "retryImport": "Retry import",
+      "dismiss": "Remove from list",
+      "clearFinished": "Clear finished"
+    },
+    "clear": {
+      "title": "Clear finished requests?",
+      "text_one": "One finished request disappears from the list. Imported books stay in the library.",
+      "text_other": "The {{count}} finished requests disappear from the list. Imported books stay in the library.",
+      "staff": "Applies to everyone's requests.",
+      "confirm": "Clear"
     },
     "deny": {
       "title": "Deny request",
@@ -2274,5 +2283,38 @@
   "loadError": {
     "retry": "Try again",
     "notFound": "Nothing found here."
+  },
+  "dupcover": {
+    "title": "Duplicate covers in {{name}}",
+    "subtitle": "Pictures that are in a file twice. Nothing is removed before you press the button.",
+    "bookTitle": "Duplicate cover",
+    "safety": "The original file is kept first and can be restored from the conversion history.",
+    "card_one": "{{count}} book with a duplicate cover",
+    "card_other": "{{count}} books with a duplicate cover",
+    "check": "Check",
+    "checking": "Checking covers… {{done}} / {{total}}",
+    "running": "Removing… {{done}} / {{total}}",
+    "remove": "Remove",
+    "show": "Show",
+    "removeOne": "Remove duplicate cover",
+    "removeSure_one": "Remove the sure case ({{count}})",
+    "removeSure_other": "Remove the {{count}} sure cases",
+    "repoint": "Use current cover",
+    "removed": "Removed",
+    "none": "No duplicate covers.",
+    "level": {
+      "same": "Same picture",
+      "different": "Different pictures"
+    },
+    "pagesText": "Pages {{pages}} are among the first pages and look like the cover. Keep one:",
+    "repointText": "The cover page still shows an older picture than the cover of the book. It will show the current cover; no page is removed.",
+    "page": "Page {{page}}",
+    "oldCover": "Cover page now",
+    "currentCover": "Current cover",
+    "keep": "Keep",
+    "willGo": "Remove",
+    "keepLabel": "Which picture stays",
+    "fileHint": "This file seems to contain its cover twice.",
+    "jobChip": "Duplicate cover removed"
   }
 }

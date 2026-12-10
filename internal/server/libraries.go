@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/convert"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 	"github.com/tsundoku-shelf/tsundoku/internal/organise"
@@ -30,6 +31,8 @@ type libraryAPI struct {
 	dataDir string
 	// organise reports a running organise on the library list; may be nil.
 	organise *organise.Service
+	// convert answers the duplicate cover counts of the library list; may be nil.
+	convert *convert.Service
 	// meta looks up author portraits in the background; may be nil.
 	meta *metadata.Service
 }
@@ -93,9 +96,12 @@ type libraryJSON struct {
 	Organise     *organise.Status `json:"organise,omitempty"` // only while an organise runs
 	// Conversions counts the open conversion jobs of a managed library (the history page links to them).
 	Conversions *conversionSummary `json:"conversions,omitempty"`
-	LastScanAt  *string            `json:"last_scan_at"`
-	SeriesCount int                `json:"series_count"`
-	BookCount   int                `json:"book_count"`
+	// DuplicateCovers counts books with a duplicate cover (librarians and admins only) and carries the
+	// progress of a running check or cleanup.
+	DuplicateCovers *duplicateSummary `json:"duplicate_covers,omitempty"`
+	LastScanAt      *string           `json:"last_scan_at"`
+	SeriesCount     int               `json:"series_count"`
+	BookCount       int               `json:"book_count"`
 	// HasAuthors: some series or volume of the library has an author, so the authors view has something to show.
 	HasAuthors bool           `json:"has_authors"`
 	Scan       library.Status `json:"scan"`
@@ -285,6 +291,10 @@ func (a *libraryAPI) listLibraries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.fillConversions(r.Context(), out); err != nil {
+		serverError(w, err)
+		return
+	}
+	if err := a.fillDuplicates(r.Context(), u, out); err != nil {
 		serverError(w, err)
 		return
 	}

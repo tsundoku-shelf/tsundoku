@@ -28,7 +28,7 @@ import (
 
 // specVersion is part of every spec hash; raise it when the way metadata is written changes, so
 // files are looked at again.
-const specVersion = 1
+const specVersion = 2
 
 // ErrGone means the book or series no longer exists.
 var ErrGone = errors.New("book or series no longer exists")

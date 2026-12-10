@@ -87,6 +87,9 @@ func prepareEPUB(p string, e *Embed) (*Prepared, error) {
 	if res.opf != nil {
 		replace[opfPath] = zipEntry{Name: opfPath, Data: res.opf}
 	}
+	for _, x := range res.extra {
+		replace[x.Name] = x
+	}
 	if res.cover != nil {
 		if _, exists := a.files[res.cover.Name]; exists {
 			replace[res.cover.Name] = *res.cover
@@ -101,6 +104,7 @@ type opfResult struct {
 	changed bool
 	opf     []byte // nil if only the cover changed
 	cover   *zipEntry
+	extra   []zipEntry // other documents that change with the cover (cover page references)
 }
 
 // opfEdit brings one OPF in line with an Embed.
@@ -116,6 +120,7 @@ type opfEdit struct {
 	decls    []string
 	refines  map[string][]*xnode
 	inserts  []string
+	extra    []zipEntry
 }
 
 func editOPF(data []byte, opfDir string, e *Embed, a *zipArchive) (*opfResult, error) {
@@ -163,7 +168,7 @@ func editOPF(data []byte, opfDir string, e *Embed, a *zipArchive) (*opfResult, e
 		}
 	}
 
-	res := &opfResult{cover: cover}
+	res := &opfResult{cover: cover, extra: o.extra}
 	if len(o.inserts) > 0 {
 		o.ed.appendTo(md, o.inserts...)
 	}
@@ -177,7 +182,7 @@ func editOPF(data []byte, opfDir string, e *Embed, a *zipArchive) (*opfResult, e
 		}
 		res.opf = out
 	}
-	res.changed = res.opf != nil || res.cover != nil
+	res.changed = res.opf != nil || res.cover != nil || len(res.extra) > 0
 	return res, nil
 }
 
@@ -640,8 +645,12 @@ func (o *opfEdit) series() {
 	o.add(o.refinesMeta(id, "group-position", "", formatNumber(*e.Number)))
 }
 
-// coverEdit replaces the cover image if it differs. A JPEG cover is replaced where it is; any other
-// kind (or none) gets a new JPEG entry that becomes the cover in the manifest.
+// coverEdit replaces the cover image if it differs. The cover keeps its entry, so the book's own
+// cover page keeps showing it: a cover of the same type is replaced as it is, one of another type is
+// re-encoded into the type of the existing entry (PNG, JPEG, GIF; JPEG at quality 92). Only if that
+// is not possible (WebP, SVG, ...), or there is no cover, a new entry becomes the cover in the
+// manifest, and the first spine documents that showed the old image are pointed to it. An entry added
+// by an earlier version (tsundoku-cover*) whose cover page still shows another picture is repaired.
 func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry, error) {
 	var pkg opfPackage
 	if err := xml.Unmarshal(opf, &pkg); err != nil {
@@ -652,6 +661,7 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 	if ext == "" {
 		return nil, nil // not an image we can describe; leave the cover alone
 	}
+	oldName := "" // an existing cover entry that cannot be replaced in place
 	if href := opfCoverHref(&pkg); href != "" {
 		raw := href
 		if u, err := url.PathUnescape(href); err == nil {
@@ -659,10 +669,17 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 		}
 		name := path.Join(opfDir, href)
 		if _, ok := a.files[name]; ok {
+			if strings.HasPrefix(path.Base(name), "tsundoku-cover") {
+				o.repairCoverPage(&pkg, opfDir, a, name)
+			}
+			var curData []byte
 			files, err := a.ReadFiles([]string{name}, maxCoverBytes)
 			if err == nil {
-				if cur, ok := files[name]; ok && sha1.Sum(cur) == want {
-					return nil, nil
+				if cur, ok := files[name]; ok {
+					curData = cur
+					if sha1.Sum(cur) == want {
+						return nil, nil
+					}
 				}
 			}
 			mt := ""
@@ -675,6 +692,15 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 			if mt == mime || (mt == "" && cur == ext) || (mime == "image/jpeg" && mt == "" && cur == ".jpeg") {
 				return &zipEntry{Name: name, Data: o.e.Cover, Store: true}, nil
 			}
+			if kind := imageKind(mt, name); kind != "" {
+				if enc, ok := reencodeCover(o.e.Cover, kind); ok {
+					if bytes.Equal(enc, curData) {
+						return nil, nil // written this way before
+					}
+					return &zipEntry{Name: name, Data: enc, Store: true}, nil
+				}
+			}
+			oldName = name
 		}
 	}
 	if o.manifest == nil {
@@ -736,6 +762,9 @@ func (o *opfEdit) coverEdit(opf []byte, opfDir string, a *zipArchive) (*zipEntry
 		o.ed.setAttr(cm, "", "content", id)
 	} else {
 		o.add(elem(o.meta(), [][2]string{{"name", "cover"}, {"content", id}}, nil))
+	}
+	if oldName != "" {
+		o.redirectCoverRefs(&pkg, opfDir, a, oldName, name)
 	}
 	return &zipEntry{Name: name, Data: o.e.Cover, Store: true}, nil
 }
