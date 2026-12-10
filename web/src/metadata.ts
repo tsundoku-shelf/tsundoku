@@ -28,6 +28,22 @@ export type MetadataEntry = {
   search_providers: SearchProviderRef[]
   /** Series only: the series picture. */
   banner?: SeriesBanner
+  /** Providers the entry is matched with (auto or confirmed), newest first. */
+  matches: ProviderMatch[]
+}
+
+/** One provider match of an entry; matched_at is RFC 3339 or null. */
+export type ProviderMatch = { provider: string; status: string; matched_at: string | null }
+
+/** "3 days ago" in the language of the interface. */
+export function relativeTime(iso: string, now = Date.now()) {
+  const then = Date.parse(iso)
+  if (Number.isNaN(then)) return ''
+  const rtf = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' })
+  const sec = Math.round((then - now) / 1000)
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]]
+  for (const [unit, size] of units) if (Math.abs(sec) >= size) return rtf.format(Math.round(sec / size), unit)
+  return rtf.format(0, 'second')
 }
 
 /** Where the series picture comes from: "upload", "file" (a picture file in the folder), a provider ID, "generated" (cut from a cover) or "" (none). */

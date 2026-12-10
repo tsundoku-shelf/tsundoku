@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -186,6 +188,15 @@ type entryJSON struct {
 	SearchProviders []metadata.ProviderRef `json:"search_providers"`
 	// Banner is the series picture (series only): source, version and the volumes a picture can be made from.
 	Banner *bannerJSON `json:"banner,omitempty"`
+	// Matches are the providers this entry is matched with (status auto or confirmed), newest first.
+	Matches []matchJSON `json:"matches"`
+}
+
+// matchJSON is one provider match of an entry.
+type matchJSON struct {
+	Provider  string  `json:"provider"`
+	Status    string  `json:"status"`
+	MatchedAt *string `json:"matched_at"` // RFC 3339, UTC
 }
 
 // bannerJSON describes the series picture in the editor.
@@ -252,12 +263,42 @@ func (a *metadataAPI) entryView(r *http.Request, t metadata.Target) (*entryJSON,
 	if e.SearchProviders, err = a.svc.SearchProviders(r.Context(), t); err != nil {
 		return nil, err
 	}
+	if e.Matches, err = a.matchesView(r, t); err != nil {
+		return nil, err
+	}
 	if t.Type == metadata.TargetSeries {
 		if e.Banner, err = a.bannerView(r, t.ID); err != nil {
 			return nil, err
 		}
 	}
 	return e, nil
+}
+
+func (a *metadataAPI) matchesView(r *http.Request, t metadata.Target) ([]matchJSON, error) {
+	rows, err := a.db.QueryContext(r.Context(), `SELECT provider, status, matched_at FROM metadata_matches
+		WHERE target_type = ? AND target_id = ? AND status IN ('auto', 'confirmed')
+		ORDER BY matched_at IS NULL, matched_at DESC, provider`, string(t.Type), t.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []matchJSON{}
+	for rows.Next() {
+		var m matchJSON
+		var at sql.NullString
+		if err := rows.Scan(&m.Provider, &m.Status, &at); err != nil {
+			return nil, err
+		}
+		if at.Valid && at.String != "" {
+			s := at.String
+			if ts, err := time.Parse("2006-01-02 15:04:05", s); err == nil {
+				s = ts.UTC().Format(time.RFC3339)
+			}
+			m.MatchedAt = &s
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 func (a *metadataAPI) bannerView(r *http.Request, id int64) (*bannerJSON, error) {
