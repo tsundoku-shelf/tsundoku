@@ -24,7 +24,7 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
   const [broken, setBroken] = useState<Record<string, true>>({})
   const offers = useQuery({
     queryKey: ['series', id, 'banner-offers', submitted],
-    queryFn: () => api<{ items: BannerOffer[] }>('GET', `/api/v1/series/${id}/banner/candidates${submitted ? `?q=${encodeURIComponent(submitted)}` : ''}`),
+    queryFn: () => api<{ items: BannerOffer[] }>('GET', `/series/${id}/banner/candidates${submitted ? `?q=${encodeURIComponent(submitted)}` : ''}`),
     // The offers are only valid for a while on the server; never reuse an old answer.
     staleTime: 0,
     gcTime: 0,
@@ -32,7 +32,7 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
     refetchOnWindowFocus: false,
   })
   const choose = useMutation({
-    mutationFn: (o: BannerOffer) => api<MetadataEntry>('POST', `/api/v1/series/${id}/banner/choose`, { provider: o.provider, token: o.token }),
+    mutationFn: (o: BannerOffer) => api<MetadataEntry>('POST', `/series/${id}/banner/choose`, { provider: o.provider, token: o.token }),
     onSuccess: onChosen,
   })
   const submit = (e: FormEvent) => {
@@ -52,7 +52,14 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
   const failStatus = offers.error instanceof ApiError ? offers.error.status : 0
   // 503: providers busy or unreachable; 502: a provider reported an error; anything else (network, 500, proxy timeout): generic.
   const failKind = failStatus === 503 ? { title: 'failedTitle', text: 'failed' } : failStatus === 502 ? { title: 'failedProviderTitle', text: 'failedProvider' } : { title: 'failedOtherTitle', text: 'failedOther' }
-  const detail = offers.error instanceof ApiError && (failStatus === 502 || failStatus === 503) ? offers.error.message.replace(/^[^:]*(busy or unreachable, try again later|failed):\s*/i, '') : ''
+  // The technical cause in small print: the provider's own message for 502/503, else the status (and message) or the network error.
+  const err = offers.error
+  const detail = !err ? ''
+    : err instanceof ApiError
+      ? failStatus === 502 || failStatus === 503
+        ? err.message.replace(/^[^:]*(busy or unreachable, try again later|failed):\s*/i, '')
+        : err.message && err.message !== `HTTP ${failStatus}` ? `HTTP ${failStatus}: ${err.message}` : `HTTP ${failStatus}`
+      : err.message
 
   return (
     <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker" footer={fills ? undefined : <div className="banner-pick-foot"><p className="muted small">{t('metadata.edit.banner.pick.footer')}</p><BannerMake id={id} banner={banner} onDone={onChosen} variant="compact" /></div>}>
