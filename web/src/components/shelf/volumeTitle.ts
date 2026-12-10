@@ -26,16 +26,19 @@ const SEPARATORS = /^[\s:\-–—,./]+/
 const CONNECTOR = /^(?:and\s+the|und|and|&)(?=[\s\p{P}]|$)/iu
 
 /** The title of a volume as shown under its number: the series name and the connector after it are dropped
- * ("Harry Potter und der Stein der Weisen" becomes "Der Stein der Weisen"). null when nothing meaningful is left,
- * i.e. the title is empty, the series title itself or only a volume label such as "Band 3". */
+ * ("Harry Potter und der Stein der Weisen" becomes "Der Stein der Weisen"). A title equal to the series title is shown in full.
+ * null when the title is empty or only a volume label such as "Band 3". */
 export function shortVolumeTitle(title: string | null | undefined, seriesTitle?: string | null): string | null {
-  let rest = (title ?? '').trim()
-  if (!rest) return null
+  const full = (title ?? '').trim()
+  if (!full) return null
+  let rest = full
   const end = seriesTitle ? seriesPrefixEnd(rest, seriesTitle) : 0
   if (end > 0) {
     rest = rest.slice(end).replace(SEPARATORS, '').replace(CONNECTOR, '').replace(SEPARATORS, '').trim()
     if (rest) rest = rest.charAt(0).toUpperCase() + rest.slice(1)
   }
-  if (!rest || GENERIC.test(rest)) return null
+  // A volume named like its series keeps its full title, so every volume shows its name.
+  if (!rest) return GENERIC.test(full) ? null : full
+  if (GENERIC.test(rest)) return null
   return rest
 }
