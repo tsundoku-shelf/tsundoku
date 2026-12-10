@@ -8,7 +8,7 @@
 .head-slot { min-width: 0; overflow: hidden; background: var(--head-bg); border: var(--head-border); border-radius: var(--hero-radius, var(--ui-radius-lg)); box-shadow: var(--head-shadow); scroll-margin-top: 80px; }
 .head-slot .head-card { border: 0; border-radius: 0; box-shadow: none; }
 
-.head-top { position: relative; display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: end; gap: 32px; min-width: 0; padding: 32px calc(36px + var(--head-clear, 0px)) 28px 36px; }
+.head-top { position: relative; display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; gap: 32px; min-width: 0; padding: 32px calc(36px + var(--head-clear, 0px)) 28px 36px; }
 .head-top > :not(.hero-bg, .hero-veil) { position: relative; z-index: 1; }
 .head-cover { --shelf-h: 240px; display: block; width: 160px; will-change: transform; }
 .head-text { display: grid; gap: 14px; align-content: end; min-width: 0; max-width: 80ch; }
