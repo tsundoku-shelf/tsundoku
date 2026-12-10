@@ -299,7 +299,7 @@ export default function SeriesPage() {
           </div>
         </div>
       )}
-      <div ref={box} className="shelves">
+      <div ref={box} className="shelves series-shelves">
         {view === 'list' ? (
           <SeriesList items={items} band={band} volumeTo={volumeTo} lang={lang} onEdit={canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined} onRequest={(n) => request.mutate([n])} />
         ) : (

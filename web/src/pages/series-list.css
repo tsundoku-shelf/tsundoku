@@ -5,6 +5,13 @@
 .series-view-bar .hint { font-size: 13px; color: var(--muted); }
 .series-view-bar .seg { margin-left: auto; }
 
+/* Series shelves carry two title lines under each board, so a board's heading must sit closer to its own covers than to
+   the titles above it: more space between boards, less headroom over the covers. A volume only lifts by 12px and its
+   ribbon peeks 7px above the cover (no fanned bundles here), so 22px of headroom is enough. */
+.page-wide .series-shelves { gap: 30px; }
+.series-shelves .shelf { --shelf-head: 22px; }
+@media (max-width: 720px) { .page-wide .series-shelves { gap: 24px; } .series-shelves .shelf { --shelf-head: 20px; } }
+
 .series-list { display: block; gap: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; }
 .sl-row { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; border-top: var(--ui-line); }
 .sl-row:first-child { border-top: 0; }
