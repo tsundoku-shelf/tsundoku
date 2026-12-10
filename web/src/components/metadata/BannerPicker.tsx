@@ -24,7 +24,7 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
   const [broken, setBroken] = useState<Record<string, true>>({})
   const offers = useQuery({
     queryKey: ['series', id, 'banner-offers', submitted],
-    queryFn: () => api<{ items: BannerOffer[] }>('GET', `/api/v1/series/${id}/banner/candidates${submitted ? `?q=${encodeURIComponent(submitted)}` : ''}`),
+    queryFn: () => api<{ items: BannerOffer[] }>('GET', `/series/${id}/banner/candidates${submitted ? `?q=${encodeURIComponent(submitted)}` : ''}`),
     // The offers are only valid for a while on the server; never reuse an old answer.
     staleTime: 0,
     gcTime: 0,
@@ -32,7 +32,7 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
     refetchOnWindowFocus: false,
   })
   const choose = useMutation({
-    mutationFn: (o: BannerOffer) => api<MetadataEntry>('POST', `/api/v1/series/${id}/banner/choose`, { provider: o.provider, token: o.token }),
+    mutationFn: (o: BannerOffer) => api<MetadataEntry>('POST', `/series/${id}/banner/choose`, { provider: o.provider, token: o.token }),
     onSuccess: onChosen,
   })
   const submit = (e: FormEvent) => {
