@@ -140,6 +140,14 @@
 
 /* Release sheet: every row has the same shape. Title line, then one meta line, Download centred in a fixed column. */
 .req-release-sheet { width: min(680px, 100vw); }
+.req-rel-search { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 2px 0 14px; }
+.req-rel-search .req-field { flex: 1; min-width: 0; }
+.req-rel-reset { grid-column: 1 / -1; justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.req-rel-reset:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.req-rel-rejected { border-top: var(--ui-line); }
+.req-rel-rejected > summary { padding: 12px 0; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.req-rel-rejected > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.req-rel-rejected .req-rels { margin: 0; }
 .req-rel-filters { padding: 2px 0 0; border-top: 0; }
 .req-rel-filters .chips { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 2px; scrollbar-width: none; }
 .req-rel-filters .chips::-webkit-scrollbar { display: none; }

@@ -252,13 +252,24 @@ func (s *Service) prowlarr(ctx context.Context) (*Prowlarr, *IndexerConfig, erro
 
 // Releases searches Prowlarr for a request now and returns every release found with its score, the
 // best first. A search that fails for all queries returns the error.
-func (s *Service) Releases(ctx context.Context, r *Request) ([]Scored, error) {
-	return s.search(ctx, r, nil)
+//
+// With custom set, Prowlarr is asked with exactly that query instead of the generated ones; the
+// results are scored against the request as usual.
+func (s *Service) Releases(ctx context.Context, r *Request, custom string) ([]Scored, error) {
+	return s.search(ctx, r, custom, nil)
+}
+
+// AutoQuery is the first query of the automatic search, what the manual search starts with.
+func (s *Service) AutoQuery(ctx context.Context, r *Request) string {
+	if qs := Queries(s.Wanted(ctx, r)); len(qs) > 0 {
+		return qs[0]
+	}
+	return ""
 }
 
 // search is Releases; with stop it asks the next query only while stop finds no release in the ranked
 // results of the ones asked so far (the worker stops at the first query that has a release to grab).
-func (s *Service) search(ctx context.Context, r *Request, stop func([]Scored) bool) ([]Scored, error) {
+func (s *Service) search(ctx context.Context, r *Request, custom string, stop func([]Scored) bool) ([]Scored, error) {
 	p, cfg, err := s.prowlarr(ctx)
 	if err != nil {
 		return nil, err
@@ -268,7 +279,11 @@ func (s *Service) search(ctx context.Context, r *Request, stop func([]Scored) bo
 	seen := map[string]bool{}
 	var firstErr error
 	ok := false
-	for _, q := range Queries(w) {
+	queries := Queries(w)
+	if custom != "" {
+		queries = []string{custom}
+	}
+	for _, q := range queries {
 		rs, err := p.Search(ctx, q, cfg.categoriesFor(r.MediaType))
 		if err != nil {
 			if firstErr == nil {
@@ -354,7 +369,7 @@ func (s *Service) searchOne(ctx context.Context, r *Request) {
 		}
 		return nil
 	}
-	ranked, err := s.search(ctx, r, func(rs []Scored) bool { return pick(rs) != nil })
+	ranked, err := s.search(ctx, r, "", func(rs []Scored) bool { return pick(rs) != nil })
 	var rel *Scored
 	if err == nil {
 		rel = pick(ranked)
@@ -564,7 +579,7 @@ func (s *Service) findRelease(ctx context.Context, r *Request, guid string) (*Re
 			return rel, nil
 		}
 	}
-	if _, err := s.Releases(ctx, r); err != nil {
+	if _, err := s.Releases(ctx, r, ""); err != nil {
 		return nil, err
 	}
 	s.cacheMu.Lock()

@@ -178,7 +178,7 @@ export type Release = {
   recommended: boolean
 }
 
-export type ReleaseList = { items: Release[]; wanted_language: string }
+export type ReleaseList = { items: Release[]; query: string; wanted_language: string }
 
 /** GET /requests/downloads/status */
 export type ClientStatus = {

@@ -198,6 +198,11 @@ books the clean title (no edition words, no subtitle) with the author's surname,
 then series and volume number (`Das NEINhorn 2`); manga and comics `title volume` (if a volume is set)
 then `title`. Hits are merged by GUID. The worker stops at the first query that has a release it would grab;
 the manual list (`GET /requests/{id}/releases`) runs all of them.
+With `?q=` (trimmed, at most 200 characters; staff only like the rest of the endpoint) the manual list asks
+Prowlarr with exactly that query (same categories) and only once, and scores the results against the request
+as usual. The response carries `query`, the first generated query, which the release sheet prefills in its
+search field. Grabbing from a custom search uses the normal manual grab. The sheet lists rejected releases in
+a collapsed "Rejected" group; they can be picked, too.
 
 A request made from a series (request missing, one volume, extras, watcher) stores the volume's own title
 where the metadata knows it, and the series name in `requests.series` (the web UI shows "Series · Vol. N").

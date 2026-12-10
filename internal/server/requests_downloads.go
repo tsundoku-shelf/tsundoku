@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -131,7 +132,12 @@ func (a *requestsAPI) releases(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ranked, err := a.dl.Releases(r.Context(), req)
+	custom := strings.TrimSpace(r.URL.Query().Get("q"))
+	if utf8.RuneCountInString(custom) > 200 {
+		writeError(w, http.StatusBadRequest, "the query is too long (200 characters at most)")
+		return
+	}
+	ranked, err := a.dl.Releases(r.Context(), req, custom)
 	if err != nil {
 		serviceError(w, err)
 		return
@@ -150,7 +156,7 @@ func (a *requestsAPI) releases(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, j)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": out, "wanted_language": requests.LanguageCode(a.dl.Wanted(r.Context(), req).Language)})
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "query": a.dl.AutoQuery(r.Context(), req), "wanted_language": requests.LanguageCode(a.dl.Wanted(r.Context(), req).Language)})
 }
 
 // safeInfoURL keeps only web addresses; the page links to it.

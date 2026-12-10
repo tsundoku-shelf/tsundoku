@@ -237,3 +237,35 @@ func TestDownloadFlowThroughAPI(t *testing.T) {
 	librarian.mustDo("POST", "/api/v1/requests/"+rid+"/remove", "", http.StatusConflict)
 	librarian.mustDo("POST", "/api/v1/requests/"+rid+"/remove", `{"bogus":1}`, http.StatusBadRequest)
 }
+
+func TestCustomReleaseSearch(t *testing.T) {
+	_, admin, librarian, _, reader := metadataFixture(t)
+	var mu sync.Mutex
+	var queries []string
+	prow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		queries = append(queries, r.URL.Query().Get("query"))
+		mu.Unlock()
+		io.WriteString(w, `[{"guid":"g-1","title":"Dune - Frank Herbert [EPUB]","indexer":"Books","protocol":"torrent","size":2097152,"seeders":30,"magnetUrl":"magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","categories":[{"id":7020}]}]`)
+	}))
+	t.Cleanup(prow.Close)
+	admin.mustDo("PUT", "/api/v1/requests/prowlarr", `{"base_url":"`+prow.URL+`","api_key":"pkey","enabled":true}`, http.StatusOK)
+	made := decodeJSON[createResp](t, librarian.mustDo("POST", "/api/v1/requests", dune, http.StatusCreated))
+	rid := itoa(made.Request.ID)
+
+	reader.mustDo("GET", "/api/v1/requests/"+rid+"/releases?q=x", "", http.StatusForbidden)
+	librarian.mustDo("GET", "/api/v1/requests/"+rid+"/releases?q="+strings.Repeat("a", 201), "", http.StatusBadRequest)
+
+	var out struct {
+		Items []struct{ GUID string } `json:"items"`
+		Query string                  `json:"query"`
+	}
+	if err := json.Unmarshal(librarian.mustDo("GET", "/api/v1/requests/"+rid+"/releases?q=%20dune%20frank%20%20", "", http.StatusOK).Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(queries) != 1 || queries[0] != "dune frank" || len(out.Items) != 1 || out.Query == "" {
+		t.Fatalf("queries %q, out %+v", queries, out)
+	}
+}
