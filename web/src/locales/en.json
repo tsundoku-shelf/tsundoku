@@ -902,7 +902,9 @@
       "searching": "Searching…",
       "noProviders": "No metadata source is enabled for this type. An admin can switch some on under Metadata.",
       "none": "Nothing found for “{{q}}”.",
-      "failed": "No answer from: {{names}}."
+      "failed": "No answer from: {{names}}.",
+      "noneTitle": "Nothing found",
+      "noProvidersTitle": "No metadata source"
     },
     "hit": {
       "inLibrary": "Already on the shelf",
@@ -1051,7 +1053,7 @@
       "title": "Pick a release",
       "subtitle": "{{count}} hits at the indexers",
       "searching": "Asking the indexers…",
-      "none": "Nothing found. Try again later or check the search categories.",
+      "none": "Try your own search text in the field above.",
       "recommended": "Recommended",
       "download": "Download",
       "filters": "Filter releases",
@@ -1100,7 +1102,8 @@
         "pl": "Polish",
         "multi": "Multi"
       },
-      "info": "Info page"
+      "info": "Info page",
+      "noneTitle": "No releases found"
     },
     "error": {
       "not_configured": "Prowlarr is not set up or switched off. An admin can do that under Download settings.",
@@ -1190,6 +1193,17 @@
       "hint": "Not counted as missing",
       "label": "Special volume",
       "labelDate": "Special volume · {{date}}"
+    },
+    "notice": {
+      "errorTitle": "That did not work",
+      "settings": "Download settings",
+      "noProwlarrTitle": "Prowlarr is not set up",
+      "noProwlarr": "Without Prowlarr, Tsundoku cannot search for releases.",
+      "noProwlarrAsk": "Please ask an admin to set up Prowlarr.",
+      "noClientTitle": "No download client",
+      "noClient": "Switch on a download client for this kind of release (torrent or usenet) in the download settings.",
+      "noClientAsk": "Please ask an admin to switch on a download client for this kind of release.",
+      "unreachableTitle": "Indexers not reachable"
     }
   },
   "metadata": {

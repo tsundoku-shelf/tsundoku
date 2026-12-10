@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ApiError, api, type User } from '../api'
 import { ClientLogo } from '../components/ClientLogo'
+import { Notice, type NoticeIcon } from '../components/Notice'
 import { Searching } from '../components/Searching'
 import { Sheet } from '../components/Sheet'
 import { segStyle } from '../components/seg'
@@ -127,7 +128,7 @@ export default function Requests({ user }: { user: User }) {
           </button>
         </form>
 
-        {searched ? <Results search={searched} onClose={() => setSearched(null)} /> : <RequestsList staff={staff} />}
+        {searched ? <Results search={searched} onClose={() => setSearched(null)} /> : <RequestsList staff={staff} admin={admin} />}
       </main>
       {staff && (
         <aside className="req-aside">
@@ -244,9 +245,21 @@ function Results({ search, onClose }: { search: { q: string; type: TypeChoice };
         </button>
       </div>
       {q.isPending && <Searching label={t('req.results.searching')} shape="hit" rows={6} />}
-      {q.isError && <p className="error">{errorText(t, q.error)}</p>}
-      {data && data.providers === 0 && <p className="muted">{t('req.results.noProviders')}</p>}
-      {data && data.providers > 0 && data.items.length === 0 && <p className="muted">{t('req.results.none', { q: search.q })}</p>}
+      {q.isError && (
+        <Notice icon="offline" alert title={t('req.notice.errorTitle')} actions={<RetryButton onClick={() => q.refetch()} />}>
+          {errorText(t, q.error)}
+        </Notice>
+      )}
+      {data && data.providers === 0 && (
+        <Notice icon="plug" title={t('req.results.noProvidersTitle')}>
+          {t('req.results.noProviders')}
+        </Notice>
+      )}
+      {data && data.providers > 0 && data.items.length === 0 && (
+        <Notice icon="search" title={t('req.results.noneTitle')}>
+          {t('req.results.none', { q: search.q })}
+        </Notice>
+      )}
       {data && data.failed.length > 0 && <p className="muted small">{t('req.results.failed', { names: data.failed.join(', ') })}</p>}
       {data && all.length > 0 && (
         <div className="req-filter">
@@ -402,7 +415,7 @@ function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeCho
   )
 }
 
-function RequestsList({ staff }: { staff: boolean }) {
+function RequestsList({ staff, admin }: { staff: boolean; admin: boolean }) {
   const { t } = useTranslation()
   const [filter, setFilter] = useState<RequestFilter>('open')
   const [clearing, setClearing] = useState(false)
@@ -443,7 +456,7 @@ function RequestsList({ staff }: { staff: boolean }) {
       <ul className="req-rows">
         {q.data?.items.map((r) => (
           <li key={r.id}>
-            <RequestRow item={r} staff={staff} />
+            <RequestRow item={r} staff={staff} admin={admin} />
           </li>
         ))}
       </ul>
@@ -562,7 +575,7 @@ function MenuItem({ icon, onClick, children, danger }: { icon: string; onClick: 
   )
 }
 
-function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
+function RequestRow({ item: r, staff, admin }: { item: RequestItem; staff: boolean; admin: boolean }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const [denying, setDenying] = useState(false)
@@ -772,7 +785,7 @@ function RequestRow({ item: r, staff }: { item: RequestItem; staff: boolean }) {
       </div>
       {denying && <DenySheet item={r} onClose={() => setDenying(false)} onDone={done} />}
       {details && <DetailsSheet item={r} onClose={() => setDetails(false)} />}
-      {picking && <ReleaseSheet item={r} onClose={() => setPicking(false)} onDone={done} />}
+      {picking && <ReleaseSheet item={r} admin={admin} onClose={() => setPicking(false)} onDone={done} />}
       {removing && <RemoveSheet item={r} onClose={() => setRemoving(false)} onDone={done} />}
     </article>
   )
@@ -934,7 +947,7 @@ const REASONS: [string, string][] = [
 const reasonText = (t: TFunction, why: string) => t(`req.releases.reason.${REASONS.find(([p]) => why.startsWith(p))?.[1] ?? 'other'}`)
 
 /** The releases the indexers have for a request, best first; the librarian or admin picks one. */
-function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: () => void; onDone: () => void }) {
+function ReleaseSheet({ item, admin, onClose, onDone }: { item: RequestItem; admin: boolean; onClose: () => void; onDone: () => void }) {
   const { t, i18n } = useTranslation()
   // custom is the query the librarian searched for; null is the automatic search.
   const [custom, setCustom] = useState<string | null>(null)
@@ -1008,6 +1021,7 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
           </button>
         )}
       </form>
+      {chips.length > 0 && (
       <section className="sheet-sec req-rel-filters" aria-label={t('req.releases.filters')}>
         <div className="chips">
           {chips.map((c) => (
@@ -1017,14 +1031,19 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
           ))}
         </div>
       </section>
+      )}
       {q.isFetching && (
         <section className="sheet-sec">
           <Searching label={t('req.releases.searching')} shape="release" rows={5} />
         </section>
       )}
-      {q.isError && <p className="error sheet-sec">{requestErrorText(t, q.error)}</p>}
+      {q.isError && !q.isFetching && <ReleaseError error={q.error} admin={admin} onRetry={() => q.refetch()} />}
       {grab.isError && <p className="error sheet-sec">{requestErrorText(t, grab.error)}</p>}
-      {q.data && !q.isFetching && all.length === 0 && <p className="muted sheet-sec">{t('req.releases.none')}</p>}
+      {q.data && !q.isFetching && all.length === 0 && (
+        <Notice icon="search" title={t('req.releases.noneTitle')}>
+          {t('req.releases.none')}
+        </Notice>
+      )}
       {q.data && !q.isFetching && all.length > 0 && shown.length === 0 && <p className="muted sheet-sec">{t('req.releases.hidden')}</p>}
       {q.data && !q.isFetching && (
         <>
@@ -1051,6 +1070,47 @@ function ReleaseSheet({ item, onClose, onDone }: { item: RequestItem; onClose: (
       )}
       {q.data && all.length > 0 && <p className="muted small sheet-sec req-rel-foot">{t('req.releases.footer')}</p>}
     </Sheet>
+  )
+}
+
+function RetryButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <button type="button" className="btn" onClick={onClick}>
+      {t('loadError.retry')}
+    </button>
+  )
+}
+
+/** The release search failed: a notice that says what is missing and, where it helps, how to fix it. */
+function ReleaseError({ error, admin, onRetry }: { error: unknown; admin: boolean; onRetry: () => void }) {
+  const { t } = useTranslation()
+  const code = error instanceof ApiError ? error.code : undefined
+  const settings = admin && (
+    <Link to="/admin/downloads" className="btn primary">
+      {t('req.notice.settings')}
+    </Link>
+  )
+  if (code === 'not_configured') {
+    return (
+      <Notice icon="plug" title={t('req.notice.noProwlarrTitle')} actions={settings}>
+        {admin ? t('req.notice.noProwlarr') : t('req.notice.noProwlarrAsk')}
+      </Notice>
+    )
+  }
+  if (code === 'no_client') {
+    return (
+      <Notice icon="plug" title={t('req.notice.noClientTitle')} actions={settings}>
+        {admin ? t('req.notice.noClient') : t('req.notice.noClientAsk')}
+      </Notice>
+    )
+  }
+  const icon: NoticeIcon = code === 'unreachable' ? 'offline' : 'warn'
+  const known = code && ['unreachable', 'unauthorized', 'not_found', 'bad_response', 'failed'].includes(code)
+  return (
+    <Notice icon={icon} alert title={t(code === 'unreachable' ? 'req.notice.unreachableTitle' : 'req.notice.errorTitle')} actions={<>{code === 'unauthorized' ? settings : null}<RetryButton onClick={onRetry} /></>}>
+      {known ? t(`req.error.${code}`) : errorText(t, error)}
+    </Notice>
   )
 }
 
