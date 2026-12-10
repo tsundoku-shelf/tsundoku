@@ -17,6 +17,7 @@ import { useLibrarySort } from '../components/useLibrarySort'
 import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
 import { useLibrarySearch } from '../components/useLibrarySearch'
 import { BackButton } from './BackButton'
+import { LoadError } from '../components/LoadError'
 
 /** One library: series bundles and standalone volumes mixed, wrapped onto shelves (or, with ?view=authors, its authors on shelves). All of it is loaded at once and rendered virtually. */
 export default function LibraryView() {
@@ -43,15 +44,16 @@ export default function LibraryView() {
   // Wait for the saved order, so the shelves are not loaded twice.
   const q = useQuery({ ...libraryItemsQuery(id, sort.sort, sort.order), enabled: sort.ready })
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
+  const retry = q.refetch
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
     () => [
       {
         key: id,
         items: q.data,
-        note: q.isError && !q.data ? <p className="error">{t('errors.network')}</p> : q.data?.length === 0 ? <p className="muted">{t('library.empty')}</p> : undefined,
+        note: q.isError && !q.data ? <LoadError onRetry={() => void retry()} /> : q.data?.length === 0 ? <p className="muted">{t('library.empty')}</p> : undefined,
       },
     ],
-    [id, q.data, q.isError, t],
+    [id, q.data, q.isError, retry, t],
   )
 
   if (libs.data && !lib) return <Navigate to="/library" replace />

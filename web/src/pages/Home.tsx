@@ -11,6 +11,7 @@ import { Cover } from '../components/shelf/Cover'
 import { useWidth } from '../components/shelf/rows'
 import { ShelfBoard } from '../components/shelf/ShelfBoard'
 import { COMPACT_QUERY, useMedia } from '../components/shelf/spines'
+import { LoadError } from '../components/LoadError'
 
 function greetingKey(hour: number) {
   return hour < 11 ? 'morning' : hour < 18 ? 'day' : 'evening'
@@ -120,7 +121,7 @@ export default function Home({ user }: { user: User }) {
                 </Link>
               </div>
               {recent.data && recent.data.length === 0 && <p className="muted">{t('home.nothingNew')}</p>}
-              {recent.isError && <p className="error">{t('errors.network')}</p>}
+              {recent.isError && <LoadError onRetry={() => void recent.refetch()} />}
               {fresh && fresh.length > 0 && (
                 <div className="shelf new-shelf">
                   <div className="shelf-scroll" role="group" aria-label={t('home.new')}>

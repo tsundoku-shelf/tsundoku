@@ -8,6 +8,7 @@ import { fitItem, itemKey, itemSize, libraryEntry, volumeEntry, type LibraryItem
 import { Shelves } from './shelf/Shelf'
 import type { ShelfEntry } from './shelf/Shelf'
 import { useLoadMore } from './useLoadMore'
+import { LoadError } from './LoadError'
 
 const PAGE = 30
 
@@ -129,7 +130,7 @@ export function SearchResults({ q, library, kind }: { q: string; library?: numbe
   )
   const bookSize = useCallback((b: Book, compact: boolean) => itemSize({ type: 'book', book: b }, compact), [])
 
-  if (query.isError) return <p className="error">{t('errors.network')}</p>
+  if (query.isError) return <LoadError onRetry={() => void query.refetch()} />
   if (!query.data) return <div className="shelf-skeleton" aria-busy />
 
   const empty = (last?.series.total ?? 0) === 0 && (last?.books.total ?? 0) === 0

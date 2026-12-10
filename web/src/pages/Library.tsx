@@ -12,6 +12,7 @@ import { LibrarySort } from '../components/LibrarySort'
 import { useLibrarySort } from '../components/useLibrarySort'
 import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
 import { useLibrarySearch } from '../components/useLibrarySearch'
+import { LoadError } from '../components/LoadError'
 
 const KINDS: Lib['kind'][] = ['book', 'manga', 'comic']
 
@@ -34,12 +35,12 @@ export default function Library() {
   const sort = useLibrarySort('all')
   const lists = useQueries({
     queries: shown.map((l) => ({ ...libraryItemsQuery(l.id, sort.sort, sort.order), enabled: sort.ready })),
-    combine: (rs) => rs.map((r) => ({ items: r.data, error: r.isError })),
+    combine: (rs) => rs.map((r) => ({ items: r.data, error: r.isError, retry: () => void r.refetch() })),
   })
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
     () =>
       shown.map((l, i) => {
-        const { items, error } = lists[i] ?? {}
+        const { items, error, retry } = lists[i] ?? {}
         return {
           key: l.id,
           label: l.name,
@@ -54,7 +55,7 @@ export default function Library() {
               </Link>
             </div>
           ),
-          note: error && !items ? <p className="error">{t('errors.network')}</p> : items?.length === 0 ? <p className="muted">{t('library.empty')}</p> : undefined,
+          note: error && !items ? <LoadError onRetry={retry} /> : items?.length === 0 ? <p className="muted">{t('library.empty')}</p> : undefined,
         }
       }),
     [shown, lists, t],
@@ -80,7 +81,7 @@ export default function Library() {
           </div>
         )}
       </div>
-      {libs.isError && <p className="error">{t('errors.network')}</p>}
+      {libs.isError && <LoadError onRetry={() => void libs.refetch()} />}
       {libs.data?.length === 0 && (
         <p className="muted">
           {admin ? t('home.noLibrariesAdmin') : t('home.noLibraries')}

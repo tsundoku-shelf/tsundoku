@@ -4,6 +4,7 @@ import { api, type DictionaryStatus } from '../api'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatSize } from '../requests'
 import { errorText } from './errors'
+import { LoadError } from '../components/LoadError'
 
 const key = ['dictionaries']
 
@@ -23,7 +24,7 @@ export default function DictionarySettings() {
           <span className="page-meta">{t('dictionary.intro')}</span>
         </div>
       </div>
-      {list.isError && <p className="error">{t('errors.network')}</p>}
+      {list.isError && <LoadError onRetry={() => void list.refetch()} />}
       {list.data && (
         <section className="card" aria-labelledby="dict-langs">
           <div className="card-head">

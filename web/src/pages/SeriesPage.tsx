@@ -21,6 +21,7 @@ import { CheckIcon, DownloadIcon, PencilIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
+import { LoadError } from '../components/LoadError'
 
 /** The volume to read next: the one last read if unfinished, else the first unread, else the first. */
 function nextToRead(books: Book[]): { book: Book; resume: boolean } | null {
@@ -282,9 +283,8 @@ export default function SeriesPage() {
           )}
         </AnimatePresence>
       )}
-      {q.isError && (
-        <p className="error">{q.error instanceof ApiError && q.error.status === 404 ? t('library.notFound') : t('errors.network')}</p>
-      )}
+      {q.isError &&
+        (q.error instanceof ApiError && q.error.status === 404 ? <LoadError kind="notFound" message={t('library.notFound')} /> : <LoadError onRetry={() => void q.refetch()} />)}
       <div ref={box} className="shelves">
         {rows.map((row, i) => {
           const range = rangeLabel(row)

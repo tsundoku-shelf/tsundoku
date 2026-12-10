@@ -2168,5 +2168,22 @@
       "action": "Zur Bibliothek"
     },
     "banner": "Du bist offline. Auf diesem Gerät gespeicherte Bücher kannst du weiterlesen."
+  },
+  "serverDown": {
+    "title": "Keine Verbindung zum Server",
+    "body": "Tsundoku kann den Server gerade nicht erreichen. Vielleicht startet er gerade neu, oder dein Gerät ist offline.",
+    "checking": "Verbinde …",
+    "offline": "Dein Gerät ist offline. Sobald es wieder online ist, geht es von selbst weiter.",
+    "countdown": "Nächster Versuch in {{n}} s",
+    "waiting": "Nächster automatischer Versuch folgt gleich.",
+    "retry": "Jetzt erneut versuchen",
+    "hint": "Tipp: Bücher, die du auf diesem Gerät speicherst, kannst du auch ohne Server lesen."
+  },
+  "splash": {
+    "loading": "Lädt …"
+  },
+  "loadError": {
+    "retry": "Erneut versuchen",
+    "notFound": "Hier wurde nichts gefunden."
   }
 }

@@ -2168,5 +2168,22 @@
       "action": "Browse the library"
     },
     "banner": "You are offline. Books saved on this device can still be read."
+  },
+  "serverDown": {
+    "title": "Can't reach the server",
+    "body": "Tsundoku cannot reach the server right now. It may be restarting, or your device is offline.",
+    "checking": "Connecting…",
+    "offline": "Your device is offline. As soon as it is back online, this continues on its own.",
+    "countdown": "Next attempt in {{n}} s",
+    "waiting": "Trying again automatically soon.",
+    "retry": "Try again now",
+    "hint": "Tip: books you save on this device can also be read without the server."
+  },
+  "splash": {
+    "loading": "Loading…"
+  },
+  "loadError": {
+    "retry": "Try again",
+    "notFound": "Nothing found here."
   }
 }
