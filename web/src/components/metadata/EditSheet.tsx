@@ -30,7 +30,7 @@ export function EditSheet({ type, id, title, onClose, stacked = false }: { type:
   const guard = useRef<() => boolean>(() => true)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   return (
-    <Sheet open headerExtra={<span ref={setSlot} className="sheet-head-slot" />} title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} stacked={stacked} onClose={() => guard.current() && onClose()}>
+    <Sheet open headerExtra={<span ref={setSlot} className="sheet-head-slot" />} title={t(type === 'series' ? 'metadata.edit.titleSeries' : 'metadata.edit.titleBook')} subtitle={title} stacked={stacked} className="edit-sheet" onClose={() => guard.current() && onClose()}>
       {entry.isPending && <p className="muted" aria-busy>{t('library.loading')}</p>}
       {entry.isError && <p className="error">{errorText(t, entry.error)}</p>}
       {entry.data && <EditForm type={type} id={id} title={title} initial={entry.data} onClose={onClose} guardRef={guard} slot={slot} />}
@@ -187,86 +187,89 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
 
   return (
     <>
-      <ProviderStrip matches={entry.matches ?? []} onIdentify={() => setIdentify(true)} onRefresh={() => once(() => refresh.mutateAsync().catch(() => undefined))} refreshing={refresh.isPending} />
-      {(note || (refresh.error instanceof ApiError && refresh.error.status === 409)) && (
-        <p className="prov-note small">
-          {note && <span role="status" className="ok">{note}</span>}
-          {refresh.error instanceof ApiError && refresh.error.status === 409 && <span className="error">{t('metadata.noProvider')}</span>}
-        </p>
-      )}
-
-      {run && (
-        <MatchProgress
-          key={run.nonce}
-          type={type}
-          id={id}
-          run={run}
-          result={result}
-          slot={slot}
-          onResult={matched}
-          onRetry={() => {
-            once(() => refresh.mutateAsync().catch(() => undefined))
-            setResult(null)
-            setRun({ ...run, nonce: run.nonce + 1 })
-          }}
-        />
-      )}
-
-      <fieldset className="edit-group edit-pics">
-        <legend>{t(type === 'series' ? 'metadata.edit.picturesTitle' : 'metadata.edit.coverFileTitle')}</legend>
-        <div className="pics">
-          <div className="pic-col pic-cover">
-            <div className="pic-frame pic-frame-cover">
-              <Cover src={entry.cover_url} title={title} />
-              <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) once(() => upload.mutateAsync(f).catch(() => undefined)); e.target.value = '' }} />
-              <ChangeMenu label={t('metadata.edit.coverChange')} disabled={upload.isPending || reset.isPending} items={coverItems} />
-            </div>
-            <div className="pic-cap">
-              <span className="pic-cap-title">{t('metadata.edit.cover')}</span>
-              <Origin origin={entry.origins.cover} providers={entry.search_providers} />
-              {result?.cover && run && <FreshMark provider={run.providerName} />}
-            </div>
-            {upload.error && <p className="error small">{upload.error instanceof ApiError && upload.error.status === 400 ? upload.error.message : errorText(t, upload.error)}</p>}
-          </div>
-          {type === 'series' ? entry.banner && <BannerSection id={id} title={String(form.title || title)} banner={entry.banner} /> : <FileSection id={id} />}
+      <aside className="edit-side">
+        <div className="side-prov">
+          <ProviderStrip matches={entry.matches ?? []} onIdentify={() => setIdentify(true)} onRefresh={() => once(() => refresh.mutateAsync().catch(() => undefined))} refreshing={refresh.isPending} />
+          {(note || (refresh.error instanceof ApiError && refresh.error.status === 409)) && (
+            <p className="prov-note small">
+              {note && <span role="status" className="ok">{note}</span>}
+              {refresh.error instanceof ApiError && refresh.error.status === 409 && <span className="error">{t('metadata.noProvider')}</span>}
+            </p>
+          )}
         </div>
-      </fieldset>
-
-      <form
-        id="edit-form"
-        className="edit-form"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit()
-        }}
-      >
-        {GROUPS[type].map((g) => (
-          <fieldset key={g.id} className="edit-group">
-            <legend>{t(`metadata.edit.group.${g.id}`)}</legend>
-            <div className="edit-grid">
-              {g.fields.map((d) => (
-                <FieldRow
-                  key={d.name}
-                  def={d}
-                  value={form[d.name]}
-                  onChange={(v) => set(d.name, v)}
-                  origin={entry.origins[d.name]}
-                  providers={entry.search_providers}
-                  locked={locked.includes(d.name)}
-                  onLock={() => toggle(d.name)}
-                  onReset={canReset(d.name) ? () => askReset(d.name) : undefined}
-                  resetting={reset.isPending}
-                  error={errors[d.name]}
-                  fresh={freshOf(d.name)}
-                  roles={entry.roles}
-                />
-              ))}
+        <fieldset className="edit-group edit-pics">
+          <legend>{t(type === 'series' ? 'metadata.edit.picturesTitle' : 'metadata.edit.coverFileTitle')}</legend>
+          <div className="pics">
+            <div className="pic-col pic-cover">
+              <div className="pic-frame pic-frame-cover">
+                <Cover src={entry.cover_url} title={title} />
+                <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) once(() => upload.mutateAsync(f).catch(() => undefined)); e.target.value = '' }} />
+                <ChangeMenu label={t('metadata.edit.coverChange')} disabled={upload.isPending || reset.isPending} items={coverItems} />
+              </div>
+              <div className="pic-cap">
+                <span className="pic-cap-title">{t('metadata.edit.cover')}</span>
+                <Origin origin={entry.origins.cover} providers={entry.search_providers} />
+                {result?.cover && run && <FreshMark provider={run.providerName} />}
+              </div>
+              {upload.error && <p className="error small">{upload.error instanceof ApiError && upload.error.status === 400 ? upload.error.message : errorText(t, upload.error)}</p>}
             </div>
-          </fieldset>
-        ))}
-      </form>
-      {showFailure && <p className="error" role="alert">{failure instanceof ApiError && failure.status < 500 && failure.status !== 429 ? failure.message : errorText(t, failure)}</p>}
+            {type === 'series' ? entry.banner && <BannerSection id={id} title={String(form.title || title)} banner={entry.banner} /> : <FileSection id={id} />}
+          </div>
+        </fieldset>
+      </aside>
+      <div className="edit-main">
+        {run && (
+          <MatchProgress
+            key={run.nonce}
+            type={type}
+            id={id}
+            run={run}
+            result={result}
+            slot={slot}
+            onResult={matched}
+            onRetry={() => {
+              once(() => refresh.mutateAsync().catch(() => undefined))
+              setResult(null)
+              setRun({ ...run, nonce: run.nonce + 1 })
+            }}
+          />
+        )}
+        <form
+          id="edit-form"
+          className="edit-form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            submit()
+          }}
+        >
+          {GROUPS[type].map((g) => (
+            <fieldset key={g.id} className="edit-group">
+              <legend>{t(`metadata.edit.group.${g.id}`)}</legend>
+              <div className="edit-grid">
+                {g.fields.map((d) => (
+                  <FieldRow
+                    key={d.name}
+                    def={d}
+                    value={form[d.name]}
+                    onChange={(v) => set(d.name, v)}
+                    origin={entry.origins[d.name]}
+                    providers={entry.search_providers}
+                    locked={locked.includes(d.name)}
+                    onLock={() => toggle(d.name)}
+                    onReset={canReset(d.name) ? () => askReset(d.name) : undefined}
+                    resetting={reset.isPending}
+                    error={errors[d.name]}
+                    fresh={freshOf(d.name)}
+                    roles={entry.roles}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </form>
+        {showFailure && <p className="error" role="alert">{failure instanceof ApiError && failure.status < 500 && failure.status !== 429 ? failure.message : errorText(t, failure)}</p>}
+      </div>
       {/* The footer is part of the sheet, rendered in place to share the form's state. */}
       <div className="sheet-foot-slot">
         {dirty && (

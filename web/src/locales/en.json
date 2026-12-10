@@ -1468,7 +1468,8 @@
       "strip": {
         "matched": "Matched with: {{providers}}",
         "none": "Not matched with a provider yet",
-        "last": "Last matched {{relative}}"
+        "last": "Last matched {{relative}}",
+        "refresh": "Refresh"
       },
       "picturesTitle": "Pictures",
       "coverFileTitle": "Cover and file",

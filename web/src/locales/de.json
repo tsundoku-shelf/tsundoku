@@ -1468,7 +1468,8 @@
       "strip": {
         "matched": "Zugeordnet: {{providers}}",
         "none": "Noch keinem Anbieter zugeordnet",
-        "last": "Zuletzt abgeglichen {{relative}}"
+        "last": "Zuletzt abgeglichen {{relative}}",
+        "refresh": "Aktualisieren"
       },
       "picturesTitle": "Bilder",
       "coverFileTitle": "Cover und Datei",

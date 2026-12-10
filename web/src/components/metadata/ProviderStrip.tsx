@@ -27,6 +27,7 @@ export function ProviderStrip({ matches, onIdentify, onRefresh, refreshing }: { 
       </button>
       <button type="button" className="btn icon prov-strip-refresh" onClick={onRefresh} disabled={refreshing} aria-label={t('metadata.refresh')} title={t('metadata.refresh')}>
         {refreshing ? <Spinner /> : <RefreshIcon />}
+        <span>{t('metadata.edit.strip.refresh')}</span>
       </button>
     </div>
   )
