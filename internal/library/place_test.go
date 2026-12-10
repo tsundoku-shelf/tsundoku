@@ -67,3 +67,28 @@ func TestNameKeyIgnoresLookalikes(t *testing.T) {
 		}
 	}
 }
+
+func TestIsOneShot(t *testing.T) {
+	for _, c := range []struct {
+		books        int
+		status       string
+		total        int
+		stem, series string
+		want         bool
+	}{
+		{1, "ended", 0, "x", "Y", true},
+		{1, "cancelled", 5, "x", "Y", true},
+		{1, "ongoing", 1, "Y", "Y", false},
+		{1, "hiatus", 0, "Y", "Y", false},
+		{1, "", 1, "x", "Y", true},
+		{1, "", 0, "Y", "y", true},
+		{1, "", 0, "Y 01", "Y", false},
+		{1, "", 3, "Y", "Y", false},
+		{2, "ended", 1, "Y", "Y", false},
+		{0, "ended", 1, "Y", "Y", false},
+	} {
+		if got := IsOneShot(c.books, c.status, c.total, c.stem, c.series); got != c.want {
+			t.Errorf("IsOneShot%+v = %v, want %v", c, got, c.want)
+		}
+	}
+}

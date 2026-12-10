@@ -201,6 +201,8 @@ export type Author = { id: number; name: string; role: string }
 export type Progress = { percent: number; updated_at: string }
 
 export type Series = {
+  /** The only volume of a one-shot (see the server's library.IsOneShot); only in shelf lists. The shelf shows it like a standalone volume. */
+  one_shot?: Book
   id: number
   library_id: number
   title: string

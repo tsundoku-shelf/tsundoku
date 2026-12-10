@@ -15,7 +15,7 @@ export type LibraryItem = { type: 'series'; series: Series; fit?: SpineFit } | {
 
 /** Narrows a long series to the row width (see fitSpines); other items are returned as they are. */
 export function fitItem(item: LibraryItem, width: number, compact: boolean): LibraryItem {
-  if (item.type !== 'series' || !width) return item
+  if (item.type !== 'series' || item.series.one_shot || !width) return item
   const m = shelfMetrics(compact)
   const fit = fitSpines(spineCount(item.series), width - m.pad, compact)
   return fit ? { ...item, fit } : item
@@ -36,7 +36,7 @@ function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, curren
 /** Upper bound of the item's width in px at the default shelf height, for packing rows. */
 export function itemSize(item: LibraryItem, compact = false) {
   const m = shelfMetrics(compact)
-  if (item.type === 'book') return m.cover
+  if (item.type === 'book' || item.series.one_shot) return m.cover
   const n = item.fit?.shown ?? spineCount(item.series)
   if (item.fit) return item.fit.w
   return Math.max(m.minItem, n * m.spine + (n - 1) * 3)
@@ -55,12 +55,22 @@ export function volumeNumber(n: number | null) {
 export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: number) => void, traces = true): ShelfEntry {
   if (item.type === 'series') {
     const s = item.series
+    const one = s.one_shot
+    if (one) {
+      // A one-shot stands like a standalone volume: its whole cover, which leads to the volume on the series page.
+      return {
+        key: itemKey(item),
+        width: COVER_WIDTH,
+        node: readCover(one, t, `/series/${s.id}?band=${one.id}`, false, traces, isRtl(one, s)),
+        tag: { title: s.title, wrap: true, text: one.authors?.[0]?.name || s.author || t('library.oneShot'), progress: one.progress?.percent },
+      }
+    }
     const n = item.fit?.shown ?? spineCount(s)
-        return {
+    return {
       key: itemKey(item),
       width: item.fit ? `${item.fit.w}px` : `max(var(--min-item), calc(${n} * var(--sw) + ${n - 1} * var(--spine-gap)))`,
       node: <SeriesBundle series={s} fit={item.fit} onOpen={() => open(s.id)} />,
-      tag: { title: s.title, text: t('library.volumes', { count: s.book_count }) },
+      tag: { title: s.title, wrap: n <= 2, text: t('library.volumes', { count: s.book_count }) },
     }
   }
   const b = item.book
@@ -68,7 +78,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
     key: itemKey(item),
     width: COVER_WIDTH,
     node: readCover(b, t, undefined, false, traces),
-    tag: { title: b.title, text: b.authors?.[0]?.name || b.format.toUpperCase(), progress: b.progress?.percent },
+    tag: { title: b.title, wrap: true, text: b.authors?.[0]?.name || b.format.toUpperCase(), progress: b.progress?.percent },
   }
 }
 
