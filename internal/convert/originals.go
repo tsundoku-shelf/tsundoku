@@ -167,18 +167,24 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 	if curPath != j.OutputPath {
 		return nil, fmt.Errorf("%w: the book's file is no longer the converted one", ErrConflict)
 	}
-	if _, err := os.Lstat(j.SourcePath); err == nil {
+	// A cleanup of a duplicate cover rewrote the file in place: the original replaces it.
+	inPlace := j.SourcePath == j.OutputPath
+	if _, err := os.Lstat(j.SourcePath); err == nil && !inPlace {
 		return nil, fmt.Errorf("%w: %q exists", ErrConflict, filepath.Base(j.SourcePath))
 	}
 	// Put the original back as a link or a synced copy; the backup goes after the database is updated.
-	if err := os.Link(j.BackupPath, j.SourcePath); err != nil {
+	if inPlace {
+		if err := copyFileSync(j.BackupPath, j.SourcePath); err != nil {
+			return nil, fmt.Errorf("putting the original back failed, nothing was changed: %w", err)
+		}
+	} else if err := os.Link(j.BackupPath, j.SourcePath); err != nil {
 		if err := copyFileSync(j.BackupPath, j.SourcePath); err != nil {
 			return nil, fmt.Errorf("putting the original back failed, nothing was changed: %w", err)
 		}
 	}
 	committed := false
 	defer func() {
-		if !committed {
+		if !committed && !inPlace {
 			os.Remove(j.SourcePath)
 		}
 	}()
@@ -200,7 +206,7 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?,
-		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, updated_at = datetime('now')
+		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, duplicate_cover = NULL, updated_at = datetime('now')
 		WHERE id = ?`, j.SourcePath, string(format), st.Size(), nullStr(hash), st.ModTime().UnixNano(), pages, *j.BookID); err != nil {
 		return nil, err
 	}
@@ -212,8 +218,10 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 	}
 	committed = true
 
-	if err := os.Remove(j.OutputPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		s.log().Warn("convert: removing the converted file failed", "path", j.OutputPath, "err", err)
+	if !inPlace {
+		if err := os.Remove(j.OutputPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			s.log().Warn("convert: removing the converted file failed", "path", j.OutputPath, "err", err)
+		}
 	}
 	if err := os.Remove(j.BackupPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		s.log().Warn("convert: removing the backup failed", "path", j.BackupPath, "err", err)

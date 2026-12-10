@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { api, ApiError, apiUpload, type BookFile } from '../../api'
+import { api, ApiError, apiUpload, type BookFile, type DupFinding } from '../../api'
+import { DuplicateCoverBookSheet } from '../DuplicateCovers'
 import { base as apiBase, bustCover, entryKey, useEntry, type MetadataEntry, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import '../../pages/conversions.css'
@@ -321,6 +322,8 @@ function FileSection({ id }: { id: number }) {
       void qc.invalidateQueries({ queryKey: ['libraries'] })
     },
   })
+  const dup = useQuery({ queryKey: ['book-dup', id], queryFn: () => api<{ finding: DupFinding | null; managed: boolean }>('GET', `/books/${id}/duplicate-cover`) })
+  const [dupOpen, setDupOpen] = useState(false)
   const f = info.data
   if (!f) return null
   const fmt = (x: string) => (x === 'kepub' ? 'KEPUB' : x.toUpperCase())
@@ -362,6 +365,22 @@ function FileSection({ id }: { id: number }) {
         </div>
       )}
       {managed && (f.needs_conversion || f.job) && <p className="muted small">{keep}</p>}
+      {dup.data?.finding && (
+        <>
+          <p className="cvh-fail-note dc-hint" role="status">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3l10 18H2zM12 10v5M12 18v.5" />
+            </svg>
+            {t('dupcover.fileHint')}
+          </p>
+          <div className="cvh-file-actions">
+            <button type="button" className="btn" onClick={() => setDupOpen(true)}>
+              {f.managed ? t('dupcover.removeOne') : t('dupcover.show')}
+            </button>
+          </div>
+        </>
+      )}
+      {dupOpen && <DuplicateCoverBookSheet bookId={id} title={f.file_name} keepDays={f.keep_days} managed={f.managed} onClose={() => setDupOpen(false)} />}
     </section>
   )
 }

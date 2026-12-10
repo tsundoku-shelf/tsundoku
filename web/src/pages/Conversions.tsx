@@ -213,9 +213,7 @@ function Row({ job: j, at, lang, library, open, onToggle, onRetry, onRestore, bu
         <b className="cvh-title">{j.book_title}</b>
         {sub && <span className="cvh-sub">{sub}</span>}
         <span className="cvh-meta">
-          <span className="chip accent">
-            {fmt(j.source_format)} → {fmt(j.target_format)}
-          </span>
+          <span className="chip accent">{j.kind === 'cover' ? t('dupcover.jobChip') : `${fmt(j.source_format)} → ${fmt(j.target_format)}`}</span>
           <span className={`chip ${tone}`}>
             {j.status === 'failed' && <AlertIcon />}
             {j.status === 'done' && <TickIcon size={13} />}
@@ -314,7 +312,11 @@ function RestoreDialog({ job: j, busy, error, onCancel, onConfirm }: { job: Conv
             <span className="cvh-cover" aria-hidden="true"><Cover src={j.cover_url} title={j.book_title} /></span>
             <span className="cvh-restore-names">
               <b>{j.book_title}</b>
-              <span className="cvh-mono">{j.source_name} <i>→</i> {j.source_name.replace(/\.[^.]+$/, '')}{j.target_format === 'kepub' ? '.kepub.epub' : `.${j.target_format}`}</span>
+              {j.kind === 'cover' ? (
+                <span className="cvh-mono">{j.source_name}</span>
+              ) : (
+                <span className="cvh-mono">{j.source_name} <i>→</i> {j.source_name.replace(/\.[^.]+$/, '')}{j.target_format === 'kepub' ? '.kepub.epub' : `.${j.target_format}`}</span>
+              )}
             </span>
           </div>
           <ul>

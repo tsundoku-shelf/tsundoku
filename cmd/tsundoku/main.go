@@ -106,6 +106,11 @@ func run() error {
 	if err := conv.Start(ctx); err != nil {
 		return err
 	}
+	// New and changed files are checked for a duplicate cover in the background; nothing is removed by it.
+	scans.AfterScan = func(ctx context.Context, libID int64) {
+		meta.AfterScan(ctx, libID)
+		conv.CheckAfterScan(ctx, libID)
+	}
 	// Organising a library (files moved to their template names, conversions queued) is started by hand.
 	org := &organise.Service{DB: database, DataDir: cfg.DataDir, Gate: gate, Convert: conv, Context: ctx}
 	// Approved requests are searched at the indexers, their releases handed to the download clients

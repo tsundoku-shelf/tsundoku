@@ -264,7 +264,7 @@ func (s *Service) swapLocked(ctx context.Context, t *task, out, dest, backup str
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?,
-		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, updated_at = datetime('now')
+		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, duplicate_cover = NULL, updated_at = datetime('now')
 		WHERE id = ?`, dest, format, outInfo.Size(), nullStr(hash), outInfo.ModTime().UnixNano(), pageArg, t.bookID); err != nil {
 		undo()
 		return err

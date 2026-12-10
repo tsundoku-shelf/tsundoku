@@ -346,7 +346,7 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 			       size_bytes = ?, file_hash = ?, mtime = ?, summary = ?, year = ?, release_date = ?,
 			       publisher = ?, language = ?, isbn = ?, age_rating = ?, has_cover = ?, scan_error = ?,
 			       cover_url = NULL, metadata_refreshed_at = NULL, updated_at = datetime('now'),
-			       writeback_fp = NULL, writeback_spec = NULL
+			       writeback_fp = NULL, writeback_spec = NULL, duplicate_cover = NULL
 			WHERE id = ?`,
 			series, it.path, format, title, number, pages, it.size,
 			nullStr(it.hash), it.mtime, nullStr(m.Summary), nullInt(year), nullStr(m.ReleaseDate),

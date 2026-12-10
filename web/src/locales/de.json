@@ -2262,5 +2262,38 @@
   "loadError": {
     "retry": "Erneut versuchen",
     "notFound": "Hier wurde nichts gefunden."
+  },
+  "dupcover": {
+    "title": "Doppelte Cover in {{name}}",
+    "subtitle": "Bilder, die doppelt in einer Datei stecken. Es wird nichts entfernt, bevor du bestätigst.",
+    "bookTitle": "Doppeltes Cover",
+    "safety": "Die Originaldatei wird zuerst gesichert und lässt sich im Konvertierungsverlauf wiederherstellen.",
+    "card_one": "{{count}} Buch mit doppeltem Cover",
+    "card_other": "{{count}} Bücher mit doppeltem Cover",
+    "check": "Prüfen",
+    "checking": "Prüfe Cover… {{done}} / {{total}}",
+    "running": "Entferne… {{done}} / {{total}}",
+    "remove": "Entfernen",
+    "show": "Anzeigen",
+    "removeOne": "Doppeltes Cover entfernen",
+    "removeSure_one": "Sicheren Fall entfernen ({{count}})",
+    "removeSure_other": "Die {{count}} sicheren Fälle entfernen",
+    "repoint": "Aktuelles Cover verwenden",
+    "removed": "Entfernt",
+    "none": "Keine doppelten Cover.",
+    "level": {
+      "same": "Gleiches Bild",
+      "different": "Verschiedene Bilder"
+    },
+    "pagesText": "Die Seiten {{pages}} stehen am Anfang und sehen aus wie das Cover. Eines bleibt:",
+    "repointText": "Die Titelseite zeigt noch ein älteres Bild als das Cover des Buchs. Sie zeigt danach das aktuelle Cover; es wird keine Seite entfernt.",
+    "page": "Seite {{page}}",
+    "oldCover": "Titelseite jetzt",
+    "currentCover": "Aktuelles Cover",
+    "keep": "Behalten",
+    "willGo": "Entfernen",
+    "keepLabel": "Welches Bild bleibt",
+    "fileHint": "Diese Datei enthält ihr Cover offenbar doppelt.",
+    "jobChip": "Doppeltes Cover entfernt"
   }
 }

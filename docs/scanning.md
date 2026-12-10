@@ -1,7 +1,8 @@
 # Library scanning
 
 The scanner keeps the database in sync with the files in each library folder. It never changes
-files, in *managed* or *read-only* libraries alike; renaming, converting ([conversion](conversion.md)) and
+files, in *managed* or *read-only* libraries alike (a duplicate cover is only *looked for*, see
+[below](#duplicate-covers)); renaming, converting ([conversion](conversion.md)) and
 writing metadata back ([metadata](metadata.md#writing-metadata-to-files)) are separate steps. Folders whose
 name starts with a dot are skipped, which includes the `.tsundoku-tmp` folder conversions work in.
 
@@ -61,6 +62,70 @@ Comic archives are opened by content, not extension, so a `.cbr` that is really 
 `10.jpg`).
 
 Thumbnails (400 px wide JPEG) are stored in `$TSUNDOKU_DATA_DIR/covers/`.
+
+## Duplicate covers
+
+Some files hold their cover twice: a tool prepended a new cover page to a CBZ, an earlier write-back added its
+own cover image while the old cover page stayed, or the same picture is simply the first two pages. Tsundoku
+finds these and, on request, removes the duplicate. **Finding** never changes a file and runs in every library;
+**removing** is never automatic and only happens in *managed* libraries.
+
+### Finding
+
+A scan resets `books.duplicate_cover` of every new or changed file to "not checked", and when it has finished a
+background check looks at the unchecked books of the library (one worker, reads only the first three pages). The
+result is stored on the book: empty if nothing was found, else the finding as JSON (level, action, the candidate
+pictures and which one stays by default). `POST /api/v1/libraries/{id}/duplicate-covers/check` runs the same
+check for files that were never looked at (add `?all=1` to forget earlier results first). It runs in the
+background; the progress is in `status` of the library list and of `GET .../duplicate-covers`.
+
+A finding has a **level**:
+
+- `same`: the pictures are the same. Page pictures are compared by a 64-bit dHash (grey, 9x8 grid, each cell
+  against its right neighbour). They are the same if the bytes are identical, or the aspect ratios are within
+  5 %, the Hamming distance is 4 or less and the mean colours and colourfulness are close (a black and white
+  print of a cover, or a flat page of another colour, is not a copy).
+- `different`: structurally a second cover, but the pictures differ. A person decides which one stays.
+
+| Format | `same` | `different` |
+|---|---|---|
+| CBZ, CBR, CB7 (reading order as in the reader: natural sort of the image names) | one of pages 2 and 3 shows the picture of page 1 | pages 1 and 2 have a similar shape and exactly one of them looks like a cover by name or place: named `cover` or `front`, in another folder than the other pages, or `000...` where the other pages are numbered differently |
+| EPUB (first three linear spine documents) | two picture pages (one image, at most 40 characters of other text) show the same picture: same file, same bytes or like above | the first two documents are picture pages and one is called cover; or the first document is a picture page with another picture than the manifest cover (cover-like name, similar shape): the page is then pointed at the current cover (`action: repoint`) and nothing is removed |
+
+CBR and CB7 are only reported, never rewritten. When in doubt nothing is flagged. A colour insert page, a title
+page that reprints the cover in black and white or a single frontispiece after the cover are not findings.
+
+### Removing
+
+`POST /api/v1/books/{id}/duplicate-cover/remove` (`{"keep": n}`, an index into the finding's pictures, default
+the finding's own choice) removes the other candidates; `POST /api/v1/libraries/{id}/duplicate-covers/remove`
+does it in the background for every `same` finding of a library with the default choice. `different` findings
+are only removed one by one, after a person looked at the pictures
+(`GET /api/v1/books/{id}/duplicate-cover/{n}/image` serves candidate `n` as a small JPEG). Librarians and admins;
+a librarian only reaches libraries assigned to them. A read-only library answers 400.
+
+The file is read again first and must still show the same finding (else 409, check again). Then:
+
+- **CBZ:** the page entries are left out and every other entry is copied as it is (compressed bytes, order).
+  `ComicInfo.xml` is edited in place: `PageCount` follows, `<Page Image="n">` entries of removed pages go and the
+  other indices move up. Nothing else in it changes.
+- **EPUB:** the spine entry and manifest item of the removed page go, so does its document, and its picture
+  unless another document or a stylesheet still uses it or it is the manifest cover. Links in the NCX, the
+  navigation document, the guide and other documents that pointed at the removed page now point at the kept one.
+  The OPF is edited in place.
+- The result is written to a temporary file in the library folder (fsync, permissions kept) and renamed over the
+  original.
+
+The cleanup is recorded in the [conversion history](conversion.md) as an entry of kind `cover` (format
+unchanged, `source_path` equals `output_path`). The original is kept under `<data dir>/originals` for the
+library's `originals_keep_days` and can be restored there like a conversion (with `0` nothing is kept and there
+is nothing to restore). The book keeps its ID; size, modification time, hash and page count are updated, the
+metadata write-back state is cleared, and the cover thumbnail follows the kept picture unless the cover comes
+from a metadata provider or an upload. A rescan sees no change.
+
+The library cards show "N books with a duplicate cover" with *Check* and *Remove*; *Remove* opens a list of the
+affected books with the candidate pictures side by side, the preselected one to keep and a choice for each book.
+The *File* section of a volume's edit sheet shows a hint and "Remove duplicate cover" for that book.
 
 ## From folders to series
 

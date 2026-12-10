@@ -117,6 +117,13 @@ backup file is gone; in the list `can_restore` also checks that the file exists)
 Library settings (`POST /api/v1/libraries`, `PATCH /api/v1/libraries/{id}`, returned by `GET`; admin; the naming templates are described [below](#naming-templates)):
 `convert_pdf` (bool, default `false`) and `originals_keep_days` (`-1`, `0` or up to 3650; default `30`).
 
+## Duplicate cover cleanups
+
+Removing a duplicate cover from a CBZ or EPUB ([scanning](scanning.md#duplicate-covers)) is recorded here as a
+job with `kind: "cover"` (conversions have `kind: "convert"`): it is `done` at once, the format stays, the
+original is kept like a converted one and `POST /api/v1/conversions/{id}/restore` puts it back in place. These
+entries are never queued, retried or run by the workers.
+
 ## Naming templates
 
 A managed library names the files it places (imports) and, on request, the files it already has with
