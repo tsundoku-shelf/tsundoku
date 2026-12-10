@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { lockScroll } from './scrollLock'
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
@@ -14,8 +15,7 @@ export function useModal(root: RefObject<HTMLElement | null>, onClose: () => voi
   useEffect(() => {
     const el = root.current
     const before = document.activeElement as HTMLElement | null
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlock = lockScroll()
     const items = () => [...(el?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((x) => x.offsetParent !== null)
     ;(items()[0] ?? el)?.focus()
     const onKey = (e: KeyboardEvent) => {
@@ -41,7 +41,7 @@ export function useModal(root: RefObject<HTMLElement | null>, onClose: () => voi
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
+      unlock()
       before?.focus?.()
     }
   }, [root])

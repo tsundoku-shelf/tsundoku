@@ -3,6 +3,7 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { CloseIcon } from './icons'
+import { lockScroll } from './scrollLock'
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
@@ -45,10 +46,9 @@ function Panel({ title, subtitle, headerExtra, onClose, children, footer, stacke
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     root.current?.focus()
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlock = lockScroll()
     return () => {
-      document.body.style.overflow = prev
+      unlock()
       before?.focus?.()
     }
   }, [])
