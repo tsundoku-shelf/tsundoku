@@ -24,6 +24,8 @@ export type MetadataEntry = {
   locked: string[]
   cover_url: string
   roles: string[]
+  /** Books only: the title of their series. */
+  series_title?: string
   fields: string[]
   search_providers: SearchProviderRef[]
   /** Series only: the series picture. */
@@ -251,4 +253,25 @@ export type BannerOffer = {
   height: number
   /** The picture of the entry the series is matched with. */
   matched?: boolean
+}
+
+
+const GENERIC_VOLUME = /^(?:(?:band|bd|vol|volume|tome|tom|t|book|buch|teil|part|nr|no|n°|issue|livre|numero|número|volumen)\.?\s*)?#?\s*\d{1,4}(?:[.,]\d)?$|^第\s*\d{1,4}\s*[巻卷册冊集話话]$|^\d{1,4}\s*[巻卷册冊]$/i
+
+/** True for a title that only says "volume N" ("Band 1", "Vol. 3", "#2", "第4巻", "7"), also with the series title in front. */
+export function isGenericVolumeTitle(title: string, seriesTitle = '') {
+  const t = title.trim()
+  if (!t) return false
+  if (GENERIC_VOLUME.test(t)) return true
+  const s = seriesTitle.trim()
+  return s !== '' && t.length > s.length && t.slice(0, s.length).toLowerCase() === s.toLowerCase() && GENERIC_VOLUME.test(t.slice(s.length).trim())
+}
+
+/** What the Identify dialog starts with: a real title as it is, a generic volume label as "Series N". */
+export function identifyPrefill(title: string, seriesTitle?: string, number?: number | null) {
+  const s = seriesTitle?.trim()
+  if (!s || !isGenericVolumeTitle(title, s)) return title
+  if (number != null) return `${s} ${number}`
+  const m = /(\d{1,4}(?:[.,]\d)?)\D*$/.exec(title)
+  return m ? `${s} ${m[1].replace(',', '.')}` : s
 }

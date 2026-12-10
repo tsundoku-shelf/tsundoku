@@ -73,7 +73,11 @@ func evaluate(q Query, c Candidate, agree bool) evaluation {
 	}
 
 	// Title: the best of the query's titles against the candidate's titles.
-	qt := append([]string{q.Title}, firstN(q.AltTitles, 8)...)
+	qt := firstN(q.AltTitles, 8)
+	if _, generic := GenericVolumeLabel(q.Title, ""); !generic || q.SeriesTitle == "" {
+		// A title that only says "Band 1" compares against nothing: the series title does it below.
+		qt = append([]string{q.Title}, qt...)
+	}
 	ct := append([]string{c.Title}, firstN(c.AltTitles, 20)...)
 	title := 0.0
 	for _, a := range qt {
@@ -196,8 +200,13 @@ func evaluate(q Query, c Candidate, agree bool) evaluation {
 	}
 
 	// Volume number of a single book.
-	if q.VolumeNumber != nil && c.SeriesIndex != nil {
-		if math.Abs(*q.VolumeNumber-*c.SeriesIndex) < 0.001 {
+	cidx := c.SeriesIndex
+	if cidx == nil {
+		// Not every provider fills the position: "Vol. 27" in the title says it as well.
+		cidx = TitleVolume(c.Title)
+	}
+	if q.VolumeNumber != nil && cidx != nil {
+		if math.Abs(*q.VolumeNumber-*cidx) < 0.001 {
 			add(SignalVolumeNumber, VerdictMatch)
 			positive()
 		} else {

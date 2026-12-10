@@ -448,6 +448,13 @@ to the blurb of volume 1 would cost a search or a scraper request and is not don
 
 ## Manual search and cover search
 
+For a book in a series the manual search keeps the series title and the volume number of the book even when
+text was typed. A generic volume label ("Band 1", "Vol. 1", "#1", "第1巻", a bare number; `GenericVolumeLabel`)
+is replaced by "Series N" for the providers and never compared with candidate titles. The dialog prefills the
+same way (a real book title stays). ComicVine and Metron search by series plus number; the others get the text
+"Series N". A candidate without `SeriesIndex` gets its volume number from the title (`TitleVolume`: "#27",
+"Vol. 27", "Band 27", "Tome 27", "第27巻", trailing number), so a different number lowers the score (x0.6).
+
 The Identify dialog asks all providers at once (one `GET .../metadata/search` per provider, cached),
 merges the hits into one list and sorts it by score as the answers arrive; the provider chips show
 progress, hit count or failure and can narrow the list to one provider. The server scores every

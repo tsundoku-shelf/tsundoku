@@ -292,6 +292,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
           type={type}
           id={id}
           title={String(form.title || title)}
+          seriesTitle={entry.series_title}
+          number={typeof entry.values.number === 'number' ? entry.values.number : null}
           providers={entry.search_providers}
           onClose={() => setIdentify(false)}
           onCover={() => setNote(null)}

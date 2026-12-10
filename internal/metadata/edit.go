@@ -467,6 +467,7 @@ func (s *Service) edit(ctx context.Context, tx *sql.Tx, t Target, p *Patch) (boo
 // View is an entry with the origin of each value.
 type View struct {
 	LibraryID        int64
+	SeriesTitle      string // books: the title of their series, "" if none
 	Values           Fields
 	ReadingDirection string
 	// Origins: "file", "nfo", "manual" or a provider ID for every field with a value.
@@ -490,8 +491,12 @@ func (s *Service) View(ctx context.Context, t Target) (*View, error) {
 		if dir.String != "" {
 			v.Origins[FieldReadingDirection] = originOf(&st, FieldReadingDirection, true)
 		}
-	} else if err := s.DB.QueryRowContext(ctx, `SELECT library_id FROM books WHERE id = ?`, t.ID).Scan(&v.LibraryID); err != nil {
-		return nil, err
+	} else {
+		var st sql.NullString
+		if err := s.DB.QueryRowContext(ctx, `SELECT b.library_id, s.title FROM books b LEFT JOIN series s ON s.id = b.series_id WHERE b.id = ?`, t.ID).Scan(&v.LibraryID, &st); err != nil {
+			return nil, err
+		}
+		v.SeriesTitle = st.String
 	}
 	for _, f := range EditableFields(t.Type) {
 		if f != FieldReadingDirection && !st.Current.IsEmpty(f) {
@@ -822,7 +827,18 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 			// What the library knows about the entry holds whatever the person typed.
 			LocalVolumes: info.Query.LocalVolumes, HighestVolume: info.Query.HighestVolume, Publisher: info.Query.Publisher}
 		if t.Type == TargetBook {
-			query.SeriesTitle = info.Query.SeriesTitle
+			// The series assignment improves the search: providers look for series and number, and a
+			// generic "Band 1" is replaced by "Series 1".
+			query.SeriesTitle, query.VolumeNumber = info.Query.SeriesTitle, info.Query.VolumeNumber
+			if n, ok := GenericVolumeLabel(q, query.SeriesTitle); ok {
+				if query.VolumeNumber == nil {
+					query.VolumeNumber = n
+				}
+				if query.SeriesTitle != "" {
+					query.Title = query.SeriesTitle + " " + strconv.FormatFloat(*query.VolumeNumber, 'f', -1, 64)
+					query.ISBN = ""
+				}
+			}
 		}
 	}
 	caps := a.Info.Capabilities
