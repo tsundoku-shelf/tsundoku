@@ -62,7 +62,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
         key: itemKey(item),
         width: COVER_WIDTH,
         node: readCover(one, t, `/series/${s.id}?band=${one.id}`, false, traces, isRtl(one, s)),
-        tag: { title: s.title, wrap: true, text: one.authors?.[0]?.name || s.author || t('library.oneShot'), progress: one.progress?.percent },
+        tag: { title: s.title, wrap: true, text: one.authors?.[0]?.name || s.author || '', progress: one.progress?.percent },
       }
     }
     const n = item.fit?.shown ?? spineCount(s)
