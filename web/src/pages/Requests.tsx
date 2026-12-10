@@ -433,7 +433,7 @@ function RequestsList({ staff }: { staff: boolean }) {
           </button>
         </div>
       )}
-      {clearing && q.data && <ClearSheet count={q.data.items.length} staff={staff} onClose={() => setClearing(false)} />}
+      {clearing && q.data && <ClearSheet count={counts?.done ?? q.data.items.length} staff={staff} onClose={() => setClearing(false)} />}
       {q.data && q.data.items.length === 0 && (
         <div className="req-empty">
           <strong>{t(`req.empty.${filter}`)}</strong>

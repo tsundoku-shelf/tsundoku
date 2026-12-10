@@ -987,7 +987,7 @@
     },
     "clear": {
       "title": "Clear finished requests?",
-      "text_one": "The {{count}} finished request disappears from the list. Imported books stay in the library.",
+      "text_one": "One finished request disappears from the list. Imported books stay in the library.",
       "text_other": "The {{count}} finished requests disappear from the list. Imported books stay in the library.",
       "staff": "Applies to everyone's requests.",
       "confirm": "Clear"

@@ -249,8 +249,12 @@
   .req-search .seg > button { height: 40px; padding: 0 4px; }
   .req-go { flex: 1 0 100%; height: 48px; }
   .req-tabs { align-self: stretch; display: grid; grid-auto-columns: minmax(0, 1fr); }
-  .req-tabs.seg > button { height: 40px; padding: 0 4px; gap: 5px; font-size: 12px; letter-spacing: 0.02em; }
-  .req-toolbar .btn { flex: 1; min-width: 0; height: 44px; }
+  .req-tabs.seg > button { height: 40px; padding: 0 4px; font-size: 12px; letter-spacing: 0.02em; }
+  /* Small counts so four tabs fit a phone; zeros are not shown at all. */
+  .req-tabs.seg > button { gap: 3px; }
+  .req-tabs.seg .count { min-width: 16px; height: 16px; padding: 0 4px; margin: 0; font-size: 10px; }
+  .req-tabs.seg .n { font-size: 11px; }
+  .req-toolbar .btn { min-width: 0; max-width: 100%; height: 40px; }
   .req-section-head { flex-wrap: wrap; gap: 6px 16px; }
   .req-section-head .label { flex: 1 1 100%; }
   .req-hits { grid-template-columns: minmax(0, 1fr); }
@@ -278,4 +282,9 @@
   .set-foot-end { margin-left: 0; }
   .set-foot .btn, .set-foot-end .btn { flex: 1; height: 46px; }
   .confirm { align-items: stretch; }
+}
+
+/* Very narrow phones (or large system font): the count goes under the label. */
+@media (max-width: 360px) {
+  .req-tabs.seg > button { flex-direction: column; height: 46px; gap: 1px; line-height: 1.1; }
 }
