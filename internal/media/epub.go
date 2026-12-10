@@ -56,7 +56,8 @@ type opfPackage struct {
 		Properties string `xml:"properties,attr"`
 	} `xml:"manifest>item"`
 	Spine []struct {
-		IDRef string `xml:"idref,attr"`
+		IDRef  string `xml:"idref,attr"`
+		Linear string `xml:"linear,attr"`
 	} `xml:"spine>itemref"`
 	Guide []struct {
 		Type string `xml:"type,attr"`

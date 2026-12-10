@@ -98,9 +98,21 @@ export type Library = {
   organise?: OrganiseStatus
   /** Open conversion jobs of a managed library. */
   conversions?: { failed: number; queued: number; running: number }
+  /** Librarians and admins: books with a duplicate cover, and the progress of a running check or cleanup. */
+  duplicate_covers?: DupSummary
   last_scan_at?: string | null
   scan?: ScanStatus
 }
+
+/** Background check or cleanup of duplicate covers in a library. */
+export type DupStatus = { task: 'check' | 'remove' | ''; running: boolean; done: number; total: number; failed: number; error?: string }
+export type DupSummary = { flagged: number; same: number; unchecked: number; status: DupStatus }
+/** A candidate picture of a finding; `page` is the 1-based position in reading order (0: the current cover). */
+export type DupPage = { page: number; name: string; doc?: string }
+/** `same`: the pictures are equal; `different`: structurally a second cover, a person chooses. `repoint` (EPUB) points the cover page at the current cover instead of removing a page. */
+export type DupFinding = { level: 'same' | 'different'; action: 'remove' | 'repoint'; keep: number; pages: DupPage[] }
+export type DupBook = { book_id: number; title: string; series_title: string | null; number: number | null; format: string; file_name: string; cover_url: string; finding: DupFinding }
+export type DupList = { items: DupBook[]; counts: { flagged: number; same: number; unchecked: number }; status: DupStatus }
 
 /** Scan state of one library as reported by the server (internal/library Status). */
 export type ScanStatus = {
@@ -339,6 +351,8 @@ export type Conversion = {
   number: number | null
   /** "" if the book has no cover. */
   cover_url: string
+  /** "convert" or "cover" (a duplicate cover was removed from the file; the format stays). */
+  kind?: 'convert' | 'cover'
   library_id: number
   source_name: string
   source_format: string

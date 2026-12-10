@@ -23,6 +23,12 @@ var (
 	ErrNoBackup    = errors.New("the original is no longer kept, so it cannot be restored")
 	ErrNotRestored = errors.New("only finished conversions can be restored")
 	ErrConflict    = errors.New("the file cannot be put back because something else is in the way")
+	// Duplicate covers (dupcover.go).
+	ErrNoDuplicate  = errors.New("no duplicate cover is flagged for this book")
+	ErrNotRewritten = errors.New("this file cannot be rewritten")
+	ErrDupChanged   = errors.New("the file changed since it was checked; check it again")
+	ErrBadKeep      = errors.New("no such cover to keep")
+	ErrDupRunning   = errors.New("a check or cleanup of this library is already running")
 )
 
 const (
@@ -61,6 +67,11 @@ type Service struct {
 
 	jpegOnce sync.Once
 	jpeg     bool
+
+	// Background work on duplicate covers (dupcover.go).
+	runCtx context.Context
+	dupMu  sync.Mutex
+	dups   map[int64]*dupRun
 }
 
 func (s *Service) init() {
@@ -116,6 +127,12 @@ func (s *Service) kick() {
 // workers and the cleanup of expired originals. They stop when ctx ends.
 func (s *Service) Start(ctx context.Context) error {
 	s.init()
+	s.runCtx = ctx
+	// A cover cleanup that was running when the process stopped never finished: its file is untouched
+	// or complete, and it is not a conversion to queue again.
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM conversions WHERE status = 'running' AND kind = 'cover'`); err != nil {
+		return err
+	}
 	if _, err := s.DB.ExecContext(ctx, `UPDATE conversions SET status = 'queued', started_at = NULL WHERE status = 'running'`); err != nil {
 		return err
 	}
@@ -173,7 +190,7 @@ func (s *Service) claim(ctx context.Context) (*Job, error) {
 	var id int64
 	err := s.DB.QueryRowContext(ctx, `
 		UPDATE conversions SET status = 'running', started_at = ?, finished_at = NULL, error = ''
-		WHERE id = (SELECT id FROM conversions WHERE status = 'queued' ORDER BY id LIMIT 1)
+		WHERE id = (SELECT id FROM conversions WHERE status = 'queued' AND kind = 'convert' ORDER BY id LIMIT 1)
 		RETURNING id`, s.stamp()).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

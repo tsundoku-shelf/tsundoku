@@ -31,6 +31,9 @@ type Job struct {
 	// CanRestore: the original is still kept, so the conversion can be undone. In List it also means the
 	// backup file is still there.
 	CanRestore bool `json:"can_restore"`
+	// Kind is "convert" (a format conversion) or "cover" (a duplicate cover removed from the file; the
+	// format stays, source and output are the same file).
+	Kind string `json:"kind"`
 	// SeriesTitle and Number come from the book (null if it is standalone, unnumbered or gone).
 	SeriesTitle *string  `json:"series_title"`
 	Number      *float64 `json:"number"`
@@ -49,7 +52,7 @@ type Job struct {
 
 const jobColumns = `c.id, c.book_id, COALESCE(b.title, ''), c.library_id, c.source_path, c.source_format,
 	c.target_format, c.status, c.error, c.backup_path, c.output_path, c.created_at, c.started_at, c.finished_at,
-	sr.title, b.number, COALESCE(b.has_cover, 0), l.originals_keep_days`
+	sr.title, b.number, COALESCE(b.has_cover, 0), l.originals_keep_days, c.kind`
 
 // jobFrom is the FROM clause of every job query.
 const jobFrom = ` FROM conversions c JOIN libraries l ON l.id = c.library_id LEFT JOIN books b ON b.id = c.book_id
@@ -60,7 +63,7 @@ func scanJob(row interface{ Scan(...any) error }) (*Job, error) {
 	var book sql.NullInt64
 	if err := row.Scan(&j.ID, &book, &j.BookTitle, &j.LibraryID, &j.SourcePath, &j.SourceFormat, &j.TargetFormat,
 		&j.Status, &j.Error, &j.BackupPath, &j.OutputPath, &j.CreatedAt, &j.StartedAt, &j.FinishedAt,
-		&j.SeriesTitle, &j.Number, &j.HasCover, &j.keepDays); err != nil {
+		&j.SeriesTitle, &j.Number, &j.HasCover, &j.keepDays, &j.Kind); err != nil {
 		return nil, err
 	}
 	if book.Valid {
@@ -340,7 +343,7 @@ func (s *Service) BookFileInfo(ctx context.Context, bookID int64) (*BookFile, er
 	}
 	var j BookFileJob
 	var msg string
-	err = s.DB.QueryRowContext(ctx, `SELECT id, status, error FROM conversions WHERE book_id = ? ORDER BY id DESC LIMIT 1`, bookID).
+	err = s.DB.QueryRowContext(ctx, `SELECT id, status, error FROM conversions WHERE book_id = ? AND kind = 'convert' ORDER BY id DESC LIMIT 1`, bookID).
 		Scan(&j.ID, &j.Status, &msg)
 	if err == nil {
 		if j.Status == "failed" {

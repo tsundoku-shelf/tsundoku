@@ -108,7 +108,9 @@ func New(d Deps) http.Handler {
 		d.Organise = &organise.Service{DB: d.DB, Convert: d.Convert, DataDir: d.DataDir}
 	}
 	libs.organise = d.Organise
+	libs.convert = d.Convert
 	conv := &conversionsAPI{db: d.DB, svc: d.Convert, libs: libs}
+	dup := &dupCoverAPI{svc: d.Convert, conv: conv, libs: libs, db: d.DB}
 	org := &organiseAPI{svc: d.Organise, libs: libs}
 	reqs := &requestsAPI{store: reqStore, db: d.DB, meta: d.Metadata, box: d.Box, dl: d.Downloads}
 	if d.Dictionaries == nil {
@@ -147,6 +149,7 @@ func New(d Deps) http.Handler {
 			meta.routes(r)
 			manage.routes(r)
 			conv.routes(r)
+			dup.routes(r)
 			org.routes(r)
 			reqs.routes(r)
 			reader.routes(r)

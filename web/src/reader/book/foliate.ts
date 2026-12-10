@@ -30,6 +30,10 @@ export type Book = {
   rendition?: { layout?: string }
   /** EPUB only: the cover image of the book. */
   getCover?: () => Promise<Blob | null>
+  /** EPUB only: reads a file of the archive by its path. */
+  loadBlob?: (path: string) => Promise<Blob | null> | Blob | null
+  /** EPUB only: manifest data; `cover` is the manifest item of the cover image. */
+  resources?: { cover?: { href?: string } }
   /** Index of the section that is the cover page (set by open.ts), if the book has one. */
   coverIndex?: number
 }

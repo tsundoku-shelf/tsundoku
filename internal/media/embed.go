@@ -118,6 +118,11 @@ type zipEntry struct {
 // replace are copied as they are, compressed bytes and all, in their original order; replaced
 // entries keep their place. Entries in add are appended.
 func rewriteZip(p string, zr *zip.ReadCloser, replace map[string]zipEntry, add []zipEntry) (*Prepared, error) {
+	return rewriteZipSkip(p, zr, replace, add, nil)
+}
+
+// rewriteZipSkip is rewriteZip that also leaves out the entries named in skip.
+func rewriteZipSkip(p string, zr *zip.ReadCloser, replace map[string]zipEntry, add []zipEntry, skip map[string]bool) (*Prepared, error) {
 	st, err := os.Stat(p)
 	if err != nil {
 		return nil, err
@@ -149,6 +154,9 @@ func rewriteZip(p string, zr *zip.ReadCloser, replace map[string]zipEntry, add [
 		return err
 	}
 	for _, f := range zr.File {
+		if skip[f.Name] {
+			continue
+		}
 		if e, hit := replace[f.Name]; hit {
 			if err := put(e); err != nil {
 				return nil, err

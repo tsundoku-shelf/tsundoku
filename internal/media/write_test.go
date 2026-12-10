@@ -286,7 +286,7 @@ func TestWriteEPUBCover(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, v3 := range []bool{false, true} {
-		// A PNG cover stays, the JPEG becomes the cover next to it.
+		// A PNG cover stays a PNG: the JPEG is re-encoded into it.
 		p := epubFile(t, t.TempDir(), v3, `<item id="cover-img" href="images/cover.png" media-type="image/png"`+map[bool]string{true: ` properties="cover-image"`}[v3]+`/>`,
 			mediatest.File{Name: "OEBPS/images/cover.png", Data: mediatest.PNG(30, 45, red)})
 		// the fixture needs a <meta name="cover"> in EPUB 2
@@ -298,12 +298,17 @@ func TestWriteEPUBCover(t *testing.T) {
 		if !commit(t, p, media.EPUB, e) {
 			t.Fatal("cover not written")
 		}
+		// The existing entry keeps its name and type, so the cover page stays right.
+		got := readEntry(t, p, "OEBPS/images/cover.png")
+		if !strings.HasPrefix(got, "\x89PNG") {
+			t.Fatalf("v3=%v: cover entry is not a PNG any more", v3)
+		}
 		m, err := media.Read(p, media.EPUB)
-		if err != nil || !bytes.Equal(m.Cover, jpeg) {
+		if err != nil || !bytes.Equal(m.Cover, []byte(got)) {
 			t.Fatalf("v3=%v: cover after write: %v, %d bytes", v3, err, len(m.Cover))
 		}
-		if !bytes.Contains([]byte(readEntry(t, p, "OEBPS/content.opf")), []byte("tsundoku-cover")) {
-			t.Error("new cover item missing")
+		if bytes.Contains([]byte(readEntry(t, p, "OEBPS/content.opf")), []byte("tsundoku-cover")) {
+			t.Error("a new cover item was added")
 		}
 		if commit(t, p, media.EPUB, e) {
 			t.Error("same cover written again")
