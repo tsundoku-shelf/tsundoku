@@ -154,6 +154,7 @@
   --ear-a: var(--surface);
   --ear-b: var(--surface);
   --ear-line: 2px solid var(--ink);
+  --ear-edge: var(--ink);
   --tr-read-filter: saturate(0.6) contrast(1.08);
   --sheen-bg: linear-gradient(115deg, transparent 36%, rgb(255 255 255 / 0.55) 38%, transparent 40%, transparent 60%, rgb(255 255 255 / 0.4) 61%, transparent 63%);
   --cover-drop: drop-shadow(5px 5px 0 var(--ink));
@@ -221,6 +222,16 @@
   --tag-fg: var(--ink);
   --tag-new-bg: #ff6a2b;
   --tag-new-fg: var(--on-accent);
+
+  /* Volume title under the number on a series shelf */
+  --vol-title-font: var(--font);
+  --vol-title-size: 11.5px;
+  --vol-title-size-phone: 9.5px;
+  --vol-title-weight: 700;
+  --vol-title-line: 1.28;
+  --vol-title-caps: uppercase;
+  --vol-title-track: 0.03em;
+  --vol-title-fg: var(--fg);
 
   /* Badges (volume numbers) */
   --badge-bg: var(--ink);
