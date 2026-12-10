@@ -58,6 +58,7 @@ type Service struct {
 	Now                func() time.Time
 
 	images    imageFetcher
+	banners   bannerOffers
 	portraits portraitQueue
 	wg        sync.WaitGroup
 }

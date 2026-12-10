@@ -23,9 +23,10 @@ const (
 	// DefaultBaseURL is the API root.
 	DefaultBaseURL = "https://kitsu.io/api/edge"
 
-	maxResults = 5
-	maxQueries = 3    // the title and up to two alternative titles
-	minSimilar = 0.97 // short of an exact match of the normalised titles: only spelling variants (romaji) pass
+	maxResults  = 5
+	listResults = 10   // entries for the manual choice
+	maxQueries  = 3    // the title and up to two alternative titles
+	minSimilar  = 0.97 // short of an exact match of the normalised titles: only spelling variants (romaji) pass
 )
 
 // Info describes the provider.
@@ -120,6 +121,37 @@ func (p *Provider) FindBanner(ctx context.Context, q metadata.Query) (string, er
 		}
 	}
 	return "", nil
+}
+
+// ListBanners implements metadata.BannerLister: the pictures of the entries Kitsu finds for the title, best hit first.
+func (p *Provider) ListBanners(ctx context.Context, q metadata.Query) ([]metadata.BannerHit, error) {
+	t := strings.TrimSpace(q.Title)
+	if t == "" {
+		return nil, nil
+	}
+	var r struct {
+		Data []manga `json:"data"`
+	}
+	u := p.base + "/manga?filter[text]=" + url.QueryEscape(t) + "&page[limit]=" + strconv.Itoa(listResults) +
+		"&fields[manga]=canonicalTitle,titles,abbreviatedTitles,coverImage"
+	err := p.c.GetJSON(ctx, metadata.Request{URL: u, TTL: p.c.SearchTTL(), Header: map[string][]string{"Accept": {"application/vnd.api+json"}}}, &r)
+	if err != nil {
+		if errors.Is(err, metadata.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []metadata.BannerHit
+	for _, m := range r.Data {
+		if b := m.banner(); b != "" {
+			title := m.Attributes.CanonicalTitle
+			if title == "" {
+				title = t
+			}
+			out = append(out, metadata.BannerHit{ExternalID: m.ID, Title: title, URL: b})
+		}
+	}
+	return out, nil
 }
 
 // pick returns the banner of the entry that has one of the wanted titles: the same after normalising, else a very

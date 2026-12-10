@@ -525,6 +525,14 @@ func (w *writer) generateBanners(ctx context.Context) error {
 	return err
 }
 
+// focusBanners works out the focal point of new or changed series pictures of the library (file pictures and made ones).
+func (w *writer) focusBanners(ctx context.Context) error {
+	_, err := refreshBannerFocus(ctx, w.s.DB, w.s.DataDir, 0, w.lib.ID, w.s.log(), func(fn func(bannerDB) error) error {
+		return w.run(ctx, func() error { return fn(w.tx) })
+	})
+	return err
+}
+
 // applySeriesNFOs reads series.nfo and cover images of series folders that changed since the
 // last scan.
 func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {

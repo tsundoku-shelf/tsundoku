@@ -1336,6 +1336,19 @@
           "upload": "Own picture",
           "file": "From folder",
           "generated": "Made from cover"
+        },
+        "current": "Current picture",
+        "change": "Change picture",
+        "search": "Search providers",
+        "pick": {
+          "title": "Choose a series picture",
+          "intro": "Wide pictures that AniList and Kitsu offer for this series. A picture you choose is kept: scans and provider refreshes will not replace it.",
+          "query": "Search text",
+          "placeholder": "Title of the series",
+          "searching": "Asking the providers…",
+          "none": "No pictures found. Try another title.",
+          "use": "Use the picture from {{label}} ({{title}})",
+          "matched": "Matched"
         }
       },
       "locked": "Locked",

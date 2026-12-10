@@ -1336,6 +1336,19 @@
           "upload": "Eigenes Bild",
           "file": "Aus Ordner",
           "generated": "Aus Cover erzeugt"
+        },
+        "current": "Aktuelles Bild",
+        "change": "Bild ändern",
+        "search": "Von Anbietern wählen",
+        "pick": {
+          "title": "Serienbild wählen",
+          "intro": "Breite Bilder, die AniList und Kitsu zu dieser Serie anbieten. Ein gewähltes Bild bleibt erhalten: Scans und Aktualisierungen der Anbieter ersetzen es nicht.",
+          "query": "Suchtext",
+          "placeholder": "Titel der Serie",
+          "searching": "Anbieter werden gefragt…",
+          "none": "Keine Bilder gefunden. Versuche einen anderen Titel.",
+          "use": "Bild von {{label}} verwenden ({{title}})",
+          "matched": "Zugeordnet"
         }
       },
       "locked": "Gesperrt",

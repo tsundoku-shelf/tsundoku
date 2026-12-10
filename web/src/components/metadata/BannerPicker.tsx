@@ -1,0 +1,89 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { api, ApiError } from '../../api'
+import type { BannerOffer, MetadataEntry } from '../../metadata'
+import { errorText } from '../../pages/errors'
+import { Spinner } from '../busy'
+import { SearchIcon } from '../icons'
+import { Sheet } from '../Sheet'
+import { useOnce } from '../useOnce'
+
+/**
+ * Pick the series picture from what the providers offer (AniList, Kitsu): wide thumbnails with provider, size and the
+ * title of the entry they belong to. The search starts with the title of the series; the text can be changed to look for
+ * another entry. A click stores the picture like an upload.
+ */
+export function BannerPicker({ id, title, onClose, onChosen }: { id: number; title: string; onClose: () => void; onChosen: (entry: MetadataEntry) => void }) {
+  const { t } = useTranslation()
+  const once = useOnce()
+  const [text, setText] = useState(title)
+  // null: the title of the series (what the server uses without q).
+  const [submitted, setSubmitted] = useState<string | null>(null)
+  const [broken, setBroken] = useState<Record<string, true>>({})
+  const offers = useQuery({
+    queryKey: ['series', id, 'banner-offers', submitted],
+    queryFn: () => api<{ items: BannerOffer[] }>('GET', `/api/v1/series/${id}/banner/candidates${submitted ? `?q=${encodeURIComponent(submitted)}` : ''}`),
+    // The offers are only valid for a while on the server; never reuse an old answer.
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const choose = useMutation({
+    mutationFn: (o: BannerOffer) => api<MetadataEntry>('POST', `/api/v1/series/${id}/banner/choose`, { provider: o.provider, token: o.token }),
+    onSuccess: onChosen,
+  })
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const q = text.trim()
+    if (q) {
+      setBroken({})
+      setSubmitted(q)
+    }
+  }
+  const items = (offers.data?.items ?? []).filter((o) => !broken[o.token])
+  const searching = offers.isFetching
+  const failure = choose.error ?? offers.error
+
+  return (
+    <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker">
+      <p className="muted small">{t('metadata.edit.banner.pick.intro')}</p>
+      <form className="identify-search" onSubmit={submit}>
+        <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t('metadata.edit.banner.pick.query')} placeholder={t('metadata.edit.banner.pick.placeholder')} enterKeyHint="search" />
+        <button type="submit" className="btn primary" disabled={!text.trim() || searching}>
+          {searching ? <Spinner /> : <SearchIcon />}
+          <span>{t('metadata.identify.search')}</span>
+        </button>
+      </form>
+      <p role="status" className="small">
+        {searching && <span className="muted"><Spinner /> {t('metadata.edit.banner.pick.searching')}</span>}
+        {!searching && !offers.error && items.length === 0 && <span className="muted">{t('metadata.edit.banner.pick.none')}</span>}
+        {!searching && failure && <span className="error">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</span>}
+      </p>
+      {!searching && items.length > 0 && (
+        <ul className="banner-grid">
+          {items.map((o) => {
+            const label = `${o.provider_name}, ${o.width}×${o.height}`
+            return (
+              <li key={o.token}>
+                <button type="button" className="banner-tile" disabled={choose.isPending} onClick={() => { if (!choose.isPending) once(() => choose.mutateAsync(o).catch(() => undefined)) }} aria-label={t('metadata.edit.banner.pick.use', { label, title: o.title })}>
+                  <span className="banner-tile-img">
+                    <img src={o.url} alt="" loading="lazy" decoding="async" onError={() => setBroken((b) => ({ ...b, [o.token]: true }))} />
+                    {choose.isPending && choose.variables?.token === o.token && <span className="cover-tile-busy"><Spinner /></span>}
+                  </span>
+                  <span className="banner-tile-meta">
+                    <span className="banner-tile-src">{o.provider_name}</span>
+                    {o.matched && <span className="origin origin-provider">{t('metadata.edit.banner.pick.matched')}</span>}
+                    <span className="banner-tile-size">{o.width}×{o.height}</span>
+                  </span>
+                  <span className="banner-tile-title">{o.title}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Sheet>
+  )
+}

@@ -134,6 +134,12 @@ func run() error {
 		} else if n > 0 {
 			slog.Info("series pictures: made from covers", "series", n)
 		}
+		// Pictures without a focal point (before it existed, or new) get one, so the shelf can crop around the motif.
+		if n, err := library.RefreshBannerFocus(ctx, database, cfg.DataDir, 0, slog.Default()); err != nil && ctx.Err() == nil {
+			slog.Warn("series pictures: focus backfill failed", "err", err)
+		} else if n > 0 {
+			slog.Info("series pictures: focal points worked out", "series", n)
+		}
 	}()
 	defer func() {
 		stop() // cancel running scans and metadata jobs, also when the server failed to start

@@ -8,6 +8,40 @@ and the web page providers Goodreads, Thalia, Bücherserien.de, Amazon and Kobo)
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
 provider, so the web UI stays fast however large the library is.
 
+## Series pictures
+
+The picture of a series (the wide "banner" behind the series page header and on the shelf spines) has four sources, best
+first: an upload or a choice from the provider offers (see below), a picture file in the series folder (`banner.*`,
+`fanart.*`, `background.*`), a provider (AniList `bannerImage`, else Kitsu `coverImage`) and, in manga and comic
+libraries, a band cut from a cover. Scans and metadata refreshes only replace a picture by a better source. See
+"Series pictures" in scanning.md.
+
+**Choosing a picture from the providers.** In the edit dialog, "Search providers" lists the pictures the enabled providers
+offer for the series: the picture of the entry the series is matched with (if any), plus the pictures of the entries the
+series title finds (or the text typed into the search field). AniList and Kitsu implement `metadata.BannerLister` for
+this; a provider with a stored match and series search that has no such interface contributes the `BannerURL` of its
+series record. Each offer shows provider, size and the title of the entry. The picture is shown through the server
+(`CSP` only allows images from our own origin), never loaded by the browser from the provider. Offers whose picture
+cannot be fetched are left out.
+
+A chosen picture is stored like an upload: source `upload`, never replaced by scans or refreshes, written as `banner.jpg`
+into the folder of a managed library with write-back, and its focal point is recomputed. Another choice, an upload or
+"Remove picture" replaces it.
+
+Endpoints (librarian or admin with access to the library; reader 403, no login 401):
+
+- `GET /api/v1/series/{id}/banner/candidates?q=` answers `{"items": [{provider, provider_name, external_id, title, url,
+  token, width, height, matched}]}`; `q` defaults to the series title.
+- `GET /api/v1/series/{id}/banner/candidate-image?provider=&token=` serves an offered picture (cached, ETag).
+- `POST /api/v1/series/{id}/banner/choose` with `{"provider": "...", "token": "..."}` stores it and answers with the
+  entry of the editor.
+
+The token is the only thing the client sends back: the server remembers the address of every offer for 30 minutes
+(per series and provider), so only addresses a provider itself named can be fetched, and not arbitrary URLs. After a
+restart or when the offer is older, choosing answers 400 and the dialog searches again. Downloads use the image fetcher
+that also serves cover search: public hosts only (no private addresses), redirects checked, at most 10 MiB, only JPEG,
+PNG or WebP, cached for a week.
+
 ## Providers
 
 A provider has an ID (`anilist`, `openlibrary`, ...), the media types it serves (book, manga, comic),

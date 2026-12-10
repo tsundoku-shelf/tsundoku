@@ -185,6 +185,13 @@ These endpoints are not protected yet; access control follows with the login.
   where possible; a cover is never enlarged, so a small cover gives a small picture. `POST /api/v1/series/{id}/banner/generate`
   with `{"book_id": 12}` (or no body for the first volume) regenerates it from another volume; that choice stays on later scans.
   `DELETE /api/v1/series/{id}/banner` removes the picture and falls back to a file in the folder or a generated picture at once.
+
+  **Focal point.** Whenever a picture is stored or changed (any source; also backfilled at startup for existing ones, once
+  per picture version), the server rates a downscaled copy cell by cell (mid-frequency detail, colour, skin tones for
+  faces; flat, near-white/near-black areas and text-like hard strokes count against it) and finds the best window with a
+  summed-area table. The series JSON carries the result as `banner_focus: [x, y]` (fractions of the picture) and
+  `banner_aspect` (width / height). The shelf crops the slices across the spines around that point, and the series page
+  header uses it as `object-position`. Flat pictures fall back to the centre; pictures without a focus are cropped centred.
   In a library in mode `managed` with write-back, an upload is also written as `banner.jpg` into the series folder (and
   removed again with the upload, if the file is still the one Tsundoku wrote); otherwise it only lives inside Tsundoku.
   Served at `GET /api/v1/series/{id}/banner?v=<banner>`; the series JSON carries `banner` (a version stamp, 0 = none).
