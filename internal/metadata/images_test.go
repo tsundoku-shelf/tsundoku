@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
 )
 
 // slowProvider registers a provider with a page rate of 0.2/s and a Check hook that counts calls.

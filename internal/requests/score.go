@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Wanted is what a release is scored against: the request, reduced to what matters for the match.

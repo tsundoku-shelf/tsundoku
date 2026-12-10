@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // Importing a finished download into a managed library. See docs/requests.md, "Stage 4".

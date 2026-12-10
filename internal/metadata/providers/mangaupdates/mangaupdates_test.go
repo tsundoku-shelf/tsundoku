@@ -11,9 +11,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers/mangaupdates"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers/mangaupdates"
 )
 
 // The fixtures are written by hand after the documented API of MangaUpdates (api.mangaupdates.com/v1

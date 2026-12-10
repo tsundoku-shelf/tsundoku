@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
 // Job is a row of the conversions table.

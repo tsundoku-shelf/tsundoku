@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers"
 )
 
 // metadataFixture has two libraries, a series in each, a reader and two librarians

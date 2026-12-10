@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // validateOutput checks that a converted file is worth replacing the original with: it is not trivially

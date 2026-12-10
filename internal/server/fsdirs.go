@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // maxDirEntries caps the answer of listDirs so a huge folder cannot blow up the response.

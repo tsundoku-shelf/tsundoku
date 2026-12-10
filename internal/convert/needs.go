@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // Target formats of a library (libraries.target_format).

@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // BrowserUserAgent is sent by web page providers only (the sites serve nothing but a bot check to

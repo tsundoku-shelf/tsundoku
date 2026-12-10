@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers/applebooks"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers/applebooks"
 )
 
 // The fixtures follow the documented shape of the iTunes Search API; they were NOT captured live

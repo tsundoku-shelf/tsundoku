@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // minOutputBytes is the smallest file accepted as the result of a conversion.

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
-	"github.com/Jeansy91/tsundoku/internal/writeback"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/writeback"
 )
 
 func cbzOf(pages int) []byte {

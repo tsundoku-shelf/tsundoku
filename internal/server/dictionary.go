@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
-	"github.com/Jeansy91/tsundoku/internal/dictionary"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary"
 )
 
 // dictionaryAPI serves the offline dictionaries of the reader. Everybody who is signed in may look

@@ -1,6 +1,6 @@
 package server
 
-import "github.com/Jeansy91/tsundoku/internal/auth"
+import "github.com/tsundoku-shelf/tsundoku/internal/auth"
 
 // SQL conditions for what a user may see. Admins see everything. Everyone else sees only the
 // libraries assigned to them, and with an age limit only content rated at or below it; content

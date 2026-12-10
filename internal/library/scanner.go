@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
-	"github.com/Jeansy91/tsundoku/internal/nfo"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/nfo"
 )
 
 // Library is a library row as the scanner needs it.

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/db"
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
 // ---- fakes ----

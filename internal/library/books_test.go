@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 func (e *env) books() *library.BookService {

@@ -16,8 +16,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/oauth2"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
-	"github.com/Jeansy91/tsundoku/internal/config"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/config"
 )
 
 const (

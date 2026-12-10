@@ -10,8 +10,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
-	"github.com/Jeansy91/tsundoku/internal/db"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 type searchEnv struct {

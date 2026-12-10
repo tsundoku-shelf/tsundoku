@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Jeansy91/tsundoku/internal/dictionary/postag"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary/postag"
 )
 
 // Context-aware reading choice: the part-of-speech tagger (package postag) says what a word is in its

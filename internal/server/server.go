@@ -15,15 +15,15 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
-	"github.com/Jeansy91/tsundoku/internal/config"
-	"github.com/Jeansy91/tsundoku/internal/convert"
-	"github.com/Jeansy91/tsundoku/internal/dictionary"
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/organise"
-	"github.com/Jeansy91/tsundoku/internal/requests"
-	"github.com/Jeansy91/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/config"
+	"github.com/tsundoku-shelf/tsundoku/internal/convert"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/organise"
+	"github.com/tsundoku-shelf/tsundoku/internal/requests"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
 // Deps are what the HTTP handlers need.

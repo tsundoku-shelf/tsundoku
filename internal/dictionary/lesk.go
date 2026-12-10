@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Jeansy91/tsundoku/internal/dictionary/postag"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary/postag"
 )
 
 // Sense ranking (a simplified Lesk algorithm): the senses of an entry are ordered by how many of the

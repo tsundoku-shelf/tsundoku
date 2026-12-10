@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"os"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // BackfillCoverColors computes the cover colour of books that have a cover but no colour yet (books scanned before

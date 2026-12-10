@@ -9,7 +9,7 @@ import (
 
 	"github.com/pgaskin/kepubify/v4/kepub"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // convertBook turns a MOBI, AZW3 or PDF into an EPUB with Calibre and an EPUB into a Kobo EPUB with

@@ -8,7 +8,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 // detailCover returns a flat grey 200 x 300 cover with a checkerboard (lots of edges) from row y0 to y1.

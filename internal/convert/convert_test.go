@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/convert"
-	"github.com/Jeansy91/tsundoku/internal/db"
-	"github.com/Jeansy91/tsundoku/internal/library"
-	"github.com/Jeansy91/tsundoku/internal/media"
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/convert"
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 var red = color.RGBA{R: 200, A: 255}

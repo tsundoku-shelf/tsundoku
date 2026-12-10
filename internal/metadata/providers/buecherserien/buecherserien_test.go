@@ -11,10 +11,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/metadata/metadatatest"
-	"github.com/Jeansy91/tsundoku/internal/metadata/providers/buecherserien"
-	"github.com/Jeansy91/tsundoku/internal/metadata/scrape"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers/buecherserien"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/scrape"
 )
 
 // The fixtures follow the structure of buecherserien.de as captured in a browser on 2026-12-09 (see

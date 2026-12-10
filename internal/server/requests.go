@@ -10,10 +10,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
-	"github.com/Jeansy91/tsundoku/internal/metadata"
-	"github.com/Jeansy91/tsundoku/internal/requests"
-	"github.com/Jeansy91/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/requests"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
 // requestsAPI configures the services behind requests: Prowlarr and the download clients. Admins

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Jeansy91/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
 // ErrNotFound is returned for an ID that does not exist.

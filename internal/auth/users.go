@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
 // Role is a user's role. Each role can do everything the roles below it can.

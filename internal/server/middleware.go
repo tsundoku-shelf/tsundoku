@@ -7,7 +7,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/Jeansy91/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 )
 
 // clientIP replaces chi's RealIP: X-Forwarded-For is only believed when the request comes from a

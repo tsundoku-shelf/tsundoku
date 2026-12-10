@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Jeansy91/tsundoku/internal/media/mediatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
 )
 
 type planResp struct {

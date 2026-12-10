@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 func TestMergePrecedence(t *testing.T) {

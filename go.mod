@@ -1,4 +1,4 @@
-module github.com/Jeansy91/tsundoku
+module github.com/tsundoku-shelf/tsundoku
 
 go 1.26.0
 

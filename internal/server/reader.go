@@ -27,7 +27,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	_ "golang.org/x/image/webp"
 
-	"github.com/Jeansy91/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
 const (

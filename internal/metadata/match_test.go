@@ -3,7 +3,7 @@ package metadata_test
 import (
 	"testing"
 
-	"github.com/Jeansy91/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 func cand(id, title string, year int, authors ...string) metadata.Candidate {

@@ -5,7 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Jeansy91/tsundoku/internal/dictionary/postag"
+	"github.com/tsundoku-shelf/tsundoku/internal/dictionary/postag"
 )
 
 // Shortening a gloss to a hint. A hint is a complete, meaningful phrase or there is none: a gloss is
