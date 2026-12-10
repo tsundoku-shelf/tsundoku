@@ -110,7 +110,7 @@ export default function ReviewQueue() {
 function Manual({ item, onClose }: { item: ReviewItem; onClose: () => void }) {
   const entry = useEntry(item.target_type, item.target_id)
   if (!entry.data) return null
-  return <IdentifyDialog type={item.target_type} id={item.target_id} title={item.title} providers={entry.data.search_providers} onClose={onClose} />
+  return <IdentifyDialog type={item.target_type} id={item.target_id} title={item.title} seriesTitle={entry.data.series_title} number={typeof entry.data.values.number === 'number' ? entry.data.values.number : null} providers={entry.data.search_providers} onClose={onClose} />
 }
 
 function Item({ item, onDecide, onSearch, onEdit, busy }: { item: ReviewItem; onDecide: (a: 'confirm' | 'reject', c?: Candidate) => void; onSearch: () => void; onEdit: () => void; busy: boolean }) {

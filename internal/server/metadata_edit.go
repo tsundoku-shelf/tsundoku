@@ -183,7 +183,9 @@ type entryJSON struct {
 	Locked     []string          `json:"locked"`
 	CoverURL   string            `json:"cover_url"`
 	Roles      []string          `json:"roles"`
-	Fields     []metadata.Field  `json:"fields"` // fields that apply to this kind of entry
+	// SeriesTitle is the title of the series a book belongs to (books only).
+	SeriesTitle string           `json:"series_title,omitempty"`
+	Fields      []metadata.Field `json:"fields"` // fields that apply to this kind of entry
 	// SearchProviders can be asked for candidates (enabled, right media type and capability).
 	SearchProviders []metadata.ProviderRef `json:"search_providers"`
 	// Banner is the series picture (series only): source, version and the volumes a picture can be made from.
@@ -250,6 +252,7 @@ func (a *metadataAPI) entryView(r *http.Request, t metadata.Target) (*entryJSON,
 			"isbn": f.ISBN, "page_count": f.PageCount, "number": f.Number,
 		}
 	}
+	e.SeriesTitle = v.SeriesTitle
 	e.Values["cover"] = f.Cover != ""
 	for field, o := range v.Origins {
 		e.Origins[string(field)] = o

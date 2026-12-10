@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
-import { base, byRank, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
+import { base, byRank, identifyPrefill, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import { Spinner } from '../busy'
 import { useOnce } from '../useOnce'
@@ -21,6 +21,8 @@ export function IdentifyDialog({
   type,
   id,
   title,
+  seriesTitle,
+  number,
   providers,
   onClose,
   onCover,
@@ -29,6 +31,9 @@ export function IdentifyDialog({
   type: TargetType
   id: number
   title: string
+  /** Books: the series they belong to and their volume number; they improve the search text and the subtitle. */
+  seriesTitle?: string
+  number?: number | null
   providers: SearchProviderRef[]
   onClose: () => void
   /** Called after the cover of a candidate was stored. */
@@ -40,7 +45,7 @@ export function IdentifyDialog({
   const qc = useQueryClient()
   // "all" asks every provider at once; a provider ID asks that one only.
   const [provider, setProvider] = useState<string>(providers.length > 1 ? ALL : providers[0]?.id ?? '')
-  const [text, setText] = useState(title)
+  const [text, setText] = useState(() => identifyPrefill(title, seriesTitle, number))
   const [submitted, setSubmitted] = useState<string | null>(null)
   const once = useOnce()
   const searching = useRef(false)
@@ -117,7 +122,7 @@ export function IdentifyDialog({
   const failure = choose.error ?? cover.error ?? (active.length === 1 ? results[0]?.error : null)
 
   return (
-    <Sheet open title={t('metadata.identify.title')} subtitle={title} onClose={onClose} stacked className="identify">
+    <Sheet open title={t('metadata.identify.title')} subtitle={seriesTitle && !title.toLowerCase().includes(seriesTitle.toLowerCase()) ? `${seriesTitle} · ${title}` : title} onClose={onClose} stacked className="identify">
       {providers.length === 0 ? (
         <p className="muted">{t('metadata.identify.noProvider')}</p>
       ) : (
