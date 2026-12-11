@@ -38,6 +38,15 @@ CI runs the same checks.
 - **Content Security Policy:** the server sends a strict CSP. Do not add inline scripts, `eval` or `'unsafe-inline'` for scripts; put code in modules that Vite bundles.
 - **Security issues:** do not file them as public issues. See [SECURITY.md](SECURITY.md).
 
+## Documentation
+
+[`docs/`](docs) is the single source for the [website](https://tsundoku-shelf.github.io/tsundoku/) and the GitHub wiki. Never edit the wiki directly: it is regenerated from `docs/` by `.github/workflows/wiki.yml` (`scripts/wiki-sync/build.mjs`) and manual changes are overwritten.
+
+- Pages are plain Markdown; the title is the first `# ` heading, there is no front matter.
+- The German mirror in `docs/de/` has the same file names and must be kept in sync with the English pages.
+- Links between pages are relative `.md` links; the wiki build fails on a broken link. Check it with `node scripts/wiki-sync/build.mjs /tmp/wiki-test`.
+- Preview the website with `cd website && npm install && npm run dev`.
+
 ## Adding or changing translations
 
 All text in the web app goes through i18next; never hard-code user-facing strings. Every new key needs an entry in both `web/src/locales/en.json` and `web/src/locales/de.json`.

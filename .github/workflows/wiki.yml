@@ -1,0 +1,76 @@
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "scripts/wiki-sync/**"
+      - "website/astro.config.mjs"
+      - ".github/workflows/wiki.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "scripts/wiki-sync/**"
+      - "website/astro.config.mjs"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Cheap link check on pull requests: builds the wiki into a temp dir only.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/wiki-sync/build.mjs "$RUNNER_TEMP/wiki-out"
+
+  sync:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: wiki
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out the wiki repository
+        id: wiki
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+      - name: Explain a missing wiki
+        if: steps.wiki.outcome == 'failure'
+        run: |
+          echo "::error title=Wiki not initialised::The wiki repository does not exist yet. A repository admin must enable the wiki (Settings > Features > Wikis) and create the first page once by hand (Wiki tab > Create the first page), then re-run this workflow."
+          exit 1
+      - name: Build wiki pages
+        run: node scripts/wiki-sync/build.mjs "$RUNNER_TEMP/wiki-out"
+      - name: Replace wiki contents
+        run: |
+          find wiki -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
+          cp -a "$RUNNER_TEMP/wiki-out/." wiki/
+      - name: Commit and push
+        working-directory: wiki
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No wiki changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync from ${GITHUB_SHA}"
+          git push
