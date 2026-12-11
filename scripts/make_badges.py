@@ -64,10 +64,14 @@ def wordmark(c):
     # Tsundoku in the header serif, 積ん読 in blue
     d1, x = text_path([SERIF], "Tsundoku", 84, 0, 84, -0.01)
     d2, x2 = text_path(zen(), "積ん読", 40, x + 22, 84)
-    w = int(x2 + 4)
+    # On a plate of its own, like the buttons: GitHub does not always pick the <picture> variant that
+    # matches its theme, and bare dark text would vanish on a dark page (and light text on a light one).
+    pad = 28
+    w = int(x2 + 4 + 2 * pad)
     write("wordmark" + c["suffix"],
-          f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="112" viewBox="0 -4 {w} 112" role="img" aria-label="Tsundoku 積ん読">'
-          f'<title>Tsundoku 積ん読</title><path d="{d1}" fill="{c["ink"]}"/><path d="{d2}" fill="{c["blue"]}"/></svg>\n')
+          f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="136" viewBox="0 -16 {w} 136" role="img" aria-label="Tsundoku 積ん読">'
+          f'<title>Tsundoku 積ん読</title><rect x="1" y="-15" width="{w - 2}" height="134" rx="22" fill="{c["fill"]}" stroke="{c["edge"]}" stroke-width="2"/>'
+          f'<g transform="translate({pad} 0)"><path d="{d1}" fill="{c["ink"]}"/><path d="{d2}" fill="{c["blue"]}"/></g></svg>\n')
 
 
 def button(c, name, label, sub, icon):
