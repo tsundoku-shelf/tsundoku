@@ -409,3 +409,62 @@ html.theme-fading *::after {
     animation-duration: 0s;
   }
 }
+
+/* ---------- Docs layout: use the width ---------- */
+:root {
+  --sl-content-width: 84rem;
+}
+@media (min-width: 72rem) {
+  /* Content and "On this page" sit side by side as one group, centred in the free area. */
+  div:has(> .main-pane) {
+    justify-content: center;
+  }
+  :root[data-has-sidebar][data-has-toc] .main-pane {
+    order: 1;
+    width: min(calc(100% - var(--sl-sidebar-width)), calc(var(--sl-content-width) + 2 * var(--sl-content-pad-x)));
+    --sl-content-margin-inline: auto;
+  }
+  .right-sidebar-container {
+    margin-inline-start: 0;
+    width: var(--sl-sidebar-width);
+  }
+}
+/* Prose keeps a readable line length; tables, code and screenshots may use the full column. */
+.sl-markdown-content > :is(p, ul, ol, dl, blockquote, details, .sl-heading-wrapper, .starlight-aside):not(:where(.not-content *)) {
+  max-width: 62rem;
+}
+
+/* ---------- Tables ---------- */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  display: block;
+  width: max-content;
+  min-width: min(100%, 24rem);
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 8px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  padding: 0.6rem 1rem;
+}
+.sl-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)) {
+  padding-inline-start: 1rem;
+}
+.sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+  padding-inline-end: 1rem;
+}
+.sl-markdown-content thead th:not(:where(.not-content *)) {
+  background: var(--sl-color-gray-6);
+}
+.sl-markdown-content tbody tr:last-child :is(td, th):not(:where(.not-content *)) {
+  border-bottom: 0;
+}
+:root[data-site-theme='tusche'] .sl-markdown-content table:not(:where(.not-content *)) {
+  border-width: 3px;
+}
+:root[data-site-theme='tusche'] .sl-markdown-content thead th:not(:where(.not-content *)) {
+  background: var(--sl-color-hairline);
+  border-bottom: 0;
+}

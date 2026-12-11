@@ -1,0 +1,162 @@
+/* Custom menus (colour mode, language). Markup: components/SiteMenu.astro. */
+.site-menu {
+  position: relative;
+  display: inline-block;
+  font-family: var(--sl-font);
+}
+.site-menu-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 8px;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.site-menu-btn:hover,
+.site-menu-btn[aria-expanded='true'] {
+  color: var(--sl-color-white);
+}
+.site-menu-btn:focus-visible,
+.site-menu-list [role^='menuitem']:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 1px;
+}
+.site-menu-btn svg,
+.site-menu-list svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.site-menu-btn .site-menu-caret {
+  width: 1.1em;
+  height: 1.1em;
+  transition: transform 0.15s;
+}
+.site-menu-btn[aria-expanded='true'] .site-menu-caret {
+  transform: rotate(180deg);
+}
+.site-menu-list {
+  position: absolute;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  z-index: 30;
+  min-width: 9.5rem;
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--sl-color-black);
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.16), 0 2px 6px rgb(0 0 0 / 0.1);
+}
+.site-menu-list[hidden] {
+  display: none;
+}
+.site-menu[data-align='start'] .site-menu-list {
+  inset-inline-end: auto;
+  inset-inline-start: 0;
+}
+.site-menu-list [role^='menuitem'] {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-1);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.site-menu-list [role^='menuitem']:hover,
+.site-menu-list [role^='menuitem']:focus-visible {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-white);
+}
+.site-menu-list [role^='menuitem'][aria-checked='true'] {
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+.site-menu-list [role^='menuitem'][aria-checked='true']::after {
+  content: '';
+  margin-inline-start: auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--sl-color-accent);
+}
+
+/* Colour-mode button shows only the current mode. */
+starlight-theme-select[data-mode='auto'] .site-menu-btn :is(.mode-light, .mode-dark),
+starlight-theme-select[data-mode='light'] .site-menu-btn :is(.mode-auto, .mode-dark),
+starlight-theme-select[data-mode='dark'] .site-menu-btn :is(.mode-auto, .mode-light) {
+  display: none;
+}
+
+/* Ink: thick border, hard offset shadow, uppercase. */
+:root[data-site-theme='tusche'] .site-menu-btn {
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+:root[data-site-theme='tusche'] .site-menu-list {
+  /* Always a paper card with ink text, whatever the header or sidebar colours are. */
+  background: #f4f1ea;
+  color: #111111;
+  border: 3px solid #111111;
+  border-radius: 0;
+  box-shadow: 6px 6px 0 #ff6a2b;
+  padding: 0;
+  gap: 0;
+}
+:root[data-site-theme='tusche'] .site-menu-list [role^='menuitem'] {
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  padding: 0.6rem 0.8rem;
+  background: transparent;
+  color: #111111;
+}
+:root[data-site-theme='tusche'] .site-menu-list [role^='menuitem'] + [role^='menuitem'] {
+  border-top: 2px solid #111111;
+}
+:root[data-site-theme='tusche'] .site-menu-list [role^='menuitem']:hover,
+:root[data-site-theme='tusche'] .site-menu-list [role^='menuitem']:focus-visible {
+  background: #111111;
+  color: #f4f1ea;
+  outline: 0;
+}
+:root[data-site-theme='tusche'] .site-menu-list [role^='menuitem'][aria-checked='true']::after {
+  background: #ff6a2b;
+  border-radius: 0;
+}
+
+/* Phone: the menus live at the bottom of Starlight's mobile menu, so open upwards. */
+@media (max-width: 49.99rem) {
+  .site-menu-list {
+    inset-block-start: auto;
+    inset-block-end: calc(100% + 0.4rem);
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+  }
+  .site-menu[data-align='end'] .site-menu-list {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+}
+
+@media (min-width: 50rem) {
+  .site-menu .site-menu-list {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+}
