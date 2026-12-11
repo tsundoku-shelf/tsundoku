@@ -1,0 +1,99 @@
+# Reading
+
+Tsundoku reads in the browser. Books, manga, comics and PDFs open in the same full-screen reader: the page fills the screen and the menus stay out of the way until you need them.
+
+## Opening a book
+
+Choose **Read**, **Continue reading** or **Read again** on a volume or series page, or select a cover under **Continue reading** on the home page. The reader opens at the place where you stopped, on whichever device that was. A book you have finished opens from the start again.
+
+Which reader you get depends on the file:
+
+| Files | Reader |
+| --- | --- |
+| EPUB, MOBI, AZW3 | Text reader: text flows into pages or columns. |
+| CBZ, CBR, CB7 | Page reader for manga and comics. |
+| PDF | Page reader, with the pages of the document. |
+
+A fixed-layout EPUB cannot be read in the browser yet. The reader then offers **Download file** instead.
+
+![Reading a book](../screenshots/reader-book.png)
+
+## The menu bars
+
+While you read, the bars are hidden. Tap or click the **middle** of the page, or press `M`, to show or hide them. On a phone the bars also hide when you turn a page.
+
+- **Top bar**: back (**Close the reader**), the title with the chapter or page, and **Display settings**. In books and PDFs it also has **Contents** and **Search in book**. A bookmark button is there, but greyed out because bookmarks are not available yet.
+- **Bottom bar, books**: the progress track with chapter ticks. Drag it to jump through the book. You also see the page, the percentage and the time left in the chapter and in the book (estimates that get better as you read).
+- **Bottom bar, comics and manga**: the reading direction, a strip of page thumbnails and the progress track.
+- **On a phone** the bottom bar has a toolbar: **Contents**, **Search** and **Display** for books, **Pages** and **View** for comics. Dragging the track shows a bubble with the page and chapter, or a thumbnail of the page you would land on.
+
+## Turning pages
+
+| Action | Result |
+| --- | --- |
+| Tap or click the **right** side (30 % of the width) | Next page |
+| Tap or click the **left** side (30 % of the width) | Previous page |
+| Tap or click the **middle** (40 %) | Show or hide the bars |
+| Swipe, or drag a page corner | Turn the page; let go past the middle, or flick, to complete the turn |
+| Mouse wheel (books) | One page per scroll |
+
+For right-to-left reading (manga) the sides swap: tap the left side for the next page, and swipe right.
+
+### Keyboard
+
+| Key | Action |
+| --- | --- |
+| `→` and `←` | Next and previous page (swapped for right-to-left) |
+| `↓` or `Page Down` or `Space` | Next page |
+| `↑` or `Page Up` or `Shift` + `Space` | Previous page |
+| `Home` and `End` | First and last page (comics and PDFs) |
+| `M` | Show or hide the bars |
+| `Esc` | Close the open panel or sheet, then hide the bars |
+
+Keys do not turn pages while you type in a field or while a page is zoomed in. In a webtoon (vertical) the page scrolls with the usual keys instead.
+
+How the page changes (curl, slide or instantly) is a setting. See [Reader settings](reader-settings.md#page-turning).
+
+## Two-page spreads
+
+On a wide screen, comics and manga show **two pages side by side** like an open book, and so do books with two columns. The two pages meet at the spine, so artwork that runs across both pages stays in one piece. Landscape pages, such as a double-page artwork, are shown across both sides on their own.
+
+You control this with **Pages** (**Single**, **Double**, **Automatic**) and **Show cover alone**. See [Reader settings](reader-settings.md#manga-and-comics).
+
+On a phone held upright you see one page per screen. A two-page artwork is shown whole, scaled down, or split into its two halves, depending on **Two-page art in portrait**.
+
+![Reading a comic](../screenshots/reader-comic.png)
+
+## Zooming on a phone
+
+On a phone held upright, comics and manga can be zoomed:
+
+- Pinch with two fingers.
+- Double tap in the middle of the page to zoom in, and double tap again to zoom out.
+- When zoomed in, drag with one finger to move the page. Page turning is paused until you zoom out.
+
+## Contents and search
+
+- **Contents** opens the table of contents of a book or PDF. Select an entry to jump there. A book without chapters says "This book has no table of contents."
+- **Search in book** searches the text of the whole book. Select a result to jump to it.
+- **Pages** (comics and PDFs) shows thumbnails in reading order. On a wide screen this is the strip in the bottom bar; on a phone, the **Pages** sheet with a grid. Select a page to go there.
+- **Select text** (PDF) lets you select and copy text. Page turning is paused until you switch it off again.
+
+The contents panel also has tabs for **Bookmarks** and **Notes**. They are placeholders for now: bookmarks, notes and highlights are not available yet.
+
+Looking up words in a book is covered in [Dictionary](dictionary.md).
+
+## Progress and sync
+
+Tsundoku saves your place as you read: shortly after each page turn, and right away when you leave the reader or switch to another app. Your position is stored on the server with your account.
+
+- Open the same book on another device and it continues where you stopped.
+- **Continue reading** on the home page, the progress bars on the shelves and the percentage on the volume page all use this progress.
+- If you read offline, your position is kept on the device and sent when you are back online. If two devices disagree, the reading that happened last wins. See [Offline reading](offline.md#progress-sync).
+- You can mark a volume as read or unread yourself. See [Library](library.md#a-volume).
+
+If you use a Kobo, its reading progress is exchanged with the web reader too. See [E-readers and reading apps](e-readers.md).
+
+## Next
+
+Continue with [Reader settings](reader-settings.md). For how the reader is built, see the [reader reference](../reader.md).

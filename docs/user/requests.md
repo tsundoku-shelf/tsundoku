@@ -1,0 +1,71 @@
+# Requests
+
+Missing something on the shelf? Search for it and ask. Tsundoku looks for it, downloads it and puts it into the right library. You do not need to know where it comes from.
+
+Requests only work if your admin has set up the download side of Tsundoku. If they have not, a notice says so (for example "Prowlarr is not set up"). Ask your admin in that case.
+
+## Ask for a book
+
+1. Open **Requests** in the navigation (the tab bar on a phone).
+2. Type a **Title, author or ISBN** in the search field.
+3. Optionally pick a **Type**: **All**, **Books**, **Manga** or **Comics**.
+4. Choose **Search**. The matches come from the metadata sources your admin enabled, grouped as **Authors**, **Series**, **Books**, **Manga** and **Comics**. Use **Show** to narrow them down, or select an author to see only their works.
+5. Choose **Request** on the match you want.
+
+A match that is already in a library you can see shows **Already on the shelf**. One that someone has already asked for shows **Requested**, so nothing is requested twice.
+
+If you see "No metadata source is enabled for this type", an admin has to switch some on first.
+
+## Follow your requests
+
+Below the search, your requests are listed in tabs:
+
+| Tab | Shows |
+| --- | --- |
+| **Open** | Requests that are still on their way |
+| **Done** | Requests that finished: on the shelf, denied or cancelled |
+| **Failed** | Requests where nothing could be fetched or imported |
+
+Each request is a card with the cover, title, type, author, volume and when you asked. A status line tells you where it is.
+
+| Status | Meaning |
+| --- | --- |
+| **Needs approval** | A librarian or admin has to approve it first. |
+| **Approved** | Approved, waiting for the search. |
+| **Searching** | Tsundoku is looking for a suitable release. If nothing fits yet, it keeps trying. |
+| **Downloading** | The download is running. You see the progress and the time left. |
+| **Importing…** | The download is finished and is being put into the library. |
+| **On the shelf** | Done. The book is in your library. |
+| **Failed** | Nothing could be fetched. The card says why. |
+| **Denied** | A librarian or admin said no. The card can show their reason. |
+| **Cancelled** | The request was withdrawn. |
+
+## What happens after you ask
+
+1. **Approval.** Your request first waits for a librarian or admin to approve it. If your admin gave your account automatic approval, this step is skipped.
+2. **Search and download.** Tsundoku searches for a fitting release, hands it to a download client and follows the progress.
+3. **Import.** The finished download is named and sorted like the rest of the library and added to the matching library. The request turns to **On the shelf**.
+4. **Read.** On the finished card, choose **Read** to open it, or **In the library** if the card cannot link to the book directly.
+
+## Cancel, repeat, clear
+
+- While a request is **Needs approval** or **Approved**, you can withdraw it with **Cancel**.
+- A denied, cancelled or failed request can be asked again with **Request again**.
+- **Details** shows more about a request, such as who asked and when.
+- Finished requests can be taken off the list with **Remove from list**, or all at once with **Clear finished** on the **Done** tab. The books stay in the library.
+
+You only see your own requests. Librarians and admins see everyone's and decide on approvals.
+
+## Missing volumes of a series
+
+On a series page the header shows how many volumes you have, for example "6 of 10 on the shelf". If there are gaps:
+
+- **Request missing (n)** asks for all missing volumes at once.
+- A gap in the list of volumes is marked **Missing**, and has a **Request** button for that volume.
+- Volumes that are coming out later show **Out** with the date.
+
+After that, the volumes follow the same path as any other request. The message "2 volumes requested; they wait for approval." tells you if approval is still needed.
+
+## Next
+
+Continue with [Your account](account.md). The technical details are in the [requests reference](../requests.md).
