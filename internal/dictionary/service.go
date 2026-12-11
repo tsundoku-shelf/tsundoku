@@ -15,6 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 )
 
 // State of a language's dictionary.
@@ -119,8 +121,22 @@ func (s *Service) FrequencySource(lang string) string {
 // Wait blocks until running installs have stopped (after the context is cancelled).
 func (s *Service) Wait() { s.wg.Wait() }
 
-func (s *Service) dbPath(lang string) string   { return filepath.Join(s.dir, lang+".db") }
-func (s *Service) metaPath(lang string) string { return filepath.Join(s.dir, lang+".json") }
+func (s *Service) dbPath(lang string) string   { return s.langFile(lang, ".db") }
+func (s *Service) metaPath(lang string) string { return s.langFile(lang, ".json") }
+
+// langFile names a file of a language inside the data directory. Language codes are plain names;
+// anything with a path separator or ".." never leaves the directory (callers check Supported first,
+// this is the second line of defence).
+func (s *Service) langFile(lang, ext string) string {
+	if lang == "" || strings.ContainsAny(lang, `/\`) || strings.Contains(lang, "..") {
+		return filepath.Join(s.dir, "invalid-language"+ext)
+	}
+	p := filepath.Join(s.dir, lang+ext)
+	if !strings.HasPrefix(filepath.Clean(p), filepath.Clean(s.dir)+string(os.PathSeparator)) {
+		return filepath.Join(s.dir, "invalid-language"+ext)
+	}
+	return p
+}
 
 // Source is the URL a language is installed from.
 func (s *Service) Source(lang string) string {
@@ -258,7 +274,7 @@ func (s *Service) run(ctx context.Context, lang string, j *job) error {
 				msg = "interrupted"
 			}
 		}
-		slog.Warn("dictionary install failed", "lang", lang, "err", err)
+		slog.Warn("dictionary install failed", "lang", logsafe.String(lang), "err", logsafe.String(err.Error()))
 		if _, serr := os.Stat(s.dbPath(lang)); serr == nil && j.prev.State == StateInstalled {
 			s.writeMeta(lang, j.prev) // the old dictionary is still there and works
 		} else {
@@ -269,7 +285,7 @@ func (s *Service) run(ctx context.Context, lang string, j *job) error {
 	now := s.now().UTC()
 	s.dropStore(lang)
 	s.writeMeta(lang, persisted{State: StateInstalled, Source: j.source, Entries: st.Entries, Forms: st.Forms, InstalledAt: &now})
-	slog.Info("dictionary installed", "lang", lang, "entries", st.Entries, "forms", st.Forms)
+	slog.Info("dictionary installed", "lang", logsafe.String(lang), "entries", st.Entries, "forms", st.Forms)
 	return nil
 }
 

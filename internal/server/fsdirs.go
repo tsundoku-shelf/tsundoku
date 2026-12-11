@@ -40,13 +40,24 @@ func strictlyInside(child, parent string) bool {
 	return strings.HasPrefix(child, parent)
 }
 
+// hasParentElement reports whether a path has a ".." element. Admins pick any absolute folder of the
+// host, but a path is given in its final form, never as a walk through parent folders.
+func hasParentElement(p string) bool {
+	for _, e := range strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == filepath.Separator }) {
+		if e == ".." {
+			return true
+		}
+	}
+	return false
+}
+
 // listDirs lists the subfolders of a folder on the server, for the folder picker of the admin page.
 func (a *libraryAPI) listDirs(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Query().Get("path")
 	if p == "" {
 		p = "/"
 	}
-	if !filepath.IsAbs(p) {
+	if !filepath.IsAbs(p) || hasParentElement(p) {
 		writeError(w, http.StatusBadRequest, "path must be absolute")
 		return
 	}

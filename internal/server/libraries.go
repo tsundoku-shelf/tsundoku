@@ -19,6 +19,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 	"github.com/tsundoku-shelf/tsundoku/internal/convert"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 	"github.com/tsundoku-shelf/tsundoku/internal/organise"
 )
@@ -394,7 +395,7 @@ func (a *libraryAPI) checkPaths(ctx context.Context, in []string, self int64) ([
 	}
 	paths := make([]string, 0, len(in))
 	for _, p := range in {
-		if !filepath.IsAbs(p) {
+		if !filepath.IsAbs(p) || hasParentElement(p) {
 			return nil, http.StatusBadRequest, "folders must be absolute paths"
 		}
 		p = filepath.Clean(p)
@@ -1607,7 +1608,7 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 
 // serverError logs err and answers 500 without details, which could reveal paths or SQL.
 func serverError(w http.ResponseWriter, err error) {
-	slog.Error("request failed", "err", err)
+	slog.Error("request failed", "err", logsafe.String(err.Error()))
 	writeError(w, http.StatusInternalServerError, "internal server error")
 }
 

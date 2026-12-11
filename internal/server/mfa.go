@@ -15,6 +15,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 )
 
 // Cookies that carry the id of a pending ceremony between two steps. They are only sent to the
@@ -207,7 +208,7 @@ func (a *authAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
-		slog.Warn("second factor failed", "user", u.Username, "method", in.Method, "ip", remoteIP(r))
+		slog.Warn("second factor failed", "user", logsafe.String(u.Username), "method", logsafe.String(in.Method), "ip", remoteIP(r))
 		a.guard.Fail(u.Username)
 		a.ceremonies.Fail(id)
 		writeErrorCode(w, http.StatusUnauthorized, "invalid_code", "invalid code")

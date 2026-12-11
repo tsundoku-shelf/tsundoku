@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 )
 
 // Session cookie names. Over HTTPS the __Host- prefix makes the browser insist on Secure, Path=/
@@ -216,11 +217,11 @@ func (a *authAPI) login(w http.ResponseWriter, r *http.Request) {
 	var te *auth.ThrottledError
 	switch {
 	case errors.As(err, &te):
-		slog.Warn("login throttled", "user", in.Username, "ip", remoteIP(r))
+		slog.Warn("login throttled", "user", logsafe.String(in.Username), "ip", remoteIP(r))
 		throttled(w, te.RetryAfter)
 		return
 	case errors.Is(err, auth.ErrInvalidCredentials):
-		slog.Warn("login failed", "user", in.Username, "ip", remoteIP(r))
+		slog.Warn("login failed", "user", logsafe.String(in.Username), "ip", remoteIP(r))
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	case err != nil:

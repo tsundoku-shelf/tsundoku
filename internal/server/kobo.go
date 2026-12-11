@@ -21,6 +21,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 )
 
 // Kobo e-reader sync. A Kobo whose api_endpoint points at /kobo/{token} talks the Kobo store API to
@@ -288,7 +289,7 @@ func (k *koboAPI) passthrough(w http.ResponseWriter, r *http.Request) {
 			resp.write(w)
 			return
 		} else if err != nil {
-			slog.Debug("kobo: store not reachable", "path", r.URL.Path, "err", err)
+			slog.Debug("kobo: store not reachable", "path", logsafe.String(r.URL.Path), "err", logsafe.String(err.Error()))
 		}
 	}
 	writeJSON(w, http.StatusOK, koboStub(r))
