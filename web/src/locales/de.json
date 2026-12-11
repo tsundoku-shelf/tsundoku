@@ -902,7 +902,9 @@
       "searching": "Suche läuft …",
       "noProviders": "Für diesen Typ ist keine Metadaten-Quelle aktiv. Ein Admin kann unter Metadaten welche einschalten.",
       "none": "Nichts gefunden für „{{q}}“.",
-      "failed": "Keine Antwort von: {{names}}."
+      "failed": "Keine Antwort von: {{names}}.",
+      "noneTitle": "Nichts gefunden",
+      "noProvidersTitle": "Keine Metadatenquelle"
     },
     "hit": {
       "inLibrary": "Schon im Regal",
@@ -1051,7 +1053,7 @@
       "title": "Release wählen",
       "subtitle": "{{count}} Treffer bei den Indexern",
       "searching": "Die Indexer werden gefragt…",
-      "none": "Nichts gefunden. Versuche es später noch einmal oder prüfe die Such-Kategorien.",
+      "none": "Versuch es mit einem eigenen Suchtext im Feld oben.",
       "recommended": "Empfohlen",
       "download": "Laden",
       "filters": "Releases filtern",
@@ -1059,7 +1061,7 @@
       "usenet": "Usenet",
       "rejected": "Abgelehnt ({{count}})",
       "query": "Suchbegriff",
-      "queryPlaceholder": "Mit eigenem Titel bei den Indexern suchen",
+      "queryPlaceholder": "Eigener Suchtext",
       "searchBtn": "Suchen",
       "reset": "Zurücksetzen",
       "hidden": "Nichts passt zu den Filtern.",
@@ -1100,7 +1102,8 @@
         "pl": "Polnisch",
         "multi": "Mehrsprachig"
       },
-      "info": "Infoseite"
+      "info": "Infoseite",
+      "noneTitle": "Keine Releases gefunden"
     },
     "error": {
       "not_configured": "Prowlarr ist nicht eingerichtet oder ausgeschaltet. Ein Admin kann das unter Download-Einstellungen ändern.",
@@ -1190,6 +1193,17 @@
       "hint": "Zählen nicht als fehlend",
       "label": "Sonderband",
       "labelDate": "Sonderband · {{date}}"
+    },
+    "notice": {
+      "errorTitle": "Das hat nicht geklappt",
+      "settings": "Download-Einstellungen",
+      "noProwlarrTitle": "Prowlarr ist nicht eingerichtet",
+      "noProwlarr": "Ohne Prowlarr kann Tsundoku keine Releases suchen.",
+      "noProwlarrAsk": "Bitte frag einen Admin, Prowlarr einzurichten.",
+      "noClientTitle": "Kein Download-Client",
+      "noClient": "Schalte in den Download-Einstellungen einen Download-Client für diese Art von Release ein (Torrent oder Usenet).",
+      "noClientAsk": "Bitte frag einen Admin, einen Download-Client für diese Art von Release einzuschalten.",
+      "unreachableTitle": "Indexer nicht erreichbar"
     }
   },
   "metadata": {

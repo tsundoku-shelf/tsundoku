@@ -146,7 +146,7 @@
 /* Release sheet: every row has the same shape. Title line, then one meta line, Download centred in a fixed column. */
 .req-release-sheet { width: min(680px, 100vw); }
 .req-rel-search { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 2px 0 14px; }
-.req-rel-search .req-field { flex: 1; min-width: 0; }
+.req-rel-search label.req-field:not(.check-row) { display: flex; align-items: center; flex: 1; min-width: 0; gap: 10px; font-size: 15px; font-weight: 400; }
 .req-rel-reset { grid-column: 1 / -1; justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .req-rel-reset:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .req-rel-rejected { border-top: var(--ui-line); }

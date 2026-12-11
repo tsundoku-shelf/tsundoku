@@ -19,6 +19,7 @@ import (
 func (a *requestsAPI) downloadRoutes(r chi.Router) {
 	r.Get("/requests/downloads/status", a.downloadStatus)
 	r.Get("/requests/{id}/releases", a.releases)
+	r.Get("/requests/{id}/releases/query", a.releaseQuery)
 	r.Post("/requests/{id}/grab", a.grab)
 	r.Post("/requests/{id}/search", a.searchAgain)
 	r.Post("/requests/{id}/pause", a.pause)
@@ -127,6 +128,16 @@ type releaseJSON struct {
 }
 
 // releases runs the search now and returns what was found with its score.
+// releaseQuery is the query the automatic search starts with, without asking the indexers: the
+// release sheet fills its search field with it right away.
+func (a *requestsAPI) releaseQuery(w http.ResponseWriter, r *http.Request) {
+	req, ok := a.target(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"query": a.dl.AutoQuery(r.Context(), req)})
+}
+
 func (a *requestsAPI) releases(w http.ResponseWriter, r *http.Request) {
 	req, ok := a.target(w, r)
 	if !ok {
