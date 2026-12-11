@@ -108,9 +108,12 @@ starlight-theme-select[data-mode='dark'] .site-menu-btn :is(.mode-auto, .mode-li
   font-weight: 700;
 }
 :root[data-site-theme='tusche'] .site-menu-list {
-  border: 3px solid var(--sl-color-white);
+  /* Always a paper card with ink text, whatever the header or sidebar colours are. */
+  background: #f4f1ea;
+  color: #111111;
+  border: 3px solid #111111;
   border-radius: 0;
-  box-shadow: 6px 6px 0 var(--sl-color-accent);
+  box-shadow: 6px 6px 0 #ff6a2b;
   padding: 0;
   gap: 0;
 }
@@ -120,22 +123,20 @@ starlight-theme-select[data-mode='dark'] .site-menu-btn :is(.mode-auto, .mode-li
   letter-spacing: 0.06em;
   font-weight: 700;
   padding: 0.6rem 0.8rem;
+  background: transparent;
+  color: #111111;
 }
 :root[data-site-theme='tusche'] .site-menu-list [role^='menuitem'] + [role^='menuitem'] {
-  border-top: 2px solid var(--sl-color-white);
+  border-top: 2px solid #111111;
 }
 :root[data-site-theme='tusche'] .site-menu-list [role^='menuitem']:hover,
 :root[data-site-theme='tusche'] .site-menu-list [role^='menuitem']:focus-visible {
-  background: var(--sl-color-accent);
-  color: #111111;
+  background: #111111;
+  color: #f4f1ea;
   outline: 0;
 }
-:root[data-site-theme='tusche'] .site-menu-list [role^='menuitem'][aria-checked='true'] {
-  background: var(--sl-color-white);
-  color: var(--sl-color-black);
-}
 :root[data-site-theme='tusche'] .site-menu-list [role^='menuitem'][aria-checked='true']::after {
-  background: var(--sl-color-accent);
+  background: #ff6a2b;
   border-radius: 0;
 }
 
