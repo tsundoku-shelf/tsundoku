@@ -5,12 +5,19 @@ import Shelf from './Shelf.astro'
 import SiteThemeSwitch from './SiteThemeSwitch.astro'
 import { copy, composeSnippet, type Lang } from '../landing/copy'
 import shelfPaper from '../../../docs/screenshots/shelf-paper.png'
-import shelfInk from '../../../docs/screenshots/shelf-ink-dark.png'
-import series from '../../../docs/screenshots/series.png'
-import book from '../../../docs/screenshots/book.png'
-import readerBook from '../../../docs/screenshots/reader-book.png'
-import readerComic from '../../../docs/screenshots/reader-comic.png'
-import phone from '../../../docs/screenshots/phone.png'
+import shelfInk from '../../../docs/screenshots/shelf-ink.png'
+import seriesPaper from '../../../docs/screenshots/series-paper.png'
+import seriesInk from '../../../docs/screenshots/series-ink.png'
+import bookPaper from '../../../docs/screenshots/book-paper.png'
+import bookInk from '../../../docs/screenshots/book-ink.png'
+import readerBookPaper from '../../../docs/screenshots/reader-book-paper.png'
+import readerBookInk from '../../../docs/screenshots/reader-book-ink.png'
+import readerComicPaper from '../../../docs/screenshots/reader-comic-paper.png'
+import readerComicInk from '../../../docs/screenshots/reader-comic-ink.png'
+import shelfComicsPaper from '../../../docs/screenshots/shelf-comics-paper.png'
+import shelfComicsInk from '../../../docs/screenshots/shelf-comics-ink.png'
+import phonePaper from '../../../docs/screenshots/phone-paper.png'
+import phoneInk from '../../../docs/screenshots/phone-ink.png'
 
 interface Props {
   lang: Lang
@@ -21,7 +28,14 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '')
 const prefix = lang === 'de' ? '/de' : ''
 const doc = (slug: string) => `${base}${prefix}/${slug}/`
 const GITHUB = 'https://github.com/tsundoku-shelf/tsundoku'
-const shotMap: Record<string, ImageMetadata> = { series, book, readerBook, readerComic, phone }
+const shotMap: Record<string, { paper: ImageMetadata; ink: ImageMetadata }> = {
+  series: { paper: seriesPaper, ink: seriesInk },
+  book: { paper: bookPaper, ink: bookInk },
+  readerBook: { paper: readerBookPaper, ink: readerBookInk },
+  readerComic: { paper: readerComicPaper, ink: readerComicInk },
+  shelfComics: { paper: shelfComicsPaper, ink: shelfComicsInk },
+  phone: { paper: phonePaper, ink: phoneInk },
+}
 
 const icons: Record<string, string> = {
   library: '<path d="M4 4v16"/><path d="M9 4v16"/><path d="M14 6l4 14"/><path d="M4 20h16"/>',
@@ -75,8 +89,11 @@ const icons: Record<string, string> = {
       <ul class="gallery">
         {
           c.shots.map((s, i) => (
-            <li class:list={['reveal', { phone: s.key === 'phone' }]} style={`--d:${i * 70}ms`}>
-              <Image src={shotMap[s.key]} alt={s.alt} widths={[360, 720]} sizes="(min-width: 900px) 25vw, 70vw" loading="lazy" />
+            <li class:list={['reveal', { phone: s.key === 'phone', wide: s.key === 'shelfComics' }]} style={`--d:${i * 70}ms`}>
+              <div class="pair">
+                <Image class="shot-papier" src={shotMap[s.key].paper} alt={s.alt} widths={[360, 720]} sizes="(min-width: 900px) 33vw, 70vw" loading="lazy" />
+                <Image class="shot-tusche" src={shotMap[s.key].ink} alt={s.alt} widths={[360, 720]} sizes="(min-width: 900px) 33vw, 70vw" loading="lazy" />
+              </div>
               <span>{s.caption}</span>
             </li>
           ))

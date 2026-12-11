@@ -35,7 +35,7 @@ Am Computer hat die Kopfzeile **Start**, **Bibliothek** und **Requests**, dazu e
 
 Auf dem Handy liegen dieselben drei Bereiche in einer Leiste am unteren Rand, damit alles in Daumenreichweite ist. In einer Serie zeigt die Kopfzeile einen Zurück-Knopf. Tippst du in einer geöffneten Serie noch einmal auf **Bibliothek**, kommst du zu den Regalen zurück. Mehr zu den Regalen steht unter [Bibliothek](library.md).
 
-![Das Layout auf dem Handy](../../screenshots/phone.png)
+![Das Layout auf dem Handy](../../screenshots/phone-paper.png)
 
 Der Konto-Knopf (dein Avatar) öffnet ein Menü:
 

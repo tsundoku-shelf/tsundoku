@@ -43,7 +43,7 @@ Wähle eine Serie, um ihre Seite zu öffnen.
 - Das Menü „⋯“ enthält **Alle als gelesen markieren** und **Alle als ungelesen markieren**. Letzteres fragt vorher nach, denn es verwirft den Lesefortschritt aller Bände.
 - Hat die Serie Lücken, zeigt der Kopf, wie viele Bände du hast, und ein Knopf fragt die fehlenden an. Siehe [Requests](requests.md).
 
-![Eine Serienseite](../../screenshots/series.png)
+![Eine Serienseite](../../screenshots/series-paper.png)
 
 ## Ein Band
 
@@ -54,7 +54,7 @@ Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und ei
 - Die Pfeile zum vorherigen und nächsten Band springen durch die Serie.
 - **Offline speichern** legt den Band auf dein Gerät. Siehe [Offline lesen](offline.md).
 
-![Ein Band](../../screenshots/book.png)
+![Ein Band](../../screenshots/book-paper.png)
 
 ## Suche
 

@@ -16,7 +16,7 @@ Welcher Reader sich öffnet, hängt von der Datei ab:
 
 Ein EPUB mit festem Seitenlayout lässt sich im Browser noch nicht lesen. Der Reader bietet dann **Datei herunterladen** an.
 
-![Ein Buch lesen](../../screenshots/reader-book.png)
+![Ein Buch lesen](../../screenshots/reader-book-paper.png)
 
 ## Die Menüleisten
 
@@ -62,7 +62,7 @@ Du steuerst das mit **Seiten** (**Einzeln**, **Doppelseite**, **Automatisch**) u
 
 Auf einem hochkant gehaltenen Handy siehst du eine Seite pro Bildschirm. Ein Bild über zwei Seiten erscheint je nach **Doppelseiten im Hochformat** ganz und verkleinert oder in seine zwei Hälften geteilt.
 
-![Einen Comic lesen](../../screenshots/reader-comic.png)
+![Einen Comic lesen](../../screenshots/reader-comic-paper.png)
 
 ## Zoomen auf dem Handy
 

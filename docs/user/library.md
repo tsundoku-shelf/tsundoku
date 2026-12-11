@@ -43,7 +43,7 @@ Select a series to open its page.
 - The "⋯" menu has **Mark all as read** and **Mark all as unread**. The latter asks first, because it discards your reading progress for all volumes.
 - If the series has gaps, the header shows how many volumes you have, and a button lets you ask for the missing ones. See [Requests](requests.md).
 
-![A series page](../screenshots/series.png)
+![A series page](../screenshots/series-paper.png)
 
 ## A volume
 
@@ -54,7 +54,7 @@ Select a volume to see its details: cover, summary, genres and a row of facts su
 - The arrows to the previous and next volume jump through the series.
 - **Save offline** puts the volume on your device. See [Offline reading](offline.md).
 
-![A volume](../screenshots/book.png)
+![A volume](../screenshots/book-paper.png)
 
 ## Search
 

@@ -77,7 +77,7 @@ For CBZ, CBR and CB7, and for PDFs (with the differences below).
 | **Page numbers** | Our own number under each page (on by default) |
 | **Two-page art in portrait** | Phone only: **Together** shows a double-page artwork whole and scaled down, **Separate** splits it into its two halves. |
 
-![Reader settings for a comic](../screenshots/reader-comic.png)
+![Reader settings for a comic](../screenshots/reader-comic-paper.png)
 
 With **Vertical** reading the pages are stacked without gaps and you scroll. The settings for pages, fit, page turning, cover and spine are then hidden.
 

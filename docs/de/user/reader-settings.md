@@ -77,7 +77,7 @@ Für CBZ, CBR und CB7 sowie für PDFs (mit den Unterschieden weiter unten).
 | **Seitenzahlen** | Eine eigene Nummer unter jeder Seite (standardmäßig an) |
 | **Doppelseiten im Hochformat** | Nur Handy: **Zusammen** zeigt ein Bild über zwei Seiten ganz und verkleinert, **Einzeln** teilt es in seine zwei Hälften. |
 
-![Leser-Einstellungen für einen Comic](../../screenshots/reader-comic.png)
+![Leser-Einstellungen für einen Comic](../../screenshots/reader-comic-paper.png)
 
 Bei **Vertikal** stehen die Seiten ohne Lücken untereinander, und du scrollst. Die Einstellungen für Seiten, Einpassen, Seitenwechsel, Cover und Falz sind dann ausgeblendet.
 

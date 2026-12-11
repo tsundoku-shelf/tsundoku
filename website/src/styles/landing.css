@@ -387,6 +387,13 @@ body:has(.landing) .content-panel + .content-panel {
   gap: 0.6rem;
   min-width: 0;
 }
+.gallery .pair {
+  display: grid;
+}
+.gallery .pair img {
+  grid-area: 1 / 1;
+  transition: opacity 0.5s ease;
+}
 .gallery img {
   width: 100%;
   height: auto;
@@ -399,7 +406,8 @@ body:has(.landing) .content-panel + .content-panel {
   box-shadow: var(--lp-card-shadow);
   background: var(--lp-surface);
 }
-.gallery li.phone img {
+.gallery li.phone img,
+.gallery li.wide img {
   object-fit: contain;
   object-position: center;
   background: var(--lp-bg-alt);
@@ -653,7 +661,8 @@ body:has(.landing) .content-panel + .content-panel {
   .spine,
   .card,
   .btn,
-  .frame-body img {
+  .frame-body img,
+  .gallery .pair img {
     transition: none;
   }
   .js-reveal .reveal:not(.in) {
@@ -677,7 +686,7 @@ body:has(.landing) h1#_top {
     grid-column: span 3;
   }
   .gallery {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

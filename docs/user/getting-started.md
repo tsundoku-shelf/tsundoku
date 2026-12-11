@@ -35,7 +35,7 @@ On a computer, the header has **Home**, **Library** and **Requests**, plus a sea
 
 On a phone the same three places sit in a tab bar at the bottom, so everything is within thumb reach. Opening a series shows a back button in the top bar. Select the **Library** tab again while a series is open to return to the shelves. See [Library](library.md) for the shelves themselves.
 
-![The phone layout](../screenshots/phone.png)
+![The phone layout](../screenshots/phone-paper.png)
 
 The account button (your avatar) opens a menu:
 

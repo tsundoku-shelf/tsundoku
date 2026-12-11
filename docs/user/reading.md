@@ -16,7 +16,7 @@ Which reader you get depends on the file:
 
 A fixed-layout EPUB cannot be read in the browser yet. The reader then offers **Download file** instead.
 
-![Reading a book](../screenshots/reader-book.png)
+![Reading a book](../screenshots/reader-book-paper.png)
 
 ## The menu bars
 
@@ -62,7 +62,7 @@ You control this with **Pages** (**Single**, **Double**, **Automatic**) and **Sh
 
 On a phone held upright you see one page per screen. A two-page artwork is shown whole, scaled down, or split into its two halves, depending on **Two-page art in portrait**.
 
-![Reading a comic](../screenshots/reader-comic.png)
+![Reading a comic](../screenshots/reader-comic-paper.png)
 
 ## Zooming on a phone
 

@@ -74,13 +74,14 @@ export const copy: Record<Lang, Copy> = {
       'Shelves with spines and covers, series with volumes, authors with portraits. Pick Paper for the quiet reading room or Ink for the comic shop, each in light or dark.',
     frameAlt: {
       papier: 'The Tsundoku library in the Paper theme',
-      tusche: 'The Tsundoku library in the Ink theme, dark',
+      tusche: 'The Tsundoku library in the Ink theme',
     },
     shots: [
       { key: 'series', caption: 'Series and volumes', alt: 'A series page' },
       { key: 'book', caption: 'Book details', alt: 'A book page' },
       { key: 'readerBook', caption: 'The book reader', alt: 'The EPUB reader' },
       { key: 'readerComic', caption: 'The comic reader', alt: 'The comic reader' },
+      { key: 'shelfComics', caption: 'Comics shelf', alt: 'The comics shelf' },
       { key: 'phone', caption: 'On a phone', alt: 'The library on a phone' },
     ],
     featuresTitle: 'Everything a collection needs',
@@ -177,13 +178,14 @@ export const copy: Record<Lang, Copy> = {
       'Regale mit Buchrücken und Covern, Reihen mit Bänden, Autoren mit Porträt. Wähle Papier für das ruhige Lesezimmer oder Tusche für den Comicladen, jeweils hell oder dunkel.',
     frameAlt: {
       papier: 'Die Tsundoku-Bibliothek im Design Papier',
-      tusche: 'Die Tsundoku-Bibliothek im Design Tusche, dunkel',
+      tusche: 'Die Tsundoku-Bibliothek im Design Tusche',
     },
     shots: [
       { key: 'series', caption: 'Reihen und Bände', alt: 'Eine Reihenseite' },
       { key: 'book', caption: 'Buchdetails', alt: 'Eine Buchseite' },
       { key: 'readerBook', caption: 'Der Buch-Reader', alt: 'Der EPUB-Reader' },
       { key: 'readerComic', caption: 'Der Comic-Reader', alt: 'Der Comic-Reader' },
+      { key: 'shelfComics', caption: 'Comic-Regal', alt: 'Das Comic-Regal' },
       { key: 'phone', caption: 'Auf dem Handy', alt: 'Die Bibliothek auf dem Smartphone' },
     ],
     featuresTitle: 'Alles, was eine Sammlung braucht',
