@@ -4,3 +4,6 @@
 *.db-wal
 *.db-shm
 .env
+website/node_modules
+website/dist
+website/.astro

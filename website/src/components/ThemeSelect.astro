@@ -1,0 +1,72 @@
+---
+// Starlight's ThemeSelect (light/dark/auto) without its inline script, plus the Paper/Ink switch.
+import { Icon } from '@astrojs/starlight/components'
+import Select from '@astrojs/starlight/components/Select.astro'
+import SiteThemeSwitch from './SiteThemeSwitch.astro'
+---
+
+<div class="header-theme">
+  <SiteThemeSwitch />
+  <starlight-theme-select>
+    <Select
+      label={Astro.locals.t('themeSelect.accessibleLabel')}
+      options={[
+        { label: Astro.locals.t('themeSelect.dark'), selected: false, value: 'dark' },
+        { label: Astro.locals.t('themeSelect.light'), selected: false, value: 'light' },
+        { label: Astro.locals.t('themeSelect.auto'), selected: true, value: 'auto' },
+      ]}
+      width="6.25em"
+    >
+      <Fragment slot="icon">
+        <Icon name="moon" class="sl-theme-icon-dark" />
+        <Icon name="sun" class="sl-theme-icon-light" />
+        <Icon name="laptop" class="sl-theme-icon-auto" />
+      </Fragment>
+    </Select>
+  </starlight-theme-select>
+</div>
+
+<style>
+  .header-theme {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  starlight-theme-select:has([value='dark']:not(:checked)) :global(.sl-theme-icon-dark),
+  starlight-theme-select:has([value='light']:not(:checked)) :global(.sl-theme-icon-light),
+  starlight-theme-select:has([value='auto']:not(:checked)) :global(.sl-theme-icon-auto) {
+    display: none;
+  }
+</style>
+
+<script>
+  type Mode = 'auto' | 'dark' | 'light'
+  const storageKey = 'starlight-theme'
+  const parse = (m: unknown): Mode => (m === 'auto' || m === 'dark' || m === 'light' ? m : 'auto')
+  const load = (): Mode => parse(typeof localStorage !== 'undefined' && localStorage.getItem(storageKey))
+  const store = (m: Mode) => {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey, m === 'light' || m === 'dark' ? m : '')
+  }
+  const preferred = (): Mode => (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+
+  function onChange(m: Mode) {
+    document.querySelectorAll<HTMLSelectElement>('starlight-theme-select select').forEach((s) => (s.value = m))
+    document.documentElement.dataset.theme = m === 'auto' ? preferred() : m
+    store(m)
+  }
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    if (load() === 'auto') onChange('auto')
+  })
+
+  class StarlightThemeSelect extends HTMLElement {
+    constructor() {
+      super()
+      onChange(load())
+      this.querySelector('select')?.addEventListener('change', (e) => {
+        if (e.currentTarget instanceof HTMLSelectElement) onChange(parse(e.currentTarget.value))
+      })
+    }
+  }
+  customElements.define('starlight-theme-select', StarlightThemeSelect)
+</script>

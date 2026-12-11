@@ -1,0 +1,411 @@
+/* Paper ("Papier") and Ink ("Tusche"), each in light and dark mode, mapped onto Starlight's tokens.
+   Source of the values: web/src/themes/papier.css and tusche.css in the app.
+   <html data-site-theme="papier|tusche"> is set by public/theme-init.js and the switcher;
+   Starlight's own data-theme="light|dark" is the mode. Paper is the default. */
+
+/* ---------- Paper, light (default) ---------- */
+:root,
+:root[data-site-theme='papier'] {
+  --sl-font: 'Inter Variable', Inter, system-ui, sans-serif;
+  --sl-font-display: 'Newsreader Variable', Newsreader, Georgia, serif;
+
+  --sl-color-white: #22211f;
+  --sl-color-gray-1: #3c3a35;
+  --sl-color-gray-2: #3c3a35;
+  --sl-color-gray-3: #5f5b53;
+  --sl-color-gray-4: #a8a193;
+  --sl-color-gray-5: #d9d4c7;
+  --sl-color-gray-6: #ece8df;
+  --sl-color-gray-7: #f1ece2;
+  --sl-color-black: #f7f5f0;
+  --sl-color-accent-low: #e6ebf6;
+  --sl-color-accent: #2d4a8a;
+  --sl-color-accent-high: #243c72;
+  --sl-color-text-invert: #ffffff;
+  --sl-color-bg-nav: #f7f5f0;
+  --sl-color-bg-sidebar: #f7f5f0;
+  --sl-color-hairline-light: #e3dfd6;
+  --sl-color-hairline: #e3dfd6;
+  --sl-color-hairline-shade: #e3dfd6;
+  --sl-color-bg-inline-code: #ece8df;
+  --sl-color-backdrop-overlay: rgb(34 33 31 / 0.45);
+
+  /* Landing-page tokens */
+  --lp-bg: #f7f5f0;
+  --lp-bg-alt: #f1ece2;
+  --lp-fg: #22211f;
+  --lp-muted: #5f5b53;
+  --lp-accent: #2d4a8a;
+  --lp-on-accent: #ffffff;
+  --lp-surface: #ffffff;
+  --lp-border: #e3dfd6;
+  --lp-card-border: 1px solid #e3dfd6;
+  --lp-card-radius: 10px;
+  --lp-card-shadow: 0 1px 2px rgb(34 33 31 / 0.06), 0 8px 24px rgb(34 33 31 / 0.06);
+  --lp-btn-radius: 8px;
+  --lp-btn-border: 1px solid #cfc9bb;
+  --lp-btn-shadow: none;
+  --lp-btn-caps: none;
+  --lp-btn-track: 0;
+  --lp-display: 'Newsreader Variable', Newsreader, Georgia, serif;
+  --lp-display-weight: 500;
+  --lp-display-track: -0.02em;
+  --lp-caps: none;
+  --lp-pattern: linear-gradient(180deg, #f7f5f0 0%, #f1ece2 100%);
+  --lp-pattern-size: auto;
+  --lp-board: linear-gradient(180deg, #e8d9bf 0%, #dcc8a6 55%, #c9b08a 100%);
+  --lp-board-h: 16px;
+  --lp-board-shadow: 0 12px 16px -6px rgb(90 65 30 / 0.4);
+  --lp-board-border: 0;
+  --lp-spine-border: 0;
+  --lp-spine-shadow: inset -4px 0 6px rgb(0 0 0 / 0.18), inset 2px 0 0 rgb(255 255 255 / 0.12), 0 2px 4px rgb(0 0 0 / 0.2);
+  --lp-spine-radius: 2px;
+  --lp-frame-bg: #ffffff;
+  --lp-frame-shadow: 0 2px 4px rgb(34 33 31 / 0.08), 0 24px 60px rgb(34 33 31 / 0.18);
+  --lp-code-bg: #22211f;
+  --lp-code-fg: #ece7dc;
+}
+
+/* ---------- Paper, dark ---------- */
+:root[data-theme='dark']:not([data-site-theme='tusche']),
+:root[data-theme='dark'][data-site-theme='papier'] {
+  --sl-color-white: #ece7dc;
+  --sl-color-gray-1: #d6d0c4;
+  --sl-color-gray-2: #d6d0c4;
+  --sl-color-gray-3: #aaa396;
+  --sl-color-gray-4: #6b665c;
+  --sl-color-gray-5: #34312b;
+  --sl-color-gray-6: #24221e;
+  --sl-color-gray-7: #1f1d1a;
+  --sl-color-black: #1a1916;
+  --sl-color-accent-low: #2a3350;
+  --sl-color-accent: #8ea8e8;
+  --sl-color-accent-high: #c3d2f6;
+  --sl-color-text-invert: #111a30;
+  --sl-color-bg-nav: #1a1916;
+  --sl-color-bg-sidebar: #1a1916;
+  --sl-color-hairline-light: #34312b;
+  --sl-color-hairline: #34312b;
+  --sl-color-hairline-shade: #34312b;
+  --sl-color-bg-inline-code: #322f29;
+  --sl-color-backdrop-overlay: rgb(0 0 0 / 0.55);
+
+  --lp-bg: #1a1916;
+  --lp-bg-alt: #161512;
+  --lp-fg: #ece7dc;
+  --lp-muted: #aaa396;
+  --lp-accent: #8ea8e8;
+  --lp-on-accent: #111a30;
+  --lp-surface: #24221e;
+  --lp-border: #34312b;
+  --lp-card-border: 1px solid #34312b;
+  --lp-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.25);
+  --lp-btn-border: 1px solid #45403a;
+  --lp-pattern: linear-gradient(180deg, #1a1916 0%, #161512 100%);
+  --lp-board: linear-gradient(180deg, #5a4a35 0%, #4a3c2a 55%, #3b2f21 100%);
+  --lp-board-shadow: 0 12px 16px -6px rgb(0 0 0 / 0.6);
+  --lp-frame-bg: #24221e;
+  --lp-frame-shadow: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 60px rgb(0 0 0 / 0.5);
+  --lp-code-bg: #0f0e0c;
+}
+
+/* ---------- Ink, light ---------- */
+:root[data-site-theme='tusche'] {
+  --sl-font: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --sl-font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+
+  --sl-color-white: #111111;
+  --sl-color-gray-1: #111111;
+  --sl-color-gray-2: #111111;
+  --sl-color-gray-3: #3a3a3a;
+  --sl-color-gray-4: #8a8578;
+  --sl-color-gray-5: #111111;
+  --sl-color-gray-6: #ffffff;
+  --sl-color-gray-7: #d9d4c7;
+  --sl-color-black: #f4f1ea;
+  --sl-color-accent-low: #ffd9c7;
+  --sl-color-accent: #ff6a2b;
+  --sl-color-accent-high: #111111;
+  --sl-color-text-invert: #f4f1ea;
+  --sl-color-bg-nav: #111111;
+  --sl-color-bg-sidebar: #f4f1ea;
+  --sl-color-hairline-light: #111111;
+  --sl-color-hairline: #111111;
+  --sl-color-hairline-shade: #111111;
+  --sl-color-bg-inline-code: #d9d4c7;
+  --sl-color-backdrop-overlay: rgb(17 17 17 / 0.6);
+
+  --lp-bg: #f4f1ea;
+  --lp-bg-alt: #f4f1ea;
+  --lp-fg: #111111;
+  --lp-muted: #111111;
+  --lp-accent: #ff6a2b;
+  --lp-on-accent: #111111;
+  --lp-surface: #ffffff;
+  --lp-border: #111111;
+  --lp-card-border: 3px solid #111111;
+  --lp-card-radius: 0;
+  --lp-card-shadow: 6px 6px 0 #111111;
+  --lp-btn-radius: 0;
+  --lp-btn-border: 3px solid #111111;
+  --lp-btn-shadow: 4px 4px 0 #111111;
+  --lp-btn-caps: uppercase;
+  --lp-btn-track: 0.06em;
+  --lp-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --lp-display-weight: 700;
+  --lp-display-track: -0.035em;
+  --lp-caps: uppercase;
+  --lp-pattern: radial-gradient(#d9d3c4 1.2px, transparent 1.4px);
+  --lp-pattern-size: 10px 10px;
+  --lp-board: #111111;
+  --lp-board-h: 12px;
+  --lp-board-shadow: 6px 6px 0 #ff6a2b;
+  --lp-board-border: 0;
+  --lp-spine-border: 3px solid #111111;
+  --lp-spine-shadow: none;
+  --lp-spine-radius: 0;
+  --lp-frame-bg: #ffffff;
+  --lp-frame-shadow: 10px 10px 0 #111111;
+  --lp-code-bg: #111111;
+  --lp-code-fg: #f4f1ea;
+}
+
+/* ---------- Ink, dark ---------- */
+:root[data-theme='dark'][data-site-theme='tusche'] {
+  --sl-color-white: #f4f1ea;
+  --sl-color-gray-1: #f4f1ea;
+  --sl-color-gray-2: #f4f1ea;
+  --sl-color-gray-3: #c9c4b8;
+  --sl-color-gray-4: #8a8578;
+  --sl-color-gray-5: #f4f1ea;
+  --sl-color-gray-6: #1c1c1c;
+  --sl-color-gray-7: #2a2a2a;
+  --sl-color-black: #141414;
+  --sl-color-accent-low: #3a1e10;
+  --sl-color-accent: #ff6a2b;
+  --sl-color-accent-high: #ff6a2b;
+  --sl-color-text-invert: #111111;
+  --sl-color-bg-nav: #000000;
+  --sl-color-bg-sidebar: #141414;
+  --sl-color-hairline-light: #f4f1ea;
+  --sl-color-hairline: #f4f1ea;
+  --sl-color-hairline-shade: #f4f1ea;
+  --sl-color-bg-inline-code: #2a2a2a;
+  --sl-color-backdrop-overlay: rgb(0 0 0 / 0.7);
+
+  --lp-bg: #141414;
+  --lp-bg-alt: #141414;
+  --lp-fg: #f4f1ea;
+  --lp-muted: #c9c4b8;
+  --lp-accent: #ff6a2b;
+  --lp-on-accent: #111111;
+  --lp-surface: #1c1c1c;
+  --lp-border: #f4f1ea;
+  --lp-card-border: 3px solid #f4f1ea;
+  --lp-card-shadow: 6px 6px 0 #f4f1ea;
+  --lp-btn-border: 3px solid #f4f1ea;
+  --lp-btn-shadow: 4px 4px 0 #f4f1ea;
+  --lp-pattern: radial-gradient(#2b2b2b 1.2px, transparent 1.4px);
+  --lp-board: #f4f1ea;
+  --lp-board-shadow: 6px 6px 0 #ff6a2b;
+  --lp-spine-border: 3px solid #f4f1ea;
+  --lp-frame-bg: #1c1c1c;
+  --lp-frame-shadow: 10px 10px 0 #f4f1ea;
+  --lp-code-bg: #000000;
+}
+
+/* ---------- Shared element styling ---------- */
+body {
+  background-color: var(--sl-color-bg);
+  background-image: var(--lp-pattern);
+  background-size: var(--lp-pattern-size);
+  background-attachment: fixed;
+}
+.main-pane,
+.sl-container {
+  background: transparent;
+}
+h1,
+h2,
+h3,
+.site-title {
+  font-family: var(--sl-font-display);
+}
+:root:not([data-site-theme='tusche']) .content-panel h1,
+:root:not([data-site-theme='tusche']) .sl-markdown-content :is(h2, h3, h4) {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-underline-offset: 0.2em;
+}
+
+/* Header: Paper has a hairline under it; Ink is a black bar with light text. */
+:root[data-site-theme='tusche'] .header {
+  --sl-color-white: #f4f1ea;
+  --sl-color-gray-1: #f4f1ea;
+  --sl-color-gray-2: #f4f1ea;
+  --sl-color-gray-3: #c9c4b8;
+  --sl-color-gray-5: #f4f1ea;
+  --sl-color-gray-6: #1c1c1c;
+  --sl-color-black: #000000;
+  --sl-color-text: #f4f1ea;
+  --sl-color-text-accent: #ff6a2b;
+  --sl-color-hairline-shade: #f4f1ea;
+  --lp-fg: #f4f1ea;
+  --lp-border: #f4f1ea;
+  --lp-surface: #111111;
+  --lp-accent: #ff6a2b;
+  --lp-on-accent: #111111;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+:root[data-site-theme='tusche'] header.header {
+  border-bottom: 3px solid #f4f1ea;
+}
+:root[data-site-theme='tusche'] .site-title {
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+/* Ink sidebar: thick rule, uppercase tracked nav, black active item. */
+:root[data-site-theme='tusche'] .sidebar-pane {
+  border-inline-end: 3px solid var(--sl-color-hairline);
+}
+:root[data-site-theme='tusche'] .sidebar-content a,
+:root[data-site-theme='tusche'] .sidebar-content summary {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  font-size: var(--sl-text-xs);
+}
+:root[data-site-theme='tusche'] .sidebar-content a[aria-current='page'] {
+  color: var(--sl-color-black);
+}
+:root[data-site-theme='tusche'] .sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-color: #ff6a2b;
+  text-decoration-thickness: 3px;
+}
+:root[data-site-theme='tusche'] .sl-markdown-content :is(h1, h2, h3, h4) {
+  text-transform: none;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+/* Ink: thick borders and hard offset shadows on blocks. */
+:root[data-site-theme='tusche'] .sl-markdown-content :is(pre, .expressive-code .frame, table, .starlight-aside, blockquote):not(:where(.not-content *)) {
+  border: 3px solid var(--sl-color-hairline);
+  border-radius: 0;
+}
+:root[data-site-theme='tusche'] .sl-markdown-content :is(pre, .expressive-code .frame):not(:where(.not-content *)) {
+  box-shadow: 6px 6px 0 var(--sl-color-hairline);
+}
+:root[data-site-theme='tusche'] .sl-markdown-content .starlight-aside {
+  box-shadow: 6px 6px 0 var(--sl-color-hairline);
+  background: var(--sl-color-gray-6);
+}
+:root[data-site-theme='tusche'] .sl-markdown-content :not(pre) > code {
+  border: 2px solid var(--sl-color-hairline);
+  border-radius: 0;
+}
+:root[data-site-theme='tusche'] .sl-markdown-content th {
+  background: var(--sl-color-hairline);
+  color: var(--sl-color-black);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+:root[data-site-theme='tusche'] .sl-markdown-content :is(td, th) {
+  border-color: var(--sl-color-hairline);
+}
+
+/* Paper: soft code blocks. */
+:root:not([data-site-theme='tusche']) .sl-markdown-content :is(pre, table):not(:where(.not-content *)) {
+  border-radius: 6px;
+}
+
+/* ---------- Theme switch (header and landing) ---------- */
+.site-theme-switch {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 99px;
+  font-family: var(--sl-font);
+}
+.site-theme-switch button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.8em;
+  border-radius: 99px;
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  color: var(--sl-color-gray-3);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.site-theme-switch button:hover {
+  color: var(--sl-color-white);
+}
+.site-theme-switch button:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+.site-theme-switch button[aria-checked='true'] {
+  background: var(--sl-color-white);
+  color: var(--sl-color-black);
+}
+.site-theme-switch .swatch {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.site-theme-switch .swatch-papier {
+  background: linear-gradient(135deg, #f7f5f0 50%, #2d4a8a 50%);
+}
+.site-theme-switch .swatch-tusche {
+  background: linear-gradient(135deg, #111 50%, #ff6a2b 50%);
+}
+.site-theme-switch.lg button {
+  font-size: var(--sl-text-sm);
+  padding: 0.5em 1.1em;
+}
+:root[data-site-theme='tusche'] .site-theme-switch {
+  border: 3px solid var(--sl-color-hairline);
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+  background: var(--sl-color-gray-6);
+}
+:root[data-site-theme='tusche'] .site-theme-switch button {
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--sl-color-white);
+}
+:root[data-site-theme='tusche'] .site-theme-switch button[aria-checked='true'] {
+  background: var(--sl-color-white);
+  color: var(--sl-color-black);
+}
+
+/* ---------- Crossfade on theme change ---------- */
+::view-transition-group(root) {
+  animation-duration: 0.5s;
+  animation-timing-function: ease-in-out;
+}
+html.theme-fading *,
+html.theme-fading *::before,
+html.theme-fading *::after {
+  transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, fill 0.4s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root) {
+    animation-duration: 0s;
+  }
+}

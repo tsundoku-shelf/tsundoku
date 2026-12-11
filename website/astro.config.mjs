@@ -1,0 +1,73 @@
+import { defineConfig } from 'astro/config'
+import starlight from '@astrojs/starlight'
+import { satteri } from '@astrojs/markdown-satteri'
+import { externalizeScripts } from './src/plugins/externalize-scripts.mjs'
+import { docsLinks } from './src/plugins/docs-links.mjs'
+
+// Both can be overridden for a custom domain, e.g. SITE_URL=https://tsundoku.example BASE_PATH=/
+const site = process.env.SITE_URL || 'https://tsundoku-shelf.github.io'
+const rawBase = process.env.BASE_PATH ?? '/tsundoku'
+const base = rawBase === '/' || rawBase === '' ? '/' : '/' + rawBase.replace(/^\/+|\/+$/g, '')
+
+const reference = [
+  'authentication',
+  'conversion',
+  'dictionary',
+  'kobo',
+  'library',
+  'metadata',
+  'nfo',
+  'offline',
+  'opds',
+  'phone-layout',
+  'reader',
+  'requests',
+  'scanning',
+  'search',
+  'themes',
+]
+
+export default defineConfig({
+  site,
+  base,
+  trailingSlash: 'always',
+  build: { inlineStylesheets: 'never' },
+  vite: { build: { assetsInlineLimit: 0 } },
+  markdown: { processor: satteri({ mdastPlugins: [docsLinks({ base })] }) },
+  integrations: [
+    externalizeScripts(),
+    starlight({
+      title: 'Tsundoku',
+      description: 'A self-hosted library and reader for books, manga and comics.',
+      logo: { src: './public/favicon.svg', alt: '' },
+      favicon: '/favicon.svg',
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/tsundoku-shelf/tsundoku' }],
+      defaultLocale: 'root',
+      // Add a `de` entry here (and docs/de/) to enable German later.
+      locales: {
+        root: { label: 'English', lang: 'en' },
+        de: { label: 'Deutsch', lang: 'de' },
+      },
+      customCss: [
+        '@fontsource-variable/inter',
+        '@fontsource-variable/newsreader',
+        '@fontsource-variable/space-grotesk',
+        './src/styles/themes.css',
+        './src/styles/landing.css',
+      ],
+      components: {
+        ThemeProvider: './src/components/ThemeProvider.astro',
+        ThemeSelect: './src/components/ThemeSelect.astro',
+      },
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: new URL(base.replace(/\/$/, '') + '/og.png', site).href } },
+        { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+      ],
+      sidebar: [
+        { label: 'Admin guide', translations: { de: 'Admin-Handbuch' }, items: [{ slug: 'admin' }] },
+        { label: 'User guide', translations: { de: 'Benutzerhandbuch' }, items: [{ slug: 'user' }] },
+        { label: 'Reference', translations: { de: 'Referenz' }, items: reference.map((slug) => ({ slug })) },
+      ],
+    }),
+  ],
+})

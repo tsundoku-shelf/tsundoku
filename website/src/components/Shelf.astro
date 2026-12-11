@@ -1,0 +1,27 @@
+---
+import { books } from '../landing/books'
+interface Props {
+  label: string
+}
+const { label } = Astro.props
+---
+
+<div class="shelf-wrap">
+  <div class="shelf" role="img" aria-label={label}>
+    <div class="books" aria-hidden="true">
+      {
+        books.map((b, i) => (
+          <div
+            class:list={['book', { lean: b.lean }]}
+            style={`--i:${i};--h:${b.h}em;--w:${b.w}em;--c:${b.c};--f:${b.f};--ci:${b.ci};--fi:${b.fi};--tilt:${((i * 7) % 5) - 2}deg`}
+          >
+            <div class:list={['spine', { serif: b.serif }]}>
+              <span class="title">{b.title}</span>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+    <div class="board"></div>
+  </div>
+</div>

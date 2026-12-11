@@ -1,0 +1,27 @@
+---
+// Segmented Paper/Ink switch. Sets data-site-theme on <html> (see scripts/site-theme.ts).
+interface Props {
+  size?: 'sm' | 'lg'
+}
+const { size = 'sm' } = Astro.props
+const t = Astro.locals.t
+const options = [
+  { value: 'papier', label: t('site.themePaper') },
+  { value: 'tusche', label: t('site.themeInk') },
+]
+---
+
+<div class:list={['site-theme-switch', size]} role="radiogroup" aria-label={t('site.theme')}>
+  {
+    options.map((o) => (
+      <button type="button" role="radio" data-site-theme-set={o.value} aria-checked="false">
+        <span class={`swatch swatch-${o.value}`} aria-hidden="true" />
+        <span class="label">{o.label}</span>
+      </button>
+    ))
+  }
+</div>
+
+<script>
+  import '../scripts/site-theme'
+</script>

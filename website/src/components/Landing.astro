@@ -1,0 +1,142 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { Image } from 'astro:assets'
+import Shelf from './Shelf.astro'
+import SiteThemeSwitch from './SiteThemeSwitch.astro'
+import { copy, composeSnippet, type Lang } from '../landing/copy'
+import shelfPaper from '../../../docs/screenshots/shelf-paper.png'
+import shelfInk from '../../../docs/screenshots/shelf-ink-dark.png'
+import series from '../../../docs/screenshots/series.png'
+import book from '../../../docs/screenshots/book.png'
+import readerBook from '../../../docs/screenshots/reader-book.png'
+import readerComic from '../../../docs/screenshots/reader-comic.png'
+import phone from '../../../docs/screenshots/phone.png'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const c = copy[lang]
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const prefix = lang === 'de' ? '/de' : ''
+const doc = (slug: string) => `${base}${prefix}/${slug}/`
+const GITHUB = 'https://github.com/tsundoku-shelf/tsundoku'
+const shotMap: Record<string, ImageMetadata> = { series, book, readerBook, readerComic, phone }
+
+const icons: Record<string, string> = {
+  library: '<path d="M4 4v16"/><path d="M9 4v16"/><path d="M14 6l4 14"/><path d="M4 20h16"/>',
+  book: '<path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5C4.7 20 4 19.3 4 18.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/>',
+  wand: '<path d="M5 19L15 9"/><path d="M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/><path d="M19 12l.7 1.3L21 14l-1.3.7L19 16l-.7-1.3L17 14l1.3-.7z"/>',
+  device: '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 18.5h4"/><path d="M9 7h6M9 10h6M9 13h4"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+}
+---
+
+<StarlightPage
+  frontmatter={{
+    title: c.title,
+    description: c.description,
+    template: 'splash',
+    tableOfContents: false,
+    pagefind: false,
+    head: [{ tag: 'meta', attrs: { name: 'landing', content: '1' } }],
+  }}
+>
+  <div class="landing not-content">
+    <section class="hero">
+      <div class="hero-text">
+        <p class="kicker" lang="ja">{c.heroKicker}</p>
+        <h1>{c.heroTitle}</h1>
+        <p class="sub">{c.heroSub}</p>
+        <div class="cta">
+          <a class="btn primary" href={doc('admin')}>{c.getStarted}</a>
+          <a class="btn" href={GITHUB} rel="noopener">{c.github}</a>
+        </div>
+        <div class="theme-pick">
+          <span>{c.themeHint}</span>
+          <SiteThemeSwitch size="lg" />
+        </div>
+      </div>
+      <Shelf label={c.shelfLabel} />
+    </section>
+
+    <section class="showcase reveal">
+      <div class="section-head">
+        <h2>{c.showcaseTitle}</h2>
+        <p>{c.showcaseText}</p>
+      </div>
+      <div class="frame">
+        <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>tsundoku.local</span></div>
+        <div class="frame-body">
+          <Image class="shot-papier" src={shelfPaper} alt={c.frameAlt.papier} widths={[800, 1200, 1440]} sizes="(min-width: 1200px) 1100px, 92vw" loading="lazy" />
+          <Image class="shot-tusche" src={shelfInk} alt={c.frameAlt.tusche} widths={[800, 1200, 1440]} sizes="(min-width: 1200px) 1100px, 92vw" loading="lazy" />
+        </div>
+      </div>
+      <ul class="gallery">
+        {
+          c.shots.map((s, i) => (
+            <li class:list={['reveal', { phone: s.key === 'phone' }]} style={`--d:${i * 70}ms`}>
+              <Image src={shotMap[s.key]} alt={s.alt} widths={[360, 720]} sizes="(min-width: 900px) 25vw, 70vw" loading="lazy" />
+              <span>{s.caption}</span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="note">{c.tsundokuNote}</p>
+    </section>
+
+    <section class="features">
+      <div class="section-head reveal">
+        <h2>{c.featuresTitle}</h2>
+        <p>{c.featuresText}</p>
+      </div>
+      <ul class="grid">
+        {
+          c.features.map((f, i) => (
+            <li class="card reveal" style={`--d:${i * 70}ms`}>
+              <svg class="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[f.icon]} />
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+              <ul class="points">
+                {f.points.map((p) => <li>{p}</li>)}
+              </ul>
+              <p class="more">
+                {f.links.map((l) => <a href={doc(l.slug)}>{l.label}</a>)}
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="quick reveal">
+      <div class="section-head">
+        <h2>{c.quickTitle}</h2>
+        <p>{c.quickText}</p>
+      </div>
+      <div class="code" data-copy-root>
+        <button type="button" class="copy" data-copy-label={c.copy} data-copied-label={c.copied}>{c.copy}</button>
+        <pre><code id="compose-snippet">{composeSnippet}</code></pre>
+      </div>
+      <p class="after">{c.quickAfter}</p>
+    </section>
+
+    <footer class="lp-footer">
+      <div>
+        <strong>Tsundoku</strong>
+        <p>{c.footerLicense}</p>
+      </div>
+      <nav aria-label={c.footerDocs}>
+        {
+          c.footerLinks.map((l) =>
+            l.href ? <a href={l.href} rel="noopener">{l.label}</a> : <a href={doc(l.slug!)}>{l.label}</a>,
+          )
+        }
+      </nav>
+    </footer>
+  </div>
+</StarlightPage>
+
+<script>
+  import '../scripts/landing'
+</script>
