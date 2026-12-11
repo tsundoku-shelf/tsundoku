@@ -11,6 +11,7 @@ const settle = (page, ms = 1500) => page.waitForTimeout(ms)
 async function api(page, method, path, body) {
   return page.evaluate(async ([m, p, b]) => {
     const r = await fetch('/api/v1' + p, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
+    if (!r.ok) throw new Error(`${m} ${p}: ${r.status} ${await r.text()}`) // e.g. an unknown JSON field makes the server reject the whole body
     return r.status === 204 ? null : r.json().catch(() => null)
   }, [method, path, body])
 }
@@ -29,8 +30,9 @@ async function open(browser, { theme, mode, width, height, mobile }) {
     return x.status
   })
   if (r !== 200) throw new Error('login failed: ' + r)
-  await api(page, 'PATCH', '/auth/me', { theme, color_mode: mode, language: 'en' })
+  await api(page, 'PATCH', '/auth/me', { theme, color_mode: mode })
   await page.evaluate(([t, m]) => { localStorage.setItem('tsundoku.theme', t); localStorage.setItem('tsundoku.mode', m) }, [theme, mode])
+  page.expect = { theme, mode }
   return { ctx, page }
 }
 
@@ -52,49 +54,66 @@ async function ids(page) {
   return out
 }
 
-const booksOnly = async (p) => { await p.getByRole('button', { name: 'Books', exact: true }).click(); await settle(p, 1500) }
+const tab = (name) => async (p) => { await p.getByRole('button', { name, exact: true }).click(); await settle(p, 1500) }
 
 async function shot(page, name, { path, wait = 2500, before, clip }) {
   await page.goto(base + path)
   await page.waitForLoadState('networkidle')
   await settle(page, wait)
+  // the theme must really be applied (user setting and cache both set; checked on the loaded page)
+  const got = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, mode: document.documentElement.dataset.mode || 'light' }))
+  if (got.theme !== page.expect.theme || got.mode !== page.expect.mode) throw new Error(`${name}: wrong theme ${JSON.stringify(got)}, wanted ${JSON.stringify(page.expect)}`)
   if (before) await before(page)
   await page.screenshot({ path: `${out}/${name}.png`, clip })
   console.log('shot', name)
 }
 
+// The two themes of every view: Paper (papier) and Ink (tusche). Light everywhere except where the dark
+// Ink shelf looks best.
+const THEMES = [
+  { suffix: 'paper', theme: 'papier' },
+  { suffix: 'ink', theme: 'tusche' },
+]
+
 ;(async () => {
   const browser = await chromium.launch()
   const desktop = { width: 1440, height: 900 }
-  let { page } = await open(browser, { theme: 'papier', mode: 'light', ...desktop })
-  const id = await ids(page)
   const want = (n) => !only || only === n
   const turn = async (p, n) => { for (let i = 0; i < n; i++) { await p.keyboard.press('ArrowRight'); await settle(p, 1200) } }
+  let id
 
-  if (want('shelf-paper')) await shot(page, 'shelf-paper', { path: '/library', before: booksOnly })
-  if (want('series')) await shot(page, 'series', { path: `/series/${id.series['Little Nemo in Slumberland']}` })
-  if (want('book')) await shot(page, 'book', { path: `/book/${id.books['Journey to the Centre of the Earth']}`, clip: { x: 0, y: 0, width: 1440, height: 580 } })
-  if (want('reader-book')) {
-    await shot(page, 'reader-book', { path: `/read/${id.books['Sense and Sensibility']}`, before: async (p) => {
-      await turn(p, 3); await p.mouse.click(720, 450); await settle(p, 1000)
-    } })
-  }
-  if (want('reader-comic')) {
-    await api(page, 'PUT', '/reader/settings/type:comics', { pages: 'single' })
-    const vol = id.books['Sunday Pages 1906']
-    await shot(page, 'reader-comic', { path: `/read/${vol}`, wait: 3500, before: async (p) => { await settle(p, 1500) } })
-  }
-  await page.context().close()
+  for (const { suffix, theme } of THEMES) {
+    const dark = suffix === 'ink' ? 'dark' : 'light'
+    let { page } = await open(browser, { theme, mode: 'light', ...desktop })
+    id = id || await ids(page)
+    const ink = suffix === 'ink'
 
-  if (want('shelf-ink-dark')) {
-    ;({ page } = await open(browser, { theme: 'tusche', mode: 'dark', ...desktop }))
-    await shot(page, 'shelf-ink-dark', { path: '/library', before: booksOnly })
+    if (want('series')) await shot(page, `series-${suffix}`, { path: `/series/${id.series['Oz']}` })
+    if (want('book')) await shot(page, `book-${suffix}`, { path: `/book/${id.books['The Hound of the Baskervilles']}`, clip: { x: 0, y: 0, width: 1440, height: 620 } })
+    if (want('reader-book')) {
+      await shot(page, `reader-book-${suffix}`, { path: `/read/${id.books['The Wonderful Wizard of Oz']}`, before: async (p) => {
+        await turn(p, 3); await p.mouse.click(720, 450); await settle(p, 1000)
+      } })
+    }
+    if (want('reader-comic')) {
+      await api(page, 'PUT', '/reader/settings/type:comics', { pages: 'single' })
+      await shot(page, `reader-comic-${suffix}`, { path: `/read/${id.books['Sunday Pages 1906']}`, wait: 3500, before: async (p) => { await settle(p, 1500) } })
+    }
+    if (want('shelf-comics')) await shot(page, `shelf-comics-${suffix}`, { path: '/library', before: tab('Comics'), clip: { x: 0, y: 0, width: 1440, height: 500 } })
     await page.context().close()
-  }
-  if (want('phone')) {
-    ;({ page } = await open(browser, { theme: 'papier', mode: 'light', width: 390, height: 844, mobile: true }))
-    await shot(page, 'phone', { path: '/library' })
+
+    // the shelf and the phone: Paper in light mode, Ink in dark mode
+    ;({ page } = await open(browser, { theme, mode: dark, ...desktop }))
+    if (want('shelf')) {
+      await shot(page, `shelf-${suffix}`, { path: '/library', before: tab('Books') })
+      if (ink) require('fs').copyFileSync(`${out}/shelf-ink.png`, `${out}/shelf-ink-dark.png`) // name used by the project website
+    }
     await page.context().close()
+    if (want('phone')) {
+      ;({ page } = await open(browser, { theme, mode: dark, width: 390, height: 844, mobile: true }))
+      await shot(page, `phone-${suffix}`, { path: '/library', before: tab('Books') })
+      await page.context().close()
+    }
   }
   await browser.close()
 })()

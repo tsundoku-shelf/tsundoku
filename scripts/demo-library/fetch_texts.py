@@ -11,13 +11,12 @@ import json, os, sys
 import pyarrow.parquet as pq
 from huggingface_hub import HfFileSystem
 
-# Gutenberg ebook numbers: Sense and Sensibility, A Tale of Two Cities, Great Expectations,
-# Around the World in 80 Days, Journey to the Centre of the Earth, From the Earth to the Moon,
-# Adventures of Sherlock Holmes, The Hound of the Baskervilles, The Prince and the Pauper,
-# The Metamorphosis, Grimm's Fairy Tales, The Time Machine, The Yellow Wallpaper, Moby Dick,
-# Crime and Punishment, Faust (German).
-WANT = {"161", "98", "1400", "103", "18857", "83", "1661", "2852", "1837", "5200", "2591", "35",
-        "1952", "2701", "2554", "2229"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import catalog
+
+# Gutenberg ebook numbers of the catalogue; the dataset is a subset, so books that are missing get a
+# placeholder text in build_books.py (only cover and metadata show on the shelves).
+WANT = {str(r[8]) for r in catalog.BOOKS if r[8]}
 BASE = "datasets/manu/project_gutenberg/data/"
 
 

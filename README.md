@@ -70,10 +70,15 @@ services.
 
 ## Screenshots
 
-| | | |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/shelf-ink-dark.png" alt="Library in the Ink theme, dark" width="320"><br>The Ink theme in dark mode | <img src="docs/screenshots/series.png" alt="A series page" width="320"><br>A series | <img src="docs/screenshots/book.png" alt="A book page" width="320"><br>A book |
-| <img src="docs/screenshots/reader-book.png" alt="The EPUB reader" width="320"><br>The book reader | <img src="docs/screenshots/reader-comic.png" alt="The comic reader" width="320"><br>The comic reader | <img src="docs/screenshots/phone.png" alt="The library on a phone" width="160"><br>On a phone |
+| Paper | Ink |
+|:---:|:---:|
+| <img src="docs/screenshots/shelf-paper.png" alt="Library in the Paper theme" width="400"><br>The library | <img src="docs/screenshots/shelf-ink.png" alt="Library in the Ink theme, dark" width="400"><br>The library, dark |
+| <img src="docs/screenshots/series-paper.png" alt="A series page in the Paper theme" width="400"><br>A series | <img src="docs/screenshots/series-ink.png" alt="A series page in the Ink theme" width="400"><br>A series |
+| <img src="docs/screenshots/book-paper.png" alt="A book page in the Paper theme" width="400"><br>A book | <img src="docs/screenshots/book-ink.png" alt="A book page in the Ink theme" width="400"><br>A book |
+| <img src="docs/screenshots/reader-book-paper.png" alt="The EPUB reader in the Paper theme" width="400"><br>The book reader | <img src="docs/screenshots/reader-book-ink.png" alt="The EPUB reader in the Ink theme" width="400"><br>The book reader |
+| <img src="docs/screenshots/reader-comic-paper.png" alt="The comic reader in the Paper theme" width="400"><br>The comic reader | <img src="docs/screenshots/reader-comic-ink.png" alt="The comic reader in the Ink theme" width="400"><br>The comic reader |
+| <img src="docs/screenshots/shelf-comics-paper.png" alt="A comics library in the Paper theme" width="400"><br>Comics | <img src="docs/screenshots/shelf-comics-ink.png" alt="A comics library in the Ink theme" width="400"><br>Comics |
+| <img src="docs/screenshots/phone-paper.png" alt="The library on a phone, Paper theme" width="160"><br>On a phone | <img src="docs/screenshots/phone-ink.png" alt="The library on a phone, Ink theme, dark" width="160"><br>On a phone, dark |
 
 The demo library in these screenshots consists only of public-domain works.
 
@@ -206,8 +211,8 @@ scripts/demo-library builds the public-domain demo library and the README screen
 
 ### Regenerating the screenshots
 
-`scripts/demo-library/` builds a demo library from public-domain works (generated covers, texts from
-Project Gutenberg, comic scans from Wikimedia Commons), runs a throw-away server on it and takes the
+`scripts/demo-library/` builds a demo library from public-domain works (first-edition covers and comic scans from
+Wikimedia Commons, texts from Project Gutenberg; see `scripts/demo-library/SOURCES.md`), runs a throw-away server on it and takes the
 screenshots with Playwright. See the script headers for the steps.
 
 ## Translations
