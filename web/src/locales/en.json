@@ -1539,6 +1539,8 @@
       "scraper": "This provider reads a web page. Searching can be slow.",
       "viaBooks": "This provider has no series search. The series is looked up through its books: the first volume found stands in for it.",
       "noProvider": "No provider is switched on for this kind of library. An admin can switch one on under Metadata.",
+      "volumesLoading": "Loading volumes …",
+      "volumesUnknown": "Volumes unknown",
       "noVolumes": "None of these hits lists volumes.",
       "showNoVolumes_one": "Show 1 hit without volume info",
       "showNoVolumes_other": "Show {{count}} hits without volume info",

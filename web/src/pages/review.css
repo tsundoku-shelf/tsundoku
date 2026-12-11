@@ -73,6 +73,7 @@
 .identify-form { display: grid; gap: 12px; }
 .identify-search { display: flex; gap: 8px; }
 .identify-search input { flex: 1; min-width: 0; }
+.identify-vol-note { margin: 2px 4px 0; display: flex; align-items: center; gap: 6px; }
 .identify-more { display: block; margin: 12px auto 0; max-width: 100%; white-space: normal; background: none; border-color: transparent; color: var(--muted, inherit); }
 
 @media (max-width: 720px) {

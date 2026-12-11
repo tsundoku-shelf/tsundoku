@@ -46,7 +46,7 @@ const (
 func Info() metadata.Info {
 	return metadata.Info{
 		ID: ID, Name: "Goodreads", MediaTypes: []metadata.MediaType{metadata.MediaBook},
-		Capabilities: metadata.Capabilities{SeriesSearch: true, BookSearch: true, ISBNLookup: true},
+		Capabilities: metadata.Capabilities{SeriesSearch: true, BookSearch: true, ISBNLookup: true, SeriesCountInDetails: true},
 		Description:  "Reads goodreads.com: summaries, real series with their volumes, and genres. Off by default; can break when the site changes and may be against its terms.",
 		Scraper:      true,
 		Rate:         metadata.Rate{PerSecond: 1.0 / 3, Burst: 1},

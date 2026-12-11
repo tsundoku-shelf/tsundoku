@@ -94,7 +94,7 @@ func provider(s *server) *goodreads.Provider {
 func TestInfo(t *testing.T) {
 	i := goodreads.Info()
 	if !i.Scraper || i.DefaultEnabled || i.RequiresCredentials || !i.Supports(metadata.MediaBook) || i.Supports(metadata.MediaManga) ||
-		!i.Capabilities.ISBNLookup || !i.Capabilities.SeriesSearch || !i.Capabilities.BookSearch || i.Rate.PerSecond > 0.34 {
+		!i.Capabilities.ISBNLookup || !i.Capabilities.SeriesCountInDetails || !i.Capabilities.SeriesSearch || !i.Capabilities.BookSearch || i.Rate.PerSecond > 0.34 {
 		t.Fatalf("%+v", i)
 	}
 }
