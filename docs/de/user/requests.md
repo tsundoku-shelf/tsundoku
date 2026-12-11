@@ -1,0 +1,71 @@
+# Requests
+
+Fehlt etwas im Regal? Such es und frag es an. Tsundoku sucht danach, lädt es herunter und legt es in die passende Bibliothek. Du musst nicht wissen, woher es kommt.
+
+Requests funktionieren nur, wenn dein Admin die Download-Seite von Tsundoku eingerichtet hat. Wenn nicht, sagt dir ein Hinweis das (zum Beispiel „Prowlarr ist nicht eingerichtet“). Frag dann deinen Admin.
+
+## Ein Buch anfragen
+
+1. Öffne **Requests** in der Navigation (auf dem Handy in der unteren Leiste).
+2. Gib im Suchfeld **Titel, Autor oder ISBN** ein.
+3. Wähle bei Bedarf einen **Typ**: **Alle**, **Bücher**, **Manga** oder **Comics**.
+4. Wähle **Suchen**. Die Treffer stammen aus den Metadaten-Quellen, die dein Admin eingeschaltet hat, und sind nach **Autoren**, **Serien**, **Bücher**, **Manga** und **Comics** gruppiert. Mit **Anzeigen** grenzt du sie ein, oder du wählst einen Autor, um nur seine Werke zu sehen.
+5. Wähle **Anfragen** beim gewünschten Treffer.
+
+Ein Treffer, der schon in einer Bibliothek steht, die du sehen darfst, zeigt **Schon im Regal**. Einer, den schon jemand angefragt hat, zeigt **Angefragt**, damit nichts doppelt angefragt wird.
+
+Steht dort „Für diesen Typ ist keine Metadaten-Quelle aktiv“, muss ein Admin zuerst welche einschalten.
+
+## Deine Requests verfolgen
+
+Unter der Suche stehen deine Requests in Reitern:
+
+| Reiter | Zeigt |
+| --- | --- |
+| **Offen** | Requests, die noch unterwegs sind |
+| **Erledigt** | Requests, die abgeschlossen sind: im Regal, abgelehnt oder abgebrochen |
+| **Fehler** | Requests, bei denen nichts geladen oder importiert werden konnte |
+
+Jeder Request ist eine Karte mit Cover, Titel, Typ, Autor, Band und dem Zeitpunkt deiner Anfrage. Eine Statuszeile sagt dir, wo er steht.
+
+| Status | Bedeutung |
+| --- | --- |
+| **Freigabe nötig** | Ein Bibliothekar oder Admin muss ihn erst freigeben. |
+| **Freigegeben** | Freigegeben, wartet auf die Suche. |
+| **Sucht** | Tsundoku sucht ein passendes Release. Passt noch nichts, sucht es weiter. |
+| **Lädt** | Der Download läuft. Du siehst Fortschritt und Restzeit. |
+| **Import läuft…** | Der Download ist fertig und wird in die Bibliothek einsortiert. |
+| **Im Regal** | Erledigt. Das Buch ist in deiner Bibliothek. |
+| **Fehlgeschlagen** | Es ließ sich nichts laden. Die Karte nennt den Grund. |
+| **Abgelehnt** | Ein Bibliothekar oder Admin hat abgelehnt. Die Karte kann seinen Grund zeigen. |
+| **Abgebrochen** | Der Request wurde zurückgezogen. |
+
+## Was nach der Anfrage passiert
+
+1. **Freigabe.** Dein Request wartet zuerst darauf, dass ein Bibliothekar oder Admin ihn freigibt. Hat dein Admin deinem Konto die automatische Freigabe gegeben, entfällt dieser Schritt.
+2. **Suchen und Laden.** Tsundoku sucht ein passendes Release, übergibt es an einen Download-Client und verfolgt den Fortschritt.
+3. **Import.** Der fertige Download wird wie der Rest der Bibliothek benannt und einsortiert und in die passende Bibliothek gelegt. Der Request wechselt auf **Im Regal**.
+4. **Lesen.** Wähle auf der fertigen Karte **Lesen**, um es zu öffnen, oder **In der Bibliothek**, wenn die Karte nicht direkt auf das Buch verlinken kann.
+
+## Abbrechen, wiederholen, aufräumen
+
+- Solange ein Request **Freigabe nötig** oder **Freigegeben** ist, kannst du ihn mit **Abbrechen** zurückziehen.
+- Einen abgelehnten, abgebrochenen oder fehlgeschlagenen Request kannst du mit **Erneut anfragen** noch einmal stellen.
+- **Details** zeigt mehr über einen Request, etwa wer ihn wann gestellt hat.
+- Erledigte Requests nimmst du mit **Aus der Liste entfernen** von der Liste, oder alle auf einmal mit **Erledigte entfernen** im Reiter **Erledigt**. Die Bücher bleiben in der Bibliothek.
+
+Du siehst nur deine eigenen Requests. Bibliothekare und Admins sehen die aller Benutzer und entscheiden über Freigaben.
+
+## Fehlende Bände einer Serie
+
+Auf einer Serienseite zeigt der Kopf, wie viele Bände du hast, zum Beispiel „6 von 10 im Regal“. Gibt es Lücken:
+
+- **Fehlende anfragen (n)** fragt alle fehlenden Bände auf einmal an.
+- Eine Lücke in der Bandliste ist mit **Fehlt** markiert und hat einen Knopf **Anfragen** für genau diesen Band.
+- Bände, die erst erscheinen, zeigen **Kommt** mit dem Datum.
+
+Danach gehen die Bände denselben Weg wie jeder andere Request. Die Meldung „2 Bände angefragt; sie warten auf Freigabe.“ sagt dir, wenn noch eine Freigabe nötig ist.
+
+## Weiter
+
+Weiter mit [Dein Konto](account.md). Die technischen Einzelheiten stehen in der [Requests-Referenz](../../requests.md) (auf Englisch).

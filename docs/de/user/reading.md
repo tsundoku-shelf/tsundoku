@@ -1,0 +1,99 @@
+# Lesen
+
+Tsundoku liest im Browser. Bücher, Manga, Comics und PDFs öffnen sich im selben Vollbild-Reader: Die Seite füllt den Bildschirm, und die Menüs halten sich zurück, bis du sie brauchst.
+
+## Ein Buch öffnen
+
+Wähle **Lesen**, **Weiterlesen** oder **Nochmal lesen** auf der Seite eines Bandes oder einer Serie, oder tippe auf der Startseite unter **Weiterlesen** auf ein Cover. Der Reader öffnet sich dort, wo du aufgehört hast, egal auf welchem Gerät das war. Ein Buch, das du fertig gelesen hast, öffnet sich wieder am Anfang.
+
+Welcher Reader sich öffnet, hängt von der Datei ab:
+
+| Dateien | Reader |
+| --- | --- |
+| EPUB, MOBI, AZW3 | Text-Reader: Der Text fließt in Seiten oder Spalten. |
+| CBZ, CBR, CB7 | Seiten-Reader für Manga und Comics. |
+| PDF | Seiten-Reader mit den Seiten des Dokuments. |
+
+Ein EPUB mit festem Seitenlayout lässt sich im Browser noch nicht lesen. Der Reader bietet dann **Datei herunterladen** an.
+
+![Ein Buch lesen](../../screenshots/reader-book.png)
+
+## Die Menüleisten
+
+Beim Lesen sind die Leisten ausgeblendet. Tippe oder klicke in die **Mitte** der Seite oder drücke `M`, um sie ein- oder auszublenden. Auf dem Handy blenden sich die Leisten außerdem beim Umblättern aus.
+
+- **Obere Leiste**: Zurück (**Leser schließen**), Titel mit Kapitel oder Seite und **Ansicht anpassen**. In Büchern und PDFs gibt es dort auch **Inhalt** und **Im Buch suchen**. Ein Lesezeichen-Knopf ist vorhanden, aber ausgegraut, weil Lesezeichen noch nicht verfügbar sind.
+- **Untere Leiste, Bücher**: die Fortschrittsleiste mit Kapitelmarken. Ziehe daran, um durch das Buch zu springen. Du siehst auch Seite, Prozent und die Restzeit im Kapitel und im Buch (Schätzungen, die beim Lesen besser werden).
+- **Untere Leiste, Comics und Manga**: die Leserichtung, ein Streifen mit Seitenvorschauen und die Fortschrittsleiste.
+- **Auf dem Handy** hat die untere Leiste eine Werkzeugleiste: **Inhalt**, **Suche** und **Darstellung** bei Büchern, **Seiten** und **Ansicht** bei Comics. Ziehst du an der Leiste, erscheint eine Blase mit Seite und Kapitel oder eine Vorschau der Seite, auf der du landen würdest.
+
+## Seiten wechseln
+
+| Aktion | Ergebnis |
+| --- | --- |
+| Tippen oder klicken auf die **rechte** Seite (30 % der Breite) | Nächste Seite |
+| Tippen oder klicken auf die **linke** Seite (30 % der Breite) | Vorherige Seite |
+| Tippen oder klicken in die **Mitte** (40 %) | Leisten ein- oder ausblenden |
+| Wischen oder eine Seitenecke ziehen | Seite umblättern; über die Mitte hinaus loslassen oder schnippen, um das Umblättern abzuschließen |
+| Mausrad (Bücher) | Eine Seite pro Scrollen |
+
+Beim Lesen von rechts nach links (Manga) tauschen die Seiten ihre Bedeutung: Tippe links für die nächste Seite und wische nach rechts.
+
+### Tastatur
+
+| Taste | Aktion |
+| --- | --- |
+| `→` und `←` | Nächste und vorherige Seite (bei Rechts-nach-links vertauscht) |
+| `↓` oder `Bild ab` oder `Leertaste` | Nächste Seite |
+| `↑` oder `Bild auf` oder `Umschalt` + `Leertaste` | Vorherige Seite |
+| `Pos1` und `Ende` | Erste und letzte Seite (Comics und PDFs) |
+| `M` | Leisten ein- oder ausblenden |
+| `Esc` | Geöffnetes Feld oder Blatt schließen, danach die Leisten ausblenden |
+
+Die Tasten blättern nicht, solange du in ein Feld tippst oder eine Seite vergrößert ist. Bei einem Webtoon (vertikal) scrollt die Seite stattdessen mit den üblichen Tasten.
+
+Wie die Seite wechselt (Blättern, Schieben oder sofort), ist eine Einstellung. Siehe [Leser-Einstellungen](reader-settings.md#seitenwechsel).
+
+## Doppelseiten
+
+Auf einem breiten Bildschirm zeigen Comics und Manga **zwei Seiten nebeneinander** wie ein aufgeschlagenes Buch, ebenso Bücher mit zwei Spalten. Die beiden Seiten treffen sich am Buchrücken, sodass ein Bild über beide Seiten zusammenhängend bleibt. Breite Seiten, etwa ein Bild über eine Doppelseite, werden für sich über beide Seiten gezeigt.
+
+Du steuerst das mit **Seiten** (**Einzeln**, **Doppelseite**, **Automatisch**) und **Cover einzeln zeigen**. Siehe [Leser-Einstellungen](reader-settings.md#manga-und-comics).
+
+Auf einem hochkant gehaltenen Handy siehst du eine Seite pro Bildschirm. Ein Bild über zwei Seiten erscheint je nach **Doppelseiten im Hochformat** ganz und verkleinert oder in seine zwei Hälften geteilt.
+
+![Einen Comic lesen](../../screenshots/reader-comic.png)
+
+## Zoomen auf dem Handy
+
+Auf einem hochkant gehaltenen Handy lassen sich Comics und Manga vergrößern:
+
+- Mit zwei Fingern auseinanderziehen.
+- In der Mitte der Seite doppelt tippen, um hineinzuzoomen, und noch einmal doppelt tippen, um wieder herauszuzoomen.
+- Vergrößert verschiebst du die Seite mit einem Finger. Das Umblättern ruht, bis du wieder herauszoomst.
+
+## Inhalt und Suche
+
+- **Inhalt** öffnet das Inhaltsverzeichnis eines Buchs oder PDFs. Wähle einen Eintrag, um dorthin zu springen. Hat ein Buch keine Kapitel, steht dort „Dieses Buch hat kein Inhaltsverzeichnis.“
+- **Im Buch suchen** durchsucht den Text des ganzen Buchs. Wähle einen Treffer, um dorthin zu springen.
+- **Seiten** (Comics und PDFs) zeigt Vorschauen in Leserichtung. Auf einem breiten Bildschirm ist das der Streifen in der unteren Leiste, auf dem Handy das Blatt **Seiten** mit einem Raster. Wähle eine Seite, um dorthin zu gehen.
+- **Text auswählen** (PDF) lässt dich Text markieren und kopieren. Das Umblättern ruht, bis du es wieder ausschaltest.
+
+Im Inhaltsfeld gibt es auch die Reiter **Lesezeichen** und **Notizen**. Das sind vorerst Platzhalter: Lesezeichen, Notizen und Markierungen sind noch nicht verfügbar.
+
+Wörter in einem Buch schlägst du im [Wörterbuch](dictionary.md) nach.
+
+## Fortschritt und Synchronisierung
+
+Tsundoku speichert deine Stelle beim Lesen: kurz nach jedem Umblättern und sofort, wenn du den Reader verlässt oder zu einer anderen App wechselst. Deine Position liegt mit deinem Konto auf dem Server.
+
+- Öffnest du dasselbe Buch auf einem anderen Gerät, geht es dort weiter, wo du aufgehört hast.
+- **Weiterlesen** auf der Startseite, die Fortschrittsbalken in den Regalen und die Prozentangabe auf der Bandseite nutzen alle diesen Fortschritt.
+- Liest du offline, bleibt deine Position auf dem Gerät und wird gesendet, sobald du wieder online bist. Sind sich zwei Geräte uneins, gewinnt das Lesen, das zuletzt stattfand. Siehe [Offline lesen](offline.md#synchronisierung-des-fortschritts).
+- Du kannst einen Band selbst als gelesen oder ungelesen markieren. Siehe [Bibliothek](library.md#ein-band).
+
+Nutzt du einen Kobo, wird sein Lesefortschritt ebenfalls mit dem Web-Reader abgeglichen. Siehe [E-Reader und Lese-Apps](e-readers.md).
+
+## Weiter
+
+Weiter mit [Leser-Einstellungen](reader-settings.md). Wie der Reader gebaut ist, steht in der [Reader-Referenz](../../reader.md) (auf Englisch).
