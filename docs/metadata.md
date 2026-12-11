@@ -886,3 +886,29 @@ ISBN group, 978-3 for German) is the series' language, it belongs to the series 
 Title (cleaned), date, ISBN and cover are stored in `series_volume_lookups` with the provider. At most 30 volumes per
 series and run; a volume, found or not, is not asked again for 30 days. A busy provider ends the run.
 `requests.Store.SeriesVolumes` lays the lookups over the known volumes; volumes-status has `title_sources`.
+
+## Renumbering volumes by title
+
+After a series lookup (first match, manual pick in the Identify dialog, or a refresh) the library's books
+of that series are matched to the volumes the providers know, by title, and a book whose number differs
+from the number of its clearly matching volume gets that number. Example: Hunger Games volumes 4 and 5 in
+the library as 0.0 and 0.5 become 4 and 5. Code: `internal/metadata/renumber.go`.
+
+- Titles are compared with `TitleSimilarity` after the series name and the volume marker are cut off
+  (`CleanVolumeTitle`; the number the title shows, the stored one and every provider volume number are
+  tried). The volume side is the cleaned title of `series_known_volumes` plus the localized title of
+  `series_volume_lookups`. The run is repeated after `LocalizeVolumes` has stored those titles.
+- Only confident moves: similarity at least 0.92, the best volume ahead of the second by 0.08, at most
+  one book per volume (two equal claimants: nobody moves), and the target number is not held by a book that
+  stays (a swap of two books is fine). Generic titles ("Band 4", "Series 4") are never matched.
+- Not touched: books with a locked `number` field (`book_locked_fields`, alias `index` included), a manual
+  or NFO number (`metadata_field_sources.kind <> 'provider'`) and books whose series was chosen by hand
+  (`series_manual`).
+- The new number is stored as written by the provider (`metadata_field_sources`, kind `provider`, the
+  provider of the volume). The scanner's file-name number correction skips such fields, so rescans keep it;
+  a later run may correct it again, a manual edit replaces it.
+- The change counts as changed metadata: the series is queued for write-back (managed libraries with
+  write-back on write the number into OPF/ComicInfo). Renaming files by the new number is the normal
+  organise flow (preview and apply); nothing is renamed automatically.
+- Each move is logged (`metadata: volume renumbered by title`) and listed in `Job.Renumbered` (book, from,
+  to, provider), from which a UI can say "2 volumes renumbered".

@@ -396,6 +396,20 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 
 	// Per-volume details from the series metadata (ISBN, release date, page count, cover).
 	var volEntries []entry
+	var renumber []Renumbering // books whose number the volume titles correct (see renumber.go)
+	if isSeries && len(vols) > 0 && len(fetched) > 0 {
+		known, err := mergeKnownVolumes(ctx, s.DB, t.ID, vols, info.Query.Language)
+		if err != nil {
+			return err
+		}
+		if renumber, err = planRenumber(ctx, s.DB, t.ID, known); err != nil {
+			return err
+		}
+	}
+	newNumber := map[int64]float64{}
+	for _, r := range renumber {
+		newNumber[r.BookID] = r.To
+	}
 	if isSeries && len(vols) > 0 {
 		rows, err := s.DB.QueryContext(ctx, `SELECT id, number FROM books WHERE series_id = ? AND number IS NOT NULL`, t.ID)
 		if err != nil {
@@ -407,6 +421,9 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			if err := rows.Scan(&id, &n); err != nil {
 				rows.Close()
 				return err
+			}
+			if to, ok := newNumber[id]; ok {
+				n = to // the volume details are those of the number the book is about to get
 			}
 			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldPageCount, FieldCover}, PreferPlot: settings.PreferPlotSummaries}
 			for _, v := range vols {
@@ -480,6 +497,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		}
 	}
 	changed := false // something that goes into the files
+	var renumbered []Renumbering
 	for i := range entries {
 		e := &entries[i]
 		if len(e.Sources) == 0 {
@@ -513,6 +531,9 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		if err := saveKnownVolumes(ctx, tx, t.ID, vols, info.Query.Language); err != nil {
 			return err
 		}
+		if renumbered, err = applyRenumbering(ctx, tx, t.ID, renumber); err != nil {
+			return err
+		}
 	}
 	if bannerData != nil {
 		if err := media.WriteFileAtomic(library.SeriesBannerPath(s.DataDir, t.ID), bannerData); err != nil {
@@ -532,7 +553,9 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	if _, ok := s.idWritten.LoadAndDelete(t); ok && len(fetched) > 0 {
 		changed = true
 	}
-	job.Changed = changed
+	s.logRenumbered(t.ID, renumbered)
+	job.Renumbered = renumbered
+	job.Changed = changed || len(renumbered) > 0
 	return nil
 }
 

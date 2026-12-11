@@ -366,5 +366,8 @@ func (s *Service) goLocalize(ctx context.Context, seriesID int64) {
 		if err := s.LocalizeVolumes(ctx, seriesID); err != nil && ctx.Err() == nil {
 			s.log().Warn("metadata: localize volumes", "series", seriesID, "err", err)
 		}
+		if err := s.renumberAfterLookup(ctx, seriesID); err != nil && ctx.Err() == nil {
+			s.log().Warn("metadata: renumber volumes", "series", seriesID, "err", err)
+		}
 	}()
 }

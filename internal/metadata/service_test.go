@@ -832,3 +832,27 @@ func TestResolveSetClearsOtherPending(t *testing.T) {
 		t.Errorf("anilist %q", got)
 	}
 }
+
+func TestSeriesJobRenumbersBooksByTitle(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	exec(t, e.db, `INSERT INTO books (id, library_id, series_id, path, format, title, number, size_bytes) VALUES
+		(1, 1, 1, '/m/1.cbz', 'cbz', 'Der schwarze Schwertkämpfer', 1, 1),
+		(2, 1, 1, '/m/2.cbz', 'cbz', 'Die Goldene Epoche', 0.5, 1)`)
+	md := berserk()
+	md.Volumes = []metadata.VolumeMetadata{
+		{Number: 1, Title: "Berserk 1: Der schwarze Schwertkämpfer"}, {Number: 2, Title: "Berserk 2: Die Goldene Epoche"},
+	}
+	e.enable(metadatatest.New("anilist").AddSeries(md))
+	e.start()
+	if _, err := e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+	if got := e.str(`SELECT group_concat(number, ' ') FROM (SELECT number FROM books ORDER BY id)`); got != "1.0 2.0" {
+		t.Errorf("numbers: %q", got)
+	}
+	if got := e.str(`SELECT kind FROM metadata_field_sources WHERE target_type = 'book' AND target_id = 2 AND field = 'number'`); got != "provider" {
+		t.Errorf("number source: %q", got)
+	}
+}

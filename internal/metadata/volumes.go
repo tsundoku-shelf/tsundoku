@@ -24,13 +24,38 @@ type providerVolumes struct {
 // by CleanVolumeTitle; a volume without a meaningful one gets none. Providers that list no volumes
 // (AniList, MangaUpdates) only set series.total_volumes.
 func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []providerVolumes, lang string) error {
-	var ownTitle string
-	if err := tx.QueryRowContext(ctx, `SELECT title FROM series WHERE id = ?`, seriesID).Scan(&ownTitle); err != nil {
+	known, err := mergeKnownVolumes(ctx, tx, seriesID, lists, lang)
+	if err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM series_known_volumes WHERE series_id = ?`, seriesID); err != nil {
+		return err
+	}
+	for _, k := range known {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO series_known_volumes (series_id, number, release_date, provider, title, language) VALUES (?, ?, ?, ?, ?, ?)`,
+			seriesID, k.number, k.date, k.provider, k.title, k.lang); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE series SET volumes_checked_at = datetime('now') WHERE id = ?`, seriesID)
+	return err
+}
+
+// knownVolume is one volume of a series as saveKnownVolumes stores it.
+type knownVolume struct {
+	number                      float64
+	date, provider, title, lang string
+}
+
+// mergeKnownVolumes merges the volume lists of the providers into one entry per number (see
+// saveKnownVolumes for the rules), in the order the numbers first appeared.
+func mergeKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []providerVolumes, lang string) ([]knownVolume, error) {
+	var ownTitle string
+	if err := tx.QueryRowContext(ctx, `SELECT title FROM series WHERE id = ?`, seriesID).Scan(&ownTitle); err != nil {
+		return nil, err
+	}
 	lang = LanguageCode(lang)
-	type known struct{ date, provider, title, lang string }
-	seen := map[float64]known{}
+	seen := map[float64]knownVolume{}
 	var order []float64
 	for _, l := range lists {
 		for _, v := range filterVolumes(l.list, lang) {
@@ -42,7 +67,7 @@ func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []p
 			cur, ok := seen[v.Number]
 			switch {
 			case !ok:
-				seen[v.Number] = known{v.ReleaseDate, l.provider, title, vl}
+				seen[v.Number] = knownVolume{v.Number, v.ReleaseDate, l.provider, title, vl}
 				order = append(order, v.Number)
 			default:
 				if lang != "" && vl == lang && cur.lang != lang && title != "" {
@@ -51,7 +76,7 @@ func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []p
 					if date == "" {
 						date = cur.date
 					}
-					cur = known{date, l.provider, title, vl}
+					cur = knownVolume{v.Number, date, l.provider, title, vl}
 				}
 				if cur.date == "" && v.ReleaseDate != "" {
 					cur.date = v.ReleaseDate
@@ -63,18 +88,11 @@ func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []p
 			}
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM series_known_volumes WHERE series_id = ?`, seriesID); err != nil {
-		return err
-	}
+	out := make([]knownVolume, 0, len(order))
 	for _, n := range order {
-		k := seen[n]
-		if _, err := tx.ExecContext(ctx, `INSERT INTO series_known_volumes (series_id, number, release_date, provider, title, language) VALUES (?, ?, ?, ?, ?, ?)`,
-			seriesID, n, k.date, k.provider, k.title, k.lang); err != nil {
-			return err
-		}
+		out = append(out, seen[n])
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE series SET volumes_checked_at = datetime('now') WHERE id = ?`, seriesID)
-	return err
+	return out, nil
 }
 
 var (
