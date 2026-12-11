@@ -765,6 +765,10 @@ func TestKnownVolumesAreStoredAndHookRuns(t *testing.T) {
 	if got := e.str(`SELECT volumes_checked_at IS NOT NULL FROM series WHERE id = 1`); got != "1" {
 		t.Errorf("volumes_checked_at: %q", got)
 	}
+	// The hook runs right after the job is marked complete, so idle() can return a moment before it.
+	for deadline := time.Now().Add(2 * time.Second); hooked.Load() == 0 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
 	if hooked.Load() != 1 {
 		t.Errorf("hook ran %d times", hooked.Load())
 	}
