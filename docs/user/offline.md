@@ -1,0 +1,58 @@
+# Offline reading
+
+Tsundoku can be installed like an app on your phone, tablet or computer. Books you save on the device can be read without a connection, for example on a train or a flight. Your progress is sent to the server when you are back online.
+
+## Install the app
+
+Installing needs a server address that starts with `https://`. Ask your admin if the button below does not appear.
+
+| Where | How |
+| --- | --- |
+| Android (Chrome, Edge, Samsung Internet) | Open the account menu and choose **Install app**. Your browser then shows its own dialog. Or use "Install app" in the browser menu. |
+| iPhone and iPad (Safari) | Safari has no install dialog. Choose **Install app** in the account menu, or **Show how** on the card on the home page, and follow the steps: tap Share, then "Add to Home Screen", then "Add". |
+| Computer (Chrome, Edge) | Use the install icon in the address bar, or **Install app** in the account menu. |
+
+On a phone the home page shows a card, **Install Tsundoku**, with the same buttons. Choose **Dismiss** to hide it; Tsundoku remembers that. Once the app is installed, the menu entry and the card disappear.
+
+Installed, Tsundoku opens in its own window without browser bars, and the app icon has a shortcut to **On this device**.
+
+## Save books for offline reading
+
+- **On a volume page**, choose **Save offline** next to **Read**. It shows the progress while downloading, and **Cancel download** stops it. When it is done the button reads **On this device**; use it to **Remove from this device** again. If the file on the server changed in the meantime, the button offers **Update offline copy**.
+- **On a series page**, choose **Save unread volumes offline** to download every volume you have not finished. The series shows one overall progress, and then **Unread volumes on this device**.
+
+Downloads run one after another. If the device runs out of space, the download stops with the message "Not enough storage space on this device."
+
+You can save EPUB, MOBI, AZW3, PDF, CBZ, CBR and CB7 files. Comic volumes can be large, so check your space.
+
+## On this device
+
+Open the account menu and choose **On this device**. There you find:
+
+- The saved books with cover, size and progress, and a button to remove each one, or **Remove all**.
+- **Storage**: how much space the saved books use and how much your browser has available.
+- **Synchronisation**: whether everything is synchronised, or how many reading positions still wait to be sent, with **Synchronise now**.
+
+## What works offline
+
+| Works without a connection | Needs a connection |
+| --- | --- |
+| Reading saved books, with contents, search in the book and page turning | Browsing the library, search and requests |
+| Your reading progress, kept on the device | Changing reader settings: they are not saved while offline |
+| **On this device**, to open and remove saved books | Opening books you did not save |
+
+If you start the app without a connection and have saved books, Tsundoku opens a small offline view with an "You are offline. Books saved on this device can still be read." notice, **On this device** and the reader. When the connection returns, the app loads normally again.
+
+Looking up words needs the server and does not work offline.
+
+## Progress sync
+
+While you are offline, the reader keeps your latest position of each book on the device. It is sent to the server when the app starts, when the device goes online and when you return to the app. If you read the same book on another device in the meantime, the reading that happened last wins, so an old offline position never overwrites newer progress. This depends on the clock of your device being roughly right.
+
+## Good to know
+
+- **Signing out removes everything.** Saved books and unsent positions are deleted from the device when you sign out, or when another user signs in on it. On a shared device, remember this.
+- **Browsers can free space.** If you do not use the site for a long time, your browser may clear its storage. On an iPhone, open the app now and then, and check **On this device** before a trip.
+- A book is saved as it is on the server at that moment. After a later change you can use **Update offline copy**.
+
+For the technical background see the [offline reference](../offline.md).
