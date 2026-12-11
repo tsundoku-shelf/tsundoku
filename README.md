@@ -1,6 +1,6 @@
 <p align="center">
   <br>
-  <img src="docs/badges/wordmark.svg" height="84" alt="Tsundoku 積ん読">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/wordmark-dark.svg"><img src="docs/badges/wordmark.svg" height="84" alt="Tsundoku 積ん読"></picture>
   <br><br>
 </p>
 
@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="#installation"><img src="docs/badges/docker.svg" height="56" alt="Run with Docker"></a>
+  <a href="#installation"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/docker-dark.svg"><img src="docs/badges/docker.svg" height="56" alt="Run with Docker"></picture></a>
   &nbsp;
-  <a href="https://github.com/tsundoku-shelf/tsundoku/releases/latest"><img src="docs/badges/github.svg" height="56" alt="Download from GitHub releases"></a>
+  <a href="https://github.com/tsundoku-shelf/tsundoku/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/github-dark.svg"><img src="docs/badges/github.svg" height="56" alt="Download from GitHub releases"></picture></a>
 </p>
 
 <p align="center">
@@ -66,14 +66,14 @@
   <img src="docs/screenshots/reader-book-ink.png" width="49%" alt="The EPUB reader in the Ink theme">
 </p>
 <p align="center">
-  <img src="docs/screenshots/reader-comic-paper.png" width="49%" alt="The comic reader in the Paper theme">
-  <img src="docs/screenshots/reader-comic-ink.png" width="49%" alt="The comic reader in the Ink theme">
+  <img src="docs/screenshots/reader-manga-paper.png" width="49%" alt="The manga reader in the Paper theme, showing a double-page spread of Hokusai Manga read right to left">
+  <img src="docs/screenshots/reader-manga-ink.png" width="49%" alt="The manga reader in the Ink theme, showing the same double-page spread">
 </p>
 
 **Read in the browser, on any device.** EPUB, MOBI and FB2 open through foliate-js, PDF through PDF.js, and manga and comics in a reader of their own ([reader](docs/reader.md)).
 
 - **Pages that follow your finger.** Many paper colours and fonts, margins and line spacing; settings are kept per user.
-- **Comics and manga.** Single page, double page, right-to-left and webtoon scroll.
+- **Comics and manga.** Single page, double page spreads, right-to-left and webtoon scroll; wide scans of two facing pages are shown as the spread they are.
 - **A dictionary at hand.** Offline dictionary and word hints for German and English: tap and hold or double-click a word ([dictionary](docs/dictionary.md)).
 - **Offline.** Install the PWA on your phone's home screen and save books for offline reading ([offline](docs/offline.md)).
 - **Where you stopped.** Reading progress per user and per book.
@@ -106,7 +106,7 @@
 
 **Ask for a book, get a book.** Search through Prowlarr and hand the result to qBittorrent, Transmission, Deluge, SABnzbd or NZBGet. Finished downloads are imported automatically ([requests](docs/requests.md)).
 
-## The small print
+## More features
 
 - **Kobo sync.** Books as KEPUB, covers and reading progress, both ways ([Kobo](docs/kobo.md)).
 - **OPDS.** A catalog for e-reader and comic apps, including page streaming ([OPDS](docs/opds.md)).
@@ -296,7 +296,7 @@ languages are welcome.
 
 Tsundoku is built in spare time and stays free. A [star on GitHub](https://github.com/tsundoku-shelf/tsundoku) takes one click and helps other readers find Tsundoku. If it makes your reading a little better, a coffee on Ko-fi keeps it going.
 
-<a href="https://ko-fi.com/jeansy91"><img src="docs/badges/kofi.svg" height="56" alt="Buy me a coffee on Ko-fi"></a>
+<a href="https://ko-fi.com/jeansy91"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/kofi-dark.svg"><img src="docs/badges/kofi.svg" height="56" alt="Buy me a coffee on Ko-fi"></picture></a>
 
 ## Security
 
