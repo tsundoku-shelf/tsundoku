@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
-import { base, byRank, identifyPrefill, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
+import { base, byRank, candidateDetailsQuery, identifyPrefill, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import { Spinner } from '../busy'
 import { useOnce } from '../useOnce'
@@ -47,6 +47,7 @@ export function IdentifyDialog({
   const [provider, setProvider] = useState<string>(providers.length > 1 ? ALL : providers[0]?.id ?? '')
   const [text, setText] = useState(() => identifyPrefill(title, seriesTitle, number))
   const [submitted, setSubmitted] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
   const once = useOnce()
   const searching = useRef(false)
   const names = new Map(providers.map((p) => [p.id, p.name]))
@@ -71,7 +72,26 @@ export function IdentifyDialog({
   const merged = results.flatMap((r) => r.data?.items ?? [])
   // Most relevant first; the scorer is the same for every provider, so the ranks compare (the score plus a little for a complete record). A tie goes to the provider the person listed first.
   merged.sort((x, y) => byRank(x, y) || (rank.get(x.provider) ?? 0) - (rank.get(y.provider) ?? 0))
-  const items = submitted == null ? undefined : merged
+  // Series: only hits that list volumes are shown at first; the others (single books standing in for a series, works without a count) can be revealed.
+  // If none lists volumes, all are shown with a note. The provider chip counts follow the shown hits.
+  // Providers that only report the volumes in the details (Goodreads): the details of the top hits without a count are loaded; while they load, or if they fail, the hit stays visible.
+  const hasVolumes = (c: Candidate) => (c.series_count ?? 0) > 0 || (c.volumes?.length ?? 0) > 0
+  const inDetails = new Set(providers.filter((p) => p.series_count_in_details).map((p) => p.id))
+  const lookups = type === 'series' ? merged.filter((c) => !hasVolumes(c) && inDetails.has(c.provider)).slice(0, 5) : []
+  const lookedUp = useQueries({ queries: lookups.map((c) => candidateDetailsQuery(type, id, c)) })
+  // 'loading' and 'unknown' hits are shown; a looked-up hit whose details list volumes counts as having them.
+  const detailState = new Map<Candidate, 'has' | 'loading' | 'unknown' | 'none'>()
+  lookups.forEach((c, i) => {
+    const q = lookedUp[i]
+    detailState.set(c, q.isError ? 'unknown' : q.data ? (hasVolumes(q.data) ? 'has' : 'none') : 'loading')
+  })
+  const visible = (c: Candidate) => hasVolumes(c) || (detailState.get(c) ?? 'none') !== 'none'
+  const withVolumes = type === 'series' ? merged.filter(visible) : merged
+  const hidden = merged.length - withVolumes.length
+  const noneHasVolumes = type === 'series' && merged.length > 0 && withVolumes.length === 0
+  const filtering = type === 'series' && !noneHasVolumes && !showAll
+  const shown = filtering ? withVolumes : merged
+  const items = submitted == null ? undefined : shown
   const errors = results.flatMap((r, i) => (r.error ? [{ p: active[i], error: r.error }] : []))
 
   const done = () => {
@@ -137,13 +157,14 @@ export function IdentifyDialog({
               )}
               {providers.map((p) => {
                 const r = results[active.findIndex((a) => a.id === p.id)]
+                const count = r?.data ? (type === 'series' && !noneHasVolumes && !showAll ? r.data.items.filter(visible).length : r.data.items.length) : 0
                 const state = submitted == null || !r ? '' : r.isFetching ? 'loading' : r.error ? 'error' : r.data ? 'done' : ''
                 return (
                   <button key={p.id} type="button" className={state === 'error' ? 'chip prov-err' : 'chip'} aria-pressed={provider === p.id} onClick={() => setProvider(p.id)}
                     title={state === 'error' ? errorText(t, r.error) : undefined}>
                     {p.name}
                     {state === 'loading' && <Spinner />}
-                    {state === 'done' && <span className="prov-count" aria-label={t('metadata.identify.hits', { count: r.data!.items.length })}>{r.data!.items.length}</span>}
+                    {state === 'done' && <span className="prov-count" aria-label={t('metadata.identify.hits', { count })}>{count}</span>}
                     {state === 'error' && <span className="prov-count" aria-label={t('metadata.identify.failed')}>!</span>}
                   </button>
                 )
@@ -178,7 +199,7 @@ export function IdentifyDialog({
                 provider={names.get(c.provider)}
                 preferredLanguage={preferredLanguage}
                 stacked
-                prefetch={type === 'series' && i < 3 && !providers.find((p) => p.id === c.provider)?.scraper}
+                prefetch={type === 'series' && (i < 3 || detailState.has(c)) && !providers.find((p) => p.id === c.provider)?.scraper}
                 actions={
                   <button type="button" className="btn primary small" disabled={picking} onClick={() => pick(() => choose.mutateAsync(c))}>
                     {choose.isPending && choose.variables === c && <Spinner />}
@@ -200,9 +221,17 @@ export function IdentifyDialog({
                   </>
                 )}
               />
+              {detailState.get(c) === 'loading' && <p className="muted small identify-vol-note"><Spinner /> {t('metadata.identify.volumesLoading')}</p>}
+              {detailState.get(c) === 'unknown' && <p className="muted small identify-vol-note">{t('metadata.identify.volumesUnknown')}</p>}
             </motion.li>
           ))}
         </ul>
+      )}
+      {noneHasVolumes && !fetching && <p className="muted small">{t('metadata.identify.noVolumes')}</p>}
+      {type === 'series' && !fetching && !noneHasVolumes && hidden > 0 && (
+        <button type="button" className="btn small identify-more" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? t('metadata.identify.hideNoVolumes') : t('metadata.identify.showNoVolumes', { count: hidden })}
+        </button>
       )}
     </Sheet>
   )

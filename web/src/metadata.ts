@@ -11,7 +11,7 @@ export const base = (type: TargetType, id: number) => `/${type === 'series' ? 's
 
 export type Person = { name: string; role: string }
 
-export type SearchProviderRef = { id: string; name: string; scraper: boolean; series_via_books?: boolean }
+export type SearchProviderRef = { id: string; name: string; scraper: boolean; series_via_books?: boolean; series_count_in_details?: boolean }
 
 /** GET/PATCH /series|books/{id}/metadata: values with the origin and lock of every field. */
 export type MetadataEntry = {
@@ -213,15 +213,19 @@ export function providerName(id: string) {
  * The full record of a search candidate (the search answers carry an excerpt of the summary only).
  * Failures are not shown: the sheet keeps what the search delivered.
  */
-export function useCandidateDetails(type: TargetType, id: number, c: Candidate, enabled = true) {
+export function candidateDetailsQuery(type: TargetType, id: number, c: Candidate, enabled = true) {
   const lang = (i18n.resolvedLanguage ?? '').slice(0, 2)
-  return useQuery({
+  return {
     queryKey: ['metadata', 'candidate', type, id, c.provider, c.external_id, lang],
     queryFn: () => api<Candidate>('GET', `${base(type, id)}/metadata/candidate?provider=${encodeURIComponent(c.provider)}&id=${encodeURIComponent(c.external_id)}&lang=${encodeURIComponent(lang)}`),
     enabled: enabled && !!c.provider && !!c.external_id,
     staleTime: 10 * 60_000,
     retry: false,
-  })
+  }
+}
+
+export function useCandidateDetails(type: TargetType, id: number, c: Candidate, enabled = true) {
+  return useQuery(candidateDetailsQuery(type, id, c, enabled))
 }
 
 /** The candidate with the details laid over it: only what the details have replaces what the search had. */

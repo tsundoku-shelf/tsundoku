@@ -55,6 +55,8 @@ type Job struct {
 	Priority int
 	// Changed is set by a lookup that changed the entry; the service then queues a write-back.
 	Changed bool
+	// Renumbered lists the books of a series whose volume number the lookup corrected by title.
+	Renumbered []Renumbering
 }
 
 // JobCounts is the state of the queue.

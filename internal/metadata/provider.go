@@ -33,6 +33,9 @@ type Capabilities struct {
 	// SeriesViaBooks is set by the registry (never by a provider) on a book provider whose
 	// SeriesSearch is emulated with its book search; see seriesfallback.go.
 	SeriesViaBooks bool `json:"series_via_books"`
+	// SeriesCountInDetails: SearchSeries never sets SeriesCount or lists volumes; only GetSeries (the candidate details) does.
+	// The web UI loads the details of the top hits to tell series with volumes from those without.
+	SeriesCountInDetails bool `json:"series_count_in_details"`
 }
 
 // Rate is a token bucket: PerSecond requests on average, bursts up to Burst.
