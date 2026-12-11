@@ -1,28 +1,34 @@
 ---
-// Starlight's ThemeSelect (light/dark/auto) without its inline script, plus the Paper/Ink switch.
+// Colour mode (auto/light/dark) as a custom menu, plus the Paper/Ink switch.
+// Same behaviour as Starlight's ThemeSelect: localStorage "starlight-theme" and <html data-theme>.
 import { Icon } from '@astrojs/starlight/components'
-import Select from '@astrojs/starlight/components/Select.astro'
+import SiteMenu from './SiteMenu.astro'
 import SiteThemeSwitch from './SiteThemeSwitch.astro'
+const t = Astro.locals.t
+const modes = [
+  { value: 'auto', label: t('themeSelect.auto'), icon: 'laptop' },
+  { value: 'light', label: t('themeSelect.light'), icon: 'sun' },
+  { value: 'dark', label: t('themeSelect.dark'), icon: 'moon' },
+] as const
 ---
 
 <div class="header-theme">
   <SiteThemeSwitch />
-  <starlight-theme-select>
-    <Select
-      label={Astro.locals.t('themeSelect.accessibleLabel')}
-      options={[
-        { label: Astro.locals.t('themeSelect.dark'), selected: false, value: 'dark' },
-        { label: Astro.locals.t('themeSelect.light'), selected: false, value: 'light' },
-        { label: Astro.locals.t('themeSelect.auto'), selected: true, value: 'auto' },
-      ]}
-      width="6.25em"
-    >
-      <Fragment slot="icon">
-        <Icon name="moon" class="sl-theme-icon-dark" />
-        <Icon name="sun" class="sl-theme-icon-light" />
-        <Icon name="laptop" class="sl-theme-icon-auto" />
+  <starlight-theme-select data-mode="auto">
+    <SiteMenu label={t('themeSelect.accessibleLabel')} align="start">
+      <Fragment slot="button">
+        {modes.map((m) => <Icon name={m.icon} class={`mode-icon mode-${m.value}`} />)}
+        {modes.map((m) => <span class={`mode-label mode-${m.value}`}>{m.label}</span>)}
       </Fragment>
-    </Select>
+      {
+        modes.map((m) => (
+          <button type="button" role="menuitemradio" aria-checked={m.value === 'auto' ? 'true' : 'false'} data-value={m.value} tabindex="-1">
+            <Icon name={m.icon} />
+            <span>{m.label}</span>
+          </button>
+        ))
+      }
+    </SiteMenu>
   </starlight-theme-select>
 </div>
 
@@ -32,11 +38,6 @@ import SiteThemeSwitch from './SiteThemeSwitch.astro'
     align-items: center;
     gap: 0.75rem;
     flex-wrap: wrap;
-  }
-  starlight-theme-select:has([value='dark']:not(:checked)) :global(.sl-theme-icon-dark),
-  starlight-theme-select:has([value='light']:not(:checked)) :global(.sl-theme-icon-light),
-  starlight-theme-select:has([value='auto']:not(:checked)) :global(.sl-theme-icon-auto) {
-    display: none;
   }
 </style>
 
@@ -50,21 +51,25 @@ import SiteThemeSwitch from './SiteThemeSwitch.astro'
   }
   const preferred = (): Mode => (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
 
-  function onChange(m: Mode) {
-    document.querySelectorAll<HTMLSelectElement>('starlight-theme-select select').forEach((s) => (s.value = m))
+  function apply(m: Mode) {
+    document.querySelectorAll('starlight-theme-select').forEach((el) => {
+      el.setAttribute('data-mode', m)
+      el.querySelectorAll<HTMLElement>('[role="menuitemradio"]').forEach((i) => i.setAttribute('aria-checked', String(i.dataset.value === m)))
+    })
     document.documentElement.dataset.theme = m === 'auto' ? preferred() : m
-    store(m)
   }
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-    if (load() === 'auto') onChange('auto')
+    if (load() === 'auto') apply('auto')
   })
 
   class StarlightThemeSelect extends HTMLElement {
     constructor() {
       super()
-      onChange(load())
-      this.querySelector('select')?.addEventListener('change', (e) => {
-        if (e.currentTarget instanceof HTMLSelectElement) onChange(parse(e.currentTarget.value))
+      apply(load())
+      this.addEventListener('site-menu-select', (e) => {
+        const m = parse((e as CustomEvent<string>).detail)
+        apply(m)
+        store(m)
       })
     }
   }

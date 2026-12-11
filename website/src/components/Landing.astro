@@ -146,20 +146,6 @@ const icons: Record<string, string> = {
         <a class="btn primary" href="https://ko-fi.com/jeansy91" rel="noopener">{c.sponsorLabel}</a>
       </div>
     </section>
-
-    <footer class="lp-footer">
-      <div>
-        <strong>Tsundoku</strong>
-        <p>{c.footerLicense}</p>
-      </div>
-      <nav aria-label={c.footerDocs}>
-        {
-          c.footerLinks.map((l) =>
-            l.href ? <a href={l.href} rel="noopener">{l.label}</a> : <a href={doc(l.slug!)}>{l.label}</a>,
-          )
-        }
-      </nav>
-    </footer>
   </div>
 </StarlightPage>
 

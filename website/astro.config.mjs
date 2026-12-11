@@ -54,9 +54,12 @@ export default defineConfig({
         '@fontsource-variable/newsreader',
         '@fontsource-variable/space-grotesk',
         './src/styles/themes.css',
+        './src/styles/menu.css',
         './src/styles/landing.css',
       ],
       components: {
+        Footer: './src/components/Footer.astro',
+        LanguageSelect: './src/components/LanguageSelect.astro',
         SocialIcons: './src/components/SocialIcons.astro',
         ThemeProvider: './src/components/ThemeProvider.astro',
         ThemeSelect: './src/components/ThemeSelect.astro',
