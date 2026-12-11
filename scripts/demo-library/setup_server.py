@@ -4,7 +4,7 @@
     python3 setup_server.py BASE_URL SETUP_TOKEN LIBRARY_ROOT
 
 LIBRARY_ROOT holds books/ and comics/ (see build_books.py and build_comics.py). All metadata
-providers are switched off so nothing replaces the generated covers.
+providers are switched off so nothing replaces the covers.
 """
 import http.cookiejar, json, sys, time, urllib.request
 
@@ -25,7 +25,7 @@ call("POST", "/auth/setup", {"token": token, "username": "demo", "display_name":
 for p in call("GET", "/metadata/providers"):
     if p["enabled"]:
         call("PUT", "/metadata/providers/" + p["id"], {"enabled": False})
-libs = [("Books", "book", root + "/books"), ("Comics", "comic", root + "/comics")]
+libs = [("Books", "book", root + "/books"), ("Comics", "comic", root + "/comics"), ("Manga", "manga", root + "/manga")]
 for name, kind, path in libs:
     lib = call("POST", "/libraries", {"name": name, "kind": kind, "mode": "readonly", "paths": [path]})
     print("library", name, lib.get("id"))
@@ -48,6 +48,13 @@ SUMMARIES = {
     "Buster Brown": ("A well-dressed boy and his dog Tige make mischief and then resolve to do better.", ["Humour"]),
     "Max und Moritz": ("Wilhelm Busch's tale of two rascals in seven pranks.", ["Humour", "Classic"]),
     "Histoire de M. Cryptogame": ("One of Rodolphe Toepffer's picture stories, an early ancestor of the comic.", ["Humour", "Classic"]),
+    "The Katzenjammer Kids": ("Hans and Fritz, two German-American brothers, and their pranks on the Captain and Mama.", ["Humour"]),
+    "Krazy Kat": ("George Herriman's strip about a cat who loves Ignatz Mouse, who answers with bricks, and Offissa Pupp, who guards the peace.", ["Humour", "Surreal"]),
+    "Hokusai Manga": ("Katsushika Hokusai's sketchbooks of people, animals, landscapes and ghosts, published in fifteen volumes from 1814.", ["Art", "Classic"]),
+    "Oz": ("L. Frank Baum's fourteen books of Oz, from the cyclone in Kansas to the Emerald City and beyond.", ["Fantasy", "Children"]),
+    "Tarzan": ("Edgar Rice Burroughs' ape-man, from the African jungle to Paris and back.", ["Adventure"]),
+    "Barsoom": ("John Carter and the dying world of Mars.", ["Science fiction", "Adventure"]),
+    "Anne of Green Gables": ("Anne Shirley's years on Prince Edward Island.", ["Classic", "Children"]),
 }
 for lib in call("GET", "/libraries"):
     items = call("GET", f"/libraries/{lib['id']}/items")["items"]

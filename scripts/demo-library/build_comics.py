@@ -2,35 +2,19 @@
 """Pack the downloaded Commons scans into CBZ files with ComicInfo.xml.
 
     pip install pillow
-    python3 build_comics.py SCAN_DIR OUT_DIR
+    python3 build_comics.py SCAN_DIR OUT_DIR       # writes OUT_DIR/comics and OUT_DIR/manga
 """
 import io, os, sys, zipfile
 from xml.sax.saxutils import escape
 from PIL import Image
-
-# series, year, writer, language, [(number, title, [scan files])]
-SERIES = [
-    ("Little Nemo in Slumberland", 1905, "Winsor McCay", "en", [
-        (1, "Sunday Pages 1906", ["Little_Nemo_1906-10-14.jpg"]),
-        (2, "Sunday Pages 1907", ["Little_Nemo_1907-09-29.jpg"]),
-    ]),
-    ("Dream of the Rarebit Fiend", 1904, "Winsor McCay", "en", [
-        (1, "Early Dreams 1905", ["Dream_of_the_Rarebit_Fiend_1905-01-28.jpg"]),
-    ]),
-    ("The Yellow Kid", 1896, "Richard F. Outcault", "en", [
-        (1, "Hogan's Alley", ["1896-11-15_Yellow_Kid.jpg"]),
-    ]),
-    ("Buster Brown", 1902, "Richard F. Outcault", "en", [
-        (1, "Buster and Tige", ["Busterbrown15.jpg"]),
-    ]),
-    ("Max und Moritz", 1865, "Wilhelm Busch", "de", [
-        (1, "Eine Bubengeschichte in sieben Streichen", ["Max_und_Moritz_(Busch)_014.png", "Max_und_Moritz_(Busch)_029.png"]),
-    ]),
-]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comics_catalog
 
 
 def page(path):
-    im = Image.open(path).convert("RGB")
+    im = Image.open(path)
+    im.seek(0)
+    im = im.convert("RGB")
     im.thumbnail((1500, 2000))
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=85)
@@ -38,22 +22,40 @@ def page(path):
 
 
 def main(src, out):
-    for series, year, writer, lang, vols in SERIES:
-        folder = os.path.join(out, f"{series} ({year})")
+    for lib, all_series in comics_catalog.LIBRARIES.items():
+        for series, year, writer, lang, rtl, vols in all_series:
+            folder = os.path.join(out, lib, f"{series} ({year})")
+            os.makedirs(folder, exist_ok=True)
+            for num, title, files in vols:
+                paths = [os.path.join(src, f) for f in files]
+                paths = [p for p in paths if os.path.exists(p) and os.path.getsize(p) > 3000]  # a download may be missing
+                if not paths:
+                    continue
+                info = (f'<?xml version="1.0" encoding="utf-8"?>\n<ComicInfo>\n  <Title>{escape(title)}</Title>\n'
+                        f'  <Series>{escape(series)}</Series>\n  <Number>{num}</Number>\n  <Year>{year}</Year>\n'
+                        f'  <Writer>{escape(writer)}</Writer>\n  <Penciller>{escape(writer)}</Penciller>\n'
+                        f'  <LanguageISO>{lang}</LanguageISO>\n  <PageCount>{len(paths)}</PageCount>\n'
+                        + ("  <Manga>YesAndRightToLeft</Manga>\n" if rtl else "") + '</ComicInfo>\n')
+                with zipfile.ZipFile(os.path.join(folder, f"{series} #{num:03d} ({year}).cbz"), "w", zipfile.ZIP_DEFLATED) as z:
+                    z.writestr("ComicInfo.xml", info)
+                    for i, p in enumerate(paths, 1):
+                        z.writestr(f"{i:03d}.jpg", page(p))
+                print("built", series, num, len(paths), "pages")
+
+    for writer, title, year, lang, files in comics_catalog.ONESHOTS:
+        paths = [os.path.join(src, f) for f in files if os.path.exists(os.path.join(src, f))]
+        if not paths:
+            continue
+        folder = os.path.join(out, "comics")  # in the library root, so they are single volumes and not a series
         os.makedirs(folder, exist_ok=True)
-        for num, title, files in vols:
-            files = [f for f in files if os.path.exists(os.path.join(src, f)) and os.path.getsize(os.path.join(src, f)) > 5000]  # a download may be missing
-            if not files:
-                continue
-            info = (f'<?xml version="1.0" encoding="utf-8"?>\n<ComicInfo>\n  <Title>{escape(title)}</Title>\n'
-                    f'  <Series>{escape(series)}</Series>\n  <Number>{num}</Number>\n  <Year>{year}</Year>\n'
-                    f'  <Writer>{escape(writer)}</Writer>\n  <Penciller>{escape(writer)}</Penciller>\n'
-                    f'  <LanguageISO>{lang}</LanguageISO>\n  <PageCount>{len(files)}</PageCount>\n</ComicInfo>\n')
-            with zipfile.ZipFile(os.path.join(folder, f"{series} #{num:03d} ({year}).cbz"), "w", zipfile.ZIP_DEFLATED) as z:
-                z.writestr("ComicInfo.xml", info)
-                for i, f in enumerate(files, 1):
-                    z.writestr(f"{i:03d}.jpg", page(os.path.join(src, f)))
-            print("built", series, num)
+        info = (f'<?xml version="1.0" encoding="utf-8"?>\n<ComicInfo>\n  <Title>{escape(title)}</Title>\n'
+                + (f'  <Year>{year}</Year>\n' if year else "") + f'  <Writer>{escape(writer)}</Writer>\n'
+                f'  <LanguageISO>{lang}</LanguageISO>\n  <PageCount>{len(paths)}</PageCount>\n</ComicInfo>\n')
+        with zipfile.ZipFile(os.path.join(folder, f"{title.replace('/', '')}.cbz"), "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("ComicInfo.xml", info)
+            for i, p in enumerate(paths, 1):
+                z.writestr(f"{i:03d}.jpg", page(p))
+        print("built one-shot", title)
 
 
 if __name__ == "__main__":
