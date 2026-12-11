@@ -66,7 +66,21 @@ export default defineConfig({
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
       ],
       sidebar: [
-        { label: 'Admin guide', translations: { de: 'Admin-Handbuch' }, items: [{ slug: 'admin', label: 'Overview', translations: { de: 'Übersicht' } }] },
+        { label: 'Admin guide', translations: { de: 'Admin-Handbuch' }, items: [
+          { slug: 'admin', label: 'Overview', translations: { de: 'Übersicht' } },
+          { slug: 'admin/installation' },
+          { slug: 'admin/reverse-proxy' },
+          { slug: 'admin/configuration' },
+          { slug: 'admin/first-steps' },
+          { slug: 'admin/users' },
+          { slug: 'admin/sign-in' },
+          { slug: 'admin/metadata' },
+          { slug: 'admin/conversion' },
+          { slug: 'admin/requests' },
+          { slug: 'admin/devices' },
+          { slug: 'admin/backup-and-updates' },
+          { slug: 'admin/troubleshooting' },
+        ] },
         { label: 'User guide', translations: { de: 'Benutzerhandbuch' }, items: [
           { slug: 'user', label: 'Overview', translations: { de: 'Übersicht' } },
           { slug: 'user/getting-started' },
