@@ -1,6 +1,6 @@
 <p align="center">
   <br>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/wordmark-dark.svg"><img src="docs/badges/wordmark.svg" height="84" alt="Tsundoku 積ん読"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/wordmark-dark.svg"><img src="docs/badges/wordmark.svg" height="96" alt="Tsundoku 積ん読"></picture>
   <br><br>
 </p>
 
