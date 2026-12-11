@@ -42,6 +42,7 @@ export default defineConfig({
       logo: { src: './public/favicon.svg', alt: '' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/tsundoku-shelf/tsundoku' }],
+      pagination: false,
       defaultLocale: 'root',
       // Add a `de` entry here (and docs/de/) to enable German later.
       locales: {
@@ -56,6 +57,7 @@ export default defineConfig({
         './src/styles/landing.css',
       ],
       components: {
+        SocialIcons: './src/components/SocialIcons.astro',
         ThemeProvider: './src/components/ThemeProvider.astro',
         ThemeSelect: './src/components/ThemeSelect.astro',
       },
@@ -64,8 +66,8 @@ export default defineConfig({
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
       ],
       sidebar: [
-        { label: 'Admin guide', translations: { de: 'Admin-Handbuch' }, items: [{ slug: 'admin' }] },
-        { label: 'User guide', translations: { de: 'Benutzerhandbuch' }, items: [{ slug: 'user' }] },
+        { label: 'Admin guide', translations: { de: 'Admin-Handbuch' }, items: [{ slug: 'admin', label: 'Overview', translations: { de: 'Übersicht' } }] },
+        { label: 'User guide', translations: { de: 'Benutzerhandbuch' }, items: [{ slug: 'user', label: 'Overview', translations: { de: 'Übersicht' } }] },
         { label: 'Reference', translations: { de: 'Referenz' }, items: reference.map((slug) => ({ slug })) },
       ],
     }),

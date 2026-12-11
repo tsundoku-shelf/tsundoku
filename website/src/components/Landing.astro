@@ -118,7 +118,16 @@ const icons: Record<string, string> = {
         <button type="button" class="copy" data-copy-label={c.copy} data-copied-label={c.copied}>{c.copy}</button>
         <pre><code id="compose-snippet">{composeSnippet}</code></pre>
       </div>
-      <p class="after">{c.quickAfter}</p>
+      <p class="after">{c.quickAfter.split('`').map((t, i) => (i % 2 ? <code>{t}</code> : t))}</p>
+    </section>
+
+    <section class="sponsor reveal">
+      <div class="sponsor-box">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.8a4.2 4.2 0 0 1 7.5 2.4c0 5.7-7.5 10.3-7.5 10.3z"/></svg>
+        <h2>{c.sponsorTitle}</h2>
+        <p>{c.sponsorText}</p>
+        <a class="btn primary" href="https://ko-fi.com/jeansy91" rel="noopener">{c.sponsorLabel}</a>
+      </div>
     </section>
 
     <footer class="lp-footer">

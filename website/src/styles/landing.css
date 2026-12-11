@@ -378,7 +378,7 @@ body:has(.landing) .content-panel + .content-panel {
   display: grid;
   gap: 1.25rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  align-items: end;
+  align-items: start;
 }
 .gallery li {
   margin: 0 !important;
@@ -390,6 +390,9 @@ body:has(.landing) .content-panel + .content-panel {
 .gallery img {
   width: 100%;
   height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
   display: block;
   border: var(--lp-card-border);
   border-radius: var(--lp-card-radius);
@@ -397,8 +400,9 @@ body:has(.landing) .content-panel + .content-panel {
   background: var(--lp-surface);
 }
 .gallery li.phone img {
-  width: 55%;
-  margin-inline: auto;
+  object-fit: contain;
+  object-position: center;
+  background: var(--lp-bg-alt);
 }
 .gallery span {
   text-align: center;
@@ -509,7 +513,8 @@ body:has(.landing) .content-panel + .content-panel {
 /* Quick start */
 .code {
   position: relative;
-  max-width: 50rem !important;
+  max-width: var(--max) !important;
+  min-width: 0;
   background: var(--lp-code-bg);
   color: var(--lp-code-fg);
   border: var(--lp-card-border);
@@ -566,11 +571,25 @@ body:has(.landing) .content-panel + .content-panel {
   letter-spacing: 0.05em;
 }
 .after {
-  max-width: 50rem !important;
+  max-width: var(--max) !important;
   margin-top: 1.5rem !important;
   color: var(--lp-muted);
-  line-height: 1.6;
-  text-align: center;
+  line-height: 1.8;
+  text-align: left;
+}
+.after code {
+  font-family: var(--__sl-font-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.4em;
+  background: var(--lp-surface);
+  color: var(--lp-fg);
+  border: 1px solid var(--lp-border);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+:root[data-site-theme='tusche'] .after code {
+  border-width: 2px;
+  border-radius: 0;
 }
 
 /* Footer */
@@ -658,9 +677,62 @@ body:has(.landing) h1#_top {
     grid-column: span 3;
   }
   .gallery {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 0.6fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .gallery li.phone img {
-    width: 100%;
+}
+
+/* Phone: fewer, wider spines so the titles stay readable (at least 11px). */
+@media (max-width: 40rem) {
+  .shelf {
+    font-size: calc(100cqw / 22);
   }
+  .book:nth-child(n + 9) {
+    display: none;
+  }
+  .spine .title {
+    font-size: 0.74em;
+  }
+  .spine.serif .title {
+    font-size: 0.82em;
+  }
+  :root[data-site-theme='tusche'] .spine .title {
+    font-size: 0.72em;
+  }
+}
+
+/* Sponsor */
+.sponsor-box {
+  max-width: 44rem !important;
+  margin-inline: auto;
+  text-align: center;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  background: var(--lp-surface);
+  border: var(--lp-card-border);
+  border-radius: var(--lp-card-radius);
+  box-shadow: var(--lp-card-shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+.sponsor-box svg {
+  color: var(--lp-accent);
+}
+:root[data-site-theme='tusche'] .sponsor-box svg {
+  color: var(--lp-fg);
+  background: var(--lp-accent);
+  padding: 8px;
+  box-sizing: content-box;
+  border: 3px solid var(--lp-fg);
+}
+.sponsor-box h2 {
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+}
+.sponsor-box p {
+  color: var(--lp-muted);
+  line-height: 1.6;
+  max-width: 34rem;
+}
+.sponsor-box .btn {
+  margin-top: 0.5rem;
 }

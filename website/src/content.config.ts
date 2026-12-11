@@ -14,6 +14,7 @@ export const collections = {
         'site.theme': z.string().optional(),
         'site.themePaper': z.string().optional(),
         'site.themeInk': z.string().optional(),
+        'site.sponsor': z.string().optional(),
       }),
     }),
   }),

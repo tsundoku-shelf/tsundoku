@@ -34,6 +34,9 @@ export interface Copy {
   readMore: string
   footerLicense: string
   footerDocs: string
+  sponsorTitle: string
+  sponsorText: string
+  sponsorLabel: string
   footerLinks: { label: string; slug?: string; href?: string }[]
   tsundokuNote: string
 }
@@ -138,17 +141,21 @@ export const copy: Record<Lang, Copy> = {
     quickTitle: 'Running in two minutes',
     quickText: 'You need Docker with Compose. Save this as docker-compose.yml and adjust the two paths.',
     quickAfter:
-      'Then run docker compose up -d, read the one-time setup token from docker logs tsundoku, open http://localhost:8080 and create the admin account.',
+      'Then run `docker compose up -d`, read the one-time setup token from `docker logs tsundoku`, open `http://localhost:8080` and create the admin account.',
     copy: 'Copy',
     copied: 'Copied',
     readMore: 'Read more',
     footerLicense: 'Free software under the AGPL-3.0.',
     footerDocs: 'Documentation',
+    sponsorTitle: 'Enjoying Tsundoku?',
+    sponsorText: 'Tsundoku is free and built in spare time. If it keeps your pile in order, you can buy me a coffee.',
+    sponsorLabel: 'Sponsor',
     footerLinks: [
       { label: 'Admin guide', slug: 'admin' },
       { label: 'User guide', slug: 'user' },
       { label: 'Reference', slug: 'reader' },
       { label: 'GitHub', href: 'https://github.com/tsundoku-shelf/tsundoku' },
+      { label: 'Sponsor', href: 'https://ko-fi.com/jeansy91' },
     ],
     tsundokuNote: 'The demo library consists only of public-domain works.',
   },
@@ -237,17 +244,21 @@ export const copy: Record<Lang, Copy> = {
     quickTitle: 'In zwei Minuten am Laufen',
     quickText: 'Du brauchst Docker mit Compose. Speichere dies als docker-compose.yml und passe die beiden Pfade an.',
     quickAfter:
-      'Dann docker compose up -d starten, den einmaligen Setup-Token aus docker logs tsundoku lesen, http://localhost:8080 öffnen und das Admin-Konto anlegen.',
+      'Dann `docker compose up -d` starten, den einmaligen Setup-Token aus `docker logs tsundoku` lesen, `http://localhost:8080` öffnen und das Admin-Konto anlegen.',
     copy: 'Kopieren',
     copied: 'Kopiert',
     readMore: 'Mehr lesen',
     footerLicense: 'Freie Software unter der AGPL-3.0.',
     footerDocs: 'Dokumentation',
+    sponsorTitle: 'Gefällt dir Tsundoku?',
+    sponsorText: 'Tsundoku ist kostenlos und entsteht in der Freizeit. Wenn es deinen Stapel in Ordnung hält, spendier mir gern einen Kaffee.',
+    sponsorLabel: 'Unterstützen',
     footerLinks: [
       { label: 'Admin-Handbuch', slug: 'admin' },
       { label: 'Benutzerhandbuch', slug: 'user' },
       { label: 'Referenz', slug: 'reader' },
       { label: 'GitHub', href: 'https://github.com/tsundoku-shelf/tsundoku' },
+      { label: 'Unterstützen', href: 'https://ko-fi.com/jeansy91' },
     ],
     tsundokuNote: 'Die Demo-Bibliothek besteht nur aus gemeinfreien Werken.',
   },
