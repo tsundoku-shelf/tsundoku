@@ -95,9 +95,12 @@ const THEMES = [
         await turn(p, 3); await p.mouse.click(720, 450); await settle(p, 1000)
       } })
     }
-    if (want('reader-comic')) {
-      await api(page, 'PUT', '/reader/settings/type:comics', { pages: 'single' })
-      await shot(page, `reader-comic-${suffix}`, { path: `/read/${id.books['Sunday Pages 1906']}`, wait: 3500, before: async (p) => { await settle(p, 1500) } })
+    if (want('reader-manga')) {
+      // Hokusai Manga vol. 4: a photographed double page, opened right to left. The files keep the
+      // old reader-comic-* names too, because the project website uses them.
+      await api(page, 'PUT', '/reader/settings/type:manga', { pages: 'double' })
+      await shot(page, `reader-manga-${suffix}`, { path: `/read/${id.books['Volume 4 (1816)']}`, wait: 3500, before: async (p) => { await settle(p, 1500) } })
+      require('fs').copyFileSync(`${out}/reader-manga-${suffix}.png`, `${out}/reader-comic-${suffix}.png`)
     }
     if (want('shelf-comics')) await shot(page, `shelf-comics-${suffix}`, { path: '/library', before: tab('Comics'), clip: { x: 0, y: 0, width: 1440, height: 500 } })
     await page.context().close()
