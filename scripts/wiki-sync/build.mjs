@@ -172,9 +172,21 @@ const link = (rel) => {
   }
   return `[${p.title}](${p.name})`
 }
-const list = (prefix, slugs) => slugs.map((s) => `- ${link(`${prefix}${s}.md`)}`).join('\n')
+// Section lists: the index page of a section is shown as "Overview"/"Übersicht" under the section heading.
+const list = (prefix, slugs, overview = 'Overview') =>
+  slugs
+    .map((s) => {
+      const rel = `${prefix}${s}.md`
+      if (s === 'index') {
+        const p = byRel.get(rel)
+        if (p) return `- [${overview}](${p.name})`
+      }
+      return `- ${link(rel)}`
+    })
+    .join('\n')
 const refList = reference.map((s) => `- ${link(`${s}.md`)}`).join('\n')
 
+// English and German use the same structure: one heading per guide, a flat list below.
 const sidebar = `**[Home](Home)**
 
 **Admin guide**
@@ -189,12 +201,17 @@ ${list('user/', userSlugs)}
 
 ${refList}
 
-**Deutsch**
+---
 
-- ${link('de/admin/index.md')}
-${list('de/admin/', adminSlugs.filter((s) => s !== 'index')).replace(/^/gm, '  ')}
-- ${link('de/user/index.md')}
-${list('de/user/', userSlugs.filter((s) => s !== 'index')).replace(/^/gm, '  ')}
+**Admin-Handbuch**
+
+${list('de/admin/', adminSlugs, 'Übersicht')}
+
+**Benutzerhandbuch**
+
+${list('de/user/', userSlugs, 'Übersicht')}
+
+**Referenz** (Englisch): siehe oben
 `
 writeFileSync(path.join(outDir, '_Sidebar.md'), sidebar)
 
