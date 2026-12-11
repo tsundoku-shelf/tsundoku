@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws docs/badges/*.svg (wordmark and the README buttons) with all text converted to paths, so
+"""Draws docs/badges/*.svg (wordmark and the README buttons, each in a light and a -dark variant) with all text converted to paths, so
 GitHub shows them exactly as designed without web fonts.
 
     cd web && npm ci && cd ..
@@ -49,37 +49,61 @@ def text_path(fonts, text, size, x, y, track=0.0):
 
 
 SERIF = newsreader(600)
-INK, BLUE, CREAM, EDGE = "#2a2118", "#2d4a8a", "#f6f0e4", "#d8cdb6"
 
-# wordmark: Tsundoku in the header serif, 積ん読 in blue
-d1, x = text_path([SERIF], "Tsundoku", 84, 0, 84, -0.01)
-d2, x2 = text_path(zen(), "積ん読", 40, x + 22, 84)
-w = int(x2 + 4)
-open(os.path.join(out, "wordmark.svg"), "w").write(
-    f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="112" viewBox="0 -4 {w} 112" role="img" aria-label="Tsundoku 積ん読">'
-    f'<title>Tsundoku 積ん読</title><path d="{d1}" fill="{INK}"/><path d="{d2}" fill="{BLUE}"/></svg>\n')
+# Two palettes: the default for light pages and a "-dark" variant for GitHub's dark mode (#0d1117);
+# the README picks between them with <picture> and prefers-color-scheme.
+LIGHT = dict(ink="#2a2118", blue="#2d4a8a", fill="#f6f0e4", edge="#d8cdb6", suffix="")
+DARK = dict(ink="#f6f0e4", blue="#8fb0f0", fill="#1b222c", edge="#3d4756", suffix="-dark")
 
 
-def button(name, label, sub, icon):
+def write(name, svg):
+    open(os.path.join(out, name + ".svg"), "w").write(svg)
+
+
+def wordmark(c):
+    # Tsundoku in the header serif, 積ん読 in blue
+    d1, x = text_path([SERIF], "Tsundoku", 84, 0, 84, -0.01)
+    d2, x2 = text_path(zen(), "積ん読", 40, x + 22, 84)
+    w = int(x2 + 4)
+    write("wordmark" + c["suffix"],
+          f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="112" viewBox="0 -4 {w} 112" role="img" aria-label="Tsundoku 積ん読">'
+          f'<title>Tsundoku 積ん読</title><path d="{d1}" fill="{c["ink"]}"/><path d="{d2}" fill="{c["blue"]}"/></svg>\n')
+
+
+def button(c, name, label, sub, icon):
     H = 56
     d1, e1 = text_path([SERIF], label, 19, 62, 26)
     d2, e2 = text_path([SERIF], sub, 13, 62, 44)
     W = int(max(e1, e2) + 24)
-    open(os.path.join(out, name + ".svg"), "w").write(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{label}">'
-        f'<title>{label}</title><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="12" fill="{CREAM}" stroke="{EDGE}" stroke-width="2"/>'
-        f'<g transform="translate(14 10)">{icon}</g><path d="{d1}" fill="{INK}"/><path d="{d2}" fill="{BLUE}"/></svg>\n')
+    write(name + c["suffix"],
+          f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{label}">'
+          f'<title>{label}</title><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="12" fill="{c["fill"]}" stroke="{c["edge"]}" stroke-width="2"/>'
+          f'<g transform="translate(14 10)">{icon(c)}</g><path d="{d1}" fill="{c["ink"]}"/><path d="{d2}" fill="{c["blue"]}"/></svg>\n')
 
 
 # 36x36 icons
-DOCKER = (f'<rect x="2" y="14" width="7" height="7" fill="{BLUE}"/><rect x="10" y="14" width="7" height="7" fill="{BLUE}"/>'
-          f'<rect x="18" y="14" width="7" height="7" fill="{BLUE}"/><rect x="10" y="6" width="7" height="7" fill="{BLUE}"/>'
-          f'<rect x="18" y="6" width="7" height="7" fill="{BLUE}"/><path d="M1 23h26c4 0 7-3 8-7-3-1-6 0-7 2-1-3-4-4-6-4 0 6-3 9-8 9H1z" fill="{BLUE}" opacity=".8"/>')
-DOWNLOAD = (f'<path d="M18 3v18M9 13l9 9 9-9" fill="none" stroke="{BLUE}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="M5 30h26" stroke="{BLUE}" stroke-width="4" stroke-linecap="round"/>')
-CUP = (f'<path d="M5 9h22v10a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9z" fill="{BLUE}"/><path d="M27 12h2a4 4 0 0 1 0 8h-2" fill="none" stroke="{BLUE}" stroke-width="3"/>'
-       f'<path d="M16 24c-5-3-6-6-3-8 1-1 3-1 3 1 0-2 2-2 3-1 3 2 2 5-3 8z" fill="{CREAM}"/>')
-button("docker", "Run with Docker", "Docker Compose in a minute", DOCKER)
-button("github", "Download", "Binaries on GitHub releases", DOWNLOAD)
-button("kofi", "Buy me a coffee", "Support on Ko-fi", CUP)
+def docker(c):
+    b = c["blue"]
+    return (f'<rect x="2" y="14" width="7" height="7" fill="{b}"/><rect x="10" y="14" width="7" height="7" fill="{b}"/>'
+            f'<rect x="18" y="14" width="7" height="7" fill="{b}"/><rect x="10" y="6" width="7" height="7" fill="{b}"/>'
+            f'<rect x="18" y="6" width="7" height="7" fill="{b}"/><path d="M1 23h26c4 0 7-3 8-7-3-1-6 0-7 2-1-3-4-4-6-4 0 6-3 9-8 9H1z" fill="{b}" opacity=".8"/>')
+
+
+def download(c):
+    b = c["blue"]
+    return (f'<path d="M18 3v18M9 13l9 9 9-9" fill="none" stroke="{b}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="M5 30h26" stroke="{b}" stroke-width="4" stroke-linecap="round"/>')
+
+
+def cup(c):
+    b = c["blue"]
+    return (f'<path d="M5 9h22v10a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9z" fill="{b}"/><path d="M27 12h2a4 4 0 0 1 0 8h-2" fill="none" stroke="{b}" stroke-width="3"/>'
+            f'<path d="M16 24c-5-3-6-6-3-8 1-1 3-1 3 1 0-2 2-2 3-1 3 2 2 5-3 8z" fill="{c["fill"]}"/>')
+
+
+for c in (LIGHT, DARK):
+    wordmark(c)
+    button(c, "docker", "Run with Docker", "Docker Compose in a minute", docker)
+    button(c, "github", "Download", "Binaries on GitHub releases", download)
+    button(c, "kofi", "Buy me a coffee", "Support on Ko-fi", cup)
 print("ok")
