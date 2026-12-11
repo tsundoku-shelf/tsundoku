@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Draws docs/badges/*.svg (wordmark and the README buttons) with all text converted to paths, so
+GitHub shows them exactly as designed without web fonts.
+
+    cd web && npm ci && cd ..
+    pip install fonttools brotli
+    python3 scripts/make_badges.py
+"""
+import glob, os
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+nm = os.path.join(root, "web", "node_modules")
+out = os.path.join(root, "docs", "badges")
+os.makedirs(out, exist_ok=True)
+
+
+def newsreader(wght):
+    f = TTFont(os.path.join(nm, "@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2"))
+    if "opsz" in [a.axisTag for a in f["fvar"].axes]:
+        return instantiateVariableFont(f, {"wght": wght, "opsz": 24})
+    return instantiateVariableFont(f, {"wght": wght})
+
+
+def zen():
+    return [TTFont(p) for p in sorted(glob.glob(os.path.join(nm, "@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-*-700-normal.woff2")))]
+
+
+def text_path(fonts, text, size, x, y, track=0.0):
+    """Returns (svg path data, end x) for the text set in the first font that has each glyph."""
+    d, pen_x = [], x
+    for ch in text:
+        for f in fonts:
+            cmap = f.getBestCmap()
+            if ord(ch) in cmap:
+                g = cmap[ord(ch)]
+                s = size / f["head"].unitsPerEm
+                pen = SVGPathPen(f.getGlyphSet())
+                f.getGlyphSet()[g].draw(TransformPen(pen, (s, 0, 0, -s, pen_x, y)))
+                d.append(pen.getCommands())
+                pen_x += f["hmtx"][g][0] * s + track * size
+                break
+        else:
+            pen_x += size * 0.3
+    return " ".join(d), pen_x
+
+
+SERIF = newsreader(600)
+INK, BLUE, CREAM, EDGE = "#2a2118", "#2d4a8a", "#f6f0e4", "#d8cdb6"
+
+# wordmark: Tsundoku in the header serif, 積ん読 in blue
+d1, x = text_path([SERIF], "Tsundoku", 84, 0, 84, -0.01)
+d2, x2 = text_path(zen(), "積ん読", 40, x + 22, 84)
+w = int(x2 + 4)
+open(os.path.join(out, "wordmark.svg"), "w").write(
+    f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="112" viewBox="0 -4 {w} 112" role="img" aria-label="Tsundoku 積ん読">'
+    f'<title>Tsundoku 積ん読</title><path d="{d1}" fill="{INK}"/><path d="{d2}" fill="{BLUE}"/></svg>\n')
+
+
+def button(name, label, sub, icon):
+    H = 56
+    d1, e1 = text_path([SERIF], label, 19, 62, 26)
+    d2, e2 = text_path([SERIF], sub, 13, 62, 44)
+    W = int(max(e1, e2) + 24)
+    open(os.path.join(out, name + ".svg"), "w").write(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{label}">'
+        f'<title>{label}</title><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="12" fill="{CREAM}" stroke="{EDGE}" stroke-width="2"/>'
+        f'<g transform="translate(14 10)">{icon}</g><path d="{d1}" fill="{INK}"/><path d="{d2}" fill="{BLUE}"/></svg>\n')
+
+
+# 36x36 icons
+DOCKER = (f'<rect x="2" y="14" width="7" height="7" fill="{BLUE}"/><rect x="10" y="14" width="7" height="7" fill="{BLUE}"/>'
+          f'<rect x="18" y="14" width="7" height="7" fill="{BLUE}"/><rect x="10" y="6" width="7" height="7" fill="{BLUE}"/>'
+          f'<rect x="18" y="6" width="7" height="7" fill="{BLUE}"/><path d="M1 23h26c4 0 7-3 8-7-3-1-6 0-7 2-1-3-4-4-6-4 0 6-3 9-8 9H1z" fill="{BLUE}" opacity=".8"/>')
+DOWNLOAD = (f'<path d="M18 3v18M9 13l9 9 9-9" fill="none" stroke="{BLUE}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="M5 30h26" stroke="{BLUE}" stroke-width="4" stroke-linecap="round"/>')
+CUP = (f'<path d="M5 9h22v10a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9z" fill="{BLUE}"/><path d="M27 12h2a4 4 0 0 1 0 8h-2" fill="none" stroke="{BLUE}" stroke-width="3"/>'
+       f'<path d="M16 24c-5-3-6-6-3-8 1-1 3-1 3 1 0-2 2-2 3-1 3 2 2 5-3 8z" fill="{CREAM}"/>')
+button("docker", "Run with Docker", "Docker Compose in a minute", DOCKER)
+button("github", "Download", "Binaries on GitHub releases", DOWNLOAD)
+button("kofi", "Buy me a coffee", "Support on Ko-fi", CUP)
+print("ok")
