@@ -17,7 +17,7 @@ export function externalizeScripts() {
         const base = (process.env.BASE_PATH ?? '/tsundoku').replace(/^\/+|\/+$/g, '')
         const prefix = base ? `/${base}` : ''
         await mkdir(path.join(root, '_astro'), { recursive: true })
-        const re = /<script((?:\s[^>]*)?)>([\s\S]*?)<\/script>/g
+        const re = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi
         const walk = async (d) => {
           for (const e of await readdir(d, { withFileTypes: true })) {
             const p = path.join(d, e.name)

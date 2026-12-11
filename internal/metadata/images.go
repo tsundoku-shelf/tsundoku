@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -62,7 +64,8 @@ func (f *imageFetcher) init(s *Service) {
 		f.hosts = map[string]*rate.Limiter{}
 		f.flights = map[string]*imageFlight{}
 		f.client = &http.Client{
-			Timeout: imageTimeout,
+			Timeout:   imageTimeout,
+			Transport: f.transport(),
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= imageMaxRedirects {
 					return errors.New("too many redirects")
@@ -71,6 +74,34 @@ func (f *imageFetcher) init(s *Service) {
 			},
 		}
 	})
+}
+
+// transport returns a transport whose dialer refuses non-public addresses. The check runs on the
+// address that is actually dialled, after name resolution, so DNS rebinding cannot get around it.
+// Proxies from the environment are not used: the dial target would be the proxy, not the host.
+func (f *imageFetcher) transport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = nil
+	d := &net.Dialer{
+		Timeout:   10 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			if f.svc.AllowPrivateHosts {
+				return nil
+			}
+			host, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return err
+			}
+			ip := net.ParseIP(host)
+			if ip == nil || isNonPublicIP(ip) {
+				return bad("url", "the cover URL points to a private address")
+			}
+			return nil
+		},
+	}
+	t.DialContext = d.DialContext
+	return t
 }
 
 // checkURL allows http(s) URLs of public hosts (any host with AllowPrivateHosts).

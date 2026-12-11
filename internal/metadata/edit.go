@@ -747,6 +747,12 @@ func (s *Service) SearchProviders(ctx context.Context, t Target) ([]ProviderRef,
 	return out, nil
 }
 
+// isNonPublicIP reports loopback, private, link-local, unspecified and multicast addresses.
+func isNonPublicIP(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast()
+}
+
 func publicHost(ctx context.Context, host string) error {
 	var ips []net.IP
 	if ip := net.ParseIP(host); ip != nil {
@@ -761,8 +767,7 @@ func publicHost(ctx context.Context, host string) error {
 		}
 	}
 	for _, ip := range ips {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-			ip.IsUnspecified() || ip.IsMulticast() {
+		if isNonPublicIP(ip) {
 			return bad("url", "the cover URL points to a private address")
 		}
 	}

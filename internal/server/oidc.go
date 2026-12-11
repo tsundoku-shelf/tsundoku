@@ -18,6 +18,7 @@ import (
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 	"github.com/tsundoku-shelf/tsundoku/internal/config"
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 )
 
 const (
@@ -161,7 +162,11 @@ func (s *ssoAPI) callback(w http.ResponseWriter, r *http.Request) {
 		back = "/account"
 	}
 	fail := func(code string, err error) {
-		slog.Warn("single sign-on failed", "reason", code, "err", err, "ip", remoteIP(r))
+		var reason string
+		if err != nil {
+			reason = err.Error()
+		}
+		slog.Warn("single sign-on failed", "reason", logsafe.String(code), "err", logsafe.String(reason), "ip", remoteIP(r))
 		http.Redirect(w, r, back+"?sso_error="+code, http.StatusSeeOther)
 	}
 	switch {

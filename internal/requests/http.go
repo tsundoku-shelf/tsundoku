@@ -85,7 +85,13 @@ func (t *transport) do(ctx context.Context, method, rawURL string, header http.H
 	if body != nil {
 		r = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, rawURL, r)
+	// Services are admin-configured and usually on the LAN, so private addresses stay allowed;
+	// the address must still be a plain http(s) URL with a host (see ValidateURL).
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return nil, newErr(CodeNotFound, "the address is not valid")
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), r)
 	if err != nil {
 		return nil, newErr(CodeNotFound, "the address is not valid")
 	}
