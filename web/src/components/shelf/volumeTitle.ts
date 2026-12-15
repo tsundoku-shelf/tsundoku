@@ -36,8 +36,10 @@ const BRACKET_ONLY = /^[([{][^)\]}]*[)\]}][\s\p{P}]*$/u
  * ("QualityLand 2.0: Kikis Geheimnis" becomes "Kikis Geheimnis").
  * The full title is shown instead whenever the remainder would be empty, a bare volume label or number ("2.0", "Band 3"),
  * only a bracketed part ("(dunkle Edition)") or free of letters, so a volume never ends up without a name.
+ * A remainder that is only the volume's own number or label ("Naruto 3" for volume 3) is redundant under the number and gives null;
+ * a different number or a version like "2.0" (for volume 2) keeps the full title.
  * null when the full title is empty or itself only a volume label such as "Band 3". */
-export function shortVolumeTitle(title: string | null | undefined, seriesTitle?: string | null): string | null {
+export function shortVolumeTitle(title: string | null | undefined, seriesTitle?: string | null, volumeNumber?: number | null): string | null {
   const full = (title ?? '').trim()
   if (!full) return null
   if (GENERIC.test(full)) return null
@@ -47,6 +49,10 @@ export function shortVolumeTitle(title: string | null | undefined, seriesTitle?:
     rest = rest.slice(end).replace(SEPARATORS, '').replace(CONNECTOR, '').replace(SEPARATORS, '').trim()
     rest = rest.replace(NUMBER_LEAD, '')
     if (rest) rest = rest.charAt(0).toUpperCase() + rest.slice(1)
+  }
+  if (rest && volumeNumber != null && GENERIC.test(rest) && !/[.,]0+$/.test(rest)) {
+    const n = /\d+(?:[.,]\d+)?$/.exec(rest)
+    if (n && Number(n[0].replace(',', '.')) === volumeNumber) return null
   }
   if (!rest || GENERIC.test(rest) || BRACKET_ONLY.test(rest) || !/\p{L}/u.test(rest)) return full
   return rest

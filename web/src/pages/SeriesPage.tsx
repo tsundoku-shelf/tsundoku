@@ -333,7 +333,7 @@ function ExtraVolumes({ extras, owned, lang, seriesTitle, view, width, compact, 
     const have = new Set(owned.map((b) => b.number))
     return extras
       .filter((e) => !have.has(e.number))
-      .map((e) => ({ kind: 'extra', number: e.number, date: e.date, title: shortVolumeTitle(e.title, seriesTitle) ?? undefined }))
+      .map((e) => ({ kind: 'extra', number: e.number, date: e.date, title: shortVolumeTitle(e.title, seriesTitle, e.number) ?? undefined }))
   }, [extras, owned, seriesTitle])
   const { rows, gap } = useMemo(() => {
     const m = shelfMetrics(compact)

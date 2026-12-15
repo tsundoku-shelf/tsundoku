@@ -29,3 +29,12 @@ for (const [title, series, expected] of cases) {
     assert.equal(shortVolumeTitle(title, series), expected)
   })
 }
+
+test('a remainder equal to the volume number is dropped, otherwise the full title stays', () => {
+  assert.equal(shortVolumeTitle('Naruto 3', 'Naruto', 3), null)
+  assert.equal(shortVolumeTitle('Naruto Band 3', 'Naruto', 3), null)
+  assert.equal(shortVolumeTitle('Naruto 3', 'Naruto', 4), 'Naruto 3')
+  assert.equal(shortVolumeTitle('Naruto 3', 'Naruto'), 'Naruto 3')
+  assert.equal(shortVolumeTitle('QualityLand 2.0', 'QualityLand', 2), 'QualityLand 2.0')
+  assert.equal(shortVolumeTitle('QualityLand (dunkle Edition)', 'QualityLand', 1), 'QualityLand (dunkle Edition)')
+})

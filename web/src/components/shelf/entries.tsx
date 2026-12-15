@@ -86,7 +86,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
  * button that opens the metadata editor. With `seriesTitle` (the series page) the title of the volume, shortened by the
  * series name, stands under the number. */
 export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true, seriesTitle?: string | null): ShelfEntry {
-  const volTitle = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle)
+  const volTitle = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle, book.number)
   return {
     key: book.id,
     selected,
