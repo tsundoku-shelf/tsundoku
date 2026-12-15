@@ -47,6 +47,16 @@ func NameSetKey(name string) string {
 
 // surnameAndGiven splits a name into surname and given names ("Tolkien, J. R. R." and "J. R. R. Tolkien" alike).
 func surnameAndGiven(name string) (surname string, given []string) {
+	if f := strings.Fields(name); !strings.Contains(name, ",") {
+		if i := capitalisedSurname(f); i >= 0 {
+			// "FURUDATE Haruichi": the capitalised word is the surname wherever it stands.
+			if g := nameTokens(strings.Join(append(append([]string{}, f[:i]...), f[i+1:]...), " ")); len(g) > 0 {
+				if s := nameTokens(f[i]); len(s) > 0 {
+					return strings.Join(s, " "), g
+				}
+			}
+		}
+	}
 	t := nameTokens(naturalName(name))
 	if len(t) < 2 {
 		return "", nil
