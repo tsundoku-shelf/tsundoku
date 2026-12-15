@@ -25,7 +25,7 @@ export function docsLinks({ base }) {
       const abs = path.resolve(path.dirname(file), decodeURI(target))
       if (abs.startsWith(DOCS_ROOT + path.sep)) {
         const rel = path.relative(DOCS_ROOT, abs).split(path.sep).join('/')
-        if (rel.startsWith('screenshots/')) return REPO_BLOB + 'docs/' + rel
+        if (rel.startsWith('screenshots/')) return `${root}/${rel}`
         if (rel.endsWith('.md')) {
           const route = rel.slice(0, -3).replace(/(^|\/)index$/, '')
           return `${root}/${route ? route + '/' : ''}${hash}`
@@ -51,7 +51,16 @@ export function docsLinks({ base }) {
       },
       image(node, ctx) {
         const next = rewrite(node.url)
-        if (next !== node.url) ctx.setProperty(node, 'url', next)
+        const m = /^(.*-)paper(\.png)$/.exec(next)
+        if (m) {
+          // Paper/Ink pair: render both, CSS shows the one matching the site theme.
+          const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+          const alt = esc(node.alt)
+          ctx.replaceNode(node, {
+            type: 'html',
+            value: `<img class="shot-paper" src="${m[0]}" alt="${alt}" loading="lazy"><img class="shot-ink" src="${m[1]}ink${m[2]}" alt="${alt}" loading="lazy">`,
+          })
+        } else if (next !== node.url) ctx.setProperty(node, 'url', next)
       },
     })
   }
