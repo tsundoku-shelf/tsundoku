@@ -2336,5 +2336,50 @@
     "keepLabel": "Which picture stays",
     "fileHint": "This file seems to contain its cover twice.",
     "jobChip": "Duplicate cover removed"
+  },
+  "volumes": {
+    "title": "Edit volumes",
+    "open": "Edit volumes",
+    "group": {
+      "series": "Series",
+      "list": "Volumes"
+    },
+    "count": "Volume count",
+    "countHint": "Provider: {{count}} ({{provider}})",
+    "countReset": "Reset to provider value",
+    "note": "Values entered by hand take precedence and survive metadata runs.",
+    "col": {
+      "number": "No.",
+      "title": "Title",
+      "author": "Author",
+      "release": "Release",
+      "status": "Status",
+      "origin": "Source"
+    },
+    "numberShort": "No.",
+    "releasePlaceholder": "YYYY-MM-DD",
+    "status": {
+      "owned": "On shelf",
+      "missing": "Missing",
+      "announced": "Announced",
+      "special": "Special"
+    },
+    "manual": "By hand",
+    "file": "Own file",
+    "restore": "Restore provider value",
+    "ownedHint": "This volume is on your shelf: edits change the book's own metadata.",
+    "rowMenu": "Actions for volume {{number}}",
+    "hide": "Hide",
+    "remove": "Remove",
+    "add": "Add volume",
+    "fillTo": "Volumes up to No. {{count}}",
+    "fillToHint": "Create all missing numbers up to the volume count",
+    "hidden": "Hidden ({{count}})",
+    "unhide": "Show again",
+    "hiddenHint": "These provider volumes do not appear in the series.",
+    "empty": "No volumes yet.",
+    "discard": "Discard",
+    "save": "Save",
+    "volumeN": "Volume {{number}}"
   }
 }
