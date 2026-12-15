@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Requests: a request cancelled while its download was being imported no longer ends up in the library. The importer checks the request again before it places files, and takes back what it placed if the cancel came during the scan.
+
 ## [0.1.0] - 2026-12-11
 
 First public release.

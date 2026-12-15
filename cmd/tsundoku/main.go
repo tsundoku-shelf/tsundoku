@@ -118,7 +118,8 @@ func run() error {
 	org := &organise.Service{DB: database, DataDir: cfg.DataDir, Gate: gate, Convert: conv, Context: ctx}
 	// Approved requests are searched at the indexers, their releases handed to the download clients
 	// and the downloads followed. Watched series get their new volumes requested once metadata says they are out.
-	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv}
+	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv,
+		Books: &library.BookService{DB: database, DataDir: cfg.DataDir, Gate: gate}}
 	meta.AfterSeriesRefresh = downloads.SeriesRefreshed
 	meta.Start(ctx)
 	var downloadsDone sync.WaitGroup
