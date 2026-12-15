@@ -290,8 +290,11 @@ export class ApiError extends Error {
   retryAfter?: number
   /** The input the server found wrong (metadata edits), e.g. "year". */
   field?: string
-  constructor(status: number, message: string, code?: string, retryAfter?: number, field?: string) {
+  /** The JSON body of the error, for answers that carry more than a message (author_id of a name conflict). */
+  data?: Record<string, unknown>
+  constructor(status: number, message: string, code?: string, retryAfter?: number, field?: string, data?: Record<string, unknown>) {
     super(message)
+    this.data = data
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
@@ -325,17 +328,19 @@ async function request<T>(method: string, path: string, headers: Record<string, 
     let message = `HTTP ${res.status}`
     let code: string | undefined
     let field: string | undefined
+    let data: Record<string, unknown> | undefined
     try {
       const body = await res.json()
       message = body.error ?? message
       code = body.code
       field = body.field
+      data = body
     } catch {
       // not JSON
     }
     if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized()
     const retry = Number(res.headers.get('Retry-After')) || undefined
-    throw new ApiError(res.status, message, code, retry, field)
+    throw new ApiError(res.status, message, code, retry, field, data)
   }
   if (res.status === 204) return undefined as T
   return res.json()
