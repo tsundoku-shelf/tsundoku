@@ -999,10 +999,12 @@ function ReleaseSheet({ item, admin, onClose, onDone }: { item: RequestItem; adm
   const good = shown.filter((r) => !r.rejected)
   const bad = shown.filter((r) => r.rejected)
   const langName = (code: string) => t(`req.releases.lang.${code}`, { defaultValue: code.toUpperCase() })
+  // A filter group only helps when it can tell releases apart.
+  const multi = (kind: 'format' | 'lang' | 'protocol') => (options(kind).length > 1 ? options(kind) : [])
   const chips = [
-    ...options('format').map((v) => ({ kind: 'format' as const, value: v, label: v.toUpperCase() })),
-    ...options('lang').map((v) => ({ kind: 'lang' as const, value: v, label: langName(v) })),
-    ...options('protocol').map((v) => ({ kind: 'protocol' as const, value: v, label: t(`req.releases.${v}`) })),
+    ...multi('format').map((v) => ({ kind: 'format' as const, value: v, label: v.toUpperCase() })),
+    ...multi('lang').map((v) => ({ kind: 'lang' as const, value: v, label: langName(v) })),
+    ...multi('protocol').map((v) => ({ kind: 'protocol' as const, value: v, label: t(`req.releases.${v}`) })),
   ]
   return (
     <Sheet open title={t('req.releases.title')} subtitle={q.data ? `${item.title} · ${t('req.releases.subtitle', { count: all.length })}` : item.title} onClose={onClose} className="req-release-sheet">
@@ -1038,7 +1040,13 @@ function ReleaseSheet({ item, admin, onClose, onDone }: { item: RequestItem; adm
         </section>
       )}
       {q.isError && !q.isFetching && <ReleaseError error={q.error} admin={admin} onRetry={() => q.refetch()} />}
-      {grab.isError && <p className="error sheet-sec">{requestErrorText(t, grab.error)}</p>}
+      {grab.isError && !q.isFetching && (
+        <div className="sheet-sec">
+          <Notice inline alert icon="warn" title={t('req.releases.grabFailed')} detail={grab.error instanceof ApiError && grab.error.message && grab.error.message !== requestErrorText(t, grab.error) ? grab.error.message : undefined}>
+            {requestErrorText(t, grab.error)}
+          </Notice>
+        </div>
+      )}
       {q.data && !q.isFetching && all.length === 0 && (
         <Notice icon="search" title={t('req.releases.noneTitle')}>
           {t('req.releases.none')}
@@ -1056,7 +1064,12 @@ function ReleaseSheet({ item, admin, onClose, onDone }: { item: RequestItem; adm
           </ul>
           {bad.length > 0 && (
             <details className="req-rel-rejected">
-              <summary>{t('req.releases.rejected', { count: bad.length })}</summary>
+              <summary>
+                <svg className="req-rel-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+                {t('req.releases.rejected', { count: bad.length })}
+              </summary>
               <ul className="req-rels">
                 {bad.map((r) => (
                   <li key={r.guid || r.title + r.indexer}>
@@ -1127,12 +1140,10 @@ function ReleaseRow({ release: r, lang, busy, onGrab }: { release: Release; lang
   return (
     <article className={`req-rel${r.rejected ? ' bad' : ''}`}>
       <div className="req-rel-main">
-        <div className="req-rel-title">
-          {r.recommended && <span className="chip accent">{t('req.releases.recommended')}</span>}
-          <span className="req-rel-name" title={r.title}>
-            {r.title}
-          </span>
-        </div>
+        {r.recommended && <span className="chip accent req-rel-rec">{t('req.releases.recommended')}</span>}
+        <span className="req-rel-name" title={r.title}>
+          {r.title}
+        </span>
         <div className="req-rel-meta">
           {r.format && <span className="chip rel-fmt">{r.format.toUpperCase()}</span>}
           {r.language && (
@@ -1143,16 +1154,16 @@ function ReleaseRow({ release: r, lang, busy, onGrab }: { release: Release; lang
           <span className="req-rel-info" title={score || t('req.releases.scoreHint')}>
             {info.join(' · ')}
           </span>
-          <span className="req-rel-score" title={score || t('req.releases.scoreHint')}>
-            {r.rejected ? (
-              <span className="req-rel-why">{reasonText(t, r.rejected)}</span>
-            ) : (
-              <>
-                {t('req.releases.score', { n: Math.round(r.score) })}
-                {r.not_auto && <span className="req-rel-why" title={t('req.releases.notAutoHint')}> · {reasonText(t, r.not_auto)}</span>}
-              </>
-            )}
-          </span>
+        </div>
+        <div className="req-rel-score" title={score || t('req.releases.scoreHint')}>
+          {r.rejected ? (
+            <span className="req-rel-why">{reasonText(t, r.rejected)}</span>
+          ) : (
+            <>
+              {t('req.releases.score', { n: Math.round(r.score) })}
+              {r.not_auto && <span className="req-rel-why" title={t('req.releases.notAutoHint')}> · {reasonText(t, r.not_auto)}</span>}
+            </>
+          )}
         </div>
       </div>
       <button type="button" className={`btn${r.recommended ? ' primary' : ''}`} disabled={busy} onClick={onGrab} aria-label={t('req.releases.download')} title={t('req.releases.download')}>

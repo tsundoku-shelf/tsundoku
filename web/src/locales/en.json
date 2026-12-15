@@ -1059,6 +1059,7 @@
       "filters": "Filter releases",
       "torrent": "Torrent",
       "usenet": "Usenet",
+      "grabFailed": "Couldn't start the download",
       "rejected": "Rejected ({{count}})",
       "query": "Search query",
       "queryPlaceholder": "Own search text",
