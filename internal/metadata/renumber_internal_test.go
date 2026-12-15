@@ -194,3 +194,34 @@ func TestRenumberSwap(t *testing.T) {
 		t.Errorf("swap: %+v %v %v", done, e.number(1), e.number(2))
 	}
 }
+
+func TestMergeKnownVolumesDropsTitlesInOtherLanguages(t *testing.T) {
+	e := newRenumberEnv(t)
+	lists := []providerVolumes{
+		{provider: "wikipedia", series: "Die Tribute von Panem", list: []VolumeMetadata{
+			{Number: 1, Title: "Hunger Games", Language: "en", ReleaseDate: "2008-09-14"},
+			{Number: 2, Title: "Catching Fire", Language: "en"},
+		}},
+	}
+	known, err := mergeKnownVolumes(context.Background(), e.db, 1, lists, "de")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(known) != 2 || known[0].title != "" || known[0].date != "2008-09-14" || known[1].title != "" || known[1].number != 2 {
+		t.Fatalf("%+v", known)
+	}
+	// A German provider's volume is not an English one: the title goes, the number stays.
+	known, err = mergeKnownVolumes(context.Background(), e.db, 1, []providerVolumes{
+		{provider: "dnb", list: []VolumeMetadata{{Number: 9, Title: "Überfallen", ReleaseDate: "2020"}}},
+		{provider: "hardcover", list: []VolumeMetadata{{Number: 9, Title: "Staked", Language: "en"}}},
+	}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(known) != 1 || known[0].title != "Staked" || known[0].date != "2020" {
+		t.Fatalf("%+v", known)
+	}
+	if !needsLocalization("dnb", "", "de", "en") {
+		t.Fatal("a volume without a title must be looked up")
+	}
+}

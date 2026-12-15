@@ -3,6 +3,7 @@ package metadata
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -64,6 +65,19 @@ func mergeKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []
 			}
 			title := CleanVolumeTitle(v.Title, v.Number, ownTitle, l.series)
 			vl := LanguageCode(v.Language)
+			if vl == "" && lang != "" {
+				// A provider of another language lists its volumes in that language.
+				for pl, names := range languageProviders {
+					if pl != lang && slices.Contains(names, l.provider) {
+						vl = pl
+						break
+					}
+				}
+			}
+			if lang != "" && vl != "" && vl != lang {
+				// Number and date stay, the title is in the wrong language; a later provider may give one.
+				title = ""
+			}
 			cur, ok := seen[v.Number]
 			switch {
 			case !ok:
