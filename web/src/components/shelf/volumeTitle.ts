@@ -42,3 +42,9 @@ export function shortVolumeTitle(title: string | null | undefined, seriesTitle?:
   if (GENERIC.test(rest)) return null
   return rest
 }
+
+/** The title to show for a volume: its own, shortened (see shortVolumeTitle) or, where that is empty or only a volume
+ * label such as "Asterix - 041", the title a provider knows for its number, shortened the same way. null if neither. */
+export function volumeDisplayTitle(title: string | null | undefined, seriesTitle: string | null | undefined, known: string | null | undefined): string | null {
+  return shortVolumeTitle(title, seriesTitle) ?? shortVolumeTitle(known, seriesTitle)
+}

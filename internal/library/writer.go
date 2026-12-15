@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 	"github.com/tsundoku-shelf/tsundoku/internal/nfo"
 )
@@ -191,9 +192,9 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 
 	var id int64
 	err := w.tx.QueryRowContext(ctx, `
-		INSERT INTO series (library_id, scan_key, folder, title, sort_title, author_id, year, publisher,
+		INSERT INTO series (id, library_id, scan_key, folder, title, sort_title, author_id, year, publisher,
 		                    language, reading_direction)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (`+db.NextSeriesID+`, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (library_id, scan_key) DO UPDATE SET
 			author_id         = COALESCE(series.author_id, excluded.author_id),
 			year              = COALESCE(series.year, excluded.year),
@@ -330,10 +331,10 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 
 	if it.bookID == 0 {
 		err = w.tx.QueryRowContext(ctx, `
-			INSERT INTO books (library_id, series_id, path, format, title, number, page_count, size_bytes,
+			INSERT INTO books (id, library_id, series_id, path, format, title, number, page_count, size_bytes,
 			                   file_hash, mtime, summary, year, release_date, publisher, language, isbn,
 			                   age_rating, has_cover, scan_error)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			VALUES (`+db.NextBookID+`, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING id`,
 			w.lib.ID, series, it.path, format, title, number, pages, it.size,
 			nullStr(it.hash), it.mtime, nullStr(m.Summary), nullInt(year), nullStr(m.ReleaseDate),

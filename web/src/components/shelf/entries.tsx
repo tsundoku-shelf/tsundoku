@@ -8,7 +8,7 @@ import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
 import { fitSpines, shelfMetrics, spineCount, type SpineFit } from './spines'
 import { isRtl, readState } from './traces'
-import { shortVolumeTitle } from './volumeTitle'
+import { shortVolumeTitle, volumeDisplayTitle } from './volumeTitle'
 
 /** Item of a library shelf: a series bundle or a standalone volume. */
 export type LibraryItem = { type: 'series'; series: Series; fit?: SpineFit } | { type: 'book'; book: Book }
@@ -84,9 +84,11 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
 
 /** A volume on a shelf; `detailTo` is where its cover leads (default: the detail page), and librarians get a small
  * button that opens the metadata editor. With `seriesTitle` (the series page) the title of the volume, shortened by the
- * series name, stands under the number. */
-export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true, seriesTitle?: string | null): ShelfEntry {
-  const volTitle = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle)
+ * series name, stands under the number; where the book's own title is empty or generic ("Band 3"), `knownTitle` (the
+ * title providers know for that number) stands there instead. */
+export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true, seriesTitle?: string | null, knownTitle?: string | null): ShelfEntry {
+  const own = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle)
+  const volTitle = seriesTitle === undefined ? null : volumeDisplayTitle(book.title, seriesTitle, knownTitle)
   return {
     key: book.id,
     selected,
@@ -101,7 +103,7 @@ export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => v
     ) : (
       readCover(book, t, detailTo, selected, traces, rtl)
     ),
-    tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent, volTitle: volTitle ?? undefined, volTitleFull: volTitle ? book.title : undefined },
+    tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent, volTitle: volTitle ?? undefined, volTitleFull: volTitle ? (own ? book.title : knownTitle ?? undefined) : undefined },
   }
 }
 

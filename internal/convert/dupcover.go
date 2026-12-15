@@ -198,13 +198,15 @@ type DupBook struct {
 	Format      string          `json:"format"`
 	FileName    string          `json:"file_name"`
 	HasCover    bool            `json:"-"`
+	CoverVer    int64           `json:"-"` // books.updated_at in unix seconds, the version of the cover URL
 	Finding     *media.DupCover `json:"finding"`
 }
 
 // DuplicateCovers lists the flagged books of a library.
 func (s *Service) DuplicateCovers(ctx context.Context, libID int64) ([]DupBook, error) {
 	rows, err := s.DB.QueryContext(ctx, `
-		SELECT b.id, b.title, sr.title, b.number, b.format, b.path, b.has_cover, b.duplicate_cover
+		SELECT b.id, b.title, sr.title, b.number, b.format, b.path, b.has_cover, b.duplicate_cover,
+		       COALESCE(CAST(strftime('%s', b.updated_at) AS INTEGER), 0)
 		FROM books b LEFT JOIN series sr ON sr.id = b.series_id
 		WHERE b.library_id = ? AND b.duplicate_cover IS NOT NULL AND b.duplicate_cover <> ''
 		ORDER BY COALESCE(sr.title, b.title) COLLATE NOCASE, b.number, b.id`, libID)
@@ -216,7 +218,7 @@ func (s *Service) DuplicateCovers(ctx context.Context, libID int64) ([]DupBook, 
 	for rows.Next() {
 		var b DupBook
 		var path, raw string
-		if err := rows.Scan(&b.BookID, &b.Title, &b.SeriesTitle, &b.Number, &b.Format, &path, &b.HasCover, &raw); err != nil {
+		if err := rows.Scan(&b.BookID, &b.Title, &b.SeriesTitle, &b.Number, &b.Format, &path, &b.HasCover, &raw, &b.CoverVer); err != nil {
 			return nil, err
 		}
 		b.FileName = filepath.Base(path)
@@ -488,7 +490,7 @@ func (s *Service) refreshAfterRewrite(ctx context.Context, bookID int64, path st
 	if err := media.WriteFileAtomic(library.BookCoverPath(s.DataDir, bookID), thumb); err != nil {
 		return
 	}
-	_ = s.exec(ctx, `UPDATE books SET has_cover = 1, cover_color = ? WHERE id = ?`, media.DominantColor(thumb), bookID)
+	_ = s.exec(ctx, `UPDATE books SET has_cover = 1, cover_color = ?, updated_at = datetime('now') WHERE id = ?`, media.DominantColor(thumb), bookID)
 }
 
 // StartRemoveSame removes, in the background, the duplicate covers of a managed library that are

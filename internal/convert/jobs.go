@@ -39,6 +39,8 @@ type Job struct {
 	Number      *float64 `json:"number"`
 	// HasCover: the book has a cover; the HTTP layer turns it into a URL.
 	HasCover bool `json:"-"`
+	// CoverVer is books.updated_at in unix seconds, the version of the cover URL.
+	CoverVer int64 `json:"-"`
 	// BackupUntil is when the kept original expires (finished_at + the library's originals_keep_days). Only
 	// List sets it, and only while the original is kept and its file exists; null if it is kept for ever.
 	BackupUntil *string `json:"backup_until"`
@@ -52,7 +54,8 @@ type Job struct {
 
 const jobColumns = `c.id, c.book_id, COALESCE(b.title, ''), c.library_id, c.source_path, c.source_format,
 	c.target_format, c.status, c.error, c.backup_path, c.output_path, c.created_at, c.started_at, c.finished_at,
-	sr.title, b.number, COALESCE(b.has_cover, 0), l.originals_keep_days, c.kind`
+	sr.title, b.number, COALESCE(b.has_cover, 0), l.originals_keep_days, c.kind,
+	COALESCE(CAST(strftime('%s', b.updated_at) AS INTEGER), 0)`
 
 // jobFrom is the FROM clause of every job query.
 const jobFrom = ` FROM conversions c JOIN libraries l ON l.id = c.library_id LEFT JOIN books b ON b.id = c.book_id
@@ -63,7 +66,7 @@ func scanJob(row interface{ Scan(...any) error }) (*Job, error) {
 	var book sql.NullInt64
 	if err := row.Scan(&j.ID, &book, &j.BookTitle, &j.LibraryID, &j.SourcePath, &j.SourceFormat, &j.TargetFormat,
 		&j.Status, &j.Error, &j.BackupPath, &j.OutputPath, &j.CreatedAt, &j.StartedAt, &j.FinishedAt,
-		&j.SeriesTitle, &j.Number, &j.HasCover, &j.keepDays, &j.Kind); err != nil {
+		&j.SeriesTitle, &j.Number, &j.HasCover, &j.keepDays, &j.Kind, &j.CoverVer); err != nil {
 		return nil, err
 	}
 	if book.Valid {

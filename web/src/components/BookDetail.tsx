@@ -12,6 +12,7 @@ import { ActionMenu } from './ActionMenu'
 import { HeadCard, HeadProgress } from './HeadCard'
 import { Cover } from './shelf/Cover'
 import { volumeNumber } from './shelf/entries'
+import { shortVolumeTitle, volumeDisplayTitle } from './shelf/volumeTitle'
 import { neighbours } from './bookMeta'
 import { BookManage } from './BookManage'
 import { Summary } from './Summary'
@@ -89,6 +90,7 @@ export function BookDetail({
   onClose,
   manage = false,
   banner,
+  knownTitle,
 }: {
   book: Book
   /** The volumes of the series in order; empty for a standalone book. */
@@ -106,6 +108,8 @@ export function BookDetail({
   manage?: boolean
   /** Card only: the picture behind the head card (the one of the series). */
   banner?: ReactNode
+  /** The title providers know for this volume: shown where the book's own title is empty or only a volume label. */
+  knownTitle?: string | null
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -113,6 +117,7 @@ export function BookDetail({
   const { prev, next } = useMemo(() => neighbours(siblings, book.id), [siblings, book.id])
   const percent = book.progress?.percent ?? 0
   const number = volumeNumber(book.number)
+  const shownTitle = shortVolumeTitle(book.title, book.series_title) === null ? volumeDisplayTitle(book.title, book.series_title, knownTitle) ?? book.title : book.title
   // Each person once (a writer who also draws is listed twice), as links to their page.
   const people = book.authors.filter((a, i) => book.authors.findIndex((o) => o.id === a.id) === i)
   const authors = people.length > 0 ? <AuthorList people={people} /> : null
@@ -263,7 +268,7 @@ export function BookDetail({
             </span>
           </>
         }
-        title={<h2 className="hero-title vol">{book.title}</h2>}
+        title={<h2 className="hero-title vol">{shownTitle}</h2>}
         body={
           <>
             {summary ? <Summary className="hero-summary" text={summary} lines={3} /> : <p className="hero-summary muted small">{t('book.noDescription')}</p>}
