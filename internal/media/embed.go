@@ -163,6 +163,15 @@ func rewriteZipSkip(p string, zr *zip.ReadCloser, replace map[string]zipEntry, a
 			}
 			continue
 		}
+		if strings.HasSuffix(f.Name, "/") {
+			// Directory entry: Copy would write its raw bytes (some tools store a 2-byte empty deflate
+			// stream) into a directory writer, which rejects them. CreateHeader normalises it instead.
+			fh := f.FileHeader
+			if _, err := zw.CreateHeader(&fh); err != nil {
+				return nil, fmt.Errorf("copy %s: %w", f.Name, err)
+			}
+			continue
+		}
 		if err := zw.Copy(f); err != nil {
 			return nil, fmt.Errorf("copy %s: %w", f.Name, err)
 		}
