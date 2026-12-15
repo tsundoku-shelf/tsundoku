@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,15 +39,17 @@ func (w *Writer) writeAuthorPortrait(ctx context.Context, s *seriesRow) (Outcome
 	if cur, _, err := nfo.ReadAuthorRaw(dir); err == nil && cur != nil && strings.TrimSpace(cur.Name) != "" {
 		name = strings.TrimSpace(cur.Name)
 	}
-	var id int64
+	id, found, err := library.ResolveAuthor(ctx, w.DB, name)
+	if err != nil {
+		return Unchanged, err
+	}
+	if !found {
+		return Unchanged, nil
+	}
 	var source string
 	var hash sql.NullString
 	var mtime sql.NullInt64
-	err := w.DB.QueryRowContext(ctx, `SELECT id, image_source, image_hash, image_mtime FROM authors WHERE name = ?`, name).Scan(&id, &source, &hash, &mtime)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Unchanged, nil
-	}
-	if err != nil {
+	if err := w.DB.QueryRowContext(ctx, `SELECT name, image_source, image_hash, image_mtime FROM authors WHERE id = ?`, id).Scan(&name, &source, &hash, &mtime); err != nil {
 		return Unchanged, err
 	}
 	if source == "" || source == "local" || !hash.Valid {

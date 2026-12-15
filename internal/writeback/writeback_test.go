@@ -389,6 +389,31 @@ func TestAuthorNFO(t *testing.T) {
 	}
 }
 
+// A renamed author is still found by the folder and NFO that carry the old name, and author.nfo is written under the new one.
+func TestAuthorNFOFollowsRename(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed")
+	e.write(colour, colourEPUB("The Colour of Magic", false))
+	e.write("Terry Pratchett/author.nfo", []byte(`<author><name>Terry Pratchett</name></author>`))
+	e.scan(false)
+	name := "Sir Terry Pratchett"
+	id := e.id(`SELECT id FROM authors WHERE name = 'Terry Pratchett'`)
+	if _, err := library.EditAuthor(context.Background(), e.db, id, library.AuthorPatch{Name: &name}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.w.WriteSeries(context.Background(), e.id(`SELECT id FROM series`)); err != nil {
+		t.Fatal(err)
+	}
+	a, err := nfo.ReadAuthor(filePath(e, "Terry Pratchett"))
+	if err != nil || a.Name != name {
+		t.Fatalf("%v %+v", err, a)
+	}
+	// The next scan reads the NFO under its new name and does not create an author for it.
+	e.scan(true)
+	if n := e.id(`SELECT COUNT(*) FROM authors`); n != 1 {
+		t.Errorf("%d authors after rescan", n)
+	}
+}
+
 func TestComicInfoWriteback(t *testing.T) {
 	e := newEnv(t, library.KindManga, "managed")
 	cbz := mediatest.Zip(mediatest.ComicInfo("Series", "Yotsuba&!", "Number", "1", "Title", "Vol 1"),
