@@ -1,11 +1,13 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth'
 import { api, type Library as Lib } from '../api'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
+import { AuthorsView } from '../components/authors/AuthorsView'
+import { allAuthorsQuery } from '../components/authors/authors'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { segStyle } from '../components/seg'
 import { LibrarySort } from '../components/LibrarySort'
@@ -29,12 +31,24 @@ export default function Library() {
   const kinds = KINDS.filter((k) => libs.data?.some((l) => l.kind === k))
   const search = useLibrarySearch()
   const shown = useMemo(() => libs.data?.filter((l) => filter === 'all' || l.kind === filter) ?? [], [libs.data, filter])
+  // The view is in the address, so Back returns from the authors to the shelves.
+  const [params, setParams] = useSearchParams()
+  const hasAuthors = shown.some((l) => l.has_authors)
+  const view = params.get('view') === 'authors' && hasAuthors ? 'authors' : 'shelf'
+  const views = ['shelf', 'authors'] as const
+  const setView = (v: (typeof views)[number]) =>
+    setParams((p) => {
+      if (v === 'authors') p.set('view', 'authors')
+      else p.delete('view')
+      return p
+    })
+  const authors = useQuery({ ...allAuthorsQuery(filter === 'all' ? undefined : filter), enabled: view === 'authors' })
   const navigate = useNavigate()
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`)), [t, navigate])
   // One request pair per library, all of it: the shelves are virtualised, so every entry is there at once.
   const sort = useLibrarySort('all')
   const lists = useQueries({
-    queries: shown.map((l) => ({ ...libraryItemsQuery(l.id, sort.sort, sort.order), enabled: sort.ready })),
+    queries: shown.map((l) => ({ ...libraryItemsQuery(l.id, sort.sort, sort.order), enabled: sort.ready && view === 'shelf' })),
     combine: (rs) => rs.map((r) => ({ items: r.data, error: r.isError, retry: () => void r.refetch() })),
   })
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
@@ -68,16 +82,27 @@ export default function Library() {
           <h1 className="page-title">{t('library.title')}</h1>
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={t('search.placeholder')} />
-        {!search.q && <LibrarySort sort={sort.sort} order={sort.order} onChange={sort.set} />}
-        {kinds.length > 1 && (
+        {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={sort.set} />}
+        {(kinds.length > 1 || hasAuthors) && (
           <div className="page-actions">
-            <div role="group" aria-label={t('library.filter')} className="seg" style={segStyle(kinds.length + 1, ['all', ...kinds].indexOf(filter))}>
-              {(['all', ...kinds] as const).map((k) => (
-                <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                  {k === 'all' ? t('library.all') : t(`kinds.${k}`)}
-                </button>
-              ))}
-            </div>
+            {hasAuthors && (
+              <div className="seg" style={segStyle(views.length, views.indexOf(view))} role="group" aria-label={t('library.view.label')}>
+                {views.map((v) => (
+                  <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+                    {t(`library.view.${v}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {kinds.length > 1 && (
+              <div role="group" aria-label={t('library.filter')} className="seg" style={segStyle(kinds.length + 1, ['all', ...kinds].indexOf(filter))}>
+                {(['all', ...kinds] as const).map((k) => (
+                  <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                    {k === 'all' ? t('library.all') : t(`kinds.${k}`)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -96,6 +121,10 @@ export default function Library() {
       {search.q ? (
         <Fade id="results">
           <SearchResults q={search.q} kind={filter === 'all' ? undefined : filter} />
+        </Fade>
+      ) : view === 'authors' ? (
+        <Fade id="authors">
+          <AuthorsView authors={authors.data} failed={authors.isError} restoreKey={`/library?view=authors&kind=${filter}`} />
         </Fade>
       ) : (
         <Fade id="shelves">
