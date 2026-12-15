@@ -234,6 +234,9 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 		if v.Title == "" {
 			v.Title = stripSeries(b.Title)
 		}
+		if a := strings.TrimSpace(b.Author.Name); a != "" {
+			v.Authors = []string{a}
+		}
 		if d := looseString(b.PublicationDt); reDate.MatchString(d) {
 			v.ReleaseDate = d
 		}

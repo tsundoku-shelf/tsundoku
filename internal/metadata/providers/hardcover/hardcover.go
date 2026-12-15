@@ -519,7 +519,7 @@ const seriesQuery = `query Series($id: Int!) {
       where: {book: {canonical_id: {_is_null: true}, is_partial_book: {_eq: false}}, compilation: {_eq: false}}
     ) {
       position
-      book { id title release_date release_year pages cached_image compilation book_category_id }
+      book { id title release_date release_year pages cached_image compilation book_category_id contributions { contribution author { name } } }
     }
   }
 }`
@@ -604,13 +604,14 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 			BookSeries []struct {
 				Position *float64 `json:"position"`
 				Book     *struct {
-					ID          int    `json:"id"`
-					Title       string `json:"title"`
-					ReleaseDate string `json:"release_date"`
-					Pages       int    `json:"pages"`
-					Image       image  `json:"cached_image"`
-					Compilation bool   `json:"compilation"`
-					CategoryID  int    `json:"book_category_id"`
+					ID          int       `json:"id"`
+					Title       string    `json:"title"`
+					ReleaseDate string    `json:"release_date"`
+					Pages       int       `json:"pages"`
+					Image       image     `json:"cached_image"`
+					Compilation bool      `json:"compilation"`
+					CategoryID  int       `json:"book_category_id"`
+					Contribs    []contrib `json:"contributions"`
 				} `json:"book"`
 			} `json:"book_series"`
 		} `json:"series"`
@@ -642,6 +643,11 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 		}
 		v := metadata.VolumeMetadata{Number: *bs.Position, Title: strings.TrimSpace(bs.Book.Title),
 			ReleaseDate: metadata.NormalizeDate(bs.Book.ReleaseDate), PageCount: bs.Book.Pages, CoverURL: string(bs.Book.Image)}
+		for _, pe := range people(bs.Book.Contribs) {
+			if pe.Role == metadata.RoleAuthor || pe.Role == metadata.RoleWriter {
+				v.Authors = append(v.Authors, pe.Name)
+			}
+		}
 		m.Volumes = append(m.Volumes, v)
 		ids = append(ids, bs.Book.ID)
 		if len(m.CoverURLs) == 0 && v.CoverURL != "" {

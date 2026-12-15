@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -271,11 +272,13 @@ func TestGetSeries(t *testing.T) {
 		t.Errorf("%+v %+v", m.Authors, m.Links)
 	}
 	want := []metadata.VolumeMetadata{
-		{Number: 1, Title: "The Fellowship of the Ring", ISBN: "9780261103573", ReleaseDate: "1954-07-29", PageCount: 423, CoverURL: "https://assets.hardcover.app/books/11/fellowship.jpg"},
-		{Number: 2, Title: "The Two Towers", ISBN: metadata.NormalizeISBN("0261102362"), ReleaseDate: "1954-11-11", PageCount: 352},
+		{Number: 1, Title: "The Fellowship of the Ring", ISBN: "9780261103573", ReleaseDate: "1954-07-29", PageCount: 423, CoverURL: "https://assets.hardcover.app/books/11/fellowship.jpg", Authors: []string{"J.R.R. Tolkien"}},
+		{Number: 2, Title: "The Two Towers", ISBN: metadata.NormalizeISBN("0261102362"), ReleaseDate: "1954-11-11", PageCount: 352, Authors: []string{"J.R.R. Tolkien", "Christopher Tolkien"}},
 		{Number: 3, Title: "The Return of the King", ReleaseDate: "1955", PageCount: 416, CoverURL: "https://assets.hardcover.app/books/13/king.jpg"},
 	}
-	if !slices.Equal(m.Volumes, want) {
+	if !slices.EqualFunc(m.Volumes, want, func(a, b metadata.VolumeMetadata) bool {
+		return reflect.DeepEqual(a, b)
+	}) {
 		t.Errorf("volumes\n got %+v\nwant %+v", m.Volumes, want)
 	}
 	if !slices.Equal(m.CoverURLs, []string{"https://assets.hardcover.app/books/11/fellowship.jpg"}) {

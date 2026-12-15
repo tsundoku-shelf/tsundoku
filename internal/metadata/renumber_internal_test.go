@@ -225,3 +225,16 @@ func TestMergeKnownVolumesDropsTitlesInOtherLanguages(t *testing.T) {
 		t.Fatal("a volume without a title must be looked up")
 	}
 }
+
+func TestMergeKnownVolumesCarriesAuthors(t *testing.T) {
+	e := newRenumberEnv(t)
+	list1 := []VolumeMetadata{{Number: 1, Title: "A"}, {Number: 2, Title: "B", Authors: []string{" Jon Canter ", "John Lloyd", "John Lloyd"}}}
+	list2 := []VolumeMetadata{{Number: 1, Title: "A", Authors: []string{"Douglas Adams"}}, {Number: 2, Authors: []string{"Other"}}}
+	known, err := mergeKnownVolumes(context.Background(), e.db, 1, []providerVolumes{{provider: "p", list: list1}, {provider: "q", list: list2}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(known) != 2 || known[0].author != "Douglas Adams" || known[1].author != "Jon Canter, John Lloyd" {
+		t.Errorf("%+v", known)
+	}
+}
