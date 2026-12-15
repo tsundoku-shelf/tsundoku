@@ -500,7 +500,10 @@ against the candidate's title and alternative titles. Then:
   an equal ISBN publisher prefix, equal language, equal volume number, and agreement of another provider.
 - **Contradictions weigh more than gaps:** known authors with no overlap x0.5 (names in another script
   are not compared); a novel, light novel or audiobook format in a manga/comic library, or a manga in a
-  book library x0.6; a different volume number (book search) x0.6; more local volumes (or a higher
+  book library x0.6; a candidate of another series x0.5, and its
+  volume number does not count (its series name, from `Series` or the title before "#N"/"Vol. N", is
+  below 0.6 similar to the query's series title; with matching authors it counts as a translated series
+  name instead; ComicVine issues carry their series); a different volume number (book search) x0.6; more local volumes (or a higher
   volume number) than the candidate's series has x0.8 when the series is ended or the library is more
   than two ahead (a running series may have grown); language mismatch x0.85, unknown candidate language
   x0.95 (see below). A standalone book standing in for a series x0.95. A poor title (< 0.5) is never
@@ -521,7 +524,7 @@ against the candidate's title and alternative titles. Then:
   publisher, year, pages, series and position, series count, status, language, ISBNs; a plot summary
   counts more than a blurb where `summary_kind` is known). `rank = score + 0.05 x completeness` only
   orders the hits (server and Identify dialog); the shown score and the auto-apply decision do not use
-  it. `reasons` lists per signal (`title`, `author`, `year`, `isbn`, `language`, `publisher`, `volumes`,
+  it. `reasons` lists per signal (`title`, `series`, `author`, `year`, `isbn`, `language`, `publisher`, `volumes`,
   `volume_number`, `media`, `agreement`) a verdict `match`, `partial` or `mismatch`; unknown signals are
   omitted. The hit rows show them as small chips and the completeness as a label with five segments.
 

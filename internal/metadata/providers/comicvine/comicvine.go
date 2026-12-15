@@ -351,6 +351,10 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 		if len(d) >= 4 {
 			c.Year, _ = strconv.Atoi(d[:4])
 		}
+		c.Series = strings.TrimSpace(is.Volume.Name)
+		if n, ok := metadata.ParseNumber(strings.TrimSpace(is.IssueNumber)); ok {
+			c.SeriesIndex = &n
+		}
 		out = append(out, c)
 	}
 	return out, nil
