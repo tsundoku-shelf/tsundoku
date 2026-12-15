@@ -395,3 +395,92 @@ func TestPicturePage(t *testing.T) {
 	}
 	_ = filepath.Join
 }
+
+// ---- title page heuristic ----
+
+func titlePageImg(w, h int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	black := image.NewUniform(color.Black)
+	for i, bw := range []int{60, 45, 30} { // title, subtitle, author bars
+		y := h/4 + i*h/10
+		draw.Draw(img, image.Rect(w/2-bw*w/200, y, w/2+bw*w/200, y+h/40), black, image.Point{}, draw.Src)
+	}
+	draw.Draw(img, image.Rect(w/2-w/20, h*3/4, w/2+w/20, h*3/4+w/10), image.NewUniform(color.RGBA{200, 40, 40, 255}), image.Point{}, draw.Src)
+	return img
+}
+
+func mangaCoverImg(w, h int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.Gray{235}), image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(0, h/3, w, h), image.NewUniform(color.Gray{40}), image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(w/5, h/2, w*4/5, h*9/10), image.NewUniform(color.Gray{150}), image.Point{}, draw.Src)
+	return img
+}
+
+func whiteCoverWithArtImg(w, h int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(w/10, h/3, w*9/10, h*9/10), picture(w, h, 4).SubImage(image.Rect(0, 0, w*8/10, h*6/10)), image.Point{}, draw.Src)
+	return img
+}
+
+func TestLooksLikeTitlePage(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+		want bool
+	}{
+		{"white page with text and emblem", jpg(titlePageImg(600, 900), 85), true},
+		{"white page with text, png", pngBytes(titlePageImg(600, 900)), true},
+		{"full colour picture", jpg(picture(600, 900, 1), 90), false},
+		{"b/w manga cover", jpg(mangaCoverImg(600, 900), 90), false},
+		{"b/w manga cover, grey only", jpg(grey(picture(600, 900, 2)), 90), false},
+		{"mostly white cover with large colour art", jpg(whiteCoverWithArtImg(600, 900), 90), false},
+		{"undecodable", []byte("nope"), false},
+	}
+	for _, tc := range tests {
+		if got := looksLikeTitlePage(tc.data); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestDupDifferentIgnoresTitlePages(t *testing.T) {
+	cover := jpg(picture(600, 900, 1), 90)
+	cover2 := jpg(picture(600, 900, 2), 90)
+	title := jpg(titlePageImg(600, 900), 85)
+	page := jpg(picture(600, 900, 3), 90)
+
+	pre := []string{"000_cover.jpg", "001.jpg", "002.jpg"}
+	if d := DetectComicDup(pre, [][]byte{cover, cover2, page}, -1); d == nil || d.Level != DupDifferent {
+		t.Errorf("two real covers: %+v", d)
+	}
+	if d := DetectComicDup(pre, [][]byte{cover, title, page}, -1); d != nil {
+		t.Errorf("comic: title page second: %+v", d)
+	}
+	if d := DetectComicDup(pre, [][]byte{title, cover, page}, -1); d != nil {
+		t.Errorf("comic: title page first: %+v", d)
+	}
+
+	txt := epubDupPage{Doc: "t.xhtml", ID: "t"}
+	pic := func(doc, img string, data []byte) epubDupPage {
+		return epubDupPage{Doc: doc, ID: doc, Image: img, Data: data}
+	}
+	if d := detectEPUBDup([]epubDupPage{pic("c.xhtml", "cover.jpg", cover), pic("d.xhtml", "page.jpg", cover2), txt}, "cover.jpg", cover); d == nil || d.Level != DupDifferent {
+		t.Errorf("epub: two real covers: %+v", d)
+	}
+	if d := detectEPUBDup([]epubDupPage{pic("c.xhtml", "cover.jpg", cover), pic("d.xhtml", "page.jpg", title), txt}, "cover.jpg", cover); d != nil {
+		t.Errorf("epub pair with title page: %+v", d)
+	}
+	// Repoint.
+	if d := detectEPUBDup([]epubDupPage{pic("c.xhtml", "cover.jpg", cover), txt}, "tsundoku-cover.jpg", cover2); d == nil || d.Action != DupRepoint {
+		t.Errorf("repoint, two real covers: %+v", d)
+	}
+	if d := detectEPUBDup([]epubDupPage{pic("c.xhtml", "cover.jpg", title), txt}, "tsundoku-cover.jpg", cover2); d != nil {
+		t.Errorf("repoint, page is a title page: %+v", d)
+	}
+	if d := detectEPUBDup([]epubDupPage{pic("c.xhtml", "cover.jpg", cover), txt}, "tsundoku-cover.jpg", title); d != nil {
+		t.Errorf("repoint, manifest cover is a title page: %+v", d)
+	}
+}

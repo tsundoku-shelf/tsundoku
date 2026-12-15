@@ -130,10 +130,11 @@ type epubDupPage struct {
 //
 //   - same: two picture pages show the same picture (same file, same bytes or SameImage).
 //   - different: the first two pages are both picture pages with different pictures and one of them
-//     is called cover (file, document or id).
+//     is called cover (file, document or id) and neither is a plain title page.
 //   - repoint (different): the first page is a picture page whose picture is not the manifest cover
 //     while the manifest cover is a separate image of a similar shape, one of the two called cover; an
-//     older cover page left behind next to a newer cover. Nothing is removed.
+//     older cover page left behind next to a newer cover. Nothing is removed. Neither picture may be a
+//     plain title page (looksLikeTitlePage); "different" findings never offer one as a second cover.
 func detectEPUBDup(pages []epubDupPage, cover string, coverData []byte) *DupCover {
 	var pic []int
 	for i, p := range pages {
@@ -168,7 +169,8 @@ func detectEPUBDup(pages []epubDupPage, cover string, coverData []byte) *DupCove
 		}
 		w1, h1, ok1 := imageSize(pages[0].Data)
 		w2, h2, ok2 := imageSize(pages[1].Data)
-		if (named(pages[0]) || named(pages[1])) && ok1 && ok2 && aspectClose(w1, h1, w2, h2, dupAspectLoose) {
+		if (named(pages[0]) || named(pages[1])) && ok1 && ok2 && aspectClose(w1, h1, w2, h2, dupAspectLoose) &&
+			!looksLikeTitlePage(pages[0].Data) && !looksLikeTitlePage(pages[1].Data) {
 			return keepFor(&DupCover{Level: DupDifferent, Action: DupRemove, Pages: []DupPage{mk(0), mk(1)}})
 		}
 	}
@@ -181,6 +183,7 @@ func detectEPUBDup(pages []epubDupPage, cover string, coverData []byte) *DupCove
 		w1, h1, ok1 := imageSize(pages[0].Data)
 		w2, h2, ok2 := imageSize(coverData)
 		if ok1 && ok2 && aspectClose(w1, h1, w2, h2, 0.25) && !SameImage(pages[0].Data, coverData) &&
+			!looksLikeTitlePage(pages[0].Data) && !looksLikeTitlePage(coverData) &&
 			(coverNamed(pages[0].Image) || coverNamed(cover)) {
 			return &DupCover{Level: DupDifferent, Action: DupRepoint, Keep: 1,
 				Pages: []DupPage{mk(0), {Page: 0, Name: cover}}}
