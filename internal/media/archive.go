@@ -239,8 +239,10 @@ const DefaultBatchBytes = 256 << 20
 const MaxPageBytes = 64 << 20
 
 // ReadEach reads the named files in batches of at most maxFiles files and about batchBytes bytes
-// (whichever is reached first) and hands each file to fn, in the order of names as far as the archive
-// allows (RAR archives deliver in archive order). Only one batch is in memory at a time. Files larger
+// (whichever is reached first) and hands each file to fn, in the order of names: fn only ever
+// receives the longest contiguous prefix of the remaining names that a batch returned, the rest is read
+// again later. Only if a batch returns files but not the first remaining name (unusual RAR order) are the
+// returned files delivered in names order, which may skip ahead. Only one batch is in memory at a time. Files larger
 // than limit are not passed to fn but returned in skipped. fn's error aborts the reading.
 func ReadEach(a Archive, names []string, limit, batchBytes int64, maxFiles int, fn func(name string, data []byte) error) (skipped []string, err error) {
 	if maxFiles <= 0 {
@@ -259,23 +261,36 @@ func ReadEach(a Archive, names []string, limit, batchBytes int64, maxFiles int, 
 			pending = pending[len(batch):]
 			continue
 		}
+		// Deliver only the longest contiguous prefix of pending that came back, so that fn sees
+		// strict names order even if a RAR delivered an arbitrary subset. The rest is dropped and
+		// read again in a later batch. If the prefix is empty (pending[0] did not come back although
+		// other files did), deliver whatever came back in names order so that the loop progresses.
+		n := 0
+		for n < len(pending) {
+			if _, ok := files[pending[n]]; !ok {
+				break
+			}
+			n++
+		}
+		strict := n > 0
+		if !strict {
+			n = len(pending)
+		}
 		rest := make([]string, 0, len(pending))
-		for _, n := range pending {
-			data, ok := files[n]
-			if !ok {
-				rest = append(rest, n)
+		for i, name := range pending {
+			data, ok := files[name]
+			if !ok || (strict && i >= n) {
+				rest = append(rest, name)
 				continue
 			}
-			delete(files, n)
-			if err := fn(n, data); err != nil {
+			delete(files, name)
+			if err := fn(name, data); err != nil {
 				return skipped, err
 			}
 		}
 		if err != nil {
 			return skipped, err
 		}
-		// Names outside the batch were not requested; those inside it that came back empty-handed are
-		// retried with the next batch, which is cheap for ZIP and 7z and one more pass for RAR.
 		pending = rest
 	}
 	return skipped, nil
