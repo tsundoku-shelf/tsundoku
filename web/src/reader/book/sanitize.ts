@@ -33,7 +33,12 @@ const SAFE_DATA_URL = /^data:(image\/|audio\/|video\/|font\/|application\/(x-)?f
  */
 export function isUnsafeUrl(value: string, origin: string = location.origin): boolean {
   // Browsers ignore tabs, newlines and leading/trailing control characters and spaces in URLs.
-  const n = value.replace(/[\u0000- \u007f-\u009f]/g, '').toLowerCase()
+  let n = ''
+  for (const ch of value) {
+    const c = ch.charCodeAt(0)
+    if (c > 0x20 && (c < 0x7f || c > 0x9f)) n += ch
+  }
+  n = n.toLowerCase()
   if (/^(javascript|vbscript|livescript|mocha):/.test(n)) return true
   if (n.startsWith('data:')) return !SAFE_DATA_URL.test(n)
   if (/^(https?:)?[/\\]{2}/.test(n) || /^https?:/.test(n)) {
