@@ -473,3 +473,21 @@ func (s *Store) DeleteClient(ctx context.Context, id int64) error {
 	}
 	return nil
 }
+
+// LibraryRoots returns the root folders of all libraries.
+func (s *Store) LibraryRoots(ctx context.Context) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT root_path FROM libraries`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}

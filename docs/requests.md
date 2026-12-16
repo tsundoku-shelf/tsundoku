@@ -89,6 +89,15 @@ replaced by the local one; other paths stay as they are. Both fields must be set
 local path must be absolute. Windows paths in the remote field (`C:\Downloads`) work too. Stage 4 applies the
 mapping (`requests.PathMapping.Map`) before it looks for finished files.
 
+The path a client reports is not trusted. `Map` cleans it and returns nothing for paths (or mappings) with `..`
+segments. Before the importer reads, links, moves or deletes anything, the source is resolved (symlinks
+included) and accepted only if it lies strictly inside the local folder of the path mapping. A client
+without path mapping (same machine or container) may report any absolute folder, except the filesystem root,
+Tsundoku's data directory, a library root, and folders that contain or sit inside one of those. Symlinks inside
+a download are never followed. The cleanup of empty folders applies the same checks and never climbs above the
+download root. A refused path fails the request with a hint at the path mapping. For the tightest setup,
+always configure a path mapping, even if remote and local are the same folder.
+
 ### API
 
 All under `/api/v1`, admin only.

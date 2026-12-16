@@ -306,8 +306,16 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		return nil, fail("%s%s. Choose a managed library in Settings, Downloads.", DetailNoImportLibrary, r.MediaType)
 	}
 	kind := kindOf(r.MediaType)
+	rec := s.clientRecord(ctx, r)
+	dlRoot, err := downloadRoot(rec)
+	if err != nil {
+		return nil, err
+	}
 	src, err := checkSource(r.DownloadPath)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.confine(ctx, src, dlRoot); err != nil {
 		return nil, err
 	}
 	root, err := filepath.Abs(lib.Root)
@@ -513,7 +521,15 @@ func checkSource(p string) (string, error) {
 	if p == "" {
 		return "", fail("the download client did not tell where the files are. %s", mappingHint)
 	}
-	if _, err := os.Stat(p); err != nil {
+	if hasDotDot(p) || !filepath.IsAbs(p) {
+		return "", fail("The download path %q is not an absolute path without \"..\". %s", p, mappingHint)
+	}
+	p = filepath.Clean(p)
+	resolved, err := filepath.EvalSymlinks(p)
+	if err == nil {
+		_, err = os.Stat(resolved)
+	}
+	if err != nil {
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			return "", fail("The downloaded files are not at %s. %s", p, mappingHint)
@@ -522,7 +538,7 @@ func checkSource(p string) (string, error) {
 		}
 		return "", fail("The downloaded files at %s cannot be read: %v. %s", p, err, mappingHint)
 	}
-	return p, nil
+	return resolved, nil
 }
 
 func writeError(root string, err error) error {
