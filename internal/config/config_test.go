@@ -1,6 +1,8 @@
 package config
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -94,6 +96,36 @@ func TestOIDCSessionHours(t *testing.T) {
 		t.Setenv("TSUNDOKU_OIDC_SESSION_HOURS", bad)
 		if _, err := FromEnv(); err == nil {
 			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestAndroidSettings(t *testing.T) {
+	a := strings.Repeat("aa:", 31) + "bb"
+	b := strings.Repeat("01:", 31) + "FF"
+	t.Setenv("TSUNDOKU_SCAN_INTERVAL", "0")
+	cfg, err := FromEnv()
+	if err != nil || len(cfg.AndroidCertFingerprints) != 0 || cfg.AndroidPackage != "" {
+		t.Errorf("defaults: %+v %v", cfg, err)
+	}
+	t.Setenv("TSUNDOKU_ANDROID_CERT_FINGERPRINTS", a+" , "+b+",")
+	t.Setenv("TSUNDOKU_ANDROID_PACKAGE", "com.example.my_tsundoku")
+	cfg, err = FromEnv()
+	want := []string{strings.ToUpper(a), b}
+	if err != nil || !slices.Equal(cfg.AndroidCertFingerprints, want) || cfg.AndroidPackage != "com.example.my_tsundoku" {
+		t.Errorf("set: %+v %v", cfg, err)
+	}
+	for _, bad := range []string{"AA:BB", strings.Repeat("ZZ:", 31) + "ZZ", strings.ReplaceAll(a, ":", ""), a + ":00"} {
+		t.Setenv("TSUNDOKU_ANDROID_CERT_FINGERPRINTS", bad)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("fingerprint %q accepted", bad)
+		}
+	}
+	t.Setenv("TSUNDOKU_ANDROID_CERT_FINGERPRINTS", "")
+	for _, bad := range []string{"tsundoku", "com..x", "1com.example", "com.example.", "com.ex ample"} {
+		t.Setenv("TSUNDOKU_ANDROID_PACKAGE", bad)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("package %q accepted", bad)
 		}
 	}
 }

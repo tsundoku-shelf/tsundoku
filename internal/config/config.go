@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +29,13 @@ type Config struct {
 	// TSUNDOKU_PUBLIC_URL: the address users open, e.g. "https://books.example.com". Passkeys are
 	// bound to its host name. If empty, the host of each request is used.
 	PublicURL *url.URL
+	// AndroidCertFingerprints (TSUNDOKU_ANDROID_CERT_FINGERPRINTS, default empty) are extra SHA-256
+	// signing-certificate fingerprints, comma-separated, for self-built or forked Android apps. They are
+	// added to the official ones in /.well-known/assetlinks.json. Normalised to upper case "AA:BB:...".
+	AndroidCertFingerprints []string
+	// AndroidPackage (TSUNDOKU_ANDROID_PACKAGE, default empty) is the package name of a forked Android
+	// app. It gets its own statement in assetlinks.json next to the official app.
+	AndroidPackage string
 	// OIDC configures single sign-on; nil if TSUNDOKU_OIDC_ISSUER is not set.
 	OIDC *OIDC
 	// ConvertWorkers is the number of format conversions that run at the same time
@@ -84,6 +92,23 @@ func FromEnv() (Config, error) {
 			return cfg, fmt.Errorf("TSUNDOKU_PUBLIC_URL: want an http(s) URL like https://books.example.com, got %q", v)
 		}
 		cfg.PublicURL = u
+	}
+
+	for _, f := range strings.Split(os.Getenv("TSUNDOKU_ANDROID_CERT_FINGERPRINTS"), ",") {
+		if strings.TrimSpace(f) == "" {
+			continue
+		}
+		fp, err := NormalizeFingerprint(f)
+		if err != nil {
+			return cfg, fmt.Errorf("TSUNDOKU_ANDROID_CERT_FINGERPRINTS: %w", err)
+		}
+		cfg.AndroidCertFingerprints = append(cfg.AndroidCertFingerprints, fp)
+	}
+	if v := strings.TrimSpace(os.Getenv("TSUNDOKU_ANDROID_PACKAGE")); v != "" {
+		if !javaPackage.MatchString(v) {
+			return cfg, fmt.Errorf("TSUNDOKU_ANDROID_PACKAGE: want a Java package name like com.example.tsundoku, got %q", v)
+		}
+		cfg.AndroidPackage = v
 	}
 
 	if iss := os.Getenv("TSUNDOKU_OIDC_ISSUER"); iss != "" {
@@ -187,6 +212,21 @@ func FromEnv() (Config, error) {
 	}
 	cfg.ScanInterval = d
 	return cfg, nil
+}
+
+var (
+	javaPackage = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
+	fingerprint = regexp.MustCompile(`^[0-9A-F]{2}(:[0-9A-F]{2}){31}$`)
+)
+
+// NormalizeFingerprint checks a SHA-256 certificate fingerprint (32 colon-separated hex bytes, any
+// case) and returns it in upper case.
+func NormalizeFingerprint(s string) (string, error) {
+	fp := strings.ToUpper(strings.TrimSpace(s))
+	if !fingerprint.MatchString(fp) {
+		return "", fmt.Errorf("invalid SHA-256 fingerprint %q: want 32 colon-separated hex bytes like AA:BB:...:FF", s)
+	}
+	return fp, nil
 }
 
 // ParseDuration is time.ParseDuration that also accepts whole days like "7d".
