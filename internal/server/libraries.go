@@ -60,6 +60,13 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/portrait", a.uploadAuthorPortrait)
 	r.With(requireRole(auth.RoleLibrarian)).Delete("/authors/{id}/portrait", a.deleteAuthorPortrait)
 	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/portrait/refetch", a.refetchAuthorPortrait)
+	// Editing and merging authors (authors_edit.go).
+	r.With(requireRole(auth.RoleLibrarian)).Get("/authors/search", a.searchAuthors)
+	r.With(requireRole(auth.RoleLibrarian)).Get("/libraries/{id}/authors/duplicates", a.libraryAuthorDuplicates)
+	r.With(requireRole(auth.RoleLibrarian)).Get("/authors/{id}/duplicates", a.authorDuplicates)
+	r.With(requireRole(auth.RoleLibrarian)).Patch("/authors/{id}", a.patchAuthor)
+	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/merge", a.mergeAuthors)
+	r.With(requireRole(auth.RoleLibrarian)).Delete("/authors/{id}/aliases/{name}", a.deleteAuthorAlias)
 	r.Get("/library-sort", a.getLibrarySort)
 	r.Put("/library-sort/{scope}", a.putLibrarySort)
 	r.Delete("/library-sort/{scope}", a.deleteLibrarySort)
@@ -771,11 +778,7 @@ func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 		os.Remove(library.SeriesCoverPath(a.dataDir, s))
 		os.Remove(library.SeriesBannerPath(a.dataDir, s))
 	}
-	_, _ = a.db.ExecContext(r.Context(), `
-		DELETE FROM authors
-		WHERE NOT EXISTS (SELECT 1 FROM book_authors ba WHERE ba.author_id = authors.id)
-		  AND NOT EXISTS (SELECT 1 FROM series s WHERE s.author_id = authors.id)
-		  AND NOT EXISTS (SELECT 1 FROM series_authors sa WHERE sa.author_id = authors.id)`)
+	_, _ = a.db.ExecContext(r.Context(), library.OrphanAuthorsSQL)
 	w.WriteHeader(http.StatusNoContent)
 }
 

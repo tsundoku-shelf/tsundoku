@@ -103,7 +103,17 @@ func (w *writer) readAuthorPortraits(ctx context.Context, nfos map[string]*nfo.A
 			name = strings.TrimSpace(a.Name)
 		}
 		var k *known
-		for i := range authors {
+		if rid, ok, err := ResolveAuthor(ctx, w.s.DB, name); err != nil {
+			return nil, err
+		} else if ok {
+			for i := range authors {
+				if authors[i].id == rid {
+					k = &authors[i]
+					break
+				}
+			}
+		}
+		for i := 0; k == nil && i < len(authors); i++ {
 			if authors[i].name == name {
 				k = &authors[i]
 				break

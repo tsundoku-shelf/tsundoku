@@ -412,6 +412,54 @@
         "anilist": "AniList",
         "comicvine": "ComicVine"
       }
+    },
+    "edit": {
+      "action": "Edit",
+      "title": "Edit author",
+      "name": "Name",
+      "nameHint": "The old name stays as another spelling, so files that still carry it lead to this author.",
+      "sortName": "Sort name",
+      "sortNameHint": "How the author is filed in lists, usually “Last, First”.",
+      "born": "Born",
+      "died": "Died",
+      "dateHint": "Year or date, for example 1948 or 1948-04-28",
+      "website": "Website",
+      "biography": "Biography",
+      "aliases": "Other spellings",
+      "aliasesNote": "Files, folders and metadata that use one of these names are filed under this author.",
+      "noAliases": "No other spellings yet.",
+      "removeAlias": "Remove spelling {{name}}",
+      "exists": "There is already an author “{{name}}”.",
+      "mergeInstead": "Merge into {{name}}"
+    },
+    "merge": {
+      "action": "Merge…",
+      "title": "Merge authors",
+      "likely": "Likely the same person",
+      "noneLikely": "No likely duplicates found.",
+      "search": "Find another author",
+      "searchPlaceholder": "Search by name",
+      "noResults": "No author found.",
+      "selected_one": "{{count}} author selected",
+      "selected_other": "{{count}} authors selected",
+      "initials": "Initials",
+      "alsoKnown": "Also: {{names}}",
+      "which": "Which name stays?",
+      "explain": "“{{name}}” becomes the name. {{others}} will be kept as other spellings.",
+      "files": "Files are not renamed or moved. In libraries that Tsundoku manages, the metadata in the files is updated; “Organise” renames the folders.",
+      "back": "Back",
+      "do_one": "Merge",
+      "do_other": "Merge {{count}} authors"
+    },
+    "dups": {
+      "title": "Authors listed twice",
+      "subtitle": "Likely the same person",
+      "hint_one": "{{count}} author may be listed twice",
+      "hint_other": "{{count}} authors may be listed twice",
+      "review": "Review",
+      "merge": "Merge…",
+      "maybe": "Possibly the same",
+      "none": "No duplicates found."
     }
   },
   "library": {

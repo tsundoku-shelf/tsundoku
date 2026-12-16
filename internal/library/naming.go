@@ -305,11 +305,54 @@ func sortName(name string) string {
 	if len(f) < 2 {
 		return name
 	}
+	if i := capitalisedSurname(f); i >= 0 {
+		rest := append(append([]string{}, f[:i]...), f[i+1:]...)
+		return f[i] + ", " + strings.Join(rest, " ")
+	}
 	cut := len(f) - 1
 	if cut >= 2 && isNameSuffix(f[cut]) {
 		cut--
 	}
 	return strings.Join(f[cut:], " ") + ", " + strings.Join(f[:cut], " ")
+}
+
+var reRomanNumeral = regexp.MustCompile(`^[IVXLCDM]+$`)
+
+// capitalisedSurname returns the index of the surname in a name written "SURNAME Given" ("FURUDATE
+// Haruichi"), or -1. It needs exactly one fully uppercase word (two or more letters, only letters,
+// hyphens and apostrophes; no Roman numeral or name suffix) and at least one other word with a
+// lowercase letter, so "STAN LEE", "Henry VIII" and "J. R. R. Tolkien" are not affected.
+func capitalisedSurname(f []string) int {
+	idx, lower := -1, false
+	for i, w := range f {
+		letters, upper, other := 0, 0, false
+		for _, r := range w {
+			switch {
+			case unicode.IsLetter(r):
+				letters++
+				if unicode.IsUpper(r) {
+					upper++
+				}
+			case r == '-' || r == '\'' || r == '’':
+			default:
+				other = true
+			}
+		}
+		if letters > upper {
+			lower = true
+		}
+		if other || letters < 2 || upper != letters || reRomanNumeral.MatchString(w) || isNameSuffix(w) {
+			continue
+		}
+		if idx >= 0 {
+			return -1
+		}
+		idx = i
+	}
+	if !lower {
+		return -1
+	}
+	return idx
 }
 
 // naturalName turns "Tolkien, J. R. R." into "J. R. R. Tolkien". Names without a comma, with more

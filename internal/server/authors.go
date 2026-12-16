@@ -344,6 +344,8 @@ type authorDetailJSON struct {
 	Died      *string  `json:"died"`
 	Website   *string  `json:"website"`
 	Roles     []string `json:"roles"`
+	// Aliases are the other spellings of the name (renamed or merged authors); files carrying them lead here.
+	Aliases []string `json:"aliases"`
 	// PortraitURL is the portrait (null if none); PortraitSource says where it comes from: local, upload or a provider id.
 	PortraitURL    *string `json:"portrait_url"`
 	PortraitSource string  `json:"portrait_source"`
@@ -381,6 +383,10 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	au.SortName = effectiveSortName(au.Name, sortName)
+	if au.Aliases, err = library.AuthorAliases(ctx, a.db, id); err != nil {
+		serverError(w, err)
+		return
+	}
 	au.PortraitURL = portraitURL(au.ID, image)
 	items, err := a.shelfItems(r, itemScope{authorID: id})
 	if err != nil {
