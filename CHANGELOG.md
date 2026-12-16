@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The server serves `/.well-known/assetlinks.json` so Chrome can verify the app. Forks and self-built apps can be added with `TSUNDOKU_ANDROID_CERT_FINGERPRINTS` and `TSUNDOKU_ANDROID_PACKAGE`. See [Android app](https://tsundoku-shelf.github.io/tsundoku/admin/android-app/).
 - Inside the Android app, the install hints are hidden.
 
+### Fixed
+
+- Android app no longer closes right after opening when reporting bar colours.
+
 ## [0.2.0] - 2026-12-16
 
 A security release with new tools for keeping series and authors tidy. Read **Upgrading** before you update: the Docker container no longer runs as root.
