@@ -8,6 +8,8 @@ import { Avatar } from '../components/Avatar'
 import { AvatarPicker } from '../components/AvatarPicker'
 import { DevicesIcon, LaptopIcon, LogoutIcon, PasswordIcon, PencilIcon, PhoneIcon, ShieldIcon, TickIcon, UserIcon } from '../components/icons'
 import { LanguagePicker } from '../components/LanguagePicker'
+import { isAndroidApp } from '../pwa/install'
+import { appActionUrl } from '../themes/appBar'
 import { ThemePicker } from '../components/ThemePicker'
 import { PasswordInput, StrengthMeter } from './AuthLayout'
 import { MiniShelf } from './AuthScene'
@@ -22,6 +24,7 @@ const SECTIONS = [
   { id: 'password', icon: <PasswordIcon /> },
   { id: 'security', icon: <ShieldIcon /> },
   { id: 'devices', icon: <DevicesIcon /> },
+  { id: 'app', icon: <PhoneIcon /> },
 ] as const
 type Section = (typeof SECTIONS)[number]['id']
 
@@ -32,7 +35,8 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
   // The section lives in the URL (?section=), so a reload or the back button keeps it. Returning
   // from single sign-on linking (?sso=...) lands on the security section.
   const asked = params.get('section')
-  const section: Section = SECTIONS.find((s) => s.id === asked)?.id ?? (params.has('sso') || params.has('sso_error') ? 'security' : 'profile')
+  const sections = SECTIONS.filter((s) => s.id !== 'app' || isAndroidApp())
+  const section: Section = sections.find((s) => s.id === asked)?.id ?? (params.has('sso') || params.has('sso_error') ? 'security' : 'profile')
   const go = (id: Section) => setParams({ section: id })
   const name = user.display_name || user.username
 
@@ -61,7 +65,7 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
 
       <div className="ac-grid">
         <nav className="ac-side" aria-label={t('account.sections')}>
-          {SECTIONS.map((s) => (
+          {sections.map((s) => (
             <button key={s.id} type="button" className={`ac-tab${section === s.id ? ' on' : ''}`} aria-current={section === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
               {s.icon}
               {t(`account.section.${s.id}`)}
@@ -84,6 +88,7 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
               <AppPasswords username={user.username} />
             </>
           )}
+          {section === 'app' && <AndroidApp />}
         </div>
       </div>
       <AnimatePresence>{picking && <AvatarPicker user={user} onClose={() => setPicking(false)} />}</AnimatePresence>
@@ -100,6 +105,27 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
       </div>
       {children}
     </section>
+  )
+}
+
+function AndroidApp() {
+  const { t } = useTranslation()
+  const open = (action: 'server' | 'update') => () => {
+    window.location.href = appActionUrl(action)
+  }
+  return (
+    <Card title={t('account.app.title')} hint={t('account.app.hint')}>
+      <div className="ac-row">
+        <div className="ac-actions">
+          <button type="button" className="ac-btn" onClick={open('server')}>
+            {t('account.app.server')}
+          </button>
+          <button type="button" className="ac-btn" onClick={open('update')}>
+            {t('account.app.update')}
+          </button>
+        </div>
+      </div>
+    </Card>
   )
 }
 

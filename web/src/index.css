@@ -630,3 +630,4 @@ ol.codes li { padding: 0.2rem 0; }
   .side-prov .prov-strip-refresh span { position: static; width: auto; height: auto; clip-path: none; overflow: visible; }
 }
 .refresh .status-note { margin: 0; }
+.au button.link.au-server { align-self: center; font-size: 14px; margin-top: 4px; }

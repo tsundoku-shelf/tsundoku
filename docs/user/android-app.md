@@ -23,7 +23,13 @@ The system bars (status and navigation bar) follow your Tsundoku theme and light
 
 ## Change the server
 
-Long-press the app icon on the home screen and choose **Change server**. Then enter the new address.
+Open **Account** and then **Android app** in Tsundoku and tap **Change server**. On the sign-in page, tap **Use a different server** instead, for example when the address was wrong. The app switches briefly to its own screen where you enter the new address.
+
+You can also long-press the app icon on the home screen and choose **Change server**.
+
+## Check for updates
+
+Open **Account**, then **Android app**, and tap **Check for updates**. In the Google Play version this opens the app's page in the Play Store. You can also long-press the app icon and choose **Check for updates**.
 
 ## If the address bar shows at the top
 

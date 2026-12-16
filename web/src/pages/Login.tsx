@@ -4,6 +4,8 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type LoginResult } from '../api'
 import { useResetSession } from '../auth'
+import { isAndroidApp } from '../pwa/install'
+import { appActionUrl } from '../themes/appBar'
 import { autofillSupported, isCancelled, passkeyLogin, passkeysAvailable, passkeySecondFactor } from '../passkeys'
 import { AuthForm, AuthHead, AuthLayout, KeyIcon, PasswordInput } from './AuthLayout'
 import { errorText } from './errors'
@@ -143,6 +145,11 @@ export default function Login({ sso, passwordLogin }: { sso: string | null; pass
             <button type="button" className="au-btn au-secondary" onClick={() => withPasskey.mutate()} disabled={withPasskey.isPending}>
               <KeyIcon />
               {t('login.withPasskey')}
+            </button>
+          )}
+          {isAndroidApp() && (
+            <button type="button" className="link au-server" onClick={() => (window.location.href = appActionUrl('server'))}>
+              {t('login.otherServer')}
             </button>
           )}
         </AuthForm>

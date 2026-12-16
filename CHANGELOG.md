@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Official Android app (a Trusted Web Activity): enter the address of your server on first start and Tsundoku opens fullscreen in Chrome, with passkeys and offline reading as in the browser. Get it from Google Play (soon) or as an APK from [tsundoku-android releases](https://github.com/tsundoku-shelf/tsundoku-android/releases). See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/).
 - The server serves `/.well-known/assetlinks.json` so Chrome can verify the app. Forks and self-built apps can be added with `TSUNDOKU_ANDROID_CERT_FINGERPRINTS` and `TSUNDOKU_ANDROID_PACKAGE`. See [Android app](https://tsundoku-shelf.github.io/tsundoku/admin/android-app/).
 - Inside the Android app, the install hints are hidden.
+- Android app: change the server or check for updates from the account settings, and use a different server from the sign-in page.
 
 ### Fixed
 

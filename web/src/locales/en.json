@@ -30,6 +30,7 @@
     "role": "Role"
   },
   "login": {
+    "otherServer": "Use a different server",
     "subtitle": "Sign in to your library",
     "remember": "Stay signed in on this device",
     "signIn": "Sign in",
@@ -145,7 +146,14 @@
       "profile": "Profile",
       "password": "Password",
       "security": "Security",
-      "devices": "Devices"
+      "devices": "Devices",
+      "app": "Android app"
+    },
+    "app": {
+      "title": "Android app",
+      "hint": "The app switches to its own screen briefly.",
+      "server": "Change server",
+      "update": "Check for updates"
     },
     "profileHint": "How others see you in Tsundoku.",
     "usernameHint": "@{{username}} · You sign in with this.",

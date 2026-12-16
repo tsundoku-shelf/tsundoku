@@ -29,3 +29,8 @@ export function barIntentUrl(light: string, dark: string, pageUrl: string): stri
 }
 
 export const barKey = (light: string, dark: string) => `${light}/${dark}`
+
+/** Deep link that opens one of the app's own screens: change server, or check for updates. */
+export function appActionUrl(action: 'server' | 'update'): string {
+  return `intent://app/${action}#Intent;scheme=tsundoku;package=io.github.tsundoku_shelf.tsundoku;end`
+}
