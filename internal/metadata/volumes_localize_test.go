@@ -79,3 +79,36 @@ func TestKnownVolumesCleanedForLanguage(t *testing.T) {
 		t.Errorf("known volumes: %q", got)
 	}
 }
+
+// Volumes staff hid or titled by hand are not looked up, and a metadata run keeps the hand-kept list.
+func TestLocalizeSkipsManualVolumesAndRunKeepsThem(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	exec(t, e.db, `UPDATE series SET language = 'de', total_volumes = 3 WHERE id = 1`)
+	exec(t, e.db, `INSERT INTO series_known_volumes (series_id, number, release_date, provider, title, language) VALUES
+		(1, 1, '', 'anilist', 'The Black Swordsman', 'en'), (1, 2, '', 'anilist', 'The Brand', 'en'), (1, 3, '', 'anilist', 'The Guardian', 'en')`)
+	exec(t, e.db, `INSERT INTO series_manual_volumes (series_id, number, title, hidden) VALUES (1, 1, '', 1), (1, 2, 'Das Brandzeichen', 0)`)
+	dnb := metadatatest.New("dnb")
+	var asked []float64
+	dnb.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		asked = append(asked, *q.VolumeNumber)
+		return nil, nil
+	}
+	e.enable(dnb)
+	if err := e.svc.LocalizeVolumes(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0] != 3 {
+		t.Errorf("asked %v, want only volume 3", asked)
+	}
+	// A metadata run replaces the provider's list; the hand-kept rows stay.
+	e.enable(metadatatest.New("anilist").AddSeries(berserk()))
+	e.start()
+	if _, err := e.svc.Queue.Enqueue(context.Background(), metadata.JobMatch, 0, false, metadata.Target{Type: metadata.TargetSeries, ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+	if got := e.str(`SELECT group_concat(number || '=' || title || '=' || hidden, ',') FROM (SELECT * FROM series_manual_volumes ORDER BY number)`); got != "1.0==1,2.0=Das Brandzeichen=0" {
+		t.Errorf("manual volumes after a run: %q", got)
+	}
+}

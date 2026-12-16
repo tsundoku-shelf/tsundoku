@@ -10,6 +10,7 @@ import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
 import { SeriesOffline } from '../components/SeriesOffline'
 import { EditSheet } from '../components/metadata/EditSheet'
+import { VolumesDialog } from '../components/volumes/VolumesDialog'
 import { SeriesBanner, SeriesHero } from '../components/SeriesHero'
 import { isRtl } from '../components/shelf/traces'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
@@ -63,6 +64,7 @@ export default function SeriesPage() {
   const id = Number(useParams().id)
   const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
   const [editing, setEditing] = useState<{ type: 'series' | 'book'; id: number; title: string } | null>(null)
+  const [editVolumes, setEditVolumes] = useState(false)
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -198,11 +200,17 @@ export default function SeriesPage() {
   ) : null
   const actions = series && (
     <>
-      {(hasBooks || shelfStatus.mark) && (
+      {(hasBooks || shelfStatus.mark || canEdit) && (
         <ActionMenu label={t('actions.moreActions')}>
           {books && <SeriesOffline books={books} menu />}
           {readAllItem}
           {shelfStatus.mark}
+          {canEdit && (
+            <button type="button" role="menuitem" className="menuitem" onClick={() => setEditVolumes(true)}>
+              <PencilIcon />
+              {t('volumes.open')}
+            </button>
+          )}
         </ActionMenu>
       )}
       {canEdit && (
@@ -321,6 +329,7 @@ export default function SeriesPage() {
           <ExtraVolumes extras={vs.extras} owned={books ?? []} lang={lang} seriesTitle={series?.title ?? null} view={view} width={width} compact={compact} onRequest={(n) => request.mutate([n])} />
         )}
       </div>
+      {editVolumes && series && <VolumesDialog seriesId={series.id} title={series.title} author={series.author ?? ''} onClose={() => setEditVolumes(false)} />}
       {editing && <EditSheet type={editing.type} id={editing.id} title={editing.title} onClose={() => setEditing(null)} />}
     </div>
   )

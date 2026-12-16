@@ -2385,5 +2385,58 @@
     "keepLabel": "Welches Bild bleibt",
     "fileHint": "Diese Datei enthält ihr Cover offenbar doppelt.",
     "jobChip": "Doppeltes Cover entfernt"
+  },
+  "volumes": {
+    "title": "Bände pflegen",
+    "open": "Bände pflegen",
+    "group": {
+      "series": "Serie",
+      "list": "Bände"
+    },
+    "count": "Bandanzahl",
+    "countHint": "Anbieter: {{count}} ({{provider}})",
+    "countReset": "Auf Anbieterwert zurücksetzen",
+    "note": "Von Hand gepflegte Angaben haben Vorrang und bleiben bei Metadaten-Läufen erhalten.",
+    "col": {
+      "number": "Nr.",
+      "title": "Titel",
+      "author": "Autor",
+      "release": "Erscheint",
+      "status": "Status",
+      "origin": "Herkunft"
+    },
+    "numberShort": "Nr.",
+    "releasePlaceholder": "JJJJ-MM-TT",
+    "status": {
+      "owned": "Im Regal",
+      "missing": "Fehlt",
+      "announced": "Angekündigt",
+      "special": "Sonderband"
+    },
+    "manual": "Von Hand",
+    "file": "Eigene Datei",
+    "restore": "Anbieterwert wiederherstellen",
+    "ownedHint": "Dieser Band liegt im Regal: Änderungen gelten für die Metadaten des Buchs selbst.",
+    "rowMenu": "Aktionen für Band {{number}}",
+    "hide": "Ausblenden",
+    "remove": "Entfernen",
+    "add": "Band hinzufügen",
+    "fillTo": "Bände bis Nr. {{count}}",
+    "fillToHint": "Alle fehlenden Nummern bis zur Bandanzahl anlegen",
+    "hidden": "Ausgeblendet ({{count}})",
+    "unhide": "Wieder einblenden",
+    "hiddenHint": "Diese Anbieter-Bände erscheinen nicht in der Serie.",
+    "empty": "Noch keine Bände.",
+    "discard": "Verwerfen",
+    "save": "Speichern",
+    "volumeN": "Band {{number}}",
+    "countResetPending": "Wird beim Speichern auf den Wert der Anbieter zurückgesetzt.",
+    "countManual": "Von Hand gesetzt. Der Anbieterwert kehrt mit dem Zurücksetzen wieder.",
+    "problem": {
+      "number": "Eine Bandnummer muss zwischen 0 und 10000 liegen.",
+      "duplicate": "Eine Bandnummer kommt doppelt vor.",
+      "date": "Ein Erscheinungsdatum muss wie 2019, 2019-05 oder 2019-05-17 aussehen.",
+      "count": "Die Bandanzahl muss eine ganze Zahl sein."
+    }
   }
 }

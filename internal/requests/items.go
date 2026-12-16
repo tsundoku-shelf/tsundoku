@@ -505,6 +505,11 @@ func (s *Store) fillSeries(ctx context.Context, n *NewRequest) {
 	if title := v.Info.Titles[*n.Volume]; title != "" {
 		n.Title = title
 	}
+	// An author entered by hand for the volume is the one searched for, even over one the requester chose
+	// for the series (Info.Authors above only replaces an empty author or the series author).
+	if author := v.Info.ManualAuthors[*n.Volume]; author != "" {
+		n.Author = author
+	}
 }
 
 // volumeAuthor returns the author a request for one volume of a series should carry instead of current,

@@ -1,7 +1,8 @@
 /* Popover menu of a header (ActionMenu). Colours, radii and shadows come from the menu tokens of the theme. */
+/* Above sheets (60, 70) and dialogs (80): the rows of the volume editor open it inside a sheet. */
 .menu-wrap { display: inline-flex; flex: none; }
 .menu-panel {
-  position: fixed; z-index: 40; box-sizing: border-box; width: max-content; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); padding: 6px;
+  position: fixed; z-index: 100; box-sizing: border-box; width: max-content; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); padding: 6px;
   display: grid; gap: 2px;
   background: var(--menu-bg); color: var(--menu-fg); border: var(--menu-border); border-radius: var(--account-menu-radius); box-shadow: var(--menu-shadow);
   font-size: 14.5px; text-transform: none; letter-spacing: 0;

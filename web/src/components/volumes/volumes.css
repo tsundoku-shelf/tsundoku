@@ -1,0 +1,102 @@
+/* Volume editor (VolumesSheet). Builds on the edit sheet: .edit-group, .fld, .tool, .origin, .foot-dirty. */
+@media (min-width: 721px) {
+  .sheet.motion.volumes-sheet { width: min(100vw, 1060px); }
+}
+.volumes-sheet .sheet-body { padding-top: 16px; }
+.volumes-sheet .edit-group { margin: 0; }
+
+/* Top block */
+.vol-series { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 4px 24px; align-items: end; }
+.vol-series legend { grid-column: 1 / -1; }
+.vol-count input { max-width: 140px; }
+.vol-hint { margin: 0; }
+.vol-note { margin: 0; padding-bottom: 2px; line-height: 1.45; }
+.vol-note::before { content: ''; }
+
+/* Table: one grid per row; the same markup becomes a card on phones. */
+.vol-table { display: grid; gap: 0; min-width: 0; }
+.vol-row {
+  display: grid; align-items: center; gap: 0 10px; min-width: 0; padding: 6px 0;
+  grid-template-columns: 76px minmax(0, 1.5fr) minmax(0, 1.2fr) 124px 118px 138px 40px;
+  grid-template-areas: 'num title author release status origin menu';
+  border-top: var(--ui-line);
+}
+.vol-row.vol-head { padding: 0 0 8px; border-top: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.vol-row.vol-head + .vol-row { border-top: var(--ui-line); padding-top: 10px; }
+.vol-empty { margin: 8px 0; }
+.a-num { grid-area: num; }
+.a-title { grid-area: title; }
+.a-author { grid-area: author; }
+.a-release { grid-area: release; }
+.a-status { grid-area: status; }
+.a-origin { grid-area: origin; }
+.a-menu { grid-area: menu; justify-self: end; }
+.vol-cell { min-width: 0; display: flex; align-items: center; gap: 4px; }
+.vol-cell > input { min-width: 0; }
+.vol-row input { padding: 0.5rem 0.6rem; min-height: 40px; box-sizing: border-box; font-size: 0.92rem; text-overflow: ellipsis; }
+.vol-row input::placeholder { color: var(--muted); opacity: 0.85; }
+.vol-in-num { text-align: center; font-variant-numeric: tabular-nums; }
+.vol-row input[data-dirty='true'] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.vol-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vol-row .menu-btn { width: 36px; height: 36px; padding: 0; }
+.vol-badge { display: inline-flex; align-items: center; gap: 4px; padding-inline: 8px; }
+.vol-badge svg { width: 12px; height: 12px; }
+.vol-src { font-size: 0.8rem; line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vol-restore { flex: none; opacity: 0.75; width: 30px; height: 30px; }
+.vol-restore svg { width: 16px; height: 16px; }
+.vol-row .chip { height: 26px; }
+
+.vol-adders { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: var(--ui-line); }
+.vol-adders .btn { height: 40px; }
+
+/* Hidden provider volumes */
+.vol-hidden { background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); padding: 0 14px; min-width: 0; }
+.vol-hidden summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; font-weight: 600; list-style: none; }
+.vol-hidden summary::-webkit-details-marker { display: none; }
+.vol-hidden summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.vol-chev { flex: none; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+.vol-hidden[open] .vol-chev { transform: rotate(45deg); }
+.vol-hidden p { margin: 0 0 8px; }
+.vol-hidden ul { list-style: none; margin: 0; padding: 0 0 12px; display: grid; gap: 0; }
+.vol-hidden li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: var(--ui-line); }
+.vol-hidden .btn { height: 38px; }
+.vol-hidden-text { display: grid; gap: 1px; min-width: 0; font-size: 0.9rem; }
+.vol-hidden-text > * { overflow-wrap: anywhere; }
+
+/* Narrow sheets and phones: cards. */
+@media (max-width: 960px) and (min-width: 721px) {
+  .vol-row { grid-template-columns: 64px minmax(0, 1.4fr) minmax(0, 1fr) 112px 108px 36px; grid-template-areas: 'num title author release status menu' '. origin origin origin origin .'; row-gap: 2px; }
+}
+@media (max-width: 720px) {
+  .volumes-sheet .sheet-body { padding: 8px 16px 0; }
+  .vol-series { grid-template-columns: minmax(0, 1fr); }
+  .vol-row.vol-head { display: none; }
+  .vol-table { gap: 10px; }
+  .vol-row, .vol-row.vol-head + .vol-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; padding: 12px; background: var(--bg); border: var(--ui-line); border-radius: var(--card-radius);
+    grid-template-areas: 'num status' 'title title' 'author release' 'origin origin';
+  }
+  .vol-row.owned { background: var(--surface); }
+  /* Header line: "Nr. [3]", status chip, menu. */
+  .vol-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .a-num { display: flex; align-items: center; gap: 8px; }
+  .a-num .vol-lbl { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-weight: 700; font-size: 0.95rem; }
+  .vol-row .vol-in-num { width: 72px; flex: none; }
+  .a-status { justify-self: end; margin-right: 46px; }
+  .a-num { justify-self: start; }
+  .a-menu { grid-area: auto; grid-column: 2; grid-row: 1; justify-self: end; }
+  .vol-cell.a-title, .vol-cell.a-author, .vol-cell.a-release { display: grid; gap: 4px; align-items: start; }
+  .a-title .vol-lbl, .a-author .vol-lbl, .a-release .vol-lbl { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+  .a-origin { gap: 6px; }
+  .a-origin .vol-src { font-size: 0.75rem; white-space: normal; }
+  .vol-row .menu-btn { width: 40px; height: 40px; }
+  .vol-restore { width: 36px; height: 36px; margin-left: auto; }
+  .vol-adders .btn { flex: 1 1 100%; height: 46px; }
+  .vol-hidden li { flex-wrap: wrap; }
+  .vol-hidden li .btn { width: 100%; height: 44px; }
+}
+
+/* Number of a provider volume: fixed. */
+.vol-row input[readonly] { background: transparent; border-color: transparent; box-shadow: none; cursor: default; }
+.vol-row input[aria-invalid='true'], .vol-count input[aria-invalid='true'] { border-color: var(--danger); }
+.vol-foot .vol-error { margin-right: auto; font-size: 0.88rem; min-width: 0; overflow-wrap: anywhere; }

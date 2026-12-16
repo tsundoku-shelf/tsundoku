@@ -424,6 +424,28 @@ the library; set the total by hand then. In practice only ComicVine, Metron and 
 announced volumes of manga normally need a manual entry or one of those providers. Nothing was checked against live
 services from the sandbox; the provider tests use fixtures.
 
+### Hand-kept volumes
+
+Staff edit the list by hand (series page, menu "Edit volumes"). Hand data lives in `series_manual_volumes`
+(migration `0039`), apart from `series_known_volumes` and `series_volume_lookups`, which metadata jobs replace, so a
+metadata run or rescan never touches it. A row holds only overrides (empty title, author or date: take the provider's
+value) plus `hidden` (a wrong provider volume) and `added` (a volume no provider lists).
+
+`Store.SeriesVolumes` lays the table over the providers' data after the lookups: hidden numbers leave `Known`,
+`Titles`, `Sources` and the `1..Total` expansion of `PlanVolumes` (`VolumeInfo.Hidden`); a hand title or date wins;
+added numbers are known even beyond the total (`VolumeInfo.Added`) and are never extras if whole; hand authors are in
+`VolumeInfo.ManualAuthors` and used as the author of a request for that volume. `Store.ProviderVolumes` is the same
+without the overlay. The per-volume lookups skip hidden and hand-titled numbers.
+
+Volumes in the library are not stored there: their edits go through `metadata.Service.Edit` on the book (manual and
+locked, written back like the edit sheet). The total goes through a series patch (manual, locked); `reset_total`
+unlocks it and resets the field like the metadata editor.
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `GET /series/{id}/volumes-edit` | `total`, `total_manual`, `total_locked`, `provider_total` (`value`, `provider`; only while the total is not manual), and `rows` by number: `status` (`owned`, `missing`, `announced`, `extra`; empty if hidden), `owned` (`id`, `title`, `authors`, `release_date`, `edited`), `provider` (`title`, `author`, `release_date`, `sources`), `manual`, `hidden`, `added`; librarian, admin |
+| `PUT /series/{id}/volumes` | `{"total": n/null, "reset_total": bool, "volumes": [{number, title, author, release_date, hidden, added, book_id?, new_number?}], "removed": [numbers]}`; at most 1000 rows; answers like the GET. A row without overrides that is not hidden or added is deleted. For a row with `book_id` the values are those of the book (an empty title is ignored, an empty author or date clears it); librarian, admin |
+
 ### Missing, requested, announced
 
 `requests.PlanVolumes` (a pure function) computes, from the total, the list, the volume numbers in the library and
