@@ -174,3 +174,36 @@ func TestAuthorRenameNoWritebackWhenSwitchedOff(t *testing.T) {
 		t.Errorf("nothing queued in the managed library")
 	}
 }
+
+// Authors are global: a librarian restricted to library 1 may only change authors whose works all lie in library 1.
+func TestAuthorEditScopeLimitedLibrarian(t *testing.T) {
+	ts, librarian, limited, _ := authorsFixture(t)
+	admin := ts.login("admin", adminPassword)
+	// Author 4 only in library 1 (series 1); author 1 is in both libraries; author 3 only in library 2.
+	exec(t, ts, `INSERT INTO authors (id, name) VALUES (4, 'Only Here')`)
+	exec(t, ts, `INSERT INTO series_authors (series_id, author_id, role) VALUES (1, 4, 'writer')`)
+
+	limited.mustDo("PATCH", "/api/v1/authors/4", `{"born":"1970"}`, http.StatusOK)
+	rec := limited.mustDo("PATCH", "/api/v1/authors/1", `{"born":"1979"}`, http.StatusForbidden)
+	if !strings.Contains(rec.Body.String(), `"code":"author_in_other_library"`) {
+		t.Fatalf("%s", rec.Body)
+	}
+	limited.mustDo("DELETE", "/api/v1/authors/1/aliases/x", "", http.StatusForbidden)
+	limited.mustDo("PATCH", "/api/v1/authors/3", `{"born":"1979"}`, http.StatusNotFound) // invisible
+	limited.mustDo("POST", "/api/v1/authors/4/merge", `{"from":[1]}`, http.StatusForbidden)
+	limited.mustDo("POST", "/api/v1/authors/4/merge", `{"from":[3]}`, http.StatusNotFound)
+	if n := countRows(t, ts, `SELECT COUNT(*) FROM authors WHERE id = 1`); n != 1 {
+		t.Error("author 1 merged despite the refusal")
+	}
+	// The detail tells the UI.
+	if body := limited.mustDo("GET", "/api/v1/authors/4", "", http.StatusOK).Body.String(); !strings.Contains(body, `"can_edit":true`) {
+		t.Errorf("can_edit: %s", body)
+	}
+	if body := limited.mustDo("GET", "/api/v1/authors/1", "", http.StatusOK).Body.String(); !strings.Contains(body, `"can_edit":false`) {
+		t.Errorf("can_edit: %s", body)
+	}
+	// A librarian with both libraries and an admin may.
+	librarian.mustDo("PATCH", "/api/v1/authors/1", `{"born":"1979"}`, http.StatusOK)
+	admin.mustDo("PATCH", "/api/v1/authors/1", `{"born":"1980"}`, http.StatusOK)
+	admin.mustDo("POST", "/api/v1/authors/1/merge", `{"from":[2]}`, http.StatusOK)
+}

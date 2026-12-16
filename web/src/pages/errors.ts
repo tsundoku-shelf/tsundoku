@@ -8,6 +8,7 @@ export function errorText(t: TFunction, err: unknown): string {
       const minutes = Math.max(1, Math.ceil((err.retryAfter ?? 60) / 60))
       return t('errors.throttled', { count: minutes, minutes })
     }
+    if (err.status === 403 && err.code === 'author_in_other_library') return t('authors.sharedLocked')
     if (err.status === 401) return t('errors.invalidCredentials')
     if (err.status >= 500) return t('errors.server')
     return err.message

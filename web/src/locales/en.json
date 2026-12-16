@@ -372,6 +372,7 @@
     "summary": "{{series}} series, {{books}} volumes found"
   },
   "authors": {
+    "sharedLocked": "Authors are shared between libraries. This author also appears in libraries you cannot see, so only an admin can change them.",
     "title": "Author",
     "back": "Back",
     "open": "Open author {{name}}",

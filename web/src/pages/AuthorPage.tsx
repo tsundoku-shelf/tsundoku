@@ -75,7 +75,8 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
   const picture = pictureOf(items)
   const [failed, setFailed] = useState<string | null>(null)
   const hint = sortHint(author)
-  const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
+  const isLibrarian = atLeast(useAuth().data?.user?.role, 'librarian')
+  const canEdit = isLibrarian && author.can_edit
   const [sheet, setSheet] = useState(false)
   const [dialog, setDialog] = useState<'edit' | 'merge' | null>(null)
   const bits = [author.born && t('authors.born', { date: formatDate(author.born, i18n.language) }), author.died && t('authors.died', { date: formatDate(author.died, i18n.language) })].filter(Boolean).join(' · ')
@@ -116,7 +117,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
           </p>
         )}
         {author.biography?.trim() ? <Biography text={author.biography.trim()} /> : <p className="hero-summary muted small">{t('authors.noBio')}</p>}
-        {(author.roles.length > 0 || site || canEdit) && (
+        {(author.roles.length > 0 || site || isLibrarian) && (
           <div className="au-meta">
             <ul className="chips hero-chips">
               {author.roles.map((r) => (
@@ -125,6 +126,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
                 </li>
               ))}
             </ul>
+            {isLibrarian && !author.can_edit && <p className="muted au-locked">{t('authors.sharedLocked')}</p>}
             {canEdit && (
               <span className="au-actions">
                 <button type="button" className="btn au-site" onClick={() => setDialog('edit')}>

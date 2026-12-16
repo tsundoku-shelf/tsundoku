@@ -37,6 +37,8 @@ export type AuthorDetail = {
   portrait_url: string | null
   /** Where the portrait comes from: local (a file in the author folder), upload, wikipedia, openlibrary, anilist, comicvine; '' if none. */
   portrait_source: string
+  /** False for a reader and for a librarian who lacks a library the author is also in; only an admin may change them then. */
+  can_edit: boolean
 }
 
 /** What the portrait endpoints answer after a change. */
