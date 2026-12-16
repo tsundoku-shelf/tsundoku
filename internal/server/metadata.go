@@ -1,10 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -386,7 +388,8 @@ func (a *metadataAPI) matches(typ metadata.TargetType) http.HandlerFunc {
 	}
 }
 
-// match confirms a candidate, sets an external ID by hand, or rejects the candidates.
+// match confirms a candidate, sets an external ID by hand, or rejects the candidates. A reject
+// without provider rejects the pending candidates of all providers of the entry.
 func (a *metadataAPI) match(typ metadata.TargetType) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r)
@@ -415,19 +418,23 @@ func (a *metadataAPI) match(typ metadata.TargetType) http.HandlerFunc {
 }
 
 type reviewItem struct {
-	TargetType string  `json:"target_type"` // series or book
-	TargetID   int64   `json:"target_id"`
-	Title      string  `json:"title"`
-	CoverURL   string  `json:"cover_url"`
-	Provider   string  `json:"provider"`
-	Score      float64 `json:"score"`
+	TargetType string `json:"target_type"` // series or book
+	TargetID   int64  `json:"target_id"`
+	Title      string `json:"title"`
+	CoverURL   string `json:"cover_url"`
+	// Providers are the providers with a pending suggestion for the entry.
+	Providers []string `json:"providers"`
+	// Score is the best score over the providers.
+	Score float64 `json:"score"`
 	// LocalCount is the number of books of the series in the library (of the book's series for a book).
-	LocalCount int             `json:"local_count"`
+	LocalCount int `json:"local_count"`
+	// Candidates of all pending providers, best first.
 	Candidates []candidateJSON `json:"candidates"`
 }
 
-// review lists the matches of a library that wait for a decision. Pending matches have their own
-// partial index, so this is a range scan however large the library is.
+// review lists the entries of a library that wait for a decision, one item per entry with the
+// candidates of all its pending providers. Pending matches have their own partial index, so this is
+// a range scan however large the library is.
 func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -447,46 +454,118 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 	cond := `((m.target_type = 'series' AND ` + sv + `) OR (m.target_type = 'book' AND ` + bv + `))`
 	args := append(append([]any{id}, sargs...), bargs...)
 
+	// First the page of distinct entries, then their pending rows.
 	limit, offset := paging(r)
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT m.target_type, m.target_id, COALESCE(s.title, b.title), m.provider, m.score, m.candidates,
+		SELECT m.target_type, m.target_id, COALESCE(s.title, b.title),
 		       (SELECT COUNT(*) FROM books lb WHERE lb.series_id = COALESCE(s.id, b.series_id)), `+unixUpdated+from+cond+`
-		ORDER BY m.target_type, m.target_id, m.provider LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+		GROUP BY m.target_type, m.target_id
+		ORDER BY m.target_type, m.target_id LIMIT ? OFFSET ?`, append(slices.Clone(args), limit, offset)...)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	defer rows.Close()
 	items := []reviewItem{}
+	type entry struct {
+		typ string
+		id  int64
+	}
+	index := map[entry]int{}
 	for rows.Next() {
 		var it reviewItem
-		var title, cands sql.NullString
-		var score sql.NullFloat64
+		var title sql.NullString
 		var version int64
-		if err := rows.Scan(&it.TargetType, &it.TargetID, &title, &it.Provider, &score, &cands, &it.LocalCount, &version); err != nil {
+		if err := rows.Scan(&it.TargetType, &it.TargetID, &title, &it.LocalCount, &version); err != nil {
 			serverError(w, err)
 			return
 		}
-		it.Title, it.Score = title.String, score.Float64
-		var found []metadata.Candidate
-		if cands.String != "" {
-			_ = json.Unmarshal([]byte(cands.String), &found)
-		}
-		it.Candidates = withCoverProxy(metadata.Target{Type: metadata.TargetType(it.TargetType), ID: it.TargetID}, found)
+		it.Title = title.String
+		it.Providers = []string{}
+		it.Candidates = []candidateJSON{}
 		it.CoverURL = "/api/v1/series/" + strconv.FormatInt(it.TargetID, 10) + "/cover"
 		if it.TargetType == "book" {
 			it.CoverURL = bookCoverURL(it.TargetID, version)
 		}
+		index[entry{it.TargetType, it.TargetID}] = len(items)
 		items = append(items, it)
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
 		return
 	}
+	rows.Close()
+
+	if len(items) > 0 {
+		ph := make([]string, len(items))
+		pargs := []any{id}
+		for i, it := range items {
+			ph[i] = "(?, ?)"
+			pargs = append(pargs, it.TargetType, it.TargetID)
+		}
+		prows, err := a.db.QueryContext(r.Context(), `
+			SELECT target_type, target_id, provider, score, candidates FROM metadata_matches
+			WHERE library_id = ? AND status = 'pending' AND (target_type, target_id) IN (VALUES `+strings.Join(ph, ", ")+`)
+			ORDER BY target_type, target_id, provider`, pargs...)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		defer prows.Close()
+		found := make([][]metadata.Candidate, len(items))
+		for prows.Next() {
+			var typ, provider string
+			var tid int64
+			var score sql.NullFloat64
+			var cands sql.NullString
+			if err := prows.Scan(&typ, &tid, &provider, &score, &cands); err != nil {
+				serverError(w, err)
+				return
+			}
+			i, ok := index[entry{typ, tid}]
+			if !ok {
+				continue
+			}
+			it := &items[i]
+			it.Providers = append(it.Providers, provider)
+			it.Score = max(it.Score, score.Float64)
+			var cs []metadata.Candidate
+			if cands.String != "" {
+				_ = json.Unmarshal([]byte(cands.String), &cs)
+			}
+			for j := range cs {
+				if cs[j].Provider == "" {
+					cs[j].Provider = provider
+				}
+			}
+			found[i] = append(found[i], cs...)
+		}
+		if err := prows.Err(); err != nil {
+			serverError(w, err)
+			return
+		}
+		for i := range items {
+			cs := found[i]
+			// Best first: by rank, else by score.
+			slices.SortStableFunc(cs, func(x, y metadata.Candidate) int {
+				return cmp.Compare(candidateRank(y), candidateRank(x))
+			})
+			items[i].Candidates = withCoverProxy(metadata.Target{Type: metadata.TargetType(items[i].TargetType), ID: items[i].TargetID}, cs)
+		}
+	}
+
 	var total int
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*)`+from+cond, args...).Scan(&total); err != nil {
+	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM (SELECT 1`+from+cond+` GROUP BY m.target_type, m.target_id)`, args...).Scan(&total); err != nil {
 		serverError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"total": total, "items": items})
+}
+
+// candidateRank is what candidates are ordered by: the rank, else the score.
+func candidateRank(c metadata.Candidate) float64 {
+	if c.Rank != 0 {
+		return c.Rank
+	}
+	return c.Score
 }

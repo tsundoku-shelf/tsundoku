@@ -382,11 +382,19 @@ const (
 
 // Resolve records a person's decision about the match of an entry with a provider, and queues a
 // refresh that fetches the metadata. Confirm needs externalID to be one of the stored candidates.
+// A reject with an empty provider declines the pending suggestions of all providers of the entry.
 func (s *Service) Resolve(ctx context.Context, t Target, provider, action, externalID string) (MatchState, error) {
 	externalID = strings.TrimSpace(externalID)
 	info, err := loadInfo(ctx, s.DB, t)
 	if err != nil {
 		return MatchState{}, err
+	}
+	if provider == "" {
+		// Only a rejection may address the entry as a whole.
+		if action != ActionReject {
+			return MatchState{}, &InvalidError{Msg: "provider is required"}
+		}
+		return s.rejectPending(ctx, t, info.LibraryID)
 	}
 	pi, ok := s.Registry.Info(provider)
 	oldPins, _ := loadProviderIDs(ctx, s.DB, t)
@@ -431,9 +439,9 @@ func (s *Service) Resolve(ctx context.Context, t Target, provider, action, exter
 	if err := saveMatch(ctx, tx, t, info.LibraryID, m); err != nil {
 		return m, err
 	}
-	if action == ActionSet {
-		// A match chosen by hand (identify dialog) settles the entry: pending suggestions of other
-		// providers would keep it in the review queue, so they count as declined.
+	if action == ActionSet || action == ActionConfirm {
+		// A match chosen by hand (identify dialog) or confirmed from the review queue settles the entry:
+		// pending suggestions of other providers would keep it in the review queue, so they count as declined.
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE metadata_matches SET status = ?, candidates = NULL, external_id = NULL, updated_at = datetime('now')
 			WHERE target_type = ? AND target_id = ? AND provider <> ? AND status = ?`,
@@ -465,6 +473,45 @@ func (s *Service) Resolve(ctx context.Context, t Target, provider, action, exter
 		}
 	}
 	return m, nil
+}
+
+// rejectPending declines the pending suggestions of every provider of an entry in one transaction,
+// like a reject per provider would. It returns the state of the last provider rejected (sorted by
+// provider), or the zero state when nothing was pending.
+func (s *Service) rejectPending(ctx context.Context, t Target, libID int64) (MatchState, error) {
+	matches, err := loadMatches(ctx, s.DB, t)
+	if err != nil {
+		return MatchState{}, err
+	}
+	var pending []MatchState
+	for _, cur := range matches {
+		if cur.Status == MatchPending {
+			pending = append(pending, cur)
+		}
+	}
+	slices.SortFunc(pending, func(a, b MatchState) int { return strings.Compare(a.Provider, b.Provider) })
+	var last MatchState
+	if len(pending) == 0 {
+		return last, nil
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return last, err
+	}
+	defer tx.Rollback()
+	table, col := providerIDTable(t.Type)
+	for _, cur := range pending {
+		m := MatchState{Provider: cur.Provider, Status: MatchRejected, Candidates: cur.Candidates}
+		if err := saveMatch(ctx, tx, t, libID, m); err != nil {
+			return last, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE `+col+` = ? AND provider = ? AND value = ?`,
+			t.ID, cur.Provider, cur.ExternalID); err != nil {
+			return last, err
+		}
+		last = m
+	}
+	return last, tx.Commit()
 }
 
 // Matches returns the stored matches of an entry, sorted by provider.

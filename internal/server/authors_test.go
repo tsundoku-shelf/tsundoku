@@ -215,3 +215,93 @@ func TestGetAuthor(t *testing.T) {
 		t.Errorf("adult author for reader = %d", code)
 	}
 }
+
+// The authors of all libraries: each author once with summed counts, filtered by kind, cut down to the libraries and
+// age limits of the user.
+func TestAllAuthors(t *testing.T) {
+	e := newSearchEnv(t)
+	// Herbert (2) has one volume in the novels (4); add one in the manga library and one in a third, comic library.
+	e.exec(`INSERT INTO libraries (id, name, root_path, kind) VALUES (3, 'Comics', '/lib/c', 'comic')`)
+	e.exec(`INSERT INTO books (id, library_id, path, format, title, size_bytes) VALUES (7, 1, '/lib/h1', 'epub', 'Aaa Herbert', 1), (8, 3, '/lib/h2', 'epub', 'Zzz Herbert', 1)`)
+	e.exec(`INSERT INTO book_authors (book_id, author_id, role) VALUES (7, 2, 'writer'), (8, 2, 'artist')`)
+	// An adult series with its own author in the manga library.
+	e.exec(`INSERT INTO authors (id, name) VALUES (5, 'Adult Writer')`)
+	e.exec(`INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes) VALUES (6, 2, 1, '/lib/adult1', 'epub', 'Adult 1', 1, 1)`)
+	e.exec(`INSERT INTO book_authors (book_id, author_id, role) VALUES (6, 5, 'author')`)
+	// The reader sees the manga and the novels, not the comics.
+	e.exec(`INSERT INTO user_libraries (user_id, library_id) VALUES (2, 2), (3, 2)`)
+
+	find := func(out authorsResponse, name string) int {
+		for i, a := range out.Items {
+			if a.Name == name {
+				return i
+			}
+		}
+		return -1
+	}
+
+	var all authorsResponse
+	if code := e.get("admin", "/authors", &all); code != 200 {
+		t.Fatalf("status %d", code)
+	}
+	if got := all.names(); len(got) != 3 || all.Total != 3 {
+		t.Fatalf("admin authors %v", got)
+	}
+	h := all.Items[find(all, "Frank Herbert")]
+	if h.BookCount != 3 || h.SeriesCount != 0 || len(h.Roles) != 3 || h.Roles[0] != "author" || h.Roles[1] != "writer" || h.Roles[2] != "artist" {
+		t.Errorf("Herbert summed over three libraries: %+v", h)
+	}
+	if len(h.Covers) != 3 || h.Covers[0].Title != "Aaa Herbert" || h.Covers[2].Title != "Zzz Herbert" {
+		t.Errorf("Herbert covers: %+v", h.Covers)
+	}
+	for _, a := range all.Items {
+		n := 0
+		for _, b := range all.Items {
+			if a.ID == b.ID {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("author %d listed %d times", a.ID, n)
+		}
+	}
+
+	// Kind filter.
+	var books, manga authorsResponse
+	e.get("admin", "/authors?kind=book", &books)
+	if got := books.names(); !sameList(got, []string{"Frank Herbert"}) || books.Items[0].BookCount != 1 {
+		t.Errorf("kind=book: %+v", books.Items)
+	}
+	e.get("admin", "/authors?kind=manga", &manga)
+	if i := find(manga, "Frank Herbert"); i < 0 || manga.Items[i].BookCount != 1 || find(manga, "Cornelia Funke") < 0 {
+		t.Errorf("kind=manga: %+v", manga.Items)
+	}
+	if code := e.get("admin", "/authors?kind=bogus", &books); code != 400 {
+		t.Errorf("bad kind = %d", code)
+	}
+
+	// The reader does not see the comic library: Herbert counts two volumes.
+	var reader authorsResponse
+	e.get("reader", "/authors", &reader)
+	if i := find(reader, "Frank Herbert"); i < 0 || reader.Items[i].BookCount != 2 {
+		t.Errorf("reader: %+v", reader.Items)
+	}
+	var comics authorsResponse
+	e.get("reader", "/authors?kind=comic", &comics)
+	if len(comics.Items) != 0 || comics.Total != 0 {
+		t.Errorf("reader sees comic authors: %v", comics.names())
+	}
+
+	// The kid does not see the adult series' author.
+	var kid authorsResponse
+	e.get("kid", "/authors", &kid)
+	if find(kid, "Adult Writer") >= 0 || find(kid, "Frank Herbert") < 0 {
+		t.Errorf("kid: %v", kid.names())
+	}
+	if find(reader, "Adult Writer") < 0 {
+		t.Errorf("reader misses the adult author: %v", reader.names())
+	}
+	if code := e.get("", "/authors", &kid); code != 401 {
+		t.Errorf("no session = %d", code)
+	}
+}

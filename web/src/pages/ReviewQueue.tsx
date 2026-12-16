@@ -18,7 +18,7 @@ import { errorText } from './errors'
 
 const PAGE = 20
 type Pages = InfiniteData<Paged<ReviewItem>, number>
-const itemId = (it: ReviewItem) => `${it.target_type}-${it.target_id}-${it.provider}`
+const itemId = (it: ReviewItem) => `${it.target_type}-${it.target_id}`
 
 /** Matches that wait for a decision: the current entry next to the best candidates. Librarians and admins. */
 export default function ReviewQueue() {
@@ -51,7 +51,7 @@ export default function ReviewQueue() {
   const once = useOnce()
   const decide = useMutation({
     mutationFn: ({ item, action, candidate }: { item: ReviewItem; action: 'confirm' | 'reject'; candidate?: Candidate }) =>
-      api('POST', `${base(item.target_type, item.target_id)}/metadata/match`, { provider: item.provider, action, external_id: candidate?.external_id }),
+      api('POST', `${base(item.target_type, item.target_id)}/metadata/match`, { provider: candidate?.provider ?? '', action, external_id: candidate?.external_id }),
     onMutate: async ({ item }) => {
       await qc.cancelQueries({ queryKey: key })
       const previous = qc.getQueryData<Pages>(key)
@@ -147,7 +147,7 @@ function Item({ item, onDecide, onSearch, onEdit, busy }: { item: ReviewItem; on
       </div>
       <ol className="review-cands" aria-label={t('metadata.review.candidates')}>
         {shown.map((c, i) => (
-          <li key={c.external_id}>
+          <li key={`${c.provider}:${c.external_id}`}>
             <CandidateRow
               c={c}
               kind={item.target_type}

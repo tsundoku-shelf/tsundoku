@@ -285,7 +285,6 @@ export default function SeriesPage() {
         (q.error instanceof ApiError && q.error.status === 404 ? <LoadError kind="notFound" message={t('library.notFound')} /> : <LoadError onRetry={() => void q.refetch()} />)}
       {series && items.length > 0 && (
         <div className="series-view-bar">
-          <span className="meta hint">{t('library.readHint')}</span>
           <div className="seg" style={segStyle(seriesViews.length, seriesViews.indexOf(view))} role="group" aria-label={t('library.seriesView.label')}>
             {seriesViews.map((v) => (
               <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
