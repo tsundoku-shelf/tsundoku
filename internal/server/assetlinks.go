@@ -8,11 +8,12 @@ const AndroidPackage = "io.github.tsundoku_shelf.tsundoku"
 // officialAndroidFingerprints are the SHA-256 fingerprints of the official app's signing
 // certificates, which /.well-known/assetlinks.json lists so Chrome shows the app without an address bar.
 //
-// TODO: add the fingerprint of the release upload key and of the Google Play app-signing key here
-// (Play Console > Test and release > App signing). Format: 32 colon-separated uppercase hex bytes,
-// e.g. "AA:BB:CC:...:FF". While the list is empty (and none is configured through
-// TSUNDOKU_ANDROID_CERT_FINGERPRINTS) the endpoint answers 404.
-var officialAndroidFingerprints = []string{}
+// TODO: add the Google Play app-signing key (Play Console > Test and release > App signing) once the
+// app is set up there. Format: 32 colon-separated uppercase hex bytes, e.g. "AA:BB:CC:...:FF".
+var officialAndroidFingerprints = []string{
+	// Release upload key (GitHub releases of tsundoku-shelf/tsundoku-android).
+	"32:6F:7A:18:79:37:69:2F:27:A2:5A:69:11:31:7E:F2:8B:20:BB:EC:48:E3:06:24:31:29:E3:C5:50:9E:72:49",
+}
 
 type assetLinkTarget struct {
 	Namespace    string   `json:"namespace"`

@@ -15,7 +15,15 @@ func assetLinks(t *testing.T, ts *testServer) *httptest.ResponseRecorder {
 	return rec
 }
 
+// withoutOfficialFingerprints hides the built-in fingerprints so tests see only configured ones.
+func withoutOfficialFingerprints(t *testing.T) {
+	saved := officialAndroidFingerprints
+	officialAndroidFingerprints = nil
+	t.Cleanup(func() { officialAndroidFingerprints = saved })
+}
+
 func TestAssetLinksEmpty(t *testing.T) {
+	withoutOfficialFingerprints(t)
 	ts := newTestServer(t)
 	rec := assetLinks(t, ts)
 	if rec.Code != http.StatusNotFound || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
@@ -24,6 +32,7 @@ func TestAssetLinksEmpty(t *testing.T) {
 }
 
 func TestAssetLinksConfigured(t *testing.T) {
+	withoutOfficialFingerprints(t)
 	fp := strings.Repeat("AA:", 31) + "BB"
 	ts := newTestServer(t)
 	ts.h = New(Deps{
