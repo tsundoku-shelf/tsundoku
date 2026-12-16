@@ -9,7 +9,22 @@ services:
       - ./data:/data          # database, secret.key, covers, cache (back up together)
       - /path/to/library:/library
       - /path/to/downloads:/downloads
+    # Hardening: the container starts as root only to fix the owner of /data, then runs Tsundoku
+    # as PUID:PGID (default 1000:1000) and cannot gain privileges again.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN         # take ownership of /data on first start
+      - DAC_OVERRIDE  # read and change files in /data that belong to another user
+      - FOWNER        # chown/chmod files in /data regardless of who owns them
+      - SETUID        # drop to PUID
+      - SETGID        # drop to PGID
     # environment:
+    #   # Run as the owner of your library folders (bind mounts); find it with: id -u && id -g
+    #   PUID: 1000
+    #   PGID: 1000
     #   # The address you open Tsundoku at; passkeys are bound to it (needs HTTPS).
     #   TSUNDOKU_PUBLIC_URL: https://books.example.com
     #   # Behind a reverse proxy (Traefik, Caddy, nginx ...): its address or network.

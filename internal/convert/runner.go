@@ -5,9 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/toolenv"
 )
 
 // Tools Tsundoku runs.
@@ -65,22 +66,20 @@ func (r ExecRunner) Run(ctx context.Context, tool string, args ...string) (Outpu
 	if err != nil {
 		return Output{}, &missingError{tool}
 	}
-	name, argv := path, args
+	// RLIMIT_AS only for the light tools: Calibre's Qt WebEngine reserves huge virtual memory.
+	name, argv := toolenv.Command(path, args, tool != toolCalibre)
 	if nice, err := exec.LookPath("nice"); err == nil {
 		n := r.Nice
 		if n == 0 {
 			n = 10
 		}
-		name, argv = nice, append([]string{"-n", fmt.Sprint(n), path}, args...)
+		name, argv = nice, append([]string{"-n", fmt.Sprint(n), name}, argv...)
 	}
 	cmd := exec.CommandContext(ctx, name, argv...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &limited{buf: &stdout, max: 1 << 20}
 	cmd.Stderr = &limited{buf: &stderr, max: 1 << 20}
-	cmd.Env = os.Environ()
-	if os.Getenv("QT_QPA_PLATFORM") == "" {
-		cmd.Env = append(cmd.Env, "QT_QPA_PLATFORM=offscreen") // Calibre has no display here
-	}
+	cmd.Env = toolenv.Env()
 	cmd.WaitDelay = 5e9
 	runErr := cmd.Run()
 	out := Output{Stdout: stdout.String(), Stderr: stderr.String()}
