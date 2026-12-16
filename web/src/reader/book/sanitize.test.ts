@@ -79,10 +79,10 @@ test('removes absolute URLs to the own origin, keeps external and relative ones'
       `<img srcset="a.png 1x, ${ORIGIN}/api/x 2x" src="a.png"/>`,
   )
   assert.ok(!out.includes('/api/'), out)
-  assert.ok(out.includes('https://example.org/page'))
+  assert.ok(out.includes('href="https://example.org/page"'))
   assert.ok(out.includes('chapter2.xhtml#n1'))
   assert.ok(out.includes('../images/a.png'))
-  assert.ok(out.includes('blob:https://reader.example.com/1234'))
+  assert.ok(out.includes('src="blob:https://reader.example.com/1234"'))
   assert.ok(!out.includes('srcset'))
 })
 
