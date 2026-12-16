@@ -17,10 +17,10 @@ type appCreated struct {
 	Secret      string           `json:"secret"`
 }
 
-func createApp(t *testing.T, c *client, body string) appCreated {
+func createApp(t *testing.T, c *client, password, body string) appCreated {
 	t.Helper()
 	var out appCreated
-	if err := json.Unmarshal(c.mustDo("POST", "/api/v1/auth/app-passwords", body, http.StatusCreated).Body.Bytes(), &out); err != nil {
+	if err := json.Unmarshal(c.mustDo("POST", "/api/v1/auth/app-passwords", withPassword(body, password), http.StatusCreated).Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
 	return out
@@ -30,21 +30,21 @@ func TestAppPasswordAPI(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
 	ts.db.Exec(`INSERT INTO libraries (id, name, root_path, kind) VALUES (1, 'a', '/a', 'book'), (2, 'b', '/b', 'book')`)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
 
 	if rec := ts.client().do("GET", "/api/v1/auth/app-passwords", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("anonymous: %d", rec.Code)
 	}
-	k := createApp(t, reader, `{"kind":"kobo","name":"Clara","libraries":[1]}`)
+	k := createApp(t, reader, "reader password", `{"kind":"kobo","name":"Clara","libraries":[1]}`)
 	if k.Secret == "" || len(k.AppPassword.Libraries) != 1 {
 		t.Errorf("created: %+v", k)
 	}
-	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"kobo","name":"x","libraries":[2]}`, http.StatusBadRequest)
-	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"opds","name":"x","libraries":[1]}`, http.StatusBadRequest)
-	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"opds","name":""}`, http.StatusBadRequest)
-	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"mail","name":"x"}`, http.StatusBadRequest)
-	createApp(t, admin, `{"kind":"kobo","name":"admin","libraries":[2]}`)
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"current_password":"reader password","kind":"kobo","name":"x","libraries":[2]}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"current_password":"reader password","kind":"opds","name":"x","libraries":[1]}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"current_password":"reader password","kind":"opds","name":""}`, http.StatusBadRequest)
+	reader.mustDo("POST", "/api/v1/auth/app-passwords", `{"current_password":"reader password","kind":"mail","name":"x"}`, http.StatusBadRequest)
+	createApp(t, admin, adminPassword, `{"kind":"kobo","name":"admin","libraries":[2]}`)
 
 	var list []map[string]any
 	json.Unmarshal(reader.mustDo("GET", "/api/v1/auth/app-passwords", "", http.StatusOK).Body.Bytes(), &list)
@@ -90,10 +90,10 @@ func basic(user, pass string) func(*http.Request) {
 func TestOPDSAuth(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
-	opds := createApp(t, reader, `{"kind":"opds","name":"Boox"}`)
-	kobo := createApp(t, reader, `{"kind":"kobo","name":"Clara"}`)
+	opds := createApp(t, reader, "reader password", `{"kind":"opds","name":"Boox"}`)
+	kobo := createApp(t, reader, "reader password", `{"kind":"kobo","name":"Clara"}`)
 	h := authHarness(ts)
 
 	if rec := serve(h, "/opds", basic("Reader", opds.Secret)); rec.Code != 200 || rec.Body.String() != "reader via opds" {
@@ -131,7 +131,7 @@ func TestOPDSAuth(t *testing.T) {
 func TestOPDSAuthThrottle(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
-	opds := createApp(t, admin, `{"kind":"opds","name":"Boox"}`)
+	opds := createApp(t, admin, adminPassword, `{"kind":"opds","name":"Boox"}`)
 	h := authHarness(ts)
 	// Successful requests never use up attempts.
 	for range 50 {
@@ -153,8 +153,8 @@ func TestOPDSAuthThrottle(t *testing.T) {
 func TestKoboAuth(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
-	kobo := createApp(t, admin, `{"kind":"kobo","name":"Clara"}`)
-	opds := createApp(t, admin, `{"kind":"opds","name":"Boox"}`)
+	kobo := createApp(t, admin, adminPassword, `{"kind":"kobo","name":"Clara"}`)
+	opds := createApp(t, admin, adminPassword, `{"kind":"opds","name":"Boox"}`)
 	h := authHarness(ts)
 	if rec := serve(h, "/kobo/"+kobo.Secret+"/v1", nil); rec.Code != 200 || rec.Body.String() != "admin via kobo" {
 		t.Errorf("kobo: %d %s", rec.Code, rec.Body)
@@ -176,4 +176,9 @@ func TestKoboAuth(t *testing.T) {
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("throttle: %d", rec.Code)
 	}
+}
+
+// withPassword adds current_password to a JSON object body.
+func withPassword(body, password string) string {
+	return `{"current_password":` + strconv.Quote(password) + `,` + body[1:]
 }

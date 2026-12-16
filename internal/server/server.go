@@ -84,7 +84,7 @@ func New(d Deps) http.Handler {
 		sso = &ssoAPI{cfg: d.OIDC, authn: authn, httpClient: d.OIDCClient}
 		authn.ssoName = d.OIDC.Name
 	}
-	users := &usersAPI{store: store, dataDir: d.DataDir}
+	users := &usersAPI{store: store, authn: authn, dataDir: d.DataDir}
 	reader := newReaderAPI(d.DB, d.DataDir)
 	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
 	if d.Metadata == nil {

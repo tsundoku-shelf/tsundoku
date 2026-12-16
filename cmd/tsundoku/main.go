@@ -271,7 +271,7 @@ func resetPassword(username string) error {
 		return err
 	}
 	pw := auth.RandomPassword()
-	if err := store.SetPassword(ctx, u.ID, pw, 0); err != nil {
+	if err := store.SetPassword(ctx, u.ID, pw, 0, true); err != nil {
 		return err
 	}
 	fmt.Printf("New password for %s: %s\nAll sessions of this user were ended. Change the password after signing in.\n", u.Username, pw)

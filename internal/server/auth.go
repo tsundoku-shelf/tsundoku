@@ -345,11 +345,14 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"user": u})
 }
 
-// changePassword needs the current password, and ends all other sessions of the user.
+// changePassword needs the current password, and ends all other sessions of the user. App
+// passwords are revoked too unless revoke_app_passwords is false.
 func (a *authAPI) changePassword(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Current string `json:"current_password"`
 		New     string `json:"new_password"`
+		// RevokeAppPasswords deletes the app passwords (OPDS, Kobo); true when omitted.
+		RevokeAppPasswords *bool `json:"revoke_app_passwords"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -362,7 +365,7 @@ func (a *authAPI) changePassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := a.store.SetPassword(r.Context(), u.ID, in.New, currentSession(r).ID); err != nil {
+	if err := a.store.SetPassword(r.Context(), u.ID, in.New, currentSession(r).ID, in.RevokeAppPasswords == nil || *in.RevokeAppPasswords); err != nil {
 		serverError(w, err)
 		return
 	}

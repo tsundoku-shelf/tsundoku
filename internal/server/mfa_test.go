@@ -117,7 +117,7 @@ func TestMFAWrongCodesEndLogin(t *testing.T) {
 func TestAdminResetsMFA(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
 	var setup struct{ Secret string }
 	json.Unmarshal(reader.mustDo("POST", "/api/v1/auth/totp", `{"current_password":"reader password"}`, 200).Body.Bytes(), &setup)
@@ -128,7 +128,7 @@ func TestAdminResetsMFA(t *testing.T) {
 		t.Errorf("user: %s", rec.Body)
 	}
 	reader.mustDo("DELETE", "/api/v1/users/2/mfa", "", http.StatusForbidden)
-	admin.mustDo("DELETE", "/api/v1/users/2/mfa", "", http.StatusNoContent)
+	admin.mustDo("DELETE", "/api/v1/users/2/mfa", `{"current_password":"correct horse battery"}`, http.StatusNoContent)
 	ts.login("reader", "reader password") // no second factor asked any more
 }
 

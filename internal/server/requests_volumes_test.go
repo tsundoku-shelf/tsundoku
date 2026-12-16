@@ -91,7 +91,7 @@ func TestVolumesStatus(t *testing.T) {
 
 func TestRequestMissing(t *testing.T) {
 	ts, admin, librarian, limited, reader := volumesFixture(t)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"trusted","password":"a long password for trusted","role":"reader","library_ids":[1],"auto_approve_requests":true}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"trusted","password":"a long password for trusted","role":"reader","library_ids":[1],"auto_approve_requests":true}`, http.StatusCreated)
 	trusted := ts.login("trusted", "a long password for trusted")
 	anon := ts.client()
 	anon.mustDo("POST", "/api/v1/series/1/request-missing", "", http.StatusUnauthorized)

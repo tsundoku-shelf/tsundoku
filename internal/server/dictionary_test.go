@@ -12,7 +12,7 @@ import (
 func TestDictionaryAPI(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
 	anon := ts.client()
 	abs, _ := filepath.Abs("../dictionary/testdata/de.jsonl")

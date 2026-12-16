@@ -123,9 +123,9 @@ func TestOrganiseAPI(t *testing.T) {
 	admin.mustDo("GET", base+"/organise?cursor=-1", "", 400)
 
 	// Roles: readers may not; a librarian only reaches their libraries.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password 123","role":"reader"}`, http.StatusCreated)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"lib","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(rid, 10)+`]}`, http.StatusCreated)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"lib2","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(mid, 10)+`]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password 123","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"lib","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(rid, 10)+`]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"lib2","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(mid, 10)+`]}`, http.StatusCreated)
 	reader, lib, lib2 := ts.login("reader", "reader password 123"), ts.login("lib", "librarian password 123"), ts.login("lib2", "librarian password 123")
 	for _, c := range []*client{reader} {
 		c.mustDo("GET", base+"/organise", "", 403)

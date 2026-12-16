@@ -126,8 +126,8 @@ func TestConversionAPI(t *testing.T) {
 	admin.mustDo("POST", "/api/v1/conversions/2/restore", "", http.StatusConflict) // no backup kept
 
 	// Roles: readers may not, librarians only see their libraries.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password 123","role":"reader"}`, http.StatusCreated)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"lib","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(rid, 10)+`]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password 123","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"lib","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(rid, 10)+`]}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password 123")
 	reader.mustDo("GET", "/api/v1/conversions", "", http.StatusForbidden)
 	reader.mustDo("POST", "/api/v1/books/1/convert", "", http.StatusForbidden)
@@ -144,7 +144,7 @@ func TestConversionAPI(t *testing.T) {
 	lib.mustDo("POST", "/api/v1/books/"+bookID(rid, "Dune.mobi")+"/convert", "", http.StatusBadRequest)
 
 	// A librarian of the managed library sees the jobs, without server paths.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"lib2","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(mid, 10)+`]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"lib2","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(mid, 10)+`]}`, http.StatusCreated)
 	lib2 := ts.login("lib2", "librarian password 123")
 	rec = lib2.mustDo("GET", "/api/v1/conversions", "", 200)
 	json.Unmarshal(rec.Body.Bytes(), &list)
@@ -281,7 +281,7 @@ func TestConversionHistoryAPI(t *testing.T) {
 	}
 
 	// Librarians see and count only their libraries.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"libb","password":"librarian password 123","role":"librarian","library_ids":[`+str(b)+`,`+str(ro)+`]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"libb","password":"librarian password 123","role":"librarian","library_ids":[`+str(b)+`,`+str(ro)+`]}`, http.StatusCreated)
 	libb := ts.login("libb", "librarian password 123")
 	p = get(libb, "")
 	if fmt.Sprint(ids(p)) != "[6 5]" || p.Counts["failed"] != 1 || p.Counts["done"] != 0 || p.Counts["queued"] != 0 {
@@ -290,7 +290,7 @@ func TestConversionHistoryAPI(t *testing.T) {
 	if p = get(libb, "?library="+str(a)); len(p.Items) != 0 || p.Counts["failed"] != 0 {
 		t.Errorf("foreign library: %v %v", ids(p), p.Counts)
 	}
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader2","password":"reader password 123","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader2","password":"reader password 123","role":"reader"}`, http.StatusCreated)
 	ts.login("reader2", "reader password 123").mustDo("POST", "/api/v1/conversions/retry-failed", "", http.StatusForbidden)
 
 	// Libraries: managed ones carry the summary, read-only ones do not; a librarian only gets their own.

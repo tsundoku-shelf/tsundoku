@@ -37,7 +37,7 @@ func manageFixture(t *testing.T, mode string) (ts *testServer, root string, admi
 		t.Fatal(err)
 	}
 	mk := func(name, role string) *client {
-		admin.mustDo("POST", "/api/v1/users", `{"username":"`+name+`","password":"a long password for `+name+`","role":"`+role+`","library_ids":[1]}`, http.StatusCreated)
+		admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"`+name+`","password":"a long password for `+name+`","role":"`+role+`","library_ids":[1]}`, http.StatusCreated)
 		return ts.login(name, "a long password for "+name)
 	}
 	return ts, root, admin, mk("librarian", "librarian"), mk("reader", "reader")
