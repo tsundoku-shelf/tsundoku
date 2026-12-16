@@ -2379,6 +2379,14 @@
     "empty": "Noch keine Bände.",
     "discard": "Verwerfen",
     "save": "Speichern",
-    "volumeN": "Band {{number}}"
+    "volumeN": "Band {{number}}",
+    "countResetPending": "Wird beim Speichern auf den Wert der Anbieter zurückgesetzt.",
+    "countManual": "Von Hand gesetzt. Der Anbieterwert kehrt mit dem Zurücksetzen wieder.",
+    "problem": {
+      "number": "Eine Bandnummer muss zwischen 0 und 10000 liegen.",
+      "duplicate": "Eine Bandnummer kommt doppelt vor.",
+      "date": "Ein Erscheinungsdatum muss wie 2019, 2019-05 oder 2019-05-17 aussehen.",
+      "count": "Die Bandanzahl muss eine ganze Zahl sein."
+    }
   }
 }

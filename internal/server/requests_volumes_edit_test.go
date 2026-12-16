@@ -14,6 +14,7 @@ type volEditRow struct {
 		Title       string   `json:"title"`
 		Authors     []string `json:"authors"`
 		ReleaseDate string   `json:"release_date"`
+		Edited      bool     `json:"edited"`
 	} `json:"owned"`
 	Provider struct {
 		Title       string   `json:"title"`
@@ -153,6 +154,9 @@ func TestVolumesEditOwnedBookBecomesManualAndLocked(t *testing.T) {
 	var locked int
 	if err := ts.db.QueryRow(`SELECT COUNT(*) FROM book_locked_fields WHERE book_id = 10 AND field IN ('title', 'authors', 'release_date')`).Scan(&locked); err != nil || locked != 3 {
 		t.Fatalf("locked: %d %v", locked, err)
+	}
+	if r := v.row(2); !r.Owned.Edited || v.row(1).Owned.Edited {
+		t.Fatalf("edited flags: %+v %+v", r.Owned, v.row(1).Owned)
 	}
 	// Nothing in the hand-kept table for an owned volume; unchanged fields are not locked.
 	var n int

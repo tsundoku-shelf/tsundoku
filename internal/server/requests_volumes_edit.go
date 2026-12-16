@@ -33,6 +33,7 @@ type volumeOwnedJSON struct {
 	Title       string   `json:"title"`
 	Authors     []string `json:"authors"`
 	ReleaseDate string   `json:"release_date"`
+	Edited      bool     `json:"edited"` // title, authors or release date were set by hand
 }
 
 // volumeValuesJSON is a title, author and release date; empty means "not set".
@@ -221,6 +222,24 @@ func (a *requestsAPI) ownedVolumes(r *http.Request, seriesID int64) (map[float64
 		}
 		if _, dup := out[n]; !dup {
 			out[n], byID[b.ID] = b, b
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	rows, err = a.db.QueryContext(r.Context(), `SELECT s.target_id FROM metadata_field_sources s JOIN books b ON b.id = s.target_id
+		WHERE s.target_type = 'book' AND b.series_id = ? AND s.kind = 'manual' AND s.field IN ('title', 'authors', 'release_date')`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if b := byID[id]; b != nil {
+			b.Edited = true
 		}
 	}
 	if err := rows.Close(); err != nil {

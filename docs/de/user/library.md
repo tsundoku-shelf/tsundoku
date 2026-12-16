@@ -45,6 +45,15 @@ Wähle eine Serie, um ihre Seite zu öffnen.
 
 ![Eine Serienseite](../../screenshots/series-paper.png)
 
+### Bände pflegen
+
+Bibliothekare und Admins pflegen die Bandliste einer Serie von Hand: **⋯ > Bände pflegen**. Das Fenster listet jeden Band mit Nummer, Titel, Autor, Erscheinungsdatum und Status; oben steht die Bandanzahl der Serie.
+
+- Eigene Eingaben sind als **Von Hand** markiert. Sie haben Vorrang vor den Angaben der Anbieter und bleiben bei jedem Metadaten-Lauf und jedem Neu-Scan erhalten. Der Pfeil neben einem Wert holt den Anbieterwert zurück.
+- Bände, die im Regal stehen, werden im Buch selbst geändert, genau wie im Metadaten-Editor: Die geänderten Felder werden manuell und gesperrt, verwaltete Bibliotheken schreiben sie in die Datei.
+- **Band hinzufügen** und **Bände bis Nr. n** legen Bände an, die kein Anbieter kennt, etwa angekündigte. Sie zählen als bekannte Bände, auch über die Bandanzahl hinaus.
+- Ein falscher Anbieter-Band (etwa ein Schuber) lässt sich über sein Menü ausblenden. Er ist dann keine Lücke und wird nicht aufgelistet; **Ausgeblendet** unten zeigt ihn wieder.
+
 ## Ein Band
 
 Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und eine Reihe von Angaben wie Autoren, Verlag, Erscheinungsdatum, Seitenzahl, Format, Dateigröße, ISBN, Sprache und Altersfreigabe.

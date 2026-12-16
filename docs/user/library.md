@@ -45,6 +45,15 @@ Select a series to open its page.
 
 ![A series page](../screenshots/series-paper.png)
 
+### Editing volumes
+
+Librarians and admins can keep the volume list of a series by hand: **⋯ > Edit volumes**. The sheet lists every volume with number, title, author, release date and status, and has the volume count of the series on top.
+
+- Values you enter are marked **By hand**. They take precedence over what providers say and survive every metadata run and rescan. The arrow next to a value brings back the provider's value.
+- Volumes that are on your shelf are edited in the book itself, exactly as in the metadata editor: the changed fields become manual and locked, and managed libraries write them into the file.
+- **Add volume** and **Volumes up to No. n** add volumes that no provider lists, for example announced ones. They count as known volumes, even beyond the volume count.
+- A wrong provider volume (a box set, say) can be hidden from its menu. It is then no gap and not listed; **Hidden** at the bottom shows it again.
+
 ## A volume
 
 Select a volume to see its details: cover, summary, genres and a row of facts such as authors, publisher, release date, page count, format, file size, ISBN, language and age rating.

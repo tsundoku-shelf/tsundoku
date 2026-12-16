@@ -2379,6 +2379,14 @@
     "empty": "No volumes yet.",
     "discard": "Discard",
     "save": "Save",
-    "volumeN": "Volume {{number}}"
+    "volumeN": "Volume {{number}}",
+    "countResetPending": "Goes back to the providers' value when you save.",
+    "countManual": "Set by hand. Resetting brings back the provider's value.",
+    "problem": {
+      "number": "A volume number must be between 0 and 10000.",
+      "duplicate": "A volume number appears twice.",
+      "date": "A release date must look like 2019, 2019-05 or 2019-05-17.",
+      "count": "The volume count must be a whole number."
+    }
   }
 }
