@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
@@ -35,9 +36,12 @@ const (
 	importEvery     = 30 * time.Second // how often the worker looks for downloads to import
 	importRetryWait = time.Minute      // wait after a failure that may pass
 	importMaxTries  = 5                // transient failures before the request fails
-	// maxExtract is the largest file taken out of a ZIP or RAR (it is held in memory).
-	maxExtract = 1 << 30
 )
+
+// maxExtract is the largest file streamed out of a ZIP, RAR or 7z onto disk. The data is never held in
+// memory, so the bound only protects the disk (a bomb with a fake size): 4 GiB leaves room for large
+// comic or audio-free ebook releases. Variable so that tests can lower it.
+var maxExtract int64 = 4 << 30
 
 // linkFile creates a hard link; replaced in tests.
 var linkFile = os.Link
@@ -831,14 +835,6 @@ func extract(c candidate, dest string) error {
 		return fail("%s is not an archive Tsundoku can open: %v", c.path, err)
 	}
 	defer a.Close()
-	files, err := a.ReadFiles([]string{c.inside}, maxExtract)
-	if err != nil {
-		return fail("Unpacking %s failed: %v", c.path, err)
-	}
-	data, ok := files[c.inside]
-	if !ok {
-		return fail("%s inside %s is empty or larger than %d MiB", c.inside, c.path, maxExtract>>20)
-	}
 	dir := filepath.Dir(dest)
 	tmp, err := os.CreateTemp(dir, ".tsundoku-import-*")
 	if err != nil {
@@ -851,8 +847,16 @@ func extract(c candidate, dest string) error {
 			os.Remove(tmp.Name())
 		}
 	}()
-	if _, err := tmp.Write(data); err != nil {
-		return writeError(dir, err)
+	if _, err := a.ExtractTo(c.inside, tmp, maxExtract); err != nil {
+		switch {
+		case errors.Is(err, media.ErrEntryTooLarge):
+			return fail("%s inside %s is larger than %d MiB", c.inside, c.path, maxExtract>>20)
+		case errors.Is(err, media.ErrEntryNotFound):
+			return fail("%s inside %s is empty or larger than %d MiB", c.inside, c.path, maxExtract>>20)
+		case errors.Is(err, fs.ErrPermission), errors.Is(err, syscall.ENOSPC):
+			return writeError(dir, err)
+		}
+		return fail("Unpacking %s failed: %v", c.path, err)
 	}
 	if err := tmp.Close(); err != nil {
 		return writeError(dir, err)

@@ -3,6 +3,7 @@ package requests
 import (
 	"context"
 	"image/color"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -648,5 +649,30 @@ func TestImportLosingTheRaceKeepsBooksThatWereThere(t *testing.T) {
 	}
 	if n := countBooks(e, libID); n != 1 {
 		t.Fatalf("%d books, want 1", n)
+	}
+}
+
+func TestImportRejectsAnOversizedArchiveEntry(t *testing.T) {
+	old := maxExtract
+	maxExtract = 1024
+	defer func() { maxExtract = old }()
+	e := newImportEnv(t)
+	_, root := e.lib("Books", "book", "managed")
+	dir := filepath.Join(e.dl, "Dune")
+	mediatest.Write(t, dir, "Dune.zip", mediatest.Zip(mediatest.File{Name: "Dune.epub", Data: epub("Dune")}))
+	r := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, dir, "usenet")
+	e.svc.ImportDue(ctx(t))
+	if r = e.get(r.ID); r.Status != StatusFailed || !strings.Contains(r.StatusDetail, "larger than") {
+		t.Fatalf("%+v", r)
+	}
+	var leftovers []string
+	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			leftovers = append(leftovers, p)
+		}
+		return nil
+	})
+	if len(leftovers) != 0 {
+		t.Fatalf("files left behind: %v", leftovers)
 	}
 }
