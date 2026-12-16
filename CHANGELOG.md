@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- Docker: the container no longer runs Tsundoku as root. It starts as root only to set the owner of `/data`, then drops to the `tsundoku` user (`PUID`/`PGID`, default 1000/1000). The compose file adds `no-new-privileges` and `cap_drop: ALL`. **Upgrading:** `/data` is chowned automatically on the first start; set `PUID`/`PGID` to the owner of your library folders so managed libraries stay writable.
+- Calibre, MuPDF and other external tools run with a minimal environment (no `TSUNDOKU_*` settings or secrets) and, where `prlimit` is available, limits for file size, CPU time and (not for Calibre) address space.
+- Added a `.dockerignore` so local builds no longer copy `data/` and `secret.key` into image layers.
+
 ### Fixed
 
 - Requests: a request cancelled while its download was being imported no longer ends up in the library. The importer checks the request again before it places files, and takes back what it placed if the cancel came during the scan.

@@ -51,10 +51,11 @@ After wrong passwords Tsundoku makes the sign-in wait; it never locks an account
 
 ## File permissions
 
-The image does not set a user, so Tsundoku runs as root inside the container. It has no `PUID`/`PGID` setting. Consequences:
+Tsundoku runs as an unprivileged user inside the container (`PUID`/`PGID`, default `1000`/`1000`, see [Installation](installation.md#running-as-a-non-root-user)). Consequences:
 
-- Files that Tsundoku creates or moves in **managed** libraries (conversions, renames, the `.tsundoku-tmp` folder) are created by root. When it rewrites an existing file (metadata write-back) it keeps that file's permissions and owner.
-- If you want Tsundoku to run as another user, Docker's `user:` option is the generic way. The project has not tested it: make sure the user can write to `/data` and to the folders of managed libraries.
+- Files that Tsundoku creates or moves in **managed** libraries (conversions, renames, the `.tsundoku-tmp` folder) belong to `PUID:PGID`. Set both to the owner of your library folders. When it rewrites an existing file (metadata write-back) it keeps that file's permissions and owner.
+- `/data` is chowned to `PUID:PGID` automatically on the first start. Library and download folders are never chowned; if "permission denied" shows up there, fix the owner on the host or change `PUID`/`PGID`.
+- With Docker's `user:` option the entrypoint does not run as root: make sure that user can write to `/data` and to the folders of managed libraries.
 - **Read only** libraries only need read access.
 - Permission errors show up in the log and, for imports, as "No permission to read ..." on the request.
 

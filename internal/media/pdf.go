@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf16"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/toolenv"
 )
 
 // mutool (MuPDF) renders PDF covers and reads the page count and info dictionary.
@@ -28,6 +30,14 @@ func mutool() string {
 	return mutoolPath
 }
 
+// mutoolCmd builds a mutool command with a minimal environment and resource limits.
+func mutoolCmd(ctx context.Context, tool string, args ...string) *exec.Cmd {
+	name, argv := toolenv.Command(tool, args, true)
+	cmd := exec.CommandContext(ctx, name, argv...)
+	cmd.Env = toolenv.Env()
+	return cmd
+}
+
 // ReadPDF reads the info dictionary, the page count and renders page 1 as the cover.
 func ReadPDF(p string) (*Meta, error) {
 	m := &Meta{}
@@ -39,10 +49,10 @@ func ReadPDF(p string) (*Meta, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	if out, err := exec.CommandContext(ctx, tool, "show", p, "trailer/Root/Pages/Count").Output(); err == nil {
+	if out, err := mutoolCmd(ctx, tool, "show", p, "trailer/Root/Pages/Count").Output(); err == nil {
 		m.PageCount, _ = strconv.Atoi(strings.TrimSpace(string(out)))
 	}
-	if out, err := exec.CommandContext(ctx, tool, "show", p, "trailer/Info").Output(); err == nil {
+	if out, err := mutoolCmd(ctx, tool, "show", p, "trailer/Info").Output(); err == nil {
 		info := parsePDFDict(out)
 		m.Title = info["Title"]
 		if a := info["Author"]; a != "" {
@@ -66,7 +76,7 @@ func ReadPDF(p string) (*Meta, error) {
 	}
 	defer os.RemoveAll(tmp)
 	out := filepath.Join(tmp, "cover.png")
-	if err := exec.CommandContext(ctx, tool, "draw", "-q", "-w", "800", "-o", out, p, "1").Run(); err == nil {
+	if err := mutoolCmd(ctx, tool, "draw", "-q", "-w", "800", "-o", out, p, "1").Run(); err == nil {
 		m.Cover, _ = os.ReadFile(out)
 	}
 	return m, nil
