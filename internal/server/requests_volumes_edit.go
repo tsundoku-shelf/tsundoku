@@ -194,7 +194,7 @@ func (a *requestsAPI) volumesEditView(r *http.Request, ref *requests.SeriesRef) 
 				row.Provider.Sources = append(row.Provider.Sources, s)
 			}
 		}
-		// The authors of the providers go into row.Provider.Author once Info.Authors exists.
+		row.Provider.Author = prov.Info.Authors[n]
 		if m, ok := man[n]; ok {
 			row.Manual = volumeValuesJSON{Title: m.Title, Author: m.Author, ReleaseDate: m.Date}
 			row.Hidden, row.Added = m.Hidden, m.Added

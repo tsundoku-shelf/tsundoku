@@ -44,7 +44,7 @@ type VolumeInfo struct {
 	// Added are the numbers staff added by hand: they count as known whatever the total says.
 	Added map[float64]bool
 	// ManualAuthors are the authors staff entered per volume (", "-separated); volumes without one are left out.
-	// The authors of the providers will join them (Info.Authors) once the providers deliver them.
+	// Authors already holds them in place of the providers' authors; ManualAuthors tells them apart.
 	ManualAuthors map[float64]string
 	// Finished is true when the metadata says the series is over. Only then are whole numbers beyond Total
 	// extra volumes; for a running series the total may simply lag behind.
@@ -416,6 +416,7 @@ func (s *Store) applyManual(ctx context.Context, seriesID int64, out *SeriesVolu
 			}
 			delete(out.Info.Titles, n)
 			delete(out.Info.Sources, n)
+			delete(out.Info.Authors, n)
 			continue
 		}
 		if m.Title != "" {
@@ -430,6 +431,10 @@ func (s *Store) applyManual(ctx context.Context, seriesID int64, out *SeriesVolu
 				out.Info.ManualAuthors = map[float64]string{}
 			}
 			out.Info.ManualAuthors[n] = m.Author
+			if out.Info.Authors == nil {
+				out.Info.Authors = map[float64]string{}
+			}
+			out.Info.Authors[n] = m.Author // the hand author wins over the providers' one
 		}
 		if m.Added {
 			if out.Info.Added == nil {
