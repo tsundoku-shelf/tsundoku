@@ -266,7 +266,7 @@ func TestSSOLinkExistingAccount(t *testing.T) {
 	}
 
 	// A provider account links to one user only.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"bob","password":"bob password 1","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"bob","password":"bob password 1","role":"reader"}`, http.StatusCreated)
 	bob := ts.login("bob", "bob password 1")
 	if to := idp.ssoSignIn(bob, "POST /api/v1/auth/oidc/link", fakeGrant{sub: "boss"}); to != "/account?sso_error=taken" {
 		t.Errorf("link taken: %s", to)

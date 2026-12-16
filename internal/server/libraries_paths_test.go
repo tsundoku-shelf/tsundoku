@@ -200,7 +200,7 @@ func TestListDirs(t *testing.T) {
 	list("?path="+base+"/file.txt", http.StatusNotFound)
 	list("?path="+base+"/missing", http.StatusNotFound)
 
-	c.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password 123","role":"reader"}`, http.StatusCreated)
+	c.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"kid","password":"kid password 123","role":"reader"}`, http.StatusCreated)
 	reader := ts.login("kid", "kid password 123")
 	reader.mustDo("GET", "/api/v1/fs/dirs", "", http.StatusForbidden)
 	if rec := reader.mustDo("GET", "/api/v1/libraries", "", 200); strings.Contains(rec.Body.String(), "paths") {

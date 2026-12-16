@@ -288,27 +288,27 @@ func TestUserManagement(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
 
-	admin.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"short","role":"reader"}`, http.StatusBadRequest)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password 123","role":"superuser"}`, http.StatusBadRequest)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password 123","role":"reader"}`, http.StatusCreated)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"KID","password":"kid password 123","role":"reader"}`, http.StatusConflict)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"kid","password":"short","role":"reader"}`, http.StatusBadRequest)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"kid","password":"kid password 123","role":"superuser"}`, http.StatusBadRequest)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"kid","password":"kid password 123","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"KID","password":"kid password 123","role":"reader"}`, http.StatusConflict)
 
 	kid := ts.login("kid", "kid password 123")
 	kid.mustDo("GET", "/api/v1/users", "", http.StatusForbidden)
-	kid.mustDo("POST", "/api/v1/users", `{"username":"x","password":"kid password 123","role":"admin"}`, http.StatusForbidden)
+	kid.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"x","password":"kid password 123","role":"admin"}`, http.StatusForbidden)
 
 	// The only admin can neither demote, disable nor delete themselves.
-	admin.mustDo("PUT", "/api/v1/users/1", `{"username":"admin","role":"reader"}`, http.StatusConflict)
-	admin.mustDo("PUT", "/api/v1/users/1", `{"username":"admin","role":"admin","disabled":true}`, http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/users/1", `{"current_password":"correct horse battery","username":"admin","role":"reader"}`, http.StatusConflict)
+	admin.mustDo("PUT", "/api/v1/users/1", `{"current_password":"correct horse battery","username":"admin","role":"admin","disabled":true}`, http.StatusBadRequest)
 	admin.mustDo("DELETE", "/api/v1/users/1", "", http.StatusBadRequest)
 
 	// Disabling a user ends their sessions at once.
-	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"kid","role":"reader","disabled":true}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"current_password":"correct horse battery","username":"kid","role":"reader","disabled":true}`, http.StatusOK)
 	kid.mustDo("GET", "/api/v1/auth/me", "", http.StatusUnauthorized)
 	ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"kid","password":"kid password 123"}`, http.StatusUnauthorized)
 
-	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"kid","role":"reader"}`, http.StatusOK)
-	admin.mustDo("POST", "/api/v1/users/2/password", `{"password":"reset by the admin"}`, http.StatusNoContent)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"current_password":"correct horse battery","username":"kid","role":"reader"}`, http.StatusOK)
+	admin.mustDo("POST", "/api/v1/users/2/password", `{"current_password":"correct horse battery","password":"reset by the admin"}`, http.StatusNoContent)
 	ts.login("kid", "reset by the admin")
 	admin.mustDo("DELETE", "/api/v1/users/2", "", http.StatusNoContent)
 	admin.mustDo("GET", "/api/v1/users/2", "", http.StatusNotFound)
@@ -373,7 +373,7 @@ func TestLibraryAccess(t *testing.T) {
 		}
 	}
 
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader"}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
 
 	// Without access to the library, it does not exist for the reader.
@@ -388,7 +388,7 @@ func TestLibraryAccess(t *testing.T) {
 	reader.mustDo("POST", "/api/v1/libraries/1/scan", "", http.StatusForbidden)
 	reader.mustDo("DELETE", "/api/v1/libraries/1", "", http.StatusForbidden)
 
-	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"reader","library_ids":[1]}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"current_password":"correct horse battery","username":"reader","role":"reader","library_ids":[1]}`, http.StatusOK)
 	rec := reader.mustDo("GET", "/api/v1/libraries/1", "", 200)
 	if strings.Contains(rec.Body.String(), "root_path") || !strings.Contains(rec.Body.String(), `"series_count":3`) {
 		t.Errorf("library for reader: %s", rec.Body)
@@ -409,20 +409,20 @@ func TestLibraryAccess(t *testing.T) {
 	if got := titles(reader); got != "Saga,Unrated,Yotsuba" {
 		t.Errorf("without age limit: %s", got)
 	}
-	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"reader","library_ids":[1],"max_age_rating":12}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"current_password":"correct horse battery","username":"reader","role":"reader","library_ids":[1],"max_age_rating":12}`, http.StatusOK)
 	if got := titles(reader); got != "Yotsuba" {
 		t.Errorf("age limit 12: %s", got)
 	}
 	var sagaID int64
 	ts.db.QueryRow(`SELECT id FROM series WHERE title = 'Saga'`).Scan(&sagaID)
 	reader.mustDo("GET", "/api/v1/series/"+strconv.FormatInt(sagaID, 10), "", http.StatusNotFound)
-	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"reader","library_ids":[1],"max_age_rating":12,"allow_unrated":true}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"current_password":"correct horse battery","username":"reader","role":"reader","library_ids":[1],"max_age_rating":12,"allow_unrated":true}`, http.StatusOK)
 	if got := titles(reader); got != "Unrated,Yotsuba" {
 		t.Errorf("age limit 12 with unrated: %s", got)
 	}
 
 	// Librarians may scan the libraries they can see.
-	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"reader","role":"librarian","library_ids":[1]}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"current_password":"correct horse battery","username":"reader","role":"librarian","library_ids":[1]}`, http.StatusOK)
 	reader.mustDo("POST", "/api/v1/libraries/1/scan", "", http.StatusAccepted)
 	ts.scans.Wait()
 }
@@ -451,7 +451,7 @@ func TestThemePreference(t *testing.T) {
 		}
 	}
 	// New accounts start with the default theme.
-	c.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password long","role":"reader"}`, http.StatusCreated)
+	c.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"kid","password":"kid password long","role":"reader"}`, http.StatusCreated)
 	if rec := ts.login("kid", "kid password long").mustDo("GET", "/api/v1/auth/me", "", 200); !strings.Contains(rec.Body.String(), `"theme":"papier"`) {
 		t.Errorf("default theme: %s", rec.Body)
 	}
@@ -555,7 +555,7 @@ func TestBookLists(t *testing.T) {
 	}
 
 	// A reader sees only books of libraries they may access.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
 	if got := ids(reader, "/api/v1/books/recent"); got != "2,3,1" {
 		t.Errorf("recent for reader: %s", got)
@@ -663,7 +663,7 @@ func TestSpotlight(t *testing.T) {
 	}
 
 	// A reader of library 1 only sees what is visible to them; others' progress does not count.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
 	want = []int64{2, 3, 4}
 	for seed, id := range want {
@@ -732,7 +732,7 @@ func TestNewVolumes(t *testing.T) {
 	if rec := admin.mustDo("GET", "/api/v1/books/new-volumes?limit=1", "", 200); !strings.Contains(rec.Body.String(), `"series_title":"A"`) {
 		t.Errorf("series_title: %s", rec.Body)
 	}
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password")
 	if got := ids(reader, "/api/v1/books/new-volumes"); got != "8,7" {
 		t.Errorf("reader: %s", got)

@@ -49,7 +49,7 @@ func readerFixture(t *testing.T) (ts *testServer, admin, reader *client, dir str
 		exec(`INSERT INTO books (id, series_id, library_id, path, format, title, size_bytes) VALUES (?, ?, ?, ?, ?, ?, 1)`,
 			i+1, b.series, b.lib, b.path, b.format, "Book "+b.format)
 	}
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password","role":"reader","library_ids":[1]}`, http.StatusCreated)
 	reader = ts.login("reader", "reader password")
 	return
 }

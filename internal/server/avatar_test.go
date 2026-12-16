@@ -138,7 +138,7 @@ func TestAvatarUploadAndServe(t *testing.T) {
 	}
 
 	// Another signed-in user may fetch it, an anonymous visitor may not.
-	c.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password long","role":"reader"}`, http.StatusCreated)
+	c.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"kid","password":"kid password long","role":"reader"}`, http.StatusCreated)
 	ts.login("kid", "kid password long").mustDo("GET", url, "", 200)
 	ts.client().mustDo("GET", url, "", http.StatusUnauthorized)
 
@@ -194,7 +194,7 @@ func TestAvatarUploadRejects(t *testing.T) {
 func TestDeleteUserRemovesAvatar(t *testing.T) {
 	ts := newTestServer(t)
 	c := ts.admin()
-	rec := c.mustDo("POST", "/api/v1/users", `{"username":"kid","password":"kid password long","role":"reader"}`, http.StatusCreated)
+	rec := c.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"kid","password":"kid password long","role":"reader"}`, http.StatusCreated)
 	var u avatarUser
 	if err := json.Unmarshal(rec.Body.Bytes(), &u); err != nil {
 		t.Fatal(err)
