@@ -530,6 +530,7 @@ func TestCoversAndVolumes(t *testing.T) {
 	defer srv.Close()
 
 	e := newEnv(t)
+	e.svc.AllowPrivateHosts = true // the stub servers listen on loopback
 	e.series(1, "Berserk", 1)
 	exec(t, e.db, `INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes, has_cover) VALUES
 		(1, 1, 1, '/m/1', 'cbz', 'Berserk v01', 1, 1, 0),
@@ -609,6 +610,7 @@ func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
 	defer srv.Close()
 
 	e := newEnv(t)
+	e.svc.AllowPrivateHosts = true // the stub servers listen on loopback
 	exec(t, e.db, `INSERT INTO books (id, library_id, path, format, title, size_bytes, isbn, year) VALUES
 		(1, 2, '/b/1.epub', 'epub', 'Working title', 1, '3-16-148410-X', 2001)`)
 	e.series(1, "Cover Series", 2) // a series without any volume cover
@@ -659,6 +661,7 @@ func TestSeriesCoverFromProviderWhenNothingElse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(img.Bytes()) }))
 	defer srv.Close()
 	e := newEnv(t)
+	e.svc.AllowPrivateHosts = true // the stub servers listen on loopback
 	e.series(1, "Berserk", 1)
 	md := berserk()
 	md.CoverURLs = []string{srv.URL + "/series.png"}
@@ -681,6 +684,7 @@ func TestSeriesBannerFromProvider(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1); w.Write(img.Bytes()) }))
 	defer srv.Close()
 	e := newEnv(t)
+	e.svc.AllowPrivateHosts = true // the stub servers listen on loopback
 	e.series(1, "Berserk", 1)
 	md := berserk()
 	md.BannerURL = srv.URL + "/banner.png"
@@ -702,6 +706,33 @@ func TestSeriesBannerFromProvider(t *testing.T) {
 	}
 }
 
+// A picture URL from a provider response that points at a private address is not downloaded (SSRF guard).
+func TestBackgroundPicturesRefusePrivateAddresses(t *testing.T) {
+	var img bytes.Buffer
+	png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 40, 10)))
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1); w.Write(img.Bytes()) }))
+	defer srv.Close()
+	e := newEnv(t) // AllowPrivateHosts stays false
+	e.series(1, "Berserk", 1)
+	md := berserk()
+	md.BannerURL = srv.URL + "/banner.png"
+	md.CoverURLs = []string{srv.URL + "/cover.png"}
+	e.enable(metadatatest.New("anilist").AddSeries(md))
+	e.start()
+	e.svc.AfterScan(context.Background(), 1)
+	e.idle()
+	if hits.Load() != 0 {
+		t.Errorf("private host contacted %d times", hits.Load())
+	}
+	if _, err := os.Stat(library.SeriesBannerPath(e.dir, 1)); err == nil {
+		t.Error("banner stored from a private address")
+	}
+	if _, err := os.Stat(library.SeriesCoverPath(e.dir, 1)); err == nil {
+		t.Error("cover stored from a private address")
+	}
+}
+
 // Kitsu (a banner finder) fills in when the matched provider has no picture, replaces a generated one, and never touches
 // an upload or a picture file.
 func TestSeriesBannerFromBannerFinder(t *testing.T) {
@@ -710,6 +741,7 @@ func TestSeriesBannerFromBannerFinder(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(img.Bytes()) }))
 	defer srv.Close()
 	e := newEnv(t)
+	e.svc.AllowPrivateHosts = true // the stub servers listen on loopback
 	e.series(1, "Berserk", 1)
 	e.series(2, "Berserk Two", 1)
 	exec(t, e.db, `UPDATE series SET banner_source = 'generated', banner_url = 'gen:1:1:1', banner_version = 5 WHERE id = 1`)

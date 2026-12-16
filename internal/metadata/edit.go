@@ -10,6 +10,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -789,10 +790,58 @@ func (s *Service) SearchProviders(ctx context.Context, t Target) ([]ProviderRef,
 	return out, nil
 }
 
-// isNonPublicIP reports loopback, private, link-local, unspecified and multicast addresses.
+// nonPublicPrefixes are the IANA special-purpose ranges (beyond what net.IP reports) that must not be
+// reachable from a server-side download. IPv4 ranges are matched against the plain IPv4 form.
+var nonPublicPrefixes = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range []string{
+		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24",
+		"203.0.113.0/24", "240.0.0.0/4",
+		"100::/64", "2001::/32", "2001:db8::/32", "fec0::/10",
+	} {
+		out = append(out, netip.MustParsePrefix(p))
+	}
+	return out
+}()
+
+var (
+	nat64Prefix = netip.MustParsePrefix("64:ff9b::/96")
+	sixToFour   = netip.MustParsePrefix("2002::/16")
+)
+
+// isNonPublicIP reports addresses a download must not reach: loopback, private, link-local, unspecified and
+// multicast ones, the IANA special-purpose ranges (CGNAT, documentation, benchmarking, reserved, site-local,
+// Teredo, ...), and IPv6 forms that embed an IPv4 address (IPv4-mapped, NAT64, 6to4) when that IPv4 address is
+// itself non-public. An address that cannot be parsed counts as non-public.
 func isNonPublicIP(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsUnspecified() || ip.IsMulticast()
+	a, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return true
+	}
+	return nonPublicAddr(a.Unmap())
+}
+
+func nonPublicAddr(a netip.Addr) bool {
+	a = a.Unmap()
+	if a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() ||
+		a.IsUnspecified() || a.IsMulticast() || a.IsInterfaceLocalMulticast() {
+		return true
+	}
+	for _, p := range nonPublicPrefixes {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	if a.Is6() {
+		b := a.As16()
+		switch {
+		case nat64Prefix.Contains(a):
+			return nonPublicAddr(netip.AddrFrom4([4]byte(b[12:16])))
+		case sixToFour.Contains(a):
+			return nonPublicAddr(netip.AddrFrom4([4]byte(b[2:6])))
+		}
+	}
+	return false
 }
 
 func publicHost(ctx context.Context, host string) error {
