@@ -54,6 +54,7 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/series/{id}/banner", a.seriesBanner)
 	r.Get("/libraries/{id}/items", a.listItems)
 	r.Get("/libraries/{id}/authors", a.listAuthors)
+	r.Get("/authors", a.listAllAuthors)
 	r.Get("/authors/{id}", a.getAuthor)
 	r.Get("/authors/{id}/portrait", a.authorPortrait)
 	r.With(requireRole(auth.RoleLibrarian)).Post("/authors/{id}/portrait", a.uploadAuthorPortrait)

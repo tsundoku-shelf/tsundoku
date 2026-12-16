@@ -16,7 +16,7 @@ Select **Library** to see all your libraries as shelves, one row per library. Th
 
 - Series stand as bundles of spines, standalone volumes face out. A small tag under an item tells whether it is new, started or read.
 - If you have libraries of more than one kind, the **Media type** switch (**All**, **Books**, **Manga**, **Comics**) narrows the shelves down.
-- Inside a library, the **View** switch changes between **Shelf** and **Authors** (when the library has authors).
+- The **View** switch changes between **Shelf** and **Authors** (when there are authors), both on this page and inside a single library. On this page the **Authors** view lists the authors of all your libraries, each one once with the numbers added up, and follows the **Media type** switch.
 - The **Authors** view lists authors with a letter index (**Jump to a letter**). Select an author for a page with their portrait, biography and all their works in your libraries.
 
 ## Sorting

@@ -59,6 +59,14 @@ export function libraryAuthorsQuery(id: number) {
   }
 }
 
+/** Authors of all libraries the user may see (of one kind, if given), each author once, sorted by sort name by the server. */
+export function allAuthorsQuery(kind?: 'book' | 'manga' | 'comic') {
+  return {
+    queryKey: ['authors', kind ?? 'all'] as const,
+    queryFn: async (): Promise<AuthorSummary[]> => (await api<Paged<AuthorSummary>>('GET', kind ? `/authors?kind=${kind}` : '/authors')).items,
+  }
+}
+
 export function authorQuery(id: number) {
   return { queryKey: ['author', id] as const, queryFn: () => api<AuthorPageData>('GET', `/authors/${id}`), retry: false }
 }
