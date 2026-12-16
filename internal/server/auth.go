@@ -242,7 +242,7 @@ func (a *authAPI) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Password-only login is complete; with a second factor the counter is reset in finishMFA.
-	a.guard.Succeed(u.Username)
+	a.guard.Succeed(u.Username, remoteIP(r))
 	a.startSession(w, r, u, persistent, http.StatusOK)
 }
 
