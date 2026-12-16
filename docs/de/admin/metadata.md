@@ -44,6 +44,10 @@ Ist ein Anbieter ausgelastet oder nicht erreichbar, wartet Tsundoku und versucht
 
 Findet Tsundoku mehrere plausible Treffer für eine Reihe oder einen Band, rät es nicht. Diese Einträge warten in der **Prüfliste** (**Zur Prüfung**), erreichbar von der Bibliotheksseite und von der Admin-Seite Metadaten. Bibliothekare und Admins können je Eintrag den besten Treffer **Bestätigen**, einen anderen Kandidaten wählen (**Diesen nehmen**), **Von Hand suchen** oder sagen: **Nicht dieser**. Siehe [Matching in der Referenz](../../metadata.md#matching) (englisch).
 
+## Felder einzeln übernehmen
+
+Bibliothekare und Admins entscheiden feldweise. Nach **Zuordnen** und einem gewählten Treffer listet das Fenster **Vergleichen und übernehmen** für jedes Feld, das der Anbieter liefert, deinen aktuellen Wert neben dem des Anbieters, mit einem Kästchen je Feld. Übernommen werden nur die angehakten Felder. Die übrigen bleiben, wie sie sind, auch bei der nächsten Aktualisierung und auch, wenn sie leer sind. Die Lupe neben einem Feld im Bearbeiten-Fenster fragt alle Anbieter nur nach diesem Feld und listet die gefundenen Werte, mit den Anbietern, die sich einig sind; **Übernehmen** schreibt nur dieses Feld. Ein **Zurücksetzen** (Pfeil) gibt ein Feld wieder für die Anbieter frei. Einzelheiten: [Vergleichen und übernehmen](../../metadata.md#editing-by-hand) (englisch).
+
 ## Metadaten in Dateien schreiben
 
 Nur Bibliotheken im Modus **Verwalten** werden beschrieben; Bibliotheken im Modus **Nur lesen** werden nie angefasst.

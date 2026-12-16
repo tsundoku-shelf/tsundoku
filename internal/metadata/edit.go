@@ -28,6 +28,14 @@ const (
 	KindProvider = "provider"
 	KindNFO      = "nfo"
 	KindManual   = "manual"
+	// KindPick is a provider value the person chose by hand (compare sheet, field search). The row's
+	// provider is that provider. Providers never overwrite it, like a manual value; the origin shown
+	// is the provider.
+	KindPick = "pick"
+	// KindKeep records that the person declined a provider value and kept the current one, also for a
+	// field that is empty: it stays empty. The row's provider is the previous owner of the value, or "".
+	// Providers never overwrite it.
+	KindKeep = "keep"
 	// OriginFile is the origin shown for a value without a row: the scanner wrote it (embedded
 	// metadata, folder or file name).
 	OriginFile = "file"
@@ -480,7 +488,7 @@ type View struct {
 	SeriesTitle      string // books: the title of their series, "" if none
 	Values           Fields
 	ReadingDirection string
-	// Origins: "file", "nfo", "manual" or a provider ID for every field with a value.
+	// Origins: "file", "nfo", "manual" or a provider ID (also for a value that was picked by hand) for every field with a value.
 	Origins map[Field]string
 	Locked  map[Field]bool
 }
@@ -526,7 +534,11 @@ func originOf(st *entryState, f Field, hasValue bool) string {
 		}
 		return p
 	}
-	if k := st.Kinds[f]; k != "" {
+	switch k := st.Kinds[f]; k {
+	case "":
+	case KindPick, KindKeep:
+		return cmp.Or(st.RowProviders[f], OriginFile)
+	default:
 		return k
 	}
 	return OriginFile
@@ -637,51 +649,71 @@ const MaxCoverBytes = 10 << 20
 // SetCoverImage stores an uploaded image (JPEG, PNG or WebP) as the cover. The cover becomes a
 // manual value that providers do not replace.
 func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) error {
+	c, err := prepareCover(t, data)
+	if err != nil {
+		return err
+	}
+	err = s.inTx(ctx, func(tx *sql.Tx) error { return s.storeCover(ctx, tx, t, c, "", KindManual) })
+	if err == nil && t.Type == TargetBook { // the series cover is not part of any file
+		s.queueWriteback(ctx, t)
+	}
+	return err
+}
+
+// preparedCover is an image checked and scaled, ready to be stored in a transaction.
+type preparedCover struct {
+	data, thumb []byte
+	color       string
+}
+
+// prepareCover checks an image and makes its thumbnail.
+func prepareCover(t Target, data []byte) (*preparedCover, error) {
 	if len(data) > MaxCoverBytes {
-		return bad("cover", "the image is too large (at most %d MiB)", MaxCoverBytes>>20)
+		return nil, bad("cover", "the image is too large (at most %d MiB)", MaxCoverBytes>>20)
 	}
 	if !IsImage(data) {
-		return bad("cover", "the cover must be a JPEG, PNG or WebP image")
+		return nil, bad("cover", "the cover must be a JPEG, PNG or WebP image")
 	}
 	thumb, err := media.Thumbnail(data)
 	if err != nil {
-		return bad("cover", "the image cannot be read")
+		return nil, bad("cover", "the image cannot be read")
 	}
+	c := &preparedCover{data: data, thumb: thumb}
+	if t.Type == TargetBook {
+		c.color = media.DominantColor(thumb)
+	}
+	return c, nil
+}
+
+// storeCover writes a prepared cover and marks the field with the given kind (and provider).
+func (s *Service) storeCover(ctx context.Context, tx *sql.Tx, t Target, c *preparedCover, provider, kind string) error {
 	dst := library.BookCoverPath(s.DataDir, t.ID)
 	if t.Type == TargetSeries {
 		dst = library.SeriesCoverPath(s.DataDir, t.ID)
 	}
 	set := `cover_url = NULL`
-	if t.Type == TargetBook {
-		set += `, has_cover = 1, cover_color = ?, updated_at = datetime('now')`
-	}
 	args := []any{}
 	if t.Type == TargetBook {
-		args = append(args, media.DominantColor(thumb))
+		set += `, has_cover = 1, cover_color = ?, updated_at = datetime('now')`
+		args = append(args, c.color)
 	}
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, append(args, t.ID)...)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrTargetGone
-		}
-		if err := markSource(ctx, tx, t, FieldCover, "", KindManual); err != nil {
-			return err
-		}
-		if err := media.WriteFileAtomic(dst, thumb); err != nil {
-			return err
-		}
-		if t.Type == TargetBook {
-			return storeOriginalCover(s.DataDir, t.ID, data)
-		}
-		return nil
-	})
-	if err == nil && t.Type == TargetBook { // the series cover is not part of any file
-		s.queueWriteback(ctx, t)
+	res, err := tx.ExecContext(ctx, `UPDATE `+tableOf(t.Type)+` SET `+set+` WHERE id = ?`, append(args, t.ID)...)
+	if err != nil {
+		return err
 	}
-	return err
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTargetGone
+	}
+	if err := markSource(ctx, tx, t, FieldCover, provider, kind); err != nil {
+		return err
+	}
+	if err := media.WriteFileAtomic(dst, c.thumb); err != nil {
+		return err
+	}
+	if t.Type == TargetBook {
+		return storeOriginalCover(s.DataDir, t.ID, c.data)
+	}
+	return nil
 }
 
 // SetCoverURL downloads a candidate's cover (see FetchImage) and stores it like an upload.
@@ -832,6 +864,16 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	if err != nil {
 		return nil, err
 	}
+	query, err := s.searchQuery(ctx, t, info, q)
+	if err != nil {
+		return nil, err
+	}
+	return s.searchProvider(ctx, a, t, query)
+}
+
+// searchQuery is the query of a manual search: q is what the person typed, empty means the query the
+// matcher would use.
+func (s *Service) searchQuery(ctx context.Context, t Target, info *targetInfo, q string) (Query, error) {
 	if info.Query.Language == "" {
 		// Nothing known about the entry: the language the person uses (see WithLanguage).
 		info.Query.Language = LanguageFrom(ctx)
@@ -839,7 +881,7 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	query := info.Query
 	if q = strings.TrimSpace(q); q != "" {
 		if utf8.RuneCountInString(q) > 200 {
-			return nil, bad("q", "the search text is too long")
+			return Query{}, bad("q", "the search text is too long")
 		}
 		query = Query{MediaType: info.Media, Title: q, Language: info.Query.Language, ISBN: NormalizeISBN(q),
 			// What the library knows about the entry holds whatever the person typed.
@@ -859,6 +901,12 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 			}
 		}
 	}
+	return query, nil
+}
+
+// searchProvider asks one provider for candidates and scores them against the query, best first.
+func (s *Service) searchProvider(ctx context.Context, a Active, t Target, query Query) ([]Candidate, error) {
+	var err error
 	caps := a.Info.Capabilities
 	var found []Candidate
 	if t.Type == TargetSeries {
@@ -884,7 +932,7 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	}
 	out := make([]Candidate, 0, len(found))
 	for _, c := range found {
-		c.Provider = provider
+		c.Provider = a.Info.ID
 		c.rate(query, false)
 		if r := []rune(c.Summary); len(r) > 300 {
 			c.Summary = strings.TrimSpace(string(r[:300])) + "…"

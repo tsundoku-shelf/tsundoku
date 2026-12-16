@@ -34,6 +34,9 @@ func (a *metadataAPI) editRoutes(lib chi.Router) {
 		lib.Post(p+"/reset/{field}", a.resetField(typ))
 		lib.Get(p+"/search", a.search(typ))
 		lib.Get(p+"/candidate", a.candidate(typ))
+		lib.Get(p+"/proposal", a.proposal(typ))
+		lib.Post(p+"/apply", a.applyPicks(typ))
+		lib.Get(p+"/field-search", a.fieldSearch(typ))
 		cover := strings.TrimSuffix(p, "/metadata") + "/cover"
 		lib.Put(cover, a.putCover(typ))
 		lib.Get(p+"/candidate-cover", a.candidateCover(typ))
@@ -453,6 +456,101 @@ func (a *metadataAPI) candidate(typ metadata.TargetType) http.HandlerFunc {
 		}
 		w.Header().Set("Cache-Control", "private, max-age=300")
 		writeJSON(w, http.StatusOK, withCoverProxy(t, []metadata.Candidate{*c})[0])
+	}
+}
+
+// proposalJSON is what a provider record offers for an entry, in the shapes of the entry's own values.
+type proposalJSON struct {
+	Provider     string         `json:"provider"`
+	ProviderName string         `json:"provider_name"`
+	ExternalID   string         `json:"external_id"`
+	Values       map[string]any `json:"values"`
+	SummaryKind  string         `json:"summary_kind"`
+	CoverURL     string         `json:"cover_url"`
+}
+
+// proposal returns the values a provider record offers (provider and id in the query), for the compare
+// sheet: the same keys and shapes as the values of the entry, only for fields with a value.
+func (a *metadataAPI) proposal(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		q := r.URL.Query()
+		p, err := a.svc.Proposal(metadata.WithLanguage(r.Context(), q.Get("lang")), t, q.Get("provider"), q.Get("id"))
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		out := proposalJSON{Provider: p.Provider, ProviderName: p.ProviderName, ExternalID: p.ExternalID,
+			Values: map[string]any{}, SummaryKind: p.SummaryKind(), CoverURL: p.Fields.Cover}
+		for _, f := range metadata.Pickable(typ) {
+			if f == metadata.FieldCover {
+				if p.Fields.Cover != "" {
+					out.Values["cover"] = true
+				}
+			} else if v := metadata.FieldValue(&p.Fields, f); v != nil {
+				out.Values[string(f)] = v
+			}
+		}
+		w.Header().Set("Cache-Control", "private, max-age=300")
+		writeJSON(w, http.StatusOK, out)
+	}
+}
+
+// applyPicks takes fields from a provider record and keeps others, see metadata.Service.Apply; the
+// answer is the entry like GET.
+func (a *metadataAPI) applyPicks(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		var in metadata.ApplyRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := a.svc.Apply(metadata.WithLanguage(r.Context(), r.URL.Query().Get("lang")), t, in); err != nil {
+			metadataError(w, err)
+			return
+		}
+		e, err := a.entryView(r, t)
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, e)
+	}
+}
+
+// fieldSearch asks the providers for one field of the entry and groups equal values.
+func (a *metadataAPI) fieldSearch(typ metadata.TargetType) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		t := metadata.Target{Type: typ, ID: id}
+		if !a.canSeeTarget(w, r, t) {
+			return
+		}
+		q := r.URL.Query()
+		res, err := a.svc.SearchField(metadata.WithLanguage(r.Context(), q.Get("lang")), t, metadata.Field(q.Get("field")), q.Get("q"), q.Get("provider"))
+		if err != nil {
+			metadataError(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, res)
 	}
 }
 

@@ -353,19 +353,17 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 	var banner bannerSource
 	var knownTitles []string // titles the providers gave the series, for the banner lookup below
 	for _, a := range use {
-		var f Fields
-		var common *Common
-		if isSeries {
-			md, err := a.Provider.GetSeries(WithLanguage(ctx, preferredLanguage(ctx, s.DB, info)), a.externalID)
-			if err := s.fetchError(ctx, a, t, err); errors.Is(err, errSkip) {
-				continue
-			} else if err != nil {
-				return err
-			}
-			if md == nil {
-				continue
-			}
-			f, common = md.Fields(), &md.Common
+		rec, err := s.fetchRecord(ctx, a.Active, info, a.externalID)
+		if err := s.fetchError(ctx, a, t, err); errors.Is(err, errSkip) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if rec == nil {
+			continue
+		}
+		f, common := rec.Fields, rec.Common
+		if md := rec.Series; md != nil {
 			knownTitles = append(append(knownTitles, md.Title, md.OriginalTitle), md.AltTitles...)
 			if banner.url == "" && md.BannerURL != "" {
 				banner = bannerSource{provider: a.Info.ID, url: md.BannerURL}
@@ -373,17 +371,6 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			if len(md.Volumes) > 0 {
 				vols = append(vols, providerVolumes{provider: a.Info.ID, series: md.Title, list: md.Volumes})
 			}
-		} else {
-			md, err := a.Provider.GetBook(ctx, a.externalID)
-			if err := s.fetchError(ctx, a, t, err); errors.Is(err, errSkip) {
-				continue
-			} else if err != nil {
-				return err
-			}
-			if md == nil {
-				continue
-			}
-			f, common = md.Fields(), &md.Common
 		}
 		for k, v := range common.ExternalIDs {
 			if k = strings.ToLower(strings.TrimSpace(k)); k != "" && v != "" && extIDs[k] == "" {

@@ -54,6 +54,14 @@ Librarians and admins can keep the volume list of a series by hand: **⋯ > Edit
 - **Add volume** and **Volumes up to No. n** add volumes that no provider lists, for example announced ones. They count as known volumes, even beyond the volume count.
 - A wrong provider volume (a box set, say) can be hidden from its menu. It is then no gap and not listed; **Hidden** at the bottom shows it again.
 
+### Taking provider values field by field
+
+Librarians and admins can choose which values to take from a provider instead of letting it fill only the empty fields.
+
+- **Compare and take.** In the metadata editor, **Identify** searches the providers. **Take this hit** opens a sheet that lists every field the provider offers: your current value, an arrow and the new one, each with a checkbox. **Only differences** hides fields that are equal already; **All fields** shows them. **Only empty**, **All** and **None** set the checkboxes quickly. Fields that are empty or came from a provider are checked at first; values from your files or your own edits are not. A locked field cannot be checked until you unlock it. For lists such as genres you can **Replace** or **Add** to the current entries. **Take** applies the checked fields; the others stay as they are, also at the next refresh.
+- **Search one field.** The magnifier next to a field in the editor asks all providers for just this field, for example the year or the summary. Equal values are combined, and the card shows which providers agree. **Take** writes only this field and nothing else.
+- A value you took shows the provider's name as its origin and is not replaced by later refreshes. The arrow next to the field brings it back under the providers' control.
+
 ## A volume
 
 Select a volume to see its details: cover, summary, genres and a row of facts such as authors, publisher, release date, page count, format, file size, ISBN, language and age rating.

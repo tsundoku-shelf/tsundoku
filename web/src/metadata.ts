@@ -288,3 +288,50 @@ export function identifyPrefill(title: string, seriesTitle?: string, number?: nu
   const m = /(\d{1,4}(?:[.,]\d)?)\D*$/.exec(title)
   return m ? `${s} ${m[1].replace(',', '.')}` : s
 }
+
+/** GET .../metadata/proposal: what a provider's record would write into each field of the entry. */
+export type Proposal = {
+  provider: string
+  provider_name: string
+  external_id: string
+  /** Same keys and shapes as `values` of the entry view; only fields the provider has a value for. */
+  values: Record<string, unknown>
+  summary_kind: 'plot' | 'blurb' | ''
+  cover_url: string
+}
+
+export function proposalQuery(type: TargetType, id: number, provider: string, externalId: string) {
+  return {
+    queryKey: ['metadata', 'proposal', type, id, provider, externalId],
+    queryFn: () => api<Proposal>('GET', `${base(type, id)}/metadata/proposal?provider=${encodeURIComponent(provider)}&id=${encodeURIComponent(externalId)}`),
+    staleTime: 10 * 60_000,
+    retry: false,
+  }
+}
+
+/** POST .../metadata/apply: the fields to take (with the list mode), the fields to keep as they are. */
+export type ApplyBody = {
+  provider: string
+  external_id: string
+  take: { field: string; mode?: 'replace' | 'add' }[]
+  keep?: string[]
+  match: boolean
+}
+
+export const applyProposal = (type: TargetType, id: number, body: ApplyBody) => api<MetadataEntry>('POST', `${base(type, id)}/metadata/apply`, body)
+
+export type FieldSource = { provider: string; provider_name: string; external_id: string; title: string; score: number; language?: string }
+export type FieldGroup = { value: unknown; summary_kind?: 'plot' | 'blurb' | ''; sources: FieldSource[]; providers: number; best_score: number; same_as_current: boolean }
+export type FieldSearchResult = {
+  field: string
+  current?: { value?: unknown; origin?: string }
+  groups: FieldGroup[]
+  asked: number
+  failed?: { provider: string; provider_name: string; error: string }[]
+}
+
+/** Fields the field search (the magnifier of the edit form) can ask for. */
+export const SEARCHABLE: Record<TargetType, string[]> = {
+  series: ['summary', 'original_title', 'alt_titles', 'publisher', 'year', 'status', 'total_volumes', 'genres', 'tags', 'authors', 'age_rating', 'language'],
+  book: ['summary', 'publisher', 'release_date', 'year', 'isbn', 'page_count', 'authors', 'age_rating', 'language'],
+}

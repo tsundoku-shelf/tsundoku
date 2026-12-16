@@ -10,6 +10,7 @@ import { useOnce } from '../useOnce'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { CandidateRow } from './CandidateDetails'
+import { CompareSheet } from './CompareSheet'
 
 const ALL = 'all'
 
@@ -27,6 +28,7 @@ export function IdentifyDialog({
   onClose,
   onCover,
   onChosen,
+  onUnlocked,
 }: {
   type: TargetType
   id: number
@@ -40,6 +42,8 @@ export function IdentifyDialog({
   onCover?: (entry: MetadataEntry) => void
   /** Called after a candidate was taken as the match. */
   onChosen?: (c: Candidate, providerName: string) => void
+  /** Called when a lock was released in the compare sheet. */
+  onUnlocked?: (field: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
@@ -48,6 +52,8 @@ export function IdentifyDialog({
   const [text, setText] = useState(() => identifyPrefill(title, seriesTitle, number))
   const [submitted, setSubmitted] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  // The hit whose fields are being compared.
+  const [comparing, setComparing] = useState<Candidate | null>(null)
   const once = useOnce()
   const searching = useRef(false)
   const names = new Map(providers.map((p) => [p.id, p.name]))
@@ -105,14 +111,6 @@ export function IdentifyDialog({
       void qc.invalidateQueries({ queryKey: ['book'] })
     }, ms)
   }
-  const choose = useMutation({
-    mutationFn: (c: Candidate) => api('POST', `${base(type, id)}/metadata/match`, { provider: c.provider, action: 'set', external_id: c.external_id }),
-    onSuccess: (_m, c) => {
-      done()
-      onChosen?.(c, names.get(c.provider) ?? c.provider)
-      onClose()
-    },
-  })
   const cover = useMutation({
     mutationFn: (c: Candidate) => api<MetadataEntry>('PUT', `${base(type, id)}/cover`, { provider: c.provider, url: c.cover_url }),
     onSuccess: (entry) => {
@@ -137,9 +135,9 @@ export function IdentifyDialog({
     if (submitted === q) void Promise.all(results.map((r) => r.refetch())).finally(() => { searching.current = false })
     else setSubmitted(q)
   }
-  const picking = choose.isPending || cover.isPending
+  const picking = cover.isPending
   const pick = (fn: () => Promise<unknown>) => { if (!picking) once(() => fn().catch(() => undefined)) }
-  const failure = choose.error ?? cover.error ?? (active.length === 1 ? results[0]?.error : null)
+  const failure = cover.error ?? (active.length === 1 ? results[0]?.error : null)
 
   return (
     <Sheet open title={t('metadata.identify.title')} subtitle={seriesTitle && !title.toLowerCase().includes(seriesTitle.toLowerCase()) ? `${seriesTitle} · ${title}` : title} onClose={onClose} stacked className="identify">
@@ -201,8 +199,7 @@ export function IdentifyDialog({
                 stacked
                 prefetch={type === 'series' && (i < 3 || detailState.has(c)) && !providers.find((p) => p.id === c.provider)?.scraper}
                 actions={
-                  <button type="button" className="btn primary small" disabled={picking} onClick={() => pick(() => choose.mutateAsync(c))}>
-                    {choose.isPending && choose.variables === c && <Spinner />}
+                  <button type="button" className="btn primary small" disabled={picking} onClick={() => setComparing(c)}>
                     {t('metadata.identify.use')}
                   </button>
                 }
@@ -214,8 +211,7 @@ export function IdentifyDialog({
                         {t('metadata.identify.useCover')}
                       </button>
                     )}
-                    <button type="button" className="btn primary" disabled={picking} onClick={() => { close(); pick(() => choose.mutateAsync(c)) }}>
-                      {choose.isPending && choose.variables === c && <Spinner />}
+                    <button type="button" className="btn primary" disabled={picking} onClick={() => { close(); setComparing(c) }}>
                       {t('metadata.identify.use')}
                     </button>
                   </>
@@ -226,6 +222,22 @@ export function IdentifyDialog({
             </motion.li>
           ))}
         </ul>
+      )}
+      {comparing && (
+        <CompareSheet
+          type={type}
+          id={id}
+          title={title}
+          candidate={comparing}
+          provider={names.get(comparing.provider) ?? comparing.provider}
+          onClose={() => setComparing(null)}
+          onUnlocked={onUnlocked}
+          onApplied={() => {
+            done()
+            onChosen?.(comparing, names.get(comparing.provider) ?? comparing.provider)
+            onClose()
+          }}
+        />
       )}
       {noneHasVolumes && !fetching && <p className="muted small">{t('metadata.identify.noVolumes')}</p>}
       {type === 'series' && !fetching && !noneHasVolumes && hidden > 0 && (

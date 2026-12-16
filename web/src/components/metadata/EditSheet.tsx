@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, ApiError, apiUpload, type BookFile, type DupFinding } from '../../api'
 import { DuplicateCoverBookSheet } from '../DuplicateCovers'
-import { base as apiBase, bustCover, entryKey, useEntry, type MetadataEntry, type TargetType } from '../../metadata'
+import { base as apiBase, bustCover, entryKey, SEARCHABLE, useEntry, type MetadataEntry, type TargetType } from '../../metadata'
 import { errorText } from '../../pages/errors'
 import '../../pages/conversions.css'
 import { Spinner } from '../busy'
@@ -20,6 +20,7 @@ import { FieldRow, FreshMark, Origin } from './FieldRow'
 import { MatchProgress, type MatchResult, type MatchRun } from './MatchProgress'
 import { applyPatch, diff, GROUPS, toForm, validate, type Form, type FormValue } from './form'
 import { CoverPicker } from './CoverPicker'
+import { FieldSearchSheet } from './FieldSearchSheet'
 import { IdentifyDialog } from './IdentifyDialog'
 
 /**
@@ -49,10 +50,13 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
   const cached = qc.getQueryData<MetadataEntry>(key) ?? initial
   const [baseForm, setBase] = useState<Form>(() => toForm(type, initial))
   const [form, setForm] = useState<Form>(() => toForm(type, initial))
-  const baseLocked = initial.locked
+  const [baseLocked, setBaseLocked] = useState<string[]>(initial.locked)
   const [locked, setLocked] = useState<string[]>(initial.locked)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [identify, setIdentify] = useState(false)
+  // The field whose search is open, and the fields a single take has just filled (field -> provider name).
+  const [searching, setSearching] = useState<string | null>(null)
+  const [taken, setTaken] = useState<Record<string, string>>({})
   const [covers, setCovers] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [run, setRun] = useState<MatchRun | null>(null)
@@ -163,6 +167,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
     invalidate()
   }
   const freshOf = (f: string) => {
+    if (taken[f]) return taken[f]
     const o = result?.entry.origins[f]
     return run && result?.all.includes(f) && o && !['file', 'nfo', 'manual'].includes(o) ? run.providerName : undefined
   }
@@ -266,6 +271,7 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
                     resetting={reset.isPending}
                     error={errors[d.name]}
                     fresh={freshOf(d.name)}
+                    onSearch={SEARCHABLE[type].includes(d.name) && entry.search_providers.length > 0 ? () => setSearching(d.name) : undefined}
                     roles={entry.roles}
                   />
                 ))}
@@ -292,6 +298,25 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
         </button>
       </div>
       {covers && <CoverPicker type={type} id={id} title={String(form.title || title)} providers={entry.search_providers} onClose={() => setCovers(false)} onPicked={() => setNote(null)} />}
+      {searching && (
+        <FieldSearchSheet
+          type={type}
+          id={id}
+          field={searching}
+          title={String(form.title || title)}
+          seriesTitle={entry.series_title}
+          number={typeof entry.values.number === 'number' ? entry.values.number : null}
+          entry={entry}
+          providers={entry.search_providers}
+          onClose={() => setSearching(null)}
+          onTaken={(e, field, name) => {
+            // Stored already: only this field of the form is replaced, other unsaved edits stay.
+            sync(e, [field])
+            setTaken((x) => ({ ...x, [field]: name }))
+            invalidate()
+          }}
+        />
+      )}
       {identify && (
         <IdentifyDialog
           type={type}
@@ -302,6 +327,10 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
           providers={entry.search_providers}
           onClose={() => setIdentify(false)}
           onCover={() => setNote(null)}
+          onUnlocked={(f) => {
+            setLocked((l) => l.filter((x) => x !== f))
+            setBaseLocked((l) => l.filter((x) => x !== f))
+          }}
           onChosen={(c, providerName) => {
             setNote(null)
             setResult(null)

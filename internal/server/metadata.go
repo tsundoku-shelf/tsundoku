@@ -143,7 +143,10 @@ func (a *metadataAPI) listProviders(w http.ResponseWriter, r *http.Request) {
 func metadataError(w http.ResponseWriter, err error) {
 	var inv *metadata.InvalidError
 	var se *metadata.SearchError
+	var le *metadata.LockedError
 	switch {
+	case errors.As(err, &le):
+		writeError(w, http.StatusConflict, le.Error())
 	case errors.As(err, &inv):
 		writeInvalid(w, inv)
 	case errors.As(err, &se):

@@ -520,3 +520,89 @@ func TestSeriesBannerCandidatesNoMatch(t *testing.T) {
 	mode = "failed"
 	librarian.mustDo("GET", "/api/v1/series/1/banner/candidates?q=x", "", http.StatusServiceUnavailable)
 }
+
+func TestMetadataProposalApplyAndFieldSearch(t *testing.T) {
+	ts, admin, librarian, limited, reader := metadataFixture(t)
+	f := metadatatest.New("pick")
+	f.AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "s1", Title: "Berserk", Summary: "Guts.", SummaryKind: metadata.SummaryPlot,
+		Year: 1989, Genres: []string{"Action"}, CoverURLs: []string{"https://example.com/c.jpg"},
+		Authors: []metadata.Person{{Name: "Miura", Role: metadata.RoleAuthor}}}, Status: "ongoing"})
+	f.SearchSeriesFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		return []metadata.Candidate{{ExternalID: "s1", Title: q.Title, Year: 1989}}, nil
+	}
+	ts.meta.Registry.Register(f.Factory())
+	reader.mustDo("GET", "/api/v1/series/1/metadata/proposal?provider=pick&id=s1", "", http.StatusForbidden)
+	admin.mustDo("PUT", "/api/v1/metadata/providers/pick", `{"enabled":true}`, http.StatusOK)
+
+	var p struct {
+		Provider     string
+		ProviderName string `json:"provider_name"`
+		Values       map[string]any
+		SummaryKind  string `json:"summary_kind"`
+		CoverURL     string `json:"cover_url"`
+	}
+	rec := librarian.mustDo("GET", "/api/v1/series/1/metadata/proposal?provider=pick&id=s1", "", http.StatusOK)
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.Values["summary"] != "Guts." || p.Values["year"] != float64(1989) || p.Values["cover"] != true || p.SummaryKind != "plot" ||
+		p.CoverURL != "https://example.com/c.jpg" || p.Values["publisher"] != nil || p.Values["status"] != "ongoing" {
+		t.Errorf("%s", rec.Body)
+	}
+	librarian.mustDo("GET", "/api/v1/series/1/metadata/proposal?provider=pick&id=nope", "", http.StatusNotFound)
+	librarian.mustDo("GET", "/api/v1/series/1/metadata/proposal?provider=unknown&id=s1", "", http.StatusBadRequest)
+
+	// Apply: only the chosen fields change; the answer is the entry.
+	body := `{"provider":"pick","external_id":"s1","take":[{"field":"summary"},{"field":"genres","mode":"add"}],"keep":["status"],"match":false}`
+	reader.mustDo("POST", "/api/v1/series/1/metadata/apply", body, http.StatusForbidden)
+	limited.mustDo("POST", "/api/v1/series/2/metadata/apply", body, http.StatusNotFound)
+	e := decodeEntry(t, librarian.mustDo("POST", "/api/v1/series/1/metadata/apply", body, http.StatusOK))
+	if e.Values["summary"] != "Guts." || e.Origins["summary"] != "pick" || e.Origins["genres"] != "pick" || e.Values["year"] != float64(0) {
+		t.Errorf("%+v", e)
+	}
+	if n := countRows(t, ts, `SELECT COUNT(*) FROM metadata_matches WHERE target_id = 1`); n != 0 {
+		t.Errorf("match false: %d matches", n)
+	}
+	librarian.mustDo("POST", "/api/v1/series/1/metadata/apply", `{"provider":"pick","external_id":"s1"}`, http.StatusBadRequest)
+	librarian.mustDo("POST", "/api/v1/series/1/metadata/apply", `{"provider":"pick","external_id":"s1","take":[{"field":"isbn"}]}`, http.StatusBadRequest)
+	librarian.mustDo("PATCH", "/api/v1/series/1/metadata", `{"locked":{"year":true}}`, http.StatusOK)
+	rec = librarian.mustDo("POST", "/api/v1/series/1/metadata/apply", `{"provider":"pick","external_id":"s1","take":[{"field":"year"}]}`, http.StatusConflict)
+	if !strings.Contains(rec.Body.String(), "locked") {
+		t.Errorf("%s", rec.Body)
+	}
+	librarian.mustDo("POST", "/api/v1/series/1/metadata/apply", `{"provider":"pick","external_id":"s1","take":[{"field":"publisher"}],"match":true}`, http.StatusBadRequest) // provider has none
+	librarian.mustDo("POST", "/api/v1/series/1/metadata/apply", `{"provider":"pick","external_id":"s1","take":[{"field":"status"}],"match":true}`, http.StatusOK)
+	if got := ts.queryString(t, `SELECT status || ':' || external_id FROM metadata_matches WHERE target_id = 1 AND provider = 'pick'`); got != "confirmed:s1" {
+		t.Errorf("match: %q", got)
+	}
+
+	// Field search.
+	reader.mustDo("GET", "/api/v1/series/1/metadata/field-search?field=year", "", http.StatusForbidden)
+	librarian.mustDo("GET", "/api/v1/series/1/metadata/field-search?field=title", "", http.StatusBadRequest)
+	librarian.mustDo("GET", "/api/v1/series/1/metadata/field-search?field=year&provider=unknown", "", http.StatusBadRequest)
+	var fs struct {
+		Field   string
+		Current struct {
+			Value  any
+			Origin string
+		}
+		Groups []struct {
+			Value     any
+			Providers int
+			Sources   []struct {
+				Provider   string
+				ExternalID string `json:"external_id"`
+			}
+		}
+		Asked  int
+		Failed []any
+	}
+	rec = librarian.mustDo("GET", "/api/v1/series/1/metadata/field-search?field=year&q=Berserk", "", http.StatusOK)
+	if err := json.Unmarshal(rec.Body.Bytes(), &fs); err != nil {
+		t.Fatal(err)
+	}
+	if fs.Field != "year" || fs.Asked != 1 || len(fs.Groups) != 1 || fs.Groups[0].Value != float64(1989) || fs.Groups[0].Providers != 1 ||
+		fs.Groups[0].Sources[0].ExternalID != "s1" || fs.Failed == nil || fs.Current.Origin != "" {
+		t.Errorf("%s", rec.Body)
+	}
+}

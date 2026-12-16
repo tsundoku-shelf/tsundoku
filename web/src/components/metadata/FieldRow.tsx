@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Person, SearchProviderRef } from '../../metadata'
 import { originLabel } from '../../metadata'
 import { Select } from '../Select'
-import { LockIcon, ResetIcon } from '../icons'
+import { LockIcon, ResetIcon, SearchIcon } from '../icons'
 import type { FieldDef, FormValue } from './form'
 
 /** Where a value came from, as a small label. Providers show their name. */
@@ -45,6 +45,7 @@ export function FieldRow({
   error,
   roles,
   fresh,
+  onSearch,
 }: {
   def: FieldDef
   value: FormValue
@@ -59,6 +60,8 @@ export function FieldRow({
   roles: string[]
   /** Name of the provider that has just filled or changed this field. */
   fresh?: string
+  /** Opens the search for this one field; absent for fields no provider can supply. */
+  onSearch?: () => void
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -71,6 +74,11 @@ export function FieldRow({
         {fresh && <FreshMark provider={fresh} />}
         {locked && <span className="lock-note" title={t('metadata.edit.locked')}>{t('metadata.edit.locked')}</span>}
         <span className="fld-tools">
+          {onSearch && (
+            <button type="button" className="tool search" onClick={onSearch} aria-label={t('metadata.edit.searchField', { field: label })} title={t('metadata.edit.searchField', { field: label })}>
+              <SearchIcon />
+            </button>
+          )}
           {onReset && (
             <button type="button" className="tool" onClick={onReset} disabled={resetting} aria-label={t('metadata.edit.reset', { field: label })} title={t('metadata.edit.resetHint')}>
               <ResetIcon />

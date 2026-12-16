@@ -625,10 +625,17 @@ respects library access and age limits (404 for entries a user may not see).
 | a provider name | row, kind `provider` | written by that provider; may be replaced on refresh |
 | NFO | row, kind `nfo` | read from `series.nfo` (the scanner records it, per field) |
 | Manual | row, kind `manual` | edited in the UI |
+| a provider name | row, kind `pick`, column `provider` = the provider | a provider value taken by hand (compare sheet, field search) |
+| File, or a provider name | row, kind `keep`, column `provider` = the previous owner or `''` | a provider value declined; the current value stays, also an empty one |
 | File | no row (or provider `''`) | read by the scanner from the file, folder or file name |
 
 Only `provider` rows count as "owned by a provider" in the merge; `nfo`, `manual` and no row are all
-local, so the precedence rules above are unchanged. The scanner does not record "file" per field
+local, so the precedence rules above are unchanged. `pick` and `keep` (migration 0040) are decisions of
+a person: the merge (`MergeInput.Kept`) leaves such a field alone like a locked one, **even when it is
+empty**. They are local for everything else (write-back treats a picked cover like a manual one;
+the volume editor shows a picked total like a manual one). A `keep` row is shown as the origin of
+its previous owner while the field has a value, else as File. **Reset** deletes the row, so providers
+may fill the field again; a PATCH edit turns the field into `manual`. The scanner does not record "file" per field
 (too costly for books): a non-empty value without a row is shown as File. When a file is read again
 it clears the volume's rows; when `series.nfo` is read again it sets the rows of its fields to `nfo`
 and replaces the locks with its `<lockedfield>` entries.
@@ -654,11 +661,54 @@ download. The same fetcher serves the covers of the requests page. A provider wh
 extra headers can implement `ImageHeaderProvider`.
 
 **Identify.** A live search at one enabled provider (the query defaults to what the matcher uses).
-Choosing a candidate stores the match (`set`) and queues a high priority refresh. That fills fields
-that are empty or provider-owned; values from files, the NFO or manual edits stay, so reset a field
-first if the provider should replace it. Every enabled provider of the library's media type is listed,
+Choosing a candidate opens the compare sheet (see below), which takes the checked fields and records
+the match (`apply` with `match: true`). Choosing the match alone (`POST .../match` with `set`) stores it
+and queues a high priority refresh; that fills fields that are empty or provider-owned, while values
+from files, the NFO or manual edits stay. Every enabled provider of the library's media type is listed,
 also for a series (see "Series through book search"); with more than three providers the picker is a
 row of chips that scrolls sideways.
+
+**Compare and take (field by field).** After choosing a hit in the Identify dialog, the sheet "Compare
+and take" shows each field the provider offers next to the current value, with a checkbox per field.
+It uses:
+
+- `GET {p}/proposal?provider=<id>&id=<external_id>` with `p` = `/series/{id}/metadata` or
+  `/books/{id}/metadata`. The record is built exactly like the refresh job builds the source of a
+  provider (`Service.fetchRecord`: `GetSeries` in the language of the entry, `Fields()` with blurbs
+  cleaned), through the provider's cached, rate-limited client. Answer: `provider`, `provider_name`,
+  `external_id`, `values` (same keys and JSON shapes as `values` of `GET {p}`, only fields the
+  provider has a value for; `cover` is `true` when there is a cover), `summary_kind` (`plot`, `blurb`
+  or `""`) and `cover_url` (shown through the candidate-cover proxy).
+- `POST {p}/apply` with `{"provider", "external_id", "take": [{"field", "mode"}], "keep": [field], "match"}`.
+  Everything is written in one transaction. Each `take` field gets the provider value and the row
+  `pick`; `mode` `add` (lists `genres`, `tags`, `alt_titles`, `authors` only) writes the union of the
+  current and the new entries (current first, case-insensitive), the default `replace` replaces. `cover`
+  downloads the provider cover like `PUT .../cover` with provider and URL and marks it `pick`. Each
+  `keep` field gets a `keep` row (previous owner as provider, `''` if empty), unless it holds a value
+  from the files, the NFO or a manual edit, or was decided before (`pick`, `keep`): those stay as they
+  are. Fields that can be used: the editable ones except `reading_direction` and `number`. A locked
+  field in `take` answers 409 and nothing is written; an unknown field, a take and keep of the same
+  field, a field the provider has no value for, or an empty request answer 400. With `match: true` the
+  match is recorded after that like `Resolve` with action `set` (confirmed, other pending suggestions
+  declined, provider ID stored, refresh queued; the refresh fills only fields nobody decided). With
+  `match: false` nothing else is recorded and no refresh is queued. Write-back is queued like for an
+  edit. The answer is the entry like `GET {p}`.
+
+**Field search.** The magnifier on a field of the edit sheet asks all providers for that one field:
+`GET {p}/field-search?field=<field>&q=<text>[&provider=<id>]`. Searchable fields are, for series,
+`summary`, `original_title`, `alt_titles`, `publisher`, `year`, `status`, `total_volumes`, `genres`,
+`tags`, `authors`, `age_rating`, `language`, and for books `summary`, `publisher`, `release_date`,
+`year`, `isbn`, `page_count`, `authors`, `age_rating`, `language` (others: 400). All enabled providers
+that can search for the type (or only `provider`) are asked in parallel, each through its rate-limited
+client, within 25 s overall; per-provider errors are collected in `failed`. The search and the scoring
+are those of the manual search (`searchQuery`, `searchProvider`), so scores are comparable. Per provider
+the best three hits with a score of at least 0.5 are fetched in full (`proposal`) and the field is read.
+Equal values are grouped: text ignoring case and spacing, numbers by value, lists as case-insensitive
+sets, authors by name. Answer: `field`, `current` (`value`, `origin`), `groups` (`value`,
+`summary_kind` where a plot summary wins over a blurb, `sources` with provider, external ID, title,
+score and language, `providers` = distinct providers, `best_score`, `same_as_current`; sorted by
+providers, then best score; at most 10), `asked`, `failed`. A group is taken with `POST {p}/apply`,
+`match: false`, `take: [{field}]` and provider and ID of its best source.
 
 **Review queue.** `/library/{id}/review` lists the entries with pending matches, one item per series or book, with its cover next to the
 candidates of all providers that suggested something, best first (cover, title, year, people, provider, score as a bar). Actions: confirm the best one,
@@ -733,8 +783,9 @@ Per field, highest first:
 
 1. **Locked fields** are never changed. `<lockedfield>` in `series.nfo` ends up in
    `series_locked_fields` (`book_locked_fields` for volumes).
-2. **Values from files, `series.nfo` or manual edits.** A non-empty value that a provider did not
-   write is never overwritten. This includes the title the folder name gave a series.
+2. **Values from files, `series.nfo` or manual edits, and decisions taken in the compare sheet or the
+   field search** (kinds `pick` and `keep`, also for empty fields). A non-empty value that a provider
+   did not write is never overwritten. This includes the title the folder name gave a series.
 3. **Providers**, in the configured priority for the media type: the first non-empty value wins per
    field. Lists (genres, tags, alternative titles, authors) are taken whole from that provider.
    Exception: the summary, see "Plot summaries and blurbs" (a plot summary comes first).

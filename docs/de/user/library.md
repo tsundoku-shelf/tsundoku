@@ -54,6 +54,14 @@ Bibliothekare und Admins pflegen die Bandliste einer Serie von Hand: **⋯ > Bä
 - **Band hinzufügen** und **Bände bis Nr. n** legen Bände an, die kein Anbieter kennt, etwa angekündigte. Sie zählen als bekannte Bände, auch über die Bandanzahl hinaus.
 - Ein falscher Anbieter-Band (etwa ein Schuber) lässt sich über sein Menü ausblenden. Er ist dann keine Lücke und wird nicht aufgelistet; **Ausgeblendet** unten zeigt ihn wieder.
 
+### Anbieterwerte feldweise übernehmen
+
+Bibliothekare und Admins wählen selbst, welche Werte sie von einem Anbieter übernehmen, statt ihn nur die leeren Felder füllen zu lassen.
+
+- **Vergleichen und übernehmen.** Im Metadaten-Editor sucht **Zuordnen** bei den Anbietern. **Diesen Treffer nehmen** öffnet ein Fenster mit allen Feldern, die der Anbieter liefert: dein aktueller Wert, ein Pfeil und der neue, jeweils mit einem Kästchen. **Nur Unterschiede** blendet Felder aus, die schon gleich sind; **Alle Felder** zeigt sie. **Nur leere**, **Alle** und **Keine** setzen die Haken schnell. Felder, die leer sind oder von einem Anbieter stammen, sind zuerst angehakt; Werte aus deinen Dateien oder eigenen Änderungen nicht. Ein gesperrtes Feld lässt sich erst anhaken, wenn du es entsperrst. Bei Listen wie den Genres kannst du die bisherigen Einträge **Ersetzen** oder **Ergänzen**. **Übernehmen** setzt die angehakten Felder; die übrigen bleiben, wie sie sind, auch bei der nächsten Aktualisierung.
+- **Ein Feld suchen.** Die Lupe neben einem Feld im Editor fragt alle Anbieter nur nach diesem Feld, etwa Jahr oder Beschreibung. Gleiche Werte werden zusammengefasst, die Karte zeigt, welche Anbieter sich einig sind. **Übernehmen** schreibt nur dieses Feld und sonst nichts.
+- Ein übernommener Wert zeigt den Namen des Anbieters als Herkunft und wird von späteren Aktualisierungen nicht ersetzt. Der Pfeil neben dem Feld gibt ihn wieder in die Hand der Anbieter.
+
 ## Ein Band
 
 Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und eine Reihe von Angaben wie Autoren, Verlag, Erscheinungsdatum, Seitenzahl, Format, Dateigröße, ISBN, Sprache und Altersfreigabe.
