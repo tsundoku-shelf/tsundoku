@@ -142,3 +142,51 @@ func TestCleanupNeverClimbsAboveTheRoot(t *testing.T) {
 		t.Fatal("folder outside the root removed")
 	}
 }
+
+func TestImportDataDirStyleSetups(t *testing.T) {
+	// Mapping Local = <datadir>/downloads works.
+	e := newImportEnv(t)
+	e.lib("Books", "book", "managed")
+	data := t.TempDir()
+	e.svc.DataDir = data
+	dl := filepath.Join(data, "downloads")
+	mediatest.Write(t, filepath.Join(dl, "Dune"), "dune.epub", epub("Dune"))
+	c := e.addQB(1, PathMapping{Remote: "/downloads", Local: dl})
+	r := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, filepath.Join(dl, "Dune"), "torrent")
+	e.store.DB.Exec(`UPDATE requests SET client_id = ? WHERE id = ?`, c.ID, r.ID)
+	e.svc.ImportDue(ctx(t))
+	if r = e.get(r.ID); r.Status == StatusFailed {
+		t.Fatalf("mapped <datadir>/downloads refused: %+v", r)
+	}
+
+	// Mapping Local = <datadir> is refused.
+	e2 := newImportEnv(t)
+	e2.lib("Books", "book", "managed")
+	e2.svc.DataDir = data
+	c2 := e2.addQB(1, PathMapping{Remote: "/data", Local: data})
+	r2 := e2.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, filepath.Join(dl, "Dune"), "torrent")
+	e2.store.DB.Exec(`UPDATE requests SET client_id = ? WHERE id = ?`, c2.ID, r2.ID)
+	e2.svc.ImportDue(ctx(t))
+	if r2 = e2.get(r2.ID); r2.Status != StatusFailed || !strings.Contains(r2.StatusDetail, "data or library") {
+		t.Fatalf("mapping to the data dir accepted: %+v", r2)
+	}
+
+	// No mapping: <datadir>/downloads/x works, <datadir>/covers is refused.
+	e3 := newImportEnv(t)
+	e3.lib("Books", "book", "managed")
+	e3.svc.DataDir = data
+	r3 := e3.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, filepath.Join(dl, "Dune"), "torrent")
+	e3.svc.ImportDue(ctx(t))
+	if r3 = e3.get(r3.ID); r3.Status == StatusFailed {
+		t.Fatalf("unmapped <datadir>/downloads/x refused: %+v", r3)
+	}
+	mediatest.Write(t, filepath.Join(data, "covers"), "a.epub", epub("Dune"))
+	r4 := e3.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, filepath.Join(data, "covers"), "usenet")
+	e3.svc.ImportDue(ctx(t))
+	if r4 = e3.get(r4.ID); r4.Status != StatusFailed {
+		t.Fatalf("<datadir>/covers accepted: %+v", r4)
+	}
+	if !exists(t, filepath.Join(data, "covers", "a.epub")) {
+		t.Fatal("covers touched")
+	}
+}

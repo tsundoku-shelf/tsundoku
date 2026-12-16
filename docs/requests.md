@@ -91,9 +91,13 @@ mapping (`requests.PathMapping.Map`) before it looks for finished files.
 
 The path a client reports is not trusted. `Map` cleans it and returns nothing for paths (or mappings) with `..`
 segments. Before the importer reads, links, moves or deletes anything, the source is resolved (symlinks
-included) and accepted only if it lies strictly inside the local folder of the path mapping. A client
-without path mapping (same machine or container) may report any absolute folder, except the filesystem root,
-Tsundoku's data directory, a library root, and folders that contain or sit inside one of those. Symlinks inside
+included) and accepted only if it lies strictly inside the local folder of the path mapping. The local folder of the mapping must not equal or contain
+Tsundoku's data directory or a library root (`/data` is refused, `/data/downloads` is fine), and the
+source must not equal or contain one either. A client without path mapping (same machine or container) may
+report any absolute folder, except the filesystem root, a folder that equals or contains the data directory
+or a library root, anything inside a library root, and what Tsundoku keeps in its data directory
+(`tsundoku.db*`, `secret.key`, `covers`, `originals`, `cache`, `avatars`, `trash`, `dictionaries`, `kepub`,
+`banners`, `authors`). Other data subfolders such as `/data/downloads` work. Symlinks inside
 a download are never followed. The cleanup of empty folders applies the same checks and never climbs above the
 download root. A refused path fails the request with a hint at the path mapping. For the tightest setup,
 always configure a path mapping, even if remote and local are the same folder.

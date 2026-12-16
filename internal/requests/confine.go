@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -56,49 +57,98 @@ func downloadRoot(rec *ClientRecord) (string, error) {
 	return root, nil
 }
 
-// protectedPaths lists what a download may never overlap: the data directory and the library roots.
-func (s *Service) protectedPaths(ctx context.Context) ([]string, error) {
-	var out []string
-	add := func(p string) {
-		if strings.TrimSpace(p) == "" {
-			return
-		}
-		if abs, err := filepath.Abs(p); err == nil {
-			p = abs
-		}
-		if r, err := filepath.EvalSymlinks(p); err == nil {
-			p = r
-		}
-		out = append(out, filepath.Clean(p))
+// ownedEntries are the top-level names Tsundoku itself keeps in its data directory (the database
+// with its -wal and -shm files, the key file, covers, caches, trash, converted originals, ...). A
+// download is never taken from one of them. Other folders of the data directory, such as a
+// "downloads" folder in a Docker setup, are fine.
+var ownedEntries = []string{"tsundoku.db", "secret.key", "covers", "originals", "cache", "avatars", "trash",
+	"dictionaries", "kepub", "banners", "authors"}
+
+func isOwnedName(n string) bool {
+	if strings.HasPrefix(n, "tsundoku.db") {
+		return true
 	}
-	add(s.DataDir)
-	roots, err := s.Store.LibraryRoots(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range roots {
-		add(r)
-	}
-	return out, nil
+	return slices.Contains(ownedEntries, n)
 }
 
-// confine checks a resolved, absolute source path against the download root of the client (""
-// if it has no path mapping).
+// resolvedPath makes p absolute and resolves its symlinks as far as possible.
+func resolvedPath(p string) string {
+	if abs, err := filepath.Abs(p); err == nil {
+		p = abs
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		p = r
+	}
+	return filepath.Clean(p)
+}
+
+// confine checks a resolved, absolute path (a source, or the download root itself with isRoot)
+// against the download root of the client ("" if it has no path mapping).
+//
+// With a path mapping the source must be strictly inside the root, and the root must neither equal
+// nor contain the data directory or a library root; the source may then lie in a subfolder of the
+// data directory (/data/downloads). Without a mapping the source is refused if it equals or contains
+// the data directory or a library root, lies inside a library root, or is something Tsundoku keeps
+// in its data directory.
 func (s *Service) confine(ctx context.Context, src, root string) error {
 	if src == filepath.Dir(src) {
 		return fail("%s is a filesystem root, not a download. %s", src, mappingHint)
 	}
-	if root != "" && !inside(root, src) {
-		return fail("The download client reported %s, which is outside the download folder %s. %s", src, root, mappingHint)
+	var data string
+	if strings.TrimSpace(s.DataDir) != "" {
+		data = resolvedPath(s.DataDir)
 	}
-	prot, err := s.protectedPaths(ctx)
+	roots, err := s.Store.LibraryRoots(ctx)
 	if err != nil {
 		return transient("reading the libraries failed: %v", err)
 	}
-	for _, p := range prot {
-		if src == p || inside(p, src) || inside(src, p) {
-			return fail("The download client reported %s, which holds or lies inside Tsundoku's own data or a library folder (%s) and is refused. %s", src, p, mappingHint)
+	var libs []string
+	for _, r := range roots {
+		if strings.TrimSpace(r) != "" {
+			libs = append(libs, resolvedPath(r))
 		}
+	}
+	refuse := func(what, p string) error {
+		return fail("The download path %s is refused: it %s %s. %s", src, what, p, mappingHint)
+	}
+	overlapProtected := func(p string) (string, bool) {
+		for _, q := range append(slices.Clone(libs), data) {
+			if q != "" && (p == q || inside(p, q)) {
+				return q, true
+			}
+		}
+		return "", false
+	}
+	owned := func(p string) bool {
+		if data == "" || !inside(data, p) {
+			return false
+		}
+		rel, _ := filepath.Rel(data, p)
+		return isOwnedName(strings.Split(rel, string(filepath.Separator))[0])
+	}
+	if root != "" {
+		if !inside(root, src) {
+			return fail("The download client reported %s, which is outside the download folder %s. %s", src, root, mappingHint)
+		}
+		if q, bad := overlapProtected(root); bad {
+			return fail("The download folder %s (local side of the path mapping) equals or contains %s, a data or library folder of Tsundoku. Map a subfolder instead (for example %s). %s", root, q, filepath.Join(root, "downloads"), mappingHint)
+		}
+		if owned(root) {
+			return fail("The download folder %s (local side of the path mapping) is inside Tsundoku's own data. %s", root, mappingHint)
+		}
+	}
+	if q, bad := overlapProtected(src); bad {
+		return refuse("equals or contains", q)
+	}
+	if root == "" {
+		for _, l := range libs {
+			if inside(l, src) {
+				return refuse("lies inside the library folder", l)
+			}
+		}
+	}
+	if owned(src) {
+		return refuse("lies inside Tsundoku's own data in", data)
 	}
 	return nil
 }
