@@ -64,6 +64,27 @@ type importState struct {
 	tries   map[int64]int
 	notYet  map[int64]time.Time
 	kick    chan struct{}
+	// beforeClaim, if set, runs after the files are placed and right before the request is claimed (tests).
+	beforeClaim func(r *Request)
+}
+
+// errNotImporting says the request left "importing" while the importer was at it (cancelled, removed,
+// reset); the importer then leaves it alone.
+var errNotImporting = errors.New("request is no longer importing")
+
+// stillImporting re-reads the request and reports errNotImporting if it is not "importing" anymore.
+func (s *Service) stillImporting(ctx context.Context, id int64) error {
+	cur, err := s.Store.Request(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return errNotImporting
+	}
+	if err != nil {
+		return transient("reading the request failed: %v", err)
+	}
+	if cur.Status != StatusImporting {
+		return errNotImporting
+	}
+	return nil
 }
 
 func (s *Service) importWake() chan struct{} { return s.wake(&s.imp.kick) }
@@ -130,6 +151,15 @@ func (s *Service) ImportOne(ctx context.Context, r *Request) {
 	if ctx.Err() != nil {
 		return
 	}
+	if errors.Is(err, errNotImporting) {
+		// Cancelled (or reset) before anything was placed: nothing to record, nothing to undo.
+		slog.Info("requests: import skipped, the request is no longer importing", "request", r.ID)
+		s.imp.mu.Lock()
+		delete(s.imp.tries, r.ID)
+		delete(s.imp.notYet, r.ID)
+		s.imp.mu.Unlock()
+		return
+	}
 	var ie *importError
 	if err != nil && !errors.As(err, &ie) {
 		ie = &importError{msg: err.Error(), transient: true}
@@ -150,9 +180,32 @@ func (s *Service) ImportOne(ctx context.Context, r *Request) {
 	default:
 		delete(s.imp.tries, r.ID)
 		delete(s.imp.notYet, r.ID)
-		if err := s.Store.Imported(ctx, r.ID, res.seriesID, res.bookID, res.detail); err != nil && !errors.Is(err, ErrConflict) {
-			slog.Warn("requests: recording an import failed", "request", r.ID, "err", err)
+		if s.imp.beforeClaim != nil {
+			s.imp.beforeClaim(r)
+		}
+		// Claim the request first: only if it is still "importing" does the import count.
+		if err := s.Store.Imported(ctx, r.ID, res.seriesID, res.bookID, res.detail); err != nil {
+			if errors.Is(err, ErrConflict) {
+				s.undoImport(ctx, r, res)
+			} else {
+				slog.Warn("requests: recording an import failed", "request", r.ID, "err", err)
+			}
 			return
+		}
+		// The import is ours now: metadata lookup and conversion only for a request that stays imported.
+		for _, b := range res.placed {
+			s.pinMetadata(ctx, r, b.id, b.series)
+		}
+		// Convert what was placed into the library's target format, in the background: the import is done
+		// now and does not wait for it. The book keeps its ID, so the request stays linked to it.
+		if s.Convert != nil && len(res.placed) > 0 {
+			ids := make([]int64, 0, len(res.placed))
+			for _, b := range res.placed {
+				ids = append(ids, b.id)
+			}
+			if _, err := s.Convert.EnqueueBooks(ctx, ids); err != nil && ctx.Err() == nil {
+				slog.Warn("requests: queueing the conversion of imported books failed", "request", r.ID, "err", err)
+			}
 		}
 		s.afterImport(ctx, r)
 		s.cleanupDownload(ctx, r)
@@ -177,6 +230,41 @@ func (s *Service) RetryImport(ctx context.Context, id int64) (*Request, error) {
 type importResult struct {
 	seriesID, bookID *int64
 	detail           string
+	placed           []placedBook // books this import put into the library (not those that were there already)
+}
+
+type placedBook struct {
+	id     int64
+	series sql.NullInt64
+}
+
+// undoImport takes back what an import placed after the request was cancelled or reset meanwhile: the
+// books it placed are deleted again (never those that were in the library before). The download
+// client is not touched; whoever changed the request dealt with it.
+func (s *Service) undoImport(ctx context.Context, r *Request, res *importResult) {
+	if len(res.placed) == 0 {
+		slog.Info("requests: import dropped, the request changed meanwhile; nothing was placed", "request", r.ID)
+		return
+	}
+	ids := make([]int64, 0, len(res.placed))
+	for _, b := range res.placed {
+		ids = append(ids, b.id)
+	}
+	if s.Books == nil {
+		slog.Warn("requests: the request changed during its import and the placed books cannot be removed; they stay in the library", "request", r.ID, "books", ids)
+		return
+	}
+	// The caller's context may be what ended the import; the cleanup must still run.
+	dctx := context.WithoutCancel(ctx)
+	var undone []int64
+	for _, id := range ids {
+		if _, err := s.Books.Delete(dctx, id); err != nil {
+			slog.Warn("requests: removing a book of an import that lost against a cancel failed; it stays in the library", "request", r.ID, "book", id, "err", err)
+			continue
+		}
+		undone = append(undone, id)
+	}
+	slog.Info("requests: the request changed during its import, placed books removed again", "request", r.ID, "books", undone)
 }
 
 // candidate is a file that may be imported.
@@ -206,6 +294,10 @@ func kindOf(mt metadata.MediaType) library.Kind {
 }
 
 func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, error) {
+	// The list the worker got may be stale: a cancel wins over an import that did not start yet.
+	if err := s.stillImporting(ctx, r.ID); err != nil {
+		return nil, err
+	}
 	lib, err := s.Store.ImportTarget(ctx, r.MediaType)
 	if err != nil {
 		return nil, transient("reading the libraries failed: %v", err)
@@ -267,6 +359,10 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		return nil, fail("the naming template of the library %s is not valid: %v", lib.Name, err)
 	}
 	move := r.ReleaseProtocol == string(Usenet)
+	// Last look before the first change to the library.
+	if err := s.stillImporting(ctx, r.ID); err != nil {
+		return nil, err
+	}
 	var placed, skipped []string // absolute paths in the library
 	for _, c := range picked {
 		v := vol
@@ -340,7 +436,7 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 
 	// Link the request to what is in the library now.
 	var seriesID, bookID *int64
-	var placedIDs []int64
+	var placedBooks []placedBook
 	for _, p := range all {
 		x, ok := rows[p]
 		if !ok {
@@ -358,18 +454,11 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 			seriesID = &v
 		}
 		if slices.Contains(placed, p) {
-			s.pinMetadata(ctx, r, x.id, x.series)
-			placedIDs = append(placedIDs, x.id)
+			placedBooks = append(placedBooks, placedBook{id: x.id, series: x.series})
 		}
 	}
-	// Convert what was placed into the library's target format, in the background: the import is done
-	// now and does not wait for it. The book keeps its ID, so the request stays linked to it.
-	if s.Convert != nil && len(placedIDs) > 0 {
-		if _, err := s.Convert.EnqueueBooks(ctx, placedIDs); err != nil && ctx.Err() == nil {
-			slog.Warn("requests: queueing the conversion of imported books failed", "request", r.ID, "err", err)
-		}
-	}
-	res := &importResult{seriesID: seriesID, bookID: bookID}
+	// Metadata and conversion are queued by ImportOne once the request is claimed.
+	res := &importResult{seriesID: seriesID, bookID: bookID, placed: placedBooks}
 	if len(placed) == 0 {
 		res.detail = DetailAlreadyInLib
 	} else {
