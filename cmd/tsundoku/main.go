@@ -178,7 +178,8 @@ func run() error {
 			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
 			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org, Gate: gate, Dictionaries: dicts,
-			DisableKoboStoreProxy: !cfg.KoboStoreProxy,
+			DisableKoboStoreProxy:   !cfg.KoboStoreProxy,
+			AndroidCertFingerprints: cfg.AndroidCertFingerprints, AndroidPackage: cfg.AndroidPackage,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

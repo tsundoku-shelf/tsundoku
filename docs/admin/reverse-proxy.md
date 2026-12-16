@@ -31,6 +31,7 @@ You need HTTPS for:
 - Large headers: a Kobo repeats its store's sync token in every request. If sync fails with "400 Request Header Or Cookie Too Large" or a 502, raise the proxy's header buffers (nginx example below).
 - Request bodies of a few megabytes: profile pictures (up to 5 MiB), author portraits (up to 8 MiB) and cover uploads. nginx's default of 1 MB is too small.
 - Range requests: downloads and comic pages support them; do not strip the `Range` header.
+- `/.well-known/assetlinks.json`: must reach Tsundoku, because the [Android app](android-app.md) is only shown fullscreen if Chrome can read it. If another app on the same host serves `/.well-known/`, route this one path to Tsundoku.
 
 Tsundoku uses ordinary HTTP requests. There are no WebSockets and no server-sent events, so no special proxy configuration is needed for them.
 

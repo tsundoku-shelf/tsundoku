@@ -44,6 +44,10 @@ type Deps struct {
 	Box *secrets.Box
 	// PublicURL, if set, fixes the address passkeys are bound to.
 	PublicURL *url.URL
+	// AndroidCertFingerprints are extra signing-certificate fingerprints for /.well-known/assetlinks.json
+	// (on top of the official ones); AndroidPackage is an extra package name for forked apps.
+	AndroidCertFingerprints []string
+	AndroidPackage          string
 	// OIDC enables single sign-on.
 	OIDC *config.OIDC
 	// OIDCClient replaces the HTTP client for talking to the provider (tests).
@@ -123,6 +127,9 @@ func New(d Deps) http.Handler {
 	r := chi.NewRouter()
 	// accessLog instead of middleware.Logger: the latter prints the secret Kobo token and query values.
 	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), accessLog, middleware.Recoverer, securityHeaders)
+
+	// Digital Asset Links for the Android app (Trusted Web Activity): public, outside the API.
+	r.Get("/.well-known/assetlinks.json", assetLinksHandler(d.AndroidCertFingerprints, d.AndroidPackage))
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(noStore, csrf, authn.session)
