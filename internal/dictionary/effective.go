@@ -170,6 +170,26 @@ func (s *Store) formations(ctx context.Context, w string) []partsOf {
 	return out
 }
 
+// formsOfLemma reads (up to 40) inflected forms of a lemma and releases the connection before returning.
+func (s *Store) formsOfLemma(ctx context.Context, lemma string) []string {
+	rows, err := s.db.QueryContext(ctx, `SELECT form_norm FROM forms WHERE lemma_norm = ? LIMIT 40`, lemma)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var f string
+		if rows.Scan(&f) == nil {
+			out = append(out, f)
+		}
+	}
+	if rows.Err() != nil {
+		return nil
+	}
+	return out
+}
+
 // familyZipf is the frequency of a word family: the highest Zipf value of the word, its lemmas and
 // all their inflected forms, and (once, for a word derived from a single base) of that base's family:
 // "erforschen" counts with "erforscht" and "forschen", "nageln" with "Nagel".
@@ -190,17 +210,16 @@ func (s *Store) familyZipf(ctx context.Context, w string, depth int) float64 {
 		if z, ok := s.zipfOfWord(ctx, m); ok {
 			best = max(best, z)
 		}
-		if rows, err := s.db.QueryContext(ctx, `SELECT form_norm FROM forms WHERE lemma_norm = ? LIMIT 40`, m); err == nil {
-			for rows.Next() {
-				var f string
-				if rows.Scan(&f) == nil && !seen[f] {
-					seen[f] = true
-					if z, ok := s.zipfOfWord(ctx, f); ok {
-						best = max(best, z)
-					}
-				}
+		// The rows are read completely and closed before the frequencies are looked up: holding a
+		// connection while asking for another one deadlocks the pool under concurrent requests.
+		for _, f := range s.formsOfLemma(ctx, m) {
+			if seen[f] {
+				continue
 			}
-			rows.Close()
+			seen[f] = true
+			if z, ok := s.zipfOfWord(ctx, f); ok {
+				best = max(best, z)
+			}
 		}
 	}
 	if depth < familyDepth {

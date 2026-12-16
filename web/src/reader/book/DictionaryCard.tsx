@@ -16,6 +16,23 @@ const GAP = 10
 const MARGIN = 8
 const WIDTH = 380
 
+const LOOKUP_TIMEOUT_MS = 20_000
+
+/** The query's own signal plus a deadline, so that a lookup that never answers ends in an error instead of spinning. */
+function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
+  if (typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function') return AbortSignal.any([signal, AbortSignal.timeout(ms)])
+  // Older browsers: a manual controller that follows the query's signal.
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(new DOMException('The lookup timed out', 'TimeoutError')), ms)
+  const stop = () => {
+    clearTimeout(timer)
+    ctl.abort(signal.reason)
+  }
+  if (signal.aborted) stop()
+  else signal.addEventListener('abort', stop, { once: true })
+  return ctl.signal
+}
+
 /** Two-letter code of the language to look in: the book's, or else the interface language. */
 function dictionaryLang(book: string, ui: string) {
   return (book || ui || 'en').toLowerCase().split(/[-_]/)[0]
@@ -54,7 +71,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
   const q = useQuery({
     queryKey: ['dictionary', lang, wantTarget, hit.word.toLowerCase(), sentence, offset],
     enabled: !dicts.isPending,
-    queryFn: () => api<DictionaryResult>('GET', `/dictionary/lookup?lang=${encodeURIComponent(lang)}${wantTarget ? `&target=${encodeURIComponent(wantTarget)}` : ''}&word=${encodeURIComponent(hit.word)}&sentence=${encodeURIComponent(sentence)}${offset >= 0 ? `&offset=${offset}` : ''}`),
+    queryFn: ({ signal }) => api<DictionaryResult>('GET', `/dictionary/lookup?lang=${encodeURIComponent(lang)}${wantTarget ? `&target=${encodeURIComponent(wantTarget)}` : ''}&word=${encodeURIComponent(hit.word)}&sentence=${encodeURIComponent(sentence)}${offset >= 0 ? `&offset=${offset}` : ''}`, undefined, { signal: withTimeout(signal, LOOKUP_TIMEOUT_MS) }),
     retry: false,
     staleTime: 5 * 60_000,
   })
@@ -77,6 +94,8 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
   const language = new Intl.DisplayNames([i18n.language], { type: 'language' }).of(lang) ?? lang
   const err = q.error instanceof ApiError ? q.error : null
   const missing = err?.code === 'not_installed' || err?.code === 'unsupported_language'
+  // Our own deadline aborts the fetch (TimeoutError); the server's deadline answers 504 with the code "timeout".
+  const timedOut = q.error instanceof DOMException ? q.error.name === 'TimeoutError' : err?.code === 'timeout' || err?.status === 504
   const res = q.data
 
   const senses = (res?.entries ?? []).flatMap((e, ei) => e.senses.map((s, si) => ({ s, ei, si })))
@@ -140,7 +159,7 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
       )}
       {q.isError && !missing && (
         <div className="bk-dict-note" role="alert">
-          <p>{t('dictionary.card.error')}</p>
+          <p>{timedOut ? t('dictionary.card.timeout') : t('dictionary.card.error')}</p>
           <button type="button" className="btn bk-dict-link" onClick={() => void q.refetch()}>
             {t('dictionary.card.retry')}
           </button>

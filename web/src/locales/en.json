@@ -2210,6 +2210,7 @@
       "unsupported": "There is no dictionary for {{language}} yet.",
       "manage": "Manage dictionaries",
       "error": "The lookup failed.",
+      "timeout": "The lookup is taking too long.",
       "retry": "Try again",
       "formOf": "Form of {{lemma}}",
       "compound": "Compound: {{parts}}",
