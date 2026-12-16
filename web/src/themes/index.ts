@@ -99,7 +99,11 @@ function sendAppBar() {
   const key = barKey(light, dark)
   try {
     if (localStorage.getItem(BAR_KEY) === key) return
-    localStorage.setItem(BAR_KEY, key)
+    // Chrome may ignore an intent: navigation without a user gesture (e.g. on first start), so the
+    // value only counts as delivered after one; otherwise it is tried again on the next load. The app
+    // ignores unchanged colours, so a repeat cannot loop.
+    const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation
+    if (!activation || activation.isActive) localStorage.setItem(BAR_KEY, key)
   } catch {
     return // without storage a changed value could not be remembered, which would loop
   }
