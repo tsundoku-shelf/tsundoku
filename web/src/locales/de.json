@@ -372,6 +372,7 @@
     "summary": "{{series}} Serien, {{books}} Bände gefunden"
   },
   "authors": {
+    "sharedLocked": "Dieser Autor kommt auch in Bibliotheken vor, die du nicht siehst. Nur ein Admin kann ihn ändern.",
     "title": "Autor",
     "back": "Zurück",
     "open": "Autor {{name}} öffnen",

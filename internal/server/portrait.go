@@ -12,6 +12,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
@@ -101,7 +102,7 @@ func (a *libraryAPI) uploadAuthorPortrait(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if !a.librarianSeesAuthor(w, r, id) {
+	if !a.canEditAuthor(w, r, id) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, portraitMaxBytes+(64<<10))
@@ -174,7 +175,7 @@ func (a *libraryAPI) deleteAuthorPortrait(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if !a.librarianSeesAuthor(w, r, id) {
+	if !a.canEditAuthor(w, r, id) {
 		return
 	}
 	if err := a.clearPortrait(r.Context(), id, true); err != nil {
@@ -191,7 +192,7 @@ func (a *libraryAPI) refetchAuthorPortrait(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if !a.librarianSeesAuthor(w, r, id) {
+	if !a.canEditAuthor(w, r, id) {
 		return
 	}
 	var source string
@@ -232,6 +233,39 @@ func (a *libraryAPI) librarianSeesAuthor(w http.ResponseWriter, r *http.Request,
 	}
 	if !seen {
 		writeError(w, http.StatusNotFound, "author not found")
+		return false
+	}
+	return true
+}
+
+// authorInHiddenLibrary reports whether the author has a work (series, volume, credit on either) in a library the user
+// has no access to. An admin has access to all of them. One query over all link tables.
+func (a *libraryAPI) authorInHiddenLibrary(ctx context.Context, u *auth.User, id int64) (bool, error) {
+	if u.IsAdmin() {
+		return false, nil
+	}
+	const hidden = "NOT IN (SELECT library_id FROM user_libraries WHERE user_id = ?)"
+	var found bool
+	err := a.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM series s WHERE s.id IN (`+authorSeriesIDs+`) AND s.library_id `+hidden+`)
+		OR EXISTS (SELECT 1 FROM books b WHERE (b.id IN (`+authorStandaloneIDs+`) OR b.id IN (SELECT book_id FROM book_authors WHERE author_id = ?)) AND b.library_id `+hidden+`)`,
+		id, id, id, u.ID, id, id, u.ID).Scan(&found)
+	return found, err
+}
+
+// canEditAuthor guards every change to an author. Authors are global: a change shows in every library the author is in
+// (and is written back to the files there). So besides seeing the author (else 404) the user must have access to all
+// libraries of the author, unless an admin; otherwise it answers 403 with the code author_in_other_library.
+func (a *libraryAPI) canEditAuthor(w http.ResponseWriter, r *http.Request, id int64) bool {
+	if !a.librarianSeesAuthor(w, r, id) {
+		return false
+	}
+	hidden, err := a.authorInHiddenLibrary(r.Context(), currentUser(r), id)
+	if err != nil {
+		serverError(w, err)
+		return false
+	}
+	if hidden {
+		writeErrorCode(w, http.StatusForbidden, "author_in_other_library", "this author also appears in libraries you cannot access; only an admin can change them")
 		return false
 	}
 	return true

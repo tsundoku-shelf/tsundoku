@@ -75,7 +75,7 @@ Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und ei
 
 ## Autoren
 
-Jeder Autor hat eine eigene Seite mit Porträt, Biografie und allen Werken. Bibliothekare und Admins können Autoren dort korrigieren.
+Jeder Autor hat eine eigene Seite mit Porträt, Biografie und allen Werken. Bibliothekare und Admins können Autoren dort korrigieren. Autoren gelten für alle Bibliotheken: Ein Bibliothekar darf nur Autoren ändern, deren Werke alle in Bibliotheken liegen, auf die er Zugriff hat; bei allen anderen können nur Admins bearbeiten, zusammenführen oder das Porträt ändern.
 
 - **Bearbeiten** ändert Name, Sortiername (wie der Autor in der A-bis-Z-Liste einsortiert wird, meist „Nachname, Vorname“), Geburts- und Sterbedatum, Website und Biografie. Wenn du den Namen änderst, bleibt der alte als **weitere Schreibweise** erhalten.
 - **Zusammenführen…** vereint Autoren, die doppelt aufgeführt sind, etwa „FURUDATE Haruichi“, „Haruichi Furudate“ und „Furudate, Haruichi“. Das Fenster beginnt mit *Wahrscheinlich dieselbe Person*: Autoren, deren Name dieselben Wörter in beliebiger Reihenfolge hat (Groß- und Kleinschreibung, Akzente und Satzzeichen spielen keine Rolle), und Autoren mit gleichem Nachnamen und passenden Initialen („J. R. R. Tolkien“ und „John Ronald Reuel Tolkien“, markiert mit *Initialen*). Jeden anderen Autor findest du über das Suchfeld. Wähle einen oder mehrere, bestimme, welche Schreibweise als Name bleibt, und bestätige. Serien und Bände wandern zum verbleibenden Autor, leere Felder (Biografie, Daten, Website, Porträt) werden aus den zusammengeführten Autoren ergänzt, und deren Namen werden zu weiteren Schreibweisen.

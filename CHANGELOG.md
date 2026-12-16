@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Authors: a librarian restricted to some libraries can no longer rename, merge or change the portrait of an author who also appears in libraries they cannot access (the change would apply there too, including write-back into the files). The server answers 403 `author_in_other_library`, the author page reports `can_edit` and hides the actions.
 - Requests: a request cancelled while its download was being imported no longer ends up in the library. The importer checks the request again before it places files, and takes back what it placed if the cancel came during the scan.
 
 ## [0.1.0] - 2026-12-11

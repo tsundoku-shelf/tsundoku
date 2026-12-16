@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
@@ -349,6 +350,8 @@ type authorDetailJSON struct {
 	// PortraitURL is the portrait (null if none); PortraitSource says where it comes from: local, upload or a provider id.
 	PortraitURL    *string `json:"portrait_url"`
 	PortraitSource string  `json:"portrait_source"`
+	// CanEdit is false for a reader and for a librarian who lacks access to a library the author is also in.
+	CanEdit bool `json:"can_edit"`
 }
 
 type authorLibraryJSON struct {
@@ -396,6 +399,15 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 	if len(items) == 0 {
 		writeError(w, http.StatusNotFound, "author not found")
 		return
+	}
+
+	if u.Role.AtLeast(auth.RoleLibrarian) {
+		hidden, err := a.authorInHiddenLibrary(ctx, u, id)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		au.CanEdit = !hidden
 	}
 
 	if a.meta != nil && !checked.Valid && au.PortraitSource == "" && !locked {
