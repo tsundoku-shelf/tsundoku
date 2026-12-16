@@ -502,4 +502,9 @@ func (s *Store) fillSeries(ctx context.Context, n *NewRequest) {
 	if title := v.Info.Titles[*n.Volume]; title != "" {
 		n.Title = title
 	}
+	// An author entered by hand for the volume is the one searched for. (Info.Authors of the providers
+	// will go here as the fallback.)
+	if author := v.Info.ManualAuthors[*n.Volume]; author != "" {
+		n.Author = author
+	}
 }

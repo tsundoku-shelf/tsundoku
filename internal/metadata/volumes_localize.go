@@ -194,6 +194,23 @@ func (s *Service) volumesToLocalize(ctx context.Context, seriesID int64, lang st
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
+	// Volumes staff hid, or titled by hand, are not looked up (series_manual_volumes).
+	skip := map[float64]bool{}
+	rows, err = s.DB.QueryContext(ctx, `SELECT number FROM series_manual_volumes WHERE series_id = ? AND (hidden = 1 OR title <> '')`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var n float64
+		if err := rows.Scan(&n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		skip[n] = true
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
 	recent := map[float64]bool{}
 	rows, err = s.DB.QueryContext(ctx, `SELECT number, language, checked_at FROM series_volume_lookups WHERE series_id = ?`, seriesID)
 	if err != nil {
@@ -216,7 +233,7 @@ func (s *Service) volumesToLocalize(ctx context.Context, seriesID int64, lang st
 	}
 	var todo []float64
 	for n, k := range known {
-		if n <= 0 || math.IsNaN(n) || owned[n] || recent[n] || !needsLocalization(k.provider, k.title, k.lang, lang) {
+		if n <= 0 || math.IsNaN(n) || owned[n] || skip[n] || recent[n] || !needsLocalization(k.provider, k.title, k.lang, lang) {
 			continue
 		}
 		todo = append(todo, n)

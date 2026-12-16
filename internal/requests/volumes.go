@@ -1,6 +1,7 @@
 package requests
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -34,6 +35,14 @@ type VolumeInfo struct {
 	// Sources are the providers the localized title or date of a volume came from (the extra lookup per
 	// volume in the language of the series); volumes without one are left out.
 	Sources map[float64]string
+	// Hidden are the numbers staff hid (wrong provider volumes such as box sets): they are neither known nor
+	// missing, not even as part of 1..Total.
+	Hidden map[float64]bool
+	// Added are the numbers staff added by hand: they count as known whatever the total says.
+	Added map[float64]bool
+	// ManualAuthors are the authors staff entered per volume (", "-separated); volumes without one are left out.
+	// The authors of the providers will join them (Info.Authors) once the providers deliver them.
+	ManualAuthors map[float64]string
 	// Finished is true when the metadata says the series is over. Only then are whole numbers beyond Total
 	// extra volumes; for a running series the total may simply lag behind.
 	Finished bool
@@ -93,9 +102,12 @@ func periodEnd(date string) (time.Time, bool) {
 
 // isExtra tells whether a known number lies outside the series proper: a fraction, or a whole number
 // beyond the known total of a finished series.
-func (v VolumeInfo) isExtra(n float64, total int) bool {
+func (v VolumeInfo) isExtra(n float64, total int, manual bool) bool {
 	if n != math.Trunc(n) {
 		return true
+	}
+	if manual {
+		return false // a whole number added by hand is a volume of the series, whatever the total says
 	}
 	return total > 0 && v.Finished && n > float64(total)
 }
@@ -113,12 +125,19 @@ func (v VolumeInfo) isExtra(n float64, total int) bool {
 // mislabel series numbered by chapter.
 func PlanVolumes(info VolumeInfo, owned, requested []float64, today time.Time) VolumePlan {
 	dates := map[float64]string{}
+	manual := info.Added
 	total := min(max(info.Total, 0), maxKnownTotal)
 	for n := 1; n <= total; n++ {
-		dates[float64(n)] = ""
+		if !info.Hidden[float64(n)] {
+			dates[float64(n)] = ""
+		}
 	}
 	for _, k := range info.Known {
-		if k.Number <= 0 || math.IsNaN(k.Number) {
+		if k.Number <= 0 || math.IsNaN(k.Number) || info.Hidden[k.Number] {
+			continue
+		}
+		if manual[k.Number] {
+			dates[k.Number] = k.Date
 			continue
 		}
 		if _, ok := dates[k.Number]; ok {
@@ -139,7 +158,7 @@ func PlanVolumes(info VolumeInfo, owned, requested []float64, today time.Time) V
 	var plan VolumePlan
 	for _, n := range nums {
 		date := dates[n]
-		if info.isExtra(n, total) {
+		if info.isExtra(n, total, manual[n]) {
 			if released(date, today) {
 				plan.Released = append(plan.Released, n)
 			}
@@ -253,6 +272,9 @@ func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolum
 	if err := s.applyLookups(ctx, seriesID, out); err != nil {
 		return nil, err
 	}
+	if err := s.applyManual(ctx, seriesID, out); err != nil {
+		return nil, err
+	}
 	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT number FROM books WHERE series_id = ? AND number IS NOT NULL ORDER BY number`, seriesID)
 	if err != nil {
 		return nil, err
@@ -312,6 +334,96 @@ func (s *Store) applyLookups(ctx context.Context, seriesID int64, out *SeriesVol
 		}
 	}
 	return rows.Err()
+}
+
+// ManualVolume is one row of series_manual_volumes: what staff entered for a volume. Empty fields take the
+// provider's value.
+type ManualVolume struct {
+	Number float64
+	Title  string
+	Author string // ", "-separated
+	Date   string // YYYY, YYYY-MM or YYYY-MM-DD
+	Hidden bool
+	Added  bool
+}
+
+// ManualVolumes reads the hand-kept volume rows of a series, ascending by number.
+func (s *Store) ManualVolumes(ctx context.Context, seriesID int64) ([]ManualVolume, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT number, title, author, release_date, hidden, added FROM series_manual_volumes
+		WHERE series_id = ? ORDER BY number`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ManualVolume
+	for rows.Next() {
+		var m ManualVolume
+		if err := rows.Scan(&m.Number, &m.Title, &m.Author, &m.Date, &m.Hidden, &m.Added); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// applyManual lays the hand-kept volume list (series_manual_volumes) over what the providers and the lookups
+// said: hidden numbers disappear, a title or date entered by hand wins, a volume added by hand is known
+// even beyond the total. Hand values always win, so a metadata run (which replaces series_known_volumes)
+// changes nothing here.
+func (s *Store) applyManual(ctx context.Context, seriesID int64, out *SeriesVolumes) error {
+	list, err := s.ManualVolumes(ctx, seriesID)
+	if err != nil {
+		return err
+	}
+	for _, m := range list {
+		n := m.Number
+		i := slices.IndexFunc(out.Info.Known, func(k KnownVolume) bool { return k.Number == n })
+		if m.Hidden {
+			if out.Info.Hidden == nil {
+				out.Info.Hidden = map[float64]bool{}
+			}
+			out.Info.Hidden[n] = true
+			if i >= 0 {
+				out.Info.Known = slices.Delete(out.Info.Known, i, i+1)
+			}
+			delete(out.Info.Titles, n)
+			delete(out.Info.Sources, n)
+			continue
+		}
+		if m.Title != "" {
+			if out.Info.Titles == nil {
+				out.Info.Titles = map[float64]string{}
+			}
+			out.Info.Titles[n] = m.Title
+			delete(out.Info.Sources, n) // the title is not the provider's any more
+		}
+		if m.Author != "" {
+			if out.Info.ManualAuthors == nil {
+				out.Info.ManualAuthors = map[float64]string{}
+			}
+			out.Info.ManualAuthors[n] = m.Author
+		}
+		if m.Added {
+			if out.Info.Added == nil {
+				out.Info.Added = map[float64]bool{}
+			}
+			out.Info.Added[n] = true
+		}
+		switch {
+		case m.Added && i >= 0:
+			if m.Date != "" {
+				out.Info.Known[i].Date = m.Date
+			}
+		case m.Added:
+			out.Info.Known = append(out.Info.Known, KnownVolume{Number: n, Date: m.Date})
+		case m.Date != "" && i >= 0:
+			out.Info.Known[i].Date = m.Date
+		case m.Date != "" && n == math.Trunc(n) && n >= 1 && n <= float64(min(out.Info.Total, maxKnownTotal)):
+			out.Info.Known = append(out.Info.Known, KnownVolume{Number: n, Date: m.Date})
+		}
+	}
+	slices.SortFunc(out.Info.Known, func(a, b KnownVolume) int { return cmp.Compare(a.Number, b.Number) })
+	return nil
 }
 
 // RequestedNumbers are the volume numbers of the active requests.
