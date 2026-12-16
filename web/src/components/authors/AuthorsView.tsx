@@ -18,10 +18,10 @@ const BAR = 54
  * under the site header. Tiles stand on boards like the books do; the list is virtual, so thousands of authors cost the
  * same as a few.
  */
-export function AuthorsView({ libraryId, authors, failed, restoreKey }: { libraryId: number; authors?: AuthorSummary[]; failed: boolean; restoreKey: string }) {
+export function AuthorsView({ libraryId, authors, failed, restoreKey }: { libraryId?: number; authors?: AuthorSummary[]; failed: boolean; restoreKey: string }) {
   const { t } = useTranslation()
   const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
-  const dups = useQuery(libraryDuplicatesQuery(libraryId, canEdit && !!authors))
+  const dups = useQuery(libraryDuplicatesQuery(libraryId ?? 0, libraryId !== undefined && canEdit && !!authors))
   const [review, setReview] = useState(false)
   const groupCount = dups.data?.reduce((n, g) => n + g.authors.length - 1, 0) ?? 0
   const handle = useRef<ShelvesHandle | null>(null)
@@ -73,7 +73,7 @@ export function AuthorsView({ libraryId, authors, failed, restoreKey }: { librar
           </button>
         </p>
       )}
-      {review && <DuplicatesSheet libraryId={libraryId} onClose={() => setReview(false)} />}
+      {review && libraryId !== undefined && <DuplicatesSheet libraryId={libraryId} onClose={() => setReview(false)} />}
       {groups.length > 1 && (
         <nav className="au-jump" aria-label={t('authors.jumpLabel')}>
           <ul ref={bar}>
