@@ -1675,6 +1675,7 @@
         "language": "Language",
         "publisher": "Publisher",
         "volumes": "Volumes",
+        "series": "Series",
         "volume_number": "Volume no.",
         "media": "Type",
         "agreement": "Other source"
