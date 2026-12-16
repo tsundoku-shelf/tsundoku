@@ -458,7 +458,7 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 	limit, offset := paging(r)
 	rows, err := a.db.QueryContext(r.Context(), `
 		SELECT m.target_type, m.target_id, COALESCE(s.title, b.title),
-		       (SELECT COUNT(*) FROM books lb WHERE lb.series_id = COALESCE(s.id, b.series_id))`+from+cond+`
+		       (SELECT COUNT(*) FROM books lb WHERE lb.series_id = COALESCE(s.id, b.series_id)), `+unixUpdated+from+cond+`
 		GROUP BY m.target_type, m.target_id
 		ORDER BY m.target_type, m.target_id LIMIT ? OFFSET ?`, append(slices.Clone(args), limit, offset)...)
 	if err != nil {
@@ -475,7 +475,8 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var it reviewItem
 		var title sql.NullString
-		if err := rows.Scan(&it.TargetType, &it.TargetID, &title, &it.LocalCount); err != nil {
+		var version int64
+		if err := rows.Scan(&it.TargetType, &it.TargetID, &title, &it.LocalCount, &version); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -484,7 +485,7 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 		it.Candidates = []candidateJSON{}
 		it.CoverURL = "/api/v1/series/" + strconv.FormatInt(it.TargetID, 10) + "/cover"
 		if it.TargetType == "book" {
-			it.CoverURL = "/api/v1/books/" + strconv.FormatInt(it.TargetID, 10) + "/cover"
+			it.CoverURL = bookCoverURL(it.TargetID, version)
 		}
 		index[entry{it.TargetType, it.TargetID}] = len(items)
 		items = append(items, it)

@@ -259,7 +259,7 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 
 		// Standalone volumes.
 		rows, err = a.db.QueryContext(ctx, `
-			SELECT ba.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, b.id, b.title, b.has_cover, COALESCE(b.cover_color, ''), ba.role
+			SELECT ba.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, b.id, b.title, b.has_cover, COALESCE(b.cover_color, ''), ba.role, `+unixUpdated+`
 			FROM books b
 			JOIN book_authors ba ON ba.book_id = b.id
 			JOIN authors a ON a.id = ba.author_id
@@ -268,11 +268,11 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 			return nil, err
 		}
 		for rows.Next() {
-			var aid, bid, image int64
+			var aid, bid, image, version int64
 			var name, title, color, role string
 			var sortName, born, died *string
 			var has bool
-			if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &bid, &title, &has, &color, &role); err != nil {
+			if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &bid, &title, &has, &color, &role, &version); err != nil {
 				rows.Close()
 				return nil, err
 			}
@@ -285,7 +285,7 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 			x.books++
 			c := authorCover{Title: title, CoverColor: color}
 			if has {
-				c.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", bid)
+				c.CoverURL = bookCoverURL(bid, version)
 			}
 			x.works = append(x.works, authorWork{key: itemKey(title, nil), cover: c})
 		}

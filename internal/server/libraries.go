@@ -924,7 +924,7 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 	bv, bargs := bookVisible(currentUser(r))
 	args := append(append([]any{}, condArgs...), bargs...)
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, ''), b.title
+		SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, ''), b.title, `+unixUpdated+`
 		FROM books b WHERE `+cond+` AND `+bv+`
 		ORDER BY b.series_id, b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id`, args...)
 	if err != nil {
@@ -932,15 +932,15 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var sid, bid int64
+		var sid, bid, version int64
 		var has bool
 		var color, title string
-		if err := rows.Scan(&sid, &bid, &has, &color, &title); err != nil {
+		if err := rows.Scan(&sid, &bid, &has, &color, &title, &version); err != nil {
 			return nil, err
 		}
 		u := ""
 		if has {
-			u = fmt.Sprintf("/api/v1/books/%d/cover", bid)
+			u = bookCoverURL(bid, version)
 		}
 		out[sid] = append(out[sid], volumeCover{u, color, title})
 	}
@@ -1055,20 +1055,31 @@ type authorJSON struct {
 	Role string `json:"role"`
 }
 
+// unixUpdated is books.updated_at in unix seconds: the version of a book's cover URL (see bookCoverURL).
+const unixUpdated = `COALESCE(CAST(strftime('%s', b.updated_at) AS INTEGER), 0)`
+
+// bookCoverURL is the URL of a book's cover, versioned with the book's updated_at in unix seconds. Cover changes bump
+// updated_at, and a book that reuses the id of a deleted one has a different one, so a browser or service worker
+// never shows the old cover of an id. The handler ignores the query.
+func bookCoverURL(id, version int64) string {
+	return fmt.Sprintf("/api/v1/books/%d/cover?v=%d", id, version)
+}
+
 const bookSelect = `
 	SELECT b.id, b.library_id, b.series_id, b.title, b.number, b.format, b.page_count, b.size_bytes, b.year,
 	       b.release_date, b.publisher, b.language, b.isbn, b.summary, b.path, b.scan_error,
-	       sr.title, lb.kind, COALESCE(b.cover_color, '')
+	       sr.title, lb.kind, COALESCE(b.cover_color, ''), ` + unixUpdated + `
 	FROM books b
 	LEFT JOIN series sr ON sr.id = b.series_id
 	JOIN libraries lb ON lb.id = b.library_id`
 
 func scanBook(u *auth.User, row interface{ Scan(...any) error }) (bookJSON, error) {
 	var b bookJSON
+	var version int64
 	err := row.Scan(&b.ID, &b.LibraryID, &b.SeriesID, &b.Title, &b.Number, &b.Format, &b.PageCount,
 		&b.SizeBytes, &b.Year, &b.ReleaseDate, &b.Publisher, &b.Language, &b.ISBN, &b.Summary, &b.Path,
-		&b.ScanError, &b.SeriesTitle, &b.LibraryKind, &b.CoverColor)
-	b.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", b.ID)
+		&b.ScanError, &b.SeriesTitle, &b.LibraryKind, &b.CoverColor, &version)
+	b.CoverURL = bookCoverURL(b.ID, version)
 	if !u.Role.AtLeast(auth.RoleLibrarian) {
 		b.Path = ""
 	}

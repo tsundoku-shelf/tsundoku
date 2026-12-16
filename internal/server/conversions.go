@@ -3,7 +3,6 @@ package server
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -107,7 +106,7 @@ func jobView(u *auth.User, j *convert.Job) jobJSON {
 	j = jobForUser(u, j)
 	v := jobJSON{Job: j}
 	if j.BookID != nil && j.HasCover {
-		v.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", *j.BookID)
+		v.CoverURL = bookCoverURL(*j.BookID, j.CoverVer)
 	}
 	return v
 }

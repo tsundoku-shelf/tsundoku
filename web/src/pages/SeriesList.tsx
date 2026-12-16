@@ -11,7 +11,7 @@ export type ShelfItem = { type: 'book'; book: Book } | { type: 'slot'; slot: Vol
 
 /** The series as a list: one row per volume or slot, in the order of the shelf. Plain rows (no per-row requests), so
  * long series stay fast. */
-export function SeriesList({ items, band, volumeTo, lang, onEdit, onRequest }: { items: ShelfItem[]; band: number | null; volumeTo: (b: Book) => To; lang: string; onEdit?: (book: Book) => void; onRequest: (n: number) => void }) {
+export function SeriesList({ items, band, titleOf, volumeTo, lang, onEdit, onRequest }: { items: ShelfItem[]; band: number | null; /** The title shown for a volume; default its own. */ titleOf?: (b: Book) => string; volumeTo: (b: Book) => To; lang: string; onEdit?: (book: Book) => void; onRequest: (n: number) => void }) {
   const { t } = useTranslation()
   return (
     <ul className="series-list card" aria-label={t('library.seriesView.list')}>
@@ -50,7 +50,7 @@ export function SeriesList({ items, band, volumeTo, lang, onEdit, onRequest }: {
                 <Cover src={b.cover_url} title={b.title} />
               </span>
               <span className="sl-text">
-                <span className="sl-title">{b.title}</span>
+                <span className="sl-title">{titleOf ? titleOf(b) : b.title}</span>
                 {sub && <span className="sl-sub">{sub}</span>}
               </span>
               <span className={`sl-state sl-${state}${state === 'read' ? ' tag-read' : ''}`}>{t(`library.state.${state}`)}</span>

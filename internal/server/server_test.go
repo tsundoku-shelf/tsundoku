@@ -801,10 +801,23 @@ func TestSeriesListVolumeCovers(t *testing.T) {
 	if len(want) != 14 {
 		t.Fatalf("want 14 covers, built %d", len(want))
 	}
-	if !slices.Equal(got.Items[0].VolumeCovers, want) {
+	if !slices.Equal(unversioned(got.Items[0].VolumeCovers), want) {
 		t.Errorf("long series covers %v, want %v", got.Items[0].VolumeCovers, want)
 	}
-	if !slices.Equal(got.Items[1].VolumeCovers, []string{"/api/v1/books/200/cover"}) {
+	if !slices.Equal(unversioned(got.Items[1].VolumeCovers), []string{"/api/v1/books/200/cover"}) {
 		t.Errorf("short series covers %v", got.Items[1].VolumeCovers)
 	}
+}
+
+// unversioned strips the "?v=<version>" of cover URLs, after checking that every non-empty one has it.
+func unversioned(urls []string) []string {
+	out := make([]string, len(urls))
+	for i, u := range urls {
+		base, v, ok := strings.Cut(u, "?v=")
+		if u != "" && (!ok || v == "") {
+			base = u + " (unversioned)"
+		}
+		out[i] = base
+	}
+	return out
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 
@@ -93,7 +92,7 @@ func (a *dupCoverAPI) list(w http.ResponseWriter, r *http.Request) {
 	for i, b := range books {
 		items[i] = dupBookJSON{DupBook: b}
 		if b.HasCover {
-			items[i].CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", b.BookID)
+			items[i].CoverURL = bookCoverURL(b.BookID, b.CoverVer)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "counts": counts[id], "status": a.svc.DupStatus(id)})

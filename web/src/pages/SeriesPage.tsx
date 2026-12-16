@@ -13,7 +13,7 @@ import { EditSheet } from '../components/metadata/EditSheet'
 import { SeriesBanner, SeriesHero } from '../components/SeriesHero'
 import { isRtl } from '../components/shelf/traces'
 import { slotEntry, volumeEntry, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
-import { shortVolumeTitle } from '../components/shelf/volumeTitle'
+import { shortVolumeTitle, volumeDisplayTitle } from '../components/shelf/volumeTitle'
 import { Shelf } from '../components/shelf/Shelf'
 import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
@@ -139,6 +139,10 @@ export default function SeriesPage() {
     else setParams((p) => { p.delete('band'); return p }, { replace: true })
   }
   const series = q.data?.series
+  const seriesName = series?.title ?? books?.[0]?.series_title ?? null
+  // What providers know as the title of a volume's number (also for owned volumes): stands in for an empty or generic own title.
+  const knownTitle = (b: Book) => (b.number === null ? null : vs?.titles?.[String(b.number)] || null)
+  const listTitle = (b: Book) => (shortVolumeTitle(b.title, seriesName, b.number) === null ? volumeDisplayTitle(b.title, seriesName, knownTitle(b), b.number) ?? b.title : b.title)
   // Escape goes back to the series, unless a sheet is open on top.
   useEffect(() => {
     if (band === null || editing) return
@@ -264,6 +268,7 @@ export default function SeriesPage() {
                       onClose={closeDetail}
                       manage={canEdit}
                       banner={<SeriesBanner series={series} />}
+                      knownTitle={knownTitle(detail)}
                     />
                   </motion.div>
                 </AnimatePresence>
@@ -291,7 +296,7 @@ export default function SeriesPage() {
       )}
       <div ref={box} className="shelves series-shelves">
         {view === 'list' ? (
-          <SeriesList items={items} band={band} volumeTo={volumeTo} lang={lang} onEdit={canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined} onRequest={(n) => request.mutate([n])} />
+          <SeriesList items={items} band={band} titleOf={listTitle} volumeTo={volumeTo} lang={lang} onEdit={canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined} onRequest={(n) => request.mutate([n])} />
         ) : (
           rows.map((row, i) => {
             const range = rangeLabel(row)
@@ -304,7 +309,7 @@ export default function SeriesPage() {
                   gap={gap}
                   entries={row.map((it) =>
                     it.type === 'book'
-                      ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band, isRtl(it.book, series), true, series?.title ?? it.book.series_title ?? null)
+                      ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band, isRtl(it.book, series), true, series?.title ?? it.book.series_title ?? null, knownTitle(it.book))
                       : slotEntry(it.slot, t, lang, (n) => request.mutate([n])),
                   )}
                 />

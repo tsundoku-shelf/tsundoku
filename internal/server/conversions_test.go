@@ -273,7 +273,7 @@ func TestConversionHistoryAPI(t *testing.T) {
 	p = get(admin, "?status=done")
 	d := p.Items[0]
 	if d.SeriesTitle == nil || *d.SeriesTitle != "Dune Saga" || d.Number == nil || *d.Number != 1 ||
-		d.CoverURL != "/api/v1/books/"+str(bookID(a, "Dune 1.mobi"))+"/cover" || d.BackupUntil != nil {
+		!strings.HasPrefix(d.CoverURL, "/api/v1/books/"+str(bookID(a, "Dune 1.mobi"))+"/cover?v=") || d.BackupUntil != nil {
 		t.Errorf("done job: %+v", d)
 	}
 	if p = get(admin, "?status=failed&library="+str(a)); p.Items[0].CoverURL != "" || p.Items[0].SeriesTitle != nil {

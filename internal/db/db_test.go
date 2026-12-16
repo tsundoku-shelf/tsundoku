@@ -96,3 +96,75 @@ func TestConcurrentWriteTransactions(t *testing.T) {
 		}
 	}
 }
+
+// The id high-water mark is seeded from existing rows and from kobo_synced_books (no foreign key), and
+// follows inserts and deletes, so SQLite cannot hand out the id of a deleted book or series again.
+func TestIDHighWaterMigration(t *testing.T) {
+	dir := t.TempDir()
+	conn, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`DROP TRIGGER books_id_hw_ins`, `DROP TRIGGER books_id_hw_del`,
+		`DROP TRIGGER series_id_hw_ins`, `DROP TRIGGER series_id_hw_del`,
+		`DROP TABLE id_high_water`,
+		`DELETE FROM schema_migrations WHERE name = 'migrations/0038_id_high_water.sql'`,
+		`INSERT INTO libraries (name, root_path, kind) VALUES ('A', '/lib/a', 'book')`,
+		`INSERT INTO series (id, library_id, title) VALUES (7, 1, 'S')`,
+		`INSERT INTO books (id, library_id, path, format, title, size_bytes) VALUES (5, 1, '/lib/a/b', 'epub', 'B', 1)`,
+		`INSERT INTO users (id, username, password_hash, role) VALUES (1, 'u', 'x', 'admin')`,
+		`INSERT INTO app_passwords (id, user_id, kind, name, token_hash) VALUES (1, 1, 'kobo', 'k', x'01')`,
+		`INSERT INTO kobo_synced_books (app_password_id, book_id, last_modified) VALUES (1, 9, '')`,
+	} {
+		if _, err := conn.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	conn.Close()
+
+	conn, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	hw := func(tbl string) int64 {
+		var n int64
+		if err := conn.QueryRow(`SELECT last_id FROM id_high_water WHERE tbl = ?`, tbl).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if got := hw("books"); got != 9 {
+		t.Errorf("books high water = %d, want 9 (kobo_synced_books)", got)
+	}
+	if got := hw("series"); got != 7 {
+		t.Errorf("series high water = %d, want 7", got)
+	}
+
+	next := func(expr string) int64 {
+		var n int64
+		if err := conn.QueryRow(`SELECT ` + expr).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if got := next(NextBookID); got != 10 {
+		t.Errorf("NextBookID = %d, want 10", got)
+	}
+	if _, err := conn.Exec(`DELETE FROM books; DELETE FROM series`); err != nil {
+		t.Fatal(err)
+	}
+	if got := next(NextSeriesID); got != 8 {
+		t.Errorf("NextSeriesID after delete = %d, want 8", got)
+	}
+	if _, err := conn.Exec(`INSERT INTO books (id, library_id, path, format, title, size_bytes) VALUES (20, 1, '/x', 'epub', 'X', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`DELETE FROM books`); err != nil {
+		t.Fatal(err)
+	}
+	if got := hw("books"); got != 20 {
+		t.Errorf("books high water after insert/delete = %d, want 20", got)
+	}
+}

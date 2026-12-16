@@ -245,7 +245,11 @@ func (a *metadataAPI) entryView(r *http.Request, t metadata.Target) (*entryJSON,
 			"genres": strs(f.Genres), "tags": strs(f.Tags), "authors": people(f.Authors),
 		}
 	} else {
-		e.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", t.ID)
+		var version int64
+		if err := a.db.QueryRowContext(r.Context(), `SELECT `+unixUpdated+` FROM books b WHERE b.id = ?`, t.ID).Scan(&version); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		e.CoverURL = bookCoverURL(t.ID, version)
 		e.Values = map[string]any{
 			"title": f.Title, "summary": f.Summary, "publisher": f.Publisher, "release_date": f.ReleaseDate,
 			"year": f.Year, "language": f.Language, "age_rating": f.AgeRating, "authors": people(f.Authors),

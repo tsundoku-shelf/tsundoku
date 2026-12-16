@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 // Errors of BookService; the HTTP layer maps them to status codes.
@@ -196,8 +198,8 @@ func (s *BookService) seriesByTitle(ctx context.Context, tx *sql.Tx, libID, book
 		SELECT ba.author_id FROM book_authors ba WHERE ba.book_id = ?
 		ORDER BY CASE ba.role WHEN 'author' THEN 0 WHEN 'writer' THEN 1 ELSE 2 END, ba.rowid LIMIT 1`, bookID).Scan(&author)
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO series (library_id, scan_key, title, sort_title, author_id)
-		VALUES (?, ?, ?, ?, ?)
+		INSERT INTO series (id, library_id, scan_key, title, sort_title, author_id)
+		VALUES (`+db.NextSeriesID+`, ?, ?, ?, ?, ?)
 		ON CONFLICT (library_id, scan_key) DO UPDATE SET title = series.title
 		RETURNING id`, libID, "manual:"+strings.ToLower(title), title, sortTitle(title), author).Scan(&id)
 	if err != nil {

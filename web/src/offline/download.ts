@@ -76,7 +76,8 @@ async function run(bookId: number, userId: number, signal: AbortSignal, onProgre
       const res = await get(book.cover_url, signal)
       const buf = await res.arrayBuffer()
       bytes += buf.byteLength
-      await cache.put(book.cover_url, new Response(buf, { headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'image/jpeg' } }))
+      // Stored without the version query, so a re-download replaces the cover instead of adding a second one (the service worker ignores the query).
+      await cache.put(book.cover_url.split('?')[0], new Response(buf, { headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'image/jpeg' } }))
     } catch (e) {
       if (e instanceof DOMException || !(e instanceof ApiError)) throw e // a book without a cover is fine
     }

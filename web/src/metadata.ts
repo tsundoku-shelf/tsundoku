@@ -145,14 +145,20 @@ export function originLabel(t: TFunction, origin: string, providers: { id: strin
   return providers.find((p) => p.id === origin)?.name ?? providerName(origin)
 }
 
-/** Cover URLs of covers changed in this session get a version, because the server lets browsers keep covers for an hour. */
+/** Server cover URLs carry "?v=<updated_at>", which changes with the cover. Covers changed in this session get a newer
+ * version on top, so views still holding the old list data show the new image at once. The key is the URL without query. */
 const versions = new Map<string, number>()
+const withoutQuery = (url: string) => url.split('?')[0]
 export function bustCover(url: string) {
-  versions.set(url, Date.now())
+  versions.set(withoutQuery(url), Date.now())
 }
 export function coverSrc(url: string) {
-  const v = versions.get(url)
-  return v ? `${url}?v=${v}` : url
+  const v = versions.get(withoutQuery(url))
+  if (!v) return url
+  // Replace an existing v, keep other parameters.
+  const [path, query = ''] = url.split('?')
+  const rest = query.split('&').filter((p) => p && !p.startsWith('v='))
+  return `${path}?${[...rest, `v=${v}`].join('&')}`
 }
 
 /** Shows a candidate's year, authors and provider on one line. */

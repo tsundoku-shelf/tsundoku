@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -90,7 +91,7 @@ func TestLibraryAuthors(t *testing.T) {
 	if f.SeriesCount != 1 || f.BookCount != 2 || len(f.Roles) != 1 || f.Roles[0] != "author" || f.SortName != "Funke, Cornelia" {
 		t.Errorf("Funke: %+v", f)
 	}
-	if len(f.Covers) != 1 || f.Covers[0].Title != "Drachenreiter" || f.Covers[0].CoverURL != "/api/v1/books/1/cover" || f.Covers[0].CoverColor != "#445566" {
+	if len(f.Covers) != 1 || f.Covers[0].Title != "Drachenreiter" || !strings.HasPrefix(f.Covers[0].CoverURL, "/api/v1/books/1/cover?v=") || f.Covers[0].CoverColor != "#445566" {
 		t.Errorf("Funke covers: %+v", f.Covers)
 	}
 	z := out.Items[by["Ärztin Zora"]]
