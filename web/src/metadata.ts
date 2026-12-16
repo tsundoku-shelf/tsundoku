@@ -73,6 +73,8 @@ export type Candidate = {
   cover_url?: string
   /** The same image through our server, the only place the page may load it from. */
   cover_proxy?: string
+  /** Proves cover_url was offered by the server for this entry; PUT .../cover needs it. */
+  cover_sig?: string
   summary?: string
   url?: string
   publisher?: string
@@ -241,7 +243,7 @@ export function useCandidateDetails(type: TargetType, id: number, c: Candidate, 
 export function withDetails(c: Candidate, d: Candidate | undefined): Candidate {
   if (!d) return c
   const out: Candidate = { ...c }
-  for (const k of ['alt_titles', 'authors', 'isbns', 'summary', 'url', 'publisher', 'language', 'pages', 'year', 'series', 'series_index', 'series_count', 'status', 'volumes', 'cover_url', 'cover_proxy'] as const) {
+  for (const k of ['alt_titles', 'authors', 'isbns', 'summary', 'url', 'publisher', 'language', 'pages', 'year', 'series', 'series_index', 'series_count', 'status', 'volumes', 'cover_url', 'cover_proxy', 'cover_sig'] as const) {
     const v = d[k]
     if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0) && v !== 0) (out as Record<string, unknown>)[k] = v
   }

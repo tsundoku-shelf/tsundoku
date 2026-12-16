@@ -147,7 +147,7 @@ export function CandidateRow({ c: found, kind, targetId, provider, preferredLang
   const lang = i18n.resolvedLanguage ?? i18n.language
   const details = useCandidateDetails(kind, targetId, found, prefetch)
   // Only the facts of the row come from the details; the search excerpt stays until the sheet opens.
-  const c = prefetch && details.data ? withDetails(found, { ...details.data, summary: undefined, cover_url: undefined, cover_proxy: undefined, alt_titles: undefined } as Candidate) : found
+  const c = prefetch && details.data ? withDetails(found, { ...details.data, summary: undefined, cover_url: undefined, cover_proxy: undefined, cover_sig: undefined, alt_titles: undefined } as Candidate) : found
   const [open, setOpen] = useState(false)
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
   const close = () => {
