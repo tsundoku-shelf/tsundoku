@@ -19,6 +19,8 @@ The app needs Chrome, or another browser that supports Trusted Web Activities. C
 
 The address must start with `https://`.
 
+The system bars (status and navigation bar) follow your Tsundoku theme and light or dark mode. After you change the theme or the mode, the view reloads briefly so the bars can take the new colours.
+
 ## Change the server
 
 Long-press the app icon on the home screen and choose **Change server**. Then enter the new address.
