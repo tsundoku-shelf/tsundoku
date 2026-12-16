@@ -27,7 +27,27 @@ type Archive interface {
 	// there is one. Names that were neither returned nor skipped as too large are left for another call;
 	// a call that returns nothing means that all remaining names are unreadable.
 	ReadFilesBudget(names []string, limit, budget int64) (map[string][]byte, error)
+	// ExtractTo streams the named file into w without holding it in memory and returns the number of
+	// bytes written. It fails with ErrEntryTooLarge as soon as more than limit bytes have been produced
+	// (counted while copying, the declared size is not trusted) and with ErrEntryNotFound if the name
+	// is not in the archive. On error, w may already have received data.
+	ExtractTo(name string, w io.Writer, limit int64) (int64, error)
 	Close() error
+}
+
+// ErrEntryTooLarge is returned by ExtractTo when a file exceeds the limit.
+var ErrEntryTooLarge = errors.New("archive entry exceeds the size limit")
+
+// ErrEntryNotFound is returned by ExtractTo when a file is not in the archive.
+var ErrEntryNotFound = errors.New("archive entry not found")
+
+// copyLimited copies r to w and fails with ErrEntryTooLarge if r yields more than limit bytes.
+func copyLimited(w io.Writer, r io.Reader, limit int64) (int64, error) {
+	n, err := io.Copy(w, io.LimitReader(r, limit+1))
+	if err == nil && n > limit {
+		return n, ErrEntryTooLarge
+	}
+	return n, err
 }
 
 // OpenArchive opens the comic archive at p according to its format.
@@ -98,6 +118,22 @@ func (a *zipArchive) ReadFilesBudget(names []string, limit, budget int64) (map[s
 		total += int64(len(data))
 	}
 	return out, nil
+}
+
+func (a *zipArchive) ExtractTo(name string, w io.Writer, limit int64) (int64, error) {
+	f, ok := a.files[name]
+	if !ok {
+		return 0, ErrEntryNotFound
+	}
+	if f.UncompressedSize64 > uint64(limit) {
+		return 0, ErrEntryTooLarge
+	}
+	r, err := f.Open()
+	if err != nil {
+		return 0, err
+	}
+	defer r.Close()
+	return copyLimited(w, r, limit)
 }
 
 func readZipFile(f *zip.File, limit int64) ([]byte, error) {
@@ -173,6 +209,30 @@ func (a *rarArchive) ReadFilesBudget(names []string, limit, budget int64) (map[s
 	return out, nil
 }
 
+func (a *rarArchive) ExtractTo(name string, w io.Writer, limit int64) (int64, error) {
+	r, err := rardecode.OpenReader(a.path)
+	if err != nil {
+		return 0, err
+	}
+	defer r.Close()
+	for {
+		h, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			return 0, ErrEntryNotFound
+		}
+		if err != nil {
+			return 0, err
+		}
+		if h.Name != name || h.IsDir {
+			continue
+		}
+		if h.UnPackedSize > limit {
+			return 0, ErrEntryTooLarge
+		}
+		return copyLimited(w, r, limit)
+	}
+}
+
 // ---- 7z ----
 
 type sevenZipArchive struct {
@@ -228,6 +288,22 @@ func (a *sevenZipArchive) ReadFilesBudget(names []string, limit, budget int64) (
 		total += int64(len(data))
 	}
 	return out, nil
+}
+
+func (a *sevenZipArchive) ExtractTo(name string, w io.Writer, limit int64) (int64, error) {
+	f, ok := a.files[name]
+	if !ok {
+		return 0, ErrEntryNotFound
+	}
+	if f.UncompressedSize > uint64(limit) {
+		return 0, ErrEntryTooLarge
+	}
+	r, err := f.Open()
+	if err != nil {
+		return 0, err
+	}
+	defer r.Close()
+	return copyLimited(w, r, limit)
 }
 
 // ---- helpers ----
