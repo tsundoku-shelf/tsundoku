@@ -19,6 +19,8 @@ Die App braucht Chrome oder einen anderen Browser, der Trusted Web Activities un
 
 Die Adresse muss mit `https://` beginnen.
 
+Die Systemleisten (Status- und Navigationsleiste) folgen deinem Tsundoku-Theme und dem hellen oder dunklen Modus. Nachdem du Theme oder Modus geändert hast, lädt die Ansicht kurz neu, damit die Leisten die neuen Farben übernehmen.
+
 ## Server wechseln
 
 Halte das App-Symbol auf dem Startbildschirm gedrückt und wähle **Server wechseln**. Gib dann die neue Adresse ein.

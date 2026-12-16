@@ -17,7 +17,7 @@ export type InstallState = {
 
 // Inside the Android app (a Trusted Web Activity) the first navigation has an `android-app://` referrer.
 // It is only set then, so it is remembered for the rest of the session.
-const twa = () => {
+export const isAndroidApp = () => {
   try {
     if (document.referrer.startsWith('android-app://')) sessionStorage.setItem('tsundoku.twa', '1')
     return sessionStorage.getItem('tsundoku.twa') === '1'
@@ -27,7 +27,7 @@ const twa = () => {
 }
 
 const standalone = () =>
-  twa() ||
+  isAndroidApp() ||
   (typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches)) ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true
 
