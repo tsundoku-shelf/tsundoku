@@ -58,6 +58,7 @@ Keycloak, Pocket ID, Zitadel or Kanidm. The login page then shows a "Sign in wit
 | `TSUNDOKU_OIDC_ADMIN_GROUP` | | members become admins |
 | `TSUNDOKU_OIDC_LIBRARIAN_GROUP` | | members become librarians |
 | `TSUNDOKU_OIDC_PASSWORD_LOGIN` | `true` | `false` hides and refuses password sign-in (SSO and passkeys only) |
+| `TSUNDOKU_OIDC_SESSION_HOURS` | `24` | maximum lifetime in hours (positive whole number) of sessions created through SSO |
 
 Register Tsundoku at the provider as a confidential client using the authorization code flow, with
 the redirect URI `https://<your Tsundoku>/api/v1/auth/oidc/callback` and PKCE (S256). Set
@@ -75,7 +76,19 @@ How accounts are matched:
 - Existing users link a provider account under *Account* (current password needed).
 - If an admin or librarian group is set, the role follows the groups on every sign-in (the last
   admin is never demoted). Without groups, roles are managed in Tsundoku.
-- Sign-ins through SSO skip Tsundoku's own second factor; the provider is responsible for it.
+- Sign-ins through SSO skip Tsundoku's own second factor (TOTP, passkey) on purpose; the provider
+  is responsible for MFA. Configure it there.
+- Sessions created through SSO last at most `TSUNDOKU_OIDC_SESSION_HOURS` (default 24 hours) in
+  total, regardless of "Stay signed in" and of use. Then the user has to sign in at the provider
+  again, which re-checks whether the account is still enabled and, with groups configured, the
+  role. The same cap applies when an account without a password that is linked to SSO signs in
+  with a passkey, so a passkey cannot outlive revocation at the provider. Accounts that also have
+  a local password keep the normal session lifetime when signing in with it.
+- Revocation at the provider (disabled, removed, demoted) therefore takes effect at the latest
+  after this period; to cut off access immediately, also disable the user in Tsundoku (that ends
+  their sessions). Passkeys created in Tsundoku and app passwords (OPDS, Kobo) are not controlled
+  by the provider. A disabled Tsundoku account cannot use app passwords; otherwise revoke them
+  under *Account* or as an admin.
 - Accounts without a password confirm sensitive changes with a recent sign-in (10 minutes) instead
   of the password, and can set a password under *Account*.
 - Single sign-on cannot create the first account; that still needs the setup token.

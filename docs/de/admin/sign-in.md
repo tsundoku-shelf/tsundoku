@@ -59,7 +59,9 @@ Alle Variablen stehen in der [Konfiguration](configuration.md#single-sign-on-ope
 - **Vorhandene Benutzer** verknüpfen ihr Anbieter-Konto unter **Kontomenü › Mein Konto** (**Verknüpfte Konten**, **... -Konto verknüpfen**). Dafür brauchen sie ihr aktuelles Passwort.
 - Mit `TSUNDOKU_OIDC_AUTO_REGISTER=false` legst du das Konto zuerst an (siehe [Benutzer](users.md)); die Person meldet sich dann normal an und verknüpft das Anbieter-Konto.
 - Rollen: Setze `TSUNDOKU_OIDC_ADMIN_GROUP` und/oder `TSUNDOKU_OIDC_LIBRARIAN_GROUP`, dann folgt die Rolle bei jeder Anmeldung den Gruppen des Anbieters (der letzte Admin wird nie herabgestuft). Ohne sie verwaltest du die Rollen in Tsundoku.
-- Anmeldungen über den Anbieter überspringen den eigenen zweiten Faktor von Tsundoku; dafür ist der Anbieter zuständig.
+- Anmeldungen über den Anbieter überspringen den eigenen zweiten Faktor von Tsundoku bewusst; dafür ist der Anbieter zuständig (richte MFA dort ein).
+- Sitzungen, die über den Anbieter entstehen, laufen nach höchstens `TSUNDOKU_OIDC_SESSION_HOURS` Stunden ab (Standard 24), unabhängig von "Angemeldet bleiben". Danach muss sich die Person erneut beim Anbieter anmelden; dabei werden Sperrstatus und, mit Gruppen, die Rolle neu geprüft. Dieselbe Grenze gilt für Passkey-Anmeldungen von Konten ohne Passwort, die mit dem Anbieter verknüpft sind, damit ein Passkey einen Entzug beim Anbieter nicht überdauert.
+- Ein Entzug beim Anbieter wirkt daher nach spätestens dieser Zeit. Um den Zugang sofort zu beenden, sperre den Benutzer zusätzlich in Tsundoku; das beendet seine Sitzungen und blockiert seine App-Passwörter. App-Passwörter (OPDS, Kobo) und in Tsundoku angelegte Passkeys kontrolliert der Anbieter nicht; bei einem Benutzer, der aktiv bleibt, widerrufst du sie in Tsundoku.
 - Konten ohne Passwort können unter **Mein Konto** eines festlegen, ein guter Notausgang.
 - Single Sign-on kann das **erste** Konto nicht anlegen; dafür braucht es das [Einrichtungs-Token](first-steps.md).
 

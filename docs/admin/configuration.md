@@ -62,6 +62,7 @@ Setting `TSUNDOKU_OIDC_ISSUER` turns single sign-on on. Then `TSUNDOKU_OIDC_CLIE
 | `TSUNDOKU_OIDC_ADMIN_GROUP` | none | Members of this group become admins. |
 | `TSUNDOKU_OIDC_LIBRARIAN_GROUP` | none | Members of this group become librarians. |
 | `TSUNDOKU_OIDC_PASSWORD_LOGIN` | `true` | `false` hides and refuses password sign-in (single sign-on and passkeys only). |
+| `TSUNDOKU_OIDC_SESSION_HOURS` | `24` | Maximum lifetime in hours of sessions created through single sign-on (positive whole number). Afterwards the person signs in at the provider again. |
 
 Boolean variables accept `true`/`false` (and `1`/`0`, `t`/`f`).
 

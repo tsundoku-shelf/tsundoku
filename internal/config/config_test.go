@@ -79,3 +79,21 @@ func TestWordfreqURLs(t *testing.T) {
 		t.Error("ftp accepted")
 	}
 }
+
+func TestOIDCSessionHours(t *testing.T) {
+	t.Setenv("TSUNDOKU_OIDC_ISSUER", "https://auth.example.com")
+	t.Setenv("TSUNDOKU_OIDC_CLIENT_ID", "tsundoku")
+	for in, want := range map[string]time.Duration{"": 24 * time.Hour, "1": time.Hour, "72": 72 * time.Hour} {
+		t.Setenv("TSUNDOKU_OIDC_SESSION_HOURS", in)
+		cfg, err := FromEnv()
+		if err != nil || cfg.OIDC == nil || cfg.OIDC.SessionLifetime != want {
+			t.Errorf("%q: got %+v, %v; want %v", in, cfg.OIDC, err, want)
+		}
+	}
+	for _, bad := range []string{"0", "-5", "1.5", "day", "99999"} {
+		t.Setenv("TSUNDOKU_OIDC_SESSION_HOURS", bad)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}

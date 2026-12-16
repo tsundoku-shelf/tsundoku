@@ -59,7 +59,9 @@ All variables are listed in [Configuration](configuration.md#single-sign-on-open
 - **Existing users** link their provider account under **Account menu › My account** (**Linked accounts**, **Link ... account**). They need their current password for that.
 - With `TSUNDOKU_OIDC_AUTO_REGISTER=false` you create the account first (see [Users](users.md)); the person then signs in normally and links the provider account.
 - Roles: set `TSUNDOKU_OIDC_ADMIN_GROUP` and/or `TSUNDOKU_OIDC_LIBRARIAN_GROUP` and the role follows the provider's groups on every sign-in (the last admin is never demoted). Without them, you manage roles in Tsundoku.
-- Sign-ins through the provider skip Tsundoku's own second factor; the provider is responsible for it.
+- Sign-ins through the provider skip Tsundoku's own second factor on purpose; the provider is responsible for it (set up MFA there).
+- Sessions created through the provider last at most `TSUNDOKU_OIDC_SESSION_HOURS` hours (default 24), whatever "Stay signed in" says. Then the person has to sign in at the provider again, which re-checks whether the account is still enabled and, with groups, the role. The same limit applies to passkey sign-ins of accounts that have no password and are linked to the provider, so a passkey cannot outlive revocation at the provider.
+- Revoking someone at the provider therefore takes effect after at most that period. To cut access off at once, also disable the user in Tsundoku; that ends their sessions and blocks their app passwords. App passwords (OPDS, Kobo) and passkeys created in Tsundoku are not controlled by the provider; for a user who stays enabled, revoke them in Tsundoku.
 - Accounts without a password can set one under **My account**, which is a good fallback.
 - Single sign-on cannot create the **first** account; that needs the [setup token](first-steps.md).
 
