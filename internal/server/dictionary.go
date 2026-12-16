@@ -1,10 +1,12 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -28,6 +30,12 @@ func (a *dictionaryAPI) routes(r chi.Router) {
 	admin.Delete("/dictionaries/{lang}", a.remove)
 }
 
+// A request that runs into its deadline is answered with 504 instead of waiting forever.
+const (
+	lookupTimeout = 15 * time.Second
+	hintsTimeout  = 60 * time.Second
+)
+
 func dictionaryError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, dictionary.ErrUnsupported):
@@ -46,6 +54,8 @@ func dictionaryError(w http.ResponseWriter, err error) {
 		writeErrorCode(w, http.StatusConflict, "busy", "the dictionary is being installed")
 	case errors.Is(err, dictionary.ErrNotRunning):
 		writeErrorCode(w, http.StatusConflict, "not_running", "no installation is running")
+	case errors.Is(err, context.DeadlineExceeded):
+		writeErrorCode(w, http.StatusGatewayTimeout, "timeout", "the dictionary took too long to answer")
 	default:
 		serverError(w, err)
 	}
@@ -72,7 +82,9 @@ func (a *dictionaryAPI) lookup(w http.ResponseWriter, r *http.Request) {
 		}
 		offset = n
 	}
-	res, err := a.svc.LookupTargetAt(r.Context(), q.Get("lang"), q.Get("target"), word, sentence, offset)
+	ctx, cancel := context.WithTimeout(r.Context(), lookupTimeout)
+	defer cancel()
+	res, err := a.svc.LookupTargetAt(ctx, q.Get("lang"), q.Get("target"), word, sentence, offset)
 	if err != nil {
 		dictionaryError(w, err)
 		return
@@ -90,6 +102,8 @@ func (a *dictionaryAPI) lookup(w http.ResponseWriter, r *http.Request) {
 // the older bag of words {"lang": "de", "level": 2, "words": ["Obdach"]} (at most 2000), answered with
 // {"hints": {"Obdach": "Unterkunft"}}. The body is limited to 1 MiB.
 func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), hintsTimeout)
+	defer cancel()
 	var req struct {
 		Lang      string     `json:"lang"`
 		Words     []string   `json:"words"`
@@ -114,7 +128,7 @@ func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "too many tokens (at most 20000)")
 			return
 		}
-		hints, err := a.svc.HintsInContext(r.Context(), req.Lang, req.Sentences, req.Level)
+		hints, err := a.svc.HintsInContext(ctx, req.Lang, req.Sentences, req.Level)
 		if err != nil {
 			dictionaryError(w, err)
 			return
@@ -130,7 +144,7 @@ func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "too many words (at most 2000)")
 		return
 	}
-	hints, err := a.svc.Hints(r.Context(), req.Lang, req.Words, req.Level)
+	hints, err := a.svc.Hints(ctx, req.Lang, req.Words, req.Level)
 	if err != nil {
 		dictionaryError(w, err)
 		return

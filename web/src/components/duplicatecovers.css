@@ -15,17 +15,25 @@
 .dc-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .dc-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 13.5px; line-height: 1.45; }
 .dc-note .chip { height: 24px; text-transform: none; letter-spacing: 0; }
-.dc-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 132px)); gap: 10px; min-width: 0; }
-.dc-cand { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 6px; cursor: pointer; background: var(--surface); border: var(--ui-line); border-radius: var(--ui-radius); }
+.dc-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 148px)); gap: 12px; min-width: 0; }
+/* One candidate = one card: picture, then radio + label + state inside it. */
+.dc-cand { display: grid; grid-template-rows: auto auto; gap: 8px; align-content: start; min-width: 0; padding: 8px; cursor: pointer; background: var(--surface); border: var(--ui-line); border-radius: var(--ui-radius); box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s; }
 .dc-cand.static { cursor: default; }
 .dc-cand.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
 .dc-cand:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .dc-thumb { display: block; aspect-ratio: 2 / 3; overflow: hidden; background: var(--surface-2); border-radius: calc(var(--ui-radius) - 2px); }
 .dc-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.dc-cand-label { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font-size: 12.5px; line-height: 1.3; }
-.dc-cand-label input { flex: none; margin: 2px 0 0; accent-color: var(--accent); }
-.dc-cand-label span { display: grid; min-width: 0; }
+.dc-cand-label { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 2px 2px; font-size: 12.5px; line-height: 1.3; }
+/* The global input rule (full width, padding) must not reach the radio. */
+.dc-cand-label input[type='radio'] { appearance: none; flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; border: 2px solid var(--muted); border-radius: 50%; background: transparent; cursor: pointer; display: grid; place-content: center; }
+.dc-cand-label input[type='radio']::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform 0.12s; }
+.dc-cand-label input[type='radio']:checked { border-color: var(--accent); }
+.dc-cand-label input[type='radio']:checked::before { transform: scale(1); }
+.dc-cand-label input[type='radio']:disabled { cursor: default; opacity: 0.6; }
+.dc-cand-label > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.dc-cand-label b { font-weight: 700; }
 .dc-cand-label small { color: var(--muted); font-size: 11.5px; }
+@media (prefers-reduced-motion: reduce) { .dc-cand, .dc-cand-label input[type='radio']::before { transition: none; } }
 .dc-actions { display: flex; justify-content: flex-end; }
 .dc-done { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ok); }
-@media (max-width: 720px) { .dc-actions .btn { width: 100%; height: 44px; } .dc-cands { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+@media (max-width: 720px) { .dc-actions .btn { width: 100%; height: 44px; } .dc-cands { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 320px; } }

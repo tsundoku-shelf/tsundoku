@@ -1,3 +1,6 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { cpSync, existsSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
 import { satteri } from '@astrojs/markdown-satteri'
@@ -8,6 +11,28 @@ import { docsLinks } from './src/plugins/docs-links.mjs'
 const site = process.env.SITE_URL || 'https://tsundoku-shelf.github.io'
 const rawBase = process.env.BASE_PATH ?? '/tsundoku'
 const base = rawBase === '/' || rawBase === '' ? '/' : '/' + rawBase.replace(/^\/+|\/+$/g, '')
+
+// Serves ../docs/screenshots at <base>/screenshots/ (dev) and copies them into dist (build).
+const screenshotsDir = fileURLToPath(new URL('../docs/screenshots', import.meta.url))
+const screenshots = {
+  name: 'tsundoku-screenshots',
+  hooks: {
+    'astro:server:setup': ({ server }) => {
+      const prefix = (base === '/' ? '' : base) + '/screenshots/'
+      server.middlewares.use((req, res, next) => {
+        const url = (req.url || '').split('?')[0]
+        if (!url.startsWith(prefix)) return next()
+        const f = path.join(screenshotsDir, path.basename(decodeURI(url)))
+        if (!existsSync(f)) return next()
+        res.setHeader('Content-Type', 'image/png')
+        res.end(readFileSync(f))
+      })
+    },
+    'astro:build:done': ({ dir }) => {
+      cpSync(screenshotsDir, path.join(fileURLToPath(dir), 'screenshots'), { recursive: true })
+    },
+  },
+}
 
 const reference = [
   'authentication',
@@ -35,6 +60,7 @@ export default defineConfig({
   vite: { build: { assetsInlineLimit: 0 } },
   markdown: { processor: satteri({ mdastPlugins: [docsLinks({ base })] }) },
   integrations: [
+    screenshots,
     externalizeScripts(),
     starlight({
       title: 'Tsundoku',

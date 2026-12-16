@@ -305,8 +305,8 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn
 }
 
-export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
-  return request<T>(method, path, body === undefined ? undefined : { 'Content-Type': 'application/json' }, body === undefined ? undefined : JSON.stringify(body))
+export async function api<T = void>(method: string, path: string, body?: unknown, options?: { signal?: AbortSignal }): Promise<T> {
+  return request<T>(method, path, body === undefined ? undefined : { 'Content-Type': 'application/json' }, body === undefined ? undefined : JSON.stringify(body), options?.signal)
 }
 
 /** Sends a file as the raw request body (cover upload); the server reads the image type from the bytes. */
@@ -319,8 +319,8 @@ export async function apiForm<T = void>(method: string, path: string, form: Form
   return request<T>(method, path, undefined, form)
 }
 
-async function request<T>(method: string, path: string, headers: Record<string, string> | undefined, body: BodyInit | undefined): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, { method, credentials: 'same-origin', headers, body })
+async function request<T>(method: string, path: string, headers: Record<string, string> | undefined, body: BodyInit | undefined, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`/api/v1${path}`, { method, credentials: 'same-origin', headers, body, signal })
   if (!res.ok) {
     let message = `HTTP ${res.status}`
     let code: string | undefined
