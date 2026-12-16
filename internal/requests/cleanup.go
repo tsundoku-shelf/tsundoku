@@ -15,19 +15,28 @@ func (s *Service) cleanupDownload(ctx context.Context, r *Request) {
 	if r.DownloadPath == "" {
 		return
 	}
+	// Only what is confined to the download folder is ever removed, see confine.
+	if hasDotDot(r.DownloadPath) || !filepath.IsAbs(r.DownloadPath) {
+		return
+	}
+	rec := s.clientRecord(ctx, r)
+	root, err := downloadRoot(rec)
+	if err != nil {
+		return
+	}
+	path, err := resolveLoose(filepath.Clean(r.DownloadPath))
+	if err != nil || s.confine(ctx, path, root) != nil {
+		slog.Warn("requests: not cleaning up a download path outside the download folder", "request", r.ID)
+		return
+	}
 	var stop []string
-	if r.ClientID != nil {
-		if rec, err := s.Store.Client(ctx, *r.ClientID); err == nil && rec != nil {
-			if local := strings.TrimSpace(rec.Mapping.Local); local != "" {
-				local = filepath.Clean(local)
-				stop = append(stop, local)
-				if cat := strings.Trim(rec.Category, `/\`); cat != "" && !strings.ContainsAny(cat, `/\`) {
-					stop = append(stop, filepath.Join(local, cat))
-				}
-			}
+	if root != "" {
+		stop = append(stop, root)
+		if cat := strings.Trim(rec.Category, `/\`); cat != "" && !strings.ContainsAny(cat, `/\`) {
+			stop = append(stop, filepath.Join(root, cat))
 		}
 	}
-	if n := removeEmptyDirs(r.DownloadPath, stop); n > 0 {
+	if n := removeEmptyDirs(path, stop); n > 0 {
 		slog.Info("requests: removed empty download folders", "request", r.ID, "folders", n)
 	}
 }

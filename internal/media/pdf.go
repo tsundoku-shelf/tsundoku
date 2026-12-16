@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf16"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/toolenv"
 )
 
 // mutool (MuPDF) renders PDF covers and reads the page count and info dictionary.
@@ -27,6 +29,14 @@ var (
 func mutool() string {
 	mutoolOnce.Do(func() { mutoolPath, _ = exec.LookPath("mutool") })
 	return mutoolPath
+}
+
+// mutoolCmd builds a mutool command with a minimal environment and resource limits.
+func mutoolCmd(ctx context.Context, tool string, args ...string) *exec.Cmd {
+	name, argv := toolenv.Command(tool, args, true)
+	cmd := exec.CommandContext(ctx, name, argv...)
+	cmd.Env = toolenv.Env()
+	return cmd
 }
 
 // ReadPDF reads the info dictionary, the page count and renders page 1 as the cover.
@@ -67,7 +77,7 @@ func ReadPDF(p string) (*Meta, error) {
 	}
 	defer os.RemoveAll(tmp)
 	out := filepath.Join(tmp, "cover.png")
-	if err := exec.CommandContext(ctx, tool, "draw", "-q", "-w", "800", "-h", "1600", "-o", out, p, "1").Run(); err == nil {
+	if err := mutoolCmd(ctx, tool, "draw", "-q", "-w", "800", "-h", "1600", "-o", out, p, "1").Run(); err == nil {
 		m.Cover, _ = os.ReadFile(out)
 	}
 	return m, nil
@@ -78,7 +88,7 @@ const maxShowBytes = 64 << 10
 
 // showPDF runs mutool show and returns at most maxShowBytes of its output.
 func showPDF(ctx context.Context, tool, p, obj string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, tool, "show", p, obj)
+	cmd := mutoolCmd(ctx, tool, "show", p, obj)
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err

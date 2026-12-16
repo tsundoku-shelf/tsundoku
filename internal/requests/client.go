@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path"
 	"strings"
 )
 
@@ -135,22 +136,43 @@ type PathMapping struct {
 	Local  string
 }
 
-// Map returns p with the Remote prefix replaced by Local; p itself if there is no mapping or p is
-// outside Remote. Windows-style remote paths (backslashes) are understood.
+// hasDotDot tells whether a path (either separator style) has a ".." segment.
+func hasDotDot(p string) bool {
+	for _, seg := range strings.Split(strings.ReplaceAll(p, `\`, "/"), "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
+}
+
+// Map returns p with the Remote prefix replaced by Local; p itself (cleaned) if there is no mapping
+// or p is outside Remote. Windows-style remote paths (backslashes) are understood. A path with ".."
+// segments, or a mapping that has some, cannot be mapped safely and gives "".
 func (m PathMapping) Map(p string) string {
-	if m.Remote == "" || m.Local == "" {
-		return p
+	if p == "" || hasDotDot(p) || hasDotDot(m.Remote) || hasDotDot(m.Local) {
+		return ""
 	}
 	sep := func(s string) string { return strings.ReplaceAll(s, `\`, "/") }
-	rem := strings.TrimRight(sep(m.Remote), "/")
-	pp := sep(p)
-	if pp == rem {
-		return strings.TrimRight(m.Local, "/")
+	if m.Remote == "" || m.Local == "" {
+		return path.Clean(p)
+	}
+	rem := path.Clean(sep(m.Remote))
+	if rem == "/" || rem == "." {
+		rem = ""
+	}
+	local := path.Clean(m.Local)
+	pp := path.Clean(sep(p))
+	if pp == rem && rem != "" {
+		return local
+	}
+	if rem == "" && strings.HasPrefix(pp, "/") {
+		return path.Clean(local + pp)
 	}
 	if rem != "" && strings.HasPrefix(pp, rem+"/") {
-		return strings.TrimRight(m.Local, "/") + pp[len(rem):]
+		return path.Clean(local + pp[len(rem):])
 	}
-	return p
+	return pp
 }
 
 // etaOrUnknown maps the "unknown" markers of the clients (negative values, qBittorrent's 8640000)

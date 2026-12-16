@@ -45,7 +45,7 @@ refreshes, author.nfo, author portraits) goes through `library.ResolveAuthor` / 
 which ask the aliases first. So a rescan of files that still say "FURUDATE Haruichi" files them under the merged
 author, in read-only libraries as well. The cleanup of authors without works keeps authors that have aliases.
 
-All endpoints below need the librarian role, and the author must have a work the user can see.
+All endpoints below need the librarian role, and the author must have a work the user can see. A librarian who does not have access to all libraries the author appears in gets 403 with `"code": "author_in_other_library"` (admins are exempt); `GET /authors/{id}` reports this as `can_edit`.
 
 - `PATCH /api/v1/authors/{id}` with any of `name`, `sort_name`, `biography`, `born`, `died`, `website` (empty
   clears; `website` must be http or https). A new name makes the old one an alias; a sort name that was derived from

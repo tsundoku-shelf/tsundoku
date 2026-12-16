@@ -59,11 +59,52 @@ const maxBody = 16 << 20
 // newHTTPClient returns a client with a timeout and, if cookies is set, a cookie jar for services
 // that keep a login session (qBittorrent, Deluge).
 func newHTTPClient(cookies bool) *http.Client {
-	c := &http.Client{Timeout: Timeout}
+	c := &http.Client{Timeout: Timeout, CheckRedirect: checkRedirect}
 	if cookies {
 		c.Jar, _ = cookiejar.New(nil)
 	}
 	return c
+}
+
+// checkRedirect follows at most 5 redirects and only within the origin (scheme, host, port) of the
+// first request. Go strips Authorization on a cross-host redirect but not custom headers such as
+// X-Api-Key, and a 307/308 would send a login body again, so a redirect elsewhere is refused.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return newErr(CodeFailed, "the service redirected too often")
+	}
+	if !SameOrigin(via[0].URL.String(), req.URL.String()) {
+		// Only the host is named: the target may carry a query with secrets.
+		return newErr(CodeFailed, "the service redirected to another address (%s); use that address directly", req.URL.Host)
+	}
+	return nil
+}
+
+// SameOrigin reports whether two addresses have the same scheme, host and port. The scheme and
+// host compare case-insensitively and the default port of the scheme (80, 443) equals an explicit
+// one. The path does not matter. Addresses that do not parse, or lack a host, are never equal.
+func SameOrigin(a, b string) bool {
+	oa, ok1 := originOf(a)
+	ob, ok2 := originOf(b)
+	return ok1 && ok2 && oa == ob
+}
+
+func originOf(raw string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Hostname() == "" {
+		return "", false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	port := u.Port()
+	if port == "" {
+		switch scheme {
+		case "http":
+			port = "80"
+		case "https":
+			port = "443"
+		}
+	}
+	return scheme + "://" + strings.ToLower(u.Hostname()) + ":" + port, true
 }
 
 // userAgent is sent with every request.
@@ -113,6 +154,10 @@ func (t *transport) do(ctx context.Context, method, rawURL string, header http.H
 
 // unreachable describes a transport failure without the request URL, which may carry an API key.
 func unreachable(err error) error {
+	var re *Error
+	if errors.As(err, &re) {
+		return re
+	}
 	var ue *url.Error
 	if errors.As(err, &ue) {
 		if ue.Timeout() {

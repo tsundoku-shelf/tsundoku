@@ -288,3 +288,20 @@ func TestRequestSettingsPreferredProtocol(t *testing.T) {
 		t.Fatalf("after none = %q", get())
 	}
 }
+
+func TestStoredSecretsOnlyForSameOrigin(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	srv := fakeProwlarr(t)
+	admin.mustDo("PUT", "/api/v1/requests/prowlarr", `{"base_url":"`+srv.URL+`","api_key":"prowlarr-key"}`, http.StatusOK)
+
+	// Another origin without a key: refused for test and save, the field is api_key.
+	for _, c := range [][2]string{{"POST", "/api/v1/requests/prowlarr/test"}, {"PUT", "/api/v1/requests/prowlarr"}} {
+		rec := admin.mustDo(c[0], c[1], `{"base_url":"http://127.0.0.1:1"}`, http.StatusBadRequest)
+		if !strings.Contains(rec.Body.String(), `"field":"api_key"`) {
+			t.Errorf("%s %s: %s", c[0], c[1], rec.Body.String())
+		}
+	}
+	// The same origin with another path keeps working.
+	admin.mustDo("POST", "/api/v1/requests/prowlarr/test", `{"base_url":"`+srv.URL+`/sub"}`, http.StatusOK) // same origin: the stored key is used
+}
