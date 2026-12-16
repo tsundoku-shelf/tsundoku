@@ -52,6 +52,19 @@ func (a *requestsAPI) coverURL(mt metadata.MediaType, provider, raw string) stri
 
 const coverSigContext = "request-cover"
 
+// coverURLSigContext signs the provider address a client may send back when it requests a title. It is a
+// separate context from the display signature, so a signature taken from a proxy address is not a
+// permit to store an address, and the other way round.
+const coverURLSigContext = "request-cover-url"
+
+// coverSig is the proof that the server itself handed out this provider address for this media type.
+func (a *requestsAPI) coverSig(mt metadata.MediaType, provider, raw string) string {
+	if raw == "" || provider == "" {
+		return ""
+	}
+	return a.box.Sign(coverURLSigContext, string(mt), provider, raw)
+}
+
 func (a *requestsAPI) cover(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	mt := metadata.MediaType(q.Get("type"))
@@ -95,6 +108,7 @@ type hitJSON struct {
 	Summary    string                 `json:"summary"`
 	Cover      string                 `json:"cover"`
 	CoverURL   string                 `json:"cover_url"` // the provider's address, sent back when requesting
+	CoverSig   string                 `json:"cover_sig"` // proves cover_url came from us; sent back with it
 	Series     string                 `json:"series"`    // set when the title names a volume of a series
 	Editions   []editionJSON          `json:"editions"`
 	Sources    []metadata.ProviderRef `json:"sources"`
@@ -187,7 +201,7 @@ func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadat
 		}
 		out[i] = hitJSON{Key: h.Provider + ":" + h.ExternalID, MediaType: h.MediaType, Provider: h.Provider, ProviderID: h.ExternalID,
 			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Authors: append([]string{}, firstN(h.Authors, 3)...), Year: h.Year, ISBN: isbn, Summary: h.Summary,
-			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, Sources: h.Sources, Editions: []editionJSON{}}
+			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, CoverSig: a.coverSig(h.MediaType, h.Provider, h.CoverURL), Sources: h.Sources, Editions: []editionJSON{}}
 		if h.MediaType == metadata.MediaBook {
 			if p := metadata.ParseTitle(h.Title); p.Volume != nil && p.Title != "" {
 				out[i].Series, out[i].Volume = p.Title, p.Volume
@@ -390,6 +404,7 @@ type requestJSON struct {
 	ProviderID   string             `json:"provider_id"`
 	Cover        string             `json:"cover"`
 	CoverURL     string             `json:"cover_url"` // the provider's address, to request the same title again
+	CoverSig     string             `json:"cover_sig"` // proves cover_url came from us; sent back with it
 	Description  string             `json:"description"`
 	Language     string             `json:"language"`
 	SeriesID     *int64             `json:"series_id"`
@@ -418,7 +433,7 @@ type requestJSON struct {
 func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON {
 	staff, mine := isStaff(u), r.UserID == u.ID
 	v := requestJSON{ID: r.ID, MediaType: r.MediaType, Title: r.Title, Author: r.Author, Volume: r.Volume, Year: r.Year,
-		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: a.coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL,
+		ISBN: r.ISBN, Provider: r.Provider, ProviderID: r.ProviderID, Cover: a.coverURL(r.MediaType, r.Provider, r.CoverURL), CoverURL: r.CoverURL, CoverSig: a.coverSig(r.MediaType, r.Provider, r.CoverURL),
 		Description: r.Description, Language: r.Language, SeriesID: r.SeriesID, Series: r.Series, BookID: r.BookID, Status: r.Status, StatusDetail: r.StatusDetail,
 		Mine: mine, DecidedAt: r.DecidedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	v.Download = downloadView(r, staff)
@@ -454,6 +469,7 @@ type createInput struct {
 	Provider    string             `json:"provider"`
 	ProviderID  string             `json:"provider_id"`
 	CoverURL    string             `json:"cover_url"`
+	CoverSig    string             `json:"cover_sig"` // from the lookup hit or request that carried cover_url
 	Description string             `json:"description"`
 	Language    string             `json:"language"`
 	SeriesID    *int64             `json:"series_id"`
@@ -464,6 +480,12 @@ func (a *requestsAPI) create(w http.ResponseWriter, r *http.Request) {
 	var in createInput
 	if !decode(w, r, &in) {
 		return
+	}
+	// The server fetches the stored cover address later, so only addresses it handed out itself are kept.
+	// A missing or wrong signature drops the cover instead of failing the request: the title is still
+	// valid and a cover is cosmetic.
+	if in.CoverURL != "" && !a.box.Verify(in.CoverSig, coverURLSigContext, string(in.MediaType), in.Provider, in.CoverURL) {
+		in.CoverURL = ""
 	}
 	n := requests.NewRequest{UserID: u.ID, MediaType: in.MediaType, Title: in.Title, Author: in.Author, Volume: in.Volume, Year: in.Year,
 		ISBN: in.ISBN, Provider: in.Provider, ProviderID: in.ProviderID, CoverURL: in.CoverURL, Description: in.Description,

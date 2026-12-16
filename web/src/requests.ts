@@ -109,6 +109,8 @@ export type RequestItem = {
   provider_id: string
   cover: string
   cover_url: string
+  /** Proves cover_url came from the server; sent back with it. */
+  cover_sig: string
   description: string
   language: string
   series_id: number | null
@@ -244,6 +246,8 @@ export type Hit = {
   summary: string
   cover: string
   cover_url: string
+  /** Proves cover_url came from the server; sent back with it. */
+  cover_sig: string
   editions: HitEdition[]
   sources: { id: string; name: string }[]
   in_library: boolean
@@ -265,6 +269,7 @@ export const requestBody = (h: Hit) => ({
   provider: h.provider,
   provider_id: h.provider_id,
   cover_url: h.cover_url,
+  cover_sig: h.cover_sig,
   description: h.summary,
 })
 
@@ -279,6 +284,7 @@ export const repeatBody = (r: RequestItem) => ({
   provider: r.provider,
   provider_id: r.provider_id,
   cover_url: r.cover_url,
+  cover_sig: r.cover_sig,
   description: r.description,
   language: r.language,
   series_id: r.series_id,

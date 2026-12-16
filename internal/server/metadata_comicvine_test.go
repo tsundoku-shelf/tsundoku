@@ -156,5 +156,25 @@ func TestCandidateCoverRefusedByProviderIs404(t *testing.T) {
 	registerComicVine(t, ts, admin)
 	ts.meta.AllowPrivateHosts = true
 	stub := comicVineStub(t)
-	librarian.mustDo("GET", "/api/v1/series/1/metadata/candidate-cover?provider=comicvine&url="+url.QueryEscape(stub.URL+"/a/img_broken.png"), "", http.StatusNotFound)
+	u := stub.URL + "/a/img_broken.png"
+	sig := ts.box.Sign(candidateCoverSigContext, "series", "1", "comicvine", u)
+	librarian.mustDo("GET", "/api/v1/series/1/metadata/candidate-cover?provider=comicvine&url="+url.QueryEscape(u)+"&sig="+url.QueryEscape(sig), "", http.StatusNotFound)
+}
+
+// candidate-cover is no open image fetcher: without the signature the server issued, nothing is fetched.
+func TestCandidateCoverNeedsSignature(t *testing.T) {
+	ts, admin, librarian, _, _ := metadataFixture(t)
+	registerComicVine(t, ts, admin)
+	ts.meta.AllowPrivateHosts = true
+	stub := comicVineStub(t)
+	u := stub.URL + "/a/img_broken.png"
+	base := "/api/v1/series/1/metadata/candidate-cover?provider=comicvine&url=" + url.QueryEscape(u)
+	sig := url.QueryEscape(ts.box.Sign(candidateCoverSigContext, "series", "1", "comicvine", u))
+	librarian.mustDo("GET", base, "", http.StatusForbidden)
+	librarian.mustDo("GET", base+"&sig=00", "", http.StatusForbidden)
+	librarian.mustDo("GET", base+"&sig="+sig+"0", "", http.StatusForbidden)
+	// Bound to the entry and the provider.
+	librarian.mustDo("GET", strings.Replace(base, "series/1", "books/1", 1)+"&sig="+sig, "", http.StatusForbidden)
+	librarian.mustDo("GET", strings.Replace(base, "provider=comicvine", "provider=other", 1)+"&sig="+sig, "", http.StatusForbidden)
+	librarian.mustDo("GET", base+"&sig="+sig, "", http.StatusNotFound)
 }
