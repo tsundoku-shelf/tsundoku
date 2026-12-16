@@ -121,7 +121,8 @@ func New(d Deps) http.Handler {
 	opds := newOPDSAPI(d.DB, reader, d.DataDir)
 
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), middleware.Logger, middleware.Recoverer, securityHeaders)
+	// accessLog instead of middleware.Logger: the latter prints the secret Kobo token and query values.
+	r.Use(middleware.RequestID, clientIP(d.TrustedProxies), accessLog, middleware.Recoverer, securityHeaders)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(noStore, csrf, authn.session)

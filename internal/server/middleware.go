@@ -2,11 +2,15 @@ package server
 
 import (
 	"context"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"runtime"
 	"strings"
 
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 )
 
@@ -154,3 +158,46 @@ func requireRole(min auth.Role) func(http.Handler) http.Handler {
 func withUser(ctx context.Context, u *auth.User, s *auth.Session) context.Context {
 	return context.WithValue(context.WithValue(ctx, userKey, u), sessionKey, s)
 }
+
+// redactURI hides secrets in a request URI for logging: the token after a leading /kobo/, all
+// query values and any fragment. Query names are kept; nothing is decoded or re-encoded.
+func redactURI(uri string) string {
+	if i := strings.IndexByte(uri, '#'); i >= 0 {
+		uri = uri[:i]
+	}
+	path, query, hasQuery := strings.Cut(uri, "?")
+	if rest, ok := strings.CutPrefix(path, "/kobo/"); ok {
+		_, sub, _ := strings.Cut(rest, "/")
+		path = "/kobo/[redacted]"
+		if strings.Contains(rest, "/") {
+			path += "/" + sub
+		}
+	}
+	if !hasQuery {
+		return path
+	}
+	parts := strings.Split(query, "&")
+	for i, p := range parts {
+		if name, _, ok := strings.Cut(p, "="); ok {
+			parts[i] = name + "=[redacted]"
+		}
+	}
+	return path + "?" + strings.Join(parts, "&")
+}
+
+// redactingLogFormatter hands chi's formatter a request whose URI has been redacted.
+type redactingLogFormatter struct{ inner middleware.LogFormatter }
+
+func (f redactingLogFormatter) NewLogEntry(r *http.Request) middleware.LogEntry {
+	r2 := *r
+	r2.RequestURI = redactURI(r.RequestURI)
+	return f.inner.NewLogEntry(&r2)
+}
+
+// newAccessLog is chi's Logger with redacted URIs.
+func newAccessLog(l *log.Logger, noColor bool) func(http.Handler) http.Handler {
+	return middleware.RequestLogger(redactingLogFormatter{&middleware.DefaultLogFormatter{Logger: l, NoColor: noColor}})
+}
+
+// accessLog mirrors chi's default logger setup (colour everywhere except Windows).
+var accessLog = newAccessLog(log.New(os.Stdout, "", log.LstdFlags), runtime.GOOS == "windows")

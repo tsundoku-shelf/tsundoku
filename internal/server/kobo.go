@@ -289,7 +289,7 @@ func (k *koboAPI) passthrough(w http.ResponseWriter, r *http.Request) {
 			resp.write(w)
 			return
 		} else if err != nil {
-			slog.Debug("kobo: store not reachable", "path", logsafe.String(r.URL.Path), "err", logsafe.String(err.Error()))
+			slog.Debug("kobo: store not reachable", "path", logsafe.String("/"+chi.URLParam(r, "*")), "err", logsafe.String(err.Error()))
 		}
 	}
 	writeJSON(w, http.StatusOK, koboStub(r))
