@@ -27,8 +27,9 @@ const (
 	// PDF pages are rendered at 200 dpi, at most 2000 pixels high.
 	pdfDPI    = "200"
 	pdfHeight = "2000"
-	// pdfWidth bounds the width too, so an odd aspect ratio cannot make a huge image.
-	pdfWidth = "2000"
+	// pdfWidth bounds the width too, so an odd aspect ratio cannot make a huge image (double-page
+	// spreads stay at full height).
+	pdfWidth = "4000"
 	// pdfChunk is how many pages one mutool run renders, so the disk budget is checked in between.
 	pdfChunk = 50
 )
