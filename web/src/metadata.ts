@@ -112,10 +112,13 @@ export type ReviewItem = {
   target_id: number
   title: string
   cover_url: string
-  provider: string
+  /** Providers with a pending suggestion for the entry. */
+  providers: string[]
+  /** Best score over the providers. */
   score: number
   /** Books of the series in the library (of the book's series for a book). */
   local_count?: number
+  /** Candidates of all pending providers, best first. */
   candidates: Candidate[]
 }
 

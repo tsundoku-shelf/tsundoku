@@ -837,6 +837,55 @@ func TestResolveSetClearsOtherPending(t *testing.T) {
 	}
 }
 
+// Confirming a candidate settles the entry like a match by hand does.
+func TestResolveConfirmClearsOtherPending(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Naruto", 1)
+	e.enable(metadatatest.New("anilist").AddSeries(berserk()))
+	e.start()
+	ctx := context.Background()
+	target := metadata.Target{Type: metadata.TargetSeries, ID: 1}
+	exec(t, e.db, `INSERT INTO metadata_matches (target_type, target_id, provider, library_id, score, status, candidates)
+		VALUES ('series', 1, 'anilist', 1, 0.5, 'pending', '[{"provider":"anilist","external_id":"7","title":"T","score":0.5}]'),
+		       ('series', 1, 'other', 1, 0.5, 'pending', '[{"provider":"other","external_id":"1","title":"T"}]')`)
+	if _, err := e.svc.Resolve(ctx, target, "anilist", metadata.ActionConfirm, "7"); err != nil {
+		t.Fatal(err)
+	}
+	e.idle()
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE status = 'pending'`); n != 0 {
+		t.Errorf("%d pending matches left", n)
+	}
+}
+
+// A reject without provider declines the pending suggestions of all providers; other actions need one.
+func TestResolveRejectAllProviders(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Naruto", 1)
+	e.enable(metadatatest.New("anilist").AddSeries(berserk()))
+	e.start()
+	ctx := context.Background()
+	target := metadata.Target{Type: metadata.TargetSeries, ID: 1}
+	for _, p := range []string{"anilist", "other"} {
+		exec(t, e.db, `INSERT INTO metadata_matches (target_type, target_id, provider, library_id, score, status, candidates)
+			VALUES ('series', 1, ?, 1, 0.5, 'pending', '[{"provider":"x","external_id":"1","title":"T"}]')`, p)
+	}
+	for _, a := range []string{metadata.ActionConfirm, metadata.ActionSet} {
+		var inv *metadata.InvalidError
+		if _, err := e.svc.Resolve(ctx, target, "", a, "1"); !errors.As(err, &inv) {
+			t.Errorf("%s without provider: %v", a, err)
+		}
+	}
+	if _, err := e.svc.Resolve(ctx, target, "", metadata.ActionReject, ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE status = 'rejected'`); n != 2 {
+		t.Errorf("%d rejected", n)
+	}
+	if n := count(t, e.db, `SELECT COUNT(*) FROM metadata_matches WHERE status = 'pending'`); n != 0 {
+		t.Errorf("%d pending", n)
+	}
+}
+
 func TestSeriesJobRenumbersBooksByTitle(t *testing.T) {
 	e := newEnv(t)
 	e.series(1, "Berserk", 1)
