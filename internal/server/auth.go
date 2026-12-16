@@ -40,6 +40,9 @@ type authAPI struct {
 	// passwordLogin is false when single sign-on replaces password sign-in.
 	passwordLogin bool
 	ssoName       string // label of the single sign-on button; empty without SSO
+	// ssoSessionTTL caps sessions of SSO sign-ins and of passkey sign-ins of SSO-only accounts,
+	// so that revocation at the provider takes effect. Zero without SSO.
+	ssoSessionTTL time.Duration
 }
 
 func (a *authAPI) publicRoutes(r chi.Router) {
@@ -246,19 +249,36 @@ func (a *authAPI) login(w http.ResponseWriter, r *http.Request) {
 // startSession signs the user in. Any session the browser had before is ended, so a token planted
 // before login (session fixation) is useless.
 func (a *authAPI) startSession(w http.ResponseWriter, r *http.Request, u *auth.User, persistent bool, status int) {
-	if err := a.newSession(w, r, u, persistent); err != nil {
+	if err := a.newSession(w, r, u, persistent, a.sessionCap(r, u)); err != nil {
 		serverError(w, err)
 		return
 	}
 	writeJSON(w, status, map[string]any{"user": u})
 }
 
+// sessionCap returns the lifetime cap for a password or second-factor sign-in: none, except for
+// SSO-only accounts (no local password), whose passkeys must not outlive revocation at the provider.
+func (a *authAPI) sessionCap(r *http.Request, u *auth.User) time.Duration {
+	if a.ssoSessionTTL <= 0 {
+		return 0
+	}
+	only, err := a.store.IsSSOOnly(r.Context(), u)
+	if err != nil {
+		return a.ssoSessionTTL // fail closed
+	}
+	if only {
+		return a.ssoSessionTTL
+	}
+	return 0
+}
+
 // newSession ends the browser's previous session, if any, and sets the cookie for a new one.
-func (a *authAPI) newSession(w http.ResponseWriter, r *http.Request, u *auth.User, persistent bool) error {
+// maxLifetime > 0 caps the session's total lifetime (see Store.CreateSessionMax).
+func (a *authAPI) newSession(w http.ResponseWriter, r *http.Request, u *auth.User, persistent bool, maxLifetime time.Duration) error {
 	if s := currentSession(r); s != nil {
 		_, _ = a.store.DeleteSession(r.Context(), s.UserID, s.ID)
 	}
-	token, sess, err := a.store.CreateSession(r.Context(), u.ID, persistent, r.UserAgent(), remoteIP(r))
+	token, sess, err := a.store.CreateSessionMax(r.Context(), u.ID, persistent, r.UserAgent(), remoteIP(r), maxLifetime)
 	if err != nil {
 		return err
 	}

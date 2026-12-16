@@ -61,6 +61,10 @@ type OIDC struct {
 	AdminGroup     string   // TSUNDOKU_OIDC_ADMIN_GROUP: members become admins
 	LibrarianGroup string   // TSUNDOKU_OIDC_LIBRARIAN_GROUP: members become librarians
 	PasswordLogin  bool     // TSUNDOKU_OIDC_PASSWORD_LOGIN: keep password sign-in, default true
+	// SessionLifetime is how long a session created through SSO (or a passkey sign-in of an
+	// SSO-only account) lasts at most, from TSUNDOKU_OIDC_SESSION_HOURS (default 24). Afterwards
+	// the provider is asked again, which re-checks the disabled state and groups.
+	SessionLifetime time.Duration
 }
 
 // FromEnv builds a Config from the environment, applying defaults.
@@ -101,6 +105,14 @@ func FromEnv() (Config, error) {
 		}
 		if o.PasswordLogin, err = getbool("TSUNDOKU_OIDC_PASSWORD_LOGIN", true); err != nil {
 			return cfg, err
+		}
+		o.SessionLifetime = 24 * time.Hour
+		if v := os.Getenv("TSUNDOKU_OIDC_SESSION_HOURS"); v != "" {
+			h, err := strconv.Atoi(strings.TrimSpace(v))
+			if err != nil || h < 1 || h > 24*365 {
+				return cfg, fmt.Errorf("TSUNDOKU_OIDC_SESSION_HOURS: want a positive number of hours, got %q", v)
+			}
+			o.SessionLifetime = time.Duration(h) * time.Hour
 		}
 		cfg.OIDC = o
 	}

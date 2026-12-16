@@ -295,7 +295,12 @@ func (s *ssoAPI) callback(w http.ResponseWriter, r *http.Request) {
 			u.Role = role
 		}
 	}
-	if err := s.authn.newSession(w, r, u, c.Persistent); err != nil {
+	// Deliberately no check of a locally configured second factor (TOTP/passkey) here: the identity
+	// provider is responsible for MFA of SSO sign-ins (owner decision, see docs/authentication.md).
+	// In exchange the session is short-lived: after SessionLifetime the user has to sign in at the
+	// provider again, which re-checks the disabled state and the group-based role. "Remember me"
+	// cannot extend this.
+	if err := s.authn.newSession(w, r, u, c.Persistent, s.cfg.SessionLifetime); err != nil {
 		fail("server", err)
 		return
 	}

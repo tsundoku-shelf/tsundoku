@@ -97,6 +97,16 @@ func (s *Store) UnlinkIdentity(ctx context.Context, userID, id int64) error {
 	return tx.Commit()
 }
 
+// IsSSOOnly reports whether the account is controlled by a single sign-on provider alone: it has
+// a linked identity and no local password.
+func (s *Store) IsSSOOnly(ctx context.Context, u *User) (bool, error) {
+	if u.HasPassword {
+		return false, nil
+	}
+	ids, err := s.Identities(ctx, u.ID)
+	return len(ids) > 0, err
+}
+
 // CreateSSOUser creates an account without a password for an SSO account, linked to it. The
 // username is derived from preferred, made unique if taken.
 func (s *Store) CreateSSOUser(ctx context.Context, preferred, displayName string, role Role, issuer, subject, email string) (*User, error) {

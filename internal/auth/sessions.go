@@ -53,6 +53,14 @@ func hashToken(token string) []byte {
 
 // CreateSession starts a session for a user and returns the token for the cookie.
 func (s *Store) CreateSession(ctx context.Context, userID int64, persistent bool, userAgent, ip string) (string, *Session, error) {
+	return s.CreateSessionMax(ctx, userID, persistent, userAgent, ip, 0)
+}
+
+// CreateSessionMax is CreateSession with an upper bound on the session's total lifetime
+// (maxLifetime > 0, and shorter than AbsoluteTimeout), also for "remember me" sessions. It is used
+// for sessions whose access is controlled by an external identity provider (SSO), so that
+// revocation there takes effect within maxLifetime.
+func (s *Store) CreateSessionMax(ctx context.Context, userID int64, persistent bool, userAgent, ip string, maxLifetime time.Duration) (string, *Session, error) {
 	buf := make([]byte, sessionTokenBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", nil, err
@@ -63,13 +71,20 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, persistent bool
 	}
 	now := s.now()
 	sess := &Session{UserID: userID, CreatedAt: now, LastSeenAt: now, Persistent: persistent, UserAgent: userAgent, IP: ip}
+	absolute := now.Add(AbsoluteTimeout)
+	if maxLifetime > 0 && maxLifetime < AbsoluteTimeout {
+		absolute = now.Add(maxLifetime)
+	}
 	sess.ExpiresAt = now.Add(sess.idle())
+	if sess.ExpiresAt.After(absolute) {
+		sess.ExpiresAt = absolute
+	}
 	err := s.DB.QueryRowContext(ctx, `
 		INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, absolute_expires_at,
 		                      persistent, user_agent, ip)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		hashToken(token), userID, fmtTime(now), fmtTime(now), fmtTime(sess.ExpiresAt),
-		fmtTime(now.Add(AbsoluteTimeout)), persistent, userAgent, ip,
+		fmtTime(absolute), persistent, userAgent, ip,
 	).Scan(&sess.ID)
 	if err != nil {
 		return "", nil, err
