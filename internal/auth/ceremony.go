@@ -92,16 +92,22 @@ func (cs *Ceremonies) Get(id string, kind CeremonyKind) *Ceremony {
 	return c
 }
 
-// Fail counts a wrong answer and ends the ceremony after too many.
-func (cs *Ceremonies) Fail(id string) {
+// Attempt reserves one answer for a pending ceremony before it is verified, so concurrent
+// requests cannot exceed maxCeremonyAttempts. It returns false (and ends the ceremony) once the
+// attempts are used up, or if the ceremony is gone. A correct answer should End the ceremony.
+func (cs *Ceremonies) Attempt(id string, kind CeremonyKind) bool {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
-	if c := cs.m[id]; c != nil {
-		c.attempts++
-		if c.attempts >= maxCeremonyAttempts {
-			delete(cs.m, id)
-		}
+	c := cs.m[id]
+	if c == nil || c.Kind != kind || cs.now().After(c.expires) {
+		return false
 	}
+	if c.attempts >= maxCeremonyAttempts {
+		delete(cs.m, id)
+		return false
+	}
+	c.attempts++
+	return true
 }
 
 // End removes a ceremony; each one completes at most once.

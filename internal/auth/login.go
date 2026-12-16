@@ -25,7 +25,8 @@ func (e *ThrottledError) Unwrap() error { return ErrThrottled }
 
 // Login checks a username and password. Failed attempts are throttled per username (also for
 // usernames that do not exist, so the throttle does not reveal which accounts exist) and per
-// client address. A hash is computed on every attempt, so timing does not reveal it either.
+// client address. A correct password does not clear the failures; see Guard.Succeed. A hash is
+// computed on every attempt, so timing does not reveal it either.
 func (s *Store) Login(ctx context.Context, g *Guard, username, password, ip string) (*User, error) {
 	key := userKey(username)
 	if wait := g.check(key, ip); wait > 0 {
@@ -45,7 +46,9 @@ func (s *Store) Login(ctx context.Context, g *Guard, username, password, ip stri
 		g.fail(key)
 		return nil, ErrInvalidCredentials
 	}
-	g.succeed(key)
+	// The failure counter is not reset here: a user who still has to pass a second factor would
+	// otherwise get a fresh counter by entering the password. The caller calls Guard.Succeed once the
+	// login is complete.
 	if rehash {
 		if h, err := HashPassword(password); err == nil {
 			_, _ = s.DB.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, h, u.ID)

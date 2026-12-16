@@ -156,3 +156,85 @@ func TestPasskeyEndpointsNeedCeremony(t *testing.T) {
 		t.Errorf("login options: %s", rec.Body)
 	}
 }
+
+// enableTOTP turns on TOTP for the admin and returns the secret. The clock is moved on so that the
+// code used for confirming is not accepted again.
+func enableTOTP(t *testing.T, ts *testServer) string {
+	t.Helper()
+	var setup struct{ Secret string }
+	admin := ts.admin()
+	json.Unmarshal(admin.mustDo("POST", "/api/v1/auth/totp", `{"current_password":"`+adminPassword+`"}`, 200).Body.Bytes(), &setup)
+	code, _ := auth.TOTPCode(setup.Secret, ts.now)
+	admin.mustDo("POST", "/api/v1/auth/totp/confirm", `{"code":"`+code+`"}`, 200)
+	ts.now = ts.now.Add(time.Minute)
+	return setup.Secret
+}
+
+const adminLoginBody = `{"username":"admin","password":"` + adminPassword + `"}`
+
+func TestMFAFailuresSurvivePasswordLogin(t *testing.T) {
+	ts := newTestServer(t)
+	enableTOTP(t, ts)
+
+	// Guessing codes, then entering the password again for a fresh ceremony, must not reset the
+	// failure counter: the account gets throttled in the end.
+	throttledAt := 0
+	for i := range 4 {
+		c := ts.client()
+		rec := c.do("POST", "/api/v1/auth/login", adminLoginBody)
+		if rec.Code == http.StatusTooManyRequests {
+			throttledAt = i
+			break
+		}
+		if rec.Code != http.StatusOK {
+			t.Fatalf("login %d: %d %s", i, rec.Code, rec.Body)
+		}
+		for range 5 {
+			rec := c.do("POST", "/api/v1/auth/login/mfa", `{"method":"totp","code":"123456"}`)
+			if rec.Code == http.StatusTooManyRequests {
+				throttledAt = i + 1
+				break
+			}
+		}
+		if throttledAt > 0 {
+			break
+		}
+	}
+	if throttledAt == 0 {
+		t.Fatal("repeated password logins and wrong codes were never throttled")
+	}
+	// Even the right password is refused while the lock lasts.
+	ts.client().mustDo("POST", "/api/v1/auth/login", adminLoginBody, http.StatusTooManyRequests)
+}
+
+func TestMFASuccessResetsFailures(t *testing.T) {
+	ts := newTestServer(t)
+	secret := enableTOTP(t, ts)
+
+	c := ts.client()
+	c.mustDo("POST", "/api/v1/auth/login", adminLoginBody, 200)
+	for range 4 {
+		c.mustDo("POST", "/api/v1/auth/login/mfa", `{"method":"totp","code":"123456"}`, http.StatusUnauthorized)
+	}
+	code, _ := auth.TOTPCode(secret, ts.now)
+	c.mustDo("POST", "/api/v1/auth/login/mfa", `{"method":"totp","code":"`+code+`"}`, http.StatusOK)
+
+	// With the counter reset, five more wrong codes are all answered with 401, not 429.
+	c2 := ts.client()
+	c2.mustDo("POST", "/api/v1/auth/login", adminLoginBody, 200)
+	for range 5 {
+		c2.mustDo("POST", "/api/v1/auth/login/mfa", `{"method":"totp","code":"123456"}`, http.StatusUnauthorized)
+	}
+}
+
+func TestPasswordLoginResetsFailures(t *testing.T) {
+	ts := newTestServer(t)
+	ts.admin()
+	for range 4 {
+		ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"admin","password":"wrong"}`, http.StatusUnauthorized)
+	}
+	ts.client().mustDo("POST", "/api/v1/auth/login", adminLoginBody, 200)
+	for range 5 {
+		ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"admin","password":"wrong"}`, http.StatusUnauthorized)
+	}
+}
