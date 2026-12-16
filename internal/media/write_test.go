@@ -514,3 +514,116 @@ func TestFingerprint(t *testing.T) {
 }
 
 var blue = color.RGBA{30, 60, 200, 255}
+
+// addRawDirs rewrites the zip at p with a directory entry per name in dirs, placed before the first
+// entry inside it (at the end if none is). Like some zip tools, it stores them as Deflate with the
+// 2-byte empty deflate stream. archive/zip refuses to write that, so the entries are written under a
+// placeholder name ("dir?") and the final "?" is patched to "/" in the bytes.
+func addRawDirs(t *testing.T, p string, dirs ...string) {
+	t.Helper()
+	zr, err := zip.OpenReader(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	done := map[string]bool{}
+	raw := func(d string) {
+		done[d] = true
+		w, err := zw.CreateRaw(&zip.FileHeader{Name: strings.TrimSuffix(d, "/") + "?", Method: zip.Deflate, CompressedSize64: 2, UncompressedSize64: 0, CRC32: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte{0x03, 0x00}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range zr.File {
+		for _, d := range dirs {
+			if !done[d] && strings.HasPrefix(f.Name, d) {
+				raw(d)
+			}
+		}
+		if err := zw.Copy(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, d := range dirs {
+		if !done[d] {
+			raw(d)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.Bytes()
+	for _, d := range dirs {
+		out = bytes.ReplaceAll(out, []byte(strings.TrimSuffix(d, "/")+"?"), []byte(d))
+	}
+	if err := os.WriteFile(p, out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func zipOrder(t *testing.T, p string) []string {
+	t.Helper()
+	order, _ := rawEntries(t, p)
+	return order
+}
+
+// Archives with directory entries (as some zip tools write them) can still be written back.
+func TestWriteEPUBWithDirEntries(t *testing.T) {
+	p := epubFile(t, t.TempDir(), true, "")
+	addRawDirs(t, p, "META-INF/", "OEBPS/")
+	before := zipOrder(t, p)
+	if !commit(t, p, media.EPUB, fullEmbed()) {
+		t.Fatal("nothing written")
+	}
+	after := zipOrder(t, p)
+	if strings.Join(before, "|") != strings.Join(after, "|") {
+		t.Errorf("entries changed: %v -> %v", before, after)
+	}
+	if after[0] != "mimetype" {
+		t.Errorf("mimetype not first: %v", after)
+	}
+	for _, d := range []string{"META-INF/", "OEBPS/"} {
+		found := false
+		for _, n := range after {
+			found = found || n == d
+		}
+		if !found {
+			t.Errorf("directory entry %s lost", d)
+		}
+	}
+	m, err := media.ReadEPUB(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Title != "Guards! Guards!" {
+		t.Errorf("title not written: %q", m.Title)
+	}
+}
+
+func TestWriteComicInfoWithDirEntries(t *testing.T) {
+	p := cbzFile(t, t.TempDir())
+	addRawDirs(t, p, "extras/")
+	e := &media.Embed{Title: "Volume 3", Series: "S"}
+	if !commit(t, p, media.CBZ, e) {
+		t.Fatal("nothing written")
+	}
+	found := false
+	for _, n := range zipOrder(t, p) {
+		found = found || n == "extras/"
+	}
+	if !found {
+		t.Error("directory entry lost")
+	}
+	m, _, err := media.ReadComic(p, media.CBZ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Title != "Volume 3" || m.Series != "S" {
+		t.Errorf("meta: %+v", m)
+	}
+}
