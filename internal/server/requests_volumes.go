@@ -24,6 +24,8 @@ func (a *requestsAPI) volumeRoutes(r chi.Router) {
 	staff.Put("/series/{id}/watch", a.watch)
 	staff.Put("/series/{id}/complete", a.markComplete)
 	staff.Get("/requests/watched", a.watchedList)
+	staff.Get("/series/{id}/volumes-edit", a.volumesEdit)
+	staff.Put("/series/{id}/volumes", a.putVolumes)
 }
 
 // maxMissingPerCall bounds how many requests one call creates.

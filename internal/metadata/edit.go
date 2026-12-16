@@ -123,6 +123,16 @@ func EditableFields(t TargetType) []Field {
 	return slices.Clone(BookFields)
 }
 
+// Validate checks the patch for a target type without writing anything, so a caller that applies several
+// patches can reject all of them before the first is stored. The patch is trimmed and normalized as Edit does.
+func (p *Patch) Validate(typ TargetType) error { return p.clean(typ) }
+
+// Empty reports whether the patch changes nothing: no field is set and no lock is asked for.
+func (p *Patch) Empty() bool {
+	_, set := p.values()
+	return len(set) == 0 && p.ReadingDirection == nil && len(p.Locked) == 0
+}
+
 // clean trims, validates and normalizes the patch for a target type; the result is what is stored.
 func (p *Patch) clean(typ TargetType) error {
 	series := typ == TargetSeries

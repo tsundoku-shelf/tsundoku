@@ -231,8 +231,19 @@ func (s *Store) Series(ctx context.Context, id int64) (*SeriesRef, error) {
 	return &ref, err
 }
 
-// SeriesVolumes reads the volume information, the numbers in the library and the active requests of a series.
+// SeriesVolumes reads the volume information, the numbers in the library and the active requests of a series,
+// with the hand-kept volume list (series_manual_volumes) laid over what the providers say.
 func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolumes, error) {
+	return s.seriesVolumes(ctx, seriesID, true)
+}
+
+// ProviderVolumes is SeriesVolumes without the hand-kept list: what the providers and lookups say. The volume
+// editor shows it next to the hand values.
+func (s *Store) ProviderVolumes(ctx context.Context, seriesID int64) (*SeriesVolumes, error) {
+	return s.seriesVolumes(ctx, seriesID, false)
+}
+
+func (s *Store) seriesVolumes(ctx context.Context, seriesID int64, manual bool) (*SeriesVolumes, error) {
 	out := &SeriesVolumes{}
 	var total sql.NullInt64
 	var checked, status sql.NullString
@@ -272,8 +283,10 @@ func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolum
 	if err := s.applyLookups(ctx, seriesID, out); err != nil {
 		return nil, err
 	}
-	if err := s.applyManual(ctx, seriesID, out); err != nil {
-		return nil, err
+	if manual {
+		if err := s.applyManual(ctx, seriesID, out); err != nil {
+			return nil, err
+		}
 	}
 	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT number FROM books WHERE series_id = ? AND number IS NOT NULL ORDER BY number`, seriesID)
 	if err != nil {
