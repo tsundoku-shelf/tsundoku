@@ -258,14 +258,19 @@ the Wikidata API (`wbgetentities`).
   sub-headings are dropped, paragraphs kept; cut at a paragraph boundary at 4000 characters (a single
   longer paragraph at a sentence end). If the article of the language has none (or the item has no
   article there) the provider follows the sitelinks of the item to the **English** article. The summary
-  kind is `plot`. `GetBook` and `GetSeries` have no library language (only the ID is known), so they use
-  the `language` setting, else German, then English.
+  kind is `plot`. `GetBook` and `GetSeries` use the `language` setting, else the language of the
+  series (the job passes it), else German, then English.
 - **Series.** `GetSeries` takes a Wikidata series item: title, authors (P50), first publication year
   (P577, earliest), genres (P136, at most 4), original title (P1476, else the English article title; the
   Japanese one for manga), and the **volume list** from the parts (P527; at most 50): the number is the
   ordinal (P1545) of the P527 statement or, if missing, of the part's own P179 statement that points
   back to the series; only whole numbers; parts that are films and so on are skipped; `total_volumes` is
-  the number of accepted parts. No per-volume summaries are fetched here; `GetBook` of a volume item
+  the number of accepted parts. The parts are the volumes of the **original work**, and a translated
+  edition may split them differently, so the list and `total_volumes` are only delivered when the
+  series language is the original language of the work (P407 of the series item, else P364, else
+  the parts' P407). If that is unknown or different, Wikipedia gives no volumes and no count; the
+  other sources decide. Titles are the labels in the series language only (no English fallback; a part
+  without such a label keeps its number and date) and the volumes carry that language. No per-volume summaries are fetched here; `GetBook` of a volume item
   reads that volume's article. A book gets its series name and index from P179.
 - **No covers** (the article images are logos and SVG files), no ISBN (work items have none), no
   publisher.

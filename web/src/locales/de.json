@@ -1105,6 +1105,7 @@
       "filters": "Releases filtern",
       "torrent": "Torrent",
       "usenet": "Usenet",
+      "grabFailed": "Download ließ sich nicht starten",
       "rejected": "Abgelehnt ({{count}})",
       "query": "Suchbegriff",
       "queryPlaceholder": "Eigener Suchtext",

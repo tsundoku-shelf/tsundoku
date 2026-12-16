@@ -80,6 +80,7 @@ type volumesStatusJSON struct {
 	Owned          []float64             `json:"owned"`
 	Missing        []float64             `json:"missing"`
 	Titles         map[string]string     `json:"titles"`                  // volume number ("3", "10.5") to its title, where known
+	Authors        map[string]string     `json:"authors,omitempty"`       // volume number to its authors, where known (may differ from the series author)
 	TitleSources   map[string]string     `json:"title_sources,omitempty"` // volume number to the provider that gave its title and date in the language of the series
 	Requested      []requestedVolumeJSON `json:"requested"`
 	Announced      []announcedJSON       `json:"announced"`
@@ -130,6 +131,12 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	for n, title := range v.Info.Titles {
 		out.Titles[strconv.FormatFloat(n, 'f', -1, 64)] = title
+	}
+	for n, a := range v.Info.Authors {
+		if out.Authors == nil {
+			out.Authors = map[string]string{}
+		}
+		out.Authors[strconv.FormatFloat(n, 'f', -1, 64)] = a
 	}
 	for n, src := range v.Info.Sources {
 		if out.TitleSources == nil {

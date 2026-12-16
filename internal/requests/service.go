@@ -182,7 +182,7 @@ func (s *Service) pollLoop(ctx context.Context) {
 
 // Wanted describes what a request is looking for. The language is the request's, else its series'.
 func (s *Service) Wanted(ctx context.Context, r *Request) Wanted {
-	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: r.Author, Series: r.Series, Volume: r.Volume, Language: r.Language}
+	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: s.Store.refreshVolumeAuthor(ctx, r), Series: r.Series, Volume: r.Volume, Language: r.Language}
 	w.Prefer, _ = s.Store.PreferredProtocol(ctx)
 	if (w.Language == "" || w.Series == "") && r.SeriesID != nil {
 		// Requests made before the series was stored apart carry its name as title; take it from the series.

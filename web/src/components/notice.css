@@ -7,6 +7,15 @@
 .notice-body { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 .notice-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
 
+.notice.inline { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: start; column-gap: 12px; row-gap: 2px; box-sizing: border-box; width: 100%; max-width: none; padding: 12px 14px; text-align: left; background: color-mix(in srgb, var(--danger) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); border-radius: var(--ui-radius); }
+.notice.inline .notice-badge { grid-row: 1 / span 4; width: 32px; height: 32px; margin: 0; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.notice.inline .notice-badge svg { width: 18px; height: 18px; }
+.notice.inline > :not(.notice-badge) { grid-column: 2; min-width: 0; }
+.notice.inline .notice-title { font-size: 14.5px; }
+.notice.inline .notice-body { font-size: 13.5px; line-height: 1.4; }
+.notice-detail { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.notice.inline .notice-actions { justify-content: flex-start; margin-top: 6px; }
+
 /* Inline status under a control (StatusNote): tinted strip, icon, text; wraps inside its container. */
 .status-note { display: flex; align-items: flex-start; gap: 8px; box-sizing: border-box; max-width: 100%; margin: 8px 0 0; padding: 8px 12px; font-size: 13px; font-weight: 500; line-height: 1.4; border-radius: var(--ui-radius); }
 .status-note > svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
