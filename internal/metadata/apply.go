@@ -57,15 +57,32 @@ func nullInt(n int) any {
 type entryState struct {
 	Current Fields
 	Owners  map[Field]string // fields written by a provider (kind "provider")
-	// Kinds tells for fields with a non-provider row ("nfo", "manual") where the value came from.
-	// They are local like fields without a row, so the merge does not look at them.
-	Kinds  map[Field]string
-	Locked map[Field]bool
+	// Kinds tells for fields with a non-provider row ("nfo", "manual", "pick", "keep") where the value
+	// came from. They are local like fields without a row, so the merge does not look at them; the
+	// merge also leaves "pick" and "keep" fields alone when they are empty (see Kept).
+	Kinds map[Field]string
+	// RowProviders is the provider column of those rows: the provider of a pick, the previous owner of a keep.
+	RowProviders map[Field]string
+	Locked       map[Field]bool
+}
+
+// kept lists the fields a person decided about: picked from a provider or kept as they are.
+func (st *entryState) kept() map[Field]bool {
+	var out map[Field]bool
+	for f, k := range st.Kinds {
+		if k == KindPick || k == KindKeep {
+			if out == nil {
+				out = map[Field]bool{}
+			}
+			out[f] = true
+		}
+	}
+	return out
 }
 
 // loadState reads the current values, who wrote them, and the locked fields.
 func loadState(ctx context.Context, q queryer, t Target) (entryState, error) {
-	st := entryState{Owners: map[Field]string{}, Kinds: map[Field]string{}, Locked: map[Field]bool{}}
+	st := entryState{Owners: map[Field]string{}, Kinds: map[Field]string{}, RowProviders: map[Field]string{}, Locked: map[Field]bool{}}
 	rows, err := q.QueryContext(ctx, `SELECT field, provider, kind FROM metadata_field_sources WHERE target_type = ? AND target_id = ?`,
 		string(t.Type), t.ID)
 	if err != nil {
@@ -81,6 +98,7 @@ func loadState(ctx context.Context, q queryer, t Target) (entryState, error) {
 			st.Owners[Field(f)] = p
 		} else {
 			st.Kinds[Field(f)] = kind
+			st.RowProviders[Field(f)] = p
 		}
 	}
 	if err := rows.Close(); err != nil {
@@ -123,7 +141,7 @@ func loadSeriesFields(ctx context.Context, q queryer, id int64, owners map[Field
 		       s.age_rating, s.status, s.total_volumes, a.name, s.cover_url, s.cover_mtime,
 		       EXISTS (SELECT 1 FROM books b WHERE b.series_id = s.id AND b.has_cover = 1),
 		       EXISTS (SELECT 1 FROM metadata_field_sources o WHERE o.target_type = 'series' AND o.target_id = s.id
-		               AND o.field = 'cover' AND o.kind != 'provider')
+		               AND o.field = 'cover' AND o.kind NOT IN ('provider', 'keep'))
 		FROM series s LEFT JOIN authors a ON a.id = s.author_id WHERE s.id = ?`, id).
 		Scan(&f.Title, &sortT, &orig, &alt, &summary, &publisher, &year, &lang, &age, &status, &total,
 			&authorName, &coverURL, &coverMtime, &booksWithCover, &manualCover)
@@ -248,7 +266,7 @@ func (e *entry) merge(ctx context.Context, q queryer) (entryState, MergeResult, 
 	if err != nil {
 		return st, MergeResult{}, err
 	}
-	return st, Merge(MergeInput{Current: st.Current, Owners: st.Owners, Locked: st.Locked,
+	return st, Merge(MergeInput{Current: st.Current, Owners: st.Owners, Locked: st.Locked, Kept: st.kept(),
 		Providers: e.Sources, Fields: e.Fields, PreferPlot: e.PreferPlot}), nil
 }
 

@@ -100,7 +100,7 @@ func (w *Writer) WriteBook(ctx context.Context, id int64) (Outcome, error) {
 		       b.size_bytes, COALESCE(b.mtime, 0), l.mode, l.kind, l.writeback,
 		       s.id, s.title, s.reading_direction, s.total_volumes,
 		       EXISTS (SELECT 1 FROM metadata_field_sources o WHERE o.target_type = 'book' AND o.target_id = b.id
-		               AND o.field = 'cover' AND o.kind IN ('manual', 'provider'))
+		               AND o.field = 'cover' AND o.kind IN ('manual', 'provider', 'pick'))
 		FROM books b JOIN libraries l ON l.id = b.library_id LEFT JOIN series s ON s.id = b.series_id
 		WHERE b.id = ?`, id).Scan(&b.id, &b.path, &b.format, &b.title, &b.number, &b.summary, &b.release,
 		&b.publisher, &b.lang, &b.isbn, &b.age, &b.scanErr, &b.spec, &b.year, &b.pages, &b.hasCover,

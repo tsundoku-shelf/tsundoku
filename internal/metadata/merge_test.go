@@ -167,3 +167,19 @@ func TestMergePrefersPlotSummary(t *testing.T) {
 		t.Fatalf("provider-owned blurb is replaced: %+v", r)
 	}
 }
+
+func TestMergeSkipsKeptFields(t *testing.T) {
+	src := metadata.Source{Provider: "p", Fields: metadata.Fields{Summary: "from p", Publisher: "Pub", Status: "ended", Year: 2000}}
+	res := metadata.Merge(metadata.MergeInput{
+		Current: metadata.Fields{Summary: "picked value", Year: 1999},
+		// summary was picked, publisher kept while empty, year kept with its provider as owner.
+		Owners:    map[metadata.Field]string{metadata.FieldYear: "p"},
+		Kept:      map[metadata.Field]bool{metadata.FieldSummary: true, metadata.FieldPublisher: true, metadata.FieldYear: true},
+		Providers: []metadata.Source{src}, Fields: metadata.SeriesFields})
+	if res.Values.Summary != "picked value" || res.Values.Publisher != "" || res.Values.Year != 1999 {
+		t.Errorf("kept fields changed: %+v", res.Values)
+	}
+	if res.Values.Status != "ended" || !slices.Equal(res.Changed, []metadata.Field{metadata.FieldStatus}) {
+		t.Errorf("an open field must still be filled: %+v %v", res.Values, res.Changed)
+	}
+}

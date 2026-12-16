@@ -113,7 +113,7 @@ func (a *requestsAPI) volumesEditView(r *http.Request, ref *requests.SeriesRef) 
 		return nil, err
 	}
 	out.TotalLocked = locked > 0
-	out.TotalManual = kind.String == metadata.KindManual
+	out.TotalManual = kind.String == metadata.KindManual || kind.String == metadata.KindPick
 	if kind.Valid && kind.String == metadata.KindProvider && provider.String != "" && !out.TotalLocked && v.Info.Total > 0 {
 		out.ProviderTotal = &providerTotalJSON{Value: v.Info.Total, Provider: provider.String}
 	}

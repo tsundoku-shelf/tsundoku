@@ -6,6 +6,8 @@ import "slices"
 //
 //  1. Locked fields (series_locked_fields / book_locked_fields, e.g. from <lockedfield> in
 //     series.nfo) are never changed.
+//     Fields a person picked from a provider or decided to keep (MergeInput.Kept, kinds "pick" and
+//     "keep" in metadata_field_sources) are left alone the same way, even when they are empty.
 //  2. Values that are already there and were not written by a provider: they came from the files,
 //     series.nfo or a manual edit. Ownership is recorded in metadata_field_sources: a non-empty
 //     value without a row there is "local" and wins over every provider.
@@ -35,6 +37,9 @@ type MergeInput struct {
 	// are local (see above) if they have a value.
 	Owners map[Field]string
 	Locked map[Field]bool
+	// Kept are fields a person decided about: a value picked from a provider, or a current value
+	// (also an empty one) kept on purpose. Providers never change them, like locked fields.
+	Kept map[Field]bool
 	// Providers in priority order, highest priority first.
 	Providers []Source
 	// PreferPlot lets a plot summary win over blurbs of providers with higher priority.
@@ -68,7 +73,7 @@ func Merge(in MergeInput) MergeResult {
 			continue
 		}
 		seen[f] = true
-		if in.Locked[f] {
+		if in.Locked[f] || in.Kept[f] {
 			continue
 		}
 		owner, owned := in.Owners[f]

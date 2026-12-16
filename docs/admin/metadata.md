@@ -44,6 +44,10 @@ If a provider is rate limited or unreachable, Tsundoku waits and retries later; 
 
 When Tsundoku finds several plausible matches for a series or volume, it does not guess. These entries wait in the **Review queue** (**To review**), reachable from the library page and from the Metadata admin page. Librarians and admins can, for each entry, **Confirm** the best match, pick another candidate (**Use this**), **Search manually**, or say **Not this one**. See [matching in the reference](../metadata.md#matching).
 
+## Taking values field by field
+
+Librarians and admins decide per field. After **Identify** and a chosen hit, the **Compare and take** sheet lists, for every field the provider offers, your current value next to the provider's value, with a checkbox per field. Only the checked fields are taken. The fields you leave alone stay as they are, also at the next refresh, even if they are empty. The magnifier next to a field in the edit sheet searches all providers for that one field and lists the different values found, with the providers that agree; **Take** writes only that field. A **reset** (arrow) opens a field for the providers again. Details: [Compare and take](../metadata.md#editing-by-hand).
+
 ## Writing metadata into files
 
 Only libraries in mode **Managed** are ever written to; **Read only** libraries are never touched.
