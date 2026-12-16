@@ -73,7 +73,7 @@ function syncThemeColor() {
 }
 
 const BAR_KEY = 'tsundoku.appBar'
-let barTimer: ReturnType<typeof setTimeout> | undefined
+let barQueued = false
 
 function headerColor(): string | null {
   return toHex6(getComputedStyle(document.documentElement).getPropertyValue('--header-bg'))
@@ -108,12 +108,17 @@ function sendAppBar() {
   window.location.href = barIntentUrl(light, dark, window.location.href)
 }
 
-/** Inside the Android app: tells it the bar colours when they differ from the last ones sent. Debounced so
- * theme and mode applied together count once. Not called for the live system dark-mode change. */
+/** Inside the Android app: tells it the bar colours when they differ from the last ones sent. Coalesced within the
+ * same task, so theme and mode applied together count once without a delay. Not called for the live
+ * system dark-mode change. */
 function syncAppBar() {
   if (typeof window === 'undefined' || !isAndroidApp()) return
-  clearTimeout(barTimer)
-  barTimer = setTimeout(sendAppBar, 300)
+  if (barQueued) return
+  barQueued = true
+  queueMicrotask(() => {
+    barQueued = false
+    sendAppBar()
+  })
 }
 
 function renderMode() {
