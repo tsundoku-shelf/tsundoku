@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -236,5 +237,26 @@ func TestPasswordLoginResetsFailures(t *testing.T) {
 	ts.client().mustDo("POST", "/api/v1/auth/login", adminLoginBody, 200)
 	for range 5 {
 		ts.client().mustDo("POST", "/api/v1/auth/login", `{"username":"admin","password":"wrong"}`, http.StatusUnauthorized)
+	}
+}
+
+func TestLoginLockoutDoesNotAffectOtherAddresses(t *testing.T) {
+	ts := newTestServer(t)
+	ts.admin()
+	post := func(addr, body string) int {
+		req := httptest.NewRequest("POST", "/api/v1/auth/login", strings.NewReader(body))
+		req.RemoteAddr = addr
+		rec := httptest.NewRecorder()
+		ts.h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for range 10 {
+		post("203.0.113.9:1000", `{"username":"admin","password":"wrong"}`)
+	}
+	if got := post("203.0.113.9:1000", adminLoginBody); got != http.StatusTooManyRequests {
+		t.Errorf("attacker address: got %d", got)
+	}
+	if got := post("198.51.100.7:1000", adminLoginBody); got != http.StatusOK {
+		t.Errorf("real user from another address: got %d", got)
 	}
 }

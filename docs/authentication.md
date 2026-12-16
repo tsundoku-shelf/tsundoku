@@ -135,7 +135,11 @@ a separate secret per device (an app password) in their account settings.
 - OPDS readers sign in with HTTP Basic auth: your username and the app password, never your
   account password. The secret looks like `abcd-efgh-...` and may be typed in any case, with or
   without the dashes. Kobo devices carry the secret in their device URL.
-- Failed attempts are throttled per username and address, like password sign-in.
+- App passwords are long random secrets, so the secret is checked first: a valid one always
+  works, even while somebody else is failing from the same username. Only failed attempts are
+  throttled, per username and client address for OPDS and per client address for Kobo (5 failures,
+  then 30 s waiting time doubling up to 15 min, plus the per-address budget below). A successful
+  request clears the failures.
 - At most 50 app passwords per user.
 
 ## Lost admin password
@@ -175,7 +179,7 @@ own takes the highest rating of its volumes; a volume without one takes its seri
 | Sessions | Server-side. The cookie holds 256 random bits; the database only stores their SHA-256. Sessions end after 30 days without use (12 hours without "stay signed in") and after 180 days at most. Users see and end their sessions under *Account*. |
 | Cookie | `HttpOnly`, `SameSite=Lax`, `Path=/`. Over HTTPS: `Secure` and the `__Host-` prefix. |
 | CSRF | State-changing requests from other sites are rejected based on `Sec-Fetch-Site` / `Origin` (Go's `http.CrossOriginProtection`), on top of `SameSite` cookies. |
-| Brute force | Per username: 5 failures, then 30 s waiting time doubling up to 15 min (the account is never locked for good). Per client address: bursts of 10, then 1 attempt per 6 s. Unknown usernames are throttled and hashed like real ones, so neither timing nor throttling reveals which accounts exist. |
+| Brute force | Per username and client address: 5 failures, then 30 s waiting time doubling up to 15 min (the account is never locked for good), so someone at another address cannot lock a user out. Per username over all addresses: 20 failures, then the same backoff, against guessing from many addresses; addresses where the user signed in successfully within the last 30 days (the last 8 are remembered) are exempt. Failures are only cleared by a complete sign-in, after the second factor. Per client address: bursts of 10, then 1 attempt per 6 s. IPv6 addresses count by their /64 prefix; usernames are cut at 128 bytes for this; the in-memory tables are capped at 50,000 entries each. Unknown usernames are throttled and hashed like real ones, so neither timing nor throttling reveals which accounts exist. |
 | Session changes | A new session on every login. Changing or resetting a password, and disabling a user, ends the user's other sessions. |
 | Headers | Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, COOP/CORP, HSTS over HTTPS. API responses are `no-store`. |
 | Errors | Internal errors are logged, clients only get "internal server error". |

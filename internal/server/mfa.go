@@ -167,7 +167,7 @@ func (a *authAPI) pendingMFA(w http.ResponseWriter, r *http.Request) (string, *a
 
 func (a *authAPI) finishMFA(w http.ResponseWriter, r *http.Request, id string, c *auth.Ceremony, u *auth.User) {
 	a.ceremonies.End(id)
-	a.guard.Succeed(u.Username)
+	a.guard.Succeed(u.Username, remoteIP(r))
 	clearCeremonyCookie(w, r, mfaCookie)
 	a.startSession(w, r, u, c.Persistent, http.StatusOK)
 }
@@ -214,7 +214,7 @@ func (a *authAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok {
 		slog.Warn("second factor failed", "user", logsafe.String(u.Username), "method", logsafe.String(in.Method), "ip", remoteIP(r))
-		a.guard.Fail(u.Username)
+		a.guard.Fail(u.Username, remoteIP(r))
 		writeErrorCode(w, http.StatusUnauthorized, "invalid_code", "invalid code")
 		return
 	}
@@ -271,7 +271,7 @@ func (a *authAPI) loginMFAPasskeyFinish(w http.ResponseWriter, r *http.Request) 
 	}
 	if err != nil {
 		slog.Warn("passkey as second factor failed", "user", u.Username, "ip", remoteIP(r), "err", err)
-		a.guard.Fail(u.Username)
+		a.guard.Fail(u.Username, remoteIP(r))
 		writeErrorCode(w, http.StatusUnauthorized, "invalid_passkey", "the passkey could not be verified")
 		return
 	}

@@ -112,8 +112,9 @@ func throttledText(w http.ResponseWriter, wait int) {
 
 // opdsAuth lets a request through with either the session cookie or HTTP Basic auth with the
 // user name and an OPDS app password. The account password is never accepted here, so a leaked
-// reader configuration does not expose the account. Failures are throttled per user name and
-// address; successful requests do not use up attempts.
+// reader configuration does not expose the account. App passwords are random secrets, so the
+// credential is verified first and valid ones always get through. Only failures are throttled, per
+// user name and address (bucket), so nobody can lock out a user from another address.
 func (a *authAPI) opdsAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token := sessionToken(r); token != "" {
@@ -131,54 +132,49 @@ func (a *authAPI) opdsAuth(next http.Handler) http.Handler {
 			return
 		}
 		key := "opds:" + name
-		if wait := a.guard.Locked(key); wait > 0 {
-			throttledText(w, int(wait.Seconds())+1)
-			return
-		}
-		u, ap, err := a.store.AuthenticateAppPasswordFor(r.Context(), auth.AppKindOPDS, name, secret, remoteIP(r))
+		ip := remoteIP(r)
+		u, ap, err := a.store.AuthenticateAppPasswordFor(r.Context(), auth.AppKindOPDS, name, secret, ip)
 		if err != nil {
 			if !errors.Is(err, auth.ErrNoAppPassword) {
 				serverError(w, err)
 				return
 			}
-			if wait := a.guard.Check(key, remoteIP(r)); wait > 0 {
+			if wait := a.guard.CheckKey(key, ip); wait > 0 {
 				throttledText(w, int(wait.Seconds())+1)
 				return
 			}
-			a.guard.Fail(key)
+			a.guard.FailKey(key, ip)
 			unauthorizedBasic(w)
 			return
 		}
-		a.guard.Succeed(key)
+		a.guard.SucceedKey(key, ip)
 		ctx := withAppPassword(withUser(r.Context(), u, nil), ap)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-// koboAuth authenticates a Kobo device by the app password in the URL path ({token}). Failures
-// are throttled per address. The app password is available through currentAppPassword.
+// koboAuth authenticates a Kobo device by the app password in the URL path ({token}). The
+// token is verified first and valid ones always get through; failures are throttled per address
+// (/64 for IPv6) and reset by a success. The app password is available through currentAppPassword.
 func (a *authAPI) koboAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := remoteIP(r)
-		key := "kobo:" + ip
-		if wait := a.guard.Locked(key); wait > 0 {
-			throttledText(w, int(wait.Seconds())+1)
-			return
-		}
+		const key = "kobo"
 		u, ap, err := a.store.AuthenticateAppPassword(r.Context(), auth.AppKindKobo, chi.URLParam(r, "token"), ip)
 		if err != nil {
 			if !errors.Is(err, auth.ErrNoAppPassword) {
 				serverError(w, err)
 				return
 			}
-			if wait := a.guard.Check(key, ip); wait > 0 {
+			if wait := a.guard.CheckKey(key, ip); wait > 0 {
 				throttledText(w, int(wait.Seconds())+1)
 				return
 			}
-			a.guard.Fail(key)
+			a.guard.FailKey(key, ip)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		a.guard.SucceedKey(key, ip)
 		ctx := withAppPassword(withUser(r.Context(), u, nil), ap)
 		next.ServeHTTP(w, r.WithContext(withKoboDevice(ctx, koboDevice{ID: ap.ID, Libraries: ap.Libraries})))
 	})

@@ -144,9 +144,49 @@ func TestOPDSAuthThrottle(t *testing.T) {
 			t.Fatalf("attempt %d: %d", i, rec.Code)
 		}
 	}
-	rec := serve(h, "/opds", basic("admin", opds.Secret))
+	// The address is locked for wrong passwords now ...
+	rec := serve(h, "/opds", basic("admin", "wrong"))
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("not throttled: %d %v", rec.Code, rec.Header())
+	}
+	// ... but the valid app password still works, from there and from everywhere else.
+	if rec := serve(h, "/opds", basic("admin", opds.Secret)); rec.Code != 200 {
+		t.Errorf("valid credentials blocked by lockout: %d", rec.Code)
+	}
+	// The valid request cleared the failures of this address.
+	if rec := serve(h, "/opds", basic("admin", "wrong")); rec.Code != 401 {
+		t.Errorf("failures not cleared: %d", rec.Code)
+	}
+}
+
+func fromAddr(addr string, mod func(*http.Request)) func(*http.Request) {
+	return func(r *http.Request) {
+		r.RemoteAddr = addr
+		if mod != nil {
+			mod(r)
+		}
+	}
+}
+
+func TestOPDSAuthOtherAddressCannotLockOut(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	opds := createApp(t, admin, `{"kind":"opds","name":"Boox"}`)
+	h := authHarness(ts)
+	for range 20 {
+		serve(h, "/opds", fromAddr("203.0.113.9", basic("admin", "wrong")))
+	}
+	if rec := serve(h, "/opds", fromAddr("203.0.113.9", basic("admin", "wrong"))); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("attacker not throttled: %d", rec.Code)
+	}
+	if rec := serve(h, "/opds", fromAddr("198.51.100.7", basic("admin", "wrong"))); rec.Code != 401 {
+		t.Errorf("other address throttled: %d", rec.Code)
+	}
+	if rec := serve(h, "/opds", fromAddr("198.51.100.7", basic("admin", opds.Secret))); rec.Code != 200 {
+		t.Errorf("real user locked out: %d", rec.Code)
+	}
+	if rec := serve(h, "/opds", fromAddr("203.0.113.9", basic("admin", opds.Secret))); rec.Code != 200 {
+		t.Errorf("valid credentials blocked: %d", rec.Code)
 	}
 }
 
@@ -172,8 +212,19 @@ func TestKoboAuth(t *testing.T) {
 	for range 10 {
 		serve(h, "/kobo/bad/v1", nil)
 	}
-	rec := serve(h, "/kobo/"+kobo.Secret+"/v1", nil)
+	rec := serve(h, "/kobo/bad/v1", nil)
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("throttle: %d", rec.Code)
+	}
+	// Another address is not affected, and the valid token passes even from the locked one.
+	if rec := serve(h, "/kobo/bad/v1", fromAddr("198.51.100.7", nil)); rec.Code != 401 {
+		t.Errorf("other address: %d", rec.Code)
+	}
+	if rec := serve(h, "/kobo/"+kobo.Secret+"/v1", nil); rec.Code != 200 {
+		t.Errorf("valid token blocked: %d", rec.Code)
+	}
+	// A success resets the failures.
+	if rec := serve(h, "/kobo/bad/v1", nil); rec.Code != 401 {
+		t.Errorf("failures not reset: %d", rec.Code)
 	}
 }

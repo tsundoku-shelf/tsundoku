@@ -58,31 +58,38 @@ func TestGuard(t *testing.T) {
 	now := time.Unix(0, 0)
 	g := NewGuard()
 	g.Now = func() time.Time { return now }
+	const ip = "1.1.1.1"
 	for range 5 {
-		if g.check("alice", "1.1.1.1") != 0 {
+		if g.Check("alice", ip) != 0 {
 			t.Fatal("throttled too early")
 		}
-		g.fail("alice")
+		g.Fail("alice", ip)
 	}
-	g.fail("alice")
-	if d := g.check("alice", "2.2.2.2"); d != 30*time.Second {
+	g.Fail("alice", ip)
+	if d := g.Check("alice", ip); d != 30*time.Second {
 		t.Errorf("after 6 failures: %v", d)
 	}
-	if g.check("bob", "2.2.2.2") != 0 {
+	if g.Check("bob", ip) != 0 {
 		t.Error("other users are not affected")
 	}
+	if g.Check("alice", "2.2.2.2") != 0 {
+		t.Error("other addresses are not affected")
+	}
 	now = now.Add(31 * time.Second)
-	g.fail("alice")
-	if d := g.check("alice", "3.3.3.3"); d != time.Minute {
+	g.Fail("alice", ip)
+	if d := g.Check("alice", ip); d != time.Minute {
 		t.Errorf("backoff doubles: %v", d)
 	}
 	for range 20 {
-		g.fail("alice")
+		g.Fail("alice", ip)
 	}
-	if d := g.check("alice", "3.3.3.3"); d != g.MaxLockout {
+	if d := g.Check("alice", ip); d != g.MaxLockout {
 		t.Errorf("capped: %v", d)
 	}
-	g.succeed("alice")
+	g.Succeed("alice", ip)
+	if g.Check("alice", ip) != 0 {
+		t.Error("Succeed did not clear")
+	}
 
 	// Per address: a burst of 10, then one attempt every 6 seconds.
 	for i := range 10 {
@@ -217,20 +224,20 @@ func TestLoginKeepsFailuresUntilSucceed(t *testing.T) {
 	g := NewGuard()
 	g.IPBurst = 1000
 	for range 5 {
-		g.Fail("alice") // e.g. wrong second factors
+		g.Fail("alice", "1.1.1.1") // e.g. wrong second factors
 	}
 	// A correct password alone does not clear them ...
 	if _, err := s.Login(ctx, g, "alice", "correct horse battery", "1.1.1.1"); err != nil {
 		t.Fatal(err)
 	}
-	g.Fail("alice")
+	g.Fail("alice", "1.1.1.1")
 	_, err = s.Login(ctx, g, "alice", "correct horse battery", "1.1.1.1")
 	var te *ThrottledError
 	if !errors.As(err, &te) {
 		t.Fatalf("want ThrottledError, got %v", err)
 	}
 	// ... only Succeed does.
-	g.Succeed("alice")
+	g.Succeed("alice", "1.1.1.1")
 	if _, err := s.Login(ctx, g, "alice", "correct horse battery", "1.1.1.1"); err != nil {
 		t.Fatal(err)
 	}
