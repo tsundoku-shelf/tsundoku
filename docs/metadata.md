@@ -657,9 +657,10 @@ first if the provider should replace it. Every enabled provider of the library's
 also for a series (see "Series through book search"); with more than three providers the picker is a
 row of chips that scrolls sideways.
 
-**Review queue.** `/library/{id}/review` lists the pending matches with the entry's cover next to its
-candidates (cover, title, year, people, provider, score as a bar). Actions: confirm the best one,
-use another candidate, search manually, edit, or "Not this one" (reject). The list loads on demand;
+**Review queue.** `/library/{id}/review` lists the entries with pending matches, one item per series or book, with its cover next to the
+candidates of all providers that suggested something, best first (cover, title, year, people, provider, score as a bar). Actions: confirm the best one,
+use another candidate, search manually, edit, or "Not this one" (rejects the suggestions of all providers).
+Confirming a candidate settles the entry: the other providers' pending suggestions are dropped. The list loads on demand;
 the library header and the metadata settings page link to it with the number waiting.
 
 ## Writing metadata to files
@@ -829,9 +830,9 @@ Admin and librarian (only for libraries they may see; others answer 404):
 | `POST /api/v1/series/{id}/metadata/refresh`, `POST /api/v1/books/{id}/metadata/refresh` | queue a refresh; `202`, or `409` if no provider is enabled |
 | `POST /api/v1/libraries/{id}/metadata/refresh` | queue a refresh of the whole library |
 | `POST /api/v1/libraries/{id}/metadata/writeback` | queue writing the library's metadata into its files; `202` with `queued`, `409` if the library is read-only or write-back is off. Admin only: `PATCH /api/v1/libraries/{id}` `{"writeback": bool}` |
-| `GET /api/v1/libraries/{id}/metadata/review?limit=&offset=` | matches waiting for a decision, with candidates; served from a partial index |
+| `GET /api/v1/libraries/{id}/metadata/review?limit=&offset=` | entries waiting for a decision, one item each with `providers` and the merged `candidates`; served from a partial index |
 | `GET /api/v1/series/{id}/metadata/matches`, `GET /api/v1/books/{id}/metadata/matches` | stored matches of one entry |
-| `POST /api/v1/series/{id}/metadata/match`, `POST /api/v1/books/{id}/metadata/match` | `{"provider", "action": "confirm" \| "set" \| "reject", "external_id"}`: `confirm` accepts a stored candidate, `set` any ID entered by hand, `reject` says none fits. Confirming and setting queue a refresh that applies the metadata |
+| `POST /api/v1/series/{id}/metadata/match`, `POST /api/v1/books/{id}/metadata/match` | `{"provider", "action": "confirm" \| "set" \| "reject", "external_id"}`: `confirm` accepts a stored candidate, `set` any ID entered by hand, `reject` says none fits; with an empty `provider` it rejects the pending suggestions of every provider of the entry. Confirming and setting also drop the other providers' pending suggestions and queue a refresh that applies the metadata |
 | `GET /api/v1/series/{id}/metadata`, `GET /api/v1/books/{id}/metadata` | `values`, `origins` (`file`, `nfo`, `manual` or provider ID, only for fields with a value), `locked`, `fields`, `roles`, `search_providers`, `cover_url` |
 | `PATCH` the same | edit fields (`title`, `sort_title`, `original_title`, `alt_titles`, `summary`, `publisher`, `year`, `language`, `status`, `total_volumes`, `age_rating`, `reading_direction`, `genres`, `tags`, `authors` [`{name, role}`] for series; `title`, `number` (null clears), `isbn`, `release_date`, `page_count`, ... for books) and `"locked": {"field": true\|false}`; 400 with `error` and `field` if invalid; answers like GET |
 | `POST .../metadata/reset/{field}` | drop the value (see above), queue a refresh; answers like GET |

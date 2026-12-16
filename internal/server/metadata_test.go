@@ -482,3 +482,77 @@ func TestMetadataMatchCorpusExport(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 }
+
+// An entry with pending suggestions of several providers is one item of the review queue.
+func TestMetadataReviewMergesProviders(t *testing.T) {
+	ts, admin, librarian, _, _ := metadataFixture(t)
+	enableFake(t, admin)
+	ts.meta.Registry.Register(metadataFake("fake2"))
+	exec(t, ts, `INSERT INTO series (id, library_id, title) VALUES (3, 1, 'Haikyu')`)
+	insert := func(id int, provider string, score float64, cands string) {
+		exec(t, ts, `INSERT INTO metadata_matches (target_type, target_id, provider, library_id, status, score, candidates)
+			VALUES ('series', ?, ?, 1, 'pending', ?, ?)`, id, provider, score, cands)
+	}
+	insert(1, "fake", 0.6, `[{"provider":"fake","external_id":"a","title":"A","score":0.6}]`)
+	insert(1, "fake2", 0.9, `[{"external_id":"b","title":"B","score":0.9},{"external_id":"c","title":"C","score":0.5,"rank":0.95}]`)
+	insert(3, "fake", 0.7, `[{"provider":"fake","external_id":"d","title":"D","score":0.7}]`)
+	insert(3, "fake2", 0.4, `[{"provider":"fake2","external_id":"e","title":"E","score":0.4}]`)
+
+	type page struct {
+		Total int `json:"total"`
+		Items []struct {
+			TargetID   int64    `json:"target_id"`
+			Providers  []string `json:"providers"`
+			Score      float64  `json:"score"`
+			Candidates []struct {
+				Provider   string `json:"provider"`
+				ExternalID string `json:"external_id"`
+			} `json:"candidates"`
+		} `json:"items"`
+	}
+	get := func(q string) (p page) {
+		t.Helper()
+		if err := json.Unmarshal(librarian.mustDo("GET", "/api/v1/libraries/1/metadata/review"+q, "", 200).Body.Bytes(), &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p := get("")
+	if p.Total != 2 || len(p.Items) != 2 {
+		t.Fatalf("entries: %+v", p)
+	}
+	it := p.Items[0]
+	if it.TargetID != 1 || strings.Join(it.Providers, ",") != "fake,fake2" || it.Score != 0.9 || len(it.Candidates) != 3 {
+		t.Fatalf("item: %+v", it)
+	}
+	var order []string
+	for _, c := range it.Candidates {
+		order = append(order, c.Provider+":"+c.ExternalID)
+	}
+	if got := strings.Join(order, " "); got != "fake2:c fake2:b fake:a" {
+		t.Errorf("candidate order: %s", got)
+	}
+	if p := get("?limit=1&offset=1"); p.Total != 2 || len(p.Items) != 1 || p.Items[0].TargetID != 3 {
+		t.Errorf("paging: %+v", p)
+	}
+
+	// Confirming one candidate settles the entry: the other provider's suggestion is declined.
+	librarian.mustDo("POST", "/api/v1/series/1/metadata/match", `{"provider":"fake2","action":"confirm","external_id":"b"}`, http.StatusOK)
+	if got := ts.queryString(t, `SELECT status FROM metadata_matches WHERE target_id = 1 AND provider = 'fake'`); got != "rejected" {
+		t.Errorf("other provider: %q", got)
+	}
+	if p := get(""); p.Total != 1 || p.Items[0].TargetID != 3 {
+		t.Errorf("after confirm: %+v", p)
+	}
+
+	// Rejecting without a provider declines every pending provider of the entry.
+	librarian.mustDo("POST", "/api/v1/series/3/metadata/match", `{"action":"confirm","external_id":"d"}`, http.StatusBadRequest)
+	librarian.mustDo("POST", "/api/v1/series/3/metadata/match", `{"action":"set","external_id":"d"}`, http.StatusBadRequest)
+	librarian.mustDo("POST", "/api/v1/series/3/metadata/match", `{"action":"reject"}`, http.StatusOK)
+	if n := countRows(t, ts, `SELECT COUNT(*) FROM metadata_matches WHERE target_id = 3 AND status = 'rejected'`); n != 2 {
+		t.Errorf("%d rejected", n)
+	}
+	if p := get(""); p.Total != 0 || len(p.Items) != 0 {
+		t.Errorf("after reject: %+v", p)
+	}
+}

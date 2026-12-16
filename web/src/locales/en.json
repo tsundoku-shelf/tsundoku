@@ -451,7 +451,6 @@
     },
     "readCount_one": "{{count}} read",
     "readCount_other": "{{count}} read",
-    "readHint": "Finished volumes are marked.",
     "read": "Read",
     "readVolume": "Read {{title}}",
     "continueReading": "Continue reading",
@@ -464,7 +463,6 @@
       "added": "Recently added",
       "read": "Recently read",
       "year": "Release year",
-      "reverse": "Reverse order",
       "ascTitle": "Ascending – click to reverse",
       "descTitle": "Descending – click to reverse"
     },
@@ -2213,6 +2211,7 @@
       "unsupported": "There is no dictionary for {{language}} yet.",
       "manage": "Manage dictionaries",
       "error": "The lookup failed.",
+      "timeout": "The lookup is taking too long.",
       "retry": "Try again",
       "formOf": "Form of {{lemma}}",
       "compound": "Compound: {{parts}}",

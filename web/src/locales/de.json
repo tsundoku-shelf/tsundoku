@@ -451,7 +451,6 @@
     },
     "readCount_one": "{{count}} gelesen",
     "readCount_other": "{{count}} gelesen",
-    "readHint": "Gelesene Bände sind markiert.",
     "read": "Lesen",
     "readVolume": "{{title}} lesen",
     "continueReading": "Weiterlesen",
@@ -464,7 +463,6 @@
       "added": "Zuletzt hinzugefügt",
       "read": "Zuletzt gelesen",
       "year": "Erscheinungsjahr",
-      "reverse": "Reihenfolge umkehren",
       "ascTitle": "Aufsteigend – klicken zum Umkehren",
       "descTitle": "Absteigend – klicken zum Umkehren"
     },
@@ -2213,6 +2211,7 @@
       "unsupported": "Für {{language}} gibt es noch kein Wörterbuch.",
       "manage": "Wörterbücher verwalten",
       "error": "Das Nachschlagen ist fehlgeschlagen.",
+      "timeout": "Das Nachschlagen dauert zu lange.",
       "retry": "Noch einmal versuchen",
       "formOf": "Form von {{lemma}}",
       "compound": "Zusammensetzung: {{parts}}",

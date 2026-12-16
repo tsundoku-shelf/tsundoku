@@ -37,11 +37,11 @@
 .score-num { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cand-act { display: grid; gap: 6px; justify-items: stretch; min-width: 128px; }
 /* In the queue: one line per candidate, all the same height, buttons side by side */
-.review-cands .cand { height: 104px; box-sizing: border-box; padding-right: 14px; }
+.review-cands .cand { min-height: 104px; height: auto; box-sizing: border-box; padding: 12px 14px 12px 10px; }
 .review-cands .cand-act { grid-auto-flow: column; grid-auto-columns: 132px; gap: 8px; width: auto; }
 .cand-act .btn { width: 100%; height: auto; min-height: 34px; padding: 4px 10px; font-size: 13px; gap: 6px; justify-content: center; }
 .cand-details svg { width: 14px; height: 14px; }
-.cand.best .cand-details { color: inherit; }
+.cand.best .cand-details { color: var(--fg); }
 .cand-link { justify-self: start; }
 @media (max-width: 520px) { .cand-link { justify-self: stretch; } }
 
@@ -127,7 +127,8 @@
 .cand-reasons { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; margin: 0; padding: 0; list-style: none; }
 .cand-chip.reason { min-height: 18px; padding: 0 7px; font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; }
 .cand-chip.reason.mismatch { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
-.cand.best .cand-chip.reason.mismatch { background: color-mix(in srgb, currentColor 22%, transparent); color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+/* On the tinted (selected) card the red chip sits on a plain surface so it keeps its red and its contrast in both themes. */
+.cand.best .cand-chip.reason.mismatch { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); box-shadow: none; }
 /* Match bar and completeness side by side; they wrap on a narrow screen. */
 .cand-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; max-width: 100%; }
 .comp-row { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; opacity: 0.8; cursor: help; }

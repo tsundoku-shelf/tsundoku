@@ -141,6 +141,55 @@ func hashImage(data []byte) (picHash, bool) {
 	return picHash{bits: h, w: W, h: H, chroma: chroma / 72, mean: [3]float64{mean[0] / 72, mean[1] / 72, mean[2] / 72}}, true
 }
 
+// Title page heuristic: a plain typographic page (light background, a little black text, at most a
+// small emblem) is not a cover, however much a name or place suggests it.
+const (
+	titleGrid      = 96   // the picture is sampled on a titleGrid x titleGrid grid
+	titleLight     = 0.85 // luminance above this is background
+	titleInk       = 0.35 // luminance below this is ink
+	titleColourful = 0.20 // max-min channel spread above this is a colour pixel
+	titleMinLight  = 0.75 // a title page is at least this share light ...
+	titleMaxInk    = 0.15 // ... at most this share ink (large dark areas are a picture) ...
+	titleMaxColour = 0.06 // ... and at most this share colour (an emblem, not an illustration)
+)
+
+// looksLikeTitlePage reports whether a picture is a plain title page: mostly light background, sparse
+// ink and (almost) no colour. Black and white covers with large grey or dark areas, and covers with a
+// sizeable colour illustration, are not. When in doubt (undecodable, tiny) it says false.
+func looksLikeTitlePage(data []byte) bool {
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return false
+	}
+	b := img.Bounds()
+	W, H := b.Dx(), b.Dy()
+	if W < 16 || H < 16 {
+		return false
+	}
+	var light, ink, colour, n int
+	for gy := 0; gy < titleGrid; gy++ {
+		y := b.Min.Y + (2*gy+1)*H/(2*titleGrid)
+		for gx := 0; gx < titleGrid; gx++ {
+			x := b.Min.X + (2*gx+1)*W/(2*titleGrid)
+			r, g, bl, _ := img.At(x, y).RGBA()
+			fr, fg, fb := float64(r)/65535, float64(g)/65535, float64(bl)/65535
+			lum := 0.299*fr + 0.587*fg + 0.114*fb
+			switch {
+			case lum > titleLight:
+				light++
+			case lum < titleInk:
+				ink++
+			}
+			if max(fr, fg, fb)-min(fr, fg, fb) > titleColourful {
+				colour++
+			}
+			n++
+		}
+	}
+	f := float64(n)
+	return float64(light)/f >= titleMinLight && float64(ink)/f <= titleMaxInk && float64(colour)/f <= titleMaxColour
+}
+
 func aspectClose(w1, h1, w2, h2 int, tol float64) bool {
 	if h1 == 0 || h2 == 0 {
 		return false
@@ -212,7 +261,8 @@ func namePattern(name string) string {
 //   - same: a later page among the first three shows the picture of page 1.
 //   - different: pages 1 and 2 are both images and one of them looks like a cover by its name or place
 //     (called cover or front, in another folder than the other pages, or "000" where the other pages
-//     are numbered differently), while the other is a normal page. Pictures must have a similar shape.
+//     are numbered differently), while the other is a normal page. Pictures must have a similar shape,
+//     and neither may be a plain title page (see looksLikeTitlePage).
 func DetectComicDup(names []string, data [][]byte, frontCover int) *DupCover {
 	if len(names) < 2 || len(data) < 2 || len(data[0]) == 0 {
 		return nil
@@ -248,6 +298,9 @@ func comicCoverPair(names []string, data [][]byte) bool {
 	w1, h1, ok1 := imageSize(data[0])
 	w2, h2, ok2 := imageSize(data[1])
 	if !ok1 || !ok2 || !aspectClose(w1, h1, w2, h2, dupAspectLoose) {
+		return false
+	}
+	if looksLikeTitlePage(data[0]) || looksLikeTitlePage(data[1]) {
 		return false
 	}
 	rest := names[2:]

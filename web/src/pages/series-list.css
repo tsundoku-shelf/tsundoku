@@ -2,7 +2,6 @@
    Looks come from theme tokens (--card-*, --ui-*, --vol-title-*). No entrance animations on this page. */
 
 .series-view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
-.series-view-bar .hint { font-size: 13px; color: var(--muted); }
 .series-view-bar .seg { margin-left: auto; }
 
 /* Series shelves carry two title lines under each board, so a board's heading must sit closer to its own covers than to
@@ -41,7 +40,6 @@ a.sl-main:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px;
 .series-list .sl-btn { flex: none; min-height: 0; height: 36px; }
 
 @media (max-width: 720px) {
-  .series-view-bar .hint { flex: 1 1 100%; order: 2; }
   .sl-row { padding-right: 8px; }
   .sl-main, .sl-slot .sl-main { column-gap: 10px; padding-left: 6px; }
   .sl-main { grid-template-columns: 30px 34px minmax(0, 1fr) auto; }

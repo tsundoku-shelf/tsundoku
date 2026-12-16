@@ -468,3 +468,8 @@ html.theme-fading *::after {
   background: var(--sl-color-hairline);
   border-bottom: 0;
 }
+
+/* Screenshots come as paper/ink pairs; show the one matching the site theme. */
+.sl-markdown-content img.shot-ink { display: none; }
+:root[data-site-theme='tusche'] .sl-markdown-content img.shot-paper { display: none; }
+:root[data-site-theme='tusche'] .sl-markdown-content img.shot-ink { display: inline-block; }

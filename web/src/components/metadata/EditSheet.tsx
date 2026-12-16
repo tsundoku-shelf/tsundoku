@@ -11,6 +11,7 @@ import { Spinner } from '../busy'
 import { ResetIcon, SearchIcon, UploadIcon } from '../icons'
 import { useOnce } from '../useOnce'
 import { Sheet } from '../Sheet'
+import { StatusNote } from '../StatusNote'
 import { Cover } from '../shelf/Cover'
 import { BannerSection } from './BannerSection'
 import { ChangeMenu, type ChangeItem } from './ChangeMenu'
@@ -126,6 +127,13 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
     },
   })
 
+  // A confirmation is only a hint: it fades out by itself.
+  useEffect(() => {
+    if (!note) return
+    const id = setTimeout(() => setNote(null), 9000)
+    return () => clearTimeout(id)
+  }, [note])
+
   const once = useOnce()
   const submit = () => {
     const found = validate(type, form, t, Object.keys(patch))
@@ -191,12 +199,8 @@ function EditForm({ type, id, title, initial, onClose, guardRef, slot }: { type:
       <aside className="edit-side">
         <div className="side-prov">
           <ProviderStrip matches={entry.matches ?? []} onIdentify={() => setIdentify(true)} onRefresh={() => once(() => refresh.mutateAsync().catch(() => undefined))} refreshing={refresh.isPending} />
-          {(note || (refresh.error instanceof ApiError && refresh.error.status === 409)) && (
-            <p className="prov-note small">
-              {note && <span role="status" className="ok">{note}</span>}
-              {refresh.error instanceof ApiError && refresh.error.status === 409 && <span className="error">{t('metadata.noProvider')}</span>}
-            </p>
-          )}
+          {note && <StatusNote>{note}</StatusNote>}
+          {refresh.error instanceof ApiError && refresh.error.status === 409 && <StatusNote kind="error">{t('metadata.noProvider')}</StatusNote>}
         </div>
         <fieldset className="edit-group edit-pics">
           <legend>{t(type === 'series' ? 'metadata.edit.picturesTitle' : 'metadata.edit.coverFileTitle')}</legend>
