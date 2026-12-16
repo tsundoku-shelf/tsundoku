@@ -108,6 +108,7 @@ export default defineConfig({
           { slug: 'admin/requests' },
           { slug: 'admin/devices' },
           { slug: 'admin/backup-and-updates' },
+          { slug: 'admin/release-notes' },
           { slug: 'admin/troubleshooting' },
         ] },
         { label: 'User guide', translations: { de: 'Benutzerhandbuch' }, items: [
