@@ -50,7 +50,7 @@ func imageKind(mediaType, name string) string {
 // reencodeCover converts a cover into the given kind. JPEG output is flattened onto white, as JPEG
 // has no transparency. It reports false if the data cannot be decoded or the kind not encoded.
 func reencodeCover(data []byte, kind string) ([]byte, bool) {
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, _, err := DecodeImage(data)
 	if err != nil {
 		return nil, false
 	}

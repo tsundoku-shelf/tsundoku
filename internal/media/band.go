@@ -18,7 +18,7 @@ const BandAspect = 3.0
 // enlarged). The band sits where the artwork has the most detail (edge energy per row); the top fifth, where titles
 // and logos usually are, and the very bottom count less. A cover that is already wide is cut at its centre.
 func CoverBand(cover []byte, maxWidth int) ([]byte, error) {
-	src, _, err := image.Decode(bytes.NewReader(cover))
+	src, _, err := DecodeImage(cover)
 	if err != nil {
 		return nil, fmt.Errorf("decode cover: %w", err)
 	}
