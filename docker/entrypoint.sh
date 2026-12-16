@@ -30,9 +30,13 @@ fi
 
 mkdir -p "$DATA"
 # Existing installs have a root-owned data directory: fix it once, when the top level differs.
-if [ "$(stat -c '%u:%g' "$DATA")" != "$PUID:$PGID" ]; then
+# Some bind mounts (Docker Desktop on Windows/macOS) ignore chown; a marker keeps us from walking the
+# whole directory again on every start there.
+MARKER="$DATA/.tsundoku-owner"
+if [ "$(stat -c '%u:%g' "$DATA")" != "$PUID:$PGID" ] && [ "$(cat "$MARKER" 2>/dev/null || true)" != "$PUID:$PGID" ]; then
 	echo "tsundoku: setting owner of $DATA to $PUID:$PGID"
 	chown -R "$PUID:$PGID" "$DATA" || echo "tsundoku: could not change the owner of $DATA; fix it on the host" >&2
+	echo "$PUID:$PGID" > "$MARKER" || true
 fi
 
 # Calibre needs a writable home.
