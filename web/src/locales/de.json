@@ -451,7 +451,6 @@
     },
     "readCount_one": "{{count}} gelesen",
     "readCount_other": "{{count}} gelesen",
-    "readHint": "Gelesene Bände sind markiert.",
     "read": "Lesen",
     "readVolume": "{{title}} lesen",
     "continueReading": "Weiterlesen",
@@ -464,7 +463,6 @@
       "added": "Zuletzt hinzugefügt",
       "read": "Zuletzt gelesen",
       "year": "Erscheinungsjahr",
-      "reverse": "Reihenfolge umkehren",
       "ascTitle": "Aufsteigend – klicken zum Umkehren",
       "descTitle": "Absteigend – klicken zum Umkehren"
     },

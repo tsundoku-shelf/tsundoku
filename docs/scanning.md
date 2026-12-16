@@ -93,7 +93,9 @@ A finding has a **level**:
 | EPUB (first three linear spine documents) | two picture pages (one image, at most 40 characters of other text) show the same picture: same file, same bytes or like above | the first two documents are picture pages and one is called cover; or the first document is a picture page with another picture than the manifest cover (cover-like name, similar shape): the page is then pointed at the current cover (`action: repoint`) and nothing is removed |
 
 CBR and CB7 are only reported, never rewritten. When in doubt nothing is flagged. A colour insert page, a title
-page that reprints the cover in black and white or a single frontispiece after the cover are not findings.
+page that reprints the cover in black and white or a single frontispiece after the cover are not findings. A plain
+title page (light background, a little black text, at most a small emblem) is never treated as a second cover in a
+`different` finding.
 
 ### Removing
 
