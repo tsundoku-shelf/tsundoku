@@ -27,6 +27,21 @@ func parseVolumeNumber(s string) *float64 {
 	return &n
 }
 
+// CandidateSeries is the series name of a candidate: Series if set, else the part of the title before
+// the volume marker ("Biser Strip #41: Asterix" gives "Biser Strip"). Empty if neither is known.
+func CandidateSeries(c Candidate) string {
+	if s := strings.TrimSpace(c.Series); s != "" {
+		return s
+	}
+	title := strings.TrimSpace(c.Title)
+	for _, re := range reTitleVolumes {
+		if loc := re.FindStringSubmatchIndex(title); loc != nil {
+			return strings.TrimRight(strings.TrimSpace(title[:loc[0]]), " :-–,(")
+		}
+	}
+	return ""
+}
+
 // GenericVolumeLabel reports whether title says nothing but a volume number ("Band 1", "#3", "第2巻", a
 // bare number, or the series title followed by one) and returns that number.
 func GenericVolumeLabel(title, seriesTitle string) (*float64, bool) {

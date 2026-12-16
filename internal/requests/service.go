@@ -37,6 +37,11 @@ type Converter interface {
 	EnqueueBooks(ctx context.Context, ids []int64) (int, error)
 }
 
+// BookDeleter deletes a book from the library; *library.BookService does.
+type BookDeleter interface {
+	Delete(ctx context.Context, bookID int64) (*library.DeleteResult, error)
+}
+
 // Service searches for approved requests, hands releases to download clients and follows the
 // downloads. See docs/requests.md.
 type Service struct {
@@ -51,6 +56,8 @@ type Service struct {
 	Meta  *metadata.Service
 	// Convert queues the format conversion of imported books (nil: none). It must not block.
 	Convert Converter
+	// Books removes the books an import placed when the request was cancelled meanwhile (nil: they stay).
+	Books BookDeleter
 
 	// Intervals; the zero value means the default.
 	SearchEvery  time.Duration // how often the worker looks for requests to search for (default 30 s)
@@ -175,7 +182,7 @@ func (s *Service) pollLoop(ctx context.Context) {
 
 // Wanted describes what a request is looking for. The language is the request's, else its series'.
 func (s *Service) Wanted(ctx context.Context, r *Request) Wanted {
-	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: r.Author, Series: r.Series, Volume: r.Volume, Language: r.Language}
+	w := Wanted{MediaType: r.MediaType, Title: r.Title, Author: s.Store.refreshVolumeAuthor(ctx, r), Series: r.Series, Volume: r.Volume, Language: r.Language}
 	w.Prefer, _ = s.Store.PreferredProtocol(ctx)
 	if (w.Language == "" || w.Series == "") && r.SeriesID != nil {
 		// Requests made before the series was stored apart carry its name as title; take it from the series.

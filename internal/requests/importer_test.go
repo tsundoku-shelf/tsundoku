@@ -539,3 +539,114 @@ func TestImportUsesTheNamingTemplatesOfTheLibrary(t *testing.T) {
 		t.Fatalf("%+v", r3)
 	}
 }
+
+// withBooks gives the service a real book service on the library of the import env.
+func (e *importEnv) withBooks() {
+	e.svc.Books = &library.BookService{DB: e.store.DB, DataDir: e.t.TempDir()}
+}
+
+func (e *importEnv) cancel(id int64) {
+	e.t.Helper()
+	if _, err := e.store.Transition(ctx(e.t), id, Active, StatusCancelled, nil, ""); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func countBooks(e *importEnv, libID int64) int {
+	var n int
+	e.store.DB.QueryRow(`SELECT COUNT(*) FROM books WHERE library_id = ?`, libID).Scan(&n)
+	return n
+}
+
+func TestImportOfACancelledRequestPlacesNothing(t *testing.T) {
+	e := newImportEnv(t)
+	libID, root := e.lib("Books", "book", "managed")
+	src := mediatest.Write(t, e.dl, "release.epub", epub("Dune"))
+	r := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, src, "torrent")
+
+	// The worker listed the request, then it was cancelled before the import began.
+	e.cancel(r.ID)
+	e.svc.ImportOne(ctx(t), r)
+
+	got := e.get(r.ID)
+	if got.Status != StatusCancelled || got.BookID != nil {
+		t.Fatalf("after import: %+v", got)
+	}
+	if ents, _ := os.ReadDir(root); len(ents) != 0 {
+		t.Fatalf("library folder not empty: %v", ents)
+	}
+	if n := countBooks(e, libID); n != 0 {
+		t.Fatalf("%d books", n)
+	}
+}
+
+func TestImportLosingTheRaceAgainstACancelUndoesThePlacedBooks(t *testing.T) {
+	e := newImportEnv(t)
+	e.withBooks()
+	libID, root := e.lib("Books", "book", "managed")
+	fc := &fakeConverter{}
+	e.svc.Convert = fc
+	src := mediatest.Write(t, e.dl, "release.epub", epub("Dune"))
+	r := e.importing(metadata.MediaBook, "Dune", "Frank Herbert", nil, src, "torrent")
+	e.store.DB.Exec(`UPDATE requests SET provider = 'openlibrary', provider_id = 'OL1W' WHERE id = ?`, r.ID)
+	r = e.get(r.ID)
+	dest := filepath.Join(root, "Frank Herbert", "Dune.epub")
+	e.svc.imp.beforeClaim = func(*Request) {
+		if !exists(t, dest) {
+			t.Error("the file should be placed when the cancel arrives")
+		}
+		e.cancel(r.ID)
+	}
+
+	e.svc.ImportOne(ctx(t), r)
+
+	got := e.get(r.ID)
+	if got.Status != StatusCancelled || got.BookID != nil {
+		t.Fatalf("after import: %+v", got)
+	}
+	if exists(t, dest) {
+		t.Fatal("the placed file is still in the library folder")
+	}
+	if n := countBooks(e, libID); n != 0 {
+		t.Fatalf("%d books left", n)
+	}
+	var n int
+	e.store.DB.QueryRow(`SELECT COUNT(*) FROM book_provider_ids`).Scan(&n)
+	if n != 0 || len(fc.ids) != 0 {
+		t.Fatalf("provider IDs %d, conversions %v", n, fc.ids)
+	}
+	if !exists(t, src) {
+		t.Fatal("the download must stay")
+	}
+}
+
+func TestImportLosingTheRaceKeepsBooksThatWereThere(t *testing.T) {
+	e := newImportEnv(t)
+	e.withBooks()
+	libID, root := e.lib("Manga", "manga", "managed")
+	dir := filepath.Join(e.dl, "pack")
+	for _, n := range []string{"Berserk v01.cbz", "Berserk v02.cbz"} {
+		mediatest.Write(t, dir, n, cbz(n))
+	}
+	// Volume 1 is imported first and stays in the library.
+	first := e.importing(metadata.MediaManga, "Berserk", "", f64(1), dir, "torrent")
+	e.svc.ImportDue(ctx(t))
+	if first = e.get(first.ID); first.Status != StatusAvailable {
+		t.Fatalf("%+v", first)
+	}
+	// No volume: both volumes are candidates, 1 is skipped, 2 is placed, then the cancel arrives.
+	r := e.importing(metadata.MediaManga, "Berserk", "", nil, dir, "torrent")
+	e.svc.imp.beforeClaim = func(*Request) { e.cancel(r.ID) }
+
+	e.svc.ImportOne(ctx(t), r)
+
+	if got := e.get(r.ID); got.Status != StatusCancelled || got.BookID != nil {
+		t.Fatalf("%+v", got)
+	}
+	if !exists(t, filepath.Join(root, "Berserk", "Berserk v01.cbz")) || exists(t, filepath.Join(root, "Berserk", "Berserk v02.cbz")) {
+		t.Fatal("volume 1 stays, volume 2 goes")
+	}
+	if n := countBooks(e, libID); n != 1 {
+		t.Fatalf("%d books, want 1", n)
+	}
+}

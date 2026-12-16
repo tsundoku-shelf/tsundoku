@@ -32,6 +32,9 @@ type VolumeInfo struct {
 	Known []KnownVolume
 	// Titles are the cleaned titles of the known volumes by number; volumes without one are left out.
 	Titles map[float64]string
+	// Authors are the authors of the known volumes by number (joined with ", "), where a provider named
+	// them. A volume's author may differ from the author of the series; volumes without one are left out.
+	Authors map[float64]string
 	// Sources are the providers the localized title or date of a volume came from (the extra lookup per
 	// volume in the language of the series); volumes without one are left out.
 	Sources map[float64]string
@@ -258,18 +261,24 @@ func (s *Store) seriesVolumes(ctx context.Context, seriesID int64, manual bool) 
 	out.Info.Total, out.Info.Checked, out.CheckedAt, out.Status = int(total.Int64), checked.Valid, checked.String, status.String
 	out.MarkedComplete = marked
 	out.Info.Finished = out.Finished()
-	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date, title FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date, title, author FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var k KnownVolume
-		var title string
-		if err := rows.Scan(&k.Number, &k.Date, &title); err != nil {
+		var title, author string
+		if err := rows.Scan(&k.Number, &k.Date, &title, &author); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		out.Info.Known = append(out.Info.Known, k)
+		if author != "" {
+			if out.Info.Authors == nil {
+				out.Info.Authors = map[float64]string{}
+			}
+			out.Info.Authors[k.Number] = author
+		}
 		if title != "" {
 			if out.Info.Titles == nil {
 				out.Info.Titles = map[float64]string{}
@@ -313,7 +322,7 @@ func (s *Store) seriesVolumes(ctx context.Context, seriesID int64, manual bool) 
 // without a distinct title loses the title in the other language), and its date where the volume is already
 // known or within the total; a lookup never makes up volumes.
 func (s *Store) applyLookups(ctx context.Context, seriesID int64, out *SeriesVolumes) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT number, title, release_date, provider FROM series_volume_lookups
+	rows, err := s.DB.QueryContext(ctx, `SELECT number, title, release_date, provider, author FROM series_volume_lookups
 		WHERE series_id = ? AND provider <> ''`, seriesID)
 	if err != nil {
 		return err
@@ -321,8 +330,8 @@ func (s *Store) applyLookups(ctx context.Context, seriesID int64, out *SeriesVol
 	defer rows.Close()
 	for rows.Next() {
 		var n float64
-		var title, date, provider string
-		if err := rows.Scan(&n, &title, &date, &provider); err != nil {
+		var title, date, provider, author string
+		if err := rows.Scan(&n, &title, &date, &provider, &author); err != nil {
 			return err
 		}
 		if out.Info.Titles == nil {
@@ -337,6 +346,12 @@ func (s *Store) applyLookups(ctx context.Context, seriesID int64, out *SeriesVol
 			out.Info.Sources = map[float64]string{}
 		}
 		out.Info.Sources[n] = provider
+		if author != "" {
+			if out.Info.Authors == nil {
+				out.Info.Authors = map[float64]string{}
+			}
+			out.Info.Authors[n] = author
+		}
 		if date == "" {
 			continue
 		}

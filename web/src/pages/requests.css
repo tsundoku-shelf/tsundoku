@@ -150,7 +150,11 @@
 .req-rel-reset { grid-column: 1 / -1; justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .req-rel-reset:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .req-rel-rejected { border-top: var(--ui-line); }
-.req-rel-rejected > summary { padding: 12px 0; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.req-rel-rejected > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 0 2px; list-style: none; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.req-rel-rejected > summary::-webkit-details-marker { display: none; }
+.req-rel-chev { flex: none; transition: transform 0.15s ease; }
+.req-rel-rejected[open] > summary .req-rel-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .req-rel-chev { transition: none; } }
 .req-rel-rejected > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .req-rel-rejected .req-rels { margin: 0; }
 .req-rel-filters { padding: 2px 0 0; border-top: 0; }
@@ -159,19 +163,18 @@
 .req-rel-filters .chip { flex: none; height: 28px; min-height: 0; padding: 0 11px; font-size: 12.5px; cursor: pointer; }
 .req-rels { list-style: none; margin: -4px 0 0; padding: 0; border-top: var(--ui-line); }
 .req-rels > li { border-bottom: var(--ui-line); }
-.req-rel { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; align-items: center; padding: 12px 0; }
+.req-rel { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; align-items: start; padding: 12px 0; }
 .req-rel.bad .req-rel-name { color: var(--muted); }
 .req-rel-main { display: grid; gap: 6px; min-width: 0; }
-.req-rel-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.req-rel-title .chip { flex: none; }
-.req-rel-name { min-width: 0; font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.req-rel-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.req-rel-rec { justify-self: start; }
+.req-rel-name { min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.req-rel-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .req-rel .chip { height: 22px; min-height: 0; padding: 0 8px; font-size: 11.5px; cursor: default; }
-.req-rel-info { flex: 0 1 auto; min-width: 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.req-rel-score { flex: none; margin-left: auto; font-size: 12.5px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+.req-rel-info { min-width: 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.req-rel-score { font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .req-rel .chip { flex: none; }
 .req-rel-why { color: var(--danger); }
-.req-rel .btn { width: 100%; height: 40px; padding: 0 10px; font-size: 13px; }
+.req-rel .btn { align-self: center; width: 100%; height: 40px; padding: 0 10px; font-size: 13px; }
 .req-rel-foot { margin: 0; padding-top: 14px; border-top: 0; }
 .req-rel .btn svg { flex: none; }
 

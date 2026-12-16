@@ -35,6 +35,8 @@ type server struct {
 	reqs []string
 	// noDEPlot makes the German article of the book a missing page.
 	missingDE bool
+	// origLang is the Wikidata item of the language of the series' original (P407); default English.
+	origLang string
 }
 
 func newServer(t *testing.T) *server {
@@ -42,7 +44,10 @@ func newServer(t *testing.T) *server {
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.reqs = append(s.reqs, r.URL.Path+"?"+r.URL.RawQuery)
-		missing := s.missingDE
+		missing, origLang := s.missingDE, s.origLang
+		if origLang == "" {
+			origLang = "Q1860"
+		}
 		s.mu.Unlock()
 		if ua := r.Header.Get("User-Agent"); !strings.HasPrefix(ua, "Tsundoku/") {
 			t.Errorf("User-Agent %q", ua)
@@ -69,7 +74,8 @@ func newServer(t *testing.T) *server {
 			case ids == "Q43361":
 				send("entities-book.json")
 			case ids == "Q8337":
-				send("entities-series.json")
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(strings.ReplaceAll(string(fixture(t, "entities-series.json")), "QLANG", origLang)))
 			case ids == "Q102438":
 				send("entities-film.json")
 			case ids == "Q43361|Q47209|Q102225|Q9999999":
@@ -227,6 +233,7 @@ func TestGetBookWithoutAnyPlot(t *testing.T) {
 
 func TestGetSeriesFollowsTheEnglishArticle(t *testing.T) {
 	s := newServer(t)
+	s.origLang = "Q188" // the fixture's German labels are those of a German original
 	m, err := provider(s).GetSeries(context.Background(), "Q8337")
 	if err != nil {
 		t.Fatal(err)
@@ -249,7 +256,7 @@ func TestGetSeriesFollowsTheEnglishArticle(t *testing.T) {
 	if !slices.Equal(nums, []float64{1, 2, 3}) || m.TotalVolumes != 3 {
 		t.Fatalf("%+v total %d", m.Volumes, m.TotalVolumes)
 	}
-	if v := m.Volumes[1]; v.Title != "Harry Potter und die Kammer des Schreckens" || v.ReleaseDate != "1998-07-02" || v.ISBN != "" || v.CoverURL != "" {
+	if v := m.Volumes[1]; v.Title != "Harry Potter und die Kammer des Schreckens" || v.Language != "de" || v.ReleaseDate != "1998-07-02" || v.ISBN != "" || v.CoverURL != "" {
 		t.Fatalf("%+v", v)
 	}
 	// Per-volume summaries are not fetched for the list: 1 series entity, 1 labels, 2 extracts, 1 parts.
@@ -316,5 +323,55 @@ func TestPlotSection(t *testing.T) {
 	got := wikipedia.PlotSection(huge, "en")
 	if n := len([]rune(got)); n > 4000 || n < 3900 || !strings.HasSuffix(got, "here.") {
 		t.Fatalf("%d %q", n, got[len(got)-30:])
+	}
+}
+
+func TestGetSeriesVolumesInTheSeriesLanguage(t *testing.T) {
+	// English original, English series: English labels, marked as English, whatever the wiki setting says.
+	s := newServer(t)
+	m, err := provider(s).GetSeries(metadata.WithLanguage(context.Background(), "en"), "Q8337")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Volumes) != 3 || m.TotalVolumes != 3 || m.Volumes[1].Title != "Harry Potter and the Chamber of Secrets" {
+		t.Fatalf("%+v total %d", m.Volumes, m.TotalVolumes)
+	}
+	for _, v := range m.Volumes {
+		if v.Language != "en" {
+			t.Fatalf("%+v", v)
+		}
+	}
+}
+
+func TestGetSeriesOfATranslationHasNoVolumes(t *testing.T) {
+	// A German series of an English original: the parts are the English volumes, the German edition may
+	// split them differently, so the provider delivers neither a list nor a count.
+	s := newServer(t)
+	m, err := provider(s).GetSeries(metadata.WithLanguage(context.Background(), "de"), "Q8337")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Volumes) != 0 || m.TotalVolumes != 0 || m.Title == "" {
+		t.Fatalf("%+v total %d", m.Volumes, m.TotalVolumes)
+	}
+}
+
+func TestGetSeriesGermanOriginalHasNoEnglishFallback(t *testing.T) {
+	s := newServer(t)
+	s.origLang = "Q188"
+	m, err := provider(s).GetSeries(metadata.WithLanguage(context.Background(), "de"), "Q8337")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Volumes) != 3 || m.Volumes[0].Title != "Harry Potter und der Stein der Weisen" || m.Volumes[0].Language != "de" {
+		t.Fatalf("%+v", m.Volumes)
+	}
+	// An English series of a German original gets nothing either (no German titles in an English list).
+	m, err = provider(s).GetSeries(metadata.WithLanguage(context.Background(), "en"), "Q8337")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Volumes) != 0 || m.TotalVolumes != 0 {
+		t.Fatalf("%+v", m.Volumes)
 	}
 }

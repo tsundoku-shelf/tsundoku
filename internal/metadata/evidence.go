@@ -10,6 +10,7 @@ import (
 // Signals of a MatchReason.
 const (
 	SignalTitle        = "title"
+	SignalSeries       = "series"
 	SignalAuthor       = "author"
 	SignalYear         = "year"
 	SignalISBN         = "isbn"
@@ -41,6 +42,7 @@ const (
 	authorMismatchFactor = 0.5  // known authors, none in common
 	mediaMismatchFactor  = 0.6  // novel or audiobook against a manga library, or the other way round
 	volumeNumberFactor   = 0.6  // another volume number of the same series
+	seriesMismatchFactor = 0.5  // another series that only mentions the title
 	volumeCountFactor    = 0.8  // more volumes in the library than the series has
 	titleOnlyCap         = 0.80 // highest score of a candidate of which only the title fits
 	titleOnlyBase        = 0.60 // the soft cap is min(s, 0.6 + 0.2 s): 1.0 becomes 0.80, below 0.75 nothing changes
@@ -100,6 +102,29 @@ func evaluate(q Query, c Candidate, agree bool) evaluation {
 	sum, weight := title*weightTitle, weightTitle
 	factor := 1.0
 	positive := func() { ev.positive++ }
+
+	// Series of the candidate against the series title of the query. A candidate of another series
+	// that only mentions the title ("Biser Strip #41: Asterix") must not profit from its number.
+	otherSeries := false
+	if cs := CandidateSeries(c); q.SeriesTitle != "" && cs != "" {
+		sim := bestTitleSimilarity(q.SeriesTitle, cs)
+		for _, a := range firstN(q.AltTitles, 8) {
+			sim = max(sim, bestTitleSimilarity(a, cs))
+		}
+		switch {
+		case sim >= autoTitleSimilarity:
+			add(SignalSeries, VerdictMatch)
+		case sim < 0.6 && len(q.Authors) > 0 && len(c.Authors) > 0 && authorOverlap(q.Authors, c.Authors) >= 0.5:
+			// The same author: the series name is a translation, not another series.
+			add(SignalSeries, VerdictPartial)
+		case sim < 0.6:
+			add(SignalSeries, VerdictMismatch)
+			factor *= seriesMismatchFactor
+			otherSeries = true
+		default:
+			add(SignalSeries, VerdictPartial)
+		}
+	}
 
 	// ISBN: an equal one is certain; the publisher prefix of the ISBNs is a weaker hint.
 	if ev.certain = isbnMatch(q, c); ev.certain {
@@ -205,7 +230,7 @@ func evaluate(q Query, c Candidate, agree bool) evaluation {
 		// Not every provider fills the position: "Vol. 27" in the title says it as well.
 		cidx = TitleVolume(c.Title)
 	}
-	if q.VolumeNumber != nil && cidx != nil {
+	if q.VolumeNumber != nil && cidx != nil && !otherSeries {
 		if math.Abs(*q.VolumeNumber-*cidx) < 0.001 {
 			add(SignalVolumeNumber, VerdictMatch)
 			positive()

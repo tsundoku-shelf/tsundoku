@@ -32,6 +32,8 @@ export type AuthorDetail = {
   died: string | null
   website: string | null
   roles: string[]
+  /** Other spellings of the name (renamed or merged authors); files that carry them lead to this author. */
+  aliases: string[]
   portrait_url: string | null
   /** Where the portrait comes from: local (a file in the author folder), upload, wikipedia, openlibrary, anilist, comicvine; '' if none. */
   portrait_source: string
@@ -41,6 +43,23 @@ export type AuthorDetail = {
 export type PortraitState = { portrait_url: string | null; portrait_source: string; locked: boolean }
 
 export const PORTRAIT_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+/** An author in a list of merge candidates. */
+export type AuthorBrief = {
+  id: number
+  name: string
+  aliases: string[]
+  portrait_url: string | null
+  series_count: number
+  book_count: number
+  libraries: { id: number; name: string; kind: string }[]
+  /** Only in suggestions: same words in any order, or the same surname with initials. */
+  match?: 'same' | 'initials'
+}
+
+export type DuplicateGroup = { likely: boolean; authors: AuthorBrief[] }
+
+export type AuthorPatch = Partial<{ name: string; sort_name: string; biography: string; born: string; died: string; website: string }>
+
 export const PORTRAIT_MAX_BYTES = 8 << 20
 
 /** GET /authors/{id}: the author, the libraries their works are in, and the works as shelf items (all libraries mixed). */
@@ -56,6 +75,14 @@ export function libraryAuthorsQuery(id: number) {
   return {
     queryKey: ['library', id, 'authors'] as const,
     queryFn: async (): Promise<AuthorSummary[]> => (await api<Paged<AuthorSummary>>('GET', `/libraries/${id}/authors`)).items,
+  }
+}
+
+/** Authors of all libraries the user may see (of one kind, if given), each author once, sorted by sort name by the server. */
+export function allAuthorsQuery(kind?: 'book' | 'manga' | 'comic') {
+  return {
+    queryKey: ['authors', kind ?? 'all'] as const,
+    queryFn: async (): Promise<AuthorSummary[]> => (await api<Paged<AuthorSummary>>('GET', kind ? `/authors?kind=${kind}` : '/authors')).items,
   }
 }
 
@@ -149,4 +176,27 @@ export function displayName(name: string): string {
   if (parts.length !== 2) return name.trim()
   const [last, first] = parts.map((p) => p.trim())
   return last && first ? `${first} ${last}` : name.trim()
+}
+
+/** What a rename or merge changes: the author page, the lists and everything that shows author names. */
+export function authorsChanged(qc: { invalidateQueries: (o: { queryKey: readonly unknown[] }) => unknown }) {
+  for (const key of [['author'], ['library'], ['libraries'], ['authors'], ['series'], ['book'], ['books'], ['search']]) qc.invalidateQueries({ queryKey: key })
+}
+
+export const patchAuthor = (id: number, patch: AuthorPatch) => api<{ id: number }>('PATCH', `/authors/${id}`, patch)
+
+export const mergeAuthors = (target: number, from: number[], name?: string) => api<{ id: number }>('POST', `/authors/${target}/merge`, { from, name })
+
+export const removeAlias = (id: number, alias: string) => api('DELETE', `/authors/${id}/aliases/${encodeURIComponent(alias)}`)
+
+export function duplicatesOfQuery(id: number) {
+  return { queryKey: ['authors', 'duplicates', id] as const, queryFn: async () => (await api<{ items: AuthorBrief[] }>('GET', `/authors/${id}/duplicates`)).items }
+}
+
+export function authorSearchQuery(q: string) {
+  return { queryKey: ['authors', 'search', q] as const, queryFn: async () => (await api<{ items: AuthorBrief[] }>('GET', `/authors/search?q=${encodeURIComponent(q)}`)).items }
+}
+
+export function libraryDuplicatesQuery(id: number, enabled: boolean) {
+  return { queryKey: ['library', id, 'authors', 'duplicates'] as const, enabled, queryFn: async () => (await api<{ groups: DuplicateGroup[] }>('GET', `/libraries/${id}/authors/duplicates`)).groups }
 }

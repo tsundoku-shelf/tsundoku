@@ -16,7 +16,7 @@ Wähle **Bibliothek**, um alle deine Bibliotheken als Regale zu sehen, eine Reih
 
 - Serien stehen als Bündel von Buchrücken im Regal, einzelne Bände stehen mit dem Cover nach vorn. Ein kleines Etikett unter einem Eintrag zeigt, ob er neu, angefangen oder gelesen ist.
 - Hast du Bibliotheken mehrerer Arten, grenzt der Schalter **Medientyp** (**Alle**, **Bücher**, **Manga**, **Comics**) die Regale ein.
-- In einer Bibliothek wechselt der Schalter **Ansicht** zwischen **Regal** und **Autoren** (wenn die Bibliothek Autoren hat).
+- Der Schalter **Ansicht** wechselt zwischen **Regal** und **Autoren** (wenn es Autoren gibt), sowohl auf dieser Seite als auch in einer einzelnen Bibliothek. Auf dieser Seite listet die Ansicht **Autoren** die Autoren aller deiner Bibliotheken, jeden einmal mit zusammengezählten Zahlen, und folgt dem Schalter **Medientyp**.
 - Die Ansicht **Autoren** listet die Autoren mit einem Buchstabenregister (**Zu einem Buchstaben springen**). Wähle einen Autor für eine Seite mit Porträt, Biografie und allen seinen Werken in deinen Bibliotheken.
 
 ## Sortieren
@@ -64,6 +64,20 @@ Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und ei
 - **Offline speichern** legt den Band auf dein Gerät. Siehe [Offline lesen](offline.md).
 
 ![Ein Band](../../screenshots/book-paper.png)
+
+## Autoren
+
+Jeder Autor hat eine eigene Seite mit Porträt, Biografie und allen Werken. Bibliothekare und Admins können Autoren dort korrigieren.
+
+- **Bearbeiten** ändert Name, Sortiername (wie der Autor in der A-bis-Z-Liste einsortiert wird, meist „Nachname, Vorname“), Geburts- und Sterbedatum, Website und Biografie. Wenn du den Namen änderst, bleibt der alte als **weitere Schreibweise** erhalten.
+- **Zusammenführen…** vereint Autoren, die doppelt aufgeführt sind, etwa „FURUDATE Haruichi“, „Haruichi Furudate“ und „Furudate, Haruichi“. Das Fenster beginnt mit *Wahrscheinlich dieselbe Person*: Autoren, deren Name dieselben Wörter in beliebiger Reihenfolge hat (Groß- und Kleinschreibung, Akzente und Satzzeichen spielen keine Rolle), und Autoren mit gleichem Nachnamen und passenden Initialen („J. R. R. Tolkien“ und „John Ronald Reuel Tolkien“, markiert mit *Initialen*). Jeden anderen Autor findest du über das Suchfeld. Wähle einen oder mehrere, bestimme, welche Schreibweise als Name bleibt, und bestätige. Serien und Bände wandern zum verbleibenden Autor, leere Felder (Biografie, Daten, Website, Porträt) werden aus den zusammengeführten Autoren ergänzt, und deren Namen werden zu weiteren Schreibweisen.
+- Wenn du einen Autor in einen Namen umbenennst, den schon ein anderer Autor hat, weist Tsundoku darauf hin und bietet an, beide zusammenzuführen.
+- In der Autorenansicht einer Bibliothek erscheint für Bibliothekare eine Zeile wie „3 Autoren stehen möglicherweise doppelt in der Liste“, wenn es wahrscheinliche Dubletten gibt. **Prüfen** zeigt die Gruppen, jeweils mit einem Zusammenführen.
+- Die **weiteren Schreibweisen** stehen im Bearbeiten-Fenster; mit dem **x** entfernst du eine. Dateien, die eine entfernte Schreibweise noch tragen, legen beim nächsten Scan wieder einen eigenen Autor an.
+
+Die weiteren Schreibweisen sorgen dafür, dass eine Zusammenführung hält. Trifft ein Scan oder eine Metadaten-Abfrage auf einen dieser Namen, ordnet er das Werk dem verbleibenden Autor zu, statt die Dublette neu anzulegen. Das gilt in jeder Bibliothek, auch in schreibgeschützten: Dort ändert Tsundoku nur seine Datenbank und fasst deine Dateien nie an.
+
+In Bibliotheken, die Tsundoku [verwaltet](../admin/first-steps.md) und bei denen das Schreiben in Dateien eingeschaltet ist, wird der neue Name kurz nach der Änderung auch in die Bücher (EPUB, CBZ), `series.nfo` und `author.nfo` geschrieben, wie bei anderen Metadaten-Änderungen. Ordner und Dateinamen werden nicht umbenannt. Tragen deine Ordner den Namen des Autors, führe danach **Ordnen** für die Bibliothek aus (siehe [Konvertierung und Benennung](../admin/conversion.md#eine-vorhandene-sammlung-ordnen)).
 
 ## Suche
 

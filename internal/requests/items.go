@@ -492,11 +492,14 @@ func (s *Store) fillSeries(ctx context.Context, n *NewRequest) {
 	if n.Volume == nil {
 		return
 	}
-	if t := strings.TrimSpace(n.Title); t != "" && metadata.NormalizeTitle(t) != metadata.NormalizeTitle(ref.Title) {
-		return
-	}
 	v, err := s.SeriesVolumes(ctx, *n.SeriesID)
 	if err != nil {
+		return
+	}
+	if a := volumeAuthor(n.Author, ref.Author, v.Info.Authors[*n.Volume]); a != "" {
+		n.Author = a
+	}
+	if t := strings.TrimSpace(n.Title); t != "" && metadata.NormalizeTitle(t) != metadata.NormalizeTitle(ref.Title) {
 		return
 	}
 	if title := v.Info.Titles[*n.Volume]; title != "" {
@@ -507,4 +510,46 @@ func (s *Store) fillSeries(ctx context.Context, n *NewRequest) {
 	if author := v.Info.ManualAuthors[*n.Volume]; author != "" {
 		n.Author = author
 	}
+}
+
+// volumeAuthor returns the author a request for one volume of a series should carry instead of current,
+// or "" to keep it. The author of the series is not necessarily the author of every volume: a known volume
+// author replaces an empty author or the author of the series (names compared ignoring case); an author the
+// requester chose is kept.
+func volumeAuthor(current, series, volume string) string {
+	volume = strings.TrimSpace(volume)
+	current = strings.TrimSpace(current)
+	if volume == "" || strings.EqualFold(current, volume) {
+		return ""
+	}
+	if current == "" || strings.EqualFold(metadata.NormalizeTitle(current), metadata.NormalizeTitle(series)) {
+		return volume
+	}
+	return ""
+}
+
+// refreshVolumeAuthor corrects the author of a request made before the volume's author was known: if the
+// request carries the author of the series and the metadata now names another author for its volume, the
+// stored author is replaced. It returns the author to use.
+func (s *Store) refreshVolumeAuthor(ctx context.Context, r *Request) string {
+	if r.SeriesID == nil || r.Volume == nil || r.Author == "" {
+		return r.Author
+	}
+	ref, err := s.Series(ctx, *r.SeriesID)
+	if err != nil || ref.Author == "" {
+		return r.Author
+	}
+	v, err := s.SeriesVolumes(ctx, *r.SeriesID)
+	if err != nil {
+		return r.Author
+	}
+	a := volumeAuthor(r.Author, ref.Author, v.Info.Authors[*r.Volume])
+	if a == "" || strings.TrimSpace(r.Author) == "" {
+		return r.Author
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE requests SET author = ? WHERE id = ?`, a, r.ID); err != nil {
+		return r.Author
+	}
+	r.Author = a
+	return a
 }

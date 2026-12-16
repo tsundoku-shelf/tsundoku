@@ -73,6 +73,34 @@ func TestSortNames(t *testing.T) {
 	}
 }
 
+func TestSortNameCapitalisedSurname(t *testing.T) {
+	for in, want := range map[string]string{
+		"FURUDATE Haruichi":      "FURUDATE, Haruichi",
+		"ODA Eiichiro":           "ODA, Eiichiro",
+		"TAKAHASHI Rumiko Ann":   "TAKAHASHI, Rumiko Ann",
+		"Haruichi FURUDATE":      "FURUDATE, Haruichi",
+		"KISHIMOTO Masashi":      "KISHIMOTO, Masashi",
+		"O'NEIL Sam":             "O'NEIL, Sam",
+		"SATO-KATO Mika":         "SATO-KATO, Mika",
+		"Haruichi Furudate":      "Furudate, Haruichi",
+		"J. R. R. Tolkien":       "Tolkien, J. R. R.",
+		"J. TOLKIEN":             "TOLKIEN, J.",
+		"Martin Luther King Jr.": "King Jr., Martin Luther",
+		"Robert Downey Jr.":      "Downey Jr., Robert",
+		"Henry VIII":             "VIII, Henry",
+		"Henry VIII Tudor":       "Tudor, Henry VIII",
+		"STAN LEE":               "LEE, STAN",
+		"ODA EIICHIRO Sensei":    "Sensei, ODA EIICHIRO",
+		"Pratchett, Terry":       "Pratchett, Terry",
+		"FURUDATE, Haruichi":     "FURUDATE, Haruichi",
+		"Plato":                  "Plato",
+	} {
+		if got := sortName(in); got != want {
+			t.Errorf("sortName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestParsePathNumberExplicit(t *testing.T) {
 	for _, tc := range []struct {
 		kind     Kind

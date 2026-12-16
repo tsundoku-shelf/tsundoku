@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { VirtualShelves, type ShelfSection, type ShelvesHandle } from '../shelf/VirtualShelves'
-import { letterOf, type AuthorSummary } from './authors'
+import { atLeast, useAuth } from '../../auth'
+import { DuplicatesSheet } from './AuthorMergeSheet'
+import { letterOf, libraryDuplicatesQuery, type AuthorSummary } from './authors'
 import { authorEntry, tileMin } from './AuthorTile'
 
 const keyOf = (a: AuthorSummary) => a.id
@@ -15,8 +18,12 @@ const BAR = 54
  * under the site header. Tiles stand on boards like the books do; the list is virtual, so thousands of authors cost the
  * same as a few.
  */
-export function AuthorsView({ authors, failed, restoreKey }: { authors?: AuthorSummary[]; failed: boolean; restoreKey: string }) {
+export function AuthorsView({ libraryId, authors, failed, restoreKey }: { libraryId: number; authors?: AuthorSummary[]; failed: boolean; restoreKey: string }) {
   const { t } = useTranslation()
+  const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
+  const dups = useQuery(libraryDuplicatesQuery(libraryId, canEdit && !!authors))
+  const [review, setReview] = useState(false)
+  const groupCount = dups.data?.reduce((n, g) => n + g.authors.length - 1, 0) ?? 0
   const handle = useRef<ShelvesHandle | null>(null)
   const bar = useRef<HTMLUListElement>(null)
   const [active, setActive] = useState('')
@@ -58,6 +65,15 @@ export function AuthorsView({ authors, failed, restoreKey }: { authors?: AuthorS
 
   return (
     <div className="au-view">
+      {groupCount > 0 && (
+        <p className="au-dup-hint">
+          <span>{t('authors.dups.hint', { count: groupCount })}</span>
+          <button type="button" className="btn au-site" onClick={() => setReview(true)}>
+            {t('authors.dups.review')}
+          </button>
+        </p>
+      )}
+      {review && <DuplicatesSheet libraryId={libraryId} onClose={() => setReview(false)} />}
       {groups.length > 1 && (
         <nav className="au-jump" aria-label={t('authors.jumpLabel')}>
           <ul ref={bar}>

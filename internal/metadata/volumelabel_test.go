@@ -64,3 +64,15 @@ func TestGenericQueryTitlePrefersRightVolume(t *testing.T) {
 		t.Errorf("scores Vol. 1 = %.2f, Vol. 27 = %.2f; want Vol. 1 high, Vol. 27 far below", s1, s27)
 	}
 }
+
+func TestCandidateSeries(t *testing.T) {
+	for _, c := range []struct{ title, series, want string }{
+		{"Biser Strip #41: Asterix", "", "Biser Strip"}, {"Noragami #27: Vol. 27", "", "Noragami"},
+		{"One Piece 12", "", "One Piece"}, {"Asterix - Band 3", "", "Asterix"}, {"Stray Gods", "", ""},
+		{"#5", "", ""}, {"Anything #1", "Real Series", "Real Series"},
+	} {
+		if got := metadata.CandidateSeries(metadata.Candidate{Title: c.title, Series: c.series}); got != c.want {
+			t.Errorf("CandidateSeries(%q, %q) = %q, want %q", c.title, c.series, got, c.want)
+		}
+	}
+}

@@ -225,6 +225,9 @@ func TestSearchBook(t *testing.T) {
 	if len(got) != 1 || got[0].ExternalID != "300001" || got[0].Title != "Saga #1: Chapter One" || got[0].Year != 2012 || got[0].CoverURL != "https://cv/saga1.jpg" {
 		t.Fatalf("%+v", got)
 	}
+	if got[0].Series != "Saga" || got[0].SeriesIndex == nil || *got[0].SeriesIndex != 1 {
+		t.Errorf("series %q index %v", got[0].Series, got[0].SeriesIndex)
+	}
 	if q := s.queries("/search/")[0]; q.Get("resources") != "issue" || q.Get("query") != "Saga 1" {
 		t.Errorf("%v", q)
 	}

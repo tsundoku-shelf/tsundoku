@@ -323,7 +323,7 @@ func (s *Service) renumberAfterLookup(ctx context.Context, seriesID int64) error
 
 // loadKnownVolumes reads series_known_volumes.
 func loadKnownVolumes(ctx context.Context, q queryer, seriesID int64) ([]knownVolume, error) {
-	rows, err := q.QueryContext(ctx, `SELECT number, COALESCE(release_date, ''), COALESCE(provider, ''), COALESCE(title, ''), COALESCE(language, '')
+	rows, err := q.QueryContext(ctx, `SELECT number, COALESCE(release_date, ''), COALESCE(provider, ''), COALESCE(title, ''), COALESCE(language, ''), COALESCE(author, '')
 		FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
 	if err != nil {
 		return nil, err
@@ -332,7 +332,7 @@ func loadKnownVolumes(ctx context.Context, q queryer, seriesID int64) ([]knownVo
 	var out []knownVolume
 	for rows.Next() {
 		var k knownVolume
-		if err := rows.Scan(&k.number, &k.date, &k.provider, &k.title, &k.lang); err != nil {
+		if err := rows.Scan(&k.number, &k.date, &k.provider, &k.title, &k.lang, &k.author); err != nil {
 			return nil, err
 		}
 		out = append(out, k)

@@ -399,11 +399,8 @@ func (s *Service) replaceAuthors(ctx context.Context, tx queryer, t Target, peop
 		return err
 	}
 	for i, p := range people {
-		var aid int64
-		if err := tx.QueryRowContext(ctx, `
-			INSERT INTO authors (name, sort_name) VALUES (?, ?)
-			ON CONFLICT (name) DO UPDATE SET name = excluded.name RETURNING id`,
-			p.Name, library.SortName(p.Name)).Scan(&aid); err != nil {
+		aid, err := library.FindOrCreateAuthor(ctx, tx, p.Name)
+		if err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO `+table+` (`+col+`, author_id, role) VALUES (?, ?, ?)`,

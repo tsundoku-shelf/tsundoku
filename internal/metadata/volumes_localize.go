@@ -106,7 +106,7 @@ func sameSeriesName(a, b string) bool {
 
 // volumeLookup is the stored result for one volume; provider is empty if nothing was found.
 type volumeLookup struct {
-	title, date, isbn, cover, provider string
+	title, date, isbn, cover, provider, author string
 }
 
 // LocalizeVolumes looks up the volumes of a series that are not in the library in the language of the series
@@ -306,6 +306,7 @@ func (s *Service) lookupVolume(ctx context.Context, provs []Active, info *target
 			isbn:     NormalizeISBN(firstOf(c.ISBNs)),
 			cover:    c.CoverURL,
 			provider: a.Info.ID,
+			author:   strings.Join(cleanNames(c.Authors), ", "),
 		}
 		if c.Year > 0 {
 			res.date = strconv.Itoa(c.Year)
@@ -340,8 +341,8 @@ func firstOf(s []string) string {
 
 func (s *Service) storeLookup(ctx context.Context, seriesID int64, n float64, lang string, r volumeLookup) error {
 	_, err := s.DB.ExecContext(ctx, `INSERT OR REPLACE INTO series_volume_lookups
-		(series_id, number, language, title, release_date, isbn, cover_url, provider, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		seriesID, n, lang, r.title, r.date, r.isbn, r.cover, r.provider, s.now().UTC().Format(lookupTimeFormat))
+		(series_id, number, language, title, release_date, isbn, cover_url, provider, author, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		seriesID, n, lang, r.title, r.date, r.isbn, r.cover, r.provider, r.author, s.now().UTC().Format(lookupTimeFormat))
 	return err
 }
 

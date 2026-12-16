@@ -282,14 +282,18 @@ func (w *Writer) writeAuthorNFO(ctx context.Context, s *seriesRow) (Outcome, err
 	if cur != nil && strings.TrimSpace(cur.Name) != "" {
 		name = strings.TrimSpace(cur.Name)
 	}
-	var id int64
-	var sortName, bio, born, died, site sql.NullString
-	err = w.DB.QueryRowContext(ctx, `SELECT id, sort_name, biography, born, died, website FROM authors WHERE name = ?`, name).
-		Scan(&id, &sortName, &bio, &born, &died, &site)
-	if errors.Is(err, sql.ErrNoRows) {
+	// The author may have been renamed or merged since the NFO was written: any of its spellings finds it, and the
+	// NFO is then written under the name it has now.
+	id, found, err := library.ResolveAuthor(ctx, w.DB, name)
+	if err != nil {
+		return Unchanged, err
+	}
+	if !found {
 		return Unchanged, nil
 	}
-	if err != nil {
+	var sortName, bio, born, died, site sql.NullString
+	if err = w.DB.QueryRowContext(ctx, `SELECT name, sort_name, biography, born, died, website FROM authors WHERE id = ?`, id).
+		Scan(&name, &sortName, &bio, &born, &died, &site); err != nil {
 		return Unchanged, err
 	}
 
@@ -297,6 +301,7 @@ func (w *Writer) writeAuthorNFO(ctx context.Context, s *seriesRow) (Outcome, err
 	if cur != nil {
 		c := *cur
 		want = &c
+		want.Name = name // the name the author has now
 	}
 	if sn := strings.TrimSpace(sortName.String); sn != "" && (sn != library.SortName(name) || want.SortName != "") {
 		want.SortName = sn

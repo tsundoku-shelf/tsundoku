@@ -13,12 +13,11 @@ export type NoticeIcon = keyof typeof ICONS
 
 /**
  * A calm state block for sheets and panels: a tinted round icon, a short bold title, muted text and
- * optional actions. Inside a sheet body it takes the remaining height and centres itself.
+ * optional actions. With `inline` it is a compact left-aligned banner (icon beside the text) for use between other content; `detail` is an extra small muted line. Inside a sheet body it takes the remaining height and centres itself.
  */
-export function Notice({ icon = 'info', title, children, actions, alert = false }: { icon?: NoticeIcon; title: string; children?: ReactNode; actions?: ReactNode; alert?: boolean }) {
-  return (
-    <div className="notice-wrap">
-      <div className="notice" role={alert ? 'alert' : 'status'}>
+export function Notice({ icon = 'info', title, children, actions, alert = false, inline = false, detail }: { icon?: NoticeIcon; title: string; children?: ReactNode; actions?: ReactNode; alert?: boolean; inline?: boolean; detail?: ReactNode }) {
+  const box = (
+      <div className={`notice${inline ? ' inline' : ''}`} role={alert ? 'alert' : 'status'}>
         <span className="notice-badge" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <path d={ICONS[icon]} />
@@ -26,8 +25,9 @@ export function Notice({ icon = 'info', title, children, actions, alert = false 
         </span>
         <strong className="notice-title">{title}</strong>
         {children && <p className="notice-body">{children}</p>}
+        {detail && <p className="notice-detail">{detail}</p>}
         {actions && <div className="notice-actions">{actions}</div>}
       </div>
-    </div>
   )
+  return inline ? box : <div className="notice-wrap">{box}</div>
 }

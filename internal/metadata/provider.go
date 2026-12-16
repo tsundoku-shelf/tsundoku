@@ -325,6 +325,9 @@ type VolumeMetadata struct {
 	CoverURL    string
 	// Language is the ISO 639-1 code of the volume, if the provider knows it.
 	Language string
+	// Authors are the names of the authors of this volume, if the provider knows them. They may differ
+	// from the author of the series.
+	Authors []string
 }
 
 // BookMetadata describes a single book or volume.

@@ -98,7 +98,7 @@ export default function LibraryView() {
         </Fade>
       ) : view === 'authors' ? (
         <Fade id="authors">
-          <AuthorsView authors={authors.data} failed={authors.isError} restoreKey={`/library/${id}?view=authors`} />
+          <AuthorsView libraryId={id} authors={authors.data} failed={authors.isError} restoreKey={`/library/${id}?view=authors`} />
         </Fade>
       ) : (
         <Fade id="shelves">

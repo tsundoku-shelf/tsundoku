@@ -110,9 +110,61 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 	if !a.canSeeLibrary(w, r, id) {
 		return
 	}
+	list, err := a.authorList(r, []int64{id})
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(list), "items": list})
+}
+
+// listAllAuthors answers GET /authors?kind=: the authors of every library the user may see (of one kind, if given),
+// each author once with the counts, roles and covers summed over those libraries.
+func (a *libraryAPI) listAllAuthors(w http.ResponseWriter, r *http.Request) {
+	kind := r.URL.Query().Get("kind")
+	if kind != "" && kind != "book" && kind != "manga" && kind != "comic" {
+		writeError(w, http.StatusBadRequest, "invalid kind")
+		return
+	}
+	lv, largs := libraryVisible(currentUser(r), "id")
+	q, args := `SELECT id FROM libraries WHERE `+lv, largs
+	if kind != "" {
+		q += ` AND kind = ?`
+		args = append(args, kind)
+	}
+	rows, err := a.db.QueryContext(r.Context(), q+` ORDER BY id`, args...)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			serverError(w, err)
+			return
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
+	list, err := a.authorList(r, ids)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(list), "items": list})
+}
+
+// authorList aggregates the authors of the given libraries (the caller has checked that the user sees them), sorted by
+// sort name, each author once. Four queries per library, however many authors there are.
+func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJSON, error) {
 	ctx := r.Context()
 	u := currentUser(r)
-	a.lookPortraits(id)
 	sv, sargs := seriesVisible(u)
 	bv, bargs := bookVisible(u)
 	accs := map[int64]*authorAcc{}
@@ -128,126 +180,120 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 		return x
 	}
 
-	// Visible volumes per series, and the first volume's cover of each.
-	counts := map[int64]int{}
-	crows, err := a.db.QueryContext(ctx, `SELECT b.series_id, COUNT(*) FROM books b
-		WHERE b.library_id = ? AND b.series_id IS NOT NULL AND `+bv+` GROUP BY b.series_id`, append([]any{id}, bargs...)...)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	for crows.Next() {
-		var sid int64
-		var n int
-		if err := crows.Scan(&sid, &n); err != nil {
-			crows.Close()
-			serverError(w, err)
-			return
-		}
-		counts[sid] = n
-	}
-	crows.Close()
-	if err := crows.Err(); err != nil {
-		serverError(w, err)
-		return
-	}
-	covers, err := a.libraryVolumeCovers(r, id)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-
-	// Series: filed under the author (role ''), credited on the series, or holding a volume they are credited on.
-	rows, err := a.db.QueryContext(ctx, `
-		SELECT l.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, l.series_id, l.role, s.title, s.sort_title
-		FROM (
-			SELECT id AS series_id, author_id, '' AS role FROM series WHERE library_id = ? AND author_id IS NOT NULL
-			UNION SELECT sa.series_id, sa.author_id, sa.role FROM series_authors sa JOIN series s2 ON s2.id = sa.series_id WHERE s2.library_id = ?
-			UNION SELECT b.series_id, ba.author_id, ba.role FROM book_authors ba JOIN books b ON b.id = ba.book_id
-			      WHERE b.library_id = ? AND b.series_id IS NOT NULL
-		) l
-		JOIN series s ON s.id = l.series_id
-		JOIN authors a ON a.id = l.author_id
-		WHERE `+sv, append([]any{id, id, id}, sargs...)...)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	for rows.Next() {
-		var aid, sid, image int64
-		var name, role, title string
-		var sortName, born, died, sortTitle *string
-		if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &sid, &role, &title, &sortTitle); err != nil {
-			rows.Close()
-			serverError(w, err)
-			return
-		}
-		x := acc(aid, name, sortName, born, died, image)
-		if role == "" {
-			x.filed[sid] = true
-		} else {
-			x.roles[role] = true
-			x.typed[sid] = true
-		}
-		if x.series[sid] {
-			continue
-		}
-		x.series[sid] = true
-		x.books += counts[sid]
-		c := authorCover{Title: title, CoverURL: fmt.Sprintf("/api/v1/series/%d/cover", sid)}
-		if vc := covers[sid]; len(vc) > 0 {
-			c.CoverURL, c.CoverColor = vc[0].url, vc[0].color
-			if c.CoverURL == "" {
-				c.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", sid)
-			}
-		}
-		x.works = append(x.works, authorWork{key: itemKey(title, sortTitle), cover: c})
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		serverError(w, err)
-		return
-	}
-
-	// Standalone volumes.
-	rows, err = a.db.QueryContext(ctx, `
-		SELECT ba.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, b.id, b.title, b.has_cover, COALESCE(b.cover_color, ''), ba.role
-		FROM books b
-		JOIN book_authors ba ON ba.book_id = b.id
-		JOIN authors a ON a.id = ba.author_id
-		WHERE b.library_id = ? AND b.series_id IS NULL AND `+bv, append([]any{id}, bargs...)...)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
 	seenBook := map[[2]int64]bool{}
-	for rows.Next() {
-		var aid, bid, image int64
-		var name, title, color, role string
-		var sortName, born, died *string
-		var has bool
-		if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &bid, &title, &has, &color, &role); err != nil {
-			rows.Close()
-			serverError(w, err)
-			return
+	for _, id := range libIDs {
+		a.lookPortraits(id)
+		// Visible volumes per series, and the first volume's cover of each.
+		counts := map[int64]int{}
+		crows, err := a.db.QueryContext(ctx, `SELECT b.series_id, COUNT(*) FROM books b
+			WHERE b.library_id = ? AND b.series_id IS NOT NULL AND `+bv+` GROUP BY b.series_id`, append([]any{id}, bargs...)...)
+		if err != nil {
+			return nil, err
 		}
-		x := acc(aid, name, sortName, born, died, image)
-		x.roles[role] = true
-		if seenBook[[2]int64{aid, bid}] {
-			continue
+		for crows.Next() {
+			var sid int64
+			var n int
+			if err := crows.Scan(&sid, &n); err != nil {
+				crows.Close()
+				return nil, err
+			}
+			counts[sid] = n
 		}
-		seenBook[[2]int64{aid, bid}] = true
-		x.books++
-		c := authorCover{Title: title, CoverColor: color}
-		if has {
-			c.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", bid)
+		crows.Close()
+		if err := crows.Err(); err != nil {
+			return nil, err
 		}
-		x.works = append(x.works, authorWork{key: itemKey(title, nil), cover: c})
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		serverError(w, err)
-		return
+		covers, err := a.libraryVolumeCovers(r, id)
+		if err != nil {
+			return nil, err
+		}
+
+		// Series: filed under the author (role ''), credited on the series, or holding a volume they are credited on.
+		rows, err := a.db.QueryContext(ctx, `
+			SELECT l.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, l.series_id, l.role, s.title, s.sort_title
+			FROM (
+				SELECT id AS series_id, author_id, '' AS role FROM series WHERE library_id = ? AND author_id IS NOT NULL
+				UNION SELECT sa.series_id, sa.author_id, sa.role FROM series_authors sa JOIN series s2 ON s2.id = sa.series_id WHERE s2.library_id = ?
+				UNION SELECT b.series_id, ba.author_id, ba.role FROM book_authors ba JOIN books b ON b.id = ba.book_id
+				      WHERE b.library_id = ? AND b.series_id IS NOT NULL
+			) l
+			JOIN series s ON s.id = l.series_id
+			JOIN authors a ON a.id = l.author_id
+			WHERE `+sv, append([]any{id, id, id}, sargs...)...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var aid, sid, image int64
+			var name, role, title string
+			var sortName, born, died, sortTitle *string
+			if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &sid, &role, &title, &sortTitle); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			x := acc(aid, name, sortName, born, died, image)
+			if role == "" {
+				x.filed[sid] = true
+			} else {
+				x.roles[role] = true
+				x.typed[sid] = true
+			}
+			if x.series[sid] {
+				continue
+			}
+			x.series[sid] = true
+			x.books += counts[sid]
+			c := authorCover{Title: title, CoverURL: fmt.Sprintf("/api/v1/series/%d/cover", sid)}
+			if vc := covers[sid]; len(vc) > 0 {
+				c.CoverURL, c.CoverColor = vc[0].url, vc[0].color
+				if c.CoverURL == "" {
+					c.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", sid)
+				}
+			}
+			x.works = append(x.works, authorWork{key: itemKey(title, sortTitle), cover: c})
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+
+		// Standalone volumes.
+		rows, err = a.db.QueryContext(ctx, `
+			SELECT ba.author_id, a.name, a.sort_name, a.born, a.died, a.image_version, b.id, b.title, b.has_cover, COALESCE(b.cover_color, ''), ba.role
+			FROM books b
+			JOIN book_authors ba ON ba.book_id = b.id
+			JOIN authors a ON a.id = ba.author_id
+			WHERE b.library_id = ? AND b.series_id IS NULL AND `+bv, append([]any{id}, bargs...)...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var aid, bid, image int64
+			var name, title, color, role string
+			var sortName, born, died *string
+			var has bool
+			if err := rows.Scan(&aid, &name, &sortName, &born, &died, &image, &bid, &title, &has, &color, &role); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			x := acc(aid, name, sortName, born, died, image)
+			x.roles[role] = true
+			if seenBook[[2]int64{aid, bid}] {
+				continue
+			}
+			seenBook[[2]int64{aid, bid}] = true
+			x.books++
+			c := authorCover{Title: title, CoverColor: color}
+			if has {
+				c.CoverURL = fmt.Sprintf("/api/v1/books/%d/cover", bid)
+			}
+			x.works = append(x.works, authorWork{key: itemKey(title, nil), cover: c})
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+
 	}
 
 	out := make([]*authorAcc, 0, len(accs))
@@ -285,7 +331,7 @@ func (a *libraryAPI) listAuthors(w http.ResponseWriter, r *http.Request) {
 	for i, x := range out {
 		list[i] = x.authorListJSON
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(list), "items": list})
+	return list, nil
 }
 
 // authorDetailJSON is the author on the author page.
@@ -298,6 +344,8 @@ type authorDetailJSON struct {
 	Died      *string  `json:"died"`
 	Website   *string  `json:"website"`
 	Roles     []string `json:"roles"`
+	// Aliases are the other spellings of the name (renamed or merged authors); files carrying them lead here.
+	Aliases []string `json:"aliases"`
 	// PortraitURL is the portrait (null if none); PortraitSource says where it comes from: local, upload or a provider id.
 	PortraitURL    *string `json:"portrait_url"`
 	PortraitSource string  `json:"portrait_source"`
@@ -335,6 +383,10 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	au.SortName = effectiveSortName(au.Name, sortName)
+	if au.Aliases, err = library.AuthorAliases(ctx, a.db, id); err != nil {
+		serverError(w, err)
+		return
+	}
 	au.PortraitURL = portraitURL(au.ID, image)
 	items, err := a.shelfItems(r, itemScope{authorID: id})
 	if err != nil {

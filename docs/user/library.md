@@ -16,7 +16,7 @@ Select **Library** to see all your libraries as shelves, one row per library. Th
 
 - Series stand as bundles of spines, standalone volumes face out. A small tag under an item tells whether it is new, started or read.
 - If you have libraries of more than one kind, the **Media type** switch (**All**, **Books**, **Manga**, **Comics**) narrows the shelves down.
-- Inside a library, the **View** switch changes between **Shelf** and **Authors** (when the library has authors).
+- The **View** switch changes between **Shelf** and **Authors** (when there are authors), both on this page and inside a single library. On this page the **Authors** view lists the authors of all your libraries, each one once with the numbers added up, and follows the **Media type** switch.
 - The **Authors** view lists authors with a letter index (**Jump to a letter**). Select an author for a page with their portrait, biography and all their works in your libraries.
 
 ## Sorting
@@ -64,6 +64,20 @@ Select a volume to see its details: cover, summary, genres and a row of facts su
 - **Save offline** puts the volume on your device. See [Offline reading](offline.md).
 
 ![A volume](../screenshots/book-paper.png)
+
+## Authors
+
+Every author has a page with their portrait, biography and all their works. Librarians and admins can correct authors there.
+
+- **Edit** changes the name, the sort name (how the author is filed in the A to Z list, usually "Last, First"), birth and death, website and biography. If you change the name, the old one is kept as an **other spelling**.
+- **Merge…** joins authors that are listed twice, such as "FURUDATE Haruichi", "Haruichi Furudate" and "Furudate, Haruichi". The sheet starts with *Likely the same person*: authors whose name has the same words in any order, ignoring case, accents and punctuation, and authors with the same surname whose initials fit ("J. R. R. Tolkien" and "John Ronald Reuel Tolkien", marked *Initials*). Any other author can be found with the search field. Select one or more, choose which spelling stays as the name, and confirm. Their series and volumes move to the remaining author, empty fields (biography, dates, website, portrait) are filled from the merged authors, and their names become other spellings.
+- If you rename an author to a name another author already has, Tsundoku says so and offers to merge the two instead.
+- In the authors view of a library, a line such as "3 authors may be listed twice" appears for librarians when there are likely duplicates. **Review** lists the groups with a merge for each.
+- **Other spellings** are listed in the edit sheet; remove one with its **x**. Files that still carry a removed spelling create their own author again at the next scan.
+
+Other spellings are why a merge lasts. When a scan or a metadata lookup meets one of the names, it files the work under the remaining author instead of creating the duplicate again. This works in every library, including read-only ones: Tsundoku only changes its database there and never touches your files.
+
+In libraries that Tsundoku [manages](../admin/first-steps.md) with writing to files switched on, the new name is also written into the books (EPUB, CBZ), `series.nfo` and `author.nfo` shortly after the change, as with other metadata edits. Folders and file names are not renamed. If your folders carry the author's name, run **Organise** on the library afterwards (see [Converting and organising](../admin/conversion.md#organise-an-existing-collection)).
 
 ## Search
 
