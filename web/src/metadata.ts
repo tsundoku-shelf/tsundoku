@@ -98,7 +98,7 @@ export type Candidate = {
   reasons?: MatchReason[]
 }
 
-export type MatchSignal = 'title' | 'author' | 'year' | 'isbn' | 'language' | 'publisher' | 'volumes' | 'volume_number' | 'media' | 'agreement'
+export type MatchSignal = 'title' | 'series' | 'author' | 'year' | 'isbn' | 'language' | 'publisher' | 'volumes' | 'volume_number' | 'media' | 'agreement'
 export type MatchVerdict = 'match' | 'partial' | 'mismatch'
 export type MatchReason = { signal: MatchSignal; verdict: MatchVerdict }
 

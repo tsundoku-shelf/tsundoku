@@ -259,3 +259,56 @@ func TestCompletenessOnlyOrders(t *testing.T) {
 		t.Error("a plot counts more than a blurb")
 	}
 }
+
+func TestSeriesMismatchOutweighsTitleAndNumber(t *testing.T) {
+	for _, title := range []string{"Asterix 41", "Band 41", "Asterix in Lusitanien"} {
+		q := metadata.Query{Title: title, SeriesTitle: "Asterix", VolumeNumber: fp2(41), Language: "de", MediaType: metadata.MediaComic}
+		good := metadata.Candidate{Title: "Asterix #41: Asterix in Lusitanien", Language: "de"}
+		bad := metadata.Candidate{Title: "Biser Strip #41: Asterix", Language: "de"}
+		gs, bs := metadata.Score(q, good), metadata.Score(q, bad)
+		t.Logf("%q: good %.2f bad %.2f", title, gs, bs)
+		if bs >= 0.5 || gs < bs+0.2 {
+			t.Errorf("%q: good %.2f, bad %.2f", title, gs, bs)
+		}
+		g, b := decideOne(q, good), decideOne(q, bad)
+		if verdict(g, metadata.SignalVolumeNumber) != metadata.VerdictMatch || verdict(g, metadata.SignalSeries) != metadata.VerdictMatch {
+			t.Errorf("%q: good reasons %v", title, g.Reasons)
+		}
+		if verdict(b, metadata.SignalSeries) != metadata.VerdictMismatch || verdict(b, metadata.SignalVolumeNumber) != "" {
+			t.Errorf("%q: bad reasons %v", title, b.Reasons)
+		}
+	}
+}
+
+func TestSeriesFromCandidateSeries(t *testing.T) {
+	q := metadata.Query{Title: "Asterix 41", SeriesTitle: "Asterix", VolumeNumber: fp2(41), Language: "de"}
+	good := decideOne(q, metadata.Candidate{Title: "Asterix in Lusitanien", Series: "Asterix", SeriesIndex: fp2(41), Language: "de"})
+	bad := decideOne(q, metadata.Candidate{Title: "Asterix: Biser", Series: "Biser Strip", SeriesIndex: fp2(41), Language: "de"})
+	if verdict(good, metadata.SignalSeries) != metadata.VerdictMatch || verdict(good, metadata.SignalVolumeNumber) != metadata.VerdictMatch {
+		t.Errorf("good %v", good.Reasons)
+	}
+	if verdict(bad, metadata.SignalSeries) != metadata.VerdictMismatch || verdict(bad, metadata.SignalVolumeNumber) != "" || bad.Score >= good.Score {
+		t.Errorf("bad %v %.2f", bad.Reasons, bad.Score)
+	}
+}
+
+func TestNoSeriesTitleNoSeriesSignal(t *testing.T) {
+	q := metadata.Query{Title: "Biser Strip #41: Asterix", VolumeNumber: fp2(41)}
+	c := decideOne(q, metadata.Candidate{Title: "Biser Strip #41: Asterix"})
+	if verdict(c, metadata.SignalSeries) != "" || verdict(c, metadata.SignalVolumeNumber) != metadata.VerdictMatch {
+		t.Errorf("%v", c.Reasons)
+	}
+}
+
+func TestTranslatedSeriesNameWithSameAuthor(t *testing.T) {
+	q := metadata.Query{Title: "Das Lied von Eis und Feuer 1", SeriesTitle: "Das Lied von Eis und Feuer", Authors: []string{"George R. R. Martin"}, VolumeNumber: fp2(1)}
+	c := decideOne(q, metadata.Candidate{Title: "A Game of Thrones", Series: "A Song of Ice and Fire", SeriesIndex: fp2(1), Authors: []string{"George R.R. Martin"}})
+	if verdict(c, metadata.SignalSeries) != metadata.VerdictPartial || verdict(c, metadata.SignalVolumeNumber) != metadata.VerdictMatch {
+		t.Errorf("%v", c.Reasons)
+	}
+	o := q
+	o.Authors = []string{"Someone Else"}
+	if got := decideOne(o, metadata.Candidate{Title: "A Game of Thrones", Series: "A Song of Ice and Fire", SeriesIndex: fp2(1), Authors: []string{"George R.R. Martin"}}); verdict(got, metadata.SignalSeries) != metadata.VerdictMismatch {
+		t.Errorf("other author: %v", got.Reasons)
+	}
+}

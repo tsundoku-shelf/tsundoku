@@ -1675,6 +1675,7 @@
         "language": "Sprache",
         "publisher": "Verlag",
         "volumes": "Bände",
+        "series": "Serie",
         "volume_number": "Bandnr.",
         "media": "Art",
         "agreement": "Zweitquelle"
