@@ -10,6 +10,19 @@ Ein Sicherheits-Release mit neuen Werkzeugen, um Serien und Autoren in Ordnung z
 
 - **Mach ein Backup** des Datenordners. Das Update führt Datenbank-Migrationen aus, und eine ältere Version kann die migrierte Datenbank nicht lesen. Zurück auf 0.1.0 geht nur mit diesem Backup.
 - **Der Container läuft nicht mehr als root.** Er setzt den Besitzer von `/data` und startet Tsundoku dann als `PUID`:`PGID` (Standard `1000`:`1000`). Beim ersten Start wird `/data` einmal an diesen Benutzer übergeben; bei einem großen Datenordner kann das einen Moment dauern. Bibliotheks- und Download-Ordner werden nicht verändert: Setze `PUID` und `PGID` auf den Besitzer deiner Bibliotheksordner (`id -u`, `id -g`), damit Tsundoku weiter in **verwaltete** Bibliotheken schreiben kann. Siehe [Als normaler Benutzer laufen](installation.md#als-normaler-benutzer-laufen).
+- **Übergib deine verwalteten Bibliotheken an diesen Benutzer.** Version 0.1.0 lief als root, deshalb gehören die Ordner und Dateien, die sie in verwalteten Bibliotheken angelegt hat (Konvertierungen, Umbenennungen, `series.nfo`, `author.nfo`, Porträts), root, und manche kann nur root lesen. Ändere ihren Besitzer einmal, zum Beispiel auf dem Host:
+
+  ```sh
+  sudo chown -R 1000:1000 /pfad/zur/bibliothek
+  ```
+
+  oder, ohne Shell auf dem Host, mit einem Wegwerf-Container:
+
+  ```sh
+  docker run --rm -v /pfad/zur/bibliothek:/library alpine chown -R 1000:1000 /library
+  ```
+
+  Setz statt `1000:1000` deine Werte für `PUID`:`PGID` ein. Nur-Lesen-Bibliotheken, in die Tsundoku nie geschrieben hat, brauchen nichts.
 - Wenn du die neue Härtung aus der Beispiel-Compose-Datei übernimmst (`no-new-privileges`, `cap_drop: ALL`), übernimm auch die fünf Einträge unter `cap_add`. Ohne sie kann der Startschritt `/data` nicht übernehmen.
 
 ### Was sich anders verhalten kann

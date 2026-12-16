@@ -10,6 +10,19 @@ A security release with new tools for keeping series and authors tidy.
 
 - **Take a backup** of the data folder. The update runs database migrations, and an older version cannot read the migrated database. Rolling back to 0.1.0 needs that backup.
 - **The container no longer runs as root.** It sets the owner of `/data` and then runs Tsundoku as `PUID`:`PGID` (default `1000`:`1000`). On the first start `/data` is handed over to that user once; on a large data folder this can take a moment. Your library and download folders are not changed: set `PUID` and `PGID` to the owner of your library folders (`id -u`, `id -g`), so that Tsundoku can still write to **managed** libraries. See [Running as a non-root user](installation.md#running-as-a-non-root-user).
+- **Hand your managed libraries over to that user.** Version 0.1.0 ran as root, so the folders and files it created in managed libraries (conversions, renames, `series.nfo`, `author.nfo`, portraits) belong to root, and some can only be read by root. Change their owner once, for example on the host:
+
+  ```sh
+  sudo chown -R 1000:1000 /path/to/library
+  ```
+
+  or, without access to the host's shell, with a throwaway container:
+
+  ```sh
+  docker run --rm -v /path/to/library:/library alpine chown -R 1000:1000 /library
+  ```
+
+  Use your `PUID`:`PGID` instead of `1000:1000`. Read-only libraries that Tsundoku never wrote to need nothing.
 - If you copy the new hardening from the example compose file (`no-new-privileges`, `cap_drop: ALL`), also copy the five `cap_add` entries. Without them the start-up step cannot take over `/data`.
 
 ### What may behave differently
