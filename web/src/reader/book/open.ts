@@ -1,6 +1,7 @@
 // Opens an EPUB or MOBI/AZW3 file with foliate-js. Replaces the file-type dispatch of foliate's
 // view.js (which would also pull in PDF.js, comic and FB2 support we do not use).
 import type { Book, Section } from './foliate'
+import { installSanitizer } from './sanitize'
 
 type ZipEntry = { filename: string; uncompressedSize: number; getData: (w: unknown, o?: unknown) => Promise<unknown> }
 
@@ -202,5 +203,7 @@ export async function openBook(file: File): Promise<Book> {
     const d = (e as CustomEvent<{ isScript: boolean; allow: boolean }>).detail
     if (d.isScript) d.allow = false
   })
+  // Defence in depth: even without the CSP nothing active reaches the iframe (see sanitize.ts).
+  if (book.transformTarget) installSanitizer(book.transformTarget)
   return book
 }
