@@ -56,7 +56,8 @@ implemented and covered by tests with fake servers, so stage 3 can build on them
 ### Testing and errors
 
 The form can test **unsaved** settings. When you edit a saved connection and leave the password or key
-empty, the test uses the stored one. A test always answers HTTP 200 with
+empty, the test uses the stored one, but only while the address keeps its scheme, host and port;
+for another server the API answers 400 with the field `api_key` or `password` and you enter the secret again. A test always answers HTTP 200 with
 `{"ok": true, "version": "..."}` or `{"ok": false, "code": "...", "error": "..."}`; the code decides
 the message in the web UI:
 
@@ -77,7 +78,9 @@ API keys and passwords are sealed with AES-256-GCM using the key in the data fol
 for instance from a backup, reveals none of them.
 
 The API never returns a secret. It sends `has_api_key` and `has_password` instead; when saving, an
-empty or missing secret keeps the stored one. Replacing `secret.key` makes stored secrets unreadable;
+empty or missing secret keeps the stored one, unless the address moved to another scheme, host or port: then
+the save is refused with 400 (field `api_key` or `password`), so a stored secret never goes to a new server.
+The HTTP client also refuses redirects to another scheme, host or port. Replacing `secret.key` makes stored secrets unreadable;
 enter them again then.
 
 ### Path mapping
