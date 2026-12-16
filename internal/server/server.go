@@ -83,6 +83,7 @@ func New(d Deps) http.Handler {
 	if d.OIDC != nil {
 		sso = &ssoAPI{cfg: d.OIDC, authn: authn, httpClient: d.OIDCClient}
 		authn.ssoName = d.OIDC.Name
+		authn.ssoSessionTTL = d.OIDC.SessionLifetime
 	}
 	users := &usersAPI{store: store, authn: authn, dataDir: d.DataDir}
 	reader := newReaderAPI(d.DB, d.DataDir)

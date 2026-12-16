@@ -62,6 +62,7 @@ Sobald `TSUNDOKU_OIDC_ISSUER` gesetzt ist, ist Single Sign-on an. Dann ist `TSUN
 | `TSUNDOKU_OIDC_ADMIN_GROUP` | keiner | Mitglieder dieser Gruppe werden Admins. |
 | `TSUNDOKU_OIDC_LIBRARIAN_GROUP` | keiner | Mitglieder dieser Gruppe werden Bibliothekare. |
 | `TSUNDOKU_OIDC_PASSWORD_LOGIN` | `true` | `false` blendet die Anmeldung mit Passwort aus und lehnt sie ab (nur Single Sign-on und Passkeys). |
+| `TSUNDOKU_OIDC_SESSION_HOURS` | `24` | Maximale Lebensdauer in Stunden von Sitzungen, die per Single Sign-on entstehen (positive ganze Zahl). Danach meldet sich die Person erneut beim Anbieter an. |
 
 Boolesche Variablen akzeptieren `true`/`false` (auch `1`/`0`, `t`/`f`).
 
