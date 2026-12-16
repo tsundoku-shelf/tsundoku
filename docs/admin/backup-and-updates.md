@@ -48,7 +48,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Database migrations run automatically at start. Read [CHANGELOG.md](../../CHANGELOG.md) before a bigger step. Tags: `latest` follows the newest release, `x.y.z` pins one, `edge` is the development branch ([Installation](installation.md#image-tags)). If you prefer to update on your own schedule, pin a version tag in the compose file.
+Database migrations run automatically at start. Read the [release notes](release-notes.md) before you update; the complete list is in [CHANGELOG.md](../../CHANGELOG.md). Tags: `latest` follows the newest release, `x.y.z` pins one, `edge` is the development branch ([Installation](installation.md#image-tags)). If you prefer to update on your own schedule, pin a version tag in the compose file.
 
 Take a backup before you update. Your data folder is read by the new version and migrated forward as soon as it starts.
 

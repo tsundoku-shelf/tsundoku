@@ -5,17 +5,64 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Security
+## [0.2.0] - 2026-12-16
 
-- Docker: the container no longer runs Tsundoku as root. It starts as root only to set the owner of `/data`, then drops to the `tsundoku` user (`PUID`/`PGID`, default 1000/1000). The compose file adds `no-new-privileges` and `cap_drop: ALL`. **Upgrading:** `/data` is chowned automatically on the first start; set `PUID`/`PGID` to the owner of your library folders so managed libraries stay writable.
-- Calibre, MuPDF and other external tools run with a minimal environment (no `TSUNDOKU_*` settings or secrets) and, where `prlimit` is available, limits for file size, CPU time and (not for Calibre) address space.
-- Added a `.dockerignore` so local builds no longer copy `data/` and `secret.key` into image layers.
-- PDF rendering and covers are bounded: PDFs with more than 10000 pages are refused, pages are rendered in chunks of 50 with a 2 GiB disk budget and both width and height limits, and the output of `mutool show` is capped.
+A security release with new tools for keeping series and authors tidy. Read **Upgrading** before you update: the Docker container no longer runs as root.
+
+### Upgrading
+
+- **The container runs as an unprivileged user.** It starts as root only to set the owner of `/data`, then runs Tsundoku as `PUID`:`PGID` (default `1000`:`1000`). On the first start of 0.2.0, `/data` is chowned to that user once (recursively, which can take a moment on large data folders). Library and download folders are never chowned: set `PUID`/`PGID` to the owner of your library folders so **managed** libraries stay writable. Docker's `user:` option works too; then make `/data` writable for that user yourself. Details: [Installation](https://tsundoku-shelf.github.io/tsundoku/admin/installation/#running-as-a-non-root-user).
+- **Optional hardening for your compose file:** the example now sets `no-new-privileges`, `cap_drop: ALL` and adds back only `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID` and `SETGID`. If you copy it, keep those five capabilities, or the start-up step cannot take over `/data`.
+- **Database migrations 0038 to 0040** run on start. There are no down migrations: take a backup of the data folder before you update if you may want to go back to 0.1.0.
+- **Download clients:** a client that redirects to another scheme, host or port (for example from `http://` to `https://`) is no longer followed; enter the final address. When you change the address of a saved client to another server, enter its password or API key again.
+- **Imports:** without a path mapping, download folders that are, or contain, the data folder or a library folder are refused (`/data/downloads` is fine). If a request now fails with a path hint, configure a path mapping.
+- **Single sign-on:** sessions created through the provider end after 24 hours (`TSUNDOKU_OIDC_SESSION_HOURS`); then the person signs in at the provider again.
+- **Confirming with your password:** creating users, changing a role, resetting a password or second factor, and creating an app password now ask for your current password. A password reset by an admin revokes the person's app passwords (OPDS, Kobo); changing your own password does too, unless you untick the box.
+- **Kobo:** earlier versions wrote the Kobo sync token into the access log. If you share or keep old logs, revoke the Kobo app password and create a new one.
+
+### Added
+
+- Volume editor for series ("Edit volumes" in the series menu): set the volume count, add, hide and renumber volumes, and edit the title, author and release date of each volume. Hand-kept values win over providers and survive metadata refreshes and rescans.
+- Take metadata field by field: "Take this match" opens a comparison of current and new values with a checkbox per field, list fields can be replaced or extended, and locked fields can be unlocked in place. Each field in the edit sheet can search all providers for that one field. Taken and declined values are kept on refresh.
+- Edit authors and merge duplicate spellings ("FURUDATE Haruichi", "Haruichi Furudate"). Old names are kept as aliases, so rescans and read-only libraries map to the merged author. The authors view suggests likely duplicates.
+- The library overview has the Shelf / Authors switch too, listing the authors of all libraries you can see.
+- Release picker for requests: clearer download errors, simpler filters and readable release titles.
+
+### Changed
+
+- The metadata review queue shows one entry per series or book with the candidates of all providers, instead of one entry per provider.
+- Matches from another series (for example "Biser Strip #41: Asterix" for Asterix 41) are rated down. A different series name by the same authors still counts as a translation.
+- Wikipedia volume lists are read in the language of the series; titles in another language are filled by the per-volume lookup.
+- Requests for a missing volume use the author of that volume where providers know it, instead of the series author.
+- Volume titles on the shelf no longer shrink to a bracket or nothing, and generic file-name titles ("Asterix - 041") are replaced by the title providers know.
+- Plain title pages are no longer offered as a second cover in the duplicate cover check.
+- Project website: wider docs layout, readable tables and code blocks, theme and language menus, new footer, and working guide screenshots.
 
 ### Fixed
 
-- Authors: a librarian restricted to some libraries can no longer rename, merge or change the portrait of an author who also appears in libraries they cannot access (the change would apply there too, including write-back into the files). The server answers 403 `author_in_other_library`, the author page reports `can_edit` and hides the actions.
-- Requests: a request cancelled while its download was being imported no longer ends up in the library. The importer checks the request again before it places files, and takes back what it placed if the cancel came during the scan.
+- Dictionary lookups could hang forever ("Looking up ...") after several word hint requests at once.
+- Metadata write-back failed for EPUB and CBZ files whose zip stores folder entries; those failed jobs are queued again after the update.
+- Deleted books' ids were reused, so a new book could show the cached cover of a deleted one. Ids are never reused now, and book cover URLs change when the cover changes.
+- A request cancelled while its download was being imported no longer ends up in the library.
+
+### Security
+
+This release fixes the findings of a security review in December 2026.
+
+- Second factor: wrong codes are no longer forgotten after a correct password, so the account lock now also stops guessing of authenticator codes.
+- Sign-in throttling is keyed by user name and address, so failures from one address cannot lock someone out everywhere; a looser per-account limit still slows distributed guessing. OPDS and Kobo only throttle failed attempts. The throttle's memory use is bounded.
+- Sensitive admin actions and new app passwords require the current password; password changes revoke app passwords (see Upgrading).
+- Single sign-on sessions have a maximum lifetime, so revoking a person at the provider takes effect. Skipping Tsundoku's own second factor for SSO sign-ins is intended and now documented.
+- Images with more than 100 megapixels are rejected before decoding, so a crafted cover cannot exhaust memory during a scan.
+- Comic archives (CBR, CB7) are read in bounded batches, with limits per page, per archive and for the reader's page cache.
+- PDF rendering and covers are bounded: PDFs with more than 10000 pages are refused, pages are rendered in chunks of 50 with a 2 GiB disk budget and width and height limits, and the output of `mutool show` is capped.
+- Imports stream archive entries to disk with a 4 GiB limit instead of holding them in memory, and only read from the download folder of the path mapping (symlinks are not followed).
+- Stored download client passwords and API keys are only sent to the same scheme, host and port, and cross-host redirects are refused.
+- Cover and banner downloads in the background go through the guarded image fetcher, which blocks internal and special-purpose addresses. The cover proxy only fetches addresses the server signed itself.
+- EPUB content is sanitized before it reaches the reader: scripts, frames, event handlers and active URLs are removed, in addition to the Content Security Policy.
+- The Kobo sync token and query values are redacted from the access log.
+- Librarians limited to some libraries can no longer rename, merge or change the portrait of an author who also appears in libraries they cannot access.
+- Docker: the container runs Tsundoku as an unprivileged user; Calibre, MuPDF and the archive tools get a minimal environment (no `TSUNDOKU_*` settings or secrets) and, where `prlimit` is available, limits for file size, CPU time and (not for Calibre) address space. A `.dockerignore` keeps local `data/` and `secret.key` out of image layers.
 
 ## [0.1.0] - 2026-12-11
 
@@ -40,5 +87,6 @@ First public release.
 - Interface in English and German.
 - Docker image for linux/amd64 and linux/arm64 with Calibre, 7z and MuPDF included, and a built-in health check. Release builds also ship plain binaries for Linux, macOS (arm64) and Windows.
 
-[Unreleased]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tsundoku-shelf/tsundoku/releases/tag/v0.1.0

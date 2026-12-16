@@ -134,6 +134,8 @@ jobs:
             echo "(Calibre, 7z, MuPDF) that must be installed separately; the Docker image already includes them."
             echo "Verify downloads with \`SHA256SUMS\`."
             echo
+            echo "Release notes with upgrade steps: [English](https://tsundoku-shelf.github.io/tsundoku/admin/release-notes/) · [Deutsch](https://tsundoku-shelf.github.io/tsundoku/de/admin/release-notes/)"
+            echo
             .github/scripts/changelog-section.sh "$version"
           } > notes.md
           # No CHANGELOG section: let GitHub generate the notes instead.

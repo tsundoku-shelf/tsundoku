@@ -48,7 +48,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Datenbankmigrationen laufen beim Start automatisch. Lies vor einem größeren Sprung die [CHANGELOG.md](../../../CHANGELOG.md). Tags: `latest` folgt dem neuesten Release, `x.y.z` pinnt eines, `edge` ist der Entwicklungszweig ([Installation](installation.md#image-tags)). Möchtest du Updates selbst bestimmen, pinne in der Compose-Datei einen Versions-Tag.
+Datenbankmigrationen laufen beim Start automatisch. Lies vor dem Update die [Versionshinweise](release-notes.md); die vollständige Liste steht in der [CHANGELOG.md](../../../CHANGELOG.md). Tags: `latest` folgt dem neuesten Release, `x.y.z` pinnt eines, `edge` ist der Entwicklungszweig ([Installation](installation.md#image-tags)). Möchtest du Updates selbst bestimmen, pinne in der Compose-Datei einen Versions-Tag.
 
 Mach vor dem Update ein Backup. Die neue Version liest deinen Datenordner und migriert ihn beim Start sofort vorwärts.
 

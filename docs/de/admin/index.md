@@ -27,6 +27,7 @@ Die meisten Einstellungen für den Alltag findest du in der Weboberfläche unter
 | 9. Nutzer Titel anfragen lassen | [Requests und Downloads](requests.md) |
 | 10. E-Reader und Lese-Apps | [Geräte: Kobo und OPDS](devices.md) |
 | 11. Auf der sicheren Seite sein | [Backup und Updates](backup-and-updates.md) |
+| Was sich in einer Version geändert hat | [Versionshinweise](release-notes.md) |
 | Wenn etwas nicht klappt | [Fehlersuche](troubleshooting.md) |
 
 ## Voraussetzungen
