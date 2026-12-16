@@ -18,15 +18,24 @@ import (
 )
 
 const (
-	// readBatch is how many pages are read from an archive at once. RAR archives are read sequentially,
-	// so a batch is much cheaper than single files, but a batch is held in memory.
+	// readBatch is how many pages are read from an archive at once at most. RAR archives are read
+	// sequentially, so a batch is much cheaper than single files, but a batch is held in memory.
 	readBatch = 48
-	// maxPage is the largest page taken out of an archive.
-	maxPage = 512 << 20
 
 	// PDF pages are rendered at 200 dpi, at most 2000 pixels high.
 	pdfDPI    = "200"
 	pdfHeight = "2000"
+)
+
+// Limits for reading comic archives. They are variables so tests can lower them.
+var (
+	// maxPage is the largest page taken out of an archive.
+	maxPage int64 = media.MaxPageBytes
+	// batchBytes bounds the uncompressed bytes of pages held in memory at once.
+	batchBytes int64 = media.DefaultBatchBytes
+	// maxTotalBytes and maxTotalPages bound what one archive may unpack to (zip bombs).
+	maxTotalBytes int64 = 8 << 30
+	maxTotalPages       = 10000
 )
 
 // convertComic repacks a CBR or CB7 into a CBZ, or renders a PDF into one.
@@ -104,29 +113,30 @@ func repackComic(ctx context.Context, src string, f media.Format, dst string, fa
 		}
 	}
 	seen := map[string]bool{"comicinfo.xml": true}
-	for start := 0; start < len(pages); start += readBatch {
+	if len(pages) > maxTotalPages {
+		return 0, fmt.Errorf("the archive has too many pages (%d, limit %d)", len(pages), maxTotalPages)
+	}
+	var total int64
+	skipped, err := media.ReadEach(a, pages, maxPage, batchBytes, readBatch, func(n string, data []byte) error {
 		if err := ctx.Err(); err != nil {
-			return 0, err
+			return err
 		}
-		batch := pages[start:min(start+readBatch, len(pages))]
-		files, err := a.ReadFiles(batch, maxPage)
-		if err != nil {
-			return 0, fmt.Errorf("reading pages: %w", err)
+		total += int64(len(data))
+		if total > maxTotalBytes {
+			return fmt.Errorf("the archive unpacks to more than %d MiB", maxTotalBytes>>20)
 		}
-		for _, n := range batch {
-			data, ok := files[n]
-			if !ok {
-				return 0, fmt.Errorf("page %q could not be read (larger than %d MiB?)", n, maxPage>>20)
-			}
-			name := cleanEntry(n)
-			if name == "" || seen[strings.ToLower(name)] {
-				return 0, fmt.Errorf("page %q has an unusable or duplicate name", n)
-			}
-			seen[strings.ToLower(name)] = true
-			if err := put(name, data, zip.Store); err != nil {
-				return 0, err
-			}
+		name := cleanEntry(n)
+		if name == "" || seen[strings.ToLower(name)] {
+			return fmt.Errorf("page %q has an unusable or duplicate name", n)
 		}
+		seen[strings.ToLower(name)] = true
+		return put(name, data, zip.Store)
+	})
+	if err != nil {
+		return 0, fmt.Errorf("reading pages: %w", err)
+	}
+	if len(skipped) > 0 {
+		return 0, fmt.Errorf("page %q could not be read (larger than %d MiB?)", skipped[0], maxPage>>20)
 	}
 	if err := zw.Close(); err != nil {
 		return 0, err
