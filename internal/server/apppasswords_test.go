@@ -171,7 +171,7 @@ func fromAddr(addr string, mod func(*http.Request)) func(*http.Request) {
 func TestOPDSAuthOtherAddressCannotLockOut(t *testing.T) {
 	ts := newTestServer(t)
 	admin := ts.admin()
-	opds := createApp(t, admin, `{"kind":"opds","name":"Boox"}`)
+	opds := createApp(t, admin, adminPassword, `{"kind":"opds","name":"Boox"}`)
 	h := authHarness(ts)
 	for range 20 {
 		serve(h, "/opds", fromAddr("203.0.113.9", basic("admin", "wrong")))

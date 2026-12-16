@@ -23,7 +23,7 @@ func TestSensitiveAdminActionsNeedPassword(t *testing.T) {
 	admin.mustDo("POST", "/api/v1/users", create(`"current_password":"nope",`), http.StatusForbidden)
 	admin.mustDo("POST", "/api/v1/users", create(confirm+","), http.StatusCreated)
 
-	ts.guard.Succeed("admin") // wrong attempts count; start each group clean
+	ts.guard.Succeed("admin", "192.0.2.1") // wrong attempts count; start each group clean
 	// Role change (also demotion) needs it; other edits do not.
 	edit := func(role, extra string) string {
 		return `{` + extra + `"username":"kid","role":"` + role + `"}`
@@ -38,19 +38,19 @@ func TestSensitiveAdminActionsNeedPassword(t *testing.T) {
 		t.Errorf("body: %s", rec.Body)
 	}
 
-	ts.guard.Succeed("admin") // wrong attempts count; start each group clean
+	ts.guard.Succeed("admin", "192.0.2.1") // wrong attempts count; start each group clean
 	// Password reset.
 	admin.mustDo("POST", "/api/v1/users/2/password", `{"password":"reset by the admin"}`, http.StatusForbidden)
 	admin.mustDo("POST", "/api/v1/users/2/password", `{"current_password":"nope","password":"reset by the admin"}`, http.StatusForbidden)
 	admin.mustDo("POST", "/api/v1/users/2/password", `{`+confirm+`,"password":"reset by the admin"}`, http.StatusNoContent)
 
-	ts.guard.Succeed("admin") // wrong attempts count; start each group clean
+	ts.guard.Succeed("admin", "192.0.2.1") // wrong attempts count; start each group clean
 	// Second factor reset.
 	admin.mustDo("DELETE", "/api/v1/users/2/mfa", `{}`, http.StatusForbidden)
 	admin.mustDo("DELETE", "/api/v1/users/2/mfa", `{"current_password":"nope"}`, http.StatusForbidden)
 	admin.mustDo("DELETE", "/api/v1/users/2/mfa", `{`+confirm+`}`, http.StatusNoContent)
 
-	ts.guard.Succeed("admin") // wrong attempts count; start each group clean
+	ts.guard.Succeed("admin", "192.0.2.1") // wrong attempts count; start each group clean
 	// App password.
 	admin.mustDo("POST", "/api/v1/auth/app-passwords", `{"kind":"opds","name":"x"}`, http.StatusForbidden)
 	admin.mustDo("POST", "/api/v1/auth/app-passwords", `{"current_password":"nope","kind":"opds","name":"x"}`, http.StatusForbidden)
