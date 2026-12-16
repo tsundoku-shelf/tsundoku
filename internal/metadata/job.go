@@ -575,17 +575,13 @@ func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string]coverIma
 		return nil, nil
 	}
 	url, provider := res.Values.Cover, res.Owners[FieldCover]
-	client, err := s.Registry.ClientFor(ctx, provider)
-	if err != nil {
+	body, err := s.downloadImage(ctx, provider, url)
+	if err == errNoProvider {
 		return nil, nil
-	}
-	resp, err := client.Do(ctx, Request{URL: url, NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
-	if err == nil && resp.Status != 200 {
-		err = fmt.Errorf("HTTP %d", resp.Status)
 	}
 	var thumb []byte
 	if err == nil {
-		thumb, err = media.Thumbnail(resp.Body)
+		thumb, err = media.Thumbnail(body)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -594,7 +590,24 @@ func (s *Service) fetchCover(ctx context.Context, e *entry) (map[string]coverIma
 		s.log().Warn("metadata: cover download failed", "provider", provider, "target", e.Target, "err", err)
 		return nil, nil
 	}
-	return map[string]coverImages{url: {Thumb: thumb, Orig: resp.Body}}, nil
+	return map[string]coverImages{url: {Thumb: thumb, Orig: body}}, nil
+}
+
+var errNoProvider = errors.New("provider not available")
+
+// downloadImage fetches an image URL taken from a provider response through the guarded image fetcher (images.go):
+// it refuses non-public addresses, limits redirects and size and checks that the body is an image. errNoProvider
+// means the provider is unknown or cannot start.
+func (s *Service) downloadImage(ctx context.Context, providerID, url string) ([]byte, error) {
+	p, err := s.Registry.ProviderFor(ctx, providerID)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, errNoProvider
+	}
+	s.images.init(s)
+	return s.images.fetch(ctx, p, url)
 }
 
 // bannerSource is the series picture a provider offers.
@@ -612,17 +625,13 @@ func (s *Service) fetchBanner(ctx context.Context, t Target, b bannerSource) ([]
 	if source == library.BannerFile || source == library.BannerUpload || (source == b.provider && last.String == b.url) {
 		return nil, nil
 	}
-	client, err := s.Registry.ClientFor(ctx, b.provider)
-	if err != nil {
+	body, err := s.downloadImage(ctx, b.provider, b.url)
+	if err == errNoProvider {
 		return nil, nil
-	}
-	resp, err := client.Do(ctx, Request{URL: b.url, NoCache: true, Header: map[string][]string{"Accept": {"image/*"}}})
-	if err == nil && resp.Status != 200 {
-		err = fmt.Errorf("HTTP %d", resp.Status)
 	}
 	var data []byte
 	if err == nil {
-		data, err = media.ThumbnailAt(resp.Body, library.BannerWidth)
+		data, err = media.ThumbnailAt(body, library.BannerWidth)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
