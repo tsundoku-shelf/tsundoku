@@ -33,7 +33,7 @@ func Thumbnail(cover []byte) ([]byte, error) { return ThumbnailAt(cover, Thumbna
 
 // ThumbnailAt is like Thumbnail with a custom maximum width; smaller images are not enlarged.
 func ThumbnailAt(cover []byte, width int) ([]byte, error) {
-	src, _, err := image.Decode(bytes.NewReader(cover))
+	src, _, err := DecodeImage(cover)
 	if err != nil {
 		return nil, fmt.Errorf("decode cover: %w", err)
 	}

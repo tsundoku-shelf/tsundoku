@@ -1,7 +1,6 @@
 package media
 
 import (
-	"bytes"
 	"fmt"
 	"image"
 	"math"
@@ -27,7 +26,7 @@ const focusCell = 4
 // highest sum (a summed-area table) is the focus box and the rating-weighted centre of it the focal point. A picture
 // without anything to find (flat, or all text) gets its centre.
 func FindFocus(data []byte) (Focus, error) {
-	src, _, err := image.Decode(bytes.NewReader(data))
+	src, _, err := DecodeImage(data)
 	if err != nil {
 		return Focus{}, fmt.Errorf("decode picture: %w", err)
 	}

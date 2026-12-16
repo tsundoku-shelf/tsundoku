@@ -89,7 +89,7 @@ type picHash struct {
 // hashImage computes a 64-bit difference hash (9x8 grey grid, each cell compared with its right
 // neighbour) and the mean chroma of the grid.
 func hashImage(data []byte) (picHash, bool) {
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, _, err := DecodeImage(data)
 	if err != nil {
 		return picHash{}, false
 	}
@@ -157,7 +157,7 @@ const (
 // ink and (almost) no colour. Black and white covers with large grey or dark areas, and covers with a
 // sizeable colour illustration, are not. When in doubt (undecodable, tiny) it says false.
 func looksLikeTitlePage(data []byte) bool {
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, _, err := DecodeImage(data)
 	if err != nil {
 		return false
 	}

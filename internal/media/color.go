@@ -1,7 +1,6 @@
 package media
 
 import (
-	"bytes"
 	"fmt"
 	"image"
 	"math"
@@ -12,7 +11,7 @@ import (
 // channel, and the group with the best mix of share and saturation wins. Near-white (paper) and near-black (ink,
 // borders) groups only count when nothing else is there. Returns "" if the image cannot be decoded.
 func DominantColor(cover []byte) string {
-	img, _, err := image.Decode(bytes.NewReader(cover))
+	img, _, err := DecodeImage(cover)
 	if err != nil {
 		return ""
 	}
