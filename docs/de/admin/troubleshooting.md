@@ -54,7 +54,7 @@ Nach falschen Passwörtern lässt Tsundoku die Anmeldung warten; ein Konto wird 
 Tsundoku läuft im Container als unprivilegierter Benutzer (`PUID`/`PGID`, Standard `1000`/`1000`, siehe [Installation](installation.md#als-normaler-benutzer-laufen)). Folgen:
 
 - Dateien, die Tsundoku in **verwalteten** Bibliotheken erzeugt oder verschiebt (Konvertierungen, Umbenennungen, der Ordner `.tsundoku-tmp`), gehören `PUID:PGID`. Setze beide auf den Besitzer deiner Bibliotheksordner. Schreibt es eine vorhandene Datei neu (Zurückschreiben von Metadaten), behält es deren Rechte und Besitzer.
-- `/data` wird beim ersten Start automatisch auf `PUID:PGID` umgestellt. Bibliotheks- und Download-Ordner ändert Tsundoku nie; erscheint dort "Permission denied", korrigiere den Besitzer auf dem Host oder ändere `PUID`/`PGID`.
+- `/data` wird beim ersten Start automatisch auf `PUID:PGID` umgestellt. Bibliotheks- und Download-Ordner ändert Tsundoku nie; erscheint dort "Permission denied", korrigiere den Besitzer auf dem Host oder ändere `PUID`/`PGID`. Nach einem Update von 0.1.0 sind meist Dateien schuld, die Tsundoku als root geschrieben hat ([Versionshinweise](release-notes.md#020-dezember-2026)).
 - Mit Dockers `user:` läuft der Entrypoint nicht als root: Stelle sicher, dass dieser Benutzer `/data` und die Ordner verwalteter Bibliotheken beschreiben kann.
 - Bibliotheken im Modus **Nur lesen** brauchen nur Leserechte.
 - Rechtefehler stehen im Log und bei Imports am Request als "Keine Berechtigung zum Lesen von ...".
