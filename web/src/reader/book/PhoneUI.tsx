@@ -6,6 +6,7 @@ import type { ReaderSettingsApi } from '../useReaderSettings'
 import { segStyle } from '../../components/seg'
 import { sheetHeights } from './style'
 import { useBackClose } from '../../components/useBackClose'
+import { useSheetHidden } from '../phone/useSheetHidden'
 
 export type Snap = 'closed' | 'half' | 'full'
 /**
@@ -16,17 +17,18 @@ export function Sheet({ snap, onSnap, snaps, viewH, label, top, children }: { sn
   const { t } = useTranslation()
   useBackClose(snap !== 'closed', () => onSnap('closed'))
   const el = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ id: number; y0: number; base: number; last: number; t: number; v: number; moved: boolean } | null>(null)
+  const drag = useRef<{ id: number; y0: number; base: number; last: number; t: number; v: number; moved: boolean; handle: boolean } | null>(null)
   const heights = sheetHeights(viewH)
   const fullH = heights.full
   // translateY that shows `heights[s]` px.
   const yOf = (s: Snap) => fullH - heights[s] + (s === 'closed' ? 24 : 0)
+  useSheetHidden(el, snap, yOf('half'))
 
   const down = (e: ReactPointerEvent) => {
     const tgt = e.target as HTMLElement
     if (tgt.closest('button:not(.bk-sheet-handle), input, a, [role="tab"]')) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { id: e.pointerId, y0: e.clientY, base: yOf(snap), last: e.clientY, t: e.timeStamp, v: 0, moved: false }
+    drag.current = { id: e.pointerId, y0: e.clientY, base: yOf(snap), last: e.clientY, t: e.timeStamp, v: 0, moved: false, handle: !!tgt.closest('.bk-sheet-handle') }
   }
   const move = (e: ReactPointerEvent) => {
     const d = drag.current
@@ -51,8 +53,9 @@ export function Sheet({ snap, onSnap, snaps, viewH, label, top, children }: { sn
     const node = el.current
     if (!node) return
     if (!d.moved) {
-      // A tap on the handle toggles between half and full.
-      if ((e.target as HTMLElement).closest('.bk-sheet-handle') && snaps.includes('half') && snaps.includes('full')) onSnap(snap === 'full' ? 'half' : 'full')
+      // A tap on the handle toggles between half and full. Pointer capture retargets the up event to
+      // the top part, so where the press started is remembered on down.
+      if (d.handle && snaps.includes('half') && snaps.includes('full')) onSnap(snap === 'full' ? 'half' : 'full')
       return
     }
     const dy = e.clientY - d.y0
