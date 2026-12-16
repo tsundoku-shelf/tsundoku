@@ -17,7 +17,20 @@ services:
       - ./data:/data                  # database, secret.key, covers, cache (back up together)
       - /path/to/library:/library     # your books, manga and comics
       - /path/to/downloads:/downloads # where your download client puts finished files
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:           # only what the start-up step needs, see "Running as a non-root user"
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
     # environment:
+    #   # Run as the owner of your library folders (find it with: id -u && id -g).
+    #   PUID: 1000
+    #   PGID: 1000
     #   # The address you open Tsundoku at; passkeys are bound to it (needs HTTPS).
     #   TSUNDOKU_PUBLIC_URL: https://books.example.com
     #   # Behind a reverse proxy: its address or network.
@@ -31,6 +44,15 @@ Adjust the two paths, then start it:
 docker compose up -d
 docker logs tsundoku        # shows the setup token
 ```
+
+## Running as a non-root user
+
+The container starts as root only for a moment: it sets the owner of `/data`, then drops to an unprivileged user and runs Tsundoku as that user. Calibre, MuPDF and the archive tools, which read untrusted files, therefore never run as root. They also get a minimal environment (none of your `TSUNDOKU_*` settings or secrets) and limits for file size, CPU time and, for the light tools, memory.
+
+- `PUID` / `PGID` (default `1000` / `1000`) choose the user and group. Set them to the owner of your library folders, because Tsundoku writes to **managed** libraries. Find your ids with `id -u` and `id -g`.
+- **Upgrading:** if the owner of `/data` differs from `PUID:PGID`, it is changed once on the first start (recursively). Library and download folders are never changed by Tsundoku, so check that the user can write to managed libraries.
+- Alternatively use Docker's `user: "1000:1000"`. Then the container does not start as root, `PUID`/`PGID` are ignored and you must make `/data` writable for that user yourself; `cap_add` is not needed.
+- `no-new-privileges` and `cap_drop: ALL` stop the process from gaining more rights. The five capabilities are needed only for the start-up step: `CHOWN`, `DAC_OVERRIDE` and `FOWNER` to take over `/data`, `SETUID` and `SETGID` to switch the user.
 
 ## Plain `docker run`
 

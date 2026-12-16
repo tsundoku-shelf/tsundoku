@@ -189,3 +189,25 @@ func TestAuthorPortraitUploadServeRemove(t *testing.T) {
 		t.Error("still locked")
 	}
 }
+
+// A librarian restricted to one library may not replace, remove or re-fetch the portrait of an author who also has works in
+// a library they cannot access (authors are global).
+func TestAuthorPortraitSharedAuthorForbidden(t *testing.T) {
+	e := newSearchEnv(t)
+	e.librarian()
+	// Author 1 is seen by the librarian (library 1); add a volume of author 1 in the library the librarian lacks.
+	e.exec(`INSERT INTO book_authors (book_id, author_id, role) VALUES (4, 1, 'author') ON CONFLICT DO NOTHING`)
+	for _, m := range []struct{ method, path, field string }{
+		{"POST", "/authors/1/portrait", "file"},
+		{"DELETE", "/authors/1/portrait", ""},
+		{"POST", "/authors/1/portrait/refetch", ""},
+	} {
+		rec := e.send("librarian", m.method, m.path, m.field, portraitPNG(30, 40))
+		if rec.Code != 403 || !strings.Contains(rec.Body.String(), "author_in_other_library") {
+			t.Errorf("%s %s = %d: %s", m.method, m.path, rec.Code, rec.Body)
+		}
+	}
+	if _, err := os.Stat(library.AuthorPortraitPath(e.data, 1)); err == nil {
+		t.Error("portrait stored despite the refusal")
+	}
+}

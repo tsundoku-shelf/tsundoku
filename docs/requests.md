@@ -56,7 +56,8 @@ implemented and covered by tests with fake servers, so stage 3 can build on them
 ### Testing and errors
 
 The form can test **unsaved** settings. When you edit a saved connection and leave the password or key
-empty, the test uses the stored one. A test always answers HTTP 200 with
+empty, the test uses the stored one, but only while the address keeps its scheme, host and port;
+for another server the API answers 400 with the field `api_key` or `password` and you enter the secret again. A test always answers HTTP 200 with
 `{"ok": true, "version": "..."}` or `{"ok": false, "code": "...", "error": "..."}`; the code decides
 the message in the web UI:
 
@@ -77,7 +78,9 @@ API keys and passwords are sealed with AES-256-GCM using the key in the data fol
 for instance from a backup, reveals none of them.
 
 The API never returns a secret. It sends `has_api_key` and `has_password` instead; when saving, an
-empty or missing secret keeps the stored one. Replacing `secret.key` makes stored secrets unreadable;
+empty or missing secret keeps the stored one, unless the address moved to another scheme, host or port: then
+the save is refused with 400 (field `api_key` or `password`), so a stored secret never goes to a new server.
+The HTTP client also refuses redirects to another scheme, host or port. Replacing `secret.key` makes stored secrets unreadable;
 enter them again then.
 
 ### Path mapping
@@ -88,6 +91,19 @@ which may not exist for Tsundoku. A mapping **remote path to local path** (for e
 replaced by the local one; other paths stay as they are. Both fields must be set or both empty; the
 local path must be absolute. Windows paths in the remote field (`C:\Downloads`) work too. Stage 4 applies the
 mapping (`requests.PathMapping.Map`) before it looks for finished files.
+
+The path a client reports is not trusted. `Map` cleans it and returns nothing for paths (or mappings) with `..`
+segments. Before the importer reads, links, moves or deletes anything, the source is resolved (symlinks
+included) and accepted only if it lies strictly inside the local folder of the path mapping. The local folder of the mapping must not equal or contain
+Tsundoku's data directory or a library root (`/data` is refused, `/data/downloads` is fine), and the
+source must not equal or contain one either. A client without path mapping (same machine or container) may
+report any absolute folder, except the filesystem root, a folder that equals or contains the data directory
+or a library root, anything inside a library root, and what Tsundoku keeps in its data directory
+(`tsundoku.db*`, `secret.key`, `covers`, `originals`, `cache`, `avatars`, `trash`, `dictionaries`, `kepub`,
+`banners`, `authors`). Other data subfolders such as `/data/downloads` work. Symlinks inside
+a download are never followed. The cleanup of empty folders applies the same checks and never climbs above the
+download root. A refused path fails the request with a hint at the path mapping. For the tightest setup,
+always configure a path mapping, even if remote and local are the same folder.
 
 ### API
 

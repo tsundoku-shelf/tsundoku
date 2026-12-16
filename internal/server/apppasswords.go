@@ -49,9 +49,13 @@ func (a *authAPI) createAppPassword(w http.ResponseWriter, r *http.Request) {
 		Kind      string  `json:"kind"`
 		Name      string  `json:"name"`
 		Libraries []int64 `json:"libraries"`
+		Current   string  `json:"current_password"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if !a.requirePassword(w, r, in.Current) {
 		return
 	}
 	if len(in.Libraries) > 0 {

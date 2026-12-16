@@ -84,7 +84,7 @@ func New(d Deps) http.Handler {
 		sso = &ssoAPI{cfg: d.OIDC, authn: authn, httpClient: d.OIDCClient}
 		authn.ssoName = d.OIDC.Name
 	}
-	users := &usersAPI{store: store, dataDir: d.DataDir}
+	users := &usersAPI{store: store, authn: authn, dataDir: d.DataDir}
 	reader := newReaderAPI(d.DB, d.DataDir)
 	libs := &libraryAPI{db: d.DB, scans: d.Scans, dataDir: d.DataDir}
 	if d.Metadata == nil {
@@ -96,7 +96,7 @@ func New(d Deps) http.Handler {
 	}
 	manage := &bookManageAPI{db: d.DB, meta: d.Metadata,
 		svc: &library.BookService{DB: d.DB, DataDir: d.DataDir, Gate: d.Gate}}
-	meta := &metadataAPI{db: d.DB, svc: d.Metadata, libs: libs}
+	meta := &metadataAPI{db: d.DB, svc: d.Metadata, libs: libs, box: d.Box}
 	reqStore := &requests.Store{DB: d.DB, Box: d.Box}
 	if d.Downloads == nil {
 		d.Downloads = &requests.Service{Store: reqStore}

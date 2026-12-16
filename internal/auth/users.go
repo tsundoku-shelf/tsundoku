@@ -337,8 +337,10 @@ func (s *Store) DeleteUser(ctx context.Context, id int64) error {
 }
 
 // SetPassword replaces a password and ends the user's sessions, except keepSession (0 for none).
+// With revokeAppPasswords, the user's app passwords (OPDS, Kobo) are deleted in the same
+// transaction, so a leaked device secret does not outlive the password change.
 // The password must already have passed CheckPassword.
-func (s *Store) SetPassword(ctx context.Context, id int64, password string, keepSession int64) error {
+func (s *Store) SetPassword(ctx context.Context, id int64, password string, keepSession int64, revokeAppPasswords bool) error {
 	hash, err := HashPassword(password)
 	if err != nil {
 		return err
@@ -358,6 +360,11 @@ func (s *Store) SetPassword(ctx context.Context, id int64, password string, keep
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND id != ?`, id, keepSession); err != nil {
 		return err
+	}
+	if revokeAppPasswords {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM app_passwords WHERE user_id = ?`, id); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

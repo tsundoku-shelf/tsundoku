@@ -63,7 +63,7 @@ export function CoverPicker({ type, id, title, providers, onClose, onPicked }: {
   shown.sort((a, b) => area(b.key) - area(a.key) || (rank.get(a.provider) ?? 0) - (rank.get(b.provider) ?? 0) || b.c.score - a.c.score)
 
   const pick = useMutation({
-    mutationFn: (c: Candidate) => api<MetadataEntry>('PUT', `${base(type, id)}/cover`, { provider: c.provider, url: c.cover_url }),
+    mutationFn: (c: Candidate) => api<MetadataEntry>('PUT', `${base(type, id)}/cover`, { provider: c.provider, url: c.cover_url, sig: c.cover_sig }),
     onSuccess: (entry) => {
       bustCover(entry.cover_url)
       qc.setQueryData(entryKey(type, id), entry)

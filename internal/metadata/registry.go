@@ -434,8 +434,9 @@ func (r *Registry) Suspend(id string, d time.Duration) {
 	r.suspended[id] = r.now().Add(d)
 }
 
-// ClientFor returns the rate-limited client of a provider that is active; used to download covers.
-func (r *Registry) ClientFor(ctx context.Context, id string) (*Client, error) {
+// ProviderFor returns the started provider with the given ID, e.g. to pass it to the image fetcher (which
+// asks it for image headers). It fails for unknown providers and for ones that cannot start.
+func (r *Registry) ProviderFor(ctx context.Context, id string) (Provider, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.load(ctx); err != nil {
@@ -445,7 +446,10 @@ func (r *Registry) ClientFor(ctx context.Context, id string) (*Client, error) {
 	if lp == nil {
 		return nil, ErrUnknownProvider
 	}
-	return lp.Client, lp.err
+	if lp.err != nil {
+		return nil, lp.err
+	}
+	return lp.Provider, nil
 }
 
 // liveProvider creates the provider on first use; the caller holds r.mu.

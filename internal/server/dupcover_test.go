@@ -115,8 +115,8 @@ func TestDuplicateCoverAPI(t *testing.T) {
 	admin.mustDo("GET", "/api/v1/books/"+bid+"/duplicate-cover", "", 200)
 
 	// Roles and visibility.
-	admin.mustDo("POST", "/api/v1/users", `{"username":"reader","password":"reader password 123","role":"reader"}`, http.StatusCreated)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"lib","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(rid, 10)+`]}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password 123","role":"reader"}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"lib","password":"librarian password 123","role":"librarian","library_ids":[`+strconv.FormatInt(rid, 10)+`]}`, http.StatusCreated)
 	reader := ts.login("reader", "reader password 123")
 	reader.mustDo("GET", lp(mid), "", http.StatusForbidden)
 	reader.mustDo("POST", "/api/v1/books/"+bid+"/duplicate-cover/remove", "", http.StatusForbidden)

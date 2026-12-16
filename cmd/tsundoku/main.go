@@ -118,7 +118,7 @@ func run() error {
 	org := &organise.Service{DB: database, DataDir: cfg.DataDir, Gate: gate, Convert: conv, Context: ctx}
 	// Approved requests are searched at the indexers, their releases handed to the download clients
 	// and the downloads followed. Watched series get their new volumes requested once metadata says they are out.
-	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv,
+	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv, DataDir: cfg.DataDir,
 		Books: &library.BookService{DB: database, DataDir: cfg.DataDir, Gate: gate}}
 	meta.AfterSeriesRefresh = downloads.SeriesRefreshed
 	meta.Start(ctx)
@@ -271,7 +271,7 @@ func resetPassword(username string) error {
 		return err
 	}
 	pw := auth.RandomPassword()
-	if err := store.SetPassword(ctx, u.ID, pw, 0); err != nil {
+	if err := store.SetPassword(ctx, u.ID, pw, 0, true); err != nil {
 		return err
 	}
 	fmt.Printf("New password for %s: %s\nAll sessions of this user were ended. Change the password after signing in.\n", u.Username, pw)

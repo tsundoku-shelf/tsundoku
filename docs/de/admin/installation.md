@@ -17,7 +17,20 @@ services:
       - ./data:/data                  # Datenbank, secret.key, Cover, Cache (zusammen sichern)
       - /pfad/zur/bibliothek:/library # deine Bücher, Manga und Comics
       - /pfad/zu/downloads:/downloads # hier legt dein Download-Client fertige Dateien ab
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:           # nur was der Startschritt braucht, siehe "Als normaler Benutzer laufen"
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
     # environment:
+    #   # Als Besitzer deiner Bibliotheksordner laufen (ermitteln mit: id -u && id -g).
+    #   PUID: 1000
+    #   PGID: 1000
     #   # Die Adresse, unter der du Tsundoku öffnest; Passkeys sind daran gebunden (braucht HTTPS).
     #   TSUNDOKU_PUBLIC_URL: https://books.example.com
     #   # Hinter einem Reverse-Proxy: dessen Adresse oder Netzwerk.
@@ -31,6 +44,15 @@ Passe die beiden Pfade an und starte:
 docker compose up -d
 docker logs tsundoku        # zeigt das Einrichtungs-Token
 ```
+
+## Als normaler Benutzer laufen
+
+Der Container startet nur für einen Moment als root: Er setzt den Besitzer von `/data`, wechselt dann zu einem unprivilegierten Benutzer und startet Tsundoku mit diesem. Calibre, MuPDF und die Archiv-Werkzeuge, die nicht vertrauenswürdige Dateien lesen, laufen also nie als root. Sie bekommen außerdem eine minimale Umgebung (keine deiner `TSUNDOKU_*`-Einstellungen oder Geheimnisse) und Grenzen für Dateigröße, CPU-Zeit und, bei den leichten Werkzeugen, Speicher.
+
+- `PUID` / `PGID` (Standard `1000` / `1000`) bestimmen Benutzer und Gruppe. Setze sie auf den Besitzer deiner Bibliotheksordner, denn Tsundoku schreibt in **verwaltete** Bibliotheken. Deine IDs findest du mit `id -u` und `id -g`.
+- **Update:** Weicht der Besitzer von `/data` von `PUID:PGID` ab, wird er beim ersten Start einmalig (rekursiv) geändert. Bibliotheks- und Download-Ordner ändert Tsundoku nie; prüfe also, dass der Benutzer in verwalteten Bibliotheken schreiben darf.
+- Alternativ nimmst du Dockers `user: "1000:1000"`. Dann startet der Container nicht als root, `PUID`/`PGID` werden ignoriert und du musst `/data` selbst für diesen Benutzer beschreibbar machen; `cap_add` ist nicht nötig.
+- `no-new-privileges` und `cap_drop: ALL` verhindern, dass der Prozess mehr Rechte bekommt. Die fünf Capabilities braucht nur der Startschritt: `CHOWN`, `DAC_OVERRIDE` und `FOWNER`, um `/data` zu übernehmen, `SETUID` und `SETGID`, um den Benutzer zu wechseln.
 
 ## Mit einfachem `docker run`
 

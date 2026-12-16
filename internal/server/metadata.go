@@ -14,6 +14,7 @@ import (
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
 // metadataAPI configures metadata providers (admins) and starts and reviews automatic matching
@@ -23,6 +24,7 @@ type metadataAPI struct {
 	db   *sql.DB
 	svc  *metadata.Service
 	libs *libraryAPI
+	box  *secrets.Box // signs the candidate cover addresses (see coverSig)
 }
 
 func (a *metadataAPI) routes(r chi.Router) {
@@ -553,7 +555,7 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 			slices.SortStableFunc(cs, func(x, y metadata.Candidate) int {
 				return cmp.Compare(candidateRank(y), candidateRank(x))
 			})
-			items[i].Candidates = withCoverProxy(metadata.Target{Type: metadata.TargetType(items[i].TargetType), ID: items[i].TargetID}, cs)
+			items[i].Candidates = a.withCoverProxy(metadata.Target{Type: metadata.TargetType(items[i].TargetType), ID: items[i].TargetID}, cs)
 		}
 	}
 

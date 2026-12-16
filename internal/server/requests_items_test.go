@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -54,7 +55,7 @@ const dune = `{"media_type":"book","title":"Dune","author":"Frank Herbert","prov
 
 func TestRequestsCreateAndApproval(t *testing.T) {
 	ts, admin, librarian, _, reader := metadataFixture(t)
-	admin.mustDo("POST", "/api/v1/users", `{"username":"trusted","password":"a long password for trusted","role":"reader","library_ids":[1],"auto_approve_requests":true}`, http.StatusCreated)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"trusted","password":"a long password for trusted","role":"reader","library_ids":[1],"auto_approve_requests":true}`, http.StatusCreated)
 	trusted := ts.login("trusted", "a long password for trusted")
 	anon := ts.client()
 	anon.mustDo("GET", "/api/v1/requests", "", http.StatusUnauthorized)
@@ -65,7 +66,7 @@ func TestRequestsCreateAndApproval(t *testing.T) {
 	if !r1.Created || r1.Request.Status != "pending" || !r1.Request.Mine || r1.Request.CanApprove || !r1.Request.CanCancel {
 		t.Fatalf("reader: %+v", r1)
 	}
-	if r1.Request.Cover == "" || r1.Request.RequestedBy != "" {
+	if r1.Request.Cover != "" || r1.Request.RequestedBy != "" {
 		t.Fatalf("cover or requester: %+v", r1.Request)
 	}
 	if r := decodeJSON[createResp](t, trusted.mustDo("POST", "/api/v1/requests", `{"media_type":"manga","title":"Berserk"}`, http.StatusCreated)); r.Request.Status != "approved" {
@@ -78,7 +79,7 @@ func TestRequestsCreateAndApproval(t *testing.T) {
 	// Validation.
 	for _, body := range []string{
 		`{"media_type":"film","title":"x"}`, `{"media_type":"book","title":" "}`, `{"media_type":"book","title":"x","isbn":"12"}`,
-		`{"media_type":"book","title":"x","provider":"p"}`, `{"media_type":"book","title":"x","cover_url":"file:///etc/passwd"}`,
+		`{"media_type":"book","title":"x","provider":"p"}`,
 		`{"media_type":"book","title":"x","series_id":99}`, `{"media_type":"book","title":"x","bogus":1}`,
 	} {
 		reader.mustDo("POST", "/api/v1/requests", body, http.StatusBadRequest)
@@ -327,7 +328,8 @@ func TestRequestsCoverNeedsSignature(t *testing.T) {
 	ts.meta.AllowPrivateHosts = true
 	ts.meta.Registry.Register(metadatatest.New("lookup").Factory())
 	admin.mustDo("PUT", "/api/v1/metadata/providers/lookup", `{"enabled":true}`, http.StatusOK)
-	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Dune","provider":"lookup","provider_id":"d1","cover_url":"`+img.URL+`/c.png"}`, http.StatusCreated)
+	coverSig := ts.box.Sign(coverURLSigContext, "book", "lookup", img.URL+"/c.png")
+	reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Dune","provider":"lookup","provider_id":"d1","cover_url":"`+img.URL+`/c.png","cover_sig":"`+coverSig+`"}`, http.StatusCreated)
 	l := listReqs(t, reader, "open")
 	signed := l.Items[0].Cover
 	if signed == "" {
@@ -400,5 +402,43 @@ func TestRequestsDismiss(t *testing.T) {
 	}
 	if l := listReqs(t, admin, "open"); len(l.Items) != 1 || l.Counts["done"] != 0 {
 		t.Fatalf("open stays: %+v", l)
+	}
+}
+
+// A cover address the client made up is not stored (and so never signed for the proxy): the request itself
+// is still created.
+func TestRequestsForgedCoverIsDropped(t *testing.T) {
+	ts, _, _, _, reader := metadataFixture(t)
+	good := "https://example.org/c.jpg"
+	sig := ts.box.Sign(coverURLSigContext, "book", "lookup", good)
+	type created struct {
+		Request struct {
+			Cover    string `json:"cover"`
+			CoverURL string `json:"cover_url"`
+			CoverSig string `json:"cover_sig"`
+		} `json:"request"`
+	}
+	post := func(title, url, sig, provider string) created {
+		body := `{"media_type":"book","title":"` + title + `","provider":"` + provider + `","provider_id":"` + title + `","cover_url":"` + url + `","cover_sig":"` + sig + `"}`
+		return decodeJSON[created](t, reader.mustDo("POST", "/api/v1/requests", body, http.StatusCreated))
+	}
+	for i, c := range []struct{ url, sig, provider string }{
+		{"http://127.0.0.1:1/secret", "", "lookup"},
+		{"http://127.0.0.1:1/secret", "00", "lookup"},
+		{"http://127.0.0.1:1/secret", sig, "lookup"}, // the signature of another address
+		{good, sig, "other"},                         // the signature of another provider
+	} {
+		if r := post("Forged"+strconv.Itoa(i), c.url, c.sig, c.provider); r.Request.CoverURL != "" || r.Request.Cover != "" {
+			t.Errorf("case %d: forged cover kept: %+v", i, r.Request)
+		}
+	}
+	r := post("Genuine", good, sig, "lookup")
+	if r.Request.CoverURL != good || r.Request.Cover == "" || r.Request.CoverSig == "" {
+		t.Fatalf("signed cover lost: %+v", r.Request)
+	}
+	// The view carries a signature again, so "request again" keeps the cover.
+	again := `{"media_type":"book","title":"Genuine 2","provider":"lookup","provider_id":"again","cover_url":"` + r.Request.CoverURL + `","cover_sig":"` + r.Request.CoverSig + `"}`
+	if r2 := decodeJSON[created](t, reader.mustDo("POST", "/api/v1/requests", again, http.StatusCreated)); r2.Request.CoverURL != good {
+		t.Errorf("repeat lost the cover: %+v", r2.Request)
 	}
 }

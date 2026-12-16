@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -121,6 +122,10 @@ func (a *requestsAPI) putProwlarr(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	if cur != nil && strings.TrimSpace(in.APIKey) == "" && !sameOriginInput(cur.BaseURL, in.BaseURL) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": errSecretOrigin("API key"), "field": "api_key"})
+		return
+	}
 	n := requests.IndexerInput{Name: in.Name, BaseURL: in.BaseURL, APIKey: in.APIKey, Enabled: true, Categories: requests.DefaultCategories()}
 	if cur != nil {
 		n.Enabled, n.Categories = cur.Enabled, cur.Categories
@@ -166,6 +171,18 @@ func runTest(ctx context.Context, f func(context.Context) (string, error)) testR
 	return testResult{OK: true, Version: v}
 }
 
+// errSecretOrigin is the answer when a stored secret would be sent to another server.
+func errSecretOrigin(what string) string {
+	return "the address changed to another server: enter the " + what + " again"
+}
+
+// sameOriginInput compares the stored address with one from a request; an invalid new address
+// counts as different (validation reports it anyway).
+func sameOriginInput(stored, in string) bool {
+	u, err := requests.ValidateURL(in)
+	return err == nil && requests.SameOrigin(stored, u)
+}
+
 func (a *requestsAPI) testProwlarr(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		BaseURL string `json:"base_url"`
@@ -187,6 +204,10 @@ func (a *requestsAPI) testProwlarr(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if cur != nil {
+			if !requests.SameOrigin(cur.BaseURL, u) {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": errSecretOrigin("API key"), "field": "api_key"})
+				return
+			}
 			key = cur.APIKey
 		}
 	}
@@ -233,7 +254,8 @@ func (a *requestsAPI) prowlarrCategories(w http.ResponseWriter, r *http.Request)
 		if base == "" {
 			base = cur.BaseURL
 		}
-		if key == "" {
+		// The stored key goes only to the stored server.
+		if key == "" && requests.SameOrigin(cur.BaseURL, base) {
 			key = cur.APIKey
 		}
 	}
@@ -384,6 +406,19 @@ func (a *requestsAPI) updateClient(w http.ResponseWriter, r *http.Request) {
 		requestsError(w, err)
 		return
 	}
+	// Secrets of the old kind or address must not carry over to another server.
+	if !sameOriginInput(cur.BaseURL, in.BaseURL) {
+		if k := requests.Kind(in.Kind); k.Valid() {
+			if k.UsesAPIKey() && strings.TrimSpace(in.APIKey) == "" && cur.APIKey != "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": errSecretOrigin("API key"), "field": "api_key"})
+				return
+			}
+			if !k.UsesAPIKey() && in.Password == "" && cur.Password != "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": errSecretOrigin("password"), "field": "password"})
+				return
+			}
+		}
+	}
 	c, err := a.store.UpdateClient(r.Context(), id, in.toInput(cur.Enabled, cur.Priority))
 	if err != nil {
 		requestsError(w, err)
@@ -441,11 +476,21 @@ func (a *requestsAPI) testClientDraft(w http.ResponseWriter, r *http.Request) {
 			requestsError(w, err)
 			return
 		}
-		if cfg.Password == "" {
-			cfg.Password = cur.Password
-		}
-		if cfg.APIKey == "" {
-			cfg.APIKey = cur.APIKey
+		if requests.SameOrigin(cur.BaseURL, u) {
+			if cfg.Password == "" {
+				cfg.Password = cur.Password
+			}
+			if cfg.APIKey == "" {
+				cfg.APIKey = cur.APIKey
+			}
+		} else if (kind.UsesAPIKey() && cfg.APIKey == "" && cur.APIKey != "") ||
+			(!kind.UsesAPIKey() && cfg.Password == "" && cur.Password != "") {
+			field, what := "password", "password"
+			if kind.UsesAPIKey() {
+				field, what = "api_key", "API key"
+			}
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": errSecretOrigin(what), "field": field})
+			return
 		}
 	}
 	if kind.UsesAPIKey() {

@@ -141,6 +141,18 @@ a separate secret per device (an app password) in their account settings.
   then 30 s waiting time doubling up to 15 min, plus the per-address budget below). A successful
   request clears the failures.
 - At most 50 app passwords per user.
+- Creating one needs your current password (accounts without a password: a sign-in within the last 10 minutes).
+- Changing the password under *Account* revokes all app passwords by default; untick the box (`revoke_app_passwords: false`) to keep them. An admin resetting someone's password always revokes them.
+
+## Confirming sensitive actions
+
+Actions that a stolen session could abuse need the acting user's own current password in the
+`current_password` field of the JSON body (also for `DELETE`): creating a user, changing a user's
+role, resetting another user's password, removing a user's second factors, and creating an app
+password. A wrong password answers `403` with code `wrong_password`; attempts are throttled like
+sign-in (`429`). Accounts without a password (created through SSO) pass with a session signed in
+within the last 10 minutes; older sessions get `403` with code `reauth_required` and must sign in
+again.
 
 ## Lost admin password
 
@@ -204,9 +216,9 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 | `POST /api/v1/auth/setup` `{token, username, password, display_name}` | anyone, once |
 | `POST /api/v1/auth/login` `{username, password, remember}` | anyone |
 | `POST /api/v1/auth/logout` | anyone |
-| `GET/PATCH /api/v1/auth/me`, `POST /api/v1/auth/password` `{current_password, new_password}` | signed in |
+| `GET/PATCH /api/v1/auth/me`, `POST /api/v1/auth/password` `{current_password, new_password, revoke_app_passwords?}` | signed in |
 | `GET/DELETE /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}` | signed in (own sessions) |
-| `GET/POST /api/v1/auth/app-passwords` `{kind, name, libraries?}`, `DELETE /api/v1/auth/app-passwords/{id}` | signed in (own app passwords; the secret is only in the `POST` answer) |
+| `GET/POST /api/v1/auth/app-passwords` `{kind, name, libraries?, current_password}`, `DELETE /api/v1/auth/app-passwords/{id}` | signed in (own app passwords; the secret is only in the `POST` answer) |
 | `POST /api/v1/auth/login/mfa` `{method: totp\|recovery, code}`, `POST /api/v1/auth/login/mfa/passkey/{begin,finish}` | after a correct password |
 | `POST /api/v1/auth/passkey/{begin,finish}` | anyone: sign-in with a passkey alone |
 | `GET /api/v1/auth/mfa`, `GET /api/v1/auth/passkeys`, `PATCH /api/v1/auth/passkeys/{id}` | signed in |
@@ -217,4 +229,4 @@ Otherwise anyone could pick their own address per request. The proxy should pass
 | `GET /api/v1/libraries…`, `/series/…`, `/books/…` | signed in, filtered by library access and age limit |
 | `POST /api/v1/libraries/{id}/scan` | librarian |
 | `POST /api/v1/libraries`, `DELETE /api/v1/libraries/{id}` | admin |
-| `GET/POST /api/v1/users`, `GET/PUT/DELETE /api/v1/users/{id}`, `POST /api/v1/users/{id}/password` | admin |
+| `GET/POST /api/v1/users`, `GET/PUT/DELETE /api/v1/users/{id}`, `POST /api/v1/users/{id}/password`, `DELETE /api/v1/users/{id}/mfa` | admin (user create, role change, password reset and MFA reset need the admin's `current_password`) |

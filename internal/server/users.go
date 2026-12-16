@@ -14,6 +14,7 @@ import (
 // usersAPI lets admins manage accounts.
 type usersAPI struct {
 	store   *auth.Store
+	authn   *authAPI // its throttled password check confirms sensitive actions
 	dataDir string
 }
 
@@ -33,6 +34,13 @@ func (a *usersAPI) resetMFA(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// The password travels in a JSON body, like for every other confirmed action.
+	var in struct {
+		Current string `json:"current_password"`
+	}
+	if !decode(w, r, &in) || !a.authn.requirePassword(w, r, in.Current) {
+		return
+	}
 	u, err := a.store.User(r.Context(), id)
 	if err != nil {
 		userError(w, err)
@@ -50,6 +58,7 @@ type userInput struct {
 	Username     string  `json:"username"`
 	DisplayName  string  `json:"display_name"`
 	Password     string  `json:"password"`
+	Current      string  `json:"current_password"` // the acting admin's own password
 	Role         string  `json:"role"`
 	Disabled     bool    `json:"disabled"`
 	AutoApprove  bool    `json:"auto_approve_requests"`
@@ -118,6 +127,9 @@ func (a *usersAPI) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if !a.authn.requirePassword(w, r, in.Current) {
+		return
+	}
 	u, err := a.store.CreateUser(r.Context(), n)
 	if err != nil {
 		userError(w, err)
@@ -148,6 +160,15 @@ func (a *usersAPI) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "you cannot disable your own account")
 		return
 	}
+	old, err := a.store.User(r.Context(), id)
+	if err != nil {
+		userError(w, err)
+		return
+	}
+	// Roles decide who may do all of this, so changing one needs the admin's password.
+	if n.Role != old.Role && !a.authn.requirePassword(w, r, in.Current) {
+		return
+	}
 	u, err := a.store.UpdateUser(r.Context(), id, n)
 	if err != nil {
 		userError(w, err)
@@ -173,7 +194,8 @@ func (a *usersAPI) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// resetPassword sets a new password for another user and signs them out everywhere.
+// resetPassword sets a new password for a user, signs them out everywhere and revokes their app
+// passwords. The acting admin confirms with their own password.
 func (a *usersAPI) resetPassword(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -181,6 +203,7 @@ func (a *usersAPI) resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Password string `json:"password"`
+		Current  string `json:"current_password"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -194,11 +217,15 @@ func (a *usersAPI) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if !a.authn.requirePassword(w, r, in.Current) {
+		return
+	}
 	var keep int64
 	if id == currentUser(r).ID {
 		keep = currentSession(r).ID
 	}
-	if err := a.store.SetPassword(r.Context(), id, in.Password, keep); err != nil {
+	// App passwords go too: they may be in the hands of whoever made the reset necessary.
+	if err := a.store.SetPassword(r.Context(), id, in.Password, keep, true); err != nil {
 		userError(w, err)
 		return
 	}

@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -432,7 +433,7 @@ func (a *metadataAPI) search(typ metadata.TargetType) http.HandlerFunc {
 			return
 		}
 		lang, _ := a.svc.SearchLanguage(ctx, t)
-		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "language": lang, "items": withCoverProxy(t, found)})
+		writeJSON(w, http.StatusOK, map[string]any{"provider": q.Get("provider"), "language": lang, "items": a.withCoverProxy(t, found)})
 	}
 }
 
@@ -455,7 +456,7 @@ func (a *metadataAPI) candidate(typ metadata.TargetType) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Cache-Control", "private, max-age=300")
-		writeJSON(w, http.StatusOK, withCoverProxy(t, []metadata.Candidate{*c})[0])
+		writeJSON(w, http.StatusOK, a.withCoverProxy(t, []metadata.Candidate{*c})[0])
 	}
 }
 
@@ -573,8 +574,13 @@ func (a *metadataAPI) putCover(typ metadata.TargetType) http.HandlerFunc {
 			var in struct {
 				Provider string `json:"provider"`
 				URL      string `json:"url"`
+				Sig      string `json:"sig"`
 			}
 			if !decode(w, r, &in) {
+				return
+			}
+			if !a.coverSigValid(in.Sig, t, in.Provider, in.URL) {
+				writeError(w, http.StatusForbidden, "invalid cover signature")
 				return
 			}
 			err = a.svc.SetCoverURL(r.Context(), t, in.Provider, in.URL)
@@ -649,9 +655,23 @@ func writeInvalid(w http.ResponseWriter, inv *metadata.InvalidError) {
 type candidateJSON struct {
 	metadata.Candidate
 	CoverProxy string `json:"cover_proxy,omitempty"`
+	// CoverSig proves that cover_url was handed out by us for this target; PUT .../cover needs it.
+	CoverSig string `json:"cover_sig,omitempty"`
 }
 
-func coverProxy(t metadata.Target, c metadata.Candidate) string {
+const candidateCoverSigContext = "candidate-cover"
+
+// coverSig binds a candidate's cover address to the entry it was offered for. The server only fetches
+// addresses carrying this signature, so neither candidate-cover nor PUT cover is an open image fetcher.
+func (a *metadataAPI) coverSig(t metadata.Target, c metadata.Candidate) string {
+	return a.box.Sign(candidateCoverSigContext, string(t.Type), strconv.FormatInt(t.ID, 10), c.Provider, c.CoverURL)
+}
+
+func (a *metadataAPI) coverSigValid(sig string, t metadata.Target, provider, rawURL string) bool {
+	return a.box.Verify(sig, candidateCoverSigContext, string(t.Type), strconv.FormatInt(t.ID, 10), provider, rawURL)
+}
+
+func (a *metadataAPI) coverProxy(t metadata.Target, c metadata.Candidate) string {
 	if c.CoverURL == "" {
 		return ""
 	}
@@ -659,14 +679,17 @@ func coverProxy(t metadata.Target, c metadata.Candidate) string {
 	if t.Type == metadata.TargetBook {
 		kind = "books"
 	}
-	return fmt.Sprintf("/api/v1/%s/%d/metadata/candidate-cover?provider=%s&url=%s", kind, t.ID,
-		url.QueryEscape(c.Provider), url.QueryEscape(c.CoverURL))
+	return fmt.Sprintf("/api/v1/%s/%d/metadata/candidate-cover?provider=%s&url=%s&sig=%s", kind, t.ID,
+		url.QueryEscape(c.Provider), url.QueryEscape(c.CoverURL), url.QueryEscape(a.coverSig(t, c)))
 }
 
-func withCoverProxy(t metadata.Target, cs []metadata.Candidate) []candidateJSON {
+func (a *metadataAPI) withCoverProxy(t metadata.Target, cs []metadata.Candidate) []candidateJSON {
 	out := make([]candidateJSON, len(cs))
 	for i, c := range cs {
-		out[i] = candidateJSON{Candidate: c, CoverProxy: coverProxy(t, c)}
+		out[i] = candidateJSON{Candidate: c, CoverProxy: a.coverProxy(t, c)}
+		if c.CoverURL != "" {
+			out[i].CoverSig = a.coverSig(t, c)
+		}
 	}
 	return out
 }
@@ -705,6 +728,10 @@ func (a *metadataAPI) candidateCover(typ metadata.TargetType) http.HandlerFunc {
 			return
 		}
 		q := r.URL.Query()
+		if !a.coverSigValid(q.Get("sig"), t, q.Get("provider"), q.Get("url")) {
+			writeError(w, http.StatusForbidden, "invalid cover signature")
+			return
+		}
 		data, err := a.svc.FetchImage(r.Context(), t, q.Get("provider"), q.Get("url"))
 		if err != nil {
 			metadataError(w, err)

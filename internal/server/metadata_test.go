@@ -31,7 +31,7 @@ func metadataFixture(t *testing.T) (ts *testServer, admin, librarian, limited, r
 		}
 	}
 	mk := func(name, role, libs string) *client {
-		admin.mustDo("POST", "/api/v1/users", `{"username":"`+name+`","password":"a long password for `+name+`","role":"`+role+`","library_ids":`+libs+`}`, http.StatusCreated)
+		admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"`+name+`","password":"a long password for `+name+`","role":"`+role+`","library_ids":`+libs+`}`, http.StatusCreated)
 		return ts.login(name, "a long password for "+name)
 	}
 	librarian = mk("librarian", "librarian", `[1,2]`)
@@ -323,7 +323,7 @@ func TestMetadataReviewHidesWhatTheUserMayNotSee(t *testing.T) {
 	exec(t, ts, `UPDATE series SET age_rating = '18' WHERE id = 1`)
 	exec(t, ts, `INSERT INTO metadata_matches (target_type, target_id, provider, library_id, status, candidates)
 		VALUES ('series', 1, 'fake', 1, 'pending', '[]')`)
-	admin.mustDo("PUT", "/api/v1/users/2", `{"username":"librarian","role":"librarian","library_ids":[1,2],"max_age_rating":12}`, http.StatusOK)
+	admin.mustDo("PUT", "/api/v1/users/2", `{"current_password":"correct horse battery","username":"librarian","role":"librarian","library_ids":[1,2],"max_age_rating":12}`, http.StatusOK)
 	rec := librarian.mustDo("GET", "/api/v1/libraries/1/metadata/review", "", 200)
 	if !strings.Contains(rec.Body.String(), `"total":0`) {
 		t.Errorf("age restricted entry listed: %s", rec.Body)

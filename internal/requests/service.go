@@ -58,6 +58,8 @@ type Service struct {
 	Convert Converter
 	// Books removes the books an import placed when the request was cancelled meanwhile (nil: they stay).
 	Books BookDeleter
+	// DataDir is Tsundoku's data directory; downloads inside or around it are refused.
+	DataDir string
 
 	// Intervals; the zero value means the default.
 	SearchEvery  time.Duration // how often the worker looks for requests to search for (default 30 s)

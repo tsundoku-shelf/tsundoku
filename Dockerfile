@@ -26,13 +26,19 @@ LABEL org.opencontainers.image.title="Tsundoku" \
       org.opencontainers.image.url="https://github.com/tsundoku-shelf/tsundoku" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 RUN apt-get update \
- && apt-get install -y --no-install-recommends calibre p7zip-full unar mupdf-tools ca-certificates tini \
- && rm -rf /var/lib/apt/lists/*
+ && apt-get install -y --no-install-recommends calibre p7zip-full unar mupdf-tools ca-certificates tini util-linux \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --gid 1000 tsundoku \
+ && useradd --uid 1000 --gid 1000 --home-dir /home/tsundoku --create-home --shell /usr/sbin/nologin tsundoku
 COPY --from=server /out/tsundoku /usr/local/bin/tsundoku
+COPY docker/entrypoint.sh /usr/local/bin/tsundoku-entrypoint
 ENV TSUNDOKU_ADDR=:8080 \
     TSUNDOKU_DATA_DIR=/data \
-    QT_QPA_PLATFORM=offscreen
+    QT_QPA_PLATFORM=offscreen \
+    HOME=/home/tsundoku
 VOLUME ["/data"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 CMD ["tsundoku", "healthcheck"]
-ENTRYPOINT ["/usr/bin/tini", "--", "tsundoku"]
+# The entrypoint starts as root only to fix /data ownership, then runs tsundoku as PUID:PGID
+# (default 1000:1000). With "user:" in compose it runs unprivileged from the start.
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/tsundoku-entrypoint"]

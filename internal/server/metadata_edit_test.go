@@ -247,11 +247,30 @@ func TestMetadataCoverUpload(t *testing.T) {
 		t.Error(err)
 	}
 
-	// URL: needs an enabled provider and a public address.
-	admin.mustDo("PUT", "/api/v1/series/1/cover", `{"provider":"fake","url":"http://127.0.0.1/x.png"}`, http.StatusBadRequest)
+	// URL: needs the signature the server issued, an enabled provider and a public address.
+	putURL := func(u string) string {
+		return `{"provider":"fake","url":"` + u + `","sig":"` + ts.box.Sign(candidateCoverSigContext, "series", "1", "fake", u) + `"}`
+	}
+	admin.header.Set("Content-Type", "application/json")
+	defer admin.header.Del("Content-Type")
+	admin.mustDo("PUT", "/api/v1/series/1/cover", putURL("http://127.0.0.1/x.png"), http.StatusBadRequest)
 	enableFake(t, admin)
-	admin.mustDo("PUT", "/api/v1/series/1/cover", `{"provider":"fake","url":"http://127.0.0.1/x.png"}`, http.StatusBadRequest)
-	admin.mustDo("PUT", "/api/v1/series/1/cover", `{"provider":"fake","url":"ftp://example.com/x.png"}`, http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/series/1/cover", putURL("http://127.0.0.1/x.png"), http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/series/1/cover", putURL("ftp://example.com/x.png"), http.StatusBadRequest)
+	// No, a wrong or a foreign signature: refused before anything is fetched.
+	for _, body := range []string{
+		`{"provider":"fake","url":"http://example.com/x.png"}`,
+		`{"provider":"fake","url":"http://example.com/x.png","sig":"00"}`,
+		strings.Replace(putURL("http://example.com/x.png"), `"provider":"fake"`, `"provider":"other"`, 1),
+		// Signed for series 1, used on book 1.
+		putURL("http://example.com/x.png"),
+	} {
+		path := "/api/v1/series/1/cover"
+		if body == putURL("http://example.com/x.png") {
+			path = "/api/v1/books/1/cover"
+		}
+		admin.mustDo("PUT", path, body, http.StatusForbidden)
+	}
 
 	// Reset removes the cover again.
 	librarian.mustDo("POST", "/api/v1/series/1/metadata/reset/cover", "", http.StatusOK)

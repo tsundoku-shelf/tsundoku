@@ -294,7 +294,7 @@ func authorEditError(w http.ResponseWriter, err error) {
 // alternative spelling; a name that belongs to another author answers 409 with that author's id.
 func (a *libraryAPI) patchAuthor(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
-	if !ok || !a.librarianSeesAuthor(w, r, id) {
+	if !ok || !a.canEditAuthor(w, r, id) {
 		return
 	}
 	var in library.AuthorPatch
@@ -315,7 +315,7 @@ func (a *libraryAPI) patchAuthor(w http.ResponseWriter, r *http.Request) {
 // mergeAuthors answers POST /authors/{id}/merge {"from": [ids], "name": "optional main name"}.
 func (a *libraryAPI) mergeAuthors(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
-	if !ok || !a.librarianSeesAuthor(w, r, id) {
+	if !ok || !a.canEditAuthor(w, r, id) {
 		return
 	}
 	var in struct {
@@ -330,7 +330,7 @@ func (a *libraryAPI) mergeAuthors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, f := range in.From {
-		if f != id && !a.librarianSeesAuthor(w, r, f) {
+		if f != id && !a.canEditAuthor(w, r, f) {
 			return
 		}
 	}
@@ -347,7 +347,7 @@ func (a *libraryAPI) mergeAuthors(w http.ResponseWriter, r *http.Request) {
 // deleteAuthorAlias answers DELETE /authors/{id}/aliases/{name}.
 func (a *libraryAPI) deleteAuthorAlias(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
-	if !ok || !a.librarianSeesAuthor(w, r, id) {
+	if !ok || !a.canEditAuthor(w, r, id) {
 		return
 	}
 	name := chi.URLParam(r, "name")

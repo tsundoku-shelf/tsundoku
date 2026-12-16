@@ -112,7 +112,7 @@ export function IdentifyDialog({
     }, ms)
   }
   const cover = useMutation({
-    mutationFn: (c: Candidate) => api<MetadataEntry>('PUT', `${base(type, id)}/cover`, { provider: c.provider, url: c.cover_url }),
+    mutationFn: (c: Candidate) => api<MetadataEntry>('PUT', `${base(type, id)}/cover`, { provider: c.provider, url: c.cover_url, sig: c.cover_sig }),
     onSuccess: (entry) => {
       bustCover(entry.cover_url)
       qc.setQueryData(entryKey(type, id), entry)
