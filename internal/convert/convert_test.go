@@ -39,6 +39,10 @@ type fakeRunner struct {
 	// jpegFails: mutool lists JPEG in its usage but fails to write it.
 	jpegFails bool
 	missing   map[string]bool
+	// showFails: mutool show fails (page count unknown).
+	showFails bool
+	// pageBytes pads every rendered page.
+	pageBytes int
 }
 
 func (f *fakeRunner) Run(ctx context.Context, tool string, args ...string) (convert.Output, error) {
@@ -62,8 +66,17 @@ func (f *fakeRunner) Run(ctx context.Context, tool string, args ...string) (conv
 			}
 			return convert.Output{Stderr: u}, errors.New("exit status 1")
 		}
-		out := args[len(args)-2]
-		src := args[len(args)-1]
+		if args[0] == "show" {
+			if f.showFails {
+				return convert.Output{}, errors.New("exit status 1")
+			}
+			return convert.Output{Stdout: fmt.Sprintf("%d\n", f.pdfPages)}, nil
+		}
+		// draw ... -o out src range
+		out := args[len(args)-3]
+		src := args[len(args)-2]
+		var from, to int
+		_, _ = fmt.Sscanf(args[len(args)-1], "%d-%d", &from, &to)
 		if _, err := os.Stat(src); err != nil {
 			return convert.Output{}, err
 		}
@@ -71,9 +84,13 @@ func (f *fakeRunner) Run(ctx context.Context, tool string, args ...string) (conv
 		if ext == ".jpg" && !f.jpeg {
 			return convert.Output{Stderr: "unknown format jpg"}, errors.New("exit status 1")
 		}
-		for i := 1; i <= f.pdfPages; i++ {
+		for i := from; i <= to && i <= f.pdfPages; i++ {
 			name := strings.Replace(out, "%04d", fmt.Sprintf("%04d", i), 1)
-			if err := os.WriteFile(name, mediatest.PNG(40, 60, red), 0o644); err != nil {
+			data := mediatest.PNG(40, 60, red)
+			if f.pageBytes > 0 {
+				data = append(data, make([]byte, f.pageBytes)...)
+			}
+			if err := os.WriteFile(name, data, 0o644); err != nil {
 				return convert.Output{}, err
 			}
 		}
@@ -1356,5 +1373,51 @@ func TestBookFileInfo(t *testing.T) {
 	}
 	if _, err := e.svc.BookFileInfo(ctx, 9999); !errors.Is(err, convert.ErrNotFound) {
 		t.Errorf("missing: %v", err)
+	}
+}
+
+func TestPDFToCBZLimits(t *testing.T) {
+	cases := []struct {
+		name    string
+		pages   int
+		limit   int
+		bytes   int64
+		pad     int
+		show    bool
+		wantErr string
+	}{
+		{"too many pages", 7, 5, 1 << 20, 0, false, "too many pages"},
+		{"disk budget", 3, 100, 2000, 1500, false, "renders to more than"},
+		{"unknown page count", 3, 100, 1 << 20, 0, true, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			convert.SetPDFLimits(t, c.limit, c.bytes)
+			e := newEnv(t, library.KindComic, "managed", "cbz")
+			e.runner.pdfPages = c.pages
+			e.runner.pageBytes = c.pad
+			e.runner.showFails = c.show
+			src := e.write("Saga (2012)/Saga #001 (2012).pdf", []byte("%PDF-1.4\n"+strings.Repeat("x", 200)))
+			e.doScan()
+			id := e.bookID(src)
+			if _, err := e.svc.EnqueueBook(context.Background(), id); err != nil {
+				t.Fatal(err)
+			}
+			e.runAll()
+			j := e.job(1)
+			if c.wantErr == "" {
+				// no mutool count and no scanned count: refused rather than rendered unbounded
+				if j.Status != "failed" || !strings.Contains(j.Error, "page count") {
+					t.Fatalf("job: %+v", j)
+				}
+				return
+			}
+			if j.Status != "failed" || !strings.Contains(j.Error, c.wantErr) {
+				t.Fatalf("job: %+v", j)
+			}
+			if _, err := os.Stat(src); err != nil {
+				t.Fatalf("original lost: %v", err)
+			}
+		})
 	}
 }

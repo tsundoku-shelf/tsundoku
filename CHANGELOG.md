@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- PDF rendering and covers are bounded: PDFs with more than 10000 pages are refused, pages are rendered in chunks of 50 with a 2 GiB disk budget and both width and height limits, and the output of `mutool show` is capped.
+
 ### Fixed
 
 - Requests: a request cancelled while its download was being imported no longer ends up in the library. The importer checks the request again before it places files, and takes back what it placed if the cancel came during the scan.

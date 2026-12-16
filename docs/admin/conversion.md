@@ -17,6 +17,8 @@ All settings are in the library's **Files** section: **Account menu › Administ
 
 **Convert PDF books too** / **Convert PDFs to CBZ too** is off by default. PDF to EPUB often gives poor results; PDF to CBZ renders the pages as images, which suits scanned comics.
 
+To protect the server, PDFs with more than 10000 pages are not converted, and a conversion is stopped if the rendered pages would need more than 2 GiB of disk space.
+
 Conversion needs the tools in the Docker image (Calibre, MuPDF); a missing tool makes the job fail with a clear message. Two environment variables tune it: `TSUNDOKU_CONVERT_WORKERS` (parallel conversions, default 1) and `TSUNDOKU_CONVERT_TIMEOUT` (default 10 minutes per tool run), see [Configuration](configuration.md#conversion).
 
 Conversions run when:
