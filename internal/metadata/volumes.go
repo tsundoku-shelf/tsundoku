@@ -3,6 +3,7 @@ package metadata
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -32,8 +33,8 @@ func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []p
 		return err
 	}
 	for _, k := range known {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO series_known_volumes (series_id, number, release_date, provider, title, language) VALUES (?, ?, ?, ?, ?, ?)`,
-			seriesID, k.number, k.date, k.provider, k.title, k.lang); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO series_known_volumes (series_id, number, release_date, provider, title, language, author) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			seriesID, k.number, k.date, k.provider, k.title, k.lang, k.author); err != nil {
 			return err
 		}
 	}
@@ -45,6 +46,8 @@ func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []p
 type knownVolume struct {
 	number                      float64
 	date, provider, title, lang string
+	// author is the volume's authors joined with ", " (empty if no provider named any).
+	author string
 }
 
 // mergeKnownVolumes merges the volume lists of the providers into one entry per number (see
@@ -64,10 +67,24 @@ func mergeKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []
 			}
 			title := CleanVolumeTitle(v.Title, v.Number, ownTitle, l.series)
 			vl := LanguageCode(v.Language)
+			if vl == "" && lang != "" {
+				// A provider of another language lists its volumes in that language.
+				for pl, names := range languageProviders {
+					if pl != lang && slices.Contains(names, l.provider) {
+						vl = pl
+						break
+					}
+				}
+			}
+			if lang != "" && vl != "" && vl != lang {
+				// Number and date stay, the title is in the wrong language; a later provider may give one.
+				title = ""
+			}
+			author := strings.Join(cleanNames(v.Authors), ", ")
 			cur, ok := seen[v.Number]
 			switch {
 			case !ok:
-				seen[v.Number] = knownVolume{v.Number, v.ReleaseDate, l.provider, title, vl}
+				seen[v.Number] = knownVolume{v.Number, v.ReleaseDate, l.provider, title, vl, author}
 				order = append(order, v.Number)
 			default:
 				if lang != "" && vl == lang && cur.lang != lang && title != "" {
@@ -76,7 +93,13 @@ func mergeKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []
 					if date == "" {
 						date = cur.date
 					}
-					cur = knownVolume{v.Number, date, l.provider, title, vl}
+					if author == "" {
+						author = cur.author
+					}
+					cur = knownVolume{v.Number, date, l.provider, title, vl, author}
+				}
+				if cur.author == "" && author != "" {
+					cur.author = author
 				}
 				if cur.date == "" && v.ReleaseDate != "" {
 					cur.date = v.ReleaseDate
@@ -198,4 +221,16 @@ func trimPrefixFold(s, name string) (string, bool) {
 		return "", true
 	}
 	return s, false
+}
+
+// cleanNames trims the names and drops empty and repeated ones.
+func cleanNames(in []string) []string {
+	var out []string
+	for _, n := range in {
+		n = strings.TrimSpace(n)
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

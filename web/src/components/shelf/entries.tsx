@@ -87,8 +87,8 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
  * series name, stands under the number; where the book's own title is empty or generic ("Band 3"), `knownTitle` (the
  * title providers know for that number) stands there instead. */
 export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true, seriesTitle?: string | null, knownTitle?: string | null): ShelfEntry {
-  const own = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle)
-  const volTitle = seriesTitle === undefined ? null : volumeDisplayTitle(book.title, seriesTitle, knownTitle)
+  const own = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle, book.number)
+  const volTitle = seriesTitle === undefined ? null : volumeDisplayTitle(book.title, seriesTitle, knownTitle, book.number)
   return {
     key: book.id,
     selected,

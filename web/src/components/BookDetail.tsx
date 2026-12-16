@@ -117,7 +117,7 @@ export function BookDetail({
   const { prev, next } = useMemo(() => neighbours(siblings, book.id), [siblings, book.id])
   const percent = book.progress?.percent ?? 0
   const number = volumeNumber(book.number)
-  const shownTitle = shortVolumeTitle(book.title, book.series_title) === null ? volumeDisplayTitle(book.title, book.series_title, knownTitle) ?? book.title : book.title
+  const shownTitle = shortVolumeTitle(book.title, book.series_title, book.number) === null ? volumeDisplayTitle(book.title, book.series_title, knownTitle, book.number) ?? book.title : book.title
   // Each person once (a writer who also draws is listed twice), as links to their page.
   const people = book.authors.filter((a, i) => book.authors.findIndex((o) => o.id === a.id) === i)
   const authors = people.length > 0 ? <AuthorList people={people} /> : null

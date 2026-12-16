@@ -56,6 +56,20 @@ Select a volume to see its details: cover, summary, genres and a row of facts su
 
 ![A volume](../screenshots/book-paper.png)
 
+## Authors
+
+Every author has a page with their portrait, biography and all their works. Librarians and admins can correct authors there.
+
+- **Edit** changes the name, the sort name (how the author is filed in the A to Z list, usually "Last, First"), birth and death, website and biography. If you change the name, the old one is kept as an **other spelling**.
+- **Merge…** joins authors that are listed twice, such as "FURUDATE Haruichi", "Haruichi Furudate" and "Furudate, Haruichi". The sheet starts with *Likely the same person*: authors whose name has the same words in any order, ignoring case, accents and punctuation, and authors with the same surname whose initials fit ("J. R. R. Tolkien" and "John Ronald Reuel Tolkien", marked *Initials*). Any other author can be found with the search field. Select one or more, choose which spelling stays as the name, and confirm. Their series and volumes move to the remaining author, empty fields (biography, dates, website, portrait) are filled from the merged authors, and their names become other spellings.
+- If you rename an author to a name another author already has, Tsundoku says so and offers to merge the two instead.
+- In the authors view of a library, a line such as "3 authors may be listed twice" appears for librarians when there are likely duplicates. **Review** lists the groups with a merge for each.
+- **Other spellings** are listed in the edit sheet; remove one with its **x**. Files that still carry a removed spelling create their own author again at the next scan.
+
+Other spellings are why a merge lasts. When a scan or a metadata lookup meets one of the names, it files the work under the remaining author instead of creating the duplicate again. This works in every library, including read-only ones: Tsundoku only changes its database there and never touches your files.
+
+In libraries that Tsundoku [manages](../admin/first-steps.md) with writing to files switched on, the new name is also written into the books (EPUB, CBZ), `series.nfo` and `author.nfo` shortly after the change, as with other metadata edits. Folders and file names are not renamed. If your folders carry the author's name, run **Organise** on the library afterwards (see [Converting and organising](../admin/conversion.md#organise-an-existing-collection)).
+
 ## Search
 
 Type into the search field on the library page or inside a library. Results appear as you type, as a **Series** section and a **Volumes** section.

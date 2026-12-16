@@ -63,6 +63,7 @@ Auf einer Serienseite zeigt der Kopf, wie viele Bände du hast, zum Beispiel „
 - **Fehlende anfragen (n)** fragt alle fehlenden Bände auf einmal an.
 - Eine Lücke in der Bandliste ist mit **Fehlt** markiert und hat einen Knopf **Anfragen** für genau diesen Band.
 - Bände, die erst erscheinen, zeigen **Kommt** mit dem Datum.
+- Als Autor trägt der Request den Autor des Bandes, sobald die Metadaten ihn kennen. Der Serienautor ist nur der Ersatz, denn nicht jeder Band stammt vom Autor der Serie.
 
 Danach gehen die Bände denselben Weg wie jeder andere Request. Die Meldung „2 Bände angefragt; sie warten auf Freigabe.“ sagt dir, wenn noch eine Freigabe nötig ist.
 

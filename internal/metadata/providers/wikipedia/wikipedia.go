@@ -10,7 +10,9 @@
 // as plain text cut at a paragraph. When the article of the language has no such section the provider
 // follows the sitelinks of the Wikidata item to the English article. Series come from Wikidata series
 // items: their parts (P527, or the parts' P179 with the ordinal P1545 as qualifier) give the volume
-// list with numbers; per-volume summaries are not fetched for the list, only by GetBook.
+// list with numbers; per-volume summaries are not fetched for the list, only by GetBook. The list is
+// that of the original work, so it is only delivered for a series in the original language (P407)
+// of the work, with the titles in that language only.
 //
 // Wikipedia articles are CC BY-SA 4.0: the summary is stored with a link to the article, and the
 // interface says where it comes from. Wikidata is CC0. There are no covers: the images of the
@@ -633,7 +635,7 @@ func (p *Provider) originalTitle(e *entity, title string) string {
 
 // GetBook implements metadata.Provider; the ID is the Wikidata item of the work.
 func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetadata, error) {
-	lang := p.lang("")
+	lang := p.lang(metadata.LanguageFrom(ctx))
 	e, err := p.item(ctx, id, lang)
 	if err != nil {
 		return nil, err
@@ -661,7 +663,8 @@ func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetada
 
 // GetSeries implements metadata.Provider; the ID is the Wikidata item of the series.
 func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMetadata, error) {
-	lang := p.lang("")
+	queryLang := metadata.LanguageCode(metadata.LanguageFrom(ctx))
+	lang := p.lang(queryLang)
 	e, err := p.item(ctx, id, lang)
 	if err != nil {
 		return nil, err
@@ -674,13 +677,52 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 	if e.ended() {
 		s.Status = metadata.StatusEnded
 	}
-	s.Volumes, s.TotalVolumes, err = p.volumes(ctx, e, lang)
+	// The volumes wanted are those of the series' language; without one, those of the wiki's language.
+	want := queryLang
+	if !reLang.MatchString(want) {
+		want = lang
+	}
+	s.Volumes, s.TotalVolumes, err = p.volumes(ctx, e, want)
 	return s, err
+}
+
+// wikidataLanguages maps the Wikidata items of languages (P407, P364) to ISO 639-1 codes; only the
+// languages the provider knows (see languages). Any other item counts as an unknown language.
+var wikidataLanguages = map[string]string{
+	"Q188": "de", "Q1860": "en", "Q150": "fr", "Q1321": "es", "Q652": "it", "Q5287": "ja",
+	"Q5146": "pt", "Q7411": "nl", "Q9176": "ko", "Q7850": "zh", "Q727694": "zh", "Q13955": "ar",
+}
+
+// originalLanguage is the language the work was written in (P407, else P364), "" if unknown or if the
+// statements name several languages.
+func (e *entity) originalLanguage() string {
+	for _, prop := range []string{"P407", "P364"} {
+		ids := e.items(prop)
+		if len(ids) == 0 {
+			continue
+		}
+		lang := wikidataLanguages[ids[0]]
+		for _, id := range ids[1:] {
+			if wikidataLanguages[id] != lang {
+				return ""
+			}
+		}
+		return lang
+	}
+	return ""
 }
 
 // volumes lists the parts of a series item with their numbers: the ordinal of the P527 statement, else
 // the ordinal of the part's own P179 statement that points back to the series.
+//
+// The parts are the volumes of the original work, not of an edition in another language (a translation
+// may split the work differently), so the list is only delivered when lang, the language wanted, is the
+// original language of the work (P407 of the series item, else of the parts). Titles are the labels in
+// that language only, never a fallback; a part without such a label keeps its number and date.
 func (p *Provider) volumes(ctx context.Context, series *entity, lang string) ([]metadata.VolumeMetadata, int, error) {
+	if own := series.originalLanguage(); own != "" && own != lang {
+		return nil, 0, nil
+	}
 	parts := series.live("P527")
 	if len(parts) > maxParts {
 		parts = parts[:maxParts]
@@ -694,13 +736,30 @@ func (p *Provider) volumes(ctx context.Context, series *entity, lang string) ([]
 	if len(ids) == 0 {
 		return nil, 0, nil
 	}
-	es, err := p.entities(ctx, false, "", ids, "claims|labels", chain(lang))
+	es, err := p.entities(ctx, false, "", ids, "claims|labels", []string{lang})
 	if err != nil {
 		return nil, 0, err
 	}
 	byID := map[string]*entity{}
 	for _, e := range es {
 		byID[e.ID] = e
+	}
+	if series.originalLanguage() == "" {
+		// The series item says nothing: the accepted parts must agree on the language wanted.
+		known := false
+		for _, e := range es {
+			if !acceptable(e.items("P31"), workClasses, seriesClasses) {
+				continue
+			}
+			ol := e.originalLanguage()
+			if ol != "" && ol != lang {
+				return nil, 0, nil
+			}
+			known = known || ol == lang
+		}
+		if !known {
+			return nil, 0, nil
+		}
 	}
 	var vols []metadata.VolumeMetadata
 	seen := map[float64]bool{}
@@ -724,7 +783,7 @@ func (p *Provider) volumes(ctx context.Context, series *entity, lang string) ([]
 			continue
 		}
 		seen[n] = true
-		vols = append(vols, metadata.VolumeMetadata{Number: n, Title: part.label(chain(lang)...), ReleaseDate: part.date()})
+		vols = append(vols, metadata.VolumeMetadata{Number: n, Title: part.label(lang), ReleaseDate: part.date(), Language: lang})
 	}
 	slices.SortFunc(vols, func(a, b metadata.VolumeMetadata) int {
 		switch {

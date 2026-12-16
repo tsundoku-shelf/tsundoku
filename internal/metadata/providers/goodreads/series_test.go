@@ -44,6 +44,9 @@ func TestGetSeries(t *testing.T) {
 		v1.CoverURL != "https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1500000001i/1.jpg" {
 		t.Errorf("%+v", v1)
 	}
+	if !slices.Equal(v1.Authors, []string{"J.K. Rowling"}) {
+		t.Errorf("volume authors %v", v1.Authors)
+	}
 	if v2.Title != "Harry Potter and the Chamber of Secrets" || v2.ReleaseDate != "1998" ||
 		!strings.HasSuffix(v2.CoverURL, "/2.jpg") {
 		t.Errorf("%+v", v2)

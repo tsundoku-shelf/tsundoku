@@ -754,3 +754,57 @@ func TestDismissHidesFinishedRequestsOnly(t *testing.T) {
 		t.Fatalf("ever requested: %v %v", ever, err)
 	}
 }
+
+func TestRequestOfASeriesVolumeUsesTheVolumeAuthor(t *testing.T) {
+	f := newFixture(t, false)
+	d := f.store.DB
+	for _, q := range []string{
+		`INSERT INTO libraries (id, name, root_path, kind, mode) VALUES (1, 'Books', '/x', 'book', 'managed')`,
+		`INSERT INTO authors (id, name) VALUES (1, 'Douglas Adams')`,
+		`INSERT INTO series (id, library_id, title, author_id) VALUES (1, 1, 'The Meaning of Liff', 1)`,
+		`INSERT INTO series_known_volumes (series_id, number, release_date, provider, title, author) VALUES (1, 3, '', 'p', 'Afterliff', 'John Lloyd, Jon Canter')`,
+		`INSERT INTO series_known_volumes (series_id, number, release_date, provider, title) VALUES (1, 1, '', 'p', 'The Meaning of Liff')`,
+	} {
+		if _, err := d.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ref, err := f.store.Series(ctx(t), 1)
+	if err != nil || ref.Author != "Douglas Adams" {
+		t.Fatalf("%+v %v", ref, err)
+	}
+	created, _, err := f.store.RequestVolumes(ctx(t), ref, []float64{1, 3}, f.user, StatusApproved, nil)
+	if err != nil || len(created) != 2 {
+		t.Fatalf("%v %v", created, err)
+	}
+	byVol := map[float64]*Request{}
+	for _, r := range created {
+		byVol[*r.Volume] = r
+	}
+	if r := byVol[3]; r.Author != "John Lloyd, Jon Canter" || r.Title != "Afterliff" {
+		t.Errorf("volume 3: %q %q", r.Author, r.Title)
+	}
+	// No known volume author: the series author stays.
+	if r := byVol[1]; r.Author != "Douglas Adams" {
+		t.Errorf("volume 1: %q", r.Author)
+	}
+	// A lookup in the language of the series overlays the author.
+	if _, err := d.Exec(`INSERT INTO series_volume_lookups (series_id, number, language, title, provider, author, checked_at) VALUES (1, 1, 'de', 'Der Sinn von Liff', 'p', 'Douglas Adams, John Lloyd', '2026-01-01 00:00:00')`); err != nil {
+		t.Fatal(err)
+	}
+	v, err := f.store.SeriesVolumes(ctx(t), 1)
+	if err != nil || v.Info.Authors[1] != "Douglas Adams, John Lloyd" || v.Info.Authors[3] != "John Lloyd, Jon Canter" {
+		t.Fatalf("%v %v", v.Info.Authors, err)
+	}
+	// A request made before the author was known gets it before the search.
+	if _, err := d.Exec(`UPDATE requests SET author = 'Douglas Adams' WHERE id = ?`, byVol[3].ID); err != nil {
+		t.Fatal(err)
+	}
+	old := f.get(byVol[3].ID)
+	if w := f.svc.Wanted(ctx(t), old); w.Author != "John Lloyd, Jon Canter" {
+		t.Errorf("wanted author %q", w.Author)
+	}
+	if got := f.get(byVol[3].ID); got.Author != "John Lloyd, Jon Canter" {
+		t.Errorf("stored author %q", got.Author)
+	}
+}

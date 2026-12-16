@@ -412,6 +412,54 @@
         "anilist": "AniList",
         "comicvine": "ComicVine"
       }
+    },
+    "edit": {
+      "action": "Bearbeiten",
+      "title": "Autor bearbeiten",
+      "name": "Name",
+      "nameHint": "Der alte Name bleibt als weitere Schreibweise erhalten, damit Dateien mit diesem Namen weiter zu diesem Autor führen.",
+      "sortName": "Sortiername",
+      "sortNameHint": "So wird der Autor in Listen einsortiert, meist „Nachname, Vorname“.",
+      "born": "Geboren",
+      "died": "Gestorben",
+      "dateHint": "Jahr oder Datum, zum Beispiel 1948 oder 1948-04-28",
+      "website": "Website",
+      "biography": "Biografie",
+      "aliases": "Weitere Schreibweisen",
+      "aliasesNote": "Dateien, Ordner und Metadaten mit einem dieser Namen werden diesem Autor zugeordnet.",
+      "noAliases": "Noch keine weiteren Schreibweisen.",
+      "removeAlias": "Schreibweise {{name}} entfernen",
+      "exists": "Es gibt bereits einen Autor „{{name}}“.",
+      "mergeInstead": "Mit {{name}} zusammenführen"
+    },
+    "merge": {
+      "action": "Zusammenführen…",
+      "title": "Autoren zusammenführen",
+      "likely": "Wahrscheinlich dieselbe Person",
+      "noneLikely": "Keine wahrscheinlichen Dubletten gefunden.",
+      "search": "Anderen Autor suchen",
+      "searchPlaceholder": "Nach Namen suchen",
+      "noResults": "Kein Autor gefunden.",
+      "selected_one": "{{count}} Autor ausgewählt",
+      "selected_other": "{{count}} Autoren ausgewählt",
+      "initials": "Initialen",
+      "alsoKnown": "Auch: {{names}}",
+      "which": "Welcher Name bleibt?",
+      "explain": "„{{name}}“ wird der Name. {{others}} bleibt als weitere Schreibweise erhalten.",
+      "files": "Dateien werden nicht umbenannt oder verschoben. In Bibliotheken, die Tsundoku verwaltet, werden die Metadaten in den Dateien aktualisiert; „Ordnen“ benennt die Ordner um.",
+      "back": "Zurück",
+      "do_one": "Zusammenführen",
+      "do_other": "{{count}} Autoren zusammenführen"
+    },
+    "dups": {
+      "title": "Doppelt aufgeführte Autoren",
+      "subtitle": "Wahrscheinlich dieselbe Person",
+      "hint_one": "{{count}} Autor steht möglicherweise doppelt in der Liste",
+      "hint_other": "{{count}} Autoren stehen möglicherweise doppelt in der Liste",
+      "review": "Prüfen",
+      "merge": "Zusammenführen…",
+      "maybe": "Möglicherweise dieselbe Person",
+      "none": "Keine Dubletten gefunden."
     }
   },
   "library": {
@@ -1057,6 +1105,7 @@
       "filters": "Releases filtern",
       "torrent": "Torrent",
       "usenet": "Usenet",
+      "grabFailed": "Download ließ sich nicht starten",
       "rejected": "Abgelehnt ({{count}})",
       "query": "Suchbegriff",
       "queryPlaceholder": "Eigener Suchtext",

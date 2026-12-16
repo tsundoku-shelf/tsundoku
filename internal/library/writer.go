@@ -126,11 +126,7 @@ func (w *writer) authorID(ctx context.Context, name string) (int64, error) {
 	if id, ok := w.authorIDs[name]; ok {
 		return id, nil
 	}
-	var id int64
-	err := w.tx.QueryRowContext(ctx,
-		`INSERT INTO authors (name, sort_name) VALUES (?, ?)
-		 ON CONFLICT (name) DO UPDATE SET name = excluded.name
-		 RETURNING id`, name, sortName(name)).Scan(&id)
+	id, err := FindOrCreateAuthor(ctx, w.tx, name)
 	if err != nil {
 		return 0, err
 	}
@@ -434,11 +430,7 @@ func (w *writer) removeOrphans(ctx context.Context) error {
 		os.Remove(SeriesCoverPath(w.s.DataDir, id))
 		os.Remove(SeriesBannerPath(w.s.DataDir, id))
 	}
-	_, err = w.tx.ExecContext(ctx, `
-		DELETE FROM authors
-		WHERE NOT EXISTS (SELECT 1 FROM book_authors ba WHERE ba.author_id = authors.id)
-		  AND NOT EXISTS (SELECT 1 FROM series s WHERE s.author_id = authors.id)
-		  AND NOT EXISTS (SELECT 1 FROM series_authors sa WHERE sa.author_id = authors.id)`)
+	_, err = w.tx.ExecContext(ctx, OrphanAuthorsSQL)
 	return err
 }
 
@@ -793,13 +785,21 @@ func (w *writer) applyAuthorNFOs(ctx context.Context, nfos map[string]*nfo.Autho
 		if sort == "" {
 			sort = sortName(name)
 		}
-		q := `UPDATE authors SET sort_name = ?, biography = COALESCE(?, biography), born = COALESCE(?, born),
+		// An author that was renamed or merged is found by any of its spellings; its name stays, and so does its sort name if the NFO carries another spelling.
+		id, ok, err := ResolveAuthor(ctx, w.tx, name)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		q := `UPDATE authors SET sort_name = CASE WHEN name = ? THEN ? ELSE sort_name END, biography = COALESCE(?, biography), born = COALESCE(?, born),
 		             died = COALESCE(?, died), website = COALESCE(?, website), nfo_mtime = ?, external_ids = COALESCE(?, external_ids)
-		      WHERE name = ?`
+		      WHERE id = ?`
 		if !force {
 			q += ` AND COALESCE(nfo_mtime, 0) <> ?`
 		}
-		args := []any{sort, nullStr(a.Biography), nullStr(a.Born), nullStr(a.Died), nullStr(a.Website), mt, externalIDs(a.IDs), name}
+		args := []any{name, sort, nullStr(a.Biography), nullStr(a.Born), nullStr(a.Died), nullStr(a.Website), mt, externalIDs(a.IDs), id}
 		if !force {
 			args = append(args, mt)
 		}

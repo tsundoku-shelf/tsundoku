@@ -137,3 +137,18 @@ func TestPlanVolumesExtras(t *testing.T) {
 		t.Fatalf("unknown total: %+v", plan)
 	}
 }
+
+func TestVolumeAuthor(t *testing.T) {
+	for _, c := range []struct{ current, series, volume, want string }{
+		{"Douglas Adams", "Douglas Adams", "John Lloyd, Jon Canter", "John Lloyd, Jon Canter"},
+		{"douglas adams", "Douglas Adams", "John Lloyd", "John Lloyd"},
+		{"", "Douglas Adams", "John Lloyd", "John Lloyd"},
+		{"Someone Else", "Douglas Adams", "John Lloyd", ""}, // chosen by the requester
+		{"Douglas Adams", "Douglas Adams", "", ""},          // unknown: fallback to the series author
+		{"John Lloyd", "Douglas Adams", "John Lloyd", ""},
+	} {
+		if got := volumeAuthor(c.current, c.series, c.volume); got != c.want {
+			t.Errorf("%+v: got %q", c, got)
+		}
+	}
+}

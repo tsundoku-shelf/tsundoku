@@ -219,6 +219,14 @@ where the metadata knows it, and the series name in `requests.series` (the web U
 Older requests carry the series name as title; the scorer takes the series from `series_id` and treats a
 title equal to the series name as "series name only".
 
+The author of a request made from a series is the author of the volume where the metadata knows it (Goodreads and
+Hardcover list the author per volume; the per-volume lookup in the language of the series stores the author of the
+book it picks; table columns `series_known_volumes.author` and `series_volume_lookups.author`, migration `0038`,
+names joined with ", "). The series author is only a fallback: "The Meaning of Liff" is by Douglas Adams, but its
+volume "Afterliff" is by John Lloyd and Jon Canter. A request still carrying the series author gets the volume author
+before its next search. An author the requester chose is kept. `GET /series/{id}/volumes-status` returns the known
+volume authors as `authors` (number to name).
+
 ### Matching rules for books
 
 Besides the score, a release has a reason not to be grabbed automatically (`not_auto`). Such a release is

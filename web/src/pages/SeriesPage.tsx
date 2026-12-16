@@ -142,7 +142,7 @@ export default function SeriesPage() {
   const seriesName = series?.title ?? books?.[0]?.series_title ?? null
   // What providers know as the title of a volume's number (also for owned volumes): stands in for an empty or generic own title.
   const knownTitle = (b: Book) => (b.number === null ? null : vs?.titles?.[String(b.number)] || null)
-  const listTitle = (b: Book) => (shortVolumeTitle(b.title, seriesName) === null ? volumeDisplayTitle(b.title, seriesName, knownTitle(b)) ?? b.title : b.title)
+  const listTitle = (b: Book) => (shortVolumeTitle(b.title, seriesName, b.number) === null ? volumeDisplayTitle(b.title, seriesName, knownTitle(b), b.number) ?? b.title : b.title)
   // Escape goes back to the series, unless a sheet is open on top.
   useEffect(() => {
     if (band === null || editing) return
@@ -337,7 +337,7 @@ function ExtraVolumes({ extras, owned, lang, seriesTitle, view, width, compact, 
     const have = new Set(owned.map((b) => b.number))
     return extras
       .filter((e) => !have.has(e.number))
-      .map((e) => ({ kind: 'extra', number: e.number, date: e.date, title: shortVolumeTitle(e.title, seriesTitle) ?? undefined }))
+      .map((e) => ({ kind: 'extra', number: e.number, date: e.date, title: shortVolumeTitle(e.title, seriesTitle, e.number) ?? undefined }))
   }, [extras, owned, seriesTitle])
   const { rows, gap } = useMemo(() => {
     const m = shelfMetrics(compact)

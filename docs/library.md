@@ -34,3 +34,35 @@ row), and follows the user to other devices. Choosing a field resets the directi
 All of them are open to every signed-in role; the changing requests need the CSRF header like other
 requests. The extra sort values are loaded with one query per field and library, respecting what the
 user may see (library assignment, age limit).
+
+
+## Authors: editing and merging
+
+Authors are global rows (`authors`), linked by `book_authors`, `series_authors` and `series.author_id`. Table
+`author_aliases (name NOCASE primary key, author_id)` holds other spellings of an author: the old names of a
+rename and the names of merged authors. Everything that finds an author by name (scanner, metadata edits and
+refreshes, author.nfo, author portraits) goes through `library.ResolveAuthor` / `library.FindOrCreateAuthor`,
+which ask the aliases first. So a rescan of files that still say "FURUDATE Haruichi" files them under the merged
+author, in read-only libraries as well. The cleanup of authors without works keeps authors that have aliases.
+
+All endpoints below need the librarian role, and the author must have a work the user can see.
+
+- `PATCH /api/v1/authors/{id}` with any of `name`, `sort_name`, `biography`, `born`, `died`, `website` (empty
+  clears; `website` must be http or https). A new name makes the old one an alias; a sort name that was derived from
+  the old name follows. If the name belongs to another author (ignoring case) or to one of their aliases it answers
+  `409 {"code": "author_exists", "author_id", "name"}` and changes nothing.
+- `POST /api/v1/authors/{id}/merge` with `{"from": [ids], "name": "optional"}` merges the authors in `from` into
+  `{id}` in one transaction: links move (duplicates of a credit are dropped, roles and order are kept), names and
+  aliases of the sources become aliases of the target, empty fields and the portrait are taken over, the sources and
+  their portrait files are deleted. `name` makes one of the spellings the name of the survivor.
+- `DELETE /api/v1/authors/{id}/aliases/{name}` removes a spelling (the name URL-escaped).
+- `GET /api/v1/authors/{id}/duplicates` lists likely duplicates (`match`: `same` for the same words in any order,
+  ignoring case, accents and punctuation; `initials` for the same surname with agreeing initials). With counts and
+  libraries, the sure ones first.
+- `GET /api/v1/libraries/{id}/authors/duplicates` answers `{"groups": [{"likely", "authors": [...]}]}` for the authors of one library.
+- `GET /api/v1/authors/search?q=` finds authors by name or spelling (at most 30).
+- `GET /api/v1/authors/{id}` also returns `aliases`.
+
+After a rename or merge the files of the author's series and volumes in libraries that are managed and have
+write-back on are queued for the normal write-back (OPF, ComicInfo.xml, series.nfo, author.nfo under the new name).
+Other libraries are never queued. Folders and files are not renamed; Organise does that with the new name.

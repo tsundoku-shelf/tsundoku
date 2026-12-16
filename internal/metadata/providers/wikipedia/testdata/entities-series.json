@@ -84,6 +84,23 @@
       "rank": "normal"
      }
     ],
+    "P407": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "QLANG"
+        }
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
     "P527": [
      {
       "mainsnak": {

@@ -116,6 +116,26 @@ func TestEditPrecedenceOriginsAndLocks(t *testing.T) {
 	}
 }
 
+// An author that was merged or renamed is found by its old name when the metadata names it again.
+func TestEditAuthorsUseAliases(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "Berserk", 1)
+	ctx := context.Background()
+	if _, err := e.db.Exec(`INSERT INTO authors (id, name) VALUES (7, 'Kentaro Miura'); INSERT INTO author_aliases (name, author_id) VALUES ('MIURA Kentaro', 7)`); err != nil {
+		t.Fatal(err)
+	}
+	people := []metadata.Person{{Name: "miura kentaro", Role: "writer"}}
+	if err := e.svc.Edit(ctx, series(1), metadata.Patch{Authors: &people}); err != nil {
+		t.Fatal(err)
+	}
+	var n, aid int64
+	e.db.QueryRow(`SELECT COUNT(*) FROM authors`).Scan(&n)
+	e.db.QueryRow(`SELECT author_id FROM series_authors WHERE series_id = 1`).Scan(&aid)
+	if n != 1 || aid != 7 {
+		t.Errorf("authors = %d, credited = %d", n, aid)
+	}
+}
+
 func TestEditClearAndAuthors(t *testing.T) {
 	e := newEnv(t)
 	e.series(1, "Berserk", 1)

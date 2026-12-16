@@ -5,6 +5,8 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { PencilIcon } from '../components/icons'
+import { AuthorEditSheet } from '../components/authors/AuthorEditSheet'
+import { AuthorMergeSheet } from '../components/authors/AuthorMergeSheet'
 import { PortraitSheet } from '../components/authors/PortraitSheet'
 import { authorQuery, displayName, lifeYears, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
 import { Monogram } from '../components/authors/Monogram'
@@ -75,6 +77,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
   const hint = sortHint(author)
   const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
   const [sheet, setSheet] = useState(false)
+  const [dialog, setDialog] = useState<'edit' | 'merge' | null>(null)
   const bits = [author.born && t('authors.born', { date: formatDate(author.born, i18n.language) }), author.died && t('authors.died', { date: formatDate(author.died, i18n.language) })].filter(Boolean).join(' · ')
   const site = /^https?:\/\//i.test(author.website ?? '') ? author.website! : ''
   const host = site ? new URL(site).hostname.replace(/^www\./, '') : ''
@@ -97,6 +100,8 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
         )}
       </div>
       {sheet && <PortraitSheet author={author} onClose={() => setSheet(false)} />}
+      {dialog === 'edit' && <AuthorEditSheet author={author} onClose={() => setDialog(null)} />}
+      {dialog === 'merge' && <AuthorMergeSheet author={author} onClose={() => setDialog(null)} />}
       <div className="hero-text">
         <div className="hero-kicker">
           <span className="page-meta">
@@ -111,7 +116,7 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
           </p>
         )}
         {author.biography?.trim() ? <Biography text={author.biography.trim()} /> : <p className="hero-summary muted small">{t('authors.noBio')}</p>}
-        {(author.roles.length > 0 || site) && (
+        {(author.roles.length > 0 || site || canEdit) && (
           <div className="au-meta">
             <ul className="chips hero-chips">
               {author.roles.map((r) => (
@@ -120,6 +125,17 @@ function Hero({ author, items, total }: { author: AuthorDetail; items: LibraryIt
                 </li>
               ))}
             </ul>
+            {canEdit && (
+              <span className="au-actions">
+                <button type="button" className="btn au-site" onClick={() => setDialog('edit')}>
+                  <PencilIcon />
+                  {t('authors.edit.action')}
+                </button>
+                <button type="button" className="btn au-site" onClick={() => setDialog('merge')}>
+                  {t('authors.merge.action')}
+                </button>
+              </span>
+            )}
             {site && (
               <a className="btn au-site" href={site} target="_blank" rel="noopener noreferrer">
                 {t('authors.website')}

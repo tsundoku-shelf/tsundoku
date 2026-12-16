@@ -319,6 +319,48 @@ func (s *Service) QueuePortraitWriteback(ctx context.Context, authorID int64) {
 	}
 }
 
+// QueueAuthorWriteback has the files that carry the name of an author written again after the author was renamed or
+// merged: the series of managed libraries with write-back switched on (series.nfo, author.nfo and, through the series, the
+// books in it) and their volumes without a series. Other libraries are never touched; the database holds the change.
+// It does not move or rename anything: "Organise" does that.
+func (s *Service) QueueAuthorWriteback(ctx context.Context, authorID int64) {
+	if s.Writeback == nil {
+		return
+	}
+	var targets []Target
+	for _, q := range []struct {
+		typ TargetType
+		sql string
+	}{
+		{TargetSeries, `SELECT s.id FROM series s JOIN libraries l ON l.id = s.library_id
+			WHERE l.mode = 'managed' AND l.writeback = 1 AND s.folder IS NOT NULL
+			  AND (s.author_id = ?1 OR s.id IN (SELECT series_id FROM series_authors WHERE author_id = ?1)
+			       OR s.id IN (SELECT b.series_id FROM book_authors ba JOIN books b ON b.id = ba.book_id
+			                   WHERE ba.author_id = ?1 AND b.series_id IS NOT NULL))`},
+		{TargetBook, `SELECT b.id FROM books b JOIN libraries l ON l.id = b.library_id
+			WHERE l.mode = 'managed' AND l.writeback = 1 AND b.series_id IS NULL
+			  AND b.id IN (SELECT book_id FROM book_authors WHERE author_id = ?1)`},
+	} {
+		rows, err := s.DB.QueryContext(ctx, q.sql, authorID)
+		if err != nil {
+			s.log().Warn("metadata: author write-back", "author", authorID, "err", err)
+			return
+		}
+		for rows.Next() {
+			var id int64
+			if rows.Scan(&id) == nil {
+				targets = append(targets, Target{Type: q.typ, ID: id})
+			}
+		}
+		rows.Close()
+	}
+	for _, t := range targets {
+		if err := s.QueueWriteback(ctx, t); err != nil {
+			s.log().Warn("metadata: queue author write-back", "target", t, "err", err)
+		}
+	}
+}
+
 // unwrap returns the provider behind the wrappers the registry puts around it (series search through books).
 func unwrap(p Provider) Provider {
 	for {
