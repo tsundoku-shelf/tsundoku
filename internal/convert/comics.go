@@ -6,10 +6,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +27,11 @@ const (
 	// PDF pages are rendered at 200 dpi, at most 2000 pixels high.
 	pdfDPI    = "200"
 	pdfHeight = "2000"
+	// pdfWidth bounds the width too, so an odd aspect ratio cannot make a huge image (double-page
+	// spreads stay at full height).
+	pdfWidth = "4000"
+	// pdfChunk is how many pages one mutool run renders, so the disk budget is checked in between.
+	pdfChunk = 50
 )
 
 // Limits for reading comic archives. They are variables so tests can lower them.
@@ -36,6 +43,9 @@ var (
 	// maxTotalBytes and maxTotalPages bound what one archive may unpack to (zip bombs).
 	maxTotalBytes int64 = 8 << 30
 	maxTotalPages       = 10000
+	// maxPDFPages refuses PDFs with more pages; maxPDFBytes bounds the rendered images on disk.
+	maxPDFPages       = 10000
+	maxPDFBytes int64 = 2 << 30
 )
 
 // convertComic repacks a CBR or CB7 into a CBZ, or renders a PDF into one.
@@ -189,13 +199,39 @@ func (s *Service) renderPDF(ctx context.Context, t *task, dst string) error {
 	if s.mutoolJPEG(ctx) {
 		exts = []string{".jpg", ".png"} // JPEG is far smaller; PNG is the fallback if the build rejects it
 	}
+	var want sql.NullInt64
+	_ = s.DB.QueryRowContext(ctx, `SELECT page_count FROM books WHERE id = ?`, t.bookID).Scan(&want)
+	count := s.pdfPageCount(ctx, t.src)
+	if count <= 0 && want.Valid {
+		count = int(want.Int64)
+	}
+	if count <= 0 {
+		return errors.New("could not determine the page count of the PDF")
+	}
+	if count > maxPDFPages {
+		return fmt.Errorf("PDF has too many pages (%d, limit %d)", count, maxPDFPages)
+	}
 	var pages []string
 	var lastErr error
 	for _, ext := range exts {
 		_ = os.RemoveAll(dir)
 		_ = os.MkdirAll(dir, 0o755)
-		_, lastErr = s.runTool(ctx, toolMutool, "draw", "-q", "-r", pdfDPI, "-h", pdfHeight,
-			"-o", filepath.Join(dir, "page-%04d"+ext), t.src)
+		lastErr = nil
+		for from := 1; from <= count; from += pdfChunk {
+			to := min(from+pdfChunk-1, count)
+			_, lastErr = s.runTool(ctx, toolMutool, "draw", "-q", "-r", pdfDPI, "-w", pdfWidth, "-h", pdfHeight,
+				"-o", filepath.Join(dir, "page-%04d"+ext), t.src, fmt.Sprintf("%d-%d", from, to))
+			if lastErr != nil {
+				break
+			}
+			size, err := dirBytes(dir)
+			if err != nil {
+				return err
+			}
+			if size > maxPDFBytes {
+				return fmt.Errorf("PDF renders to more than %d MiB", maxPDFBytes>>20)
+			}
+		}
 		if lastErr != nil && !errors.Is(lastErr, ErrToolMissing) && ctx.Err() == nil {
 			continue
 		}
@@ -223,8 +259,6 @@ func (s *Service) renderPDF(ctx context.Context, t *task, dst string) error {
 	sort.Slice(pages, func(i, j int) bool { return media.NaturalLess(pages[i], pages[j]) })
 
 	// Expect at least as many pages as the scan counted.
-	var want sql.NullInt64
-	_ = s.DB.QueryRowContext(ctx, `SELECT page_count FROM books WHERE id = ?`, t.bookID).Scan(&want)
 	if want.Valid && int64(len(pages)) < want.Int64 {
 		return fmt.Errorf("mutool rendered %d of %d pages", len(pages), want.Int64)
 	}
@@ -253,15 +287,18 @@ func (s *Service) renderPDF(ctx context.Context, t *task, dst string) error {
 		}
 	}
 	for _, name := range pages {
-		data, err := os.ReadFile(filepath.Join(dir, name))
+		f, err := os.Open(filepath.Join(dir, name))
 		if err != nil {
 			return err
 		}
 		w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: now})
 		if err != nil {
+			f.Close()
 			return err
 		}
-		if _, err := w.Write(data); err != nil {
+		_, err = io.Copy(w, f)
+		f.Close()
+		if err != nil {
 			return err
 		}
 	}
@@ -276,6 +313,31 @@ func (s *Service) renderPDF(ctx context.Context, t *task, dst string) error {
 	}
 	ok = true
 	return os.RemoveAll(dir)
+}
+
+// pdfPageCount asks mutool for the page count of a PDF; 0 if unknown.
+func (s *Service) pdfPageCount(ctx context.Context, src string) int {
+	out, err := s.runTool(ctx, toolMutool, "show", src, "trailer/Root/Pages/Count")
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(strings.TrimSpace(out.Stdout))
+	return n
+}
+
+// dirBytes is the total size of the files in dir.
+func dirBytes(dir string) (int64, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && !e.IsDir() {
+			total += info.Size()
+		}
+	}
+	return total, nil
 }
 
 // mutoolJPEG reports whether the installed mutool can write JPEG files. Detected once from its usage

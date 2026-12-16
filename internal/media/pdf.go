@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,10 +50,10 @@ func ReadPDF(p string) (*Meta, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	if out, err := mutoolCmd(ctx, tool, "show", p, "trailer/Root/Pages/Count").Output(); err == nil {
+	if out, err := showPDF(ctx, tool, p, "trailer/Root/Pages/Count"); err == nil {
 		m.PageCount, _ = strconv.Atoi(strings.TrimSpace(string(out)))
 	}
-	if out, err := mutoolCmd(ctx, tool, "show", p, "trailer/Info").Output(); err == nil {
+	if out, err := showPDF(ctx, tool, p, "trailer/Info"); err == nil {
 		info := parsePDFDict(out)
 		m.Title = info["Title"]
 		if a := info["Author"]; a != "" {
@@ -76,10 +77,32 @@ func ReadPDF(p string) (*Meta, error) {
 	}
 	defer os.RemoveAll(tmp)
 	out := filepath.Join(tmp, "cover.png")
-	if err := mutoolCmd(ctx, tool, "draw", "-q", "-w", "800", "-o", out, p, "1").Run(); err == nil {
+	if err := mutoolCmd(ctx, tool, "draw", "-q", "-w", "800", "-h", "1600", "-o", out, p, "1").Run(); err == nil {
 		m.Cover, _ = os.ReadFile(out)
 	}
 	return m, nil
+}
+
+// maxShowBytes caps what is read from mutool show.
+const maxShowBytes = 64 << 10
+
+// showPDF runs mutool show and returns at most maxShowBytes of its output.
+func showPDF(ctx context.Context, tool, p, obj string) ([]byte, error) {
+	cmd := mutoolCmd(ctx, tool, "show", p, obj)
+	pipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	out, _ := io.ReadAll(io.LimitReader(pipe, maxShowBytes))
+	_, _ = io.Copy(io.Discard, io.LimitReader(pipe, 0))
+	_ = pipe.Close() // a chatty tool gets SIGPIPE instead of filling memory
+	if err := cmd.Wait(); err != nil && len(out) < maxShowBytes {
+		return nil, err
+	}
+	return out, nil
 }
 
 // splitAuthors splits "A; B", "A & B" and "A and B" into names.

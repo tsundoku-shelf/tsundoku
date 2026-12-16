@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Docker: the container no longer runs Tsundoku as root. It starts as root only to set the owner of `/data`, then drops to the `tsundoku` user (`PUID`/`PGID`, default 1000/1000). The compose file adds `no-new-privileges` and `cap_drop: ALL`. **Upgrading:** `/data` is chowned automatically on the first start; set `PUID`/`PGID` to the owner of your library folders so managed libraries stay writable.
 - Calibre, MuPDF and other external tools run with a minimal environment (no `TSUNDOKU_*` settings or secrets) and, where `prlimit` is available, limits for file size, CPU time and (not for Calibre) address space.
 - Added a `.dockerignore` so local builds no longer copy `data/` and `secret.key` into image layers.
+- PDF rendering and covers are bounded: PDFs with more than 10000 pages are refused, pages are rendered in chunks of 50 with a 2 GiB disk budget and both width and height limits, and the output of `mutool show` is capped.
 
 ### Fixed
 

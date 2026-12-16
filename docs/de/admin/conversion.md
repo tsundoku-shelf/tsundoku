@@ -17,6 +17,8 @@ Das **Bibliotheksformat** bestimmt, in was Dateien umgewandelt werden:
 
 **PDF-Bücher auch konvertieren** / **PDFs auch in CBZ umwandeln** ist standardmäßig aus. PDF zu EPUB liefert oft schlechte Ergebnisse; PDF zu CBZ rendert die Seiten als Bilder, was zu gescannten Comics passt.
 
+Zum Schutz des Servers werden PDFs mit mehr als 10000 Seiten nicht konvertiert, und eine Konvertierung wird abgebrochen, wenn die gerenderten Seiten mehr als 2 GiB Speicherplatz brauchen würden.
+
 Für die Konvertierung brauchst du die Werkzeuge aus dem Docker-Image (Calibre, MuPDF); fehlt eines, scheitert der Auftrag mit einer klaren Meldung. Zwei Umgebungsvariablen steuern sie: `TSUNDOKU_CONVERT_WORKERS` (parallele Konvertierungen, Standard 1) und `TSUNDOKU_CONVERT_TIMEOUT` (Standard 10 Minuten pro Werkzeuglauf), siehe [Konfiguration](configuration.md#konvertierung).
 
 Konvertiert wird, wenn:
