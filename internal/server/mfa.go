@@ -189,6 +189,11 @@ func (a *authAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		throttled(w, wait)
 		return
 	}
+	// Reserve the attempt before verifying, so parallel requests cannot exceed the limit.
+	if !a.ceremonies.Attempt(id, auth.CeremonyMFA) {
+		writeErrorCode(w, http.StatusUnauthorized, "mfa_expired", "the sign-in expired, please enter your password again")
+		return
+	}
 	var ok bool
 	var err error
 	switch in.Method {
@@ -210,7 +215,6 @@ func (a *authAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		slog.Warn("second factor failed", "user", logsafe.String(u.Username), "method", logsafe.String(in.Method), "ip", remoteIP(r))
 		a.guard.Fail(u.Username)
-		a.ceremonies.Fail(id)
 		writeErrorCode(w, http.StatusUnauthorized, "invalid_code", "invalid code")
 		return
 	}
@@ -244,9 +248,17 @@ func (a *authAPI) loginMFAPasskeyFinish(w http.ResponseWriter, r *http.Request) 
 	if c == nil {
 		return
 	}
+	if wait := a.guard.Check(u.Username, remoteIP(r)); wait > 0 {
+		throttled(w, wait)
+		return
+	}
 	session := a.ceremonies.TakeWebAuthn(id) // one answer per challenge
 	if session == nil {
 		writeError(w, http.StatusBadRequest, "start the passkey step first")
+		return
+	}
+	if !a.ceremonies.Attempt(id, auth.CeremonyMFA) {
+		writeErrorCode(w, http.StatusUnauthorized, "mfa_expired", "the sign-in expired, please enter your password again")
 		return
 	}
 	wa, wu, ok := a.rpAndUser(w, r, u)
@@ -260,7 +272,6 @@ func (a *authAPI) loginMFAPasskeyFinish(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		slog.Warn("passkey as second factor failed", "user", u.Username, "ip", remoteIP(r), "err", err)
 		a.guard.Fail(u.Username)
-		a.ceremonies.Fail(id)
 		writeErrorCode(w, http.StatusUnauthorized, "invalid_passkey", "the passkey could not be verified")
 		return
 	}

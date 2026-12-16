@@ -1,7 +1,11 @@
 package auth
 
 import (
+	"context"
+	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -162,5 +166,72 @@ func TestTOTP(t *testing.T) {
 	}
 	if uri := totpURI(secret, "jens"); !strings.HasPrefix(uri, "otpauth://totp/Tsundoku:jens?") || !strings.Contains(uri, "issuer=Tsundoku") {
 		t.Errorf("uri %s", uri)
+	}
+}
+
+func TestCeremonyAttemptsAreCapped(t *testing.T) {
+	cs := &Ceremonies{}
+	id := cs.Start(&Ceremony{Kind: CeremonyMFA, UserID: 1})
+	for i := range maxCeremonyAttempts {
+		if !cs.Attempt(id, CeremonyMFA) {
+			t.Fatalf("attempt %d refused", i)
+		}
+	}
+	if cs.Attempt(id, CeremonyMFA) {
+		t.Error("attempt beyond the limit allowed")
+	}
+	if cs.Get(id, CeremonyMFA) != nil {
+		t.Error("ceremony still pending after the limit")
+	}
+
+	// Concurrent attempts never get more than the limit.
+	id = cs.Start(&Ceremony{Kind: CeremonyMFA, UserID: 1})
+	var granted atomic.Int32
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if cs.Attempt(id, CeremonyMFA) {
+				granted.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if granted.Load() != maxCeremonyAttempts {
+		t.Errorf("granted %d attempts, want %d", granted.Load(), maxCeremonyAttempts)
+	}
+}
+
+func TestLoginKeepsFailuresUntilSucceed(t *testing.T) {
+	conn, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	s := &Store{DB: conn}
+	ctx := context.Background()
+	if _, err := s.CreateUser(ctx, NewUser{Username: "alice", Password: "correct horse battery", Role: RoleAdmin}); err != nil {
+		t.Fatal(err)
+	}
+	g := NewGuard()
+	g.IPBurst = 1000
+	for range 5 {
+		g.Fail("alice") // e.g. wrong second factors
+	}
+	// A correct password alone does not clear them ...
+	if _, err := s.Login(ctx, g, "alice", "correct horse battery", "1.1.1.1"); err != nil {
+		t.Fatal(err)
+	}
+	g.Fail("alice")
+	_, err = s.Login(ctx, g, "alice", "correct horse battery", "1.1.1.1")
+	var te *ThrottledError
+	if !errors.As(err, &te) {
+		t.Fatalf("want ThrottledError, got %v", err)
+	}
+	// ... only Succeed does.
+	g.Succeed("alice")
+	if _, err := s.Login(ctx, g, "alice", "correct horse battery", "1.1.1.1"); err != nil {
+		t.Fatal(err)
 	}
 }
