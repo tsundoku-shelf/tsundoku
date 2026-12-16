@@ -33,15 +33,24 @@ import (
 const (
 	maxLocatorBytes  = 2048
 	maxSettingsBytes = 16 << 10
-	maxPageBytes     = 64 << 20 // larger page images are skipped
+	maxPageBytes     = media.MaxPageBytes // larger page images are skipped
 	// pageCacheLimit bounds <dataDir>/cache/pages; least recently used books go first.
 	pageCacheLimit = 2 << 30
 	// openArchives is how many CBZ files stay open for fast page turning.
 	openArchives = 8
-	// extractBatch is how many pages of a RAR/7z are held in memory at once while extracting.
+	// extractBatch is how many pages of a RAR/7z are held in memory at once while extracting, at most.
 	extractBatch = 48
 	// pageThumbWidth is the width of the thumbnails for the reader's page strip.
 	pageThumbWidth = 160
+)
+
+// Limits for extracting a RAR/7z into the page cache. Variables so tests can lower them.
+var (
+	// extractBatchBytes bounds the page bytes held in memory at once.
+	extractBatchBytes int64 = media.DefaultBatchBytes
+	// extractMaxBytes and extractMaxPages bound what one book may unpack to on disk.
+	extractMaxBytes int64 = 2 << 30
+	extractMaxPages       = 10000
 )
 
 // readerAPI serves book files, comic pages, reading progress and reader settings.
@@ -284,22 +293,25 @@ func (a *readerAPI) build(b readerBook, st os.FileInfo) (*pageMeta, error) {
 	}()
 
 	if m.Extracted {
-		for start := 0; start < len(names); start += extractBatch {
-			end := min(start+extractBatch, len(names))
-			files, err := arch.ReadFiles(names[start:end], maxPageBytes)
-			if err != nil && len(files) == 0 {
-				return nil, err
+		if len(names) > extractMaxPages {
+			return nil, fmt.Errorf("too many pages (%d, limit %d)", len(names), extractMaxPages)
+		}
+		index := make(map[string]int, len(names))
+		for i, n := range names {
+			index[n] = i
+		}
+		var total int64
+		_, err := media.ReadEach(arch, names, maxPageBytes, extractBatchBytes, extractBatch, func(n string, data []byte) error {
+			total += int64(len(data))
+			if total > extractMaxBytes {
+				return fmt.Errorf("archive unpacks to more than %d MiB", extractMaxBytes>>20)
 			}
-			for i := start; i < end; i++ {
-				data, have := files[names[i]]
-				if !have {
-					continue
-				}
-				m.Pages[i] = dimsOf(data)
-				if err := os.WriteFile(filepath.Join(tmp, pageFile(i+1)), data, 0o644); err != nil {
-					return nil, err
-				}
-			}
+			i := index[n]
+			m.Pages[i] = dimsOf(data)
+			return os.WriteFile(filepath.Join(tmp, pageFile(i+1)), data, 0o644)
+		})
+		if err != nil {
+			return nil, err
 		}
 	} else {
 		// ZIP: read the page headers with a few workers.

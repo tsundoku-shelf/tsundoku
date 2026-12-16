@@ -22,6 +22,11 @@ type Archive interface {
 	// RAR archives are read sequentially, so asking for several files at once is much cheaper
 	// than asking one by one.
 	ReadFiles(names []string, limit int64) (map[string][]byte, error)
+	// ReadFilesBudget is ReadFiles with a memory budget: it stops reading once the files read so far add
+	// up to budget bytes (budget <= 0 means no budget). At least one readable file is always returned if
+	// there is one. Names that were neither returned nor skipped as too large are left for another call;
+	// a call that returns nothing means that all remaining names are unreadable.
+	ReadFilesBudget(names []string, limit, budget int64) (map[string][]byte, error)
 	Close() error
 }
 
@@ -71,8 +76,16 @@ func (a *zipArchive) Names() []string { return a.names }
 func (a *zipArchive) Close() error    { return a.rc.Close() }
 
 func (a *zipArchive) ReadFiles(names []string, limit int64) (map[string][]byte, error) {
+	return a.ReadFilesBudget(names, limit, 0)
+}
+
+func (a *zipArchive) ReadFilesBudget(names []string, limit, budget int64) (map[string][]byte, error) {
 	out := make(map[string][]byte, len(names))
+	var total int64
 	for _, n := range names {
+		if budget > 0 && total >= budget {
+			break
+		}
 		f, ok := a.files[n]
 		if !ok || int64(f.UncompressedSize64) > limit {
 			continue
@@ -82,6 +95,7 @@ func (a *zipArchive) ReadFiles(names []string, limit int64) (map[string][]byte, 
 			return out, fmt.Errorf("%s: %w", n, err)
 		}
 		out[n] = data
+		total += int64(len(data))
 	}
 	return out, nil
 }
@@ -120,6 +134,10 @@ func (a *rarArchive) Names() []string { return a.names }
 func (a *rarArchive) Close() error    { return nil }
 
 func (a *rarArchive) ReadFiles(names []string, limit int64) (map[string][]byte, error) {
+	return a.ReadFilesBudget(names, limit, 0)
+}
+
+func (a *rarArchive) ReadFilesBudget(names []string, limit, budget int64) (map[string][]byte, error) {
 	want := make(map[string]bool, len(names))
 	for _, n := range names {
 		want[n] = true
@@ -133,7 +151,8 @@ func (a *rarArchive) ReadFiles(names []string, limit int64) (map[string][]byte, 
 		return nil, err
 	}
 	defer r.Close()
-	for len(out) < len(want) {
+	var total int64
+	for len(out) < len(want) && (budget <= 0 || total < budget) {
 		h, err := r.Next()
 		if errors.Is(err, io.EOF) {
 			break
@@ -149,6 +168,7 @@ func (a *rarArchive) ReadFiles(names []string, limit int64) (map[string][]byte, 
 			return out, fmt.Errorf("%s: %w", h.Name, err)
 		}
 		out[h.Name] = data
+		total += int64(len(data))
 	}
 	return out, nil
 }
@@ -181,8 +201,16 @@ func (a *sevenZipArchive) Names() []string { return a.names }
 func (a *sevenZipArchive) Close() error    { return a.rc.Close() }
 
 func (a *sevenZipArchive) ReadFiles(names []string, limit int64) (map[string][]byte, error) {
+	return a.ReadFilesBudget(names, limit, 0)
+}
+
+func (a *sevenZipArchive) ReadFilesBudget(names []string, limit, budget int64) (map[string][]byte, error) {
 	out := make(map[string][]byte, len(names))
+	var total int64
 	for _, n := range names {
+		if budget > 0 && total >= budget {
+			break
+		}
 		f, ok := a.files[n]
 		if !ok || int64(f.UncompressedSize) > limit {
 			continue
@@ -197,11 +225,61 @@ func (a *sevenZipArchive) ReadFiles(names []string, limit int64) (map[string][]b
 			return out, fmt.Errorf("%s: %w", n, err)
 		}
 		out[n] = data
+		total += int64(len(data))
 	}
 	return out, nil
 }
 
 // ---- helpers ----
+
+// DefaultBatchBytes is the usual memory budget for reading pages from an archive in batches.
+const DefaultBatchBytes = 256 << 20
+
+// MaxPageBytes is the largest single page image taken out of a comic archive.
+const MaxPageBytes = 64 << 20
+
+// ReadEach reads the named files in batches of at most maxFiles files and about batchBytes bytes
+// (whichever is reached first) and hands each file to fn, in the order of names as far as the archive
+// allows (RAR archives deliver in archive order). Only one batch is in memory at a time. Files larger
+// than limit are not passed to fn but returned in skipped. fn's error aborts the reading.
+func ReadEach(a Archive, names []string, limit, batchBytes int64, maxFiles int, fn func(name string, data []byte) error) (skipped []string, err error) {
+	if maxFiles <= 0 {
+		maxFiles = len(names)
+	}
+	pending := names
+	for len(pending) > 0 {
+		batch := pending[:min(maxFiles, len(pending))]
+		files, err := a.ReadFilesBudget(batch, limit, batchBytes)
+		if err != nil && len(files) == 0 {
+			return skipped, err
+		}
+		if len(files) == 0 {
+			// Nothing readable is left in this batch: all of it is too large or missing.
+			skipped = append(skipped, batch...)
+			pending = pending[len(batch):]
+			continue
+		}
+		rest := make([]string, 0, len(pending))
+		for _, n := range pending {
+			data, ok := files[n]
+			if !ok {
+				rest = append(rest, n)
+				continue
+			}
+			delete(files, n)
+			if err := fn(n, data); err != nil {
+				return skipped, err
+			}
+		}
+		if err != nil {
+			return skipped, err
+		}
+		// Names outside the batch were not requested; those inside it that came back empty-handed are
+		// retried with the next batch, which is cheap for ZIP and 7z and one more pass for RAR.
+		pending = rest
+	}
+	return skipped, nil
+}
 
 // sniffArchive looks at the first bytes of the file to find the real archive type.
 func sniffArchive(p string, fallback Format) Format {
