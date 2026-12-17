@@ -23,7 +23,13 @@ Die Systemleisten (Status- und Navigationsleiste) folgen deinem Tsundoku-Theme u
 
 ## Server wechseln
 
-Halte das App-Symbol auf dem Startbildschirm gedrückt und wähle **Server wechseln**. Gib dann die neue Adresse ein.
+Öffne in Tsundoku **Konto** und dann **Android-App** und tippe auf **Server wechseln**. Auf der Anmeldeseite tippst du stattdessen auf **Anderen Server verwenden**, zum Beispiel wenn die Adresse falsch war. Die App wechselt kurz zu ihrem eigenen Bildschirm, wo du die neue Adresse eingibst.
+
+Du kannst auch das App-Symbol auf dem Startbildschirm gedrückt halten und **Server wechseln** wählen.
+
+## Nach Updates suchen
+
+Öffne **Konto**, dann **Android-App**, und tippe auf **Nach Updates suchen**. In der Google-Play-Version öffnet das die Seite der App im Play Store. Du kannst auch das App-Symbol gedrückt halten und **Nach Updates suchen** wählen.
 
 ## Wenn oben die Adressleiste erscheint
 
