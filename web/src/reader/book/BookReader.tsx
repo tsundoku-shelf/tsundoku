@@ -429,7 +429,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
           label={t('reader.settings.title')}
           top={<SettingsHeader api={settings} />}
         >
-          <BookSettingsPanel api={settings} ink={ink} bookLang={ctl.bookLang()} phone canColumns={false} canGutter essentials={!panelFull} onMore={() => setPanelFull(true)} />
+          <BookSettingsPanel api={settings} ink={ink} bookLang={ctl.bookLang()} phone canColumns={false} canGutter />
         </Sheet>
       )}
       <TocDrawer

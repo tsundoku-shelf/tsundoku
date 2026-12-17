@@ -118,7 +118,7 @@ Drawn on the design canvas, page "Reader": `HandyBuch` (Paper) and `HandyBuchTus
   with page and chapter. Both bars respect the safe areas (notch, home indicator).
 - **Bottom sheet for display settings.** Opens at half height (~440 px) so the text above
   reflows live as settings change; drag the handle (or the header) between half, full and
-  closed with velocity-based snapping, or tap the handle / "All settings" to expand.
+  closed with velocity-based snapping, or tap the handle to expand, or scroll the half-height sheet down and it grows to full height.
   - Header: title and the scope switch ("All books / Only this one").
   - Half height: size (A− / value / A+) and line spacing side by side (both 44 px), paper
     swatches and fonts as horizontally scrolling rows.

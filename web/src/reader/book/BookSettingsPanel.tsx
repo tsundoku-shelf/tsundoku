@@ -21,9 +21,9 @@ type Picking = 'paper' | 'ink' | 'desk' | null
 
 /**
  * Display settings of reflowable books, with the choice where a change applies. The side panel of the
- * wide layout and the phone sheet use the same content; the sheet at half height shows the essentials.
+ * wide layout and the phone sheet use the same content; the phone sheet scrolls through all of it.
  */
-export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, essentials, onMore, phone }: { api: ReaderSettingsApi<BookSettings>; ink: boolean; bookLang: string; canColumns: boolean; canGutter: boolean; essentials?: boolean; onMore?: () => void; phone?: boolean }) {
+export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, phone }: { api: ReaderSettingsApi<BookSettings>; ink: boolean; bookLang: string; canColumns: boolean; canGutter: boolean; phone?: boolean }) {
   const { t, i18n } = useTranslation()
   const [picking, setPicking] = useState<Picking>(null)
   const s = api.values
@@ -49,7 +49,7 @@ export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, e
   const [fade, setFade] = useState('end')
   useEffect(() => {
     const el = strip.current
-    if (!el || !essentials) return
+    if (!el || !phone) return
     const update = () => {
       const more = el.scrollWidth - el.clientWidth
       const next = more <= 2 ? 'none' : el.scrollLeft <= 2 ? 'end' : el.scrollLeft >= more - 2 ? 'start' : 'both'
@@ -63,12 +63,12 @@ export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, e
       el.removeEventListener('scroll', update)
       ro.disconnect()
     }
-  }, [essentials])
+  }, [phone])
   const toggle = (which: Exclude<Picking, null>) => setPicking((p) => (p === which ? null : which))
 
   return (
     <div className="rd-panel">
-      {!essentials && !phone && (
+      {!phone && (
         <Section label={t('reader.scope.label')}>
           <ScopeSeg label={t('reader.scope.label')} value={api.scope} onChange={api.setScope} options={scopes} />
           {api.overridden[api.scope] && (
@@ -80,7 +80,7 @@ export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, e
       )}
 
       <Section label={t('reader.book.font.label')} value={t(`reader.book.font.${s.font}`)}>
-        <div ref={strip} className={essentials ? 'rd-fonts scroll' : 'rd-fonts'} data-fade={essentials ? fade : undefined}>
+        <div ref={strip} className={phone ? 'rd-fonts scroll' : 'rd-fonts'} data-fade={phone ? fade : undefined}>
           {FONTS.map((f) => (
             <button key={f} type="button" className="rd-font" aria-pressed={s.font === f} aria-label={t(`reader.book.font.${f}`)} title={t(`reader.book.font.${f}`)} onClick={() => set({ font: f })}>
               <span className="aa" style={{ fontFamily: FONT_DEFS[f].family || 'Georgia, serif' }}>Aa</span>
@@ -158,7 +158,6 @@ export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, e
         {picking === 'desk' && <ColorPicker value={s.customDesk} onChange={(customDesk) => set({ desk: 'custom', customDesk })} onDone={() => setPicking(null)} />}
       </Section>
 
-      {!essentials && (
       <Section label={t('reader.book.ink.label')} value={t(`reader.book.ink.${s.ink}`).replace(/ \(.*\)$/, '')}>
         <div className="rd-papers">
           <button type="button" className="rd-paper rd-auto" aria-pressed={s.ink === 'auto'} title={t('reader.book.ink.auto')} aria-label={t('reader.book.ink.auto')} style={{ background: current.bg, color: current.fg }} onClick={() => set({ ink: 'auto' })}>
@@ -187,13 +186,8 @@ export function BookSettingsPanel({ api, ink, bookLang, canColumns, canGutter, e
         </div>
         {picking === 'ink' && <ColorPicker value={s.customInk} onChange={(customInk) => set({ ink: 'custom', customInk })} onDone={() => setPicking(null)} />}
       </Section>
-      )}
 
-      {essentials ? (
-        <button type="button" className="btn rd-more" onClick={onMore}>
-          {t('reader.book.phone.allSettings')}
-        </button>
-      ) : (
+      {(
         <>
           <Seg
             label={t('reader.book.spacing.label')}

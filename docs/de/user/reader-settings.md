@@ -7,7 +7,7 @@ Schriften, Farben, Ränder, Leserichtung: Der Reader passt sich dir an. Diese Se
 1. Öffne ein Buch und blende die Leisten ein (in die Mitte der Seite tippen oder `M` drücken).
 2. Wähle in der oberen Leiste **Ansicht anpassen**. Auf dem Handy wählst du in der unteren Leiste **Darstellung** (Bücher) oder **Ansicht** (Comics und Manga).
 
-Auf einem breiten Bildschirm öffnen sich die Einstellungen in einem Seitenfeld, und die Seite ändert sich live, während du sie anpasst. Auf dem Handy öffnen sie sich als Blatt von unten in halber Höhe, sodass die Seite darüber sichtbar bleibt. Zieh den Griff nach oben für die ganze Liste; bei Büchern zieht **Alle Einstellungen** das Blatt auf.
+Auf einem breiten Bildschirm öffnen sich die Einstellungen in einem Seitenfeld, und die Seite ändert sich live, während du sie anpasst. Auf dem Handy öffnen sie sich als Blatt von unten in halber Höhe, sodass die Seite darüber sichtbar bleibt. Scrolle nach unten oder zieh den Griff nach oben für die übrigen Einstellungen; beim Scrollen wächst das Blatt auf volle Höhe.
 
 Änderungen werden automatisch in deinem Konto gespeichert und gelten auf allen deinen Geräten.
 
@@ -59,7 +59,7 @@ Für EPUB, MOBI und AZW3. Die Einstellungen erscheinen in dieser Reihenfolge.
 
 Bei **Eigene Farbe** öffnet sich eine Farbauswahl: Wähle Sättigung und Helligkeit, den Farbton oder gib einen Hex-Wert ein, dann **Fertig**. Farben, die du zuletzt benutzt hast, bietet **Zuletzt** an.
 
-Auf dem Handy zeigt das Blatt in halber Höhe das Wichtigste (Schrift, Größe, Dunkelmodus, Papier und Hintergrund), und **Alle Einstellungen** ergänzt den Rest.
+Auf dem Handy zeigt das Blatt in halber Höhe zuerst Schrift, Größe, Dunkelmodus, Papier und Hintergrund; weiter unten erreichst du den Rest durch Scrollen.
 
 ## Manga und Comics
 
