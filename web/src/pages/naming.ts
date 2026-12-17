@@ -77,14 +77,13 @@ export function initialFiles(library: Library | null, kind: MediaKind, label: La
 }
 
 /** The request fields for a draft. Standard (or an empty field) is sent as "". */
-export function filesBody(f: FilesDraft, label: Label, kind: MediaKind) {
+export function filesBody(f: FilesDraft, label: Label) {
   const custom = f.naming === 'custom'
   return {
     convert_pdf: f.convertPdf,
     originals_keep_days: Number(f.keep),
     naming_template: custom ? toCanonical(f.withSeries, label) : '',
     naming_template_noseries: custom ? toCanonical(f.noSeries, label) : '',
-    ...(kind === 'book' ? { naming_author: f.author } : {}),
   }
 }
 

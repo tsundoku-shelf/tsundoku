@@ -151,3 +151,34 @@ func TestFoldToken(t *testing.T) {
 		}
 	}
 }
+
+func TestOrderKey(t *testing.T) {
+	same := [][]string{
+		{"Stephen King", "King, Stephen", "KING Stephen", "stephen  king", "King; Stephen"},
+		{"J. R. R. Tolkien", "Tolkien, J.R.R.", "J.R.R. Tolkien"},
+		{"Furudate Haruichi", "Haruichi Furudate", "FURUDATE, Haruichi"},
+		{"Marc-Uwe Kling", "Kling, Marc Uwe"},
+		{"Éric Müller", "MÜLLER, éric"},
+	}
+	for _, g := range same {
+		for _, n := range g[1:] {
+			if OrderKey(g[0]) != OrderKey(n) || OrderKey(n) == "" {
+				t.Errorf("%q and %q: %q vs %q", g[0], n, OrderKey(g[0]), OrderKey(n))
+			}
+		}
+	}
+	for _, p := range [][2]string{
+		{"José Saramago", "Jose Saramago"}, // accents only make a suggestion
+		{"Hans Müller", "Hans Mueller"},
+		{"Stephen King", "King"},
+		{"Stephen King", "Stephen Kind"},
+		{"Tolkien", "Tolkien, J. R. R."},
+	} {
+		if OrderKey(p[0]) == OrderKey(p[1]) {
+			t.Errorf("%q and %q must differ", p[0], p[1])
+		}
+	}
+	if OrderKey("Tolkien") != OrderKey("TOLKIEN") || OrderKey("...") != "" {
+		t.Error("single word or no letters")
+	}
+}

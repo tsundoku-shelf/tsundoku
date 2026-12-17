@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type MediaKind, type NamingPreview, type TemplateError } from '../api'
+import { api, type AuthorOrder, type MediaKind, type NamingPreview, type TemplateError } from '../api'
 import { Select } from '../components/Select'
 import { segStyle } from '../components/seg'
 import { insertion, toCanonical, toLocal, tokensFor, type FilesDraft, type TokenId } from './naming'
@@ -25,7 +25,7 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
       api<NamingPreview>('POST', `/libraries/${libraryId}/naming/preview`, {
         naming_template: f.naming === 'custom' ? toCanonical(f.withSeries, (id) => t(`libraries.tokens.${id}`)) : '',
         naming_template_noseries: f.naming === 'custom' ? toCanonical(f.noSeries, (id) => t(`libraries.tokens.${id}`)) : '',
-        ...(kind === 'book' ? { naming_author: f.author } : {}),
+        naming_author: f.author,
       }).then(
         (p) => {
           if (stale) return
@@ -116,23 +116,6 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
         {f.naming === 'std' && <span className="row-hint">{t(`libraries.naming.stdHint.${kind}`)}</span>}
       </div>
 
-      {kind === 'book' && (
-        <div className="cv-field">
-          <span className="row-title" id="cv-author">
-            {t('libraries.naming.author.title')}
-          </span>
-          <div className="seg" style={segStyle(2, f.author === 'natural' ? 0 : 1)} role="group" aria-labelledby="cv-author">
-            <button type="button" aria-pressed={f.author === 'natural'} onClick={() => onChange({ author: 'natural' })}>
-              {t('libraries.naming.author.natural')}
-            </button>
-            <button type="button" aria-pressed={f.author === 'sorted'} onClick={() => onChange({ author: 'sorted' })}>
-              {t('libraries.naming.author.sorted')}
-            </button>
-          </div>
-          <span className="row-hint">{t('libraries.naming.author.hint')}</span>
-        </div>
-      )}
-
       {f.naming === 'std' && kind === 'book' && previewBlock}
 
       {f.naming === 'custom' && (
@@ -161,5 +144,26 @@ export function FilesSettings({ kind, libraryId, value: f, onChange }: { kind: M
         </div>
       )}
     </>
+  )
+}
+
+/** How the library writes author names: in its lists and, when managed, in file and folder names. Every library has it. */
+export function AuthorOrderField({ value, onChange }: { value: AuthorOrder; onChange: (v: AuthorOrder) => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="cv-field">
+      <span className="row-title" id="cv-author">
+        {t('libraries.naming.author.title')}
+      </span>
+      <div className="seg" style={segStyle(2, value === 'natural' ? 0 : 1)} role="group" aria-labelledby="cv-author">
+        <button type="button" aria-pressed={value === 'natural'} onClick={() => onChange('natural')}>
+          {t('libraries.naming.author.natural')}
+        </button>
+        <button type="button" aria-pressed={value === 'sorted'} onClick={() => onChange('sorted')}>
+          {t('libraries.naming.author.sorted')}
+        </button>
+      </div>
+      <span className="row-hint">{t('libraries.naming.author.hint')}</span>
+    </div>
   )
 }

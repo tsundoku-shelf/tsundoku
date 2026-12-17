@@ -11,6 +11,6 @@ export function neighbours(list: Book[], id: number) {
 /** "Volume 3 · Series · Authors" */
 export function bookMeta(book: Book, t: TFunction) {
   const number = volumeNumber(book.number)
-  const authors = book.authors.map((a) => a.name).join(', ')
+  const authors = book.authors.map((a) => a.display_name || a.name).join(', ')
   return [number && t('book.volume', { n: number }), book.series_title, authors].filter(Boolean).join(' · ')
 }

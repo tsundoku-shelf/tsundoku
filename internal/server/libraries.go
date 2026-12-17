@@ -100,7 +100,7 @@ type libraryJSON struct {
 	NamingTemplate         *string `json:"naming_template"`
 	NamingTemplateNoSeries *string `json:"naming_template_noseries"`
 	// NamingAuthor is how {author} and the standard author folder are written: "natural" (J. R. R.
-	// Tolkien) or "sorted" (Tolkien, J. R. R.). Only book libraries use it; others always say "natural".
+	// Tolkien) or "sorted" (Tolkien, J. R. R.). It also is how the library shows author names.
 	NamingAuthor string           `json:"naming_author"`
 	Organise     *organise.Status `json:"organise,omitempty"` // only while an organise runs
 	// Conversions counts the open conversion jobs of a managed library (the history page links to them).
@@ -185,7 +185,7 @@ func librarySelect(u *auth.User) (string, []any) {
 	q := `
 	SELECT l.id, l.name, l.root_path, l.kind, l.mode, l.target_format, l.last_scan_at, l.writeback,
 	       l.convert_pdf, l.originals_keep_days, l.naming_template, l.naming_template_noseries,
-	       CASE WHEN l.kind = 'book' THEN l.naming_author ELSE 'natural' END,
+	       l.naming_author,
 	       (SELECT COUNT(*) FROM series s WHERE s.library_id = l.id AND ` + sv + `),
 	       (SELECT COUNT(*) FROM books b WHERE b.library_id = l.id AND ` + bv + `),
 	       EXISTS (SELECT 1 FROM book_authors ba JOIN books b2 ON b2.id = ba.book_id WHERE b2.library_id = l.id)
@@ -516,7 +516,7 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	authorOrder := library.AuthorNatural
-	if in.NamingAuthor != nil && in.Kind == "book" {
+	if in.NamingAuthor != nil {
 		authorOrder = *in.NamingAuthor
 	}
 	paths, status, msg := a.checkPaths(r.Context(), in.Paths, 0)
@@ -698,7 +698,7 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	if in.NamingNoSer != nil {
 		exec(`UPDATE libraries SET naming_template_noseries = ? WHERE id = ?`, nullIfEmpty(naming[1]), id)
 	}
-	if in.NamingAuthor != nil && kind == "book" {
+	if in.NamingAuthor != nil {
 		exec(`UPDATE libraries SET naming_author = ? WHERE id = ?`, *in.NamingAuthor, id)
 	}
 	if pathsChanged && err == nil {
@@ -836,7 +836,7 @@ type seriesJSON struct {
 	LibraryID        int64   `json:"library_id"`
 	Title            string  `json:"title"`
 	SortTitle        *string `json:"sort_title"`
-	Author           *string `json:"author"`
+	Author           *string `json:"author"`    // as the library writes author names (naming_author)
 	AuthorID         *int64  `json:"author_id"` // the author the series is filed under; its name links to the author page
 	Year             *int    `json:"year"`
 	Publisher        *string `json:"publisher"`
@@ -879,15 +879,22 @@ const seriesSelect = `
 	       s.reading_direction, s.age_rating, s.total_volumes, s.summary,
 	       (SELECT COUNT(*) FROM books b WHERE b.series_id = s.id), s.banner_version, s.banner_source,
 	       s.banner_focus_x, s.banner_focus_y, s.banner_aspect,
-	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id), s.author_id
+	       (SELECT sl.kind FROM libraries sl WHERE sl.id = s.library_id), s.author_id,
+	       a.sort_name, (SELECT sl.naming_author FROM libraries sl WHERE sl.id = s.library_id)
 	FROM series s LEFT JOIN authors a ON a.id = s.author_id`
 
 func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	var s seriesJSON
 	var fx, fy, fa sql.NullFloat64
+	var authorSort, order sql.NullString
 	err := row.Scan(&s.ID, &s.LibraryID, &s.Title, &s.SortTitle, &s.Author, &s.Year, &s.Publisher,
 		&s.Status, &s.Language, &s.ReadingDirection, &s.AgeRating, &s.TotalVolumes, &s.Summary, &s.BookCount, &s.Banner, &s.BannerSource,
-		&fx, &fy, &fa, &s.LibraryKind, &s.AuthorID)
+		&fx, &fy, &fa, &s.LibraryKind, &s.AuthorID, &authorSort, &order)
+	if s.Author != nil {
+		// The author is shown the way the library of the series writes names.
+		d := library.AuthorName(*s.Author, authorSort.String, order.String)
+		s.Author = &d
+	}
 	if fx.Valid && fy.Valid && fa.Valid && fa.Float64 > 0 && s.Banner > 0 {
 		s.BannerFocus = []float64{math.Round(fx.Float64*1000) / 1000, math.Round(fy.Float64*1000) / 1000}
 		s.BannerAspect = math.Round(fa.Float64*1000) / 1000
@@ -1052,7 +1059,9 @@ type progressJSON struct {
 type authorJSON struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	Role string `json:"role"`
+	// DisplayName is the name as the library of the book writes author names (naming_author); Name is the stored one.
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
 }
 
 // unixUpdated is books.updated_at in unix seconds: the version of a book's cover URL (see bookCoverURL).
@@ -1102,7 +1111,8 @@ func (a *libraryAPI) authorsOf(r *http.Request, books []bookJSON) error {
 			args[i] = b.ID
 		}
 		rows, err := a.db.QueryContext(r.Context(), `
-		SELECT ba.book_id, a.id, a.name, ba.role FROM book_authors ba JOIN authors a ON a.id = ba.author_id
+		SELECT ba.book_id, a.id, a.name, ba.role, a.sort_name, (SELECT l.naming_author FROM books b JOIN libraries l ON l.id = b.library_id WHERE b.id = ba.book_id)
+		FROM book_authors ba JOIN authors a ON a.id = ba.author_id
 		WHERE ba.book_id IN (`+ph+`) ORDER BY ba.rowid`, args...)
 		if err != nil {
 			return err
@@ -1110,10 +1120,12 @@ func (a *libraryAPI) authorsOf(r *http.Request, books []bookJSON) error {
 		for rows.Next() {
 			var bookID int64
 			var au authorJSON
-			if err := rows.Scan(&bookID, &au.ID, &au.Name, &au.Role); err != nil {
+			var sort, order sql.NullString
+			if err := rows.Scan(&bookID, &au.ID, &au.Name, &au.Role, &sort, &order); err != nil {
 				rows.Close()
 				return err
 			}
+			au.DisplayName = library.AuthorName(au.Name, sort.String, order.String)
 			i := idx[bookID]
 			books[i].Authors = append(books[i].Authors, au)
 		}

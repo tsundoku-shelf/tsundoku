@@ -6,7 +6,7 @@ import { api, ApiError, type FsListing, type Library, type MediaKind, type Metad
 import { CloseIcon, TickIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { errorText } from './errors'
-import { FilesSettings } from './FilesSettings'
+import { AuthorOrderField, FilesSettings } from './FilesSettings'
 import { filesBody, initialFiles, type FilesDraft, type TokenId } from './naming'
 import { AlertIcon, ChevronIcon, FolderIcon, FolderPlusIcon, KindIcon, ModeIcon, RescanIcon } from './libraryIcons'
 
@@ -65,8 +65,9 @@ export function LibrarySheet(props: {
     mode: d.mode,
     paths: d.folders,
     target_format: d.mode === 'managed' ? d.format : '',
+    naming_author: d.files.author, // every library has it: it also decides how author names are shown
     // Conversion and naming settings only mean something for managed libraries; the others keep what they have.
-    ...(d.mode === 'managed' ? filesBody(d.files, label, d.kind) : {}),
+    ...(d.mode === 'managed' ? filesBody(d.files, label) : {}),
   })
   const save = useMutation({
     mutationFn: async () => {
@@ -217,6 +218,10 @@ export function LibrarySheet(props: {
               </Tile>
             ))}
           </div>
+        </section>
+
+        <section className="sheet-sec">
+          <AuthorOrderField value={d.files.author} onChange={(author) => setD((x) => ({ ...x, files: { ...x.files, author } }))} />
         </section>
 
         {d.mode === 'managed' && (

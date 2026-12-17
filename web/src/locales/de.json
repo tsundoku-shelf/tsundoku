@@ -1944,10 +1944,10 @@
       "previewFailed": "Die Vorschau konnte nicht geladen werden.",
       "noName": "(kein Dateiname)",
       "author": {
-        "title": "Autor im Namen",
+        "title": "Autorennamen",
         "natural": "Vorname Nachname",
         "sorted": "Nachname, Vorname",
-        "hint": "Gilt für das Standardschema und für {Autor} in eigenen Schemata. {Autor sortiert} ist immer „Nachname, Vorname“."
+        "hint": "Gilt für die Anzeige in dieser Bibliothek und, beim Verwalten, für Datei- und Ordnernamen. Schreibweisen, die sich nur in der Reihenfolge unterscheiden, werden automatisch zusammengeführt."
       },
       "case": {
         "series": "mit Serie",

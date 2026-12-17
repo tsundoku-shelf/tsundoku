@@ -45,6 +45,18 @@ refreshes, author.nfo, author portraits) goes through `library.ResolveAuthor` / 
 which ask the aliases first. So a rescan of files that still say "FURUDATE Haruichi" files them under the merged
 author, in read-only libraries as well. The cleanup of authors without works keeps authors that have aliases.
 
+Spellings that only differ in word order ("Stephen King", "King, Stephen", "KING Stephen") are unified without a
+click. `library.OrderKey` is the lower-cased words of a name, without punctuation, sorted (accents are kept, so
+"José" and "Jose" stay a suggestion). `authors.order_key` and `author_aliases.order_key` (migration 0041) hold it.
+`FindOrCreateAuthor` files an unknown name with the same key under the existing author as a new alias, and
+`library.UnifyAuthorOrder` merges authors that already exist in two spellings (at startup and after every scan;
+it fills the NULL keys first). The survivor is the author with the most works (ties: lowest id); its name is a
+spelling without a comma, and its sort name, if not edited, a spelling with one comma. Nothing is written to files.
+
+The order a library shows author names in is its `naming_author` (see [conversion](conversion.md)): authors in
+book and series JSON carry `display_name` next to the stored `name`, and `series.author` is already in that order.
+The authors views of all libraries use "Last, First" only if every library of the author says so.
+
 All endpoints below need the librarian role, and the author must have a work the user can see. A librarian who does not have access to all libraries the author appears in gets 403 with `"code": "author_in_other_library"` (admins are exempt); `GET /authors/{id}` reports this as `can_edit`.
 
 - `PATCH /api/v1/authors/{id}` with any of `name`, `sort_name`, `biography`, `born`, `died`, `website` (empty

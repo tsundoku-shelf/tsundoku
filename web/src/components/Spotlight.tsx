@@ -26,7 +26,7 @@ export function Spotlight() {
   const pick = q.data
   if (!pick) return null // 204: nothing to suggest (or still loading)
   const { book, series } = pick
-  const authors = book.authors.map((a) => a.name).join(', ')
+  const authors = book.authors.map((a) => a.display_name || a.name).join(', ')
   const summary = (series?.summary || book.summary || '').trim()
   const meta = [book.format.toUpperCase(), book.year ?? series?.year].filter(Boolean).join(' · ')
 

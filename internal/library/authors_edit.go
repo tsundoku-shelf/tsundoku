@@ -159,10 +159,10 @@ func renameAuthor(ctx context.Context, tx *sql.Tx, id int64, old, name string) e
 	if _, err := tx.ExecContext(ctx, `DELETE FROM author_aliases WHERE author_id = ? AND (name = ? OR name = ?)`, id, old, name); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE authors SET name = ? WHERE id = ?`, name, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE authors SET name = ?, order_key = ? WHERE id = ?`, name, orNull(OrderKey(name)), id); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO author_aliases (name, author_id) VALUES (?, ?)`, old, id)
+	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO author_aliases (name, order_key, author_id) VALUES (?, ?, ?)`, old, orNull(OrderKey(old)), id)
 	return err
 }
 
@@ -283,7 +283,7 @@ func MergeAuthors(ctx context.Context, db *sql.DB, dataDir string, target int64,
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO author_aliases (name, author_id) VALUES (?, ?)`, src.name, target); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO author_aliases (name, order_key, author_id) VALUES (?, ?, ?)`, src.name, orNull(OrderKey(src.name)), target); err != nil {
 			return err
 		}
 

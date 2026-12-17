@@ -95,7 +95,7 @@ export default function Home({ user }: { user: User }) {
                       </span>
                       <span className="reading-text">
                         <span className="reading-title">{b.title}</span>
-                        <span className="muted small">{[b.authors.map((a) => a.name).join(', '), b.series_title].filter(Boolean).join(' · ')}</span>
+                        <span className="muted small">{[b.authors.map((a) => a.display_name || a.name).join(', '), b.series_title].filter(Boolean).join(' · ')}</span>
                         <span className="reading-progress">
                           <span className="bar" aria-hidden="true">
                             <span style={{ width: `${Math.round((b.progress?.percent ?? 0) * 100)}%` }} />
