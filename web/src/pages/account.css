@@ -145,6 +145,7 @@
 .ac-dialog h2 { margin: 0; font-size: 24px; font-weight: var(--title-weight); text-transform: var(--caps); }
 .ac-dialog p { margin: 0; }
 .ac-dform { display: grid; gap: 16px; }
+.ac-dform .status-note { margin: 0; }
 .ac-dialog-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .ac-dialog ol.codes { columns: 2; }
 

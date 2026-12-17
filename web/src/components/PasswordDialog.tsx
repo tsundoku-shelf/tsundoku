@@ -7,6 +7,7 @@ import { ApiError } from '../api'
 import { useAuth } from '../auth'
 import { isCancelled } from '../passkeys'
 import { errorText } from '../pages/errors'
+import { StatusNote } from './StatusNote'
 import { useModal } from './useModal'
 import '../pages/account.css'
 import '../pages/auth.css'
@@ -77,7 +78,7 @@ export function PasswordDialog<T>(props: {
           </>
         )}
         {err != null && !isCancelled(err) && (
-          <p className="error">
+          <StatusNote kind="error">
             {err instanceof ApiError && err.code === 'wrong_password'
               ? t('errors.currentPasswordWrong')
               : err instanceof ApiError && err.code === 'reauth_required'
@@ -85,7 +86,7 @@ export function PasswordDialog<T>(props: {
               : err instanceof ApiError && err.code === 'invalid_passkey'
                 ? t('errors.passkeyRegister')
                 : errorText(t, err)}
-          </p>
+          </StatusNote>
         )}
         <div className="ac-dialog-foot">
           <button type="button" className="ac-btn" onClick={props.onClose}>

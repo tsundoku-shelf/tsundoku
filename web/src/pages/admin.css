@@ -22,6 +22,7 @@
 .seg.stretch { display: grid; width: 100%; }
 .user-reset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .user-danger { display: flex; flex-wrap: wrap; gap: 10px; }
+.user-danger .status-note { flex-basis: 100%; margin: 0; }
 
 /* ---------- Metadata settings ---------- */
 .page-head-text .page-meta { max-width: 80ch; }
