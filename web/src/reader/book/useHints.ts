@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type DictionaryStatus } from '../../api'
+import { api, dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../../api'
 import { hintsReady } from './hints'
 
 /** Languages the offline dictionaries can translate between (see docs/dictionary.md). */
@@ -21,7 +21,8 @@ export function targetLang(lang: string, ui: string) {
 export function useDictionaries() {
   return useQuery({
     queryKey: ['dictionaries'],
-    queryFn: () => api<{ dictionaries: DictionaryStatus[] }>('GET', '/dictionaries').then((r) => r.dictionaries),
+    queryFn: () => api<DictionaryList>('GET', '/dictionaries'),
+    select: (r) => r.dictionaries,
     staleTime: 60_000,
   })
 }
@@ -29,7 +30,7 @@ export function useDictionaries() {
 /** Whether translations into `target` can be served: its dictionary is installed and has them. */
 export function translationsReady(list: DictionaryStatus[] | undefined, target: string) {
   const d = list?.find((x) => x.lang === target)
-  return d?.state === 'installed' && !!d.translations
+  return dictionaryUsable(d) && !!d?.translations
 }
 
 /** What the installed dictionaries allow: `ok`, or why word hints cannot be used for the language. */
@@ -40,5 +41,5 @@ export function useHintSupport(bookLang: string): { lang: string; state: 'loadin
   if (!list.data) return { lang, state: list.isError ? 'missing' : 'loading' }
   const d = list.data.find((x) => x.lang === lang)
   if (hintsReady(list.data, lang)) return { lang, state: 'ok' }
-  return { lang, state: d?.state === 'installed' ? 'reinstall' : 'missing' }
+  return { lang, state: dictionaryUsable(d) ? 'reinstall' : 'missing' }
 }

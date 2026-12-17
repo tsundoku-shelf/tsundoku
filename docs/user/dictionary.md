@@ -46,7 +46,7 @@ Word hints put a short explanation in small type above rare words, without you h
 
 The default is off, with level 2. The hints are always in the language of the book, not translated.
 
-The switch is greyed out while the dictionary of the book's language is not installed, or was installed before hints existed. The setting then says what is missing: "Needs the German dictionary. An administrator can install it under Dictionaries." or "An administrator needs to reinstall it."
+The switch is greyed out while the dictionary of the book's language is not installed, or was installed before hints existed. The setting then says what is missing: "Needs the German dictionary. An administrator can install it under Dictionaries." or "An administrator needs to reinstall it." After an update of Tsundoku, dictionaries that need it are reinstalled automatically in the background, and keep working meanwhile; an administrator can turn this off under **Dictionaries**.
 
 ## More
 

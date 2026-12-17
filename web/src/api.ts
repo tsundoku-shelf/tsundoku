@@ -419,7 +419,19 @@ export type DictionaryStatus = {
   /** False for a dictionary installed before translations existed (reinstall it). */
   translations?: boolean
   freq_source?: string
+  /** True for an installed dictionary that has to be reinstalled to get what this version builds. */
+  update_needed?: boolean
+  /** True if lookups work: installed, or being reinstalled over an old file that keeps serving. Undefined: use `state`. */
+  usable?: boolean
+  /** While installing: the installation was started by the automatic update. */
+  automatic?: boolean
 }
+
+/** Answer of GET /dictionaries. */
+export type DictionaryList = { dictionaries: DictionaryStatus[]; auto_update: boolean }
+
+/** Whether the dictionary can be used for lookups (also while an old file is being reinstalled). */
+export const dictionaryUsable = (d: DictionaryStatus | undefined) => !!d && (d.usable ?? d.state === 'installed')
 
 /**
  * POST /dictionary/hints: sentences as lists of tokens (words and punctuation, no spaces); the answer is

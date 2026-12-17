@@ -55,6 +55,14 @@ type Status struct {
 	Translations bool `json:"translations"`
 	// FreqSource is where the frequency list comes from.
 	FreqSource string `json:"freq_source,omitempty"`
+	// UpdateNeeded is true for an installed dictionary that has to be reinstalled to get what the
+	// current version builds (see updateReason).
+	UpdateNeeded bool `json:"update_needed"`
+	// Usable is true if lookups work: the dictionary is installed, or it is being reinstalled over an
+	// old file that keeps serving until the new one is swapped in.
+	Usable bool `json:"usable"`
+	// Automatic is true while the running installation was started by the automatic update.
+	Automatic bool `json:"automatic,omitempty"`
 }
 
 // persisted is what is kept in <lang>.json next to the dictionary file.
@@ -74,8 +82,11 @@ type job struct {
 	total   atomic.Int64
 	entries atomic.Int64
 	forms   atomic.Int64
-	step    atomic.Value // string
-	prev    persisted    // what was recorded before, restored if a reinstall fails
+	step    atomic.Value  // string
+	prev    persisted     // what was recorded before, restored if a reinstall fails
+	auto    bool          // started by the automatic update
+	done    chan struct{} // closed when the job has ended
+	err     error         // the result, valid after done is closed
 }
 
 // Service installs, serves and removes the dictionaries in <data dir>/dictionaries.
@@ -86,6 +97,14 @@ type Service struct {
 	client *http.Client
 	ctx    context.Context
 	now    func() time.Time
+
+	// autoDelay is the wait after StartAutoUpdate before the first check, autoEvery the one between
+	// the following checks.
+	autoDelay, autoEvery time.Duration
+
+	settingsMu sync.Mutex
+	checkMu    sync.Mutex
+	skip       map[string]bool // languages whose automatic update was cancelled by an admin
 
 	mu     sync.Mutex
 	jobs   map[string]*job
@@ -98,6 +117,7 @@ func New(ctx context.Context, dataDir string, urls map[string]string) *Service {
 	return &Service{
 		dir: filepath.Join(dataDir, "dictionaries"), urls: urls, ctx: ctx, now: time.Now,
 		client: &http.Client{}, jobs: map[string]*job{}, stores: map[string]*Store{},
+		autoDelay: 10 * time.Second, autoEvery: 24 * time.Hour, skip: map[string]bool{},
 	}
 }
 
@@ -191,6 +211,16 @@ func (s *Service) Status(lang string) (Status, error) {
 		st.BytesRead, st.BytesTotal = j.read.Load(), j.total.Load()
 		st.Entries, st.Forms = j.entries.Load(), j.forms.Load()
 		st.Step, _ = j.step.Load().(string)
+		st.Automatic = j.auto
+		// The old file keeps serving until the new one is swapped in.
+		if fi, err := os.Stat(s.dbPath(lang)); err == nil && j.prev.State == StateInstalled {
+			st.Usable = true
+			st.SizeBytes = fi.Size()
+			st.InstalledAt = j.prev.InstalledAt
+			if store, err := s.store(lang); err == nil {
+				st.Hints, st.HintsOutdated, st.Translations = store.HasHints(), store.HintsOutdated(), store.HasTranslations()
+			}
+		}
 		return st, nil
 	}
 	p := s.readMeta(lang)
@@ -198,6 +228,8 @@ func (s *Service) Status(lang string) (Status, error) {
 	switch {
 	case err == nil && p.State != StateFailed:
 		st.State = StateInstalled
+		st.Usable = true
+		st.UpdateNeeded = s.updateReason(lang) != ""
 		st.SizeBytes = fi.Size()
 		st.Hints = s.hasHints(lang)
 		if store, err := s.store(lang); err == nil {
@@ -228,18 +260,35 @@ func (s *Service) List() []Status {
 
 // Install starts the installation in the background. Only one runs per language.
 func (s *Service) Install(lang string) error {
+	_, err := s.start(lang, false)
+	return err
+}
+
+func (s *Service) start(lang string, auto bool) (*job, error) {
 	if !Supported(lang) {
-		return ErrUnsupported
+		return nil, ErrUnsupported
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.jobs[lang] != nil {
-		return ErrBusy
+		return nil, ErrBusy
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
-	j := &job{cancel: cancel, source: s.Source(lang), prev: s.readMeta(lang)}
+	j := &job{cancel: cancel, source: s.Source(lang), prev: s.readMeta(lang), auto: auto, done: make(chan struct{})}
+	// While the job runs, the old file (if any) is neither touched nor locked: the import builds
+	// <lang>.db.tmp and renames it over the old file at the end. The meta keeps what is known about the
+	// old file, so a server stop mid-install leaves a working, correctly described dictionary.
+	meta := persisted{State: StateInstalling, Source: j.source}
+	if _, err := os.Stat(s.dbPath(lang)); err == nil && j.prev.State != StateFailed {
+		j.prev.State = StateInstalled
+		meta = j.prev
+		meta.State, meta.Error = StateInstalling, ""
+		if meta.Source == "" {
+			meta.Source = j.source
+		}
+	}
 	s.jobs[lang] = j
-	s.writeMeta(lang, persisted{State: StateInstalling, Source: j.source})
+	s.writeMeta(lang, meta)
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -248,9 +297,151 @@ func (s *Service) Install(lang string) error {
 		s.mu.Lock()
 		delete(s.jobs, lang)
 		s.mu.Unlock()
-		_ = err
+		j.err = err
+		close(j.done)
 	}()
+	return j, nil
+}
+
+// updateReason says why an installed dictionary has to be reinstalled, or "" if it is up to date (or
+// not installed). It is the one place that decides this: when a new version builds the data of a
+// dictionary differently, bump hintsVersion (hints.go) or add a check here.
+func (s *Service) updateReason(lang string) string {
+	if !Supported(lang) {
+		return ""
+	}
+	if _, err := os.Stat(s.dbPath(lang)); err != nil || s.readMeta(lang).State == StateFailed {
+		return ""
+	}
+	st, err := s.store(lang)
+	if err != nil {
+		return ""
+	}
+	switch {
+	case !st.HasHints():
+		return "no_hints"
+	case st.HintsOutdated():
+		return "hints_outdated"
+	case !st.HasTranslations():
+		return "no_translations"
+	}
+	return ""
+}
+
+// NeedsUpdate reports whether the installed dictionary of lang has to be reinstalled.
+func (s *Service) NeedsUpdate(lang string) bool { return s.updateReason(lang) != "" }
+
+func (s *Service) settingsPath() string { return filepath.Join(s.dir, "settings.json") }
+
+// AutoUpdate reports whether outdated dictionaries are reinstalled automatically (the default).
+func (s *Service) AutoUpdate() bool {
+	s.settingsMu.Lock()
+	defer s.settingsMu.Unlock()
+	var v struct {
+		AutoUpdate *bool `json:"auto_update"`
+	}
+	b, err := os.ReadFile(s.settingsPath())
+	if err != nil || json.Unmarshal(b, &v) != nil || v.AutoUpdate == nil {
+		return true
+	}
+	return *v.AutoUpdate
+}
+
+// SetAutoUpdate stores the setting. Turning it on checks for outdated dictionaries right away.
+func (s *Service) SetAutoUpdate(on bool) error {
+	s.settingsMu.Lock()
+	err := os.MkdirAll(s.dir, 0o755)
+	if err == nil {
+		b, _ := json.Marshal(map[string]bool{"auto_update": on})
+		tmp := s.settingsPath() + ".tmp"
+		if err = os.WriteFile(tmp, b, 0o644); err == nil {
+			err = os.Rename(tmp, s.settingsPath())
+		}
+	}
+	s.settingsMu.Unlock()
+	if err != nil {
+		return err
+	}
+	if on && s.ctx.Err() == nil {
+		s.mu.Lock()
+		s.skip = map[string]bool{}
+		s.mu.Unlock()
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+			s.checkUpdates()
+		}()
+	}
 	return nil
+}
+
+// StartAutoUpdate checks shortly after the start and then periodically (until the context ends) for
+// installed dictionaries that need a reinstall and, if the setting allows it, reinstalls them.
+func (s *Service) StartAutoUpdate() {
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		wait := s.autoDelay
+		for {
+			select {
+			case <-s.ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			s.checkUpdates()
+			wait = s.autoEvery
+		}
+	}()
+}
+
+// checkUpdates reinstalls the outdated dictionaries one after the other, waiting for each to finish.
+// A failed update is not retried before the next check; a cancelled one is not started again until the
+// server restarts or the setting is switched on again.
+func (s *Service) checkUpdates() {
+	if !s.checkMu.TryLock() {
+		return // a check is running
+	}
+	defer s.checkMu.Unlock()
+	for _, l := range Languages {
+		if s.ctx.Err() != nil || !s.AutoUpdate() {
+			return
+		}
+		s.mu.Lock()
+		skipped, busy := s.skip[l.Code], s.jobs[l.Code] != nil
+		s.mu.Unlock()
+		if skipped || busy {
+			continue
+		}
+		reason := s.updateReason(l.Code)
+		if reason == "" {
+			continue
+		}
+		j, err := s.start(l.Code, true)
+		if err != nil {
+			continue
+		}
+		slog.Info("dictionary automatic update started", "lang", logsafe.String(l.Code), "reason", reason)
+		<-j.done
+		switch {
+		case j.err == nil:
+			slog.Info("dictionary automatic update finished", "lang", logsafe.String(l.Code))
+			if r := s.updateReason(l.Code); r != "" {
+				// The new file still lacks something (e.g. the source has no such data): do not
+				// download it again and again; an admin can still reinstall by hand.
+				slog.Warn("dictionary still needs an update after reinstalling", "lang", logsafe.String(l.Code), "reason", r)
+				s.mu.Lock()
+				s.skip[l.Code] = true
+				s.mu.Unlock()
+			}
+		case errors.Is(j.err, context.Canceled) && s.ctx.Err() == nil:
+			slog.Warn("dictionary automatic update cancelled", "lang", logsafe.String(l.Code))
+			s.mu.Lock()
+			s.skip[l.Code] = true
+			s.mu.Unlock()
+		default:
+			slog.Warn("dictionary automatic update failed", "lang", logsafe.String(l.Code), "err", logsafe.String(j.err.Error()))
+		}
+	}
 }
 
 // hasHints reports whether the installed dictionary has the tables for word hints.

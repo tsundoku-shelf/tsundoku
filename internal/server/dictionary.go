@@ -25,6 +25,7 @@ func (a *dictionaryAPI) routes(r chi.Router) {
 	r.Post("/dictionary/hints", a.hints)
 	r.Get("/dictionaries", a.list)
 	admin := r.With(requireRole(auth.RoleAdmin))
+	admin.Put("/dictionaries/settings", a.settings)
 	admin.Post("/dictionaries/{lang}/install", a.install)
 	admin.Post("/dictionaries/{lang}/cancel", a.cancel)
 	admin.Delete("/dictionaries/{lang}", a.remove)
@@ -153,7 +154,23 @@ func (a *dictionaryAPI) hints(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *dictionaryAPI) list(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"dictionaries": a.svc.List()})
+	writeJSON(w, http.StatusOK, map[string]any{"dictionaries": a.svc.List(), "auto_update": a.svc.AutoUpdate()})
+}
+
+// settings stores {"auto_update": bool}: whether outdated dictionaries are reinstalled automatically.
+func (a *dictionaryAPI) settings(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		AutoUpdate *bool `json:"auto_update"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil || req.AutoUpdate == nil {
+		writeError(w, http.StatusBadRequest, "auto_update is required")
+		return
+	}
+	if err := a.svc.SetAutoUpdate(*req.AutoUpdate); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"auto_update": a.svc.AutoUpdate()})
 }
 
 func (a *dictionaryAPI) status(w http.ResponseWriter, lang string, code int) {

@@ -577,3 +577,137 @@ func TestInstallFailsWithoutFrequencies(t *testing.T) {
 		t.Error("no error")
 	}
 }
+
+// makeOutdated sets meta.hints of an installed dictionary to an older version, as after an update of
+// the server that builds hints differently.
+func makeOutdated(t *testing.T, svc *Service) {
+	t.Helper()
+	svc.dropStore("de")
+	db, err := sql.Open("sqlite", svc.dbPath("de"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`UPDATE meta SET value = '1' WHERE key = 'hints'`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutoUpdateReinstallsOutdated(t *testing.T) {
+	svc := installedFixture(t)
+	if st, _ := svc.Status("de"); st.UpdateNeeded || !st.Usable {
+		t.Fatalf("fresh install: %+v", st)
+	}
+	makeOutdated(t, svc)
+	st, _ := svc.Status("de")
+	if !st.UpdateNeeded || !st.HintsOutdated || !st.Usable {
+		t.Fatalf("outdated: %+v", st)
+	}
+	svc.autoDelay, svc.autoEvery = time.Millisecond, time.Hour
+	svc.StartAutoUpdate()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		st, _ = svc.Status("de")
+		if st.State == StateInstalled && !st.UpdateNeeded {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not updated: %+v", st)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st.HintsOutdated || !st.Hints || st.Entries != 16 {
+		t.Errorf("after update: %+v", st)
+	}
+}
+
+func TestAutoUpdateOff(t *testing.T) {
+	svc := installedFixture(t)
+	if !svc.AutoUpdate() {
+		t.Fatal("default is on")
+	}
+	if err := svc.SetAutoUpdate(false); err != nil {
+		t.Fatal(err)
+	}
+	makeOutdated(t, svc)
+	svc.autoDelay, svc.autoEvery = time.Millisecond, time.Hour
+	svc.StartAutoUpdate()
+	time.Sleep(200 * time.Millisecond)
+	if st, _ := svc.Status("de"); st.State != StateInstalled || !st.UpdateNeeded {
+		t.Errorf("reinstalled although switched off: %+v", st)
+	}
+	// Switching it on checks right away.
+	if err := svc.SetAutoUpdate(true); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if st, _ := svc.Status("de"); st.State == StateInstalled && !st.UpdateNeeded {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("not updated after switching on")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestAutoUpdateSettingPersists(t *testing.T) {
+	dir := t.TempDir()
+	a := New(t.Context(), dir, nil)
+	if !a.AutoUpdate() {
+		t.Fatal("default is on")
+	}
+	if err := a.SetAutoUpdate(false); err != nil {
+		t.Fatal(err)
+	}
+	if b := New(t.Context(), dir, nil); b.AutoUpdate() {
+		t.Error("setting lost")
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "dictionaries", "settings.json"))
+	if string(b) != `{"auto_update":false}` {
+		t.Errorf("file %s", b)
+	}
+}
+
+func TestStatusWhileReinstalling(t *testing.T) {
+	// A server that stalls keeps the job running while the old file is inspected.
+	data, _ := os.ReadFile("testdata/de.jsonl")
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+		w.Write(data)
+	}))
+	defer srv.Close()
+	svc := installedFixture(t)
+	svc.urls["de"] = srv.URL
+	makeOutdated(t, svc)
+	if err := svc.Install("de"); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := svc.Status("de")
+	if st.State != StateInstalling || st.Automatic || !st.Usable || !st.Hints || !st.HintsOutdated || !st.Translations || st.SizeBytes == 0 || st.InstalledAt == nil {
+		t.Errorf("while installing: %+v", st)
+	}
+	if _, err := svc.Lookup(t.Context(), "de", "ging", "Er ging."); err != nil {
+		t.Errorf("lookup during reinstall: %v", err)
+	}
+	// The meta keeps the old values, as seen after a server stop.
+	if m := svc.readMeta("de"); m.State != StateInstalling || m.Entries != 16 || m.InstalledAt == nil {
+		t.Errorf("meta %+v", m)
+	}
+	if err := svc.Cancel("de"); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	st = waitState(t, svc, "de", StateInstalled)
+	if !st.Usable || st.Entries != 16 {
+		t.Errorf("after cancel: %+v", st)
+	}
+	// A cancelled automatic update is not started again by a check.
+	svc.skip["de"] = true
+	svc.checkUpdates()
+	if st, _ := svc.Status("de"); st.State != StateInstalled {
+		t.Errorf("skipped language was reinstalled: %+v", st)
+	}
+}
