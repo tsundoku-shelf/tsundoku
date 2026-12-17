@@ -108,6 +108,7 @@ export function AuthorMergeSheet({ author, onClose }: { author: AuthorDetail; on
           <label className={picked.some((x) => x.id === a.id) ? 'on' : ''}>
             <input type="checkbox" checked={picked.some((x) => x.id === a.id)} onChange={() => toggle(a)} />
             <Row a={a} t={t} />
+            {withMatch && a.match === 'similar' && <span className="chip au-weak">{t('authors.merge.similar')}</span>}
             {withMatch && a.match === 'initials' && <span className="chip au-weak">{t('authors.merge.initials')}</span>}
           </label>
         </li>

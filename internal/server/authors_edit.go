@@ -27,7 +27,7 @@ type authorBrief struct {
 	SeriesCount int                 `json:"series_count"`
 	BookCount   int                 `json:"book_count"`
 	Libraries   []authorLibraryJSON `json:"libraries"`
-	// Match is how sure the suggestion is: "same" (same words) or "initials"; empty outside of suggestions.
+	// Match is how sure the suggestion is: "same" (same words), "similar" (spelling variant) or "initials"; empty outside of suggestions.
 	Match string `json:"match,omitempty"`
 }
 

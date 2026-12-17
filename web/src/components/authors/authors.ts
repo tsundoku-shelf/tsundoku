@@ -54,8 +54,8 @@ export type AuthorBrief = {
   series_count: number
   book_count: number
   libraries: { id: number; name: string; kind: string }[]
-  /** Only in suggestions: same words in any order, or the same surname with initials. */
-  match?: 'same' | 'initials'
+  /** Only in suggestions: same words in any order, a spelling variant, or the same surname with initials. */
+  match?: 'same' | 'similar' | 'initials'
 }
 
 export type DuplicateGroup = { likely: boolean; authors: AuthorBrief[] }

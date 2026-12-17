@@ -452,6 +452,7 @@
       "selected_one": "{{count}} author selected",
       "selected_other": "{{count}} authors selected",
       "initials": "Initials",
+      "similar": "Similar spelling",
       "alsoKnown": "Also: {{names}}",
       "which": "Which name stays?",
       "explain": "“{{name}}” becomes the name. {{others}} will be kept as other spellings.",
