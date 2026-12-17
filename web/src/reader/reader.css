@@ -229,7 +229,6 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .reader .seg.seg.scope-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; box-sizing: border-box; }
 .reader .seg.seg.scope-seg > button { height: auto; min-height: 36px; min-width: 0; padding: 4px 10px; justify-content: center; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; line-height: 1.2; font-size: 12.5px; letter-spacing: 0; }
 .reader .rd-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
-.rd-more { width: 100%; margin-top: 8px; }
 .rd-tiles .tile { align-content: start; padding: 10px; gap: 6px; font-size: 11.5px; line-height: 1.2; letter-spacing: 0; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .rd-fonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .reader .rd-font { display: grid; align-content: center; justify-items: center; min-height: 68px; padding: 8px 10px; box-sizing: border-box; min-width: 0; text-align: center; border: 0; border-radius: var(--ui-seg-item-radius); background: var(--surface-2); color: var(--fg); box-shadow: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
@@ -332,7 +331,7 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .ph-head .seg.seg > button { height: 32px; padding: 0 8px; font-size: 12px; letter-spacing: 0; }
 [data-theme='tusche'] .reader .rd-link { color: inherit; }
 
-/* Phone sheet at half height: fonts in one row so the essentials fit above the fold. */
+/* Phone sheet at half height: fonts in one horizontally scrolling row. */
 .rd-fonts.scroll { display: flex; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .rd-fonts.scroll::-webkit-scrollbar { display: none; }
 .rd-fonts.scroll { gap: 8px; align-items: stretch; }

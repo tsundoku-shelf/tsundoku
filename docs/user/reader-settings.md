@@ -7,7 +7,7 @@ Fonts, colours, margins, reading direction: the reader adapts to you. This page 
 1. Open a book, then show the bars (tap the middle of the page or press `M`).
 2. Choose **Display settings** in the top bar. On a phone, choose **Display** (books) or **View** (comics and manga) in the bottom bar.
 
-On a wide screen the settings open in a side panel, and the page changes live while you adjust them. On a phone they open as a bottom sheet at half height, so the page stays visible above. Drag the handle up for the full list: for books, **All settings** expands the sheet.
+On a wide screen the settings open in a side panel, and the page changes live while you adjust them. On a phone they open as a bottom sheet at half height, so the page stays visible above. Scroll down, or drag the handle up, for the rest of the settings; scrolling grows the sheet to full height.
 
 Changes are saved automatically to your account and apply on all your devices.
 
@@ -59,7 +59,7 @@ For EPUB, MOBI and AZW3. The settings appear in this order.
 
 For **Custom colour**, a colour picker opens: choose the shade, the hue or type a hex value, then **Done**. Colours you used recently are offered under **Recent**.
 
-On a phone the half-height sheet shows the essentials (font, size, dark mode, paper and background), and **All settings** adds the rest.
+On a phone the half-height sheet shows font, size, dark mode, paper and background first; scrolling down reaches the rest.
 
 ## Manga and comics
 

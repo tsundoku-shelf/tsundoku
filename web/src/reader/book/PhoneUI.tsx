@@ -1,5 +1,5 @@
 // Phone layout of the book reader: bottom sheets (display settings, contents) and their content.
-import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BookSettings, Scope } from '../settings'
 import type { ReaderSettingsApi } from '../useReaderSettings'
@@ -18,6 +18,7 @@ export function Sheet({ snap, onSnap, snaps, viewH, label, top, children }: { sn
   useBackClose(snap !== 'closed', () => onSnap('closed'))
   const el = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; y0: number; base: number; last: number; t: number; v: number; moved: boolean; handle: boolean } | null>(null)
+  const body = useRef<HTMLDivElement>(null)
   const heights = sheetHeights(viewH)
   const fullH = heights.full
   // translateY that shows `heights[s]` px.
@@ -67,6 +68,15 @@ export function Sheet({ snap, onSnap, snaps, viewH, label, top, children }: { sn
     onSnap(target)
   }
 
+  // The next open starts at the top again.
+  useEffect(() => {
+    if (snap === 'closed' && body.current) body.current.scrollTop = 0
+  }, [snap])
+  // Scrolling the half-height sheet down grows it to full height.
+  const grow = () => {
+    if (snap === 'half' && snaps.includes('full') && body.current && body.current.scrollTop > 24) onSnap('full')
+  }
+
   const closed = snap === 'closed'
   return (
     <div
@@ -85,7 +95,7 @@ export function Sheet({ snap, onSnap, snaps, viewH, label, top, children }: { sn
         </button>
         {top}
       </div>
-      <div className="bk-sheet-body">{children}</div>
+      <div ref={body} className="bk-sheet-body" onScroll={grow}>{children}</div>
     </div>
   )
 }

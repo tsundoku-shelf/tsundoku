@@ -787,7 +787,6 @@
       "display": "Darstellung",
       "phonePage": "Seite {{n}} / {{total}}",
       "phone": {
-        "allSettings": "Alle Einstellungen",
         "expand": "Einstellungen aufziehen",
         "collapse": "Einstellungen verkleinern",
         "page": "Seite",
