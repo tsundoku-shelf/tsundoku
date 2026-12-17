@@ -9,6 +9,8 @@ One app works for every Tsundoku server. On the first start you enter the addres
 - **Google Play:** coming soon. The link will appear here once the app is listed.
 - **APK:** every release of the app on [GitHub](https://github.com/tsundoku-shelf/tsundoku-android/releases) has the app attached as an APK file. Download it on your phone and open it. Android asks once to allow installing from your browser or file manager.
 
+If you open Tsundoku in a browser on an Android phone, the site offers the app itself: the card on the home page and **Android app** in the account menu open a short guide. Download the APK from GitHub, open it to install, then tap **Open in app**. The app opens with the address of this server already filled in, and you only confirm.
+
 The app needs Chrome, or another browser that supports Trusted Web Activities. Chrome is installed on most Android phones.
 
 ## First start

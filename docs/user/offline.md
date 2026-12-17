@@ -8,7 +8,7 @@ Installing needs a server address that starts with `https://`. Ask your admin if
 
 | Where | How |
 | --- | --- |
-| Android (Chrome, Edge, Samsung Internet) | Open the account menu and choose **Install app**. Your browser then shows its own dialog. Or use "Install app" in the browser menu. |
+| Android (Chrome, Edge, Samsung Internet) | The site offers the [Android app](android-app.md) instead: choose **Android app** in the account menu. The app also saves books for offline reading. |
 | iPhone and iPad (Safari) | Safari has no install dialog. Choose **Install app** in the account menu, or **Show how** on the card on the home page, and follow the steps: tap Share, then "Add to Home Screen", then "Add". |
 | Computer (Chrome, Edge) | Use the install icon in the address bar, or **Install app** in the account menu. |
 
