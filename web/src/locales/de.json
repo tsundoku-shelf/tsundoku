@@ -452,6 +452,7 @@
       "selected_one": "{{count}} Autor ausgewählt",
       "selected_other": "{{count}} Autoren ausgewählt",
       "initials": "Initialen",
+      "similar": "Ähnliche Schreibweise",
       "alsoKnown": "Auch: {{names}}",
       "which": "Welcher Name bleibt?",
       "explain": "„{{name}}“ wird der Name. {{others}} bleibt als weitere Schreibweise erhalten.",

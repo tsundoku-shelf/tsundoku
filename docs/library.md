@@ -57,8 +57,9 @@ All endpoints below need the librarian role, and the author must have a work the
   their portrait files are deleted. `name` makes one of the spellings the name of the survivor.
 - `DELETE /api/v1/authors/{id}/aliases/{name}` removes a spelling (the name URL-escaped).
 - `GET /api/v1/authors/{id}/duplicates` lists likely duplicates (`match`: `same` for the same words in any order,
-  ignoring case, accents and punctuation; `initials` for the same surname with agreeing initials). With counts and
-  libraries, the sure ones first.
+  ignoring case, accents and punctuation; `similar` for spelling variants such as "Marc-Uwe" and "Mark-Uwe", "Müller" and "Mueller", a missing
+  middle name or a small typo; `initials` for the same surname with agreeing initials). With counts and libraries, the
+  sure ones first, then `similar`, then `initials`.
 - `GET /api/v1/libraries/{id}/authors/duplicates` answers `{"groups": [{"likely", "authors": [...]}]}` for the authors of one library.
 - `GET /api/v1/authors/search?q=` finds authors by name or spelling (at most 30).
 - `GET /api/v1/authors/{id}` also returns `aliases`.
