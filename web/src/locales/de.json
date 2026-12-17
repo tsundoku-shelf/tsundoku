@@ -18,7 +18,8 @@
     "libraries": "Bibliotheken",
     "dictionaries": "Wörterbücher",
     "onDevice": "Auf diesem Gerät",
-    "install": "App installieren"
+    "install": "App installieren",
+    "androidApp": "Android-App"
   },
   "fields": {
     "username": "Benutzername",
@@ -2350,6 +2351,21 @@
       "step2": "Scrolle nach unten und wähle „Zum Home-Bildschirm“.",
       "step3": "Tippe auf „Hinzufügen“. Tsundoku öffnet sich jetzt wie eine App.",
       "note": "Du siehst „Teilen“ nicht? Öffne diese Seite in Safari."
+    },
+    "android": {
+      "hintTitle": "Tsundoku als Android-App",
+      "hintText": "Die App öffnet sich wie eine echte App in ihrem eigenen Fenster und aktualisiert sich selbst.",
+      "hintAction": "App holen",
+      "title": "Android-App holen",
+      "intro": "Auf Android ist die App die bessere Wahl: Sie öffnet sich in einem eigenen Fenster ohne Browserleisten und aktualisiert sich selbst.",
+      "step1": "Lade die App herunter.",
+      "download": "Herunterladen",
+      "step2": "Öffne die heruntergeladene Datei und installiere sie. Android fragt einmal, ob du Installationen aus deinem Browser erlauben willst.",
+      "step3": "Verbinde sie mit diesem Server.",
+      "open": "In der App öffnen",
+      "openHint": "Die App öffnet sich mit der Adresse dieses Servers schon ausgefüllt. Du bestätigst nur.",
+      "server": "Serveradresse, falls du sie eintippen musst: {{server}}",
+      "webApp": "Stattdessen als Web-App installieren"
     }
   },
   "offline": {

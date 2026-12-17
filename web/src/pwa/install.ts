@@ -13,6 +13,8 @@ export type InstallState = {
   isStandalone: boolean
   /** iPhone or iPad: installing is Share, then "Add to Home Screen". */
   isIOS: boolean
+  /** Android (any browser): the native app is on offer. */
+  isAndroid: boolean
 }
 
 // Inside the Android app (a Trusted Web Activity) the first navigation has an `android-app://` referrer.
@@ -35,7 +37,7 @@ const standalone = () =>
 const ios = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 let deferred: InstallPromptEvent | null = null
-let state: InstallState = { canPrompt: false, isStandalone: standalone(), isIOS: ios() }
+let state: InstallState = { canPrompt: false, isStandalone: standalone(), isIOS: ios(), isAndroid: /Android/i.test(navigator.userAgent) }
 const listeners = new Set<() => void>()
 
 function update(patch: Partial<InstallState>) {
@@ -74,5 +76,8 @@ export async function promptInstall(): Promise<boolean> {
   return outcome === 'accepted'
 }
 
-/** Whether an install entry makes sense here: not installed yet, and a dialog or steps to offer. */
-export const installable = (s: InstallState) => !s.isStandalone && (s.canPrompt || s.isIOS)
+/** Whether to offer the Android app: on Android, outside the app and not installed as a web app. */
+export const offersAndroidApp = (s: InstallState) => s.isAndroid && !s.isStandalone
+
+/** Whether an install entry makes sense here: not installed yet, and an app, dialog or steps to offer. */
+export const installable = (s: InstallState) => !s.isStandalone && (s.canPrompt || s.isIOS || offersAndroidApp(s))

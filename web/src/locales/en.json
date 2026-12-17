@@ -18,7 +18,8 @@
     "libraries": "Libraries",
     "dictionaries": "Dictionaries",
     "onDevice": "On this device",
-    "install": "Install app"
+    "install": "Install app",
+    "androidApp": "Android app"
   },
   "fields": {
     "username": "Username",
@@ -2350,6 +2351,21 @@
       "step2": "Scroll down and choose “Add to Home Screen”.",
       "step3": "Tap “Add”. Tsundoku now opens like an app.",
       "note": "Do not see Share? Open this page in Safari."
+    },
+    "android": {
+      "hintTitle": "Tsundoku as an Android app",
+      "hintText": "The app opens in its own window like a real app, and it updates itself.",
+      "hintAction": "Get the app",
+      "title": "Get the Android app",
+      "intro": "On Android the app is the better choice: it opens in its own window without browser bars, and it updates itself.",
+      "step1": "Download the app.",
+      "download": "Download",
+      "step2": "Open the downloaded file and install it. Android asks once to allow installs from your browser.",
+      "step3": "Connect it to this server.",
+      "open": "Open in app",
+      "openHint": "The app opens with this server's address already filled in. You only confirm.",
+      "server": "Server address, in case you need to type it: {{server}}",
+      "webApp": "Install as web app instead"
     }
   },
   "offline": {

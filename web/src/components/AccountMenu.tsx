@@ -6,7 +6,8 @@ import { Link, useLocation } from 'react-router'
 import { api, type User } from '../api'
 import { atLeast, useResetSession, useSetTheme } from '../auth'
 import { forgetUser } from '../offline/session'
-import { installable, promptInstall, useInstall } from '../pwa/install'
+import { AndroidAppSheet } from '../pwa/AndroidAppSheet'
+import { installable, offersAndroidApp, promptInstall, useInstall } from '../pwa/install'
 import { InstallSheet } from '../pwa/InstallSheet'
 import { themes } from '../themes'
 import { Avatar } from './Avatar'
@@ -29,6 +30,7 @@ export function AccountMenu({ user }: { user: User }) {
   })
   const install = useInstall()
   const [steps, setSteps] = useState(false)
+  const [androidSheet, setAndroidSheet] = useState(false)
   const setTheme = useSetTheme()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -142,12 +144,13 @@ export function AccountMenu({ user }: { user: User }) {
                 className="am-item"
                 onClick={() => {
                   close(false)
-                  if (install.canPrompt) void promptInstall()
+                  if (offersAndroidApp(install)) setAndroidSheet(true)
+                  else if (install.canPrompt) void promptInstall()
                   else setSteps(true)
                 }}
               >
                 <PhoneIcon />
-                {t('nav.install')}
+                {t(offersAndroidApp(install) ? 'nav.androidApp' : 'nav.install')}
               </button>
             )}
             {atLeast(user.role, 'librarian') && (
@@ -216,6 +219,7 @@ export function AccountMenu({ user }: { user: User }) {
         )}
       </AnimatePresence>
       <InstallSheet open={steps} onClose={() => setSteps(false)} />
+      <AndroidAppSheet open={androidSheet} onClose={() => setAndroidSheet(false)} />
     </div>
   )
 }

@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CloseIcon, DownloadIcon } from '../components/icons'
-import { installable, promptInstall, useInstall } from './install'
+import { AndroidAppSheet } from './AndroidAppSheet'
+import { installable, offersAndroidApp, promptInstall, useInstall } from './install'
 import { InstallSheet } from './InstallSheet'
 import './install.css'
 
 const KEY = 'tsundoku.installHint'
+// Separate, so that dismissing the web-app card earlier still shows the Android app once.
+const ANDROID_KEY = 'tsundoku.androidAppHint'
 
-const dismissed = () => {
+const dismissed = (key: string) => {
   try {
-    return localStorage.getItem(KEY) === '1'
+    return localStorage.getItem(key) === '1'
   } catch {
     return false
   }
@@ -19,12 +22,15 @@ const dismissed = () => {
 export function InstallHint() {
   const { t } = useTranslation()
   const state = useInstall()
-  const [hidden, setHidden] = useState(dismissed)
+  const android = offersAndroidApp(state)
+  const key = android ? ANDROID_KEY : KEY
+  const [hidden, setHidden] = useState(() => dismissed(key))
   const [steps, setSteps] = useState(false)
+  const [androidSheet, setAndroidSheet] = useState(false)
   if (hidden || !installable(state)) return null
   const dismiss = () => {
     try {
-      localStorage.setItem(KEY, '1')
+      localStorage.setItem(key, '1')
     } catch {
       // the hint just comes back next time
     }
@@ -37,11 +43,11 @@ export function InstallHint() {
           <DownloadIcon size={22} />
         </span>
         <div className="install-hint-text">
-          <strong>{t('install.hintTitle')}</strong>
-          <span className="muted small">{t('install.hintText')}</span>
+          <strong>{t(android ? 'install.android.hintTitle' : 'install.hintTitle')}</strong>
+          <span className="muted small">{t(android ? 'install.android.hintText' : 'install.hintText')}</span>
           <div className="install-hint-actions">
-            <button type="button" className="btn primary" onClick={() => (state.canPrompt ? void promptInstall() : setSteps(true))}>
-              {t(state.canPrompt ? 'install.action' : 'install.how')}
+            <button type="button" className="btn primary" onClick={() => (android ? setAndroidSheet(true) : state.canPrompt ? void promptInstall() : setSteps(true))}>
+              {t(android ? 'install.android.hintAction' : state.canPrompt ? 'install.action' : 'install.how')}
             </button>
           </div>
         </div>
@@ -50,6 +56,7 @@ export function InstallHint() {
         </button>
       </section>
       <InstallSheet open={steps} onClose={() => setSteps(false)} />
+      <AndroidAppSheet open={androidSheet} onClose={() => setAndroidSheet(false)} />
     </>
   )
 }
