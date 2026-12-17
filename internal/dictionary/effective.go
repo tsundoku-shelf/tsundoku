@@ -42,11 +42,14 @@ var figurativeTags = map[string]bool{
 
 // zipfOfWord looks a word up in the frequency list (casefolded as well).
 func (s *Store) zipfOfWord(ctx context.Context, w string) (float64, bool) {
+	if s.eff.freq == nil {
+		return 0, false
+	}
 	var z float64
-	if s.db.QueryRowContext(ctx, `SELECT zipf FROM freq WHERE word_norm = ?`, w).Scan(&z) == nil {
+	if s.eff.freq.QueryRowContext(ctx, w).Scan(&z) == nil {
 		return z, true
 	}
-	if f := fold(cases.Fold(), w); f != w && s.db.QueryRowContext(ctx, `SELECT zipf FROM freq WHERE word_norm = ?`, f).Scan(&z) == nil {
+	if f := fold(cases.Fold(), w); f != w && s.eff.freq.QueryRowContext(ctx, f).Scan(&z) == nil {
 		return z, true
 	}
 	return 0, false
@@ -76,7 +79,10 @@ func (s *Store) easyPart(ctx context.Context, w string, relaxed bool) (float64, 
 // figurativeOnly reports whether every sense of the word is marked idiomatic or figurative: the
 // compound then means something other than its parts.
 func (s *Store) figurativeOnly(ctx context.Context, w string) bool {
-	rows, err := s.db.QueryContext(ctx, `SELECT senses_json FROM entries WHERE word_norm = ?`, w)
+	if s.eff.senses == nil {
+		return false
+	}
+	rows, err := s.eff.senses.QueryContext(ctx, w)
 	if err != nil {
 		return false
 	}
@@ -107,7 +113,20 @@ func (s *Store) figurativeOnly(ctx context.Context, w string) bool {
 // easyZipf returns the effective frequency of a transparent compound or derivation, 0 otherwise.
 // Word formation from Wiktionary (parts) is reliable and counts first; the guessed splits below are the
 // fallback (and the only source in dictionaries installed before parts existed).
+//
+// The dictionary is read-only, so results are cached for the life of the Store (see effCache).
 func (s *Store) easyZipf(ctx context.Context, w string) float64 {
+	if z, ok := s.eff.cache.getEasy(w); ok {
+		return z
+	}
+	z := s.computeEasyZipf(ctx, w)
+	if ctx.Err() == nil { // queries of a cancelled context fail and yield 0: never cache that
+		s.eff.cache.putEasy(w, z)
+	}
+	return z
+}
+
+func (s *Store) computeEasyZipf(ctx context.Context, w string) float64 {
 	best := 0.0
 	if z, ok := s.formationZipf(ctx, w); ok {
 		best = z
@@ -140,10 +159,10 @@ type partsOf struct{ parts, affixes []string }
 
 // formations reads the analyses of w (none without a parts table).
 func (s *Store) formations(ctx context.Context, w string) []partsOf {
-	if !s.hasParts {
+	if !s.hasParts || s.eff.parts == nil {
 		return nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT grp, part_norm, kind FROM parts WHERE word_norm = ? ORDER BY grp LIMIT 24`, w)
+	rows, err := s.eff.parts.QueryContext(ctx, w)
 	if err != nil {
 		return nil
 	}
@@ -172,7 +191,10 @@ func (s *Store) formations(ctx context.Context, w string) []partsOf {
 
 // formsOfLemma reads (up to 40) inflected forms of a lemma and releases the connection before returning.
 func (s *Store) formsOfLemma(ctx context.Context, lemma string) []string {
-	rows, err := s.db.QueryContext(ctx, `SELECT form_norm FROM forms WHERE lemma_norm = ? LIMIT 40`, lemma)
+	if s.eff.forms == nil {
+		return nil
+	}
+	rows, err := s.eff.forms.QueryContext(ctx, lemma)
 	if err != nil {
 		return nil
 	}
@@ -194,6 +216,18 @@ func (s *Store) formsOfLemma(ctx context.Context, lemma string) []string {
 // all their inflected forms, and (once, for a word derived from a single base) of that base's family:
 // "erforschen" counts with "erforscht" and "forschen", "nageln" with "Nagel".
 func (s *Store) familyZipf(ctx context.Context, w string, depth int) float64 {
+	k := familyKey{w, depth}
+	if z, ok := s.eff.cache.getFamily(k); ok {
+		return z
+	}
+	z := s.computeFamilyZipf(ctx, w, depth)
+	if ctx.Err() == nil {
+		s.eff.cache.putFamily(k, z)
+	}
+	return z
+}
+
+func (s *Store) computeFamilyZipf(ctx context.Context, w string, depth int) float64 {
 	members := []string{w}
 	if ls, err := s.lemmas(ctx, w); err == nil {
 		for _, l := range ls {

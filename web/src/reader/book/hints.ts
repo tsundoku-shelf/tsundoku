@@ -74,6 +74,7 @@ function textWidth(text: string, size: number) {
 /** One section's hints: collects words, asks for hints, draws them. `cancel` stops it (new section, new setting). */
 export class HintRun {
   private dead = false
+  private abort = new AbortController()
   private placed: Placed[] = []
   private overlayer: Overlayer
   private doc: Document
@@ -88,6 +89,7 @@ export class HintRun {
 
   cancel() {
     this.dead = true
+    this.abort.abort() // the server stops computing hints for a section nobody reads any more
     this.placed = []
     try {
       this.overlayer.remove(OVERLAY_KEY)
@@ -120,7 +122,7 @@ export class HintRun {
         const list = [...unknown.values()]
         let got: [number, number, string][]
         try {
-          got = await dictionaryHints(this.cfg.lang, list.map((s) => s.tokens.map((t) => t.text)), this.cfg.level)
+          got = await dictionaryHints(this.cfg.lang, list.map((s) => s.tokens.map((t) => t.text)), this.cfg.level, this.abort.signal)
         } catch {
           return // dictionary missing or the server is away: no hints, no retry loop
         }

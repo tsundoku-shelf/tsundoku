@@ -426,8 +426,8 @@ export type DictionaryStatus = {
  * POST /dictionary/hints: sentences as lists of tokens (words and punctuation, no spaces); the answer is
  * `[sentence index, token index, hint]` for the tokens that get one.
  */
-export function dictionaryHints(lang: string, sentences: string[][], level: number) {
-  return api<{ hints: [number, number, string][] }>('POST', '/dictionary/hints', { lang, sentences, level }).then((r) => r.hints)
+export function dictionaryHints(lang: string, sentences: string[][], level: number, signal?: AbortSignal) {
+  return api<{ hints: [number, number, string][] }>('POST', '/dictionary/hints', { lang, sentences, level }, { signal }).then((r) => r.hints)
 }
 
 export type DictionarySense = { gloss: string; example?: string; tags?: string[] }

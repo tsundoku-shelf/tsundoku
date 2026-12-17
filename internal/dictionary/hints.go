@@ -497,6 +497,10 @@ func (s *Store) HintsInContext(ctx context.Context, sentences [][]string, level 
 
 // hintTokens returns the hint of every token ("" for none).
 func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]string, error) {
+	if err := s.acquireHints(ctx); err != nil {
+		return nil, err
+	}
+	defer s.releaseHints()
 	level = max(1, min(level, len(HintLevels)))
 	limit := HintLevels[level-1]
 	folder := cases.Fold()
