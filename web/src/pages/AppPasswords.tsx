@@ -3,10 +3,10 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type AppPassword, type Library } from '../api'
+import { PasswordDialog } from '../components/PasswordDialog'
 import { CopyIcon, DevicesIcon, EreaderIcon, PlusIcon, TickIcon } from '../components/icons'
 import { segStyle } from '../components/seg'
 import { Sheet } from '../components/Sheet'
-import { errorText } from './errors'
 
 type Kind = AppPassword['kind']
 type Created = { app_password: AppPassword; secret: string }
@@ -92,13 +92,14 @@ function AddSheet({ open, username, onClose, onChanged }: { open: boolean; usern
   // Kobo only syncs EPUB books, so only book libraries can be picked.
   const bookLibs = libs.data?.filter((l) => l.kind === 'book') ?? []
 
-  const create = useMutation({
-    mutationFn: () => api<Created>('POST', '/auth/app-passwords', { kind, name: name.trim(), ...(kind === 'kobo' && picked.length > 0 ? { libraries: picked } : {}) }),
-    onSuccess: (r) => {
-      setResult(r)
-      onChanged()
-    },
-  })
+  const [confirming, setConfirming] = useState(false)
+  const create = (pw: string) =>
+    api<Created>('POST', '/auth/app-passwords', {
+      kind,
+      name: name.trim(),
+      ...(kind === 'kobo' && picked.length > 0 ? { libraries: picked } : {}),
+      current_password: pw,
+    })
   const close = () => {
     onClose()
     // Reset after the exit animation so the secret does not vanish before the sheet does.
@@ -107,80 +108,95 @@ function AddSheet({ open, username, onClose, onChanged }: { open: boolean; usern
       setName('')
       setPicked([])
       setKind('opds')
-      create.reset()
     }, 350)
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (name.trim()) create.mutate()
+    if (name.trim()) setConfirming(true)
   }
   const kinds: Kind[] = ['opds', 'kobo']
   const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
 
   return (
-    <Sheet
-      open={open}
-      className="ap-sheet"
-      title={result ? t('appPasswords.resultTitle') : t('appPasswords.addTitle')}
-      subtitle={result ? result.app_password.name : undefined}
-      onClose={close}
-      footer={
-        result ? (
-          <button type="button" className="btn primary" onClick={close}>
-            {t('appPasswords.done')}
-          </button>
+    <>
+      <Sheet
+        open={open}
+        className="ap-sheet"
+        title={result ? t('appPasswords.resultTitle') : t('appPasswords.addTitle')}
+        subtitle={result ? result.app_password.name : undefined}
+        onClose={close}
+        footer={
+          result ? (
+            <button type="button" className="btn primary" onClick={close}>
+              {t('appPasswords.done')}
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={close}>
+                {t('actions.cancel')}
+              </button>
+              <button type="submit" form="ap-form" className="btn primary" disabled={!name.trim()}>
+                {t('appPasswords.create')}
+              </button>
+            </>
+          )
+        }
+      >
+        {result ? (
+          <Result created={result} username={username} />
         ) : (
-          <>
-            <button type="button" className="btn" onClick={close}>
-              {t('actions.cancel')}
-            </button>
-            <button type="submit" form="ap-form" className="btn primary" disabled={!name.trim() || create.isPending}>
-              {t('appPasswords.create')}
-            </button>
-          </>
-        )
-      }
-    >
-      {result ? (
-        <Result created={result} username={username} />
-      ) : (
-        <form id="ap-form" className="form ap-form" onSubmit={submit}>
-          <section className="sheet-sec">
-            <div className="seg fill" style={segStyle(2, kinds.indexOf(kind))} role="radiogroup" aria-label={t('appPasswords.type')}>
-              {kinds.map((k) => (
-                <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
-                  {t(`appPasswords.typeLabel.${k}`)}
-                </button>
-              ))}
-            </div>
-            <p className="ap-note">{t(`appPasswords.typeHint.${kind}`)}</p>
-          </section>
-          <section className="sheet-sec">
-            <label>
-              {t('appPasswords.name')}
-              <input value={name} maxLength={80} autoComplete="off" placeholder={t(`appPasswords.namePlaceholder.${kind}`)} onChange={(e) => setName(e.target.value)} />
-            </label>
-          </section>
-          {kind === 'kobo' && bookLibs.length > 0 && (
-            <section className="sheet-sec" aria-labelledby="ap-libs">
-              <h3 className="sheet-label" id="ap-libs">
-                {t('appPasswords.libraries')}
-              </h3>
-              <p className="ap-note">{picked.length === 0 ? t('appPasswords.librariesAll') : t('appPasswords.librariesSome', { count: picked.length })}</p>
-              <div className="chips ap-chips">
-                {bookLibs.map((l) => (
-                  <button key={l.id} type="button" className={`chip${picked.includes(l.id) ? ' on' : ''}`} aria-pressed={picked.includes(l.id)} onClick={() => toggle(l.id)}>
-                    {picked.includes(l.id) && <TickIcon size={13} />}
-                    {l.name}
+          <form id="ap-form" className="form ap-form" onSubmit={submit}>
+            <section className="sheet-sec">
+              <div className="seg fill" style={segStyle(2, kinds.indexOf(kind))} role="radiogroup" aria-label={t('appPasswords.type')}>
+                {kinds.map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
+                    {t(`appPasswords.typeLabel.${k}`)}
                   </button>
                 ))}
               </div>
+              <p className="ap-note">{t(`appPasswords.typeHint.${kind}`)}</p>
             </section>
-          )}
-          {create.isError && <p className="error">{errorText(t, create.error)}</p>}
-        </form>
-      )}
-    </Sheet>
+            <section className="sheet-sec">
+              <label>
+                {t('appPasswords.name')}
+                <input value={name} maxLength={80} autoComplete="off" placeholder={t(`appPasswords.namePlaceholder.${kind}`)} onChange={(e) => setName(e.target.value)} />
+              </label>
+            </section>
+            {kind === 'kobo' && bookLibs.length > 0 && (
+              <section className="sheet-sec" aria-labelledby="ap-libs">
+                <h3 className="sheet-label" id="ap-libs">
+                  {t('appPasswords.libraries')}
+                </h3>
+                <p className="ap-note">{picked.length === 0 ? t('appPasswords.librariesAll') : t('appPasswords.librariesSome', { count: picked.length })}</p>
+                <div className="chips ap-chips">
+                  {bookLibs.map((l) => (
+                    <button key={l.id} type="button" className={`chip${picked.includes(l.id) ? ' on' : ''}`} aria-pressed={picked.includes(l.id)} onClick={() => toggle(l.id)}>
+                      {picked.includes(l.id) && <TickIcon size={13} />}
+                      {l.name}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </form>
+        )}
+      </Sheet>
+      <AnimatePresence>
+        {confirming && (
+          <PasswordDialog
+            title={t('appPasswords.addTitle')}
+            action={t('appPasswords.create')}
+            run={create}
+            onClose={() => setConfirming(false)}
+            onDone={(r) => {
+              setConfirming(false)
+              setResult(r)
+              onChanged()
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </>
   )
 }
 
