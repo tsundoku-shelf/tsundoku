@@ -7,6 +7,7 @@ import { Avatar } from '../components/Avatar'
 import { PasswordDialog } from '../components/PasswordDialog'
 import { PencilIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
+import { StatusNote } from '../components/StatusNote'
 import { errorText } from './errors'
 import { segStyle } from '../components/seg'
 
@@ -58,7 +59,7 @@ export default function Users({ me, minLength }: { me: User; minLength: number }
           </button>
         </div>
       </div>
-      {users.isError && <p className="error">{t('errors.network')}</p>}
+      {users.isError && <StatusNote kind="error">{t('errors.network')}</StatusNote>}
       <section className="card" aria-label={t('users.title')}>
         <div className="user-head" aria-hidden="true">
           <span>{t('fields.username')}</span>
@@ -251,7 +252,7 @@ function UserSheet(props: {
               </div>
             )}
           </section>
-          {saveDirect.isError && <p className="error">{errorText(t, saveDirect.error)}</p>}
+          {saveDirect.isError && <StatusNote kind="error">{errorText(t, saveDirect.error)}</StatusNote>}
         </form>
 
         {user && (
@@ -271,7 +272,7 @@ function UserSheet(props: {
                 {t('users.setPassword')}
               </button>
             </form>
-            {resetDone && <span className="ok">{t('users.passwordSet')}</span>}
+            {resetDone && <StatusNote>{t('users.passwordSet')}</StatusNote>}
           </section>
         )}
         {user && !self && (
@@ -295,7 +296,7 @@ function UserSheet(props: {
             >
               {t('users.delete')}
             </button>
-            {remove.isError && <span className="error">{errorText(t, remove.error)}</span>}
+            {remove.isError && <StatusNote kind="error">{errorText(t, remove.error)}</StatusNote>}
           </section>
         )}
       </Sheet>
