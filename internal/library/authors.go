@@ -46,11 +46,30 @@ func FindOrCreateAuthor(ctx context.Context, q DBTX, name string) (int64, error)
 	if id, ok, err := ResolveAuthor(ctx, q, name); err != nil || ok {
 		return id, err
 	}
+	name = strings.TrimSpace(name)
+	key := orNull(OrderKey(name))
+	if key != nil {
+		// The same words in another order ("King, Stephen" for "Stephen King"): the name becomes a spelling of that author.
+		var id int64
+		err := q.QueryRowContext(ctx,
+			`SELECT id FROM (SELECT id FROM authors WHERE order_key = ? UNION ALL SELECT author_id FROM author_aliases WHERE order_key = ?)
+			 ORDER BY id LIMIT 1`, key, key).Scan(&id)
+		if err == nil {
+			err = q.QueryRowContext(ctx,
+				`INSERT INTO author_aliases (name, order_key, author_id) VALUES (?, ?, ?)
+				 ON CONFLICT (name) DO UPDATE SET order_key = excluded.order_key
+				 RETURNING author_id`, name, key, id).Scan(&id)
+			return id, err
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return 0, err
+		}
+	}
 	var id int64
 	err := q.QueryRowContext(ctx,
-		`INSERT INTO authors (name, sort_name) VALUES (?, ?)
+		`INSERT INTO authors (name, sort_name, order_key) VALUES (?, ?, ?)
 		 ON CONFLICT (name) DO UPDATE SET name = excluded.name
-		 RETURNING id`, name, sortName(name)).Scan(&id)
+		 RETURNING id`, name, sortName(name), key).Scan(&id)
 	return id, err
 }
 

@@ -8,6 +8,8 @@ export type AuthorCover = { title: string; cover_url: string; cover_color: strin
 export type AuthorSummary = {
   id: number
   name: string
+  /** How the library writes author names (naming_author); in the view of all libraries "Last, First" only if all of them say so. */
+  display_name?: string
   /** Never empty: "Last, First" if the file did not say. */
   sort_name: string
   born: string | null
@@ -26,6 +28,8 @@ export type AuthorSummary = {
 export type AuthorDetail = {
   id: number
   name: string
+  /** How the libraries of the author write author names; see AuthorSummary. */
+  display_name?: string
   sort_name: string
   biography: string | null
   born: string | null
@@ -179,6 +183,9 @@ export function displayName(name: string): string {
   const [last, first] = parts.map((p) => p.trim())
   return last && first ? `${first} ${last}` : name.trim()
 }
+
+/** The name to show: the one the library asks for (display_name), else the stored name in natural order. */
+export const shownName = (a: { name: string; display_name?: string }): string => a.display_name || displayName(a.name)
 
 /** What a rename or merge changes: the author page, the lists and everything that shows author names. */
 export function authorsChanged(qc: { invalidateQueries: (o: { queryKey: readonly unknown[] }) => unknown }) {

@@ -207,3 +207,72 @@ func TestAuthorEditScopeLimitedLibrarian(t *testing.T) {
 	admin.mustDo("PATCH", "/api/v1/authors/1", `{"born":"1980"}`, http.StatusOK)
 	admin.mustDo("POST", "/api/v1/authors/1/merge", `{"from":[2]}`, http.StatusOK)
 }
+
+// The libraries decide how author names are shown (naming_author), also for manga and comic libraries; the stored name
+// stays in "name". Across libraries the sorted form needs every library of the author to ask for it.
+func TestAuthorDisplayNameFollowsLibrary(t *testing.T) {
+	ts, librarian, _, _ := authorsFixture(t)
+	display := func(path string) string {
+		var got struct {
+			Items []struct {
+				ID          int64  `json:"id"`
+				Name        string `json:"name"`
+				DisplayName string `json:"display_name"`
+			} `json:"items"`
+			Author struct {
+				Name        string `json:"name"`
+				DisplayName string `json:"display_name"`
+			} `json:"author"`
+		}
+		rec := librarian.mustDo("GET", path, "", http.StatusOK)
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Author.Name != "" {
+			return got.Author.Name + "|" + got.Author.DisplayName
+		}
+		var out []string
+		for _, it := range got.Items {
+			if it.ID == 1 {
+				out = append(out, it.Name+"|"+it.DisplayName)
+			}
+		}
+		return strings.Join(out, ",")
+	}
+	exec(t, ts, `UPDATE libraries SET naming_author = 'sorted' WHERE id = 1`) // manga
+	if got := display("/api/v1/libraries/1/authors"); got != "Haruichi Furudate|Furudate, Haruichi" {
+		t.Errorf("manga library: %q", got)
+	}
+	if got := display("/api/v1/libraries/2/authors"); got != "Haruichi Furudate|Haruichi Furudate" {
+		t.Errorf("book library: %q", got)
+	}
+	if got := display("/api/v1/authors/1"); got != "Haruichi Furudate|Haruichi Furudate" {
+		t.Errorf("one library asks for natural: %q", got)
+	}
+	exec(t, ts, `UPDATE libraries SET naming_author = 'sorted' WHERE id = 2`)
+	if got := display("/api/v1/authors/1"); got != "Haruichi Furudate|Furudate, Haruichi" {
+		t.Errorf("all libraries ask for sorted: %q", got)
+	}
+	if got := display("/api/v1/authors"); got != "Haruichi Furudate|Furudate, Haruichi" {
+		t.Errorf("overview: %q", got)
+	}
+	var s struct {
+		Series struct {
+			Author *string `json:"author"`
+		} `json:"series"`
+	}
+	json.Unmarshal(librarian.mustDo("GET", "/api/v1/series/2", "", http.StatusOK).Body.Bytes(), &s)
+	if s.Series.Author == nil || *s.Series.Author != "FURUDATE, Haruichi" {
+		t.Errorf("series author = %v", s.Series.Author)
+	}
+	var b struct {
+		Authors []struct {
+			Name        string `json:"name"`
+			DisplayName string `json:"display_name"`
+		} `json:"authors"`
+	}
+	json.Unmarshal(librarian.mustDo("GET", "/api/v1/books/2", "", http.StatusOK).Body.Bytes(), &b)
+	if len(b.Authors) == 0 || b.Authors[0].Name != "Haruichi Furudate" || b.Authors[0].DisplayName != "Furudate, Haruichi" {
+		t.Errorf("book authors = %+v", b.Authors)
+	}
+}

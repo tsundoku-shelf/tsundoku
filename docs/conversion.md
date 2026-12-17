@@ -184,10 +184,11 @@ stable `code` (`unknown_token`, `missing_title`, `absolute_path`, `parent_path`,
 The scanner derives series and number from the folders (see [scanning](scanning.md)), so a template should
 keep the series as a folder (`{author}/{series}/...`) for a later full rescan to find it again.
 
-**Author name order.** Book libraries have a third setting, `naming_author` (`"natural"`, the default, or
+**Author name order.** Every library has a third setting, `naming_author` (`"natural"`, the default, or
 `"sorted"`; migration 0023, sent and returned by `GET`, `POST` and `PATCH` of a library, validated with 400,
-ignored for manga and comic libraries, which always report `"natural"`). It decides how the author is written
-in file and folder names:
+for book, manga and comic libraries alike). It is also how the library shows author names (`display_name` of
+authors, see [library](library.md#authors-editing-and-merging)). In managed libraries it decides how the author
+is written in file and folder names:
 
 | `naming_author` | Standard scheme and `{author}` | `{author_sort}` |
 |---|---|---|

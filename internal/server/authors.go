@@ -28,9 +28,12 @@ type authorCover struct {
 
 // authorListJSON is one author in the authors view of a library.
 type authorListJSON struct {
-	ID          int64         `json:"id"`
-	Name        string        `json:"name"`
-	SortName    string        `json:"sort_name"` // never empty: the stored one, else "Last, First" derived from the name
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	SortName string `json:"sort_name"` // never empty: the stored one, else "Last, First" derived from the name
+	// DisplayName is the name as the library writes author names (naming_author). In the view of all libraries it is
+	// "Last, First" only if every library the author is in says so.
+	DisplayName string        `json:"display_name"`
 	Born        *string       `json:"born"`
 	Died        *string       `json:"died"`
 	Roles       []string      `json:"roles"`
@@ -99,6 +102,10 @@ type authorAcc struct {
 	// bareAuthor: filed under the author without a role of its own on that series (see below)
 	filed map[int64]bool
 	typed map[int64]bool
+	// natural: the author is in a library that writes names "First Last"
+	natural bool
+	// sortedName is the sort name as stored, for the sorted form
+	storedSort *string
 }
 
 // listAuthors answers GET /libraries/{id}/authors: the authors with at least one visible series or volume in the library, sorted
@@ -175,6 +182,7 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 			x = &authorAcc{roles: map[string]bool{}, series: map[int64]bool{}, filed: map[int64]bool{}, typed: map[int64]bool{}}
 			x.ID, x.Name, x.Born, x.Died = aid, name, born, died
 			x.SortName = effectiveSortName(name, sortName)
+			x.storedSort = sortName
 			x.PortraitURL = portraitURL(aid, image)
 			accs[aid] = x
 		}
@@ -184,6 +192,11 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 	seenBook := map[[2]int64]bool{}
 	for _, id := range libIDs {
 		a.lookPortraits(id)
+		var order string
+		if err := a.db.QueryRowContext(ctx, `SELECT naming_author FROM libraries WHERE id = ?`, id).Scan(&order); err != nil {
+			return nil, err
+		}
+
 		// Visible volumes per series, and the first volume's cover of each.
 		counts := map[int64]int{}
 		crows, err := a.db.QueryContext(ctx, `SELECT b.series_id, COUNT(*) FROM books b
@@ -233,6 +246,7 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 				return nil, err
 			}
 			x := acc(aid, name, sortName, born, died, image)
+			x.natural = x.natural || order != library.AuthorSorted
 			if role == "" {
 				x.filed[sid] = true
 			} else {
@@ -278,6 +292,7 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 				return nil, err
 			}
 			x := acc(aid, name, sortName, born, died, image)
+			x.natural = x.natural || order != library.AuthorSorted
 			x.roles[role] = true
 			if seenBook[[2]int64{aid, bid}] {
 				continue
@@ -310,6 +325,7 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 			x.Roles = append(x.Roles, r)
 		}
 		sortRoles(x.Roles)
+		x.DisplayName = library.AuthorName(x.Name, derefString(x.storedSort), orderOf(x.natural))
 		x.SeriesCount = len(x.series)
 		x.BookCount = x.books
 		slices.SortFunc(x.works, func(p, q authorWork) int { return strings.Compare(p.key, q.key) })
@@ -335,16 +351,26 @@ func (a *libraryAPI) authorList(r *http.Request, libIDs []int64) ([]authorListJS
 	return list, nil
 }
 
+// orderOf is the author order of a view over libraries: sorted only if none of them wants natural names.
+func orderOf(natural bool) string {
+	if natural {
+		return library.AuthorNatural
+	}
+	return library.AuthorSorted
+}
+
 // authorDetailJSON is the author on the author page.
 type authorDetailJSON struct {
-	ID        int64    `json:"id"`
-	Name      string   `json:"name"`
-	SortName  string   `json:"sort_name"`
-	Biography *string  `json:"biography"`
-	Born      *string  `json:"born"`
-	Died      *string  `json:"died"`
-	Website   *string  `json:"website"`
-	Roles     []string `json:"roles"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	SortName string `json:"sort_name"`
+	// DisplayName is the name as the libraries of the author write author names; "Last, First" only if all of them say so.
+	DisplayName string   `json:"display_name"`
+	Biography   *string  `json:"biography"`
+	Born        *string  `json:"born"`
+	Died        *string  `json:"died"`
+	Website     *string  `json:"website"`
+	Roles       []string `json:"roles"`
 	// Aliases are the other spellings of the name (renamed or merged authors); files carrying them lead here.
 	Aliases []string `json:"aliases"`
 	// PortraitURL is the portrait (null if none); PortraitSource says where it comes from: local, upload or a provider id.
@@ -463,18 +489,21 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 	for i, l := range ids {
 		args[i] = l
 	}
-	lrows, err := a.db.QueryContext(ctx, `SELECT id, name, kind FROM libraries WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`) ORDER BY name COLLATE NOCASE, id`, args...)
+	lrows, err := a.db.QueryContext(ctx, `SELECT id, name, kind, naming_author FROM libraries WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`) ORDER BY name COLLATE NOCASE, id`, args...)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
+	natural := false
 	for lrows.Next() {
 		var l authorLibraryJSON
-		if err := lrows.Scan(&l.ID, &l.Name, &l.Kind); err != nil {
+		var order string
+		if err := lrows.Scan(&l.ID, &l.Name, &l.Kind, &order); err != nil {
 			lrows.Close()
 			serverError(w, err)
 			return
 		}
+		natural = natural || order != library.AuthorSorted
 		libs = append(libs, l)
 	}
 	lrows.Close()
@@ -482,5 +511,6 @@ func (a *libraryAPI) getAuthor(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	au.DisplayName = library.AuthorName(au.Name, derefString(sortName), orderOf(natural))
 	writeJSON(w, http.StatusOK, map[string]any{"author": au, "libraries": libs, "total": len(items), "items": items})
 }

@@ -1944,10 +1944,10 @@
       "previewFailed": "The preview could not be loaded.",
       "noName": "(no file name)",
       "author": {
-        "title": "Author in the name",
+        "title": "Author names",
         "natural": "First Last",
         "sorted": "Last, First",
-        "hint": "Applies to the Standard scheme and to {author} in your own schemes. {author_sort} is always “Last, First”."
+        "hint": "Used for display in this library and, when managed, for file and folder names. Spellings that only differ in word order are merged automatically."
       },
       "case": {
         "series": "with series",

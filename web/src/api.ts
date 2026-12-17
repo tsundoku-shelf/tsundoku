@@ -208,7 +208,8 @@ export type MetadataJobs = {
   refresh_interval_hours: number
 }
 
-export type Author = { id: number; name: string; role: string }
+/** name is the stored name (edit that); display_name is how the library of the book writes author names. */
+export type Author = { id: number; name: string; display_name?: string; role: string }
 
 export type Progress = { percent: number; updated_at: string }
 

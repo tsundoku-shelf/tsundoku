@@ -125,6 +125,12 @@ func (m *Manager) Start(libID int64, force bool) error {
 		} else {
 			log.Info("scan finished", "added", res.Added, "updated", res.Updated, "moved", res.Moved,
 				"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "took", res.Duration)
+			// Authors the scan created in another word order than an existing one are merged (cheap if there are none).
+			if n, err := UnifyAuthorOrder(m.ctx, m.Scanner.DB, m.Scanner.DataDir); err != nil && m.ctx.Err() == nil {
+				log.Warn("unifying author names failed", "err", err)
+			} else if n > 0 {
+				log.Info("authors unified", "merged", n)
+			}
 			if m.OnAdded != nil && !res.Initial && len(res.AddedIDs) > 0 {
 				m.OnAdded(m.ctx, libID, res.AddedIDs)
 			}

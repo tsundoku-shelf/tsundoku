@@ -482,11 +482,9 @@ func (n Namer) place(v Volume) Placement {
 		v.Number = nil // without a series there is no volume number, whatever a stored template says
 		noSeries = true
 	}
-	if n.Kind == KindBook {
-		// {author_sort} stays sorted whatever the order of {author}.
-		v.AuthorSort = AuthorName(v.Author, v.AuthorSort, AuthorSorted)
-		v.Author = AuthorName(v.Author, v.AuthorSort, n.AuthorOrder)
-	}
+	// {author_sort} stays sorted whatever the order of {author}.
+	v.AuthorSort = AuthorName(v.Author, v.AuthorSort, AuthorSorted)
+	v.Author = AuthorName(v.Author, v.AuthorSort, n.AuthorOrder)
 	t := n.Without
 	if strings.TrimSpace(v.Series) != "" {
 		t = n.With

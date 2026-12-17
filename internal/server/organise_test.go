@@ -89,10 +89,18 @@ func TestOrganiseAPI(t *testing.T) {
 		t.Errorf("other settings keep the order: %s", rec.Body)
 	}
 	admin.mustDo("PATCH", base, `{"naming_template":"","naming_author":"natural"}`, 200)
-	// Only books use it: a manga library says natural whatever is sent.
+	// Every kind has it.
 	mg := admin.mustDo("POST", "/api/v1/libraries", `{"name":"M","kind":"manga","naming_author":"sorted","paths":`+quoteJSON(t.TempDir())+`}`, http.StatusCreated)
-	if !strings.Contains(mg.Body.String(), `"naming_author":"natural"`) {
+	if !strings.Contains(mg.Body.String(), `"naming_author":"sorted"`) {
 		t.Errorf("manga: %s", mg.Body)
+	}
+	var mgLib struct {
+		ID int64 `json:"id"`
+	}
+	json.Unmarshal(mg.Body.Bytes(), &mgLib)
+	rec = admin.mustDo("PATCH", "/api/v1/libraries/"+strconv.FormatInt(mgLib.ID, 10), `{"naming_author":"natural"}`, 200)
+	if !strings.Contains(rec.Body.String(), `"naming_author":"natural"`) {
+		t.Errorf("manga PATCH: %s", rec.Body)
 	}
 
 	// Changing settings touches no file.

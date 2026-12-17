@@ -65,6 +65,13 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Authors spelled in another word order ("King, Stephen" and "Stephen King") are one author.
+	if n, err := library.UnifyAuthorOrder(ctx, database, cfg.DataDir); err != nil {
+		slog.Warn("unifying author names failed", "err", err)
+	} else if n > 0 {
+		slog.Info("authors unified", "merged", n)
+	}
+
 	// Scan all libraries at startup and then every ScanInterval. Scans only read new and changed
 	// files, so this is cheap for libraries that did not change.
 	gate := &library.Gate{} // keeps scans and file swaps of a conversion apart

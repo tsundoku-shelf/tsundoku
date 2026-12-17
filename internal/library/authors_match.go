@@ -48,6 +48,26 @@ func NameSetKey(name string) string {
 	return strings.Join(t, " ")
 }
 
+// OrderKey is the same for names that differ only in the order of their words, case and punctuation ("Stephen King",
+// "King, Stephen", "KING Stephen", "Tolkien, J.R.R." and "J. R. R. Tolkien"): the lower-cased words, sorted. Unlike
+// NameSetKey it keeps accents ("José" and "Jose" stay apart; that is only a suggestion, see CompareAuthorNames), so
+// two names with the same key are safe to unify without asking. A one-word name only has the key of its case
+// variants. "" for a name without letters.
+func OrderKey(name string) string {
+	var sb strings.Builder
+	for _, r := range norm.NFC.String(name) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r):
+			sb.WriteRune(unicode.ToLower(r))
+		default:
+			sb.WriteRune(' ')
+		}
+	}
+	t := strings.Fields(sb.String())
+	slices.Sort(t)
+	return strings.Join(t, " ")
+}
+
 // surnameAndGiven splits a name into surname and given names ("Tolkien, J. R. R." and "J. R. R. Tolkien" alike) and
 // reports a generational suffix ("jr") that stands behind the surname, "" if there is none.
 func surnameAndGiven(name string) (surname string, given []string, suffix string) {

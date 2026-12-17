@@ -24,13 +24,14 @@ func (e *env) authorID(name string) int64 {
 // library and in another one, and does not bring the duplicate back.
 func TestMergedAuthorSurvivesRescan(t *testing.T) {
 	e := newEnv(t, library.KindBook)
-	e.write("FURUDATE Haruichi/Attack (2020).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"FURUDATE Haruichi"}}))
-	e.write("Haruichi Furudate/Other (2021).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"Haruichi Furudate"}}))
+	// (Spellings that only differ in word order are unified by themselves; an accent is no such difference.)
+	e.write("Hans Mueller/Attack (2020).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"Hans Mueller"}}))
+	e.write("Hans Müller/Other (2021).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"Hans Müller"}}))
 	e.scan(false)
 	if n := e.count(`SELECT COUNT(*) FROM authors`); n != 2 {
 		t.Fatalf("%d authors", n)
 	}
-	keep, gone := e.authorID("Haruichi Furudate"), e.authorID("FURUDATE Haruichi")
+	keep, gone := e.authorID("Hans Müller"), e.authorID("Hans Mueller")
 	if err := library.MergeAuthors(context.Background(), e.db, e.data, keep, []int64{gone}, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -40,12 +41,12 @@ func TestMergedAuthorSurvivesRescan(t *testing.T) {
 	if n := e.count(`SELECT COUNT(*) FROM book_authors WHERE author_id = ?`, keep); n != 2 {
 		t.Fatalf("%d credits on the survivor", n)
 	}
-	if got := e.str(`SELECT author_id FROM author_aliases WHERE name = 'furudate haruichi'`); got == "" { // NOCASE
+	if got := e.str(`SELECT author_id FROM author_aliases WHERE name = 'hans mueller'`); got == "" { // NOCASE
 		t.Fatal("old name is no alias")
 	}
 
 	// A new file with the old spelling, a forced rescan and a touched file.
-	e.write("FURUDATE Haruichi/Third (2022).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"FURUDATE Haruichi"}}))
+	e.write("Hans Mueller/Third (2022).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"Hans Mueller"}}))
 	e.scan(true)
 	if n := e.count(`SELECT COUNT(*) FROM authors`); n != 1 {
 		t.Fatalf("%d authors after rescan", n)
@@ -206,5 +207,99 @@ func TestMergeAuthorsMovesEverything(t *testing.T) {
 	}
 	if err := library.MergeAuthors(ctx, e.db, e.data, 1, []int64{77}, ""); !errors.Is(err, library.ErrAuthorNotFound) {
 		t.Errorf("unknown: %v", err)
+	}
+}
+
+// A name that only differs in word order from an existing author becomes a spelling of it; nothing new is created.
+func TestFindOrCreateAuthorUnifiesOrder(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	ctx := context.Background()
+	id, err := library.FindOrCreateAuthor(ctx, e.db, "Stephen King")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"King, Stephen", "KING Stephen", "King, Stephen"} {
+		got, err := library.FindOrCreateAuthor(ctx, e.db, n)
+		if err != nil || got != id {
+			t.Fatalf("%q: id %d, err %v (want %d)", n, got, err, id)
+		}
+	}
+	if n := e.count(`SELECT COUNT(*) FROM authors`); n != 1 {
+		t.Fatalf("%d authors", n)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM author_aliases WHERE author_id = ? AND order_key = 'king stephen'`, id); n != 2 {
+		t.Fatalf("%d aliases", n)
+	}
+	// Another person with an accent is a new author.
+	other, err := library.FindOrCreateAuthor(ctx, e.db, "Stéphen King")
+	if err != nil || other == id {
+		t.Fatalf("accent: %d, %v", other, err)
+	}
+}
+
+// Authors that exist in two spellings are merged: the one with more works survives, with the spelling without a comma as
+// name and the comma spelling as sort name; the old names stay as spellings, so a rescan does not bring them back.
+func TestUnifyAuthorOrder(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	ctx := context.Background()
+	lib := fmt.Sprint(e.lib.ID)
+	for _, q := range []string{
+		// Written by an older version: no order keys. 1 has one work, 2 has two.
+		`INSERT INTO authors (id, name, sort_name) VALUES (1, 'Furudate, Haruichi', 'Furudate, Haruichi'), (2, 'Furudate Haruichi', 'Haruichi, Furudate'), (3, 'Someone Else', NULL)`,
+		`INSERT INTO books (id, library_id, path, format, title, size_bytes) VALUES (1, ` + lib + `, '/a', 'epub', 'A', 1), (2, ` + lib + `, '/b', 'epub', 'B', 1), (3, ` + lib + `, '/c', 'epub', 'C', 1)`,
+		`INSERT INTO book_authors (book_id, author_id, role) VALUES (1, 1, 'author'), (2, 2, 'author'), (3, 2, 'author')`,
+		`INSERT INTO author_aliases (name, author_id) VALUES ('FURUDATE Haruichi', 3)`,
+	} {
+		if _, err := e.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := library.UnifyAuthorOrder(ctx, e.db, e.data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 { // 1 and 3 (through its spelling) go into 2
+		t.Fatalf("merged %d", n)
+	}
+	if got := e.count(`SELECT COUNT(*) FROM authors`); got != 1 {
+		t.Fatalf("%d authors", got)
+	}
+	if got := e.str(`SELECT name FROM authors WHERE id = 2`); got != "Furudate Haruichi" {
+		t.Errorf("name = %q", got)
+	}
+	if got := e.str(`SELECT sort_name FROM authors WHERE id = 2`); got != "Furudate, Haruichi" {
+		t.Errorf("sort name = %q", got)
+	}
+	if got := e.count(`SELECT COUNT(*) FROM book_authors WHERE author_id = 2`); got != 3 {
+		t.Errorf("%d credits", got)
+	}
+	if again, err := library.UnifyAuthorOrder(ctx, e.db, e.data); err != nil || again != 0 {
+		t.Fatalf("second run: %d, %v", again, err)
+	}
+
+	// Files that still carry the old spellings lead to the survivor.
+	e.write("Furudate, Haruichi/Attack (2020).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"Furudate, Haruichi"}}))
+	e.write("FURUDATE Haruichi/Other (2021).epub", mediatest.EPUB(mediatest.EPUBOptions{Authors: []string{"FURUDATE Haruichi"}}))
+	e.scan(true)
+	if got := e.count(`SELECT COUNT(*) FROM authors`); got != 1 {
+		t.Fatalf("%d authors after rescan", got)
+	}
+}
+
+// A user-edited sort name is kept, and the more used author wins ties by id.
+func TestUnifyAuthorOrderKeepsEditedSortName(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	for _, q := range []string{
+		`INSERT INTO authors (id, name, sort_name) VALUES (5, 'Stephen King', 'King (Stephen)'), (7, 'King, Stephen', NULL)`,
+	} {
+		if _, err := e.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := library.UnifyAuthorOrder(context.Background(), e.db, e.data); err != nil || n != 1 {
+		t.Fatalf("%d, %v", n, err)
+	}
+	if got := e.str(`SELECT name || '|' || sort_name FROM authors`); got != "Stephen King|King (Stephen)" {
+		t.Errorf("got %q", got)
 	}
 }
