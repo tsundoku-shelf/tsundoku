@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { useEffect, useRef } from 'react'
 
 /**
@@ -9,6 +10,10 @@ import { useEffect, useRef } from 'react'
  * registered before the router mounts, closes the popups whose entry was left and hides that popstate
  * from the router. Closing a popup any other way takes its entry back again. Entries left behind when
  * the user navigated away from inside a popup ("stale" entries) are skipped when they are walked over.
+ *
+ * Navigating with `replace` from inside a popup and closing it in the same tick overwrites the popup's
+ * entry (and its marker) before the popup is released. We remember that ("replaced"), and once the popup
+ * is released go back over the popup entries anyway and re-apply the replaced state on the entry we land on.
  */
 
 interface Entry {
@@ -31,6 +36,17 @@ let nextId = 1
 let expecting = 0
 let expectTimer: ReturnType<typeof setTimeout> | undefined
 let flushTimer: ReturnType<typeof setTimeout> | undefined
+
+interface Replaced {
+  depth: number
+  state: unknown
+  url: string | URL | null | undefined
+}
+/** A popup entry that was overwritten by replaceState with an unmarked state (see top comment). */
+let replaced: Replaced | null = null
+/** The replaced state to re-apply once our own history.go() has landed. */
+let reapply: Replaced | null = null
+let origReplace: History['replaceState'] | undefined
 
 function snapshot(state: unknown): Snapshot {
   const s = (state ?? {}) as { idx?: unknown; tsundokuPopup?: unknown }
@@ -63,9 +79,23 @@ function onPop(e: PopStateEvent) {
   if (expecting > 0) {
     expecting--
     e.stopImmediatePropagation()
+    if (reapply && origReplace) {
+      const r = reapply
+      reapply = null
+      replaced = null
+      const cur = history.state as { tsundokuPopup?: unknown; tsundokuPopupId?: unknown } | null
+      let next = r.state
+      if (stack.length > 0 && typeof cur?.tsundokuPopup === 'number') {
+        // A nested popup is still open: its entry must keep its marker.
+        next = { ...((r.state ?? {}) as object), tsundokuPopup: cur.tsundokuPopup, tsundokuPopupId: cur.tsundokuPopupId }
+      }
+      origReplace.call(history, next, '', r.url)
+      last = snapshot(history.state)
+    }
     if (expecting === 0) setTimeout(runDeferred, 0)
     return
   }
+  replaced = null
   const id = state?.tsundokuPopupId
   const at = typeof id === 'number' ? stack.findIndex((x) => x.id === id) : -1
   const stale = at < 0 && typeof state?.tsundokuPopup === 'number'
@@ -117,9 +147,19 @@ function flush() {
   const state = history.state as { tsundokuPopup?: unknown; tsundokuPopupId?: unknown } | null
   const id = state?.tsundokuPopupId
   const mine = typeof id === 'number' && pending.has(id)
+  const released = pending.size > 0
   pending.clear()
   const depth = state?.tsundokuPopup
-  if (!mine || typeof depth !== 'number') return
+  if (!mine || typeof depth !== 'number') {
+    // The popup's entry was overwritten by a replaceState: walk back over the popup entries anyway.
+    if (released && replaced && replaced.depth > stack.length) {
+      reapply = replaced
+      expectPop()
+      history.go(-(replaced.depth - stack.length))
+    }
+    return
+  }
+  replaced = null
   const steps = depth - stack.length
   if (steps > 0) {
     expectPop()
@@ -153,14 +193,16 @@ function activate(entry: Entry) {
   stack.push(entry)
 }
 
-function register(close: () => void): Entry {
+/** @internal exported for tests */
+export function register(close: () => void): Entry {
   const entry: Entry = { id: 0, depth: 0, close, href: '', active: false }
   if (expecting > 0) deferred.push(entry)
   else activate(entry)
   return entry
 }
 
-function release(entry: Entry) {
+/** @internal exported for tests */
+export function release(entry: Entry) {
   if (!entry.active) {
     const d = deferred.indexOf(entry)
     if (d >= 0) deferred.splice(d, 1)
@@ -177,12 +219,16 @@ function release(entry: Entry) {
 if (typeof window !== 'undefined') {
   const push = history.pushState
   const replace = history.replaceState
+  origReplace = replace
   history.pushState = function (...args: Parameters<History['pushState']>) {
     push.apply(this, args)
+    replaced = null
     last = snapshot(history.state)
   }
   history.replaceState = function (...args: Parameters<History['replaceState']>) {
+    const before = snapshot(history.state).depth
     replace.apply(this, args)
+    if (before > 0 && snapshot(history.state).depth === 0) replaced = { depth: before, state: args[0], url: args[2] }
     last = snapshot(history.state)
   }
   window.addEventListener('popstate', onPop, true)
