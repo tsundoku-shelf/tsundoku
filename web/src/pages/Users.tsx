@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AnimatePresence } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Library, type Role, type User } from '../api'
 import { Avatar } from '../components/Avatar'
+import { PasswordDialog } from '../components/PasswordDialog'
 import { PencilIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { errorText } from './errors'
@@ -115,24 +117,21 @@ function UserSheet(props: {
   const qc = useQueryClient()
   const [d, setD] = useState<Draft>(user ? { ...blank, ...user, display_name: user.display_name ?? '', password: '' } : blank)
   const [newPassword, setNewPassword] = useState('')
+  const [resetDone, setResetDone] = useState(false)
   const done = () => {
     qc.invalidateQueries({ queryKey: ['users'] })
     qc.invalidateQueries({ queryKey: ['auth'] })
     onClose()
   }
-  const save = useMutation({
-    mutationFn: () => {
-      const { password, ...rest } = d
-      return user ? api('PUT', `/users/${user.id}`, rest) : api('POST', '/users', { ...rest, password })
-    },
-    onSuccess: done,
-  })
-  const reset = useMutation({
-    mutationFn: () => api('POST', `/users/${user!.id}/password`, { password: newPassword }),
-    onSuccess: () => setNewPassword(''),
-  })
+  // The action waiting for the admin's own password; the dialog runs it and shows its errors.
+  const [confirming, setConfirming] = useState<'save' | 'reset' | 'mfa' | null>(null)
+  const save = (pw: string) => {
+    const { password, ...rest } = d
+    return user ? api('PUT', `/users/${user.id}`, { ...rest, current_password: pw }) : api('POST', '/users', { ...rest, password, current_password: pw })
+  }
+  // Only a role change needs the password; other edits go straight through.
+  const saveDirect = useMutation({ mutationFn: () => save(''), onSuccess: done })
   const remove = useMutation({ mutationFn: () => api('DELETE', `/users/${user!.id}`), onSuccess: done })
-  const resetMFA = useMutation({ mutationFn: () => api('DELETE', `/users/${user!.id}/mfa`), onSuccess: done })
   const self = user?.id === me.id
 
   const toggleLib = (id: number) =>
@@ -140,168 +139,191 @@ function UserSheet(props: {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    save.mutate()
+    if (!user || d.role !== user.role) setConfirming('save')
+    else saveDirect.mutate()
   }
 
   return (
-    <Sheet
-      open
-      title={user ? user.username : t('users.add')}
-      subtitle={user?.display_name ?? undefined}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose}>
-            {t('actions.cancel')}
-          </button>
-          <button type="submit" form="user-form" className="btn primary" disabled={save.isPending}>
-            {t('actions.save')}
-          </button>
-        </>
-      }
-    >
-      <form id="user-form" className="form user-form" onSubmit={submit}>
-        <section className="sheet-sec">
-          <label>
-            {t('fields.username')}
-            <input required autoCapitalize="none" autoComplete="off" value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} />
-          </label>
-          <label>
-            {t('fields.displayName')}
-            <input value={d.display_name} onChange={(e) => setD({ ...d, display_name: e.target.value })} />
-          </label>
-          {!user && (
+    <>
+      <Sheet
+        open
+        title={user ? user.username : t('users.add')}
+        subtitle={user?.display_name ?? undefined}
+        onClose={onClose}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={onClose}>
+              {t('actions.cancel')}
+            </button>
+            <button type="submit" form="user-form" className="btn primary" disabled={saveDirect.isPending}>
+              {t('actions.save')}
+            </button>
+          </>
+        }
+      >
+        <form id="user-form" className="form user-form" onSubmit={submit}>
+          <section className="sheet-sec">
             <label>
-              {t('fields.password')}
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={minLength}
-                value={d.password}
-                onChange={(e) => setD({ ...d, password: e.target.value })}
-              />
-              <small className="muted">{t('fields.passwordHint', { count: minLength })}</small>
+              {t('fields.username')}
+              <input required autoCapitalize="none" autoComplete="off" value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} />
             </label>
-          )}
-        </section>
-        <section className="sheet-sec">
-          <span className="sheet-label" id="user-role">
-            {t('fields.role')}
-          </span>
-          <div className="seg stretch" style={segStyle(3, ['reader', 'librarian', 'admin'].indexOf(d.role))} role="group" aria-labelledby="user-role">
-            {(['reader', 'librarian', 'admin'] as const).map((r) => (
-              <button key={r} type="button" aria-pressed={d.role === r} onClick={() => setD({ ...d, role: r })}>
-                {t(`roles.${r}`)}
-              </button>
-            ))}
-          </div>
-          <small className="muted">{t(`roles.${d.role}Hint`)}</small>
-        </section>
-        {d.role !== 'admin' && (
-          <section className="sheet-sec">
-            <span className="sheet-label">{t('users.libraries')}</span>
-            {libraries.length === 0 && <p className="muted small">{t('users.noLibraries')}</p>}
-            {libraries.map((l) => (
-              <label key={l.id} className="check-row">
-                <input type="checkbox" className="chk" checked={d.library_ids.includes(l.id)} onChange={() => toggleLib(l.id)} />
-                {l.name}
+            <label>
+              {t('fields.displayName')}
+              <input value={d.display_name} onChange={(e) => setD({ ...d, display_name: e.target.value })} />
+            </label>
+            {!user && (
+              <label>
+                {t('fields.password')}
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={minLength}
+                  value={d.password}
+                  onChange={(e) => setD({ ...d, password: e.target.value })}
+                />
+                <small className="muted">{t('fields.passwordHint', { count: minLength })}</small>
               </label>
-            ))}
-          </section>
-        )}
-        {d.role !== 'admin' && (
-          <section className="sheet-sec">
-            <span className="sheet-label">{t('users.ageLimit')}</span>
-            <label className="check-row">
-              <input type="checkbox" className="chk" checked={d.max_age_rating !== null} onChange={(e) => setD({ ...d, max_age_rating: e.target.checked ? 12 : null })} />
-              {t('users.limitAge')}
-            </label>
-            {d.max_age_rating !== null && (
-              <>
-                <label>
-                  {t('users.maxAge')}
-                  <input type="number" min={0} max={21} value={d.max_age_rating} onChange={(e) => setD({ ...d, max_age_rating: Number(e.target.value) })} />
-                </label>
-                <label className="check-row">
-                  <input type="checkbox" className="chk" checked={d.allow_unrated} onChange={(e) => setD({ ...d, allow_unrated: e.target.checked })} />
-                  {t('users.allowUnrated')}
-                </label>
-              </>
             )}
           </section>
-        )}
-        <section className="sheet-sec">
-          <div className="toggle">
-            <span id="user-auto">{t('users.autoApprove')}</span>
-            <button
-              type="button"
-              className="switch"
-              role="switch"
-              aria-checked={d.auto_approve_requests}
-              aria-labelledby="user-auto"
-              onClick={() => setD({ ...d, auto_approve_requests: !d.auto_approve_requests })}
-            />
-          </div>
-          {!self && (
-            <div className="toggle">
-              <span id="user-off">{t('users.disable')}</span>
-              <button type="button" className="switch" role="switch" aria-checked={d.disabled} aria-labelledby="user-off" onClick={() => setD({ ...d, disabled: !d.disabled })} />
+          <section className="sheet-sec">
+            <span className="sheet-label" id="user-role">
+              {t('fields.role')}
+            </span>
+            <div className="seg stretch" style={segStyle(3, ['reader', 'librarian', 'admin'].indexOf(d.role))} role="group" aria-labelledby="user-role">
+              {(['reader', 'librarian', 'admin'] as const).map((r) => (
+                <button key={r} type="button" aria-pressed={d.role === r} onClick={() => setD({ ...d, role: r })}>
+                  {t(`roles.${r}`)}
+                </button>
+              ))}
             </div>
+            <small className="muted">{t(`roles.${d.role}Hint`)}</small>
+          </section>
+          {d.role !== 'admin' && (
+            <section className="sheet-sec">
+              <span className="sheet-label">{t('users.libraries')}</span>
+              {libraries.length === 0 && <p className="muted small">{t('users.noLibraries')}</p>}
+              {libraries.map((l) => (
+                <label key={l.id} className="check-row">
+                  <input type="checkbox" className="chk" checked={d.library_ids.includes(l.id)} onChange={() => toggleLib(l.id)} />
+                  {l.name}
+                </label>
+              ))}
+            </section>
           )}
-        </section>
-        {save.isError && <p className="error">{errorText(t, save.error)}</p>}
-      </form>
+          {d.role !== 'admin' && (
+            <section className="sheet-sec">
+              <span className="sheet-label">{t('users.ageLimit')}</span>
+              <label className="check-row">
+                <input type="checkbox" className="chk" checked={d.max_age_rating !== null} onChange={(e) => setD({ ...d, max_age_rating: e.target.checked ? 12 : null })} />
+                {t('users.limitAge')}
+              </label>
+              {d.max_age_rating !== null && (
+                <>
+                  <label>
+                    {t('users.maxAge')}
+                    <input type="number" min={0} max={21} value={d.max_age_rating} onChange={(e) => setD({ ...d, max_age_rating: Number(e.target.value) })} />
+                  </label>
+                  <label className="check-row">
+                    <input type="checkbox" className="chk" checked={d.allow_unrated} onChange={(e) => setD({ ...d, allow_unrated: e.target.checked })} />
+                    {t('users.allowUnrated')}
+                  </label>
+                </>
+              )}
+            </section>
+          )}
+          <section className="sheet-sec">
+            <div className="toggle">
+              <span id="user-auto">{t('users.autoApprove')}</span>
+              <button
+                type="button"
+                className="switch"
+                role="switch"
+                aria-checked={d.auto_approve_requests}
+                aria-labelledby="user-auto"
+                onClick={() => setD({ ...d, auto_approve_requests: !d.auto_approve_requests })}
+              />
+            </div>
+            {!self && (
+              <div className="toggle">
+                <span id="user-off">{t('users.disable')}</span>
+                <button type="button" className="switch" role="switch" aria-checked={d.disabled} aria-labelledby="user-off" onClick={() => setD({ ...d, disabled: !d.disabled })} />
+              </div>
+            )}
+          </section>
+          {saveDirect.isError && <p className="error">{errorText(t, saveDirect.error)}</p>}
+        </form>
 
-      {user && (
-        <section className="sheet-sec">
-          <form
-            className="form user-reset"
-            onSubmit={(e) => {
-              e.preventDefault()
-              reset.mutate()
-            }}
-          >
-            <label>
-              {t('users.resetPassword')}
-              <input type="password" autoComplete="new-password" minLength={minLength} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-            </label>
-            <button className="btn" disabled={reset.isPending}>
-              {t('users.setPassword')}
-            </button>
-          </form>
-          {reset.isSuccess && <span className="ok">{t('users.passwordSet')}</span>}
-          {reset.isError && <span className="error">{errorText(t, reset.error)}</span>}
-        </section>
-      )}
-      {user && !self && (
-        <section className="sheet-sec user-danger">
-          {user.mfa_enabled && (
+        {user && (
+          <section className="sheet-sec">
+            <form
+              className="form user-reset"
+              onSubmit={(e) => {
+                e.preventDefault()
+                setConfirming('reset')
+              }}
+            >
+              <label>
+                {t('users.resetPassword')}
+                <input type="password" autoComplete="new-password" minLength={minLength} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              </label>
+              <button className="btn">
+                {t('users.setPassword')}
+              </button>
+            </form>
+            {resetDone && <span className="ok">{t('users.passwordSet')}</span>}
+          </section>
+        )}
+        {user && !self && (
+          <section className="sheet-sec user-danger">
+            {user.mfa_enabled && (
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => setConfirming('mfa')}
+              >
+                {t('users.resetMfa')}
+              </button>
+            )}
             <button
               type="button"
               className="btn danger"
-              disabled={resetMFA.isPending}
+              disabled={remove.isPending}
               onClick={() => {
-                if (window.confirm(t('users.resetMfaConfirm', { name: user.username }))) resetMFA.mutate()
+                if (window.confirm(t('users.deleteConfirm', { name: user.username }))) remove.mutate()
               }}
             >
-              {t('users.resetMfa')}
+              {t('users.delete')}
             </button>
-          )}
-          <button
-            type="button"
-            className="btn danger"
-            disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(t('users.deleteConfirm', { name: user.username }))) remove.mutate()
+            {remove.isError && <span className="error">{errorText(t, remove.error)}</span>}
+          </section>
+        )}
+      </Sheet>
+      <AnimatePresence>
+        {confirming && (
+          <PasswordDialog
+            key={confirming}
+            title={confirming === 'mfa' ? t('users.resetMfa') : t('users.confirmTitle')}
+            text={confirming === 'mfa' && user ? t('users.resetMfaConfirm', { name: user.username }) : undefined}
+            action={confirming === 'save' ? t('actions.save') : confirming === 'reset' ? t('users.setPassword') : t('users.resetMfa')}
+            danger={confirming === 'mfa'}
+            run={(pw) => {
+              if (confirming === 'save') return save(pw)
+              if (confirming === 'reset') return api('POST', `/users/${user!.id}/password`, { password: newPassword, current_password: pw })
+              return api('DELETE', `/users/${user!.id}/mfa`, { current_password: pw })
             }}
-          >
-            {t('users.delete')}
-          </button>
-          {resetMFA.isError && <span className="error">{errorText(t, resetMFA.error)}</span>}
-          {remove.isError && <span className="error">{errorText(t, remove.error)}</span>}
-        </section>
-      )}
-    </Sheet>
+            onClose={() => setConfirming(null)}
+            onDone={() => {
+              const what = confirming
+              setConfirming(null)
+              if (what === 'reset') {
+                setNewPassword('')
+                setResetDone(true)
+              } else done()
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </>
   )
 }

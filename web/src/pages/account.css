@@ -140,7 +140,7 @@
 .ac-mode p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
 
 /* Modal dialogs (avatar picker, password confirmation, recovery codes): a sheet on phones */
-.ac-dim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--backdrop); }
+.ac-dim { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; padding: 16px; background: var(--backdrop); }
 .ac-dialog { width: 520px; max-width: 100%; max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 18px; padding: 24px; background: var(--surface); color: var(--fg); border: var(--account-dialog-border); border-radius: var(--account-dialog-radius); box-shadow: var(--account-dialog-shadow); outline: none; }
 .ac-dialog h2 { margin: 0; font-size: 24px; font-weight: var(--title-weight); text-transform: var(--caps); }
 .ac-dialog p { margin: 0; }

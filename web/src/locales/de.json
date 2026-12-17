@@ -238,6 +238,7 @@
     "delete": "Benutzer löschen",
     "deleteConfirm": "{{name}} mit Lesefortschritt und Einstellungen löschen? Das lässt sich nicht rückgängig machen.",
     "mfa": "2FA",
+    "confirmTitle": "Mit deinem Passwort bestätigen",
     "resetMfa": "Zwei-Schritt-Anmeldung zurücksetzen",
     "resetMfaConfirm": "Alle Passkeys, die Authenticator-App und die Wiederherstellungscodes von {{name}} entfernen? Danach reicht wieder das Passwort zum Anmelden."
   },

@@ -238,6 +238,7 @@
     "delete": "Delete user",
     "deleteConfirm": "Delete {{name}} with reading progress and settings? This cannot be undone.",
     "mfa": "2FA",
+    "confirmTitle": "Confirm with your password",
     "resetMfa": "Reset two-step sign-in",
     "resetMfaConfirm": "Remove all passkeys, the authenticator app and recovery codes of {{name}}? They can then sign in with their password alone."
   },
