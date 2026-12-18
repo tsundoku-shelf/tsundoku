@@ -234,7 +234,7 @@ export class BookController {
   private wire(s: Slot) {
     const el = s.el
     this.wireChapterEdge(el)
-    el.addEventListener('relocate', (e) => this.onRelocate(s,(e as CustomEvent<RelocateDetail>).detail))
+    el.addEventListener('relocate', (e) => this.onRelocate(s, (e as CustomEvent<RelocateDetail>).detail))
     el.addEventListener('load', (e) => this.onLoad(s, (e as CustomEvent<{ doc: Document; index: number }>).detail))
     el.addEventListener('create-overlayer', (e) => {
       const d = (e as CustomEvent<{ doc: Document; index: number; attach: (o: Overlayer) => void }>).detail
@@ -896,6 +896,9 @@ export class BookController {
 
   /** Scroll mode: step forward or back by a screen. */
   scrollBy(dir: 1 | -1) {
+    // Past the first or last section foliate throws and stays locked, so nothing happens there.
+    const index = this.cur.detail?.index
+    if (this.atEdge(dir) && (index == null || this.adjacent(index, dir) == null)) return
     void (dir > 0 ? this.cur.el.next() : this.cur.el.prev())
   }
 
