@@ -26,11 +26,17 @@ import './pages/admin.css'
 import './pages/review.css'
 import './pages/requests.css'
 import './pages/libraries.css'
+import { reloadOnceForStaleChunk } from './lib/lazyWithReload'
 import { applyColorMode, applyTheme, cachedColorMode, cachedTheme } from './themes'
 
 // Before the first render, so the login page already wears the last used theme.
 applyTheme(cachedTheme())
 applyColorMode(cachedColorMode())
+
+// Vite fires this when the preload of a dynamic import fails (stale chunk after a deploy).
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadOnceForStaleChunk()) event.preventDefault()
+})
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -189,7 +189,8 @@ func New(d Deps) http.Handler {
 	return r
 }
 
-// spaHandler serves static files and falls back to index.html for client-side routes.
+// spaHandler serves static files and falls back to index.html for client-side routes
+// (but not for missing files under /assets/, which answer 404).
 func spaHandler(dist fs.FS) http.Handler {
 	files := http.FileServer(http.FS(dist))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -199,6 +200,12 @@ func spaHandler(dist fs.FS) http.Handler {
 			return
 		}
 		if _, err := fs.Stat(dist, p); err != nil {
+			// A missing hashed asset (e.g. a chunk of an older build requested by a stale tab) must
+			// not be answered with index.html, or the browser fails on it with a confusing error.
+			if strings.HasPrefix(p, "assets/") {
+				http.NotFound(w, r)
+				return
+			}
 			r = r.Clone(r.Context())
 			r.URL.Path = "/"
 		}
