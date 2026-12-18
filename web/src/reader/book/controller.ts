@@ -233,7 +233,8 @@ export class BookController {
 
   private wire(s: Slot) {
     const el = s.el
-    el.addEventListener('relocate', (e) => this.onRelocate(s, (e as CustomEvent<RelocateDetail>).detail))
+    this.wireChapterEdge(el)
+    el.addEventListener('relocate', (e) => this.onRelocate(s,(e as CustomEvent<RelocateDetail>).detail))
     el.addEventListener('load', (e) => this.onLoad(s, (e as CustomEvent<{ doc: Document; index: number }>).detail))
     el.addEventListener('create-overlayer', (e) => {
       const d = (e as CustomEvent<{ doc: Document; index: number; attach: (o: Overlayer) => void }>).detail
@@ -298,7 +299,83 @@ export class BookController {
       this.followLink(index, a.getAttribute('href') ?? '')
     })
     doc.addEventListener('keydown', (e) => this.opts.onKey(e))
+    this.wireChapterEdge(doc)
     this.wireWords(doc, index)
+  }
+
+  /** Scroll mode: whether the current section is scrolled to its start (-1) or end (1). */
+  private atEdge(dir: 1 | -1) {
+    const el = this.cur.el
+    return dir > 0 ? el.end >= el.viewSize - 2 : el.start <= 2
+  }
+
+  private edgeAt = 0
+
+  /** Crosses into the adjacent section (foliate shows one section at a time); a short cooldown keeps momentum from skipping two. */
+  private crossEdge(dir: 1 | -1) {
+    const now = performance.now()
+    const index = this.cur.detail?.index
+    // Foliate throws when asked to go past the first or last section.
+    if (now < this.edgeAt || index == null || this.adjacent(index, dir) == null) return false
+    this.edgeAt = now + 700
+    this.scrollBy(dir)
+    return true
+  }
+
+  /**
+   * Scroll mode: wheel or swipe past the end (start) of a section goes on to the next (previous) one, as one continuous
+   * scroll would. Momentum that merely arrives at the edge must not switch, so the section has to be at its edge when the
+   * gesture starts, or the wheel has to push on for a good while beyond it. `target` is a section document, or the
+   * paginator for the margins around the text.
+   */
+  private wireChapterEdge(target: Document | HTMLElement) {
+    // Wheel: a burst ends after a pause; `armed` is whether it began at the edge it is pushing against.
+    let last = 0
+    let burstDir = 0
+    let armed = false
+    let over = 0
+    target.addEventListener('wheel', (ev) => {
+      const e = ev as WheelEvent
+      if (this.geo?.mode !== 'scroll' || e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || !e.deltaY) return
+      const dir = e.deltaY > 0 ? 1 : -1
+      const now = performance.now()
+      if (now - last > 200 || dir !== burstDir) {
+        burstDir = dir
+        armed = this.atEdge(dir)
+        over = 0
+      }
+      last = now
+      if (!this.atEdge(dir)) {
+        over = 0
+        return
+      }
+      over += Math.abs(e.deltaY)
+      if (over >= (armed ? 30 : 150) && this.crossEdge(dir)) {
+        over = 0
+        armed = false
+      }
+    }, { passive: true })
+
+    // Touch: the swipe has to start on a section already at its edge, then drag on past it.
+    let y0 = 0
+    let edge = 0
+    let done = true
+    target.addEventListener('touchstart', (ev) => {
+      const t = (ev as TouchEvent).touches
+      done = t.length !== 1 || this.geo?.mode !== 'scroll'
+      if (done) return
+      y0 = t[0].clientY
+      edge = this.atEdge(1) ? 1 : this.atEdge(-1) ? -1 : 0
+    }, { passive: true })
+    target.addEventListener('touchmove', (ev) => {
+      const t = (ev as TouchEvent).touches
+      if (done || !edge || t.length !== 1) return
+      const dy = y0 - t[0].clientY
+      if (dy * edge > 60 && this.atEdge(edge as 1 | -1)) {
+        done = true
+        this.crossEdge(edge as 1 | -1)
+      }
+    }, { passive: true })
   }
 
   /**
