@@ -56,6 +56,9 @@ func dictionaryError(w http.ResponseWriter, err error) {
 		writeErrorCode(w, http.StatusConflict, "not_running", "no installation is running")
 	case errors.Is(err, context.DeadlineExceeded):
 		writeErrorCode(w, http.StatusGatewayTimeout, "timeout", "the dictionary took too long to answer")
+	case errors.Is(err, context.Canceled):
+		// The client went away (the reader left the section): nobody reads the answer, nothing to log.
+		writeErrorCode(w, 499, "canceled", "the request was canceled")
 	default:
 		serverError(w, err)
 	}

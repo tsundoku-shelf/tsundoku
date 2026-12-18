@@ -72,16 +72,18 @@ type Store struct {
 	hints    *hintStmts  // nil if installed before word hints existed
 	trans    *transStmts // nil if installed before translations existed
 	hasParts bool        // parts table (word formation) exists
+	eff      effStmts    // single-word queries and cache of the effective difficulty (effective.go)
+	hintSem  chan struct{}
 }
 
 // OpenStore opens the dictionary file of a language read-only.
 func OpenStore(lang, path string) (*Store, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16000)&_pragma=mmap_size(536870912)")
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(4)
-	s := &Store{lang: lang, db: db}
+	s := &Store{lang: lang, db: db, hintSem: make(chan struct{}, maxConcurrentHints)}
 	prep := func(q string) *sql.Stmt {
 		if err != nil {
 			return nil
@@ -101,6 +103,7 @@ func OpenStore(lang, path string) (*Store, error) {
 	s.prepareTrans()
 	var one int
 	s.hasParts = db.QueryRow(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'parts'`).Scan(&one) == nil
+	s.prepareEffective()
 	return s, nil
 }
 
