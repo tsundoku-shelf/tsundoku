@@ -32,10 +32,9 @@ The page shows download progress (bytes, when the server tells the size), import
 size on disk, source and date. Installing has two steps: the dictionary itself, then the word frequency list for the
 [word hints](#word-hints) (its own progress label) and the hints built from both. Only one installation runs per
 language, and a failed one (also a failed frequency download) keeps the previous dictionary. A dictionary installed
-before word hints existed keeps working for look-ups; the page says "Installed without word hints", and reinstalling
-adds them. The same goes for [translations](#translations): installing German also enables English to German, installing
-English German to English; a dictionary installed before they existed says "Installed without translations" and needs a
-reinstall.
+before word hints existed keeps working for look-ups until it is [reinstalled](#reinstall), which happens
+automatically after an update (see below). The same goes for [translations](#translations): installing German also
+enables English to German, installing English German to English.
 
 ## Sources and licence
 
@@ -291,10 +290,30 @@ shown; "Die Wand ist weiß": ADJ, the colour.
 The hints are built while installing, so the better glosses (relative clauses, no pronoun-only hints, complete phrases instead of fragments) need a
 reinstall. The frequency lookup and the choice between readings happen when reading, so they also fix a dictionary
 installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 4 (`hintsVersion`; 3 = hints are complete phrases or nothing; 4 = word formation `parts`, grammar-form entries are forms, German noun phrases end in their head noun).
-`GET /dictionaries` reports it as `hints_outdated: true` and the page says "Word hints were built by an older version.
-Reinstall for improved hints." The hints keep working meanwhile (a useless stored "jemand" is simply not shown). The context features (tagging, ranking of
+`GET /dictionaries` reports it as `hints_outdated: true`. The hints keep working meanwhile (a useless stored "jemand" is simply not shown). The context features (tagging, ranking of
 readings and senses) need no new data in the dictionary file: no schema change, no reinstall, and they work for dictionaries
 installed before.
+
+#### Automatic updates
+
+A dictionary that needs a reinstall (`updateReason` in `service.go`: no hints, `hints` older than `hintsVersion`, or no
+translations) is reinstalled in the background, so a new version that builds the data differently needs no manual step.
+A future format change only has to bump `hintsVersion` or extend `updateReason`; `GET /dictionaries` then reports
+`update_needed: true` for the language.
+
+- `StartAutoUpdate` runs a check about 10 seconds after the start and then every 24 hours. For each language that needs
+  an update and has no running installation it starts a normal installation (marked `automatic`) and waits for it before
+  the next language, so only one download and import runs at a time.
+- The old dictionary stays usable: the new file is built as `<lang>.db.tmp` and renamed over the old one at the end, and
+  the meta file keeps the entries, forms and date of the old file meanwhile. While it runs, the status has `state:
+  installing` and `usable: true`, with `hints`, `hints_outdated`, `translations`, `size_bytes` and `installed_at` taken
+  from the old file. The reader uses `usable` (falling back to `state == installed`) to decide whether hints and
+  translations work.
+- A failed automatic update is logged (warning) and not retried before the next check (24 hours) or the next start. One
+  that an admin cancelled is not started again until the next start or until the setting is switched off and on.
+- The setting is stored in `<data>/dictionaries/settings.json` as `{"auto_update": true}`; a missing file means on.
+  Admins change it with the switch "Update automatically" on the Dictionaries page. Switching it on checks right away.
+  With it off, the page shows a hint that the dictionary needs a manual reinstall.
 
 ### How they are shown
 
@@ -396,7 +415,8 @@ All paths below `/api/v1`, session cookie as everywhere.
 |---|---|---|
 | `GET /dictionary/lookup?lang=de&word=ging[&target=en][&sentence=...][&offset=n]` | signed in | result with `found`, `word`, `entries[]` (`word`, `pos`, `senses[]`, `url`, `other`), `form_of`, `compound`, `attribution`; `found: false` and empty `entries` for an unknown word. Error code `not_installed` (404) if the language is not installed, `unsupported_language` (400). With `target` the result also has `target`, `translations[]` (`pos`, `glosses[]`) and `translation_attribution`; then a missing dictionary of `lang` is not an error (`found: false`, translations only), but a missing one of the target is: `target_not_installed` (404), `translations_unavailable` (409, installed before translations), `same_language` (400). `sentence` (at most 2000 bytes) and `offset` (position of the word in it in code points, 0 to 2000, 400 otherwise) order readings and senses, see [Context](#context-part-of-speech-tagging-and-sense-ranking). |
 | `POST /dictionary/hints` with `{"lang": "de", "level": 2, "sentences": [["Oh", ",", "ich", "weiß", ...], ...]}` | signed in | `{"hints": [[0, 3, "Kenntnis von etwas haben"], ...]}`: `[sentence index, token index, hint]` for the tokens that are rarer than the threshold of the level (1 to 5) and have a hint. A sentence is the list of its tokens in order: **all** non-space segments, punctuation included (the tagger needs it); the server only explains tokens with letters (at least three), the others are context. At most 20,000 tokens per request (the client sends about 3000), body at most 1 MiB; 400 for a bad level, language or too many tokens. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. The older bag of words `{"lang": "de", "level": 2, "words": ["Obdach", "Hund"]}` (at most 2000 words) is still accepted, has no context, and answers `{"hints": {"Obdach": "Unterkunft"}}`. |
-| `GET /dictionaries` | signed in | status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `hints_outdated` (built by an older version, reinstall improves them), `translations` (whether translations work), date, error |
+| `GET /dictionaries` | signed in | `{"dictionaries": [...], "auto_update": bool}`. Status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), `automatic` (the running installation is an automatic update), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `hints_outdated` (built by an older version), `translations` (whether translations work), `update_needed` (installed, but needs a reinstall), `usable` (lookups work: installed, or installing over an old file that keeps serving), date, error |
+| `PUT /dictionaries/settings` | admin | `{"auto_update": bool}`: whether dictionaries that need it are reinstalled automatically (default on); answers `{"auto_update": bool}` |
 | `POST /dictionaries/{lang}/install` | admin | starts the installation in the background (409 if one is running) |
 | `POST /dictionaries/{lang}/cancel` | admin | cancels a running installation |
 | `DELETE /dictionaries/{lang}` | admin | removes the dictionary |

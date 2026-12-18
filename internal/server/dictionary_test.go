@@ -41,6 +41,22 @@ func TestDictionaryAPI(t *testing.T) {
 		t.Errorf("list %s", rec.Body)
 	}
 
+	// The automatic update setting: everybody sees it, only admins change it.
+	var set struct {
+		AutoUpdate bool `json:"auto_update"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &set)
+	if !set.AutoUpdate {
+		t.Errorf("auto update should default to on: %s", rec.Body)
+	}
+	reader.mustDo("PUT", "/api/v1/dictionaries/settings", `{"auto_update":false}`, http.StatusForbidden)
+	admin.mustDo("PUT", "/api/v1/dictionaries/settings", `{}`, http.StatusBadRequest)
+	admin.mustDo("PUT", "/api/v1/dictionaries/settings", `{"auto_update":false}`, http.StatusOK)
+	rec = reader.mustDo("GET", "/api/v1/dictionaries", "", http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"auto_update":false`) {
+		t.Errorf("setting not stored: %s", rec.Body)
+	}
+
 	// Only admins manage dictionaries.
 	reader.mustDo("POST", "/api/v1/dictionaries/de/install", "", http.StatusForbidden)
 	reader.mustDo("POST", "/api/v1/dictionaries/de/cancel", "", http.StatusForbidden)

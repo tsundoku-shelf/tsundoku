@@ -5,7 +5,7 @@
 // derives its CFIs from (element indices, text node splits, offsets), so a saved position could land
 // elsewhere with hints on or off. The overlay leaves the document untouched: positions, search,
 // selection and the double-click lookup work exactly as without hints.
-import { dictionaryHints, type DictionaryStatus } from '../../api'
+import { dictionaryHints, dictionaryUsable, type DictionaryStatus } from '../../api'
 import type { Overlayer } from './foliate'
 
 /** Tokens per request; the server takes up to 20000, but a smaller request answers (and draws) sooner. */
@@ -37,7 +37,7 @@ const CACHE_MAX = 20000
 /** Whether hints can be made for this language: the dictionary is installed and has the frequency data. */
 export function hintsReady(list: DictionaryStatus[] | undefined, lang: string) {
   const d = list?.find((x) => x.lang === lang)
-  return d?.state === 'installed' && d.hints
+  return dictionaryUsable(d) && !!d?.hints
 }
 
 /** Lets the browser breathe: the next idle moment, or soon in browsers without requestIdleCallback. */

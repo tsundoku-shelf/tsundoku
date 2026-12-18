@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type DictionaryStatus } from '../api'
+import { api, dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../api'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatSize } from '../requests'
 import { errorText } from './errors'
@@ -13,8 +13,8 @@ export default function DictionarySettings() {
   const { t } = useTranslation()
   const list = useQuery({
     queryKey: key,
-    queryFn: () => api<{ dictionaries: DictionaryStatus[] }>('GET', '/dictionaries').then((r) => r.dictionaries),
-    refetchInterval: (q) => (q.state.data?.some((d) => d.state === 'installing') ? 1000 : false),
+    queryFn: () => api<DictionaryList>('GET', '/dictionaries'),
+    refetchInterval: (q) => (q.state.data?.dictionaries.some((d) => d.state === 'installing') ? 1000 : false),
   })
   return (
     <div className="admin-page">
@@ -30,9 +30,10 @@ export default function DictionarySettings() {
           <div className="card-head">
             <h2 id="dict-langs">{t('dictionary.languages')}</h2>
           </div>
+          <AutoUpdate on={list.data.auto_update} />
           <div>
-            {list.data.map((d) => (
-              <Language key={d.lang} d={d} />
+            {list.data.dictionaries.map((d) => (
+              <Language key={d.lang} d={d} autoUpdate={list.data.auto_update} />
             ))}
           </div>
           <p className="prov-note">{t('dictionary.translationsNote')}</p>
@@ -43,7 +44,46 @@ export default function DictionarySettings() {
   )
 }
 
-function Language({ d }: { d: DictionaryStatus }) {
+/** The switch for reinstalling outdated dictionaries in the background. */
+function AutoUpdate({ on }: { on: boolean }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const set = useMutation({
+    mutationFn: (v: boolean) => api('PUT', '/dictionaries/settings', { auto_update: v }),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  })
+  return (
+    <div className="row dict-auto">
+      <div className="row-text">
+        <span className="row-title" id="dict-auto-label">
+          {t('dictionary.autoUpdate')}
+        </span>
+        <span className="row-hint" id="dict-auto-hint">
+          {t('dictionary.autoUpdateHint')}
+        </span>
+        {set.error && (
+          <span className="error" role="alert">
+            {errorText(t, set.error)}
+          </span>
+        )}
+      </div>
+      <div className="row-actions">
+        <button
+          type="button"
+          className="switch"
+          role="switch"
+          aria-checked={on}
+          aria-labelledby="dict-auto-label"
+          aria-describedby="dict-auto-hint"
+          disabled={set.isPending}
+          onClick={() => set.mutate(!on)}
+        />
+      </div>
+    </div>
+  )
+}
+
+function Language({ d, autoUpdate }: { d: DictionaryStatus; autoUpdate: boolean }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const done = { onSettled: () => qc.invalidateQueries({ queryKey: key }) }
@@ -70,9 +110,7 @@ function Language({ d }: { d: DictionaryStatus }) {
             {d.installed_at && ` · ${t('dictionary.installedOn', { date: new Date(d.installed_at).toLocaleDateString(i18n.language) })}`}
           </span>
         )}
-        {d.state === 'installed' && !d.hints && <span className="row-hint">{t('dictionary.noHints')}</span>}
-        {d.state === 'installed' && d.hints && d.hints_outdated && <span className="row-hint">{t('dictionary.outdatedHints')}</span>}
-        {d.state === 'installed' && d.hints && !d.translations && <span className="row-hint">{t('dictionary.noTranslations')}</span>}
+        {d.state === 'installed' && d.update_needed && <span className="row-hint">{t(autoUpdate ? 'dictionary.updateSoon' : 'dictionary.updateNeeded')}</span>}
         {d.state === 'not_installed' && <span className="row-hint">{t('dictionary.notInstalledHint')}</span>}
         {d.state === 'installing' && (
           <>
@@ -86,6 +124,8 @@ function Language({ d }: { d: DictionaryStatus }) {
             >
               <i style={pct === null ? undefined : { width: `${pct}%` }} />
             </span>
+            {d.automatic && <span className="row-hint">{t('dictionary.updatingAuto')}</span>}
+            {!d.automatic && dictionaryUsable(d) && <span className="row-hint">{t('dictionary.updatingUsable')}</span>}
             <span className="row-hint" role="status">
               {d.step ? t(`dictionary.steps.${d.step}`) : t('dictionary.working')}
               {pct !== null && d.step !== 'hints' && ` ${t('dictionary.downloading', { percent: pct, read: formatSize(d.bytes_read ?? 0, i18n.language), total: formatSize(d.bytes_total ?? 0, i18n.language) })}`}

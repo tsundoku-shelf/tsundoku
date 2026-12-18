@@ -46,7 +46,7 @@ Worthinweise setzen eine kurze Erklärung in kleiner Schrift über seltene Wört
 
 Standard ist aus, mit Stufe 2. Die Hinweise stehen immer in der Sprache des Buchs und werden nicht übersetzt.
 
-Der Schalter ist ausgegraut, solange das Wörterbuch der Buchsprache nicht installiert ist oder vor den Hinweisen installiert wurde. Die Einstellung sagt dann, was fehlt: „Braucht das Wörterbuch Deutsch. Ein Administrator kann es unter Wörterbücher installieren.“ oder „Ein Administrator muss es neu installieren.“
+Der Schalter ist ausgegraut, solange das Wörterbuch der Buchsprache nicht installiert ist oder vor den Hinweisen installiert wurde. Die Einstellung sagt dann, was fehlt: „Braucht das Wörterbuch Deutsch. Ein Administrator kann es unter Wörterbücher installieren.“ oder „Ein Administrator muss es neu installieren.“ Nach einem Update von Tsundoku werden Wörterbücher, die es brauchen, automatisch im Hintergrund neu installiert und funktionieren währenddessen weiter; ein Administrator kann das unter **Wörterbücher** ausschalten.
 
 ## Mehr
 
