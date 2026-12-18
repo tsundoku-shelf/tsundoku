@@ -74,6 +74,7 @@ export interface Paginator extends HTMLElement {
   readonly pages: number
   readonly start: number
   readonly size: number
+  readonly end: number
   readonly viewSize: number
 }
 

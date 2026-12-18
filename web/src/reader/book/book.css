@@ -12,7 +12,8 @@
 .bk-spread { position: absolute; inset: 0; background: var(--rd-page); }
 .bk-host { position: absolute; inset: 0; overflow: hidden; color-scheme: light; }
 .bk-shield { position: absolute; inset: 0; z-index: 3; }
-.bk-scroll { position: absolute; inset: 0; background: var(--rd-page); }
+/* Like .bk-host: a light colour scheme keeps the book iframe transparent while the app is dark (otherwise it paints white). */
+.bk-scroll { position: absolute; inset: 0; background: var(--rd-page); color-scheme: light; }
 .bk-status { position: absolute; right: 16px; bottom: 4px; z-index: 2; font-size: 12px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--rd-ink) 55%, var(--rd-page)); pointer-events: none; transition: opacity 0.25s ease; }
 .bk[data-chrome='true'] .bk-status { opacity: 0; }
 
