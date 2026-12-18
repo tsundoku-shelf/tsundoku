@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { ApiError } from './api'
 import { ServerDown } from './components/ServerDown'
 import { Splash } from './components/Splash'
 import { atLeast, useAuth } from './auth'
+import { lazyWithReload } from './lib/lazyWithReload'
 import { lastUser, rememberUser } from './offline/session'
 import { useOffline } from './offline/store'
 import { useProgressSync } from './offline/sync'
@@ -30,7 +31,7 @@ import { applyColorMode, applyTheme } from './themes'
 import Users from './pages/Users'
 
 // The reader and its engines are only fetched when a book is opened.
-const ReaderPage = lazy(() => import('./reader/ReaderPage'))
+const ReaderPage = lazyWithReload(() => import('./reader/ReaderPage'))
 
 export default function App() {
   const auth = useAuth()

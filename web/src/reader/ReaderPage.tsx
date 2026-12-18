@@ -4,7 +4,7 @@
 // shared chrome. Engines are added in `engineFor` (settings.ts) and in the switch below, as lazily
 // loaded chunks (comic viewer, foliate-js book engine, PDF.js).
 import { useQuery } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect } from 'react'
+import { Suspense, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api, ApiError, type Book, type Progress } from '../api'
@@ -15,11 +15,12 @@ import type { ReaderSettingsApi } from './useReaderSettings'
 import { useReaderSettings } from './useReaderSettings'
 import { useProgressSaver } from './useProgress'
 import { LoadError } from '../components/LoadError'
+import { lazyWithReload } from '../lib/lazyWithReload'
 
-const ComicReader = lazy(() => import('./comic/ComicReader'))
-const BookReader = lazy(() => import('./book/BookReader'))
-const PdfReader = lazy(() => import('./pdf/PdfReader'))
-const ComingSoon = lazy(() => import('./ComingSoon'))
+const ComicReader = lazyWithReload(() => import('./comic/ComicReader'))
+const BookReader = lazyWithReload(() => import('./book/BookReader'))
+const PdfReader = lazyWithReload(() => import('./pdf/PdfReader'))
+const ComingSoon = lazyWithReload(() => import('./ComingSoon'))
 
 type StoredProgress = Progress & { locator: string; completed: boolean }
 
