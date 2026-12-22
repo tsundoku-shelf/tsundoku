@@ -17,10 +17,11 @@ export function useProgressSaver(bookId: number) {
   const pending = useRef<{ locator: string; percent: number } | null>(null)
   const sent = useRef<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const held = useRef(false)
+  const inFlight = useRef<Promise<unknown>>(Promise.resolve())
 
-  const flush = useCallback(
+  const send = useCallback(
     (keepalive: boolean) => {
-      clearTimeout(timer.current)
       const p = pending.current
       pending.current = null
       if (!p || p.locator === sent.current) return Promise.resolve()
@@ -46,6 +47,33 @@ export function useProgressSaver(bookId: number) {
       })
     },
     [bookId],
+  )
+
+  const flush = useCallback(
+    (keepalive: boolean) => {
+      clearTimeout(timer.current)
+      if (held.current) return Promise.resolve()
+      const sending = send(keepalive)
+      inFlight.current = Promise.all([inFlight.current, sending])
+      return sending
+    },
+    [send],
+  )
+
+  // Held while the file is changed on the server, which moves the stored positions: what this session
+  // has goes out first, and nothing after it (the session is replaced once the file changed).
+  const hold = useCallback(
+    async (on: boolean) => {
+      if (on) {
+        void flush(false)
+        held.current = true
+        await inFlight.current
+      } else {
+        held.current = false
+        await flush(false)
+      }
+    },
+    [flush],
   )
 
   const report = useCallback(
@@ -74,5 +102,5 @@ export function useProgressSaver(bookId: number) {
     }
   }, [flush, qc])
 
-  return report
+  return { report, hold }
 }

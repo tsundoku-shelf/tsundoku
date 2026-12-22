@@ -541,6 +541,19 @@
     "pageCount_other": "{{count}} pages"
   },
   "reader": {
+    "removeCover": {
+      "button": "Delete cover on page 2",
+      "title": "Delete cover on page 2?",
+      "stays": "Stays",
+      "goes": "Will be deleted",
+      "text": "Page 2 is removed from the file, for everybody.",
+      "noUndo": "The original is not kept. This cannot be undone.",
+      "readonly": "This library is read-only: Tsundoku does not change files there.",
+      "format": "CBR and CB7 files cannot be rewritten. Convert the volume to CBZ first.",
+      "confirm": "Delete page",
+      "done": "Page 2 deleted",
+      "undo": "Undo"
+    },
     "loading": "Opening…",
     "back": "Back",
     "backLabel": "Close the reader",

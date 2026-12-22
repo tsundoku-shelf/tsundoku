@@ -60,6 +60,10 @@ swap meaning.
 
 Double-click (mouse) or press and hold (touch) a word to see its meaning from an offline Wiktionary dictionary; see [Dictionary](dictionary.md).
 
+## Deleting a second cover
+
+Librarians see a button under the top bar while page 2 is in view (comics with at least three pages; EPUB when the second section shown is a single picture, `book/secondCover.ts`). `RemoveCover.tsx` holds the button, the confirmation and the undo line. The shell sends the pending position and stops saving before `POST /books/{id}/cover-page/remove`, so that the server can move stored positions; then it replaces the offline copy and remounts the session. Page and thumbnail addresses carry the `version` of the page list, because the browser caches them for a day; the book file is revalidated on every open.
+
 ## Settings
 
 Settings are stored **per type** (books, manga, comics) and can be **overridden per book or

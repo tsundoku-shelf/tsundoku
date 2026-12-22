@@ -173,7 +173,9 @@ func (a *readerAPI) serveFile(w http.ResponseWriter, r *http.Request, b readerBo
 		return
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=3600")
+	// A file can be rewritten in place (a removed page), so the browser has to ask again every time.
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, st.Size(), st.ModTime().UnixNano()))
 	if extra != nil {
 		extra(w.Header())
 	}
@@ -438,7 +440,7 @@ func (a *readerAPI) pages(w http.ResponseWriter, r *http.Request) {
 	for i, p := range m.Pages {
 		out[i] = pj{i + 1, p.W, p.H}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"pages": out})
+	writeJSON(w, http.StatusOK, map[string]any{"pages": out, "version": fmt.Sprintf("%x-%x", m.Size, m.MTime)})
 }
 
 // page serves page image n (1-based).

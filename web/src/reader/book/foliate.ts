@@ -1,6 +1,8 @@
 // Loads foliate-js (vendored under src/vendor/foliate-js) and describes the parts of it we use.
 // Everything is imported dynamically so that the code only ends up in the book engine's chunks.
 
+import type { SecondCover } from './secondCover'
+
 export type Section = {
   id: string
   linear?: string
@@ -36,6 +38,8 @@ export type Book = {
   resources?: { cover?: { href?: string } }
   /** Index of the section that is the cover page (set by open.ts), if the book has one. */
   coverIndex?: number
+  /** EPUB only: the picture page shown as page 2, which may be a second cover (set by open.ts). */
+  secondCover?: SecondCover
 }
 
 export type Anchor = number | ((doc: Document) => unknown)

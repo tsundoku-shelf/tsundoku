@@ -99,6 +99,21 @@ All bookmarks and notes of the book are in the tabs **Bookmarks** and **Notes** 
 
 In books they stay with the text, so they are still in the right place after you change the font or its size. They are stored with your account and appear on your other devices. What you add offline is sent when you are back online.
 
+## Deleting a second cover
+
+Some files carry their cover twice. Librarians and administrators can remove the second one while reading: when page 2 is on screen, open the menu bars and tap "Delete cover on page 2" below the top bar. Compare the two pictures and confirm with "Delete page". The page is removed from the file for everybody, and the book is loaded again. In an EPUB the button only appears when page 2 is a page with a single picture.
+
+To take it back, tap "Undo" in the line at the bottom. Later you can restore the original in the conversion history, as long as the library keeps originals.
+
+Limits:
+
+- The library must be managed; in a read-only library Tsundoku does not change files.
+- Only CBZ and EPUB files can be changed. CBR and CB7 must be converted to CBZ first. PDFs are not offered.
+- If the library does not keep originals, this cannot be undone. The confirmation says so.
+- Bookmarks, notes and reading positions of everybody move along with the pages.
+- Copies downloaded for offline reading on other devices must be downloaded again.
+- You need a connection.
+
 ## Progress and sync
 
 Tsundoku saves your place as you read: shortly after each page turn, and right away when you leave the reader or switch to another app. Your position is stored on the server with your account.

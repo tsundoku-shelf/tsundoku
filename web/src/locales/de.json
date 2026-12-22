@@ -541,6 +541,19 @@
     "pageCount_other": "{{count}} Seiten"
   },
   "reader": {
+    "removeCover": {
+      "button": "Cover auf Seite 2 löschen",
+      "title": "Cover auf Seite 2 löschen?",
+      "stays": "Bleibt",
+      "goes": "Wird gelöscht",
+      "text": "Seite 2 wird aus der Datei entfernt, für alle.",
+      "noUndo": "Das Original wird nicht behalten. Du kannst das nicht rückgängig machen.",
+      "readonly": "Diese Bibliothek ist schreibgeschützt: Tsundoku ändert dort keine Dateien.",
+      "format": "CBR- und CB7-Dateien können nicht neu geschrieben werden. Konvertiere den Band zuerst in CBZ.",
+      "confirm": "Seite löschen",
+      "done": "Seite 2 gelöscht",
+      "undo": "Rückgängig"
+    },
     "loading": "Wird geöffnet …",
     "back": "Zurück",
     "backLabel": "Leser schließen",

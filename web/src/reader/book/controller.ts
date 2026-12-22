@@ -812,6 +812,10 @@ export class BookController {
   get index() {
     return this.virt
   }
+  /** The section of what is shown now. */
+  get section() {
+    return this.cur.detail?.index ?? null
+  }
   /** A slot with something to show (the current one or a neighbour); others stay hidden. */
   active(id: number) {
     return id === this.slotOf(this.virt) || !!this.slots[id].want
