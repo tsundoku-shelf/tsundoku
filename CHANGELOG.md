@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android app: change the server or check for updates from the account settings, and use a different server from the sign-in page.
 - Dictionaries that a new version builds differently (for example for better word hints) are reinstalled automatically in the background after an update, one at a time. The old dictionary stays usable meanwhile. Admins can turn this off with "Update automatically" under Dictionaries.
 
+### Changed
+
+- On touch devices, press and hold on covers, links, buttons and pictures no longer opens the browser's menu. Text fields, text selection and the dictionary's press and hold work as before.
+
 ### Fixed
 
 - Word hints in the reader came slowly or not at all on busy or slower servers (requests ran into the 60 s limit). The server now caches the difficulty of compound and derived words, runs at most two hint requests per dictionary at a time, and stops computing hints for a section once the reader has left it.

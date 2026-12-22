@@ -23,6 +23,12 @@ h1 {
 h2 { margin: 0 0 0.75rem; font-family: var(--font-display); font-size: 1.15rem; font-weight: var(--title-weight); text-transform: var(--caps); }
 h3 { margin: 0; font-size: 1rem; }
 a { color: var(--link); }
+/* No iOS callout on a long press; other browsers: lib/touchMenu.ts. */
+a, button, img, summary, [role='button'], [role='link'], [role='menuitem'], [role='option'], [role='tab'] { -webkit-touch-callout: none; }
+/* Nor does iOS start selecting the label of what is pressed. */
+@media (hover: none) and (pointer: coarse) {
+  a, button, img, summary { -webkit-user-select: none; user-select: none; }
+}
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
 .error { color: var(--danger); margin: 0; font-weight: 500; }

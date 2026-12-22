@@ -27,11 +27,15 @@ import './pages/review.css'
 import './pages/requests.css'
 import './pages/libraries.css'
 import { reloadOnceForStaleChunk } from './lib/lazyWithReload'
+import { installTouchMenuGuard } from './lib/touchMenu'
 import { applyColorMode, applyTheme, cachedColorMode, cachedTheme } from './themes'
 
 // Before the first render, so the login page already wears the last used theme.
 applyTheme(cachedTheme())
 applyColorMode(cachedColorMode())
+
+// A long press on touch devices must not open the browser's menu for links and pictures.
+installTouchMenuGuard(document)
 
 // Vite fires this when the preload of a dynamic import fails (stale chunk after a deploy).
 window.addEventListener('vite:preloadError', (event) => {
