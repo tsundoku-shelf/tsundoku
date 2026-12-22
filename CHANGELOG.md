@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Word hints in the reader came slowly or not at all on busy or slower servers (requests ran into the 60 s limit). The server now caches the difficulty of compound and derived words, runs at most two hint requests per dictionary at a time, and stops computing hints for a section once the reader has left it.
 - Android app no longer closes right after opening when reporting bar colours.
+- Identifying: a hit by the wrong author is now rated much lower, also in the manual Identify search and the field search with your own search text. Author names that only look alike no longer count as the same person, while initials, full names and pen names known as aliases do.
 
 ## [0.2.0] - 2026-12-16
 

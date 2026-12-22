@@ -139,6 +139,20 @@ func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
 		return nil, err
 	}
 	qu.Authors = names
+	for _, n := range qu.Authors {
+		names = nil // collect closes its rows before the next query
+		if err := collect(`SELECT al.name FROM author_aliases al JOIN authors a ON a.id = al.author_id
+			WHERE a.name = ? ORDER BY al.name`, n); err != nil {
+			return nil, err
+		}
+		if len(names) == 0 {
+			continue
+		}
+		if qu.AuthorAliases == nil {
+			qu.AuthorAliases = map[string][]string{}
+		}
+		qu.AuthorAliases[n] = names
+	}
 	info.Query = qu
 	// The language of the series or book, else the most common one of its books.
 	info.Query.Language = preferredLanguage(ctx, q, info)

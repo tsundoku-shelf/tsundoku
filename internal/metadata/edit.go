@@ -903,7 +903,7 @@ const MaxSearchResults = 20
 
 // Search is a live search at one provider for the manual "Identify" dialog. q is what the person
 // typed (a title, or an ISBN); empty means the query the matcher would use. It runs in the request,
-// through the provider's rate-limited client. Candidates are scored against the query and sorted.
+// through the provider's rate-limited client. Candidates are scored (see manualQuery) and sorted.
 func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]Candidate, error) {
 	info, err := loadInfo(ctx, s.DB, t)
 	if err != nil {
@@ -920,17 +920,36 @@ func (s *Service) Search(ctx context.Context, t Target, provider, q string) ([]C
 	return s.searchProvider(ctx, a, t, query)
 }
 
-// searchQuery is the query of a manual search: q is what the person typed, empty means the query the
-// matcher would use.
-func (s *Service) searchQuery(ctx context.Context, t Target, info *targetInfo, q string) (Query, error) {
+// manualQuery is a manual search: what the provider is asked, and what its hits are judged against.
+// They differ for typed text, which is sent without the library's authors (a wrongly filed author
+// must not hide results) while the hits are still scored with them.
+type manualQuery struct {
+	send, score Query
+	typed       string // the search text, "" for the matcher's query
+}
+
+// scoreFor is the query a candidate is scored against: an author the person typed into the search
+// text is the one wanted.
+func (m manualQuery) scoreFor(c Candidate) Query {
+	q := m.score
+	if typed := typedAuthors(m.typed, c.Authors); len(typed) > 0 {
+		q.Authors, q.AuthorAliases = typed, nil
+	}
+	return q
+}
+
+// searchQuery builds the queries of a manual search: q is what the person typed, empty means the
+// query the matcher would use.
+func (s *Service) searchQuery(ctx context.Context, t Target, info *targetInfo, q string) (manualQuery, error) {
 	if info.Query.Language == "" {
 		// Nothing known about the entry: the language the person uses (see WithLanguage).
 		info.Query.Language = LanguageFrom(ctx)
 	}
 	query := info.Query
-	if q = strings.TrimSpace(q); q != "" {
+	q = strings.TrimSpace(q)
+	if q != "" {
 		if utf8.RuneCountInString(q) > 200 {
-			return Query{}, bad("q", "the search text is too long")
+			return manualQuery{}, bad("q", "the search text is too long")
 		}
 		query = Query{MediaType: info.Media, Title: q, Language: info.Query.Language, ISBN: NormalizeISBN(q),
 			// What the library knows about the entry holds whatever the person typed.
@@ -950,11 +969,13 @@ func (s *Service) searchQuery(ctx context.Context, t Target, info *targetInfo, q
 			}
 		}
 	}
-	return query, nil
+	score := query
+	score.Authors, score.AuthorAliases = info.Query.Authors, info.Query.AuthorAliases
+	return manualQuery{send: query, score: score, typed: q}, nil
 }
 
-// searchProvider asks one provider for candidates and scores them against the query, best first.
-func (s *Service) searchProvider(ctx context.Context, a Active, t Target, query Query) ([]Candidate, error) {
+// searchProvider asks one provider for candidates and scores them, best first.
+func (s *Service) searchProvider(ctx context.Context, a Active, t Target, query manualQuery) ([]Candidate, error) {
 	var err error
 	caps := a.Info.Capabilities
 	var found []Candidate
@@ -962,12 +983,12 @@ func (s *Service) searchProvider(ctx context.Context, a Active, t Target, query 
 		if !caps.SeriesSearch {
 			return nil, bad("provider", "%s cannot search for series", a.Info.Name)
 		}
-		found, err = a.Provider.SearchSeries(ctx, query)
+		found, err = a.Provider.SearchSeries(ctx, query.send)
 	} else {
 		if !caps.BookSearch {
 			return nil, bad("provider", "%s cannot search for books", a.Info.Name)
 		}
-		found, err = a.Provider.SearchBook(ctx, query)
+		found, err = a.Provider.SearchBook(ctx, query.send)
 	}
 	if errors.Is(err, ErrUnsupported) || errors.Is(err, ErrNotFound) {
 		return []Candidate{}, nil
@@ -982,7 +1003,7 @@ func (s *Service) searchProvider(ctx context.Context, a Active, t Target, query 
 	out := make([]Candidate, 0, len(found))
 	for _, c := range found {
 		c.Provider = a.Info.ID
-		c.rate(query, false)
+		c.rate(query.scoreFor(c), false)
 		if r := []rune(c.Summary); len(r) > 300 {
 			c.Summary = strings.TrimSpace(string(r[:300])) + "…"
 		}
