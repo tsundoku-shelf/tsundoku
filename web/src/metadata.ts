@@ -216,6 +216,7 @@ export function providerName(id: string) {
     openlibrary: 'Open Library', dnb: 'DNB', googlebooks: 'Google Books', hardcover: 'Hardcover', isbndb: 'ISBNdb',
     goodreads: 'Goodreads', amazon: 'Amazon', kobo: 'Kobo', anilist: 'AniList', mangadex: 'MangaDex',
     mangaupdates: 'MangaUpdates', kitsu: 'Kitsu', comicvine: 'ComicVine', metron: 'Metron',
+    thalia: 'Thalia', buecherserien: 'Bücherserien.de', applebooks: 'Apple Books', wikipedia: 'Wikipedia',
   }
   return names[id] ?? id.charAt(0).toUpperCase() + id.slice(1)
 }

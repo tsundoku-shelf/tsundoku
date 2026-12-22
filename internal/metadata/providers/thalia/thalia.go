@@ -11,7 +11,10 @@
 // ("A1074644331:9783551559227") and GetBook may then fill ISBN, date, publisher and pages as well.
 //
 // Series come from the title ("Harry Potter und der Stein der Weisen (Harry Potter 1)") and the "Band 1"
-// badge of the search results; the shop has no page for a series.
+// badge of the search results; the shop has no page for a series. Volumes of manga and comics are titled
+// "One Piece 107" or "Attack on Titan Bd. 5", so for them (the category says Comic or Manga, or the
+// library is one of those) the number at the end of the title, else the badge, gives the series and the
+// position. A product page does not say which kind it is, so GetBook only reads "(Series N)".
 //
 // Reading the pages is against Thalia's terms of use; the provider is off by default. Pages that are not
 // what we expect (a bot check, an access-denied page, a changed layout) are temporary errors that
@@ -47,9 +50,9 @@ const (
 // Info describes the provider.
 func Info() metadata.Info {
 	return metadata.Info{
-		ID: ID, Name: "Thalia", MediaTypes: []metadata.MediaType{metadata.MediaBook},
-		Capabilities: metadata.Capabilities{BookSearch: true},
-		Description:  "Reads thalia.de: German blurbs, covers and series of the current edition. Never sets the ISBN or date of another edition. Off by default; can break when the site changes and may be against its terms.",
+		ID: ID, Name: "Thalia", MediaTypes: []metadata.MediaType{metadata.MediaBook, metadata.MediaManga, metadata.MediaComic},
+		Capabilities: metadata.Capabilities{BookSearch: true, ISBNLookup: true},
+		Description:  "Reads thalia.de: German blurbs, covers and series of the current edition of books, manga and comics. Never sets the ISBN or date of another edition. Off by default; can break when the site changes and may be against its terms.",
 		Scraper:      true,
 		Rate:         metadata.Rate{PerSecond: 1.0 / 3, Burst: 1},
 		CacheTTL:     30 * 24 * time.Hour,
@@ -118,6 +121,11 @@ var (
 	reSeriesNo = regexp.MustCompile(`^(.*?)\s*\(([^()]*?)\s+(\d+)\)\s*$`)
 	reBadge    = regexp.MustCompile(`^Band\s+(\d+)$`)
 	reDMY      = regexp.MustCompile(`^(\d{1,2})\.(\d{1,2})\.(\d{4})$`)
+	// A volume number at the end of a manga or comic title: "X 5", "X Bd. 71", "X, Band 3". A bare number
+	// has at most three digits, so that a year in a title stays part of it.
+	reVolumeNo = regexp.MustCompile(`(?i)^(.*?[^\s,:\-–])(?:\s*[,:\-–]\s*|\s+)(?:(?:bd\.?|band|vol\.?|volume)\s*(\d{1,4})|(\d{1,3}))$`)
+	// The shop's filler between series name and number: "One Piece - Mangas Bd. 71".
+	reFiller = regexp.MustCompile(`(?i)\s+[\-–]\s+mangas?(\s+(?:(?:bd\.?|band|vol\.?|volume)\s*)?\d{1,4}|)$`)
 )
 
 // splitTitle takes "(Series N)" off the end of a title: title, series name and number.
@@ -136,13 +144,46 @@ func splitTitle(t string) (title, series string, index *float64) {
 	return strings.TrimSpace(m[1]), name, &n
 }
 
+// splitVolume reads the volume number off the end of a manga or comic title: title without the shop's
+// filler, series name and number (empty and nil if the title has none).
+func splitVolume(t string) (title, series string, index *float64) {
+	title = reFiller.ReplaceAllString(t, "$1")
+	m := reVolumeNo.FindStringSubmatch(title)
+	if m == nil {
+		return title, "", nil
+	}
+	n, _ := strconv.ParseFloat(m[2]+m[3], 64)
+	return title, reFiller.ReplaceAllString(m[1], "$1"), &n
+}
+
+func isComic(m metadata.MediaType) bool { return m == metadata.MediaManga || m == metadata.MediaComic }
+
+// searchTerm is what is searched for q. A volume without a title of its own ("Band 3", or the series
+// title) is searched as "Series 3"; the author is left out for manga and comics.
+func searchTerm(q metadata.Query) string {
+	term := strings.TrimSpace(q.Title)
+	if series := strings.TrimSpace(q.SeriesTitle); series != "" && q.VolumeNumber != nil {
+		_, generic := metadata.GenericVolumeLabel(term, series)
+		if term == "" || generic || metadata.NormalizeTitle(term) == metadata.NormalizeTitle(series) {
+			term = series + " " + strconv.FormatFloat(*q.VolumeNumber, 'f', -1, 64)
+			if isComic(q.MediaType) {
+				return term
+			}
+		}
+	}
+	if term != "" && len(q.Authors) > 0 {
+		term += " " + q.Authors[0]
+	}
+	return term
+}
+
 // SearchBook implements metadata.Provider. An ISBN is searched first; a hit counts only if its product
 // page has that ISBN (Thalia shows the current edition, and for an old ISBN the search says "no
 // results" or finds another edition). Otherwise, or without an ISBN, the title and the first author
-// are searched, and the candidates carry no ISBN.
+// are searched (see searchTerm), and the candidates carry no ISBN.
 func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata.Candidate, error) {
 	if isbn := metadata.NormalizeISBN(q.ISBN); isbn != "" {
-		c, err := p.byISBN(ctx, isbn)
+		c, err := p.byISBN(ctx, isbn, q.MediaType)
 		if err != nil {
 			return nil, err
 		}
@@ -150,19 +191,16 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 			return []metadata.Candidate{*c}, nil
 		}
 	}
-	term := strings.TrimSpace(q.Title)
+	term := searchTerm(q)
 	if term == "" {
 		return nil, nil
 	}
-	if len(q.Authors) > 0 {
-		term += " " + q.Authors[0]
-	}
-	return p.search(ctx, term)
+	return p.search(ctx, term, q.MediaType)
 }
 
 // byISBN searches the ISBN and verifies the first book hit on its product page.
-func (p *Provider) byISBN(ctx context.Context, isbn string) (*metadata.Candidate, error) {
-	hits, err := p.search(ctx, isbn)
+func (p *Provider) byISBN(ctx context.Context, isbn string, media metadata.MediaType) (*metadata.Candidate, error) {
+	hits, err := p.search(ctx, isbn, media)
 	if err != nil || len(hits) == 0 {
 		return nil, err
 	}
@@ -179,7 +217,8 @@ func (p *Provider) byISBN(ctx context.Context, isbn string) (*metadata.Candidate
 	return &c, nil
 }
 
-func (p *Provider) search(ctx context.Context, term string) ([]metadata.Candidate, error) {
+// search reads the result page; media is the kind of library that asks (may be empty).
+func (p *Provider) search(ctx context.Context, term string, media metadata.MediaType) ([]metadata.Candidate, error) {
 	resp, err := p.c.Do(ctx, metadata.Request{URL: p.base + "/suche?sq=" + url.QueryEscape(term), TTL: p.c.SearchTTL(), Header: scrape.PageHeader(acceptLang)})
 	if err != nil {
 		return nil, err
@@ -194,7 +233,8 @@ func (p *Provider) search(ctx context.Context, term string) ([]metadata.Candidat
 		a := scrape.Find(li, scrape.Tag("a"), scrape.AttrContains("href", "/artikeldetails/"))
 		m := reProduct.FindStringSubmatch(scrape.Attr(a, "href"))
 		prod := scrape.Find(li, scrape.Tag("dl-product"))
-		if m == nil || seen[m[1]] || !isBook(scrape.Attr(prod, "category")) {
+		category := scrape.Attr(prod, "category")
+		if m == nil || seen[m[1]] || !isBook(category) {
 			continue
 		}
 		name := scrape.Clean(scrape.Attr(prod, "name"))
@@ -205,18 +245,28 @@ func (p *Provider) search(ctx context.Context, term string) ([]metadata.Candidat
 		if title == "" {
 			continue
 		}
+		// The badge ("Band 1") is the number in the series, in case the title has none.
+		var badge *float64
+		for _, sp := range scrape.FindAll(li, scrape.Tag("picture")) {
+			if b := reBadge.FindStringSubmatch(scrape.Text(sp)); b != nil && badge == nil {
+				n, _ := strconv.ParseFloat(b[1], 64)
+				badge = &n
+			}
+		}
+		format := categoryFormat(category)
+		if series == "" && (isComic(media) || format == "Manga" || format == "Comic") {
+			title, series, idx = splitVolume(title)
+			if series == "" && badge != nil {
+				series = reFiller.ReplaceAllString(title, "$1")
+			}
+		}
 		seen[m[1]] = true
-		c := metadata.Candidate{Provider: ID, ExternalID: m[1], Title: title, URL: p.base + "/shop/home/artikeldetails/" + m[1]}
+		c := metadata.Candidate{Provider: ID, ExternalID: m[1], Title: title, URL: p.base + "/shop/home/artikeldetails/" + m[1],
+			Format: format, Language: categoryLanguage(category)}
 		if series != "" {
 			c.Series, c.SeriesIndex = series, idx
-		}
-		if series != "" {
-			// The badge ("Band 1") is the number of the series, in case the title has none.
-			for _, sp := range scrape.FindAll(li, scrape.Tag("picture")) {
-				if b := reBadge.FindStringSubmatch(scrape.Text(sp)); b != nil && idx == nil {
-					n, _ := strconv.ParseFloat(b[1], 64)
-					c.SeriesIndex = &n
-				}
+			if idx == nil {
+				c.SeriesIndex = badge
 			}
 		}
 		if img := scrape.Find(li, scrape.Tag("img")); img != nil {
@@ -244,6 +294,33 @@ func hasStrong(n *html.Node) bool { return scrape.Find(n, scrape.Tag("strong")) 
 func isBook(category string) bool {
 	c := strings.ToLower(strings.TrimSpace(category))
 	return strings.HasPrefix(c, "buch") || strings.HasPrefix(c, "ebook")
+}
+
+// categoryFormat is the format a category path tells: "Manga", "Comic", "E-Book" or empty. Manga are
+// filed under "Comics/Manga", so manga is asked for first.
+func categoryFormat(category string) string {
+	c := strings.ToLower(strings.TrimSpace(category))
+	switch {
+	case strings.Contains(c, "manga"):
+		return "Manga"
+	case strings.Contains(c, "comic"):
+		return "Comic"
+	case strings.HasPrefix(c, "ebook"):
+		return "E-Book"
+	}
+	return ""
+}
+
+// categoryLanguage is the language of a category path that starts with "Buch (dtsch)" or "Buch (engl)".
+func categoryLanguage(category string) string {
+	c := strings.ToLower(strings.TrimSpace(category))
+	switch {
+	case strings.HasPrefix(c, "buch (dtsch)"):
+		return "de"
+	case strings.HasPrefix(c, "buch (engl"):
+		return "en"
+	}
+	return ""
 }
 
 // GetBook implements metadata.Provider; the ID is the product number "A1074644331", optionally with

@@ -15,6 +15,7 @@ Most providers need nothing. These need an account or key:
 | ISBNdb | books | a **paid** key | <https://isbndb.com/isbn-database> |
 | ComicVine | comics, manga in Western editions | a free API key (non-commercial use) | <https://comicvine.gamespot.com/api/> |
 | Metron | comics | a free account: user name and password | <https://metron.cloud/accounts/signup/> |
+| Thalia | books, manga, comics | nothing; a web page provider, off by default | <https://www.thalia.de> |
 
 The page shows for each provider whether a key is needed (**Key needed**, **Key stored**, **No key needed**). A provider that needs credentials cannot be switched on before they are set.
 

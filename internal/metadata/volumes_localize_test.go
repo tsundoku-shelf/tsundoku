@@ -2,6 +2,7 @@ package metadata_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
@@ -110,5 +111,36 @@ func TestLocalizeSkipsManualVolumesAndRunKeepsThem(t *testing.T) {
 	e.idle()
 	if got := e.str(`SELECT group_concat(number || '=' || title || '=' || hidden, ',') FROM (SELECT * FROM series_manual_volumes ORDER BY number)`); got != "1.0==1,2.0=Das Brandzeichen=0" {
 		t.Errorf("manual volumes after a run: %q", got)
+	}
+}
+
+// Thalia is asked with the media type of the library (it reads volume numbers off manga titles); other
+// providers that serve books are still asked for a book.
+func TestLocalizeMangaVolumesWithThalia(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "One Piece", 1) // library 1 is a manga library
+	exec(t, e.db, `UPDATE series SET language = 'de', total_volumes = 2 WHERE id = 1`)
+	asked := map[string]metadata.MediaType{}
+	wiki := metadatatest.New("wikipedia")
+	wiki.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		asked["wikipedia"] = q.MediaType
+		return nil, nil
+	}
+	shop := metadatatest.New("thalia")
+	shop.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		asked["thalia"] = q.MediaType
+		n := *q.VolumeNumber
+		return []metadata.Candidate{{ExternalID: "t", Title: fmt.Sprintf("One Piece %g", n), Format: "Manga", Language: "de", Series: "One Piece", SeriesIndex: &n}}, nil
+	}
+	e.enable(wiki)
+	e.enable(shop)
+	if err := e.svc.LocalizeVolumes(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if asked["thalia"] != metadata.MediaManga || asked["wikipedia"] == metadata.MediaManga {
+		t.Errorf("asked %v", asked)
+	}
+	if got := e.str(`SELECT group_concat(number || '=' || provider || ':' || title, ',') FROM (SELECT * FROM series_volume_lookups ORDER BY number)`); got != "1.0=thalia:,2.0=thalia:" {
+		t.Errorf("lookups: %q", got)
 	}
 }

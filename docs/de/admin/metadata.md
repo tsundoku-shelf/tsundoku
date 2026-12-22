@@ -15,6 +15,7 @@ Die meisten Anbieter brauchen nichts. Diese brauchen ein Konto oder einen Schlü
 | ISBNdb | Bücher | ein **kostenpflichtiger** Schlüssel | <https://isbndb.com/isbn-database> |
 | ComicVine | Comics, Manga in westlichen Ausgaben | ein kostenloser API-Schlüssel (nur nicht-kommerzielle Nutzung) | <https://comicvine.gamespot.com/api/> |
 | Metron | Comics | ein kostenloses Konto: Benutzername und Passwort | <https://metron.cloud/accounts/signup/> |
+| Thalia | Bücher, Manga, Comics | nichts; ein Webseiten-Anbieter, standardmäßig aus | <https://www.thalia.de> |
 
 Die Seite zeigt je Anbieter, ob ein Schlüssel nötig ist (**Schlüssel nötig**, **Schlüssel gespeichert**, **Kein Schlüssel nötig**). Ein Anbieter, der Zugangsdaten braucht, lässt sich erst einschalten, wenn sie eingetragen sind.
 

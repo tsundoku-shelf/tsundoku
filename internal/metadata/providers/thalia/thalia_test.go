@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -21,6 +22,10 @@ import (
 // (see docs/metadata.md): result items with dl-product and the "Band 1" badge, the schema.org Book
 // and the details table (rows twice). Trimmed; the description is assembled from the captured sentence
 // fragments, everything else of the text is invented.
+//
+// search-manga.html is NOT a captured page: it follows the captured structure of search.html, with titles
+// as they appear in search engine results for thalia.de, seen on 2026-12-22. Categories, badges,
+// authors and product numbers in it are made up.
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -73,8 +78,8 @@ func provider(s *server) *thalia.Provider { return thalia.New(metadatatest.Clien
 
 func TestInfo(t *testing.T) {
 	i := thalia.Info()
-	if !i.Scraper || i.DefaultEnabled || i.RequiresCredentials || !i.Supports(metadata.MediaBook) || i.Supports(metadata.MediaManga) ||
-		!i.Capabilities.BookSearch || i.Capabilities.SeriesSearch || i.Rate.PerSecond > 0.34 || i.Rate.Burst != 1 {
+	if !i.Scraper || i.DefaultEnabled || i.RequiresCredentials || !i.Supports(metadata.MediaBook) || !i.Supports(metadata.MediaManga) ||
+		!i.Supports(metadata.MediaComic) || !i.Capabilities.BookSearch || !i.Capabilities.ISBNLookup || i.Capabilities.SeriesSearch || i.Rate.PerSecond > 0.34 || i.Rate.Burst != 1 {
 		t.Fatalf("%+v", i)
 	}
 }
@@ -216,5 +221,80 @@ func TestInvalidID(t *testing.T) {
 	}
 	if _, err := provider(s).SearchSeries(context.Background(), metadata.Query{}); !errors.Is(err, metadata.ErrUnsupported) {
 		t.Error(err)
+	}
+}
+
+func TestSearchMangaAndComics(t *testing.T) {
+	s := newServer(t)
+	s.search = "search-manga.html"
+	// The category alone is enough, so a book library reads these the same way.
+	for _, media := range []metadata.MediaType{metadata.MediaManga, metadata.MediaBook} {
+		got, err := provider(s).SearchBook(context.Background(), metadata.Query{MediaType: media, Title: "One Piece"})
+		if err != nil || len(got) != 7 {
+			t.Fatalf("%s: %d %v", media, len(got), err)
+		}
+		type row struct {
+			title, series    string
+			index            float64
+			format, language string
+		}
+		want := []row{
+			{"One Piece 107", "One Piece", 107, "Manga", "de"},
+			{"Attack on Titan 5", "Attack on Titan", 5, "Manga", "de"},
+			{"One Piece Bd. 71", "One Piece", 71, "Manga", "de"}, // the title wins over the badge
+			{"Batman", "Batman", 3, "Comic", "de"},               // badge only
+			{"Fahrenheit 451", "", 0, "", "de"},
+			{"One Piece, Vol. 1", "One Piece", 1, "Manga", "en"},
+			{"Attack on Titan Band 6", "Attack on Titan", 6, "Manga", ""},
+		}
+		for i, c := range got {
+			r := row{c.Title, c.Series, 0, c.Format, c.Language}
+			if c.SeriesIndex != nil {
+				r.index = *c.SeriesIndex
+			}
+			w := want[i]
+			// In a manga library every result is read as a volume, also one the shop files elsewhere.
+			if media == metadata.MediaManga && w.title == "Fahrenheit 451" {
+				w.series, w.index = "Fahrenheit", 451
+			}
+			if r != w {
+				t.Errorf("%s: %+v, want %+v", media, r, w)
+			}
+		}
+	}
+}
+
+func TestSearchVolumeTerm(t *testing.T) {
+	n := 71.0
+	for _, tc := range []struct {
+		q    metadata.Query
+		want string
+	}{
+		{metadata.Query{MediaType: metadata.MediaManga, Title: "One Piece", SeriesTitle: "One Piece", VolumeNumber: &n, Authors: []string{"Oda"}}, "One Piece 71"},
+		{metadata.Query{MediaType: metadata.MediaComic, Title: "Band 71", SeriesTitle: "Batman", VolumeNumber: &n, Authors: []string{"Snyder"}}, "Batman 71"},
+		{metadata.Query{MediaType: metadata.MediaBook, Title: "Discworld", SeriesTitle: "Discworld", VolumeNumber: &n, Authors: []string{"Pratchett"}}, "Discworld 71 Pratchett"},
+		{metadata.Query{MediaType: metadata.MediaBook, Title: "Mort", SeriesTitle: "Discworld", VolumeNumber: &n, Authors: []string{"Pratchett"}}, "Mort Pratchett"},
+	} {
+		s := newServer(t)
+		if _, err := provider(s).SearchBook(context.Background(), tc.q); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.reqs) != 1 || s.reqs[0] != "/suche?sq="+url.QueryEscape(tc.want) {
+			t.Errorf("%q: %v", tc.want, s.reqs)
+		}
+	}
+}
+
+// A manga library searches series through the book search (see the registry).
+func TestMangaSeriesFromBooks(t *testing.T) {
+	s := newServer(t)
+	s.search = "search-manga.html"
+	got, err := provider(s).SearchBook(context.Background(), metadata.Query{MediaType: metadata.MediaManga, Title: "One Piece"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	series := metadata.SeriesFromBooks(thalia.ID, got)
+	if len(series) == 0 || series[0].Title != "One Piece" || series[0].ExternalID != "series:One Piece|book:A2000000006" || series[0].FromBook {
+		t.Fatalf("%+v", series)
 	}
 }
