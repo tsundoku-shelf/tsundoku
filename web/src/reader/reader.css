@@ -155,7 +155,7 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 /* ---- vertical (webtoon) ---- */
 .webtoon { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; outline: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .webtoon-col { width: min(100%, 820px); margin: 0 auto; background: var(--rd-page); }
-.webtoon-page { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
+.webtoon-page { position: relative; content-visibility: auto; contain-intrinsic-size: auto 1200px; }
 .webtoon-page:not([style]) { min-height: 60vh; }
 .webtoon-page img { display: block; width: 100%; height: auto; }
 

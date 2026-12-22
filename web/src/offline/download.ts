@@ -4,7 +4,7 @@ import { ApiError, type Book } from '../api'
 import { engineFor } from '../reader/settings'
 import { deleteBookEntries, openOfflineCache } from './cache'
 import { idb, type OfflineBook } from './idb'
-import { bookUrl, fileUrl, pagesUrl, pageUrl, progressUrl, settingsUrl, thumbUrl } from './shared'
+import { bookUrl, fileUrl, marksUrl, pagesUrl, pageUrl, progressUrl, settingsUrl, thumbUrl } from './shared'
 
 /** Why a download stopped. `cancelled` is not an error. */
 export type DownloadFailure = 'quota' | 'unsupported' | 'network' | 'cancelled' | 'failed'
@@ -71,6 +71,7 @@ async function run(bookId: number, userId: number, signal: AbortSignal, onProgre
   if (engine === 'unsupported') throw new DownloadError('unsupported')
   await keep(settingsUrl(bookId))
   await keep(progressUrl(bookId))
+  await keep(marksUrl(bookId))
   if (book.cover_url) {
     try {
       const res = await get(book.cover_url, signal)

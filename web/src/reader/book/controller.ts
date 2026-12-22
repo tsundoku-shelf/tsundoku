@@ -9,6 +9,8 @@
 // Slot s shows virtual spread index i when i % 3 === s; the page turner is given the same indices.
 import { COVER_ID } from './open'
 import { HintRun, type HintConfig } from './hints'
+import { passageAt, startsWithin, textRects, visiblePoint, type Extent } from '../marks/passage'
+import type { Mark } from '../marks/useMarks'
 import type { Book, Foliate, Overlayer, Paginator, RelocateDetail, Section, SectionProgressApi, TocItem, TocProgressApi } from './foliate'
 
 export type Loc = { index: number; page: number | 'last' }
@@ -57,6 +59,12 @@ const DEFAULT_BPM = 1600 // markup bytes per minute, foliate's own default for "
 /** Browsers that can move an element without reloading its iframes (Chromium). */
 const CAN_MOVE = typeof Element !== 'undefined' && 'moveBefore' in Element.prototype
 
+/** A mark on a spread and the page it is on (one page: always 'right'). */
+export type PlacedMark = { mark: Mark; side: 'left' | 'right' }
+/** What lies on the spread of a slot: bookmarks, and notes that belong to the page and not to a passage. */
+export type SpreadMarks = { bookmarks: PlacedMark[]; notes: PlacedMark[] }
+const NO_MARKS: SpreadMarks = { bookmarks: [], notes: [] }
+
 class Slot {
   wrap = document.createElement('div')
   el: Paginator
@@ -69,6 +77,12 @@ class Slot {
   chain: Promise<void> = Promise.resolve()
   /** Word hints of the section that is loaded. */
   hints: HintRun | null = null
+  /** Marks of the loaded section by locator: where they are in its document (null: not found). */
+  places = new Map<string, Range | null>()
+  /** Highlighted passages in the overlay, by the id of the note. */
+  drawn = new Map<string, { locator: string; range: Range }>()
+  /** The marks on the spread shown, for the position and the list they were worked out for. */
+  onSpread: { detail: RelocateDetail; version: number; marks: SpreadMarks } | null = null
   id: number
   constructor(id: number) {
     this.id = id
@@ -89,7 +103,14 @@ class Slot {
     this.overlay = null
     this.hints?.cancel()
     this.hints = null
+    this.forgetMarks()
     this.chain = Promise.resolve()
+  }
+  /** Another document: nothing that was found in the old one is true any more. */
+  forgetMarks() {
+    this.places.clear()
+    this.drawn.clear()
+    this.onSpread = null
   }
 }
 
@@ -106,6 +127,10 @@ export type WordHit = {
   /** Highlights the word in the page until `clear` is called. */
   mark: () => void
   clear: () => void
+  /** The word, or the sentence or paragraph around it, for a note: its CFI, its text and where it is on screen. */
+  passage: (extent: Extent) => { cfi: string; quote: string; rect: WordHit['rect'] } | null
+  /** Highlights that passage in the page; null takes the highlight away. */
+  preview: (extent: Extent | null) => void
 }
 
 export type SearchHit = { cfi: string; excerpt: { pre: string; match: string; post: string } }
@@ -120,6 +145,8 @@ type Options = {
   onTap: () => void
   /** A word was picked inside a scrolled section (paged spreads use `wordAt`). */
   onWord?: (hit: WordHit) => void
+  /** Highlighted passages were tapped inside a scrolled section (paged spreads use `notesAt`). */
+  onNotes?: (ids: string[], x: number, y: number) => void
 }
 
 export class BookController {
@@ -148,6 +175,12 @@ export class BookController {
   private hits = new Map<number, string[]>()
   private searchToken = 0
   private hintCfg: HintConfig | null = null
+  private bookmarks: Mark[] = []
+  private notes: Mark[] = []
+  private marksVersion = 0
+  private markColor = '#8f2a2a'
+  /** Section and anchor of a locator; null when it points nowhere in this file. */
+  private located = new Map<string, { index: number; anchor?: (doc: Document) => unknown } | null>()
   /** Space above the text of every page, so that the hint above the first line is not clipped (0 without hints). */
   private topInset = 0
   toc: FlatToc[] = []
@@ -248,6 +281,8 @@ export class BookController {
       s.hints?.cancel()
       s.hints = null
       s.overlay = { overlayer, doc: d.doc, index: d.index }
+      s.forgetMarks()
+      this.drawMarks(s)
       this.drawHits(s)
       this.paintHints(s)
     })
@@ -289,10 +324,20 @@ export class BookController {
     this.placeCover(doc, index)
     doc.documentElement.lang ||= (Array.isArray(lang) ? lang[0] : lang) ?? ''
     if (this.rtl && !doc.documentElement.dir) doc.documentElement.dir = 'rtl'
+    // Scroll mode: a click on a noted passage opens the note, unless a second click picks the word.
+    let openNote = 0
+    doc.addEventListener('dblclick', () => window.clearTimeout(openNote))
     doc.addEventListener('click', (e) => {
       const a = (e.target as Element | null)?.closest?.('a[href]')
       if (!a) {
-        if (this.geo?.mode === 'scroll') this.opts.onTap()
+        if (this.geo?.mode !== 'scroll') return
+        const ids = this.notesIn(doc, e.clientX, e.clientY)
+        const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
+        if (!ids.length || !frame) return this.opts.onTap()
+        window.clearTimeout(openNote)
+        const open = () => this.opts.onNotes?.(ids, frame.left + e.clientX, frame.top + e.clientY)
+        if ((e as PointerEvent).pointerType === 'mouse') openNote = window.setTimeout(open, 280)
+        else open()
         return
       }
       e.preventDefault()
@@ -474,7 +519,7 @@ export class BookController {
   }
 
   /** Finds the word at a point in the viewport of a section's document (the point is relative to its iframe). */
-  private hitAt(doc: Document, _index: number, x: number, y: number): WordHit | null {
+  private hitAt(doc: Document, index: number, x: number, y: number): WordHit | null {
     const frame = doc.defaultView?.frameElement
     if (!frame) return null
     let node: Node | null = null
@@ -543,6 +588,9 @@ export class BookController {
     const b = range.getBoundingClientRect()
     const key = 'dict-word'
     const slotOf = () => this.spareList().find((sl) => sl.overlay?.doc === doc)?.overlay
+    const wordNode = node as Text
+    const { index: from, segment: picked } = seg
+    const passage = (extent: Extent) => passageAt(wordNode, from, from + picked.length, extent, lang)
     return {
       word: seg.segment,
       sentence,
@@ -559,6 +607,22 @@ export class BookController {
       clear: () => {
         try {
           slotOf()?.overlayer.remove(key)
+        } catch {
+          // the section was unloaded
+        }
+      },
+      passage: (extent) => {
+        const p = passage(extent)
+        if (!p) return null
+        const at = frame.getBoundingClientRect()
+        const q = p.range.getBoundingClientRect()
+        return { cfi: this.joinCfi(index, p.range), quote: p.quote, rect: { left: at.left + q.left, top: at.top + q.top, right: at.left + q.right, bottom: at.top + q.bottom } }
+      },
+      preview: (extent) => {
+        try {
+          const p = extent && passage(extent)
+          if (p) this.paint(slotOf()?.overlayer, 'mark-preview', p.range, true)
+          else slotOf()?.overlayer.remove('mark-preview')
         } catch {
           // the section was unloaded
         }
@@ -1037,6 +1101,218 @@ export class BookController {
   /** Start of every chapter as a fraction of the book, for the ticks of the progress track. */
   ticks() {
     return this.toc.filter((t) => t.depth === 0 && t.fraction > 0.001 && t.fraction < 0.999).map((t) => t.fraction)
+  }
+
+  // ---- bookmarks and notes ----
+  /** The place shown now, as a mark stores it: the start of what is visible. */
+  position(): { locator: string; percent: number; label: string } | null {
+    const d = this.cur.detail
+    if (!d) return null
+    try {
+      return { locator: this.cfiOf(d), percent: Math.min(1, this.startFraction(d)), label: this._info.chapter ?? '' }
+    } catch (e) {
+      console.warn('cfi failed', e)
+      return null
+    }
+  }
+
+  /** Estimated page number of a place, as the page labels count (0 while the length is unknown). */
+  pageAt(fraction: number) {
+    const total = this._info.totalPages
+    const cols = this.geo?.mode === 'pages' ? this.geo.cols : 1
+    return total > 0 ? Math.min(total, Math.round((fraction * total) / cols) * cols + 1) : 0
+  }
+
+  setMarks(bookmarks: Mark[], notes: Mark[]) {
+    this.bookmarks = bookmarks
+    this.notes = notes
+    this.marksVersion++
+    for (const s of this.spareList()) this.drawMarks(s)
+    this.notify()
+  }
+
+  /** Colour of the highlighted passages. */
+  setMarkColor(color: string) {
+    if (color === this.markColor) return
+    this.markColor = color
+    for (const s of this.spareList()) {
+      for (const [id, d] of s.drawn) this.paint(s.overlay?.overlayer, `mark:${id}`, d.range)
+    }
+  }
+
+  private locate(locator: string) {
+    let r = this.located.get(locator)
+    if (r === undefined) {
+      r = null
+      try {
+        const { CFI } = this.foliate
+        if (CFI.isCFI.test(locator)) {
+          const t = this.resolve(locator)
+          if (t && this.sections[t.index]) r = { index: t.index, anchor: typeof t.anchor === 'function' ? (t.anchor as (doc: Document) => unknown) : undefined }
+        }
+      } catch {
+        // not a place in this file
+      }
+      this.located.set(locator, r)
+    }
+    return r
+  }
+
+  /** Where a mark is in the document a slot has loaded; null when it is elsewhere or not to be found. */
+  private placeOf(s: Slot, locator: string): Range | null {
+    const o = s.overlay
+    const at = this.locate(locator)
+    if (!o || !at || at.index !== o.index) return null
+    let range = s.places.get(locator)
+    if (range === undefined) {
+      range = null
+      try {
+        const found = at.anchor?.(o.doc)
+        if (found && typeof found === 'object' && 'startContainer' in found) range = found as Range
+      } catch {
+        // the text has changed since (the file was converted again)
+      }
+      s.places.set(locator, range)
+    }
+    return range
+  }
+
+  /** The highlight of a noted passage: a light tint with a line under it, one shape per line of text. */
+  private paint(overlayer: Overlayer | undefined, key: string, range: Range, strong = false) {
+    const color = this.markColor
+    const draw = (rects: DOMRectList) => {
+      const NS = 'http://www.w3.org/2000/svg'
+      const g = document.createElementNS(NS, 'g')
+      g.setAttribute('fill', color)
+      for (const { left, top, width, height } of rects as unknown as DOMRect[]) {
+        for (const [y, h, o] of [[top, height, strong ? 0.26 : 0.13], [top + height - 1.5, 1.5, strong ? 0.9 : 0.6]]) {
+          const r = document.createElementNS(NS, 'rect')
+          r.setAttribute('x', String(left))
+          r.setAttribute('y', String(y))
+          r.setAttribute('width', String(width))
+          r.setAttribute('height', String(h))
+          r.setAttribute('fill-opacity', String(o))
+          g.append(r)
+        }
+      }
+      return g
+    }
+    // The overlay asks for the rectangles again after every layout; it needs nothing else of the range.
+    overlayer?.add(key, { getClientRects: () => textRects(range) } as unknown as Range, draw)
+  }
+
+  /** Brings the highlighted passages of a slot in line with the notes. */
+  private drawMarks(s: Slot) {
+    const o = s.overlay
+    if (!o) return
+    const want = new Map<string, { locator: string; range: Range }>()
+    for (const m of this.notes) {
+      const range = m.quote ? this.placeOf(s, m.locator) : null
+      if (range && !range.collapsed) want.set(m.id, { locator: m.locator, range })
+    }
+    try {
+      for (const id of s.drawn.keys()) if (!want.has(id)) o.overlayer.remove(`mark:${id}`)
+      for (const [id, w] of want) if (s.drawn.get(id)?.locator !== w.locator) this.paint(o.overlayer, `mark:${id}`, w.range)
+    } catch {
+      // the section was unloaded
+    }
+    s.drawn = want
+  }
+
+  /** Bookmarks and page notes on the spread of slot `id`. Worked out once per position and list of marks. */
+  marksOn(id: number): SpreadMarks {
+    const s = this.slots[id]
+    const d = s?.detail
+    if (!s || !d || !this.geo) return NO_MARKS
+    if (s.onSpread?.detail === d && s.onSpread.version === this.marksVersion) return s.onSpread.marks
+    const pick = (list: Mark[]) => {
+      const out: PlacedMark[] = []
+      for (const mark of list) {
+        // The cover is one page, whatever its document looks like.
+        if (d.index === this.book.coverIndex) {
+          if (this.locate(mark.locator)?.index === d.index) out.push({ mark, side: this.rtl && this.geo?.cols === 2 ? 'left' : 'right' })
+          continue
+        }
+        const range = this.placeOf(s, mark.locator)
+        if (range && d.range && this.isShown(s, range, d.range)) out.push({ mark, side: this.sideOf(s, range) })
+      }
+      return out
+    }
+    const marks = { bookmarks: pick(this.bookmarks), notes: pick(this.notes.filter((m) => !m.quote)) }
+    // A new document that has not reported its position yet: ask again.
+    if (s.overlay && d.range && d.range.startContainer.ownerDocument === s.overlay.doc) s.onSpread = { detail: d, version: this.marksVersion, marks }
+    return marks
+  }
+
+  /** Changes when a slot shows another place; marks that come and go in between were set or removed there. */
+  placeKey(id: number) {
+    const s = this.slots[id]
+    return s?.detail ? `${s.detail.index}:${s.detail.fraction ?? 0}` : ''
+  }
+
+  /** Where the start of a range is on screen (its first character, or picture). */
+  private screenRect(range: Range) {
+    const doc = range.startContainer.ownerDocument
+    const frame = doc?.defaultView?.frameElement
+    const at = doc && visiblePoint(range.startContainer, range.startOffset, doc.body)
+    if (!doc || !frame || !at) return null
+    const r = doc.createRange()
+    if (at[0].nodeType === 3) {
+      r.setStart(at[0], at[1])
+      r.setEnd(at[0], at[1] + 1)
+    } else r.selectNode(at[0])
+    const f = frame.getBoundingClientRect()
+    const q = r.getBoundingClientRect()
+    return { left: f.left + q.left, top: f.top + q.top }
+  }
+
+  private isShown(s: Slot, range: Range, visible: Range) {
+    if (this.geo?.mode !== 'scroll') return startsWithin(range, visible)
+    // A jump puts the line exactly on the upper edge, where foliate no longer counts it as visible: ask the screen.
+    const at = this.screenRect(range)
+    const box = s.wrap.getBoundingClientRect()
+    return !!at && at.top > box.top + this.geo.padY - 8 && at.top < box.bottom - this.geo.padY
+  }
+
+  /** The page of a two-page spread a place is on. */
+  private sideOf(s: Slot, range: Range): 'left' | 'right' {
+    if (this.geo?.mode !== 'pages' || this.geo.cols !== 2) return 'right'
+    const box = s.wrap.getBoundingClientRect()
+    const at = this.screenRect(range)
+    return !at || at.left < box.left + box.width / 2 ? 'left' : 'right'
+  }
+
+  /** The notes whose passage is under a screen point of a paged spread, the shortest passage first. */
+  notesAt(clientX: number, clientY: number): string[] {
+    const o = this.cur.overlay
+    const r = o?.doc.defaultView?.frameElement?.getBoundingClientRect()
+    return o && r ? this.notesIn(o.doc, clientX - r.left, clientY - r.top) : []
+  }
+
+  private notesIn(doc: Document, x: number, y: number): string[] {
+    const s = this.spareList().find((sl) => sl.overlay?.doc === doc)
+    const hits: { id: string; length: number }[] = []
+    for (const [id, { range }] of s?.drawn ?? []) {
+      // A little slack between the lines, so that a tap there does not turn the page.
+      if (textRects(range).some((q) => x >= q.left && x <= q.right && y >= q.top - 3 && y <= q.bottom + 3)) hits.push({ id, length: range.toString().length })
+    }
+    return hits.sort((a, b) => a.length - b.length).map((h) => h.id)
+  }
+
+  /** Goes to a mark; one that is not in the file any more leads to its share of the book. */
+  async jumpToMark(m: Pick<Mark, 'locator' | 'percent'>) {
+    const at = this.locate(m.locator)
+    let ok = !!at
+    if (at?.anchor) {
+      try {
+        // Tried on the text of the section first: a failure inside the paginator would leave it halfway.
+        const doc = this.cur.overlay?.index === at.index ? this.cur.overlay.doc : await this.sections[at.index].createDocument?.()
+        if (doc) at.anchor(doc)
+      } catch {
+        ok = false
+      }
+    }
+    return this.jump(ok ? m.locator : { fraction: m.percent })
   }
 
   // ---- search ----

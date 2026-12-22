@@ -36,13 +36,7 @@
 .pdf-ticks i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--muted); opacity: 0.45; }
 .pdf[data-dir='rtl'] .pdf-ticks i { margin-left: 0; margin-right: -1px; }
 
-/* Contents in the phone sheet: the book reader's markup, styled in book.css; here only the sheet's own parts. */
-.ph-sheet .bk-drawer-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px 12px 20px; border-bottom: var(--row-line); }
-.ph-sheet .bk-drawer-head .rd-ib { display: none; }
-.ph-sheet .bk-tabs { flex: 1; }
-.ph-sheet .bk-tabs > button { padding: 0 6px; }
-.ph-sheet .bk-drawer-body { padding: 6px 12px 40px; scrollbar-width: none; }
-.ph-sheet .bk-drawer-body::-webkit-scrollbar { display: none; }
+/* Contents in the phone sheet: the book reader's markup, styled in book.css (its frame in ../marks/marks.css); here only the sheet's own parts. */
 .ph-sheet .bk-toc { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .reader .ph-sheet .bk-toc button { position: relative; display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 46px; box-sizing: border-box; padding-block: 10px; padding-inline-end: 12px; border: 0; border-radius: var(--ui-seg-item-radius); background: none; box-shadow: none; color: var(--fg); font-family: var(--font-reader); font-size: 16px; text-align: start; text-transform: none; letter-spacing: 0; cursor: pointer; }
 .reader .ph-sheet .bk-toc button:hover { background: var(--surface-2); }

@@ -22,10 +22,10 @@ Ein EPUB mit festem Seitenlayout lässt sich im Browser noch nicht lesen. Der Re
 
 Beim Lesen sind die Leisten ausgeblendet. Tippe oder klicke in die **Mitte** der Seite oder drücke `M`, um sie ein- oder auszublenden. Auf dem Handy blenden sich die Leisten außerdem beim Umblättern aus.
 
-- **Obere Leiste**: Zurück (**Leser schließen**), Titel mit Kapitel oder Seite und **Ansicht anpassen**. In Büchern und PDFs gibt es dort auch **Inhalt** und **Im Buch suchen**. Ein Lesezeichen-Knopf ist vorhanden, aber ausgegraut, weil Lesezeichen noch nicht verfügbar sind.
+- **Obere Leiste**: Zurück (**Leser schließen**), Titel mit Kapitel oder Seite und **Ansicht anpassen**. Das Bändchen setzt ein **Lesezeichen**, der Stift fügt eine **Notiz** hinzu. In Büchern und PDFs gibt es dort auch **Inhalt** und **Im Buch suchen**, in Comics auf einem breiten Bildschirm **Lesezeichen und Notizen**.
 - **Untere Leiste, Bücher**: die Fortschrittsleiste mit Kapitelmarken. Ziehe daran, um durch das Buch zu springen. Du siehst auch Seite, Prozent und die Restzeit im Kapitel und im Buch (Schätzungen, die beim Lesen besser werden).
 - **Untere Leiste, Comics und Manga**: die Leserichtung, ein Streifen mit Seitenvorschauen und die Fortschrittsleiste.
-- **Auf dem Handy** hat die untere Leiste eine Werkzeugleiste: **Inhalt**, **Suche** und **Darstellung** bei Büchern, **Seiten** und **Ansicht** bei Comics. Ziehst du an der Leiste, erscheint eine Blase mit Seite und Kapitel oder eine Vorschau der Seite, auf der du landen würdest.
+- **Auf dem Handy** hat die untere Leiste eine Werkzeugleiste: **Inhalt**, **Suche** und **Darstellung** bei Büchern, **Lesezeichen**, **Seiten** und **Ansicht** bei Comics. Ziehst du an der Leiste, erscheint eine Blase mit Seite und Kapitel oder eine Vorschau der Seite, auf der du landen würdest.
 
 ## Seiten wechseln
 
@@ -47,6 +47,8 @@ Beim Lesen von rechts nach links (Manga) tauschen die Seiten ihre Bedeutung: Tip
 | `↓` oder `Bild ab` oder `Leertaste` | Nächste Seite |
 | `↑` oder `Bild auf` oder `Umschalt` + `Leertaste` | Vorherige Seite |
 | `Pos1` und `Ende` | Erste und letzte Seite (Comics und PDFs) |
+| `B` | Lesezeichen setzen oder entfernen |
+| `N` | Notiz zur Seite hinzufügen |
 | `M` | Leisten ein- oder ausblenden |
 | `Esc` | Geöffnetes Feld oder Blatt schließen, danach die Leisten ausblenden |
 
@@ -79,9 +81,23 @@ Auf einem hochkant gehaltenen Handy lassen sich Comics und Manga vergrößern:
 - **Seiten** (Comics und PDFs) zeigt Vorschauen in Leserichtung. Auf einem breiten Bildschirm ist das der Streifen in der unteren Leiste, auf dem Handy das Blatt **Seiten** mit einem Raster. Wähle eine Seite, um dorthin zu gehen.
 - **Text auswählen** (PDF) lässt dich Text markieren und kopieren. Das Umblättern ruht, bis du es wieder ausschaltest.
 
-Im Inhaltsfeld gibt es auch die Reiter **Lesezeichen** und **Notizen**. Das sind vorerst Platzhalter: Lesezeichen, Notizen und Markierungen sind noch nicht verfügbar.
+Im Inhaltsfeld gibt es auch die Reiter **Lesezeichen** und **Notizen**, siehe [Lesezeichen und Notizen](#lesezeichen-und-notizen).
 
 Wörter in einem Buch schlägst du im [Wörterbuch](dictionary.md) nach.
+
+## Lesezeichen und Notizen
+
+Lesezeichen und Notizen gibt es in Büchern, Comics und PDFs. Sie sind privat: Niemand sonst, der die Bibliothek nutzt, sieht sie.
+
+- **Lesezeichen**: Wähle das Bändchen in der oberen Leiste oder drücke `B`. Sobald die Leisten ausgeblendet sind, hängt ein Bändchen oben an der Seite. Dasselbe noch einmal entfernt es. Bei einem Webtoon (vertikal) und in Büchern mit der Ansicht **Scrollen** zeigt nur der Knopf das Lesezeichen an.
+- **Notiz zu einer Seite**: Wähle den Stift in der oberen Leiste oder drücke `N`, schreibe und wähle **Speichern**. Ein kleiner Stift oben an der Seite zeigt, dass es eine Notiz gibt; wähle ihn, um sie zu lesen.
+- **Notiz zu einer Stelle** (Bücher): Klicke doppelt auf ein Wort oder halte es auf einem Touchscreen gedrückt und wähle **Notiz** auf der Wörterbuchkarte. Entscheide dich für **Wort**, **Satz** oder **Absatz**. Die Stelle bleibt markiert; wähle sie, um die Notiz zu öffnen.
+
+Eine geöffnete Notiz änderst du mit **Bearbeiten** oder löschst sie. `Strg` + `Enter` speichert, `Esc` schließt. Hast du etwas geschrieben, fragt der Reader nach, bevor er es verwirft.
+
+Alle Lesezeichen und Notizen des Buchs stehen in den Reitern **Lesezeichen** und **Notizen** des Inhaltsfelds. In Comics öffnest du sie mit dem Listenknopf in der oberen Leiste, auf dem Handy mit **Lesezeichen** in der Werkzeugleiste. Wähle einen Eintrag, um dorthin zu springen. Nach dem Entfernen eines Lesezeichens oder dem Löschen einer Notiz hast du ein paar Sekunden Zeit für **Rückgängig**.
+
+In Büchern hängen sie am Text und sitzen deshalb auch nach einer anderen Schrift oder Schriftgröße richtig. Sie liegen mit deinem Konto auf dem Server und erscheinen auf deinen anderen Geräten. Was du offline hinzufügst, wird gesendet, sobald du wieder online bist.
 
 ## Fortschritt und Synchronisierung
 

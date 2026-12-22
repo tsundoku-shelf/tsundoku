@@ -22,10 +22,10 @@ A fixed-layout EPUB cannot be read in the browser yet. The reader then offers **
 
 While you read, the bars are hidden. Tap or click the **middle** of the page, or press `M`, to show or hide them. On a phone the bars also hide when you turn a page.
 
-- **Top bar**: back (**Close the reader**), the title with the chapter or page, and **Display settings**. In books and PDFs it also has **Contents** and **Search in book**. A bookmark button is there, but greyed out because bookmarks are not available yet.
+- **Top bar**: back (**Close the reader**), the title with the chapter or page, and **Display settings**. The ribbon sets a **bookmark**, the pencil adds a **note**. In books and PDFs the bar also has **Contents** and **Search in book**, in comics on a wide screen **Bookmarks and notes**.
 - **Bottom bar, books**: the progress track with chapter ticks. Drag it to jump through the book. You also see the page, the percentage and the time left in the chapter and in the book (estimates that get better as you read).
 - **Bottom bar, comics and manga**: the reading direction, a strip of page thumbnails and the progress track.
-- **On a phone** the bottom bar has a toolbar: **Contents**, **Search** and **Display** for books, **Pages** and **View** for comics. Dragging the track shows a bubble with the page and chapter, or a thumbnail of the page you would land on.
+- **On a phone** the bottom bar has a toolbar: **Contents**, **Search** and **Display** for books, **Bookmarks**, **Pages** and **View** for comics. Dragging the track shows a bubble with the page and chapter, or a thumbnail of the page you would land on.
 
 ## Turning pages
 
@@ -47,6 +47,8 @@ For right-to-left reading (manga) the sides swap: tap the left side for the next
 | `↓` or `Page Down` or `Space` | Next page |
 | `↑` or `Page Up` or `Shift` + `Space` | Previous page |
 | `Home` and `End` | First and last page (comics and PDFs) |
+| `B` | Set or remove a bookmark |
+| `N` | Add a note to the page |
 | `M` | Show or hide the bars |
 | `Esc` | Close the open panel or sheet, then hide the bars |
 
@@ -79,9 +81,23 @@ On a phone held upright, comics and manga can be zoomed:
 - **Pages** (comics and PDFs) shows thumbnails in reading order. On a wide screen this is the strip in the bottom bar; on a phone, the **Pages** sheet with a grid. Select a page to go there.
 - **Select text** (PDF) lets you select and copy text. Page turning is paused until you switch it off again.
 
-The contents panel also has tabs for **Bookmarks** and **Notes**. They are placeholders for now: bookmarks, notes and highlights are not available yet.
+The contents panel also has the tabs **Bookmarks** and **Notes**, see [Bookmarks and notes](#bookmarks-and-notes).
 
 Looking up words in a book is covered in [Dictionary](dictionary.md).
+
+## Bookmarks and notes
+
+Bookmarks and notes work in books, comics and PDFs. They are private: nobody else who uses the library sees them.
+
+- **Bookmark**: select the ribbon in the top bar or press `B`. A ribbon hangs from the top of the page once the bars are hidden. Do the same again to remove it. In a webtoon (vertical) and in books with the **Scroll** view only the button shows the bookmark.
+- **Note on a page**: select the pencil in the top bar or press `N`, write and choose **Save**. A small pencil at the top of the page shows that there is a note; select it to read the note.
+- **Note on a passage** (books): double-click a word, or press and hold it on a touch screen, and choose **Note** on the dictionary card. Pick **Word**, **Sentence** or **Paragraph**. The passage stays highlighted; select it to open the note.
+
+An open note can be changed with **Edit** or deleted. `Ctrl` + `Enter` saves, `Esc` closes. If you have written something, the reader asks before it throws it away.
+
+All bookmarks and notes of the book are in the tabs **Bookmarks** and **Notes** of the contents panel. In comics, open them with the list button in the top bar, or with **Bookmarks** in the toolbar on a phone. Select an entry to go there. After removing a bookmark or deleting a note you have a few seconds to choose **Undo**.
+
+In books they stay with the text, so they are still in the right place after you change the font or its size. They are stored with your account and appear on your other devices. What you add offline is sent when you are back online.
 
 ## Progress and sync
 

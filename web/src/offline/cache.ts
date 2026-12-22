@@ -1,5 +1,6 @@
 // Helpers around the offline cache (Cache Storage).
-import { belongsToBook, OFFLINE_CACHE, progressUrl } from './shared'
+import type { QueuedMark } from './idb'
+import { belongsToBook, marksUrl, OFFLINE_CACHE, progressUrl } from './shared'
 
 export const openOfflineCache = () => caches.open(OFFLINE_CACHE)
 
@@ -24,7 +25,8 @@ export async function readCachedProgress(bookId: number): Promise<StoredPosition
   }
 }
 
-const sqlTime = (iso: string) => new Date(iso).toISOString().slice(0, 19).replace('T', ' ')
+/** An ISO time in the format of the server's JSON: UTC, "YYYY-MM-DD HH:MM:SS". */
+export const sqlTime = (iso: string) => new Date(iso).toISOString().slice(0, 19).replace('T', ' ')
 
 /** Keeps the stored position of a downloaded book current, so that reopening it offline resumes there. */
 export async function updateCachedProgress(bookId: number, locator: string, percent: number, updatedAt: string): Promise<void> {
@@ -37,3 +39,32 @@ export async function updateCachedProgress(bookId: number, locator: string, perc
     // no cache support or storage full: the position still goes to the server
   }
 }
+
+// One after the other: two changes must not read the same stored list.
+let marksWrite: Promise<void> = Promise.resolve()
+function changeMarks(bookId: number, change: (old: { id: string }[] | null) => unknown[] | null): Promise<void> {
+  marksWrite = marksWrite.then(async () => {
+    try {
+      const cache = await openOfflineCache()
+      // The stored progress marks a downloaded book; books downloaded before marks existed get their list here.
+      if (!(await cache.match(progressUrl(bookId), { ignoreVary: true }))) return
+      const hit = await cache.match(marksUrl(bookId), { ignoreVary: true })
+      const marks = change(hit ? ((await hit.json()) as { marks: { id: string }[] }).marks : null)
+      if (marks) await cache.put(marksUrl(bookId), new Response(JSON.stringify({ marks }), { headers: { 'Content-Type': 'application/json' } }))
+    } catch {
+      // no cache support or storage full
+    }
+  })
+  return marksWrite
+}
+
+/** Stores the list of bookmarks and notes with a downloaded book. */
+export const storeCachedMarks = (bookId: number, marks: unknown[]) => changeMarks(bookId, () => marks)
+
+/** Applies a change that reached the server to the stored list, if there is one. */
+export const updateCachedMarks = (op: QueuedMark) =>
+  changeMarks(op.bookId, (old) => {
+    if (!old) return null
+    const rest = old.filter((m) => m.id !== op.id)
+    return op.op === 'put' && op.mark ? [...rest, op.mark] : rest
+  })

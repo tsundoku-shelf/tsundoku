@@ -1,5 +1,6 @@
-import { memo, type CSSProperties, useLayoutEffect, useState, useRef, useSyncExternalStore } from 'react'
-import type { BookController } from './controller'
+import { memo, type CSSProperties, type ReactNode, useLayoutEffect, useState, useRef, useSyncExternalStore } from 'react'
+import { PageCorner, type OpenNotes } from '../marks/MarkParts'
+import type { BookController, PlacedMark, SpreadMarks } from './controller'
 
 /** Halftone dots of the Ink theme: bigger and closer towards the spine, mirrored on the other side. */
 const dots = (color: string) => {
@@ -31,17 +32,27 @@ function Gutter({ ink, dark }: { ink: boolean; dark: boolean }) {
  * The closed book: the cover alone, in its own proportions (full page height, at most the page width), on the page where the
  * right-hand page would be. `start` keeps its spine edge at the left edge of that page; otherwise it is centred.
  */
-function Cover({ url, start }: { url: string; start: boolean }) {
+function Cover({ url, start, corner }: { url: string; start: boolean; corner?: ReactNode }) {
   const [ar, setAr] = useState(0)
   const done = (img: HTMLImageElement | null) => {
     if (img?.complete && img.naturalWidth > 0 && img.naturalHeight > 0) setAr((a) => a || img.naturalWidth / img.naturalHeight)
   }
   return (
-    <div className="bk-cover" data-start={start} aria-hidden="true">
-      <div className="bk-book" style={{ '--ar': ar || 0.667, opacity: ar ? 1 : 0 } as CSSProperties}>
-        <img ref={done} src={url} alt="" draggable={false} onLoad={(e) => done(e.currentTarget)} />
+    <>
+      <div className="bk-cover" data-start={start} aria-hidden="true">
+        <div className="bk-book" style={{ '--ar': ar || 0.667, opacity: ar ? 1 : 0 } as CSSProperties}>
+          <img ref={done} src={url} alt="" draggable={false} onLoad={(e) => done(e.currentTarget)} />
+        </div>
       </div>
-    </div>
+      {corner && ar > 0 && (
+        // Above the shield, in the same place as the picture.
+        <div className="bk-cover bk-cover-marks" data-start={start}>
+          <div className="bk-cover-box" style={{ '--ar': ar } as CSSProperties}>
+            {corner}
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -61,6 +72,26 @@ export type LookProps = {
   status: 'page' | 'percent' | 'time' | 'off'
   /** Text of the status line (percent or time left) for the given progress. */
   statusText: (fraction: number, minutes: number | null) => string
+  /** Height of the margin above the text: ribbon and note marker stay inside it. */
+  padY: number
+  onNotes: OpenNotes
+}
+
+/** Ribbon and note marker of a spread, on the page each mark is on. One page: the right corner. */
+function Corners({ marks, look, place, only, plain }: { marks: SpreadMarks; look: LookProps; place: string; only?: 'left' | 'right'; plain?: boolean }) {
+  const on = (side: 'left' | 'right') => (m: PlacedMark) => m.side === side
+  return (['left', 'right'] as const)
+    .filter((side) => (only ? side === only : look.cols === 2 || side === 'right'))
+    .map((side) => (
+      <div
+        key={side}
+        className="bk-corner"
+        data-side={plain ? undefined : side}
+        style={{ '--mk-h': `${Math.min(46, look.padY - 10)}px`, '--mk-edge': `${(plain ? 0 : side === 'left' ? look.inL : look.inR) + (look.phone ? 14 : 20)}px` } as CSSProperties}
+      >
+        <PageCorner side={side} place={place} bookmarked={marks.bookmarks.some(on(side))} notes={marks.notes.filter(on(side)).map((m) => m.mark.id)} onNotes={look.onNotes} />
+      </div>
+    ))
 }
 
 /** The numbers under the pages: page numbers, or the status on the outer/only page. */
@@ -99,10 +130,12 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
   const rest = Math.round(2 + (1 - done) * 12)
   const two = look.cols === 2
   const cover = ctl.coverOf(id)
+  const marks = ctl.marksOn(id)
+  const place = ctl.placeKey(id)
   return (
     <div className="bk-spread" data-cover={cover ? '' : undefined} style={{ '--il': `${look.inL}px`, '--ir': `${look.inR}px`, '--sl': `${look.rtl ? rest : read}px`, '--sr': `${look.rtl ? read : rest}px`, ...(ctl.active(id) ? null : { visibility: 'hidden' }) } as CSSProperties}>
       <div ref={host} className="bk-host" />
-      {cover && <Cover url={cover} start={two} />}
+      {cover && <Cover url={cover} start={two} corner={<Corners marks={marks} look={look} place={place} only={two && look.rtl ? 'left' : 'right'} plain />} />}
       {!cover && look.phone && look.gutter && (
         <>
           <div className="bk-spine" aria-hidden="true" style={{ '--spine': `${look.spine}px` } as CSSProperties}>
@@ -120,6 +153,7 @@ export const SpreadView = memo(function SpreadView({ ctl, id, look }: { ctl: Boo
       )}
       {!cover && <Numbers ctl={ctl} id={id} look={look} />}
       <div className="bk-shield" />
+      {!cover && <Corners marks={marks} look={look} place={place} />}
     </div>
   )
 })
@@ -135,11 +169,14 @@ export function BackFace({ ctl, to, side, pageW, look }: { ctl: BookController; 
   }, [ctl, to, side, pageW, look.cols])
   const cover = ctl.coverOf(3)
   const lab = ctl.labels(3)
+  // The spare has no marks of its own; the slot of the spread to come has them.
+  const from = ctl.slotOf(to)
   const num = lab && look.cols === 2 && look.status !== 'off' ? ((look.rtl ? side === 'right' : side === 'left') ? lab.first : lab.second) : 0
   return (
     <div className={cover ? 'bk-back bk-back-cover' : look.cols === 1 ? 'bk-back bk-see-through' : 'bk-back'}>
       <div ref={host} className="bk-host" />
       {cover && <Cover url={cover} start={look.cols === 2} />}
+      {!cover && look.cols === 2 && <Corners marks={ctl.marksOn(from)} look={look} place={ctl.placeKey(from)} only={side} />}
       {num ? <span className={`bk-num bk-num-${side === 'left' ? 'l' : 'r'} bk-num-face`} style={side === 'left' ? { left: look.inL, width: `calc(100% - ${look.inL}px)` } : { left: 0, width: `calc(100% - ${look.inR}px)` }}>{num}</span> : null}
     </div>
   )

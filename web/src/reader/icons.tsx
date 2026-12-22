@@ -69,3 +69,17 @@ export const IconText = (p: SVGProps<SVGSVGElement>) => (
     <path d="M9 4h6M9 20h6M12 4v16" />
   </svg>
 )
+
+/** A sheet with a pencil: write a note. */
+export const IconNote = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
+    <path d="M18 3.5a1.8 1.8 0 0 1 2.5 2.5L13 13.5l-3.5 1 1-3.5z" />
+  </svg>
+)
+
+export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+  </svg>
+)

@@ -10,6 +10,7 @@ const BASE = '/api/v1'
 export const bookUrl = (id: number) => `${BASE}/books/${id}`
 export const settingsUrl = (id: number) => `${BASE}/reader/settings?book=${id}`
 export const progressUrl = (id: number) => `${BASE}/books/${id}/progress`
+export const marksUrl = (id: number) => `${BASE}/books/${id}/marks`
 export const fileUrl = (id: number) => `${BASE}/books/${id}/file`
 export const pagesUrl = (id: number) => `${BASE}/books/${id}/pages`
 export const pageUrl = (id: number, n: number) => `${BASE}/books/${id}/pages/${n}`
@@ -17,13 +18,13 @@ export const thumbUrl = (id: number, n: number) => `${BASE}/books/${id}/pages/${
 
 /**
  * How the service worker treats a URL: `binary` (file, cover, page images) is served cache-first,
- * `json` (book, settings, progress, page list) network-first with the stored copy as fallback.
+ * `json` (book, settings, progress, marks, page list) network-first with the stored copy as fallback.
  * Anything else is not part of a download.
  */
 export function offlineKind(url: { pathname: string; search: string }): 'binary' | 'json' | null {
   const { pathname, search } = url
   if (/^\/api\/v1\/books\/\d+\/(file|cover|pages\/\d+(\/thumb)?)$/.test(pathname)) return 'binary'
-  if (/^\/api\/v1\/books\/\d+(\/(progress|pages))?$/.test(pathname)) return 'json'
+  if (/^\/api\/v1\/books\/\d+(\/(progress|pages|marks))?$/.test(pathname)) return 'json'
   if (pathname === '/api/v1/reader/settings' && /^\?book=\d+$/.test(search)) return 'json'
   return null
 }

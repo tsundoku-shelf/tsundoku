@@ -6,7 +6,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useTranslation } from 'react-i18next'
 import { atLeast, useAuth } from '../../auth'
 import { Chrome } from '../Chrome'
-import { IconBookmark, IconList, IconSearch, IconSliders } from '../icons'
+import { IconList, IconSearch, IconSliders } from '../icons'
+import { MarkButtons, PageCorner } from '../marks/MarkParts'
+import { MarksLayer } from '../marks/MarksLayer'
+import type { MarksView } from '../marks/MarksPanel'
+import type { Box } from '../marks/place'
+import type { Mark } from '../marks/useMarks'
+import { useNotes } from '../marks/useNotes'
 import type { BookSettings } from '../settings'
 import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
 import type { EngineProps } from '../types'
@@ -24,7 +30,7 @@ import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf,
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
-type Hooks = { onKey: (e: KeyboardEvent) => void; onTap: () => void; onLink: (href: string) => void; onWord: (hit: WordHit) => void }
+type Hooks = { onKey: (e: KeyboardEvent) => void; onTap: () => void; onLink: (href: string) => void; onWord: (hit: WordHit) => void; onNotes: (ids: string[], x: number, y: number) => void }
 
 type Load = { state: 'loading' } | { state: 'error'; unsupported: boolean } | { state: 'ready'; ctl: BookController }
 
@@ -33,7 +39,7 @@ export default function BookReader(props: EngineProps<BookSettings>) {
   const { book, onExit } = props
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const hooks = useRef<Hooks>({ onKey: () => {}, onTap: () => {}, onLink: () => {}, onWord: () => {} })
+  const hooks = useRef<Hooks>({ onKey: () => {}, onTap: () => {}, onLink: () => {}, onWord: () => {}, onNotes: () => {} })
   const register = useCallback((h: Hooks) => {
     hooks.current = h
   }, [])
@@ -61,6 +67,7 @@ export default function BookReader(props: EngineProps<BookSettings>) {
           onKey: (e) => hooks.current.onKey(e),
           onTap: () => hooks.current.onTap(),
           onWord: (hit) => hooks.current.onWord(hit),
+          onNotes: (ids, x, y) => hooks.current.onNotes(ids, x, y),
         })
         if (dead) return ctl.destroy()
         made = ctl
@@ -135,7 +142,7 @@ function fmtMinutes(t: TFunction, m: number | null) {
   return t('reader.book.hoursMinutes', { h: Math.floor(r / 60), m: r % 60 })
 }
 
-function Viewer({ book, settings, initialLocator, onExit, ctl, register }: EngineProps<BookSettings> & { ctl: BookController; register: (h: Hooks) => void }) {
+function Viewer({ book, settings, initialLocator, onExit, marks, ctl, register }: EngineProps<BookSettings> & { ctl: BookController; register: (h: Hooks) => void }) {
   const { t, i18n } = useTranslation()
   const reduce = useReducedMotion() ?? false
   const box = useRef<HTMLDivElement>(null)
@@ -240,11 +247,39 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   }, [])
   const anyOpen = panel || drawer || search
 
+  // ---- bookmarks and notes ----
+  const notes = useNotes(marks)
+  const { open: openTarget } = notes
+  const noting = notes.target !== null
+  useEffect(() => ctl.setMarks(marks.bookmarks, marks.notes), [ctl, marks.bookmarks, marks.notes])
+  const markInk = ink ? '#ff6a2b' : dark ? '#e0827a' : '#8f2a2a'
+  useEffect(() => ctl.setMarkColor(markInk), [ctl, markInk])
+  const openNotes = useCallback((ids: string[], anchor?: Box) => openTarget({ type: 'open', ids, anchor }), [openTarget])
+  const openNotesAt = (ids: string[], x: number, y: number) => openNotes(ids, { left: x, right: x, top: y - 10, bottom: y + 10 })
+  const onSpread = ctl.marksOn(ctl.slotOf(ctl.index))
+  const toggleBookmark = () => notes.toggleBookmark(onSpread.bookmarks.map((m) => m.mark), ctl.position())
+  const newNote = () => {
+    const spot = ctl.position()
+    if (!spot || !started) return
+    closeAll()
+    // On a phone the sheet covers the lower half: the bars would leave nothing of the page.
+    if (phone) setChrome(false)
+    openTarget({ type: 'new', spot })
+  }
+
   // ---- dictionary ----
   // The card is anchored to the word: it belongs to the layout and position it was opened in, and is gone when they change.
   const stamp = `${JSON.stringify(geo)}|${font}|${fontSize}|${lineSpacing}|${justify}|${hyphenation}|${hintsOn}|${paged ? '' : ctl.info.fraction}`
   const word = picked && picked.stamp === stamp ? picked.hit : null
   const closeWord = useCallback(() => setPicked(null), [])
+  const noteWord = (hit: WordHit) => {
+    const spot = ctl.position()
+    if (!spot) return
+    closeWord()
+    // The card stands clear of the sentence; if that is too tall, at least of the word.
+    const rect = hit.passage('sentence')?.rect
+    openTarget({ type: 'new', spot, source: hit, anchor: rect && rect.bottom - rect.top < window.innerHeight * 0.45 ? rect : hit.rect })
+  }
   const openWord = (hit: WordHit) => setPicked({ hit, stamp })
   // The word stays highlighted in the page while its card is open.
   useEffect(() => {
@@ -267,7 +302,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   // The handlers see the latest state through this; keys from the page and from inside the book's
   // iframes (scroll mode) end up in the same place.
   const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    if (noting || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'Escape') {
       if (word) closeWord()
       else if (anyOpen) closeAll()
@@ -282,6 +317,14 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     const next = () => turn(1)
     const prev = () => turn(-1)
     switch (e.key) {
+      case 'b':
+      case 'B':
+        if (!e.repeat) toggleBookmark()
+        break
+      case 'n':
+      case 'N':
+        newNote()
+        break
       case 'ArrowRight':
         if (rtl) prev()
         else next()
@@ -307,10 +350,10 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     }
     e.preventDefault()
   }
-  const handlers = useRef<Hooks>({ onKey, onTap: toggleChrome, onLink: openExternal, onWord: openWord })
+  const handlers = useRef<Hooks>({ onKey, onTap: toggleChrome, onLink: openExternal, onWord: openWord, onNotes: openNotesAt })
   useEffect(() => {
-    handlers.current = { onKey, onTap: toggleChrome, onLink: openExternal, onWord: openWord }
-    register({ onKey: (e) => handlers.current.onKey(e), onTap: () => handlers.current.onTap(), onLink: (h) => handlers.current.onLink(h), onWord: (w) => handlers.current.onWord(w) })
+    handlers.current = { onKey, onTap: toggleChrome, onLink: openExternal, onWord: openWord, onNotes: openNotesAt }
+    register({ onKey: (e) => handlers.current.onKey(e), onTap: () => handlers.current.onTap(), onLink: (h) => handlers.current.onLink(h), onWord: (w) => handlers.current.onWord(w), onNotes: (ids, x, y) => handlers.current.onNotes(ids, x, y) })
   })
   useEffect(() => {
     const on = (e: KeyboardEvent) => handlers.current.onKey(e)
@@ -321,7 +364,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   // Mouse wheel turns pages (one per gesture burst).
   const lastWheel = useRef(0)
   const onWheel = (e: WheelEvent) => {
-    if (!paged || anyOpen || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 8) return
+    if (!paged || anyOpen || noting || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 8) return
     const now = performance.now()
     if (now - lastWheel.current < 450) return
     lastWheel.current = now
@@ -336,8 +379,8 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
     [s.statusLine, pct, t],
   )
   const look: LookProps = useMemo(
-    () => ({ phone, spine: Math.max(0, inL + padX - 2), inL, inR, cols, rtl, gutter: s.gutter, ink, dark: paper.dark, status: s.statusLine, statusText }),
-    [phone, padX, inL, inR, cols, rtl, s.gutter, ink, paper.dark, s.statusLine, statusText],
+    () => ({ phone, spine: Math.max(0, inL + padX - 2), inL, inR, cols, rtl, gutter: s.gutter, ink, dark: paper.dark, status: s.statusLine, statusText, padY, onNotes: openNotes }),
+    [phone, padX, padY, inL, inR, cols, rtl, s.gutter, ink, paper.dark, s.statusLine, statusText, openNotes],
   )
   const pageLabel =
     info.totalPages > 0 ? (info.pageEnd > info.page ? t('reader.book.pageTwo', { a: info.page, b: info.pageEnd, total: info.totalPages }) : t('reader.book.pageOne', { n: info.page, total: info.totalPages })) : ''
@@ -354,6 +397,20 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
 
   const fraction = scrub ?? Math.round(info.fraction * 1000)
   const ticks = ctl.ticks()
+  const pageText = (m: Pick<Mark, 'percent'>) => {
+    const n = ctl.pageAt(m.percent)
+    return n > 0 ? t('reader.cp.pageN', { n }) : pct.format(m.percent)
+  }
+  const view: MarksView = {
+    marks,
+    pageText,
+    onJump: (m) => {
+      setDrawer(false)
+      setChrome(false)
+      void ctl.jumpToMark(m)
+    },
+    onOpenNote: (m) => openTarget({ type: 'open', ids: [m.id] }),
+  }
   const commitScrub = () => {
     if (scrub === null) return
     const v = scrub
@@ -362,7 +419,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
   }
 
   return (
-    <div ref={root} className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
+    <div ref={root} className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-tuck={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
       <div ref={box} className="rd-stage bk-stage" onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
         <div ref={park} className="bk-park" aria-hidden="true" />
         {!started && <div className="bk-opening" aria-busy="true" />}
@@ -393,28 +450,36 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
               gutter={s.gutter && cols === 2}
               onTap={(e) => {
                 const l = ctl.linkAt(e.clientX, e.clientY)
-                if (!l) return false
-                ctl.followLink(l.index, l.href)
-                return true
+                if (l) {
+                  ctl.followLink(l.index, l.href)
+                  return true
+                }
+                const ids = ctl.notesAt(e.clientX, e.clientY)
+                if (ids.length) openNotesAt(ids, e.clientX, e.clientY)
+                return ids.length > 0
               }}
               onLongPress={pickWord}
               longPressMs={LONG_PRESS_MS}
               onDoubleTap={pickWord}
               isWord={(e) => ctl.wordAt(e.clientX, e.clientY) !== null}
               onMiddleTap={toggleChrome}
-              blocked={anyOpen}
+              blocked={anyOpen || noting}
               onBlockedTap={closeAll}
               labels={{ prev: t('reader.prevPage'), next: t('reader.nextPage') }}
             />
           ) : (
-            <ScrollHost ctl={ctl} />
+            <>
+              <ScrollHost ctl={ctl} />
+              {/* The scrolled text has no page to put a marker on: it stays in the corner while such a note is in view. */}
+              <PageCorner side="right" bookmarked={false} notes={onSpread.notes.map((m) => m.mark.id)} onNotes={openNotes} />
+            </>
           ))}
         {started && !paged && s.statusLine !== 'off' && <div className="bk-status">{s.statusLine === 'time' ? t('reader.book.timeLeftShort', { time: fmtMinutes(t, info.minutesBook) }) : pct.format(info.fraction)}</div>}
       </div>
 
       {phone ? (
         <Sheet snap={drawer ? 'full' : 'closed'} onSnap={(sn) => setDrawer(sn !== 'closed')} snaps={['closed', 'full']} viewH={viewH} label={t('reader.book.toc.title')} top={null}>
-          <TocContent open={drawer} totalPages={info.totalPages} items={ctl.toc} currentId={info.chapterId} onClose={() => setDrawer(false)} onSelect={(it) => { setDrawer(false); setChrome(false); void ctl.jump(it.href) }} />
+          <TocContent view={view} open={drawer} totalPages={info.totalPages} items={ctl.toc} currentId={info.chapterId} onClose={() => setDrawer(false)} onSelect={(it) => { setDrawer(false); setChrome(false); void ctl.jump(it.href) }} />
         </Sheet>
       ) : null}
       {phone && (
@@ -433,6 +498,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
         </Sheet>
       )}
       <TocDrawer
+        view={view}
         open={drawer && !phone}
         onClose={() => setDrawer(false)}
         items={ctl.toc}
@@ -459,10 +525,11 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
         {word && (
           <div key="dict" className="bk-dict-layer">
             <div className="bk-dict-scrim" onPointerDown={closeWord} onWheel={closeWord} aria-hidden="true" />
-            <DictionaryCard hit={word} bookLang={word.lang} admin={admin} phone={screen.w > 0 && screen.w <= 600} onClose={closeWord} />
+            <DictionaryCard hit={word} bookLang={word.lang} admin={admin} phone={screen.w > 0 && screen.w <= 600} onClose={closeWord} onNote={() => noteWord(word)} />
           </div>
         )}
       </AnimatePresence>
+      <MarksLayer marks={marks} notes={notes} pageText={pageText} />
 
       <Chrome
         visible={chrome}
@@ -491,10 +558,7 @@ function Viewer({ book, settings, initialLocator, onExit, ctl, register }: Engin
             {!phone && <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
               <IconSearch />
             </button>}
-            {/* There is no place to store bookmarks yet; the button is a visible stub. */}
-            <button type="button" className="btn icon rd-ib" disabled aria-label={t('reader.book.bookmarkSoon')} title={t('reader.book.bookmarkSoon')}>
-              <IconBookmark />
-            </button>
+            <MarkButtons active={onSpread.bookmarks.length > 0} onBookmark={toggleBookmark} onNote={newNote} noteOpen={noting} />
           </>
         }
         panel={phone ? null : <BookSettingsPanel api={settings} ink={ink} bookLang={ctl.bookLang()} canColumns={canColumns} canGutter={cols === 2} />}

@@ -31,7 +31,7 @@ The reader should feel like a book.
   Bars take shape and typography from the app theme (Paper: Inter/Newsreader, hairlines,
   rounded; Ink: Space Grotesk caps, heavy borders, hard shadows, orange signal colour) and
   colours from the chosen paper.
-  - Top bar: back, table of contents, title and chapter, search, bookmark, display settings
+  - Top bar: back, table of contents, title and chapter, search, bookmark, note, display settings
     (line icons only).
   - Bottom bar: full-width progress track with chapter ticks; below it three columns: chapter
     and time left in chapter, page (`34–35 / 212`), percent read and time left in the book.
@@ -112,7 +112,7 @@ Drawn on the design canvas, page "Reader": `HandyBuch` (Paper) and `HandyBuchTus
     The book edge and the page stack stay on the flat page; only the lifted sheet covers them.
   - Two-page spreads with curl apply in landscape (not drawn yet).
   - Tap zones as on wide screens (30 / 40 / 30 %); a page turn hides the chrome.
-- **Chrome.** Top bar: back, title and chapter (truncated), bookmark. Bottom bar: time left in
+- **Chrome.** Top bar: back, title and chapter (truncated), bookmark, note. Bottom bar: time left in
   chapter and `Page 34 / 212`, the progress track with chapter ticks, then a toolbar with
   Contents, Search and Display (icon + label, 52 px). Dragging the progress track shows a bubble
   with page and chapter. Both bars respect the safe areas (notch, home indicator).
@@ -215,7 +215,8 @@ manga") and is implemented in `web/src/reader/pdf/` on PDF.js.
 ## Open
 
 - Phone landscape is not drawn yet.
-- Highlights, notes and dictionary lookup are out of scope for the first version.
+- Freely selected passages and highlights without a note are not supported yet; a passage is the word,
+  sentence or paragraph around a picked word. PDF and comics have notes on pages only.
 
 ## Server API
 
@@ -236,6 +237,34 @@ All endpoints live under `/api/v1`, need a signed-in user and only see books the
 | `GET /reader/settings` | `{"books", "manga", "comics"}` type settings. |
 | `PUT /reader/settings/{scope}` | Body is a JSON object of at most 16 KB. Scopes: `type:books`, `type:manga`, `type:comics`, `series:<id>`, `book:<id>`. |
 | `DELETE /reader/settings/{scope}` | Removes an override. |
+
+### Marks
+
+Bookmarks and notes are private: each user only sees and changes the own ones. A mark is
+
+```json
+{"id": "<UUID made by the client>", "kind": "bookmark", "locator": "12", "percent": 0.42,
+ "label": "", "quote": "", "text": "", "created_at": "2026-05-01 08:15:00", "updated_at": "2026-05-01 08:15:00"}
+```
+
+`kind` is `bookmark` or `note`; `locator` is the page number (comics, PDF) or an EPUB CFI (a range CFI for a
+note on a passage); `label` is the chapter name, `quote` the marked passage, `text` the note. Times are UTC, as
+for the progress.
+
+| Endpoint | Description |
+|---|---|
+| `GET /books/{id}/marks` | `{"marks": [...]}`, ordered by percent, creation time and id. |
+| `PUT /books/{id}/marks/{markId}` | Creates or replaces a mark (idempotent, 204). Body `{"kind", "locator", "percent", "label"?, "quote"?, "text"?, "updated_at"?}`. |
+| `DELETE /books/{id}/marks/{markId}` | 204, also when the mark does not exist. |
+
+Limits: `markId` is 36 characters of hex digits and dashes, locator 1 byte to 2 KB, percent 0..1, label at most
+500 bytes, quote 8000, text 20000. A note needs a text, a bookmark has none. A user can keep 5000 marks per book.
+409: a new mark beyond that limit, an id already used by a mark in another book, or a change of `kind`.
+
+`updated_at` (RFC 3339) works as for the progress: with it an older change does not replace a newer one and a
+time in the future is clamped to now; without it the change is of now and always wins. `created_at` is set when
+the mark is first stored and then stays. Deleting a book or a user deletes the marks. See
+[offline.md](offline.md#bookmarks-and-notes-sync) for offline changes.
 
 Caching: open CBZ files are kept in a small LRU (8 archives). Page dimensions of every comic
 archive, and the extracted page images of CBR and CB7 files (which cannot be read page by page), are
@@ -265,5 +294,20 @@ never loaded.
   reader is left. A position that cannot be sent (offline, server unreachable) is kept on the device and
   sent later with the time it was read at; the server keeps the newer of two readings. See
   [offline.md](offline.md#reading-progress-sync).
-- Not done yet: bookmarks, notes and highlights (the buttons and tabs are stubs), footnote popups, fixed
-  layout EPUB (shows a message and the download link).
+- Not done yet: footnote popups, fixed layout EPUB (shows a message and the download link).
+
+## Frontend notes: bookmarks and notes
+
+`web/src/reader/marks/` is shared by the three engines; the data comes from `useMarks.ts` (see [Marks](#marks)).
+
+- **Which page a mark is on.** Comics and PDF compare page numbers. In text books the controller resolves the CFI
+  to a range in the loaded section and asks which column shows its start, so a mark is on exactly one page at every
+  font size. A locator that no longer resolves falls back to the percentage.
+- **Drawing.** Passages are drawn into foliate's overlay above the text under `mark:` keys, next to word hints and
+  search hits; the document, and with it every CFI, stays the same. A click on a highlight is found by geometry.
+- **Ribbon and marker** (`PageCorner`) belong to the page element and turn with it, also on the back of a curling
+  sheet. In one-column books the see-through back shows no ribbon. The ribbon hangs at the outer top corner and waits
+  behind the edge while the top bar covers it. Webtoons and scrolled books have only the marker.
+- **Dialog** (`NoteEditor`): a card at the passage, a bottom sheet above the keyboard on phones. Back and Escape close
+  it; unsaved text is asked about first.
+- **Deleting** is immediate; Undo (6 s) writes the same mark again.
