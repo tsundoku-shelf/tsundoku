@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api, ApiError, type Book, type Progress } from '../api'
 import { flushProgress } from '../offline/progressQueue'
+import { useMarks } from './marks/useMarks'
 import './reader.css'
 import { engineFor, type BookSettings, type ComicSettings, type SettingsResponse } from './settings'
 import type { ReaderSettingsApi } from './useReaderSettings'
@@ -93,6 +94,7 @@ function Session({ book, settingsData, progress, onExit }: { book: Book; setting
   // PDFs use the fixed-layout (page image) settings of the reader type of their library.
   const settings = useReaderSettings(book, settingsData, engine === 'pdf')
   const report = useProgressSaver(book.id)
+  const marks = useMarks(book.id)
   const { t } = useTranslation()
   // A finished book starts again from the beginning.
   // A position that is not an EPUB CFI (a Kobo e-reader stores its own kind) opens by percent instead.
@@ -109,11 +111,11 @@ function Session({ book, settingsData, progress, onExit }: { book: Book; setting
       }
     >
       {engine === 'comic' ? (
-        <ComicReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
+        <ComicReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} />
       ) : engine === 'epub' ? (
-        <BookReader book={book} settings={settings as unknown as ReaderSettingsApi<BookSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
+        <BookReader book={book} settings={settings as unknown as ReaderSettingsApi<BookSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} />
       ) : engine === 'pdf' ? (
-        <PdfReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} />
+        <PdfReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} />
       ) : (
         <div className="reader rd-fill" data-dark="false">
           <ComingSoon book={book} onExit={onExit} />

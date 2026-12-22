@@ -1,8 +1,8 @@
 # Install on a phone and read offline
 
 Tsundoku is a progressive web app (PWA). You can put it on the home screen of a phone or tablet, save
-books on the device and read them without a connection. Reading progress made offline is sent to the
-server once the device is online again.
+books on the device and read them without a connection. Reading progress, bookmarks and notes made offline are
+sent to the server once the device is online again.
 
 ## Installing
 
@@ -42,10 +42,11 @@ Per book, in the Cache Storage cache `tsundoku-offline-v1`:
 | EPUB, MOBI, AZW3 | `GET /api/v1/books/{id}/file` |
 | PDF | the file, plus PDF.js (library chunk, worker and standard fonts), which the service worker keeps in its own cache |
 | CBZ, CBR, CB7 | the page list, every page image and every thumbnail |
-| all | the book record, the reader settings, the reading progress and the cover |
+| all | the book record, the reader settings, the reading progress, your bookmarks and notes, and the cover |
 
 An index of the saved books (title, series, size, user, download time) lives in IndexedDB
-(`tsundoku-offline`), next to the queue of reading positions that still wait to be sent.
+(`tsundoku-offline`), next to the queues of reading positions and of bookmark and note changes that still wait
+to be sent.
 
 The service worker (`web/src/sw.ts`) answers requests for exactly these URLs from the cache: files, pages,
 thumbnails and covers cache first (with `Range` support, so PDFs open), the JSON network first with a 3 second
@@ -61,7 +62,8 @@ appears.
 
 ### Privacy
 
-Signing out deletes all saved books, the index and unsent reading positions from the device. The same happens
+Signing out deletes all saved books, the index, unsent reading positions and unsent bookmarks and notes from
+the device. The same happens
 when a different user signs in on the device. Do not rely on offline copies on a shared device without signing out.
 
 ## Reading progress sync
@@ -80,6 +82,25 @@ saves) and **only replaces the stored position if it is not older**: the reading
 stale offline position never overwrites newer reading on another device. A time in the future is clamped to
 now. Without `updated_at` a save works as before and always wins. The device's clock decides for offline readings,
 so a clock that is far off can make an offline position lose (or win) wrongly.
+
+## Bookmarks and notes sync
+
+A new, changed or deleted bookmark or note shows at once and is sent right away. When that is not possible
+(offline, server unreachable or busy, session expired) the change is queued in IndexedDB, only the latest one
+per mark, and sent on the same occasions as reading positions. The reader applies queued changes to the list it
+shows. For a saved book the list is stored with it and kept current; a book saved before bookmarks existed gets
+it the next time it is opened online.
+
+Conflicts between devices:
+
+- A queued change carries the time it was made (`updated_at`). The server only replaces a mark if that time is
+  not older than the stored one: the latest change wins. A time in the future is clamped to now.
+- A deletion carries no time and always applies.
+- There is no record of deletions: a change queued on one device for a mark that was deleted on another creates
+  it again.
+- A change the server refuses (for example the book is no longer shared with you) is dropped.
+
+See the [marks API](reader.md#marks).
 
 ## Limits
 

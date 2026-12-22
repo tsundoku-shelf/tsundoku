@@ -53,7 +53,7 @@ var (
 	extractMaxPages       = 10000
 )
 
-// readerAPI serves book files, comic pages, reading progress and reader settings.
+// readerAPI serves book files, comic pages, reading progress, bookmarks and notes, and reader settings.
 type readerAPI struct {
 	db         *sql.DB
 	pagesDir   string // <dataDir>/cache/pages
@@ -78,6 +78,9 @@ func (a *readerAPI) routes(r chi.Router) {
 	r.Put("/books/{id}/progress", a.putProgress)
 	r.Delete("/books/{id}/progress", a.deleteProgress)
 	r.Put("/books/{id}/read", a.putRead)
+	r.Get("/books/{id}/marks", a.getMarks)
+	r.Put("/books/{id}/marks/{markId}", a.putMark)
+	r.Delete("/books/{id}/marks/{markId}", a.deleteMark)
 	r.Get("/reader/settings", a.getSettings)
 	r.Put("/reader/settings/{scope}", a.putSettings)
 	r.Delete("/reader/settings/{scope}", a.deleteSettings)

@@ -6,6 +6,7 @@ import { deleteBookEntries } from './cache'
 import { downloadBook, type DownloadFailure } from './download'
 import { idb, type OfflineBook } from './idb'
 import { OFFLINE_CACHE } from './shared'
+import { clearMarksQueue } from './marksQueue'
 import { clearQueue, onQueueChange, queuedProgress } from './progressQueue'
 
 export type Job = {
@@ -132,13 +133,15 @@ export async function removeAllOffline() {
   await refreshOffline()
 }
 
-/** Everything of the offline mode: downloads, index, queued positions (sign-out, another user). */
+/** Everything of the offline mode: downloads, index, queued positions and marks (sign-out, another user). */
 export async function wipeOffline() {
+  // Before anything else: changes of the previous user must not be sent in the name of the next one.
+  const queues = Promise.all([clearQueue(), clearMarksQueue()])
   for (const ctl of controllers.values()) ctl.abort()
   waiting.length = 0
   await caches.delete(OFFLINE_CACHE).catch(() => {})
   await idb.clear('books').catch(() => {})
-  await clearQueue()
+  await queues
   set({ jobs: {}, books: [], pending: 0 })
 }
 

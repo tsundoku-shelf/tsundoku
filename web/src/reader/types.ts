@@ -1,4 +1,5 @@
 import type { Book } from '../api'
+import type { MarksApi } from './marks/useMarks'
 import type { ReaderSettingsApi } from './useReaderSettings'
 
 /**
@@ -15,6 +16,8 @@ export type EngineProps<S> = {
   onPosition: (locator: string, percent: number) => void
   /** Leaves the reader. */
   onExit: () => void
+  /** Bookmarks and notes of the book. */
+  marks: MarksApi
 }
 
 /** A page of a comic archive as listed by GET /books/{id}/pages. */
