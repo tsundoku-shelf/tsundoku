@@ -206,7 +206,8 @@ func TestWatchPermissions(t *testing.T) {
 
 func TestWatcherRequestsOnlyNewVolumes(t *testing.T) {
 	ts, _, librarian, _, reader := volumesFixture(t)
-	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	// Switching the watch on goes by the real clock, so the release has to lie in its future.
+	now := time.Date(2099, 12, 3, 12, 0, 0, 0, time.UTC)
 	ts.dl.Now = func() time.Time { return now }
 	count := func() int {
 		var n int
@@ -220,7 +221,7 @@ func TestWatcherRequestsOnlyNewVolumes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	setKnown("2026-12-20")
+	setKnown("2099-12-20")
 
 	// Watching starts with gaps 3, 5 and 6 and the announced 7: old gaps stay manual, nothing is requested now.
 	librarian.mustDo("PUT", "/api/v1/series/1/watch", `{"on":true}`, http.StatusOK)
@@ -229,13 +230,13 @@ func TestWatcherRequestsOnlyNewVolumes(t *testing.T) {
 		t.Fatalf("requests right after watching: %d", count())
 	}
 	// Before the release date still nothing.
-	now = time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	now = time.Date(2099, 12, 19, 12, 0, 0, 0, time.UTC)
 	ts.dl.CheckWatched(t.Context())
 	if count() != 0 {
 		t.Fatalf("requests before the release: %d", count())
 	}
 	// On the release date volume 7 is requested, approved, in the name of whoever watches, and only once.
-	now = time.Date(2026, 12, 20, 6, 0, 0, 0, time.UTC)
+	now = time.Date(2099, 12, 20, 6, 0, 0, 0, time.UTC)
 	ts.dl.CheckWatched(t.Context())
 	ts.dl.CheckWatched(t.Context())
 	ts.dl.SeriesRefreshed(t.Context(), 1)
