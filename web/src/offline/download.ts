@@ -23,7 +23,8 @@ export const marker = (b: Pick<Book, 'size_bytes' | 'page_count'>) => `${b.size_
 const PAGE_PARALLEL = 3
 
 async function get(url: string, signal: AbortSignal): Promise<Response> {
-  const res = await fetch(url, { credentials: 'same-origin', signal })
+  // Revalidated: files and pages are browser-cached, and a download must not keep a changed file's old copy.
+  const res = await fetch(url, { credentials: 'same-origin', cache: 'no-cache', signal })
   if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`)
   return res
 }

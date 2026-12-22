@@ -129,6 +129,27 @@ The library cards show "N books with a duplicate cover" with *Check* and *Remove
 affected books with the candidate pictures side by side, the preselected one to keep and a choice for each book.
 The *File* section of a volume's edit sheet shows a hint and "Remove duplicate cover" for that book.
 
+### Removing page 2 by hand
+
+The detector misses some second covers. A librarian or admin who sees one while reading can remove that page:
+`POST /api/v1/books/{id}/cover-page/remove` with
+
+* comics: `{"page": 2, "pages": 180}`. Only page 2 can be removed. `pages` is the page count the client saw; if
+  the file has another one the answer is 409, so a double click or a stale tab cannot delete a real page. The
+  file needs at least three pages.
+* EPUB: `{"doc": "OEBPS/Text/cover2.xhtml"}`, the spine document (percent-encoded paths are accepted). It must
+  be one of the first three linear documents, not the first of the spine, and a single picture without text.
+  Links to it are pointed at the document before it; the manifest cover stays.
+
+Otherwise the same rules apply as for a detected duplicate (managed libraries, CBZ and EPUB, original kept,
+history entry of kind `cover`), and the file is checked again for a duplicate cover.
+
+Reading positions and bookmarks of all users move with the pages: comic page numbers and percentages, and
+the spine step of EPUB CFIs (a position in the removed document goes to the start of the one now in its
+place; other locators are left alone). This applies to detected duplicates too. Restoring the original moves
+them back. Restoring an older entry also undoes later cleanups of that file, which then can no longer be
+restored themselves.
+
 ## From folders to series
 
 The folder layout decides which series a file belongs to; embedded metadata fills in the details.
