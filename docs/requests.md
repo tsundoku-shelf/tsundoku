@@ -459,7 +459,7 @@ unlocks it and resets the field like the metadata editor.
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /series/{id}/volumes-edit` | `total`, `total_manual`, `total_locked`, `provider_total` (`value`, `provider`; only while the total is not manual), and `rows` by number: `status` (`owned`, `missing`, `announced`, `extra`; empty if hidden), `owned` (`id`, `title`, `authors`, `release_date`, `edited`), `provider` (`title`, `author`, `release_date`, `sources`), `manual`, `hidden`, `added`; librarian, admin |
+| `GET /series/{id}/volumes-edit` | `total`, `total_manual`, `total_locked`, `provider_total` (`value`, `provider`; only while the total is not manual), and `rows` by number: `status` (`owned`, `missing`, `announced`, `extra`; empty if hidden), `owned` (`id`, `title`, `authors`, `release_date`, `edited`), `provider` (`title`, `author`, `release_date`, `sources`), `manual`, `hidden`, `added`; `unlisted` (`number`, `title`, `release_date`): known volumes without a row (undated ones outside the total, number 0); librarian, admin |
 | `PUT /series/{id}/volumes` | `{"total": n/null, "reset_total": bool, "volumes": [{number, title, author, release_date, hidden, added, book_id?, new_number?}], "removed": [numbers]}`; at most 1000 rows; answers like the GET. A row without overrides that is not hidden or added is deleted. For a row with `book_id` the values are those of the book (an empty title is ignored, an empty author or date clears it); librarian, admin |
 
 ### Missing, requested, announced

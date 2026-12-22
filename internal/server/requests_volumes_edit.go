@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -63,6 +64,14 @@ type providerTotalJSON struct {
 	Provider string `json:"provider"`
 }
 
+// volumeUnlistedJSON is a volume a provider lists that the plan does not count (an undated volume outside the
+// total, or number 0), so it has no row.
+type volumeUnlistedJSON struct {
+	Number      float64 `json:"number"`
+	Title       string  `json:"title"`
+	ReleaseDate string  `json:"release_date"`
+}
+
 type volumesEditJSON struct {
 	SeriesID     int64  `json:"series_id"`
 	Total        int    `json:"total"` // 0: unknown
@@ -73,6 +82,8 @@ type volumesEditJSON struct {
 	// replaces the provider's one until it is reset).
 	ProviderTotal *providerTotalJSON  `json:"provider_total,omitempty"`
 	Rows          []volumeEditRowJSON `json:"rows"`
+	// Unlisted are known volumes that are in none of the rows, ascending by number.
+	Unlisted []volumeUnlistedJSON `json:"unlisted"`
 }
 
 func (a *requestsAPI) volumesEdit(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +113,7 @@ func (a *requestsAPI) volumesEditView(r *http.Request, ref *requests.SeriesRef) 
 	if err != nil {
 		return nil, err
 	}
-	out := &volumesEditJSON{SeriesID: ref.ID, Total: v.Info.Total, SeriesAuthor: ref.Author, Rows: []volumeEditRowJSON{}}
+	out := &volumesEditJSON{SeriesID: ref.ID, Total: v.Info.Total, SeriesAuthor: ref.Author, Rows: []volumeEditRowJSON{}, Unlisted: []volumeUnlistedJSON{}}
 	var kind, provider sql.NullString
 	err = a.db.QueryRowContext(ctx, `SELECT kind, provider FROM metadata_field_sources WHERE target_type = 'series' AND target_id = ? AND field = 'total_volumes'`, ref.ID).Scan(&kind, &provider)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -201,6 +212,14 @@ func (a *requestsAPI) volumesEditView(r *http.Request, ref *requests.SeriesRef) 
 		}
 		out.Rows = append(out.Rows, row)
 	}
+	for _, k := range v.Info.Known {
+		if nums[k.Number] || !(k.Number >= 0) || math.IsInf(k.Number, 0) {
+			continue
+		}
+		out.Unlisted = append(out.Unlisted, volumeUnlistedJSON{Number: k.Number, Title: v.Info.Titles[k.Number], ReleaseDate: k.Date})
+	}
+	slices.SortFunc(out.Unlisted, func(a, b volumeUnlistedJSON) int { return cmp.Compare(a.Number, b.Number) })
+	out.Unlisted = slices.CompactFunc(out.Unlisted, func(a, b volumeUnlistedJSON) bool { return a.Number == b.Number })
 	return out, nil
 }
 
