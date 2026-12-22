@@ -122,7 +122,8 @@ Library settings (`POST /api/v1/libraries`, `PATCH /api/v1/libraries/{id}`, retu
 Removing a duplicate cover from a CBZ or EPUB ([scanning](scanning.md#duplicate-covers)) is recorded here as a
 job with `kind: "cover"` (conversions have `kind: "convert"`): it is `done` at once, the format stays, the
 original is kept like a converted one and `POST /api/v1/conversions/{id}/restore` puts it back in place. These
-entries are never queued, retried or run by the workers.
+entries are never queued, retried or run by the workers. Removing page 2 by hand
+([scanning](scanning.md#removing-page-2-by-hand)) creates the same kind of entry.
 
 ## Naming templates
 

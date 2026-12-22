@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -329,9 +330,14 @@ func (b *epubBook) removePages(p string, d *DupCover, keep int) (*Prepared, erro
 		skip[doc] = true
 	}
 	remaining := 0
-	for _, ref := range spine.childrenNamed("itemref") {
+	var ordinals []int
+	for i, ref := range spine.children {
+		if ref.local != "itemref" {
+			continue
+		}
 		if removedID[ref.attr("idref")] {
 			ed.remove(ref)
+			ordinals = append(ordinals, i+1)
 		} else {
 			remaining++
 		}
@@ -412,5 +418,67 @@ func (b *epubBook) removePages(p string, d *DupCover, keep int) (*Prepared, erro
 		return nil, &SkipError{Reason: "OPF cannot be edited: " + err.Error()}
 	}
 	replace[b.opfPath] = zipEntry{Name: b.opfPath, Data: opf}
-	return rewriteZipSkip(p, b.rc, replace, nil, skip)
+	pr, err := rewriteZipSkip(p, b.rc, replace, nil, skip)
+	if err != nil {
+		return nil, err
+	}
+	pr.Removed, pr.Total = ordinals, len(spine.children)
+	return pr, nil
+}
+
+// PrepareEPUBPageRemoval writes a copy of the EPUB at p without the spine document doc (an archive path,
+// possibly percent-encoded), which a person has seen to be a second cover. It must be a picture page among
+// the first three linear documents and not the first of the spine. Links to it go to the document before.
+// ErrDupChanged if the spine has no such document.
+func PrepareEPUBPageRemoval(p, doc string) (*Prepared, error) {
+	b, err := openEPUBBook(p)
+	if err != nil {
+		return nil, &SkipError{Reason: "not a readable EPUB: " + err.Error()}
+	}
+	defer b.close()
+	if why := epubProtected(b.a); why != "" {
+		return nil, &SkipError{Reason: why}
+	}
+	docs := b.linearDocs(len(b.pkg.Spine))
+	find := func(name string) int {
+		return slices.IndexFunc(docs, func(d spineDoc) bool { return d.Path == name })
+	}
+	i := find(doc)
+	if i < 0 {
+		if u, err := url.PathUnescape(doc); err == nil {
+			i = find(u)
+		}
+	}
+	switch {
+	case i < 0:
+		return nil, ErrDupChanged
+	case i >= dupPages:
+		return nil, &SkipError{Reason: "only one of the first three pages can be removed"}
+	case docs[i].ID == b.pkg.Spine[0].IDRef:
+		return nil, &SkipError{Reason: "the first page of a book cannot be removed"}
+	}
+	target := docs[i]
+	files, err := b.a.ReadFiles([]string{target.Path}, pageMaxBytes)
+	if err != nil {
+		return nil, err
+	}
+	image, ok := picturePage(files[target.Path], target.Path)
+	if !ok {
+		return nil, &SkipError{Reason: "the page is not a single picture; pages with text are never removed"}
+	}
+	var kept string
+	if i > 0 {
+		kept = docs[i-1].Path
+	} else {
+		for _, it := range b.pkg.Manifest {
+			if it.ID == b.pkg.Spine[0].IDRef {
+				kept = b.archivePath(it.Href)
+				break
+			}
+		}
+	}
+	if kept == "" || kept == target.Path {
+		return nil, &SkipError{Reason: "there is no page before this one"}
+	}
+	return b.removePages(p, &DupCover{Action: DupRemove, Pages: []DupPage{{Doc: kept}, {Name: image, Doc: target.Path}}}, 0)
 }

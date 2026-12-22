@@ -124,6 +124,17 @@ export async function removeOfflineBook(bookId: number) {
   await refreshOffline()
 }
 
+/** Replaces the copy of a book whose file changed on the server (no-op if it was not downloaded). */
+export async function redownload(bookId: number, userId: number) {
+  await refreshOffline()
+  const job = state.jobs[bookId]
+  if (!state.books?.some((b) => b.bookId === bookId) && (!job || job.state === 'failed')) return
+  cancelDownload(bookId)
+  while (controllers.has(bookId)) await new Promise((r) => setTimeout(r, 50))
+  await removeOfflineBook(bookId)
+  enqueueDownloads([bookId], userId)
+}
+
 /** Removes every downloaded book; positions that still wait to be sent stay. */
 export async function removeAllOffline() {
   for (const ctl of controllers.values()) ctl.abort()

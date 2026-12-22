@@ -99,6 +99,21 @@ Alle Lesezeichen und Notizen des Buchs stehen in den Reitern **Lesezeichen** und
 
 In Büchern hängen sie am Text und sitzen deshalb auch nach einer anderen Schrift oder Schriftgröße richtig. Sie liegen mit deinem Konto auf dem Server und erscheinen auf deinen anderen Geräten. Was du offline hinzufügst, wird gesendet, sobald du wieder online bist.
 
+## Zweites Cover löschen
+
+Manche Dateien enthalten ihr Cover doppelt. Bibliothekare und Administratoren können das zweite direkt beim Lesen entfernen: Wenn Seite 2 zu sehen ist, blende die Menüleisten ein und tippe unter der oberen Leiste auf "Cover auf Seite 2 löschen". Vergleiche die beiden Bilder und bestätige mit "Seite löschen". Die Seite wird für alle aus der Datei entfernt, und das Buch wird neu geladen. Bei einem EPUB erscheint der Knopf nur, wenn Seite 2 aus einem einzigen Bild besteht.
+
+Zum Zurücknehmen tippe in der Zeile unten auf "Rückgängig". Später kannst du das Original im Konvertierungsverlauf wiederherstellen, solange die Bibliothek Originale behält.
+
+Grenzen:
+
+- Die Bibliothek muss verwaltet sein; in einer schreibgeschützten Bibliothek ändert Tsundoku keine Dateien.
+- Nur CBZ und EPUB können geändert werden. CBR und CB7 müssen zuerst in CBZ konvertiert werden. Für PDF gibt es die Funktion nicht.
+- Behält die Bibliothek keine Originale, lässt sich das nicht rückgängig machen. Die Rückfrage weist darauf hin.
+- Lesezeichen, Notizen und Lesepositionen aller Benutzer wandern mit den Seiten mit.
+- Auf anderen Geräten offline gespeicherte Kopien müssen neu heruntergeladen werden.
+- Du brauchst eine Verbindung.
+
 ## Fortschritt und Synchronisierung
 
 Tsundoku speichert deine Stelle beim Lesen: kurz nach jedem Umblättern und sofort, wenn du den Reader verlässt oder zu einer anderen App wechselst. Deine Position liegt mit deinem Konto auf dem Server.

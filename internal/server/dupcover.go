@@ -51,6 +51,7 @@ func (a *dupCoverAPI) routes(r chi.Router) {
 	lib.Post("/libraries/{id}/duplicate-covers/remove", a.removeAll)
 	lib.Get("/books/{id}/duplicate-cover", a.get)
 	lib.Post("/books/{id}/duplicate-cover/remove", a.remove)
+	lib.Post("/books/{id}/cover-page/remove", a.removePage)
 	lib.Get("/books/{id}/duplicate-cover/{n}/image", a.image)
 }
 
@@ -134,8 +135,46 @@ func (a *dupCoverAPI) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var managed bool
-	_ = a.db.QueryRowContext(r.Context(), `SELECT mode = 'managed' FROM libraries WHERE id = ?`, libID).Scan(&managed)
-	writeJSON(w, http.StatusOK, map[string]any{"finding": d, "managed": managed})
+	var keepDays int
+	if err := a.db.QueryRowContext(r.Context(), `SELECT mode = 'managed', originals_keep_days FROM libraries WHERE id = ?`, libID).
+		Scan(&managed, &keepDays); err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"finding": d, "managed": managed, "keep_days": keepDays})
+}
+
+// removePage removes a page the person has seen to be a second cover: {"page": 2, "pages": n} of a comic,
+// {"doc": path} of an EPUB.
+func (a *dupCoverAPI) removePage(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok || !a.conv.canSeeBook(w, r, id) {
+		return
+	}
+	var in struct {
+		Page  *int    `json:"page"`
+		Pages *int    `json:"pages"`
+		Doc   *string `json:"doc"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	var page convert.CoverPage
+	switch {
+	case in.Doc != nil && *in.Doc != "" && in.Page == nil && in.Pages == nil:
+		page.Doc = *in.Doc
+	case in.Doc == nil && in.Page != nil && *in.Page == 2 && in.Pages != nil && *in.Pages > 0:
+		page.Page, page.Pages = *in.Page, *in.Pages
+	default:
+		writeError(w, http.StatusBadRequest, `expected {"page": 2, "pages": n} or {"doc": path}`)
+		return
+	}
+	j, err := a.svc.RemoveCoverPage(r.Context(), id, page)
+	if err != nil {
+		dupError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, jobView(currentUser(r), j))
 }
 
 func (a *dupCoverAPI) remove(w http.ResponseWriter, r *http.Request) {

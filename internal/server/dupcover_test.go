@@ -148,3 +148,60 @@ func TestDuplicateCoverAPI(t *testing.T) {
 		t.Errorf("still flagged: %+v", l)
 	}
 }
+
+func TestCoverPageRemoveAPI(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.admin()
+	root := t.TempDir()
+	mediatest.Write(t, root, "S/S v01.cbz", mediatest.Zip(
+		mediatest.File{Name: "p1.jpg", Data: dupPic(1, 90)},
+		mediatest.File{Name: "p2.jpg", Data: dupPic(2, 90)},
+		mediatest.File{Name: "p3.jpg", Data: dupPic(3, 90)},
+		mediatest.File{Name: "p4.jpg", Data: dupPic(4, 90)},
+	))
+	admin.mustDo("POST", "/api/v1/libraries", `{"name":"M","kind":"manga","mode":"managed","target_format":"cbz","paths":`+quoteJSON(root)+`}`, http.StatusCreated)
+	ts.scans.Wait()
+	var id int64
+	ts.db.QueryRow(`SELECT id FROM books`).Scan(&id)
+	book := "/api/v1/books/" + strconv.FormatInt(id, 10)
+
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"reader","password":"reader password 123","role":"reader"}`, http.StatusCreated)
+	ts.login("reader", "reader password 123").mustDo("POST", book+"/cover-page/remove", `{"page":2,"pages":4}`, http.StatusForbidden)
+
+	if body := admin.mustDo("GET", book+"/duplicate-cover", "", 200).Body.String(); !strings.Contains(body, `"keep_days":30`) {
+		t.Errorf("duplicate-cover: %s", body)
+	}
+	version := func() string {
+		var v struct {
+			Version string `json:"version"`
+		}
+		json.Unmarshal(admin.mustDo("GET", book+"/pages", "", 200).Body.Bytes(), &v)
+		return v.Version
+	}
+	before := version()
+	file := admin.mustDo("GET", book+"/file", "", 200)
+	etag := file.Header().Get("ETag")
+	if before == "" || etag == "" || file.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("version %q, headers %v", before, file.Header())
+	}
+	cached := *admin
+	cached.header = http.Header{"If-None-Match": {etag}}
+	cached.mustDo("GET", book+"/file", "", http.StatusNotModified)
+
+	for _, body := range []string{``, `{}`, `{"page":3,"pages":4}`, `{"page":2}`, `{"page":2,"pages":4,"doc":"x"}`, `{"doc":""}`, `{"doc":"x.xhtml"}`, `{"keep":1}`} {
+		admin.mustDo("POST", book+"/cover-page/remove", body, http.StatusBadRequest)
+	}
+	admin.mustDo("POST", book+"/cover-page/remove", `{"page":2,"pages":9}`, http.StatusConflict)
+	rec := admin.mustDo("POST", book+"/cover-page/remove", `{"page":2,"pages":4}`, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"kind":"cover"`) {
+		t.Errorf("job: %s", rec.Body)
+	}
+	admin.mustDo("POST", book+"/cover-page/remove", `{"page":2,"pages":4}`, http.StatusConflict)
+
+	if after := version(); after == before {
+		t.Error("the version did not change")
+	}
+	if now := cached.mustDo("GET", book+"/file", "", 200); now.Header().Get("ETag") == etag {
+		t.Error("the ETag did not change")
+	}
+}

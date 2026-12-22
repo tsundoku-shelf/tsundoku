@@ -9,7 +9,7 @@ import { TickIcon } from './icons'
 import './duplicatecovers.css'
 
 /** Refreshes everything that shows duplicate covers or the history after a cleanup. */
-function useRefresh() {
+export function useRefresh() {
   const qc = useQueryClient()
   return () => {
     for (const key of ['dup-covers', 'book-dup', 'libraries', 'conversions', 'book-file']) void qc.invalidateQueries({ queryKey: [key] })
@@ -17,7 +17,7 @@ function useRefresh() {
 }
 
 /** Plain-language line about how long the original is kept. */
-function keepLine(t: ReturnType<typeof useTranslation>['t'], days: number) {
+export function keepLine(t: ReturnType<typeof useTranslation>['t'], days: number) {
   return days === 0 ? t('organise.keep.now') : days < 0 ? t('organise.keep.forever') : t('organise.keep.days', { count: days })
 }
 
