@@ -2,6 +2,7 @@
 // view.js (which would also pull in PDF.js, comic and FB2 support we do not use).
 import type { Book, Section } from './foliate'
 import { installSanitizer } from './sanitize'
+import { findSecondCover } from './secondCover'
 
 type ZipEntry = { filename: string; uncompressedSize: number; getData: (w: unknown, o?: unknown) => Promise<unknown> }
 
@@ -68,10 +69,12 @@ export function pictureOf(doc: Document, resolve: (src: string) => string, cover
   return chars <= PICTURE_PAGE_MAX_CHARS || showsCover ? { hrefs } : null
 }
 
+/** A file of the book by its path, written as in the markup or decoded. */
+export const loadHref = async (book: Book, href: string) => (await book.loadBlob?.(href)) ?? (await book.loadBlob?.(safeDecode(href))) ?? null
+
 async function sameBytes(book: Book, a: string, b: string) {
   if (!book.loadBlob) return false
-  const load = async (h: string) => (await book.loadBlob!(h)) ?? (await book.loadBlob!(safeDecode(h)))
-  const [x, y] = await Promise.all([load(a), load(b)])
+  const [x, y] = await Promise.all([loadHref(book, a), loadHref(book, b)])
   if (!x || !y || x.size !== y.size) return false
   const [bx, by] = await Promise.all([x.arrayBuffer(), y.arrayBuffer()])
   const u = new Uint8Array(bx)
@@ -184,7 +187,8 @@ export class UnsupportedError extends Error {}
 
 export async function openBook(file: File): Promise<Book> {
   let book: Book | undefined
-  if (await startsWith(file, [0x50, 0x4b, 0x03, 0x04])) {
+  const zip = await startsWith(file, [0x50, 0x4b, 0x03, 0x04])
+  if (zip) {
     const loader = await makeZipLoader(file)
     const { EPUB } = await import('../../vendor/foliate-js/epub.js')
     book = await new EPUB(loader).init()
@@ -198,6 +202,8 @@ export async function openBook(file: File): Promise<Book> {
   if (!book) throw new UnsupportedError('unsupported file type')
   if (book.rendition?.layout === 'pre-paginated') throw new UnsupportedError('fixed layout')
   await addCover(book)
+  // Only EPUB files can have a page removed.
+  if (zip) book.secondCover = await findSecondCover(book.sections, { coverIndex: book.coverIndex, coverId: COVER_ID, coverHref: book.resources?.cover?.href, picture: pictureOf })
   // The book's own scripts never run (the CSP forbids them anyway).
   book.transformTarget?.addEventListener('load', (e) => {
     const d = (e as CustomEvent<{ isScript: boolean; allow: boolean }>).detail
