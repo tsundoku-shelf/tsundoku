@@ -77,6 +77,11 @@ type Prepared struct {
 	Path string // the file to replace
 	Temp string
 	Info os.FileInfo
+	// Removed lists what a page removal took out, ascending: 1-based page numbers of a comic, for an
+	// EPUB the 1-based positions among the element children of <spine> (CFI step = 2 * position).
+	// Total is the number of pages or spine elements before.
+	Removed []int
+	Total   int
 }
 
 // Commit moves the new file over the original, atomically.

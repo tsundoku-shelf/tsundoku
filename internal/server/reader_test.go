@@ -59,7 +59,7 @@ func TestReaderFileRange(t *testing.T) {
 	_ = ts
 	rec := reader.mustDo("GET", "/api/v1/books/3/file", "", 200)
 	if rec.Body.String() != "0123456789" || rec.Header().Get("Content-Type") != "application/epub+zip" ||
-		rec.Header().Get("Cache-Control") != "private, max-age=3600" {
+		rec.Header().Get("Cache-Control") != "private, no-cache" {
 		t.Errorf("file: %q %v", rec.Body, rec.Header())
 	}
 	req := httptestRequest(reader, "/api/v1/books/3/file", "bytes=2-4")
