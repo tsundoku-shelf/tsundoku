@@ -1052,6 +1052,14 @@ function ReleaseSheet({ item, admin, onClose, onDone }: { item: RequestItem; adm
           {t('req.releases.none')}
         </Notice>
       )}
+      {q.data && !q.isFetching && all.length > 0 && all.every((r) => r.rejected) && (
+        <div className="sheet-sec">
+          <Notice inline icon="search" title={t('req.releases.noFitTitle')}>
+            {item.volume != null ? t('req.releases.noFitVolume', { volume: new Intl.NumberFormat(i18n.language).format(item.volume) }) : t('req.releases.noFit')}
+            {(item.status === 'approved' || item.status === 'searching') && ` ${t('req.releases.keepsSearching')}`}
+          </Notice>
+        </div>
+      )}
       {q.data && !q.isFetching && all.length > 0 && shown.length === 0 && <p className="muted sheet-sec">{t('req.releases.hidden')}</p>}
       {q.data && !q.isFetching && (
         <>

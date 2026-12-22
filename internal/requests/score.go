@@ -3,6 +3,7 @@ package requests
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -131,6 +132,8 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 			sc.NotAuto = why
 		}
 	}
+	// pack: the release holds several volumes and may be large.
+	pack := detectVolumes(r.Title).pack()
 	if w.MediaType == metadata.MediaBook {
 		if why := scoreBookText(&sc, w, r, notAuto); why != "" {
 			return reject(why)
@@ -183,30 +186,34 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 		sc.add("extra words", -math.Min(extra*wExtraWord, maxExtra))
 
 		// Volume. Only series have one.
-		if w.MediaType != metadata.MediaBook {
-			vs := detectVolumes(r.Title)
+		if w.Volume != nil {
+			vs := detectSeriesVolumes(r.Title, w)
+			pack = vs.pack()
 			switch {
-			case w.Volume != nil:
-				switch {
-				case vs.contains(*w.Volume) && !vs.pack():
-					sc.add("volume", wVolExact)
-				case vs.contains(*w.Volume), vs.complete && len(vs.ranges) == 0 && len(vs.singles) == 0:
-					sc.add("volume (pack)", wVolPack)
-				case vs.any():
-					return reject("another volume")
-				default:
-					sc.add("volume unknown", wVolMissing)
-				}
+			case len(vs.ranges) == 0 && slices.Contains(vs.singles, *w.Volume):
+				sc.add("volume", wVolExact)
+			case vs.containsExact(*w.Volume):
+				sc.add("volume (pack)", wVolPack)
+			case vs.complete && len(vs.ranges) == 0 && len(vs.singles) == 0:
+				sc.add("volume (pack)", wVolPack)
+				notAuto("no volume number") // nobody knows whether it reaches that volume
+			case len(vs.singles) > 0 || len(vs.ranges) > 0:
+				return reject("another volume")
 			default:
-				switch {
-				case vs.pack():
-					sc.add("complete", wVolPack)
-				case vs.any():
-					sc.add("single volume", wVolSingle)
+				// The wrong volume is worse than none: without a number only the volume's own title will do.
+				sc.add("volume unknown", wVolMissing)
+				if vs.ambiguous || !hasOwnTitle(w, r.Title) {
+					notAuto("no volume number")
 				}
 			}
+		} else {
+			switch vs := detectVolumes(r.Title); {
+			case vs.pack():
+				sc.add("complete", wVolPack)
+			case vs.any():
+				sc.add("single volume", wVolSingle)
+			}
 		}
-
 	}
 
 	// Format.
@@ -266,7 +273,7 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 	}
 
 	// Size.
-	if why := sizeCheck(w, r.Size, detectVolumes(r.Title).pack()); why != "" {
+	if why := sizeCheck(w, r.Size, pack); why != "" {
 		return reject(why)
 	}
 	if r.Size > 0 {
@@ -530,6 +537,8 @@ type volumes struct {
 	singles  []float64
 	ranges   [][2]float64
 	complete bool
+	// ambiguous: several unmarked numbers, one of them the wanted one (see detectSeriesVolumes).
+	ambiguous bool
 }
 
 var (
@@ -545,14 +554,7 @@ func detectVolumes(title string) volumes {
 	if reCmpl.MatchString(t) {
 		v.complete = true
 	}
-	for _, m := range reRange.FindAllStringSubmatch(t, -1) {
-		a, _ := strconv.ParseFloat(m[1], 64)
-		b, _ := strconv.ParseFloat(m[2], 64)
-		// A range needs a volume marker, or small numbers; "1999-2004" is a span of years.
-		if a < b && b < 1000 && (reVolume.MatchString(m[0]) || strings.ContainsAny(strings.ToLower(m[0]), "v#") || b-a >= 1) && !reYear.MatchString(m[0]) {
-			v.ranges = append(v.ranges, [2]float64{a, b})
-		}
-	}
+	v.ranges = findRanges(t)
 	if len(v.ranges) == 0 {
 		for _, m := range reVolume.FindAllStringSubmatch(t, -1) {
 			n, _ := strconv.ParseFloat(m[1], 64)
@@ -560,6 +562,19 @@ func detectVolumes(title string) volumes {
 		}
 	}
 	return v
+}
+
+// findRanges are the volume ranges in a release name ("v01-12", "01-20").
+func findRanges(t string) (out [][2]float64) {
+	for _, m := range reRange.FindAllStringSubmatch(t, -1) {
+		a, _ := strconv.ParseFloat(m[1], 64)
+		b, _ := strconv.ParseFloat(m[2], 64)
+		// A range needs a volume marker, or small numbers; "1999-2004" is a span of years.
+		if a < b && b < 1000 && (reVolume.MatchString(m[0]) || strings.ContainsAny(strings.ToLower(m[0]), "v#") || b-a >= 1) && !reYear.MatchString(m[0]) {
+			out = append(out, [2]float64{a, b})
+		}
+	}
+	return out
 }
 
 func (v volumes) any() bool  { return len(v.singles) > 0 || len(v.ranges) > 0 || v.complete }
