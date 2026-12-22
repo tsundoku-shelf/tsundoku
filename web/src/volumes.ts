@@ -37,6 +37,8 @@ export type VolumesEdit = {
   /** What a provider says; only known while the total is not set by hand. */
   provider_total?: { value: number; provider: string }
   rows: VolumeEditRow[]
+  /** Known volumes the plan does not count (undated ones outside the total, number 0), so they have no row. */
+  unlisted: { number: number; title: string; release_date: string }[]
 }
 
 /** A row of the save. For an owned volume (`book_id`) the values are those of the book. */

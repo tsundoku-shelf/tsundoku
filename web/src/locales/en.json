@@ -2242,15 +2242,14 @@
       "missing": "missing",
       "requested": "requested",
       "announced": "announced",
-      "next": "next"
+      "next": "next",
+      "extra": "special",
+      "hidden": "hidden"
     },
-    "moreLabel": "Show {{count}} more volumes",
     "newOption": "Create “{{title}}” as a new series",
     "newSeries": "New series",
     "pickVolume": "Choose volume",
     "volumeN": "Volume {{n}}",
-    "more": "+{{count}}",
-    "moreRows": "+{{count}} more",
     "taken": "Volume {{n}} is already in the series.",
     "addToSeries": "Add to series",
     "changeSeries": "Change series",
