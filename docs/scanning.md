@@ -162,6 +162,20 @@ author of the book as no series in any case.
 Files directly in the library root get their series from the file name (`Berserk v03.cbz` → Berserk).
 For comics and manga, `<Number>` from ComicInfo.xml wins over the file name.
 
+A series is recognised by its folder. Without a series folder it is recognised by the series named in the
+embedded metadata (per author) or, for loose manga and comic files, in the file name; a series made by hand
+has its title only. A scan keeps these from becoming two series of the same name (compared without case,
+punctuation and spacing; a series with a folder also by the folder name without its year):
+
+- A new series folder takes over a series of the library that has no folder, keeping its ID and everything
+  attached to it: the one the books directly in the folder already belong to (organising moved them there),
+  else a series of the same name made by hand, else one of the same name.
+- A file without a series folder that would start a new series joins the existing series of the same name.
+
+Except for series made by hand and for books already in the folder, this only happens if exactly one series
+fits and neither the authors nor the start years contradict each other (other spellings of a renamed or merged
+author count as that author); otherwise a new series is made.
+
 Series folder metadata:
 
 - `series.nfo` overrides the folder name and fills summary, status, genres, tags and provider IDs

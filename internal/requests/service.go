@@ -37,9 +37,10 @@ type Converter interface {
 	EnqueueBooks(ctx context.Context, ids []int64) (int, error)
 }
 
-// BookDeleter deletes a book from the library; *library.BookService does.
-type BookDeleter interface {
+// BookEditor changes single books of a library; *library.BookService does.
+type BookEditor interface {
 	Delete(ctx context.Context, bookID int64) (*library.DeleteResult, error)
+	SetSeries(ctx context.Context, bookID int64, in library.SeriesChange) (*library.SeriesResult, error)
 }
 
 // Service searches for approved requests, hands releases to download clients and follows the
@@ -56,8 +57,9 @@ type Service struct {
 	Meta  *metadata.Service
 	// Convert queues the format conversion of imported books (nil: none). It must not block.
 	Convert Converter
-	// Books removes the books an import placed when the request was cancelled meanwhile (nil: they stay).
-	Books BookDeleter
+	// Books puts imported books into the series of their request, and removes the books an import placed
+	// when the request was cancelled meanwhile (nil: they stay where the scan put them).
+	Books BookEditor
 	// DataDir is Tsundoku's data directory; downloads inside or around it are refused.
 	DataDir string
 

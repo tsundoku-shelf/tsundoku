@@ -358,6 +358,10 @@ the only managed library of that type, if there is exactly one. Read-only librar
 Without a target the request fails with `No library to import into for manga...`. Table
 `request_import_targets`, migration `0016_request_import.sql`.
 
+A request made from a series page goes into the library of that series instead, if that is a managed library
+of the request's media type; this also works when no target is configured. If the series is in a read-only
+library (or one of another type), the target is used as above.
+
 ### Picking the files
 
 The download path (a file or a folder, searched recursively) is looked at for the formats a release of
@@ -376,7 +380,8 @@ extracted. Several archives, or one with several files, fail with a clear messag
 
 The name follows the scanner's layout (`library.Place`): books `Author/Title (Year).ext` or
 `Author/Series/NN - Title.ext`, manga `Series/Series v01.ext`, comics `Series (Year)/Series #001 (Year).ext`.
-If the request belongs to a series of the target library, that series' folder is used.
+If the request belongs to a series of the library that has a folder, that folder is used, also when it lies in
+an additional folder of the library.
 
 - Torrents: hard link when both folders are on the same file system, else copy, so the client keeps seeding.
 - Usenet: moved (link and delete the source; copy and delete across file systems).
@@ -384,7 +389,13 @@ If the request belongs to a series of the target library, that series' folder is
   already in the folder, in any format, nothing is added, and the request becomes `available` with
   `already in library`. A better format is not swapped in; do that by hand.
 
-Then the library is scanned, the request's provider and ID are stored as the provider ID of the new
+Then the library is scanned. If the scan did not put an imported book into the series of the request (the naming
+template has no series folder, or another series of the same name owns the folder), the importer moves it
+there, as *Change series* does, keeping the volume number; such a book keeps this series in later scans
+(`series_manual`). A volume that was there already is only moved if nobody chose its series and it is in no
+series or in one of the same name, as after an import that stopped half way. A series left empty is removed.
+
+Then the request's provider and ID are stored as the provider ID of the new
 series (manga, comics) or volume (books) and a metadata refresh is queued, so the metadata job matches that title.
 `series_id` and `book_id` of the request point at what was imported (the Available row opens the series, or the
 book if it has none); the status is `available` with `Imported into <library>`. Writing metadata into files and NFOs
