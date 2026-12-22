@@ -8,6 +8,7 @@ import { IconArrow, IconBookmark, IconList } from '../icons'
 import { MarkButtons } from '../marks/MarkParts'
 import { MarksLayer } from '../marks/MarksLayer'
 import { MarksContent, SideDrawer, type MarksView } from '../marks/MarksPanel'
+import { RemoveCover } from '../RemoveCover'
 import { marksBetween, marksByPage, pageOf, pageStart } from '../marks/match'
 import type { Box } from '../marks/place'
 import { useNotes } from '../marks/useNotes'
@@ -24,7 +25,7 @@ import { ComicSettingsPanel } from './ComicSettingsPanel'
 import { ComicSpread, PageMark } from './ComicSpread'
 import { buildSpreads, isArt, pageDimensions, pageRatio, phoneDimensions, spreadIndexOf } from './layout'
 import { PagesGrid, PagesHeader, PhoneBar, ViewHeader, ViewSettings } from './PhoneUI'
-import { pageUrl, preload, thumbUrl } from './preload'
+import { pageUrl, preload, setPageVersion, thumbUrl } from './preload'
 import { Webtoon } from './Webtoon'
 
 /** Manga and comic viewer: loads the page list, then hands over to the viewer. */
@@ -33,7 +34,11 @@ export default function ComicReader(props: EngineProps<ComicSettings>) {
   const { book, onExit } = props
   const q = useQuery({
     queryKey: ['reader', 'pages', book.id],
-    queryFn: () => api<{ pages: PageInfo[] }>('GET', `/books/${book.id}/pages`),
+    queryFn: async () => {
+      const list = await api<{ pages: PageInfo[]; version?: string }>('GET', `/books/${book.id}/pages`)
+      setPageVersion(book.id, list.version)
+      return list
+    },
     staleTime: Infinity,
     gcTime: 5 * 60_000,
     networkMode: 'always',
@@ -61,7 +66,7 @@ export default function ComicReader(props: EngineProps<ComicSettings>) {
   return <Viewer {...props} pages={q.data.pages} />
 }
 
-function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, pages }: EngineProps<ComicSettings> & { pages: PageInfo[] }) {
+function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, holdPosition, onFileChanged, pages }: EngineProps<ComicSettings> & { pages: PageInfo[] }) {
   const { t, i18n } = useTranslation()
   const reduce = useReducedMotion() ?? false
   const root = useRef<HTMLDivElement>(null)
@@ -378,6 +383,17 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, pag
         </>
       )}
 
+      <RemoveCover
+        book={book}
+        offered={['cbz', 'cbr', 'cb7'].includes(book.format) && total >= 3 && here.first <= 2 && here.last >= 2}
+        visible={chrome && !panel && !drawer && !noting && sheet === 'none'}
+        keep={thumbUrl(book.id, 1)}
+        drop={thumbUrl(book.id, 2)}
+        body={() => ({ page: 2, pages: total })}
+        locator={() => String(here.first)}
+        holdPosition={holdPosition}
+        onFileChanged={onFileChanged}
+      />
       <SideDrawer open={drawer && !narrow} onClose={() => setDrawer(false)} label={t('reader.marks.title')}>
         <MarksContent view={view} onClose={() => setDrawer(false)} />
       </SideDrawer>

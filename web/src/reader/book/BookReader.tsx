@@ -17,11 +17,13 @@ import type { BookSettings } from '../settings'
 import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
 import type { EngineProps } from '../types'
 import { useSize } from '../useSize'
+import { RemoveCover } from '../RemoveCover'
 import { BookSettingsPanel } from './BookSettingsPanel'
 import { BookController, LONG_PRESS_MS, type Geometry, type WordHit } from './controller'
 import { DictionaryCard } from './DictionaryCard'
 import { fontFaceCss } from './fonts'
 import { loadFoliate } from './foliate'
+import { loadHref } from './open'
 import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
@@ -54,7 +56,8 @@ export default function BookReader(props: EngineProps<BookSettings>) {
     void (async () => {
       try {
         const foliate = await loadFoliate()
-        const res = await fetch(`/api/v1/books/${book.id}/file`, { credentials: 'same-origin' })
+        // Revalidated: the file is browser-cached, and it changes when a page is removed from it.
+        const res = await fetch(`/api/v1/books/${book.id}/file`, { credentials: 'same-origin', cache: 'no-cache' })
         if (!res.ok) throw new Error(`file ${res.status}`)
         const blob = await res.blob()
         if (dead) return
@@ -142,7 +145,7 @@ function fmtMinutes(t: TFunction, m: number | null) {
   return t('reader.book.hoursMinutes', { h: Math.floor(r / 60), m: r % 60 })
 }
 
-function Viewer({ book, settings, initialLocator, onExit, marks, ctl, register }: EngineProps<BookSettings> & { ctl: BookController; register: (h: Hooks) => void }) {
+function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, onFileChanged, ctl, register }: EngineProps<BookSettings> & { ctl: BookController; register: (h: Hooks) => void }) {
   const { t, i18n } = useTranslation()
   const reduce = useReducedMotion() ?? false
   const box = useRef<HTMLDivElement>(null)
@@ -371,6 +374,10 @@ function Viewer({ book, settings, initialLocator, onExit, marks, ctl, register }
     turn(e.deltaY + e.deltaX > 0 ? 1 : -1)
   }
 
+  // ---- a second cover on page 2 ----
+  const second = book.format === 'epub' ? ctl.book.secondCover : undefined
+  const picture = (href: string) => () => loadHref(ctl.book, href)
+
   // ---- derived texts ----
   const info = ctl.info
   const pct = useMemo(() => new Intl.NumberFormat(i18n.language, { style: 'percent' }), [i18n.language])
@@ -530,6 +537,19 @@ function Viewer({ book, settings, initialLocator, onExit, marks, ctl, register }
         )}
       </AnimatePresence>
       <MarksLayer marks={marks} notes={notes} pageText={pageText} />
+      {second && (
+        <RemoveCover
+          book={book}
+          offered={started && ctl.section === second.index}
+          visible={chrome && !anyOpen && !noting && !word}
+          keep={second.keepSrc === null ? null : picture(second.keepSrc)}
+          drop={picture(second.src)}
+          body={() => ({ doc: second.doc })}
+          locator={() => ctl.position()?.locator ?? ''}
+          holdPosition={holdPosition}
+          onFileChanged={onFileChanged}
+        />
+      )}
 
       <Chrome
         visible={chrome}

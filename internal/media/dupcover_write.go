@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -62,6 +63,37 @@ func prepareComicDup(p string, want *DupCover, keep int) (*Prepared, error) {
 		skip[pg.Name] = true
 		removed = append(removed, idx)
 	}
+	return rewriteComicWithout(p, rc, a, len(pages), skip, removed)
+}
+
+// PrepareComicPageRemoval writes a copy of the CBZ at p without page 2, which a person has seen to be a
+// second cover. page is the 1-based page to remove (only 2), pages the page count that person saw: if the
+// file has another one, ErrDupChanged is returned. A file needs at least three pages.
+func PrepareComicPageRemoval(p string, page, pages int) (*Prepared, error) {
+	if page != 2 {
+		return nil, &SkipError{Reason: "only page 2 can be removed"}
+	}
+	if sniffArchive(p, CBZ) != CBZ {
+		return nil, &SkipError{Reason: "the file is not a ZIP archive, so it cannot be rewritten"}
+	}
+	rc, err := zip.OpenReader(p)
+	if err != nil {
+		return nil, &SkipError{Reason: "not a readable ZIP archive: " + err.Error()}
+	}
+	defer rc.Close()
+	a := newZipArchive(rc)
+	names := PageNames(a)
+	if len(names) != pages {
+		return nil, ErrDupChanged
+	}
+	if len(names) < 3 {
+		return nil, &SkipError{Reason: "a file needs at least three pages for one to be removed"}
+	}
+	return rewriteComicWithout(p, rc, a, len(names), map[string]bool{names[page-1]: true}, []int{page - 1})
+}
+
+// rewriteComicWithout leaves out the entries in skip, the pages at the 0-based indices removed of total.
+func rewriteComicWithout(p string, rc *zip.ReadCloser, a *zipArchive, total int, skip map[string]bool, removed []int) (*Prepared, error) {
 	replace := map[string]zipEntry{}
 	for _, n := range a.Names() {
 		if !strings.EqualFold(path.Base(n), "ComicInfo.xml") {
@@ -71,7 +103,7 @@ func prepareComicDup(p string, want *DupCover, keep int) (*Prepared, error) {
 		if err != nil || files[n] == nil {
 			return nil, &SkipError{Reason: "ComicInfo.xml is unreadable"}
 		}
-		out, changed, err := editComicInfoPages(files[n], removed, len(pages))
+		out, changed, err := editComicInfoPages(files[n], removed, total)
 		if err != nil {
 			return nil, &SkipError{Reason: "ComicInfo.xml cannot be edited: " + err.Error()}
 		}
@@ -80,7 +112,16 @@ func prepareComicDup(p string, want *DupCover, keep int) (*Prepared, error) {
 		}
 		break
 	}
-	return rewriteZipSkip(p, rc, replace, nil, skip)
+	pr, err := rewriteZipSkip(p, rc, replace, nil, skip)
+	if err != nil {
+		return nil, err
+	}
+	for _, i := range removed {
+		pr.Removed = append(pr.Removed, i+1)
+	}
+	slices.Sort(pr.Removed)
+	pr.Total = total
+	return pr, nil
 }
 
 // editComicInfoPages updates a ComicInfo.xml for pages that were removed (0-based indices into the

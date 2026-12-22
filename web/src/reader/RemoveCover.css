@@ -1,0 +1,22 @@
+/* Deleting a second cover: the pill under the top bar, the sheet and the undo line. Theme tokens only. */
+.rc-offer { position: absolute; z-index: 10; left: 0; right: 0; top: calc(max(12px, env(safe-area-inset-top)) + 72px); display: flex; justify-content: center; padding: 0 12px; pointer-events: none; transition: opacity 200ms ease, visibility 0s; }
+.rc-offer[data-hidden='true'] { opacity: 0; visibility: hidden; transition: opacity 200ms ease, visibility 0s linear 200ms; }
+.reader .rc-pill { gap: 8px; max-width: 100%; min-height: 40px; padding: 0 18px 0 15px; background: var(--surface); color: var(--fg); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); font-family: var(--font); pointer-events: auto; }
+.rc-offer[data-hidden='true'] .rc-pill { pointer-events: none; }
+.rc-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 700px) { .reader .rc-pill { min-height: 44px; } }
+
+@media (min-width: 721px) { .sheet.motion.rc-sheet { width: 480px; } }
+.rc-sheet .sheet-body { gap: 14px; padding-top: 16px; }
+.rc-sheet .sheet-body p { margin: 0; line-height: 1.45; }
+.rc-warn { font-weight: 700; color: var(--danger); }
+
+/* Above the reader, below sheets; out of the way of its panels and above its bottom bar. */
+.rc-done { position: fixed; z-index: 55; left: 12px; right: 12px; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; transition: bottom 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+body:has(.rd-bottom[data-hidden='false']) .rc-done { bottom: 168px; }
+body:has(.reader .rd-side, .reader .ph-sheet:not([data-snap='closed'])) .rc-done { visibility: hidden; }
+.rc-done-box { display: flex; align-items: center; gap: 6px; min-height: 48px; max-width: 100%; box-sizing: border-box; padding: 2px 4px 2px 16px; background: var(--fg); color: var(--bg); border-radius: var(--ui-radius); box-shadow: 0 6px 24px rgb(0 0 0 / 0.22); font-family: var(--font); font-size: 14px; line-height: 1.35; pointer-events: auto; }
+.rc-done-box > span { min-width: 0; }
+.rc-done-box button { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; background: none; box-shadow: none; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.rc-done-box button:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 14%, transparent); }
+.rc-done-box .rc-undo { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
