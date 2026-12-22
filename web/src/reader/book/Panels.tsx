@@ -1,21 +1,20 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { segStyle } from '../../components/seg'
 import { IconClose, IconSearch } from '../icons'
 import type { FlatToc, SearchGroup } from './controller'
 import { useBackClose } from '../../components/useBackClose'
+import { BookmarkList, NoteList, PanelFrame, SideDrawer, type MarksView } from '../marks/MarksPanel'
+import { useMarkTabs } from '../marks/useMarkTabs'
 
 const EASE = [0.2, 0.8, 0.2, 1] as const
 
-type Tab = 'contents' | 'bookmarks' | 'notes'
-
 /** Tabs and lists of the contents panel (side drawer on wide screens, sheet on phones). */
-export function TocContent({ items, currentId, onSelect, onClose, open, totalPages }: { items: FlatToc[]; currentId: number | null; onSelect: (item: FlatToc) => void; onClose: () => void; open: boolean; totalPages?: number }) {
+export function TocContent({ items, currentId, onSelect, onClose, open, totalPages, view }: { items: FlatToc[]; currentId: number | null; onSelect: (item: FlatToc) => void; onClose: () => void; open: boolean; totalPages?: number; view: MarksView }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<Tab>('contents')
+  const [tab, setTab] = useState('contents')
   const current = useRef<HTMLButtonElement>(null)
-  const tabs: Tab[] = ['contents', 'bookmarks', 'notes']
+  const tabs = [{ id: 'contents', label: t('reader.book.toc.contents') }, ...useMarkTabs(view.marks)]
   useEffect(() => {
     // Scroll the list itself; scrollIntoView would also scroll the reader behind a closed sheet.
     const el = current.current
@@ -23,64 +22,42 @@ export function TocContent({ items, currentId, onSelect, onClose, open, totalPag
     if (open && el && list) list.scrollTop += el.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2
   }, [open, tab])
   return (
-    <>
-      <div className="bk-drawer-head">
-        <div role="tablist" aria-label={t('reader.book.toc.title')} className="seg bk-tabs" style={segStyle(tabs.length, tabs.indexOf(tab))}>
-          {tabs.map((k) => (
-            <button key={k} role="tab" type="button" id={`bk-tab-${k}`} aria-selected={tab === k} aria-controls="bk-tabpanel" tabIndex={tab === k ? 0 : -1} onClick={() => setTab(k)}>
-              {t(`reader.book.toc.${k}`)}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.close')} onClick={onClose}>
-          <IconClose />
-        </button>
-      </div>
-      <div id="bk-tabpanel" role="tabpanel" aria-labelledby={`bk-tab-${tab}`} className="bk-drawer-body">
-        {tab === 'contents' &&
-          (items.length === 0 ? (
-            <p className="bk-empty">{t('reader.book.toc.none')}</p>
-          ) : (
-            <ul className="bk-toc">
-              {items.map((it, i) => (
-                <li key={`${it.id}-${i}`}>
-                  <button ref={it.id === currentId ? current : undefined} type="button" aria-current={it.id === currentId ? 'location' : undefined} style={{ paddingInlineStart: (totalPages !== undefined ? 15 : 16) + it.depth * 16 }} onClick={() => onSelect(it)}>
-                    {totalPages !== undefined ? (
-                      <>
-                        <span className="bk-toc-n">{i + 1}</span>
-                        <span className="bk-toc-t">{it.label || t('reader.book.toc.untitled')}</span>
-                        <span className="bk-toc-p">{it.fraction >= 0 && totalPages > 0 ? Math.min(totalPages, Math.round(it.fraction * totalPages) + 1) : ''}</span>
-                      </>
-                    ) : (
-                      it.label || t('reader.book.toc.untitled')
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ))}
-        {tab === 'bookmarks' && <p className="bk-empty">{t('reader.book.toc.noBookmarks')}</p>}
-        {tab === 'notes' && <p className="bk-empty">{t('reader.book.toc.noNotes')}</p>}
-      </div>
-    </>
+    <PanelFrame tabs={tabs} tab={tab} onTab={setTab} onClose={onClose} label={t('reader.book.toc.title')}>
+      {tab === 'contents' &&
+        (items.length === 0 ? (
+          <p className="bk-empty">{t('reader.book.toc.none')}</p>
+        ) : (
+          <ul className="bk-toc">
+            {items.map((it, i) => (
+              <li key={`${it.id}-${i}`}>
+                <button ref={it.id === currentId ? current : undefined} type="button" aria-current={it.id === currentId ? 'location' : undefined} style={{ paddingInlineStart: (totalPages !== undefined ? 15 : 16) + it.depth * 16 }} onClick={() => onSelect(it)}>
+                  {totalPages !== undefined ? (
+                    <>
+                      <span className="bk-toc-n">{i + 1}</span>
+                      <span className="bk-toc-t">{it.label || t('reader.book.toc.untitled')}</span>
+                      <span className="bk-toc-p">{it.fraction >= 0 && totalPages > 0 ? Math.min(totalPages, Math.round(it.fraction * totalPages) + 1) : ''}</span>
+                    </>
+                  ) : (
+                    it.label || t('reader.book.toc.untitled')
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
+      {tab === 'bookmarks' && <BookmarkList view={view} />}
+      {tab === 'notes' && <NoteList view={view} />}
+    </PanelFrame>
   )
 }
 
-/** Side drawer with the table of contents; bookmarks and notes are placeholders for now. */
-export function TocDrawer({ open, onClose, items, currentId, onSelect }: { open: boolean; onClose: () => void; items: FlatToc[]; currentId: number | null; onSelect: (item: FlatToc) => void }) {
+/** Side drawer with the table of contents, the bookmarks and the notes. */
+export function TocDrawer({ open, onClose, items, currentId, onSelect, view }: { open: boolean; onClose: () => void; items: FlatToc[]; currentId: number | null; onSelect: (item: FlatToc) => void; view: MarksView }) {
   const { t } = useTranslation()
-  useBackClose(open, onClose)
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div className="rd-dim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} aria-hidden="true" />
-          <motion.aside className="rd-side left bk-drawer" role="dialog" aria-label={t('reader.book.toc.title')} initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: 0.28, ease: EASE }}>
-            <TocContent open={open} items={items} currentId={currentId} onSelect={onSelect} onClose={onClose} />
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
+    <SideDrawer open={open} onClose={onClose} label={t('reader.book.toc.title')}>
+      <TocContent open={open} items={items} currentId={currentId} onSelect={onSelect} onClose={onClose} view={view} />
+    </SideDrawer>
   )
 }
 

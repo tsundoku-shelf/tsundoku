@@ -7,11 +7,17 @@ import { useTranslation } from 'react-i18next'
 import { TocContent, TocDrawer, SearchPanel } from '../book/Panels'
 import '../book/book.css'
 import { ComicSettingsPanel } from '../comic/ComicSettingsPanel'
-import { ComicSpread } from '../comic/ComicSpread'
+import { ComicSpread, PageMark } from '../comic/ComicSpread'
 import { buildSpreads, pageDimensions, phoneDimensions, spreadIndexOf, isArt } from '../comic/layout'
 import { PagesGrid, PagesHeader, PhoneBar, ViewHeader, ViewSettings } from '../comic/PhoneUI'
 import { Chrome } from '../Chrome'
-import { IconArrow, IconBookmark, IconList, IconSearch, IconText } from '../icons'
+import { IconArrow, IconList, IconSearch, IconText } from '../icons'
+import { MarkButtons } from '../marks/MarkParts'
+import { MarksLayer } from '../marks/MarksLayer'
+import type { MarksView } from '../marks/MarksPanel'
+import { marksBetween, marksByPage, pageOf, pageStart } from '../marks/match'
+import type { Box } from '../marks/place'
+import { useNotes } from '../marks/useNotes'
 import { Sheet } from '../phone/Sheet'
 import { ZoomLayer } from '../phone/ZoomLayer'
 import type { ComicSettings } from '../settings'
@@ -106,7 +112,7 @@ function medianRatio(pages: PageInfo[]): number {
   return r.length ? Math.min(3, Math.max(0.3, r[Math.floor(r.length / 2)])) : 0.7
 }
 
-function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, renderer }: EngineProps<ComicSettings> & { lib: PdfLib; doc: PdfDoc; renderer: PageRenderer }) {
+function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, lib, doc, renderer }: EngineProps<ComicSettings> & { lib: PdfLib; doc: PdfDoc; renderer: PageRenderer }) {
   const { t, i18n } = useTranslation()
   const reduce = useReducedMotion() ?? false
   const root = useRef<HTMLDivElement>(null)
@@ -190,6 +196,16 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
   const toc = outline.items
   const chapter = currentEntry(toc, here.last) // a chapter that starts on the right page of a spread counts
 
+  // ---- bookmarks and notes ----
+  const notes = useNotes(marks)
+  const { open: openTarget } = notes
+  const noting = notes.target !== null
+  const pageMarks = useMemo(() => marksByPage(marks.bookmarks, marks.notes), [marks.bookmarks, marks.notes])
+  const openNotes = useCallback((ids: string[], anchor?: Box) => openTarget({ type: 'open', ids, anchor }), [openTarget])
+  const bookmarksHere = marksBetween(marks.bookmarks, here.first, here.last)
+  const spot = { locator: String(here.first), percent: pageStart(here.first, total), label: '' }
+  const toggleBookmark = () => notes.toggleBookmark(bookmarksHere, spot)
+
   const report = useCallback((first: number, last: number) => onPosition(String(first), last / total), [onPosition, total])
   const setIndex = useCallback(
     (i: number) => {
@@ -233,6 +249,17 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     setDrawer(false)
     setSearch(false)
   }, [])
+  const newNote = () => {
+    closeAll()
+    if (select) setSelect(false)
+    // On a phone the sheet covers the lower half: the bars would leave nothing of the page.
+    if (narrow) setChrome(false)
+    openTarget({ type: 'new', spot })
+  }
+  const actions = useRef({ toggleBookmark, newNote })
+  useEffect(() => {
+    actions.current = { toggleBookmark, newNote }
+  })
   const goToPage = useCallback(
     (n: number) => {
       turner.current?.goTo(spreadIndexOf(spreads, n))
@@ -255,7 +282,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
   }
 
   useEffect(() => {
-    live.current = { blocked: panel || drawer || search || sheet !== 'none', zoomed, select }
+    live.current = { blocked: noting || panel || drawer || search || sheet !== 'none', zoomed, select }
     if (!select) pressed.current = false
   })
   useLongPressSelect({
@@ -280,7 +307,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      if (noting || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'Escape') {
         if (sheet !== 'none') closeSheet()
         else if (anyOpen) closeAll()
@@ -293,6 +320,12 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
       const el = e.target as HTMLElement
       if (el.closest('input, textarea, select, [role="dialog"], button')) return
       if (e.key === 'm' || e.key === 'M') return toggleChrome()
+      if (/^[bn]$/i.test(e.key)) {
+        e.preventDefault()
+        if (e.key.toLowerCase() === 'n') actions.current.newNote()
+        else if (!e.repeat) actions.current.toggleBookmark()
+        return
+      }
       if (zoomed) return // a zoomed page does not turn
       const next = () => turner.current?.turn(1)
       const prev = () => turner.current?.turn(-1)
@@ -330,7 +363,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [anyOpen, sheet, select, chrome, rtl, zoomed, closeSheet, closeAll, spreads.length, toggleChrome])
+  }, [anyOpen, noting, sheet, select, chrome, rtl, zoomed, closeSheet, closeAll, spreads.length, toggleChrome])
 
   // ---- search ----
   const runSearch = useCallback(
@@ -381,18 +414,37 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
     })
   }
 
+  const view: MarksView = {
+    marks,
+    pageText: (m) => t('reader.cp.pageN', { n: pageOf(m) }),
+    thumb: (m) => <PdfThumb n={Math.min(total, Math.max(1, pageOf(m)))} />,
+    onJump: (m) => {
+      setDrawer(false)
+      closeSheet()
+      setChrome(false)
+      goToPage(Math.min(total, Math.max(1, pageOf(m))))
+    },
+    onOpenNote: (m) => openTarget({ type: 'open', ids: [m.id] }),
+  }
+
   const draw = (i: number) => (p: PageInfo, half?: 'left' | 'right') => {
     const r = real[p.n - 1]
     return <PdfPage page={p} w={r.width} h={r.height} half={half} current={i === index} zoom={zoomQ} query={hitQuery} focus={hitFocus} select={select} numbers={s.pageNumbers} />
   }
   const face = (i: number, side: 'left' | 'right') => {
     const sp = spreads[i]
-    const still = (p: PageInfo, half?: 'left' | 'right') => <PdfPage page={p} w={real[p.n - 1].width} h={real[p.n - 1].height} half={half} current={false} zoom={1} query="" focus={null} select={false} numbers={s.pageNumbers} />
-    if (sp.wide) return still(sp.pages[0], side)
-    if (sp.blank) return side === sp.blank ? <span className="curl-void" /> : still(sp.pages[0])
+    // The marks of a page turn with it; `corner` is where they are on the resting spread.
+    const still = (p: PageInfo, half?: 'left' | 'right', corner: 'left' | 'right' | null = 'right') => (
+      <>
+        <PdfPage page={p} w={real[p.n - 1].width} h={real[p.n - 1].height} half={half} current={false} zoom={1} query="" focus={null} select={false} numbers={s.pageNumbers} />
+        {corner && <PageMark n={p.n} side={corner} marks={pageMarks} />}
+      </>
+    )
+    if (sp.wide) return still(sp.pages[0], side, side === 'right' ? 'right' : null)
+    if (sp.blank) return side === sp.blank ? <span className="curl-void" /> : still(sp.pages[0], undefined, side)
     if (sp.pages.length === 2) {
       const ordered = rtl ? [sp.pages[1], sp.pages[0]] : sp.pages
-      return still(ordered[side === 'left' ? 0 : 1])
+      return still(ordered[side === 'left' ? 0 : 1], undefined, side)
     }
     return still(sp.pages[0])
   }
@@ -411,12 +463,12 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
       pageH={dim.pageH}
       contentH={dim.contentH}
       top={dim.top}
-      renderSpread={(i) => <ComicSpread bookId={book.id} spread={spreads[i]} rtl={rtl} gutter={s.gutter} done={(spreads[i].first - 1) / total} phone={narrow} renderPage={draw(i)} />}
+      renderSpread={(i) => <ComicSpread bookId={book.id} spread={spreads[i]} rtl={rtl} gutter={s.gutter} done={(spreads[i].first - 1) / total} phone={narrow} renderPage={draw(i)} marks={pageMarks} onNotes={openNotes} ratioOf={(n) => real[n - 1].width / real[n - 1].height} />}
       renderFace={face}
       gutter={s.gutter}
       inputOff={select}
       onMiddleTap={narrow ? delayedToggle : toggleChrome}
-      blocked={anyOpen || sheet !== 'none'}
+      blocked={anyOpen || noting || sheet !== 'none'}
       onBlockedTap={() => {
         closeAll()
         closeSheet()
@@ -446,10 +498,10 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
 
   return (
     <PdfContext value={ctx}>
-      <div ref={root} className="reader pdf" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction} data-select={select}>
+      <div ref={root} className="reader pdf" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction} data-select={select} data-tuck={(chrome || select) && !narrow}>
         <div ref={box} className="rd-stage">
           {narrow ? (
-            <ZoomLayer enabled={sheet === 'none' && !select} boxW={dim.pageW} boxH={dim.pageH} resetKey={index} reduced={reduce} onTap={delayedToggle} onCancelTap={cancelTap} onZoomed={setZoomed} onScale={onScale}>
+            <ZoomLayer enabled={sheet === 'none' && !select && !noting} boxW={dim.pageW} boxH={dim.pageH} resetKey={index} reduced={reduce} onTap={delayedToggle} onCancelTap={cancelTap} onZoomed={setZoomed} onScale={onScale}>
               {turnerEl}
             </ZoomLayer>
           ) : (
@@ -461,7 +513,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
           <>
             {sheet !== 'none' && <button type="button" className="ph-scrim" data-full={sheet !== 'view' || viewFull} aria-label={t('reader.cp.close')} onClick={closeSheet} />}
             <Sheet snap={sheet === 'toc' ? 'full' : 'closed'} onSnap={(sn) => sn === 'closed' && closeSheet()} snaps={['closed', 'full']} viewH={screen.h} label={t('reader.book.toc.title')} top={null} bare>
-              <TocContent open={sheet === 'toc'} totalPages={total} items={toc} currentId={chapter?.id ?? null} onClose={closeSheet} onSelect={jumpToc} />
+              <TocContent view={view} open={sheet === 'toc'} totalPages={total} items={toc} currentId={chapter?.id ?? null} onClose={closeSheet} onSelect={jumpToc} />
             </Sheet>
             <Sheet snap={sheet === 'pages' ? 'full' : 'closed'} onSnap={(sn) => sn === 'closed' && closeSheet()} snaps={['closed', 'full']} viewH={screen.h} label={t('reader.cp.pages')} top={<PagesHeader info="" total={total} />} bare>
               <PagesGrid
@@ -496,6 +548,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
 
         {!narrow && (
           <TocDrawer
+            view={view}
             open={drawer}
             onClose={() => setDrawer(false)}
             items={toc}
@@ -504,6 +557,8 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
           />
         )}
         <SearchPanel open={search && chrome} onClose={() => setSearch(false)} run={runSearch} onSelect={selectHit} onClear={clearSearch} />
+
+        <MarksLayer marks={marks} notes={notes} pageText={view.pageText} />
 
         <Chrome
           visible={chrome || select || (narrow && sheet !== 'none')}
@@ -525,12 +580,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, lib, doc, 
                 </button>
               )}
               {selectBtn}
-              {narrow && (
-                // There is no place to store bookmarks yet; the button is a visible stub, as in the book reader.
-                <button type="button" className="btn icon rd-ib" disabled aria-label={t('reader.cp.bookmarkSoon')} title={t('reader.cp.bookmarkSoon')}>
-                  <IconBookmark />
-                </button>
-              )}
+              <MarkButtons active={bookmarksHere.length > 0} onBookmark={toggleBookmark} onNote={newNote} noteOpen={noting} />
             </>
           }
           backText={t('reader.back')}

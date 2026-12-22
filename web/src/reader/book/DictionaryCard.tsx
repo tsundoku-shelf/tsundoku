@@ -1,19 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { motion, useReducedMotion, type PanInfo } from 'motion/react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, ApiError, type DictionaryResult } from '../../api'
 import { ExternalIcon } from '../../components/icons'
-import { IconClose } from '../icons'
+import { IconClose, IconNote } from '../icons'
+import { place, PLACE_MARGIN as MARGIN, type Place } from '../marks/place'
 import type { WordHit } from './controller'
 import { posLabel, tagLabel } from './dictionaryLabels'
 import { targetLang, translationsReady, useDictionaries } from './useHints'
 import { useBackClose } from '../../components/useBackClose'
 
 const SHOWN = 3
-const GAP = 10
-const MARGIN = 8
 const WIDTH = 380
 
 const LOOKUP_TIMEOUT_MS = 20_000
@@ -38,26 +37,11 @@ function dictionaryLang(book: string, ui: string) {
   return (book || ui || 'en').toLowerCase().split(/[-_]/)[0]
 }
 
-type Place = { left: number; top: number; above: boolean; origin: string }
-
-/** Puts the card above or below the word, whichever has room, and keeps it on screen. */
-function place(rect: WordHit['rect'], w: number, h: number): Place {
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const cx = (rect.left + rect.right) / 2
-  const left = Math.max(MARGIN, Math.min(cx - w / 2, vw - w - MARGIN))
-  const roomAbove = rect.top - GAP - MARGIN
-  const roomBelow = vh - rect.bottom - GAP - MARGIN
-  const above = h <= roomAbove || roomAbove > roomBelow
-  const top = above ? Math.max(MARGIN, rect.top - GAP - h) : Math.min(vh - h - MARGIN, rect.bottom + GAP)
-  return { left, top: Math.max(MARGIN, top), above, origin: `${Math.round(cx - left)}px ${above ? '100%' : '0%'}` }
-}
-
 /**
  * The dictionary card of a picked word: a popover anchored to the word, a bottom sheet on phones. It does not take the
  * focus, so the reader's keys keep working; outside taps, Escape and page turns close it (the reader handles those).
  */
-export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: WordHit; bookLang: string; admin: boolean; phone: boolean; onClose: () => void }) {
+export function DictionaryCard({ hit, bookLang, admin, phone, onClose, onNote }: { hit: WordHit; bookLang: string; admin: boolean; phone: boolean; onClose: () => void; onNote: () => void }) {
   const { t, i18n } = useTranslation()
   const reduce = useReducedMotion() ?? false
   const lang = dictionaryLang(bookLang, i18n.language)
@@ -79,6 +63,27 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
   const [more, setMore] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<Place | null>(null)
+
+  // A long press opens the card under the finger. The click of letting go is not meant for the button that came to lie there.
+  useEffect(() => {
+    let pressed = false
+    let letGo = -Infinity
+    const down = () => { pressed = true }
+    const up = () => { if (!pressed) letGo = performance.now() }
+    const click = (e: MouseEvent) => {
+      if (pressed || performance.now() - letGo > 400 || !box.current?.contains(e.target as Node)) return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('click', click, true)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('click', click, true)
+    }
+  }, [])
 
   // Measure after every change of content so that the card flips and stays on screen.
   useLayoutEffect(() => {
@@ -132,6 +137,11 @@ export function DictionaryCard({ hit, bookLang, admin, phone, onClose }: { hit: 
           </span>
           {res?.found && head && <span className="bk-dict-pos">{[...new Set(res.entries.map((e) => posLabel(t, e.pos)))].join(' · ')}</span>}
         </div>
+        {/* Notes need no dictionary: the action is there whatever the lookup says. */}
+        <button type="button" className="btn mk-note-word" onClick={onNote}>
+          <IconNote width={17} height={17} />
+          {t('reader.marks.note')}
+        </button>
         {!phone && (
           <button type="button" className="btn icon rd-ib bk-dict-x" aria-label={t('dictionary.card.close')} onClick={onClose}>
             <IconClose />
