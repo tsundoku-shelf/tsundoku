@@ -243,6 +243,28 @@ volume "Afterliff" is by John Lloyd and Jon Canter. A request still carrying the
 before its next search. An author the requester chose is kept. `GET /series/{id}/volumes-status` returns the known
 volume authors as `authors` (number to name).
 
+### Volume numbers of manga and comics
+
+A request for a volume or issue only takes releases that show that number: better keep searching than
+grab a wrong one. The wanted title and the series name are taken out of the release name first (once each,
+ignoring case, accents and separators), so their digits are not volumes (`7 Seeds`, `Area 51`, `20th Century
+Boys`). A number the request's title carries (`Fate-stay night 21`, `Band 21`) stays visible.
+
+1. **Marked numbers** win: `v`, `Vol`, `Volume`, `Band`, `Bd.`, `Tome`, `Issue`, `No.`, `Nr.`, `#`,
+   `Einzelband`, `Sammelband`, `Heft`, `Ausgabe`, `Teil`, `Buch`, `Book`, `Folge`, `Part`. So do ranges
+   (`v01-12`, `01-20`).
+2. Otherwise **bare numbers** of up to four digits (also with one decimal, `4.5`): a number directly after the title or series name is
+   the volume, else the numbers outside brackets, else a number alone in brackets (`(20)`). Several
+   different numbers that include the wanted one are ambiguous and count as no number.
+3. Never a volume: chapters (`Ch. 21`, `Chapter`, `Kapitel`, `c021`), years (1900 to 2099), dates, sizes,
+   part counters (`[01/25]`, `1 of 5`), numbers before `Auflage` or `Edition`, and digits inside a word
+   (`1200px`, `2nd`, `x264`).
+
+Another number is rejected. A range stands for a whole number, not for a fraction like 4.5. Without a
+number the release is not grabbed automatically ("no volume number"), unless the request has its own
+volume title (not the series name or a placeholder such as "Band 21") and the release has it whole.
+"Complete" or "Gesamtausgabe" without numbers is never automatic.
+
 ### Matching rules for books
 
 Besides the score, a release has a reason not to be grabbed automatically (`not_auto`). Such a release is
@@ -259,9 +281,10 @@ still listed and can be picked by hand; hard rejections (`rejected`) stay hidden
   author word at all is rejected.
 - **Volume** (books with a volume): markers `Band`, `Bd.`, `Book`, `Buch`, `Vol`, `Teil`, `Folge`, `Part`,
   `Nr.`, `#`, a number with a leading zero (`Cryptos.02.-.Canvas`, `03 - Title`) or a number before a
-  dash. Another number: rejected. Fractions (4.5) need exact numbers; a range does not stand for them. No
-  number: automatic only when the request has its own volume title (different from the series name) and
-  the release has it whole; otherwise "no volume number" (not automatic). A release that names the series
+  dash, and a bare number directly after the title or series name (`Das NEINhorn 2`; not a year, not before
+  `Auflage` or `Edition`). Another number: rejected. Fractions (4.5) need exact numbers; a range does not
+  stand for them. "Complete" without a number is not automatic ("no volume number"). No number: automatic only when the request has its own volume title
+  (different from the series name) and the release has it whole; otherwise "no volume number" (not automatic). A release that names the series
   and the exact volume number, but not the volume title, is accepted.
 - **Size**: EPUB, AZW3 and MOBI over 40 MB: -40 and not automatic, unless the name says illustrated,
   collection, omnibus, complete and the like.
@@ -284,7 +307,7 @@ best three candidates that were not taken are logged with their reasons.
 | format, books | EPUB 30, AZW3 22, MOBI 14, PDF 6 |
 | format, manga and comics | CBZ 30, CBR 22, CB7 14, PDF 8, EPUB 4 |
 | language: match or multi / untagged English / untagged other / other language | +20 / +5 / -5 / -60 |
-| volume (manga, comics): exact / inside a range or "complete" / none named | +25 / +10 / -10; another volume is rejected |
+| volume (manga, comics): exact / inside a range or "complete" / none named | +25 / +10 / -10; another volume is rejected; none named or "complete" alone is not automatic (see above) |
 | no volume wanted: a pack / a single volume | +10 / -10 |
 | torrent seeders | up to 5 (log scale); 0 seeders is rejected |
 | usenet age | 5 (30 days), 4 (a year), 3, 2 |
