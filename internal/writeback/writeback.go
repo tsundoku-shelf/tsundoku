@@ -18,10 +18,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
-	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
@@ -155,7 +154,7 @@ func (w *Writer) WriteBook(ctx context.Context, id int64) (Outcome, error) {
 	}
 	if prep == nil {
 		// The file already says it. Remember that, so the next call is free.
-		if err := w.exec(ctx, `UPDATE books SET writeback_spec = ? WHERE id = ?`, spec, id); err != nil {
+		if err := db.Exec(ctx, w.DB, `UPDATE books SET writeback_spec = ? WHERE id = ?`, spec, id); err != nil {
 			return Unchanged, err
 		}
 		return Unchanged, nil
@@ -175,7 +174,7 @@ func (w *Writer) WriteBook(ctx context.Context, id int64) (Outcome, error) {
 	fp := media.Fingerprint(back)
 	// Record the fingerprint before the file is replaced: a scan that sees the new file in between
 	// already knows it.
-	if err := w.exec(ctx, `UPDATE books SET writeback_fp = ? WHERE id = ?`, fp, id); err != nil {
+	if err := db.Exec(ctx, w.DB, `UPDATE books SET writeback_fp = ? WHERE id = ?`, fp, id); err != nil {
 		return Unchanged, err
 	}
 	// The file must not have changed while we prepared the copy.
@@ -188,7 +187,7 @@ func (w *Writer) WriteBook(ctx context.Context, id int64) (Outcome, error) {
 	committed = true
 
 	hash, _ := library.QuickHash(b.path, prep.Info.Size())
-	if err := w.exec(ctx, `
+	if err := db.Exec(ctx, w.DB, `
 		UPDATE books SET size_bytes = ?, mtime = ?, file_hash = COALESCE(NULLIF(?, ''), file_hash),
 		       writeback_spec = ?, writeback_fp = ? WHERE id = ?`,
 		prep.Info.Size(), prep.Info.ModTime().UnixNano(), hash, spec, fp, id); err != nil {
@@ -196,22 +195,6 @@ func (w *Writer) WriteBook(ctx context.Context, id int64) (Outcome, error) {
 	}
 	w.log().Info("writeback: file updated", "book", id, "path", b.path)
 	return Wrote, nil
-}
-
-// exec runs a write, trying again when another writer holds the database (SQLITE_BUSY is returned
-// at once in some cases and busy_timeout does not apply).
-func (w *Writer) exec(ctx context.Context, q string, args ...any) error {
-	for attempt := 0; ; attempt++ {
-		_, err := w.DB.ExecContext(ctx, q, args...)
-		if err == nil || attempt >= 6 || !strings.Contains(err.Error(), "SQLITE_BUSY") {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Duration(attempt+1) * 40 * time.Millisecond):
-		}
-	}
 }
 
 // specHash identifies what we want in a file, cover included.

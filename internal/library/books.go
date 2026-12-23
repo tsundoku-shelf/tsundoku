@@ -91,7 +91,7 @@ func (s *BookService) SetSeries(ctx context.Context, bookID int64, in SeriesChan
 		return nil, fmt.Errorf("%w: number must be between 0 and 100000", ErrInvalid)
 	}
 	var res *SeriesResult
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := db.InTx(ctx, s.DB, func(tx *sql.Tx) error {
 		r, err := s.setSeries(ctx, tx, bookID, in)
 		res = r
 		return err
@@ -208,30 +208,6 @@ func (s *BookService) seriesByTitle(ctx context.Context, tx *sql.Tx, libID, book
 	return id, title, nil
 }
 
-// inTx runs fn in a transaction, trying again when another writer holds the database (SQLITE_BUSY is
-// returned at once in some cases and busy_timeout does not apply).
-func (s *BookService) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
-	for attempt := 0; ; attempt++ {
-		tx, err := s.DB.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if err = fn(tx); err == nil {
-			err = tx.Commit()
-		} else {
-			tx.Rollback()
-		}
-		if err == nil || attempt >= 6 || !strings.Contains(err.Error(), "SQLITE_BUSY") {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Duration(attempt+1) * 40 * time.Millisecond):
-		}
-	}
-}
-
 // FileOutcome says what happened to the file of a deleted book.
 type FileOutcome string
 
@@ -310,7 +286,7 @@ func (s *BookService) Delete(ctx context.Context, bookID int64) (*DeleteResult, 
 		}
 	}
 
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err = db.InTx(ctx, s.DB, func(tx *sql.Tx) error {
 		if mode != "managed" {
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO book_exclusions (library_id, path, file_hash, title) VALUES (?, ?, ?, ?)
@@ -348,23 +324,15 @@ func (s *BookService) Delete(ctx context.Context, bookID int64) (*DeleteResult, 
 }
 
 func (s *BookService) roots(ctx context.Context, libID int64) ([]string, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, libID)
+	paths, err := Roots(ctx, s.DB, libID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
+	for _, p := range paths {
 		if abs, err := filepath.Abs(p); err == nil {
 			out = append(out, abs)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if len(out) == 0 {
 		var p string

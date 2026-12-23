@@ -178,24 +178,6 @@ func (s *Store) SetImportDetail(ctx context.Context, id int64, detail string) er
 	return err
 }
 
-// libraryPaths returns the folders of a library; empty if only its root folder is known.
-func (s *Store) libraryPaths(ctx context.Context, libID int64) ([]string, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, libID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
-}
-
 // importLibrary is where the download of a request goes: the library of its series if that is a
 // managed one of the media type, else the import target. nil if there is none.
 func (s *Store) importLibrary(ctx context.Context, mt metadata.MediaType, si *seriesInfo) (*LibraryRef, error) {

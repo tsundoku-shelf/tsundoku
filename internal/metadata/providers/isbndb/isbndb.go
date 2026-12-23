@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -232,23 +233,14 @@ func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetada
 	m.PageCount = b.Pages
 	m.Summary = summary(b)
 	for _, s := range b.Subjects {
-		if s = strings.TrimSpace(s); s != "" && len(m.Genres) < maxGenres && !contains(m.Genres, s) {
+		if s = strings.TrimSpace(s); s != "" && len(m.Genres) < maxGenres && !slices.Contains(m.Genres, s) {
 			m.Genres = append(m.Genres, s)
 		}
 	}
 	for _, u := range []string{b.ImageOriginal, b.Image} {
-		if u = strings.TrimSpace(u); u != "" && !contains(m.CoverURLs, u) {
+		if u = strings.TrimSpace(u); u != "" && !slices.Contains(m.CoverURLs, u) {
 			m.CoverURLs = append(m.CoverURLs, u)
 		}
 	}
 	return m, nil
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { errorText } from '../lib/errors'
+import { naturalHeight, popupPlacement, usePopupPosition, type PopupPlacement } from '../lib/usePopupPosition'
 import { useBackClose } from './useBackClose'
 
 export type PickerSeries = { id: number; title: string; book_count: number; author: string | null; next_number: number }
@@ -20,11 +21,15 @@ function useDebounced<T>(value: T, ms: number) {
   return v
 }
 
-const MARGIN = 8
-const GAP = 6
 const MAX_HEIGHT = 300
 
-type Pos = { left: number; width: number; top?: number; bottom?: number; maxHeight: number }
+type Pos = PopupPlacement & { left: number; width: number }
+
+/** Exactly as wide as the field. */
+function position(r: DOMRect, p: HTMLElement): Pos {
+  const placement = popupPlacement(r, naturalHeight(p), window.innerHeight, { minHeight: 96, maxHeight: MAX_HEIGHT })
+  return { ...placement, left: r.left, width: r.width }
+}
 
 /**
  * One field to choose a series of the library or to create a new one: a combobox with type-to-search
@@ -97,44 +102,10 @@ export function SeriesCombobox({
 
   useBackClose(open, () => close())
 
-  const place = () => {
-    const w = wrap.current
-    const p = panel.current
-    if (!w || !p) return
-    const r = w.getBoundingClientRect()
-    const vh = window.innerHeight
-    const natural = Math.min(MAX_HEIGHT, p.scrollHeight + (p.offsetHeight - p.clientHeight))
-    const below = vh - r.bottom - GAP - MARGIN
-    const above = r.top - GAP - MARGIN
-    const up = natural > below && above > below
-    const room = Math.max(96, Math.min(MAX_HEIGHT, up ? above : below))
-    setPos({ left: r.left, width: r.width, maxHeight: room, ...(up ? { bottom: vh - r.top + GAP } : { top: r.bottom + GAP }) })
-  }
+  const place = usePopupPosition(open, wrap, panel, position, setPos, () => close())
   useLayoutEffect(() => {
     if (open) place()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, rows.length])
-
-  useEffect(() => {
-    if (!open) return
-    const onScroll = (e: Event) => {
-      if (panel.current && e.target instanceof Node && panel.current.contains(e.target)) return
-      place()
-    }
-    const onDown = (e: PointerEvent) => {
-      const n = e.target as Node
-      if (!panel.current?.contains(n) && !wrap.current?.contains(n)) close()
-    }
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', place)
-    document.addEventListener('pointerdown', onDown)
-    return () => {
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', place)
-      document.removeEventListener('pointerdown', onDown)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [open, rows.length, place])
 
   useEffect(() => {
     if (open && pos) document.getElementById(optId(active))?.scrollIntoView({ block: 'nearest' })

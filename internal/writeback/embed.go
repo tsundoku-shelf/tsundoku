@@ -79,23 +79,7 @@ func (w *Writer) bookEmbed(ctx context.Context, b *bookRow) (*media.Embed, error
 
 	if b.seriesID.Valid {
 		// Books have no genres of their own; the series' genres and tags describe them.
-		rows, err = w.DB.QueryContext(ctx, `SELECT kind, value FROM series_tags WHERE series_id = ? ORDER BY rowid`, b.seriesID.Int64)
-		if err != nil {
-			return nil, err
-		}
-		for rows.Next() {
-			var kind, v string
-			if err := rows.Scan(&kind, &v); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			if kind == "genre" {
-				e.Genres = append(e.Genres, v)
-			} else {
-				e.Tags = append(e.Tags, v)
-			}
-		}
-		if err := rows.Close(); err != nil {
+		if e.Genres, e.Tags, err = library.SeriesTags(ctx, w.DB, b.seriesID.Int64); err != nil {
 			return nil, err
 		}
 		if media.Format(b.format) == media.CBZ {

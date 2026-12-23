@@ -17,9 +17,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
@@ -349,7 +349,7 @@ func tableOf(t TargetType) string {
 	return "series"
 }
 
-func markSource(ctx context.Context, q queryer, t Target, field Field, provider, kind string) error {
+func markSource(ctx context.Context, q db.Queryer, t Target, field Field, provider, kind string) error {
 	_, err := q.ExecContext(ctx, `
 		INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (target_type, target_id, field) DO UPDATE SET provider = excluded.provider, kind = excluded.kind`,
@@ -357,34 +357,10 @@ func markSource(ctx context.Context, q queryer, t Target, field Field, provider,
 	return err
 }
 
-func dropSource(ctx context.Context, q queryer, t Target, field Field) error {
+func dropSource(ctx context.Context, q db.Queryer, t Target, field Field) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = ? AND target_id = ? AND field = ?`,
 		string(t.Type), t.ID, string(field))
 	return err
-}
-
-// inTx runs fn in a transaction. SQLite answers a write that races with another writer's commit with
-// SQLITE_BUSY at once (busy_timeout does not apply), so the whole transaction is tried again.
-func (s *Service) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
-	for attempt := 0; ; attempt++ {
-		tx, err := s.DB.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if err = fn(tx); err == nil {
-			err = tx.Commit()
-		} else {
-			tx.Rollback()
-		}
-		if err == nil || attempt >= 6 || !strings.Contains(err.Error(), "SQLITE_BUSY") {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Duration(attempt+1) * 40 * time.Millisecond):
-		}
-	}
 }
 
 // Edit applies a manual edit. Every field whose value differs from the current one becomes a manual
@@ -395,7 +371,7 @@ func (s *Service) Edit(ctx context.Context, t Target, p Patch) error {
 		return err
 	}
 	changed := false
-	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
+	if err := db.InTx(ctx, s.DB, func(tx *sql.Tx) (err error) {
 		changed, err = s.edit(ctx, tx, t, &p)
 		return err
 	}); err != nil {
@@ -550,7 +526,7 @@ func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
 		return bad("field", "unknown field %q", field)
 	}
 	var coverPath, origPath string
-	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath, &origPath) }); err != nil {
+	if err := db.InTx(ctx, s.DB, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath, &origPath) }); err != nil {
 		return err
 	}
 	if origPath != "" {
@@ -616,7 +592,7 @@ func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, 
 	return nil
 }
 
-func (s *Service) resetTitle(ctx context.Context, tx queryer, t Target) error {
+func (s *Service) resetTitle(ctx context.Context, tx db.Queryer, t Target) error {
 	var title string
 	if t.Type == TargetSeries {
 		var folder sql.NullString
@@ -649,7 +625,7 @@ func (s *Service) SetCoverImage(ctx context.Context, t Target, data []byte) erro
 	if err != nil {
 		return err
 	}
-	err = s.inTx(ctx, func(tx *sql.Tx) error { return s.storeCover(ctx, tx, t, c, "", KindManual) })
+	err = db.InTx(ctx, s.DB, func(tx *sql.Tx) error { return s.storeCover(ctx, tx, t, c, "", KindManual) })
 	if err == nil && t.Type == TargetBook { // the series cover is not part of any file
 		s.queueWriteback(ctx, t)
 	}
@@ -1117,7 +1093,7 @@ const maxCandidateVolumes = 500
 
 // preferredLanguage is the language (ISO 639-1) a series or book is in: its own language, else for a
 // series the most common language of its books; "" if unknown.
-func preferredLanguage(ctx context.Context, q queryer, info *targetInfo) string {
+func preferredLanguage(ctx context.Context, q db.Queryer, info *targetInfo) string {
 	if c := LanguageCode(info.Query.Language); c != "" {
 		return c
 	}

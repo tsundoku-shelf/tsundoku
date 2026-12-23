@@ -4,9 +4,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"unicode"
-
-	"golang.org/x/text/unicode/norm"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
@@ -39,23 +36,9 @@ type staffEntry struct {
 	} `json:"dateOfBirth"`
 }
 
-func fold(s string) string {
-	var sb strings.Builder
-	for _, r := range norm.NFD.String(s) {
-		switch {
-		case unicode.Is(unicode.Mn, r):
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			sb.WriteRune(unicode.ToLower(r))
-		default:
-			sb.WriteRune(' ')
-		}
-	}
-	return strings.Join(strings.Fields(sb.String()), " ")
-}
-
 // sameWords says a and b have the same words in any order ("Eiichiro Oda" and "Oda Eiichiro"; AniList writes either).
 func sameWords(a, b string) bool {
-	x, y := strings.Fields(fold(a)), strings.Fields(fold(b))
+	x, y := strings.Fields(metadata.FoldName(a)), strings.Fields(metadata.FoldName(b))
 	if len(x) == 0 || len(x) != len(y) {
 		return false
 	}
@@ -77,7 +60,7 @@ func sameWords(a, b string) bool {
 // FindPortrait implements metadata.PortraitProvider.
 func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*metadata.Portrait, error) {
 	name := strings.TrimSpace(q.Name)
-	if fold(name) == "" {
+	if metadata.FoldName(name) == "" {
 		return nil, metadata.ErrNotFound
 	}
 	var res struct {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
@@ -116,7 +117,7 @@ func (s *Service) Cleanup(ctx context.Context) (int, error) {
 			}
 			s.prune(it.path)
 		}
-		if err := s.exec(ctx, `UPDATE conversions SET backup_path = '' WHERE id = ?`, it.id); err != nil {
+		if err := db.Exec(ctx, s.DB, `UPDATE conversions SET backup_path = '' WHERE id = ?`, it.id); err != nil {
 			return n, err
 		}
 		n++
@@ -158,7 +159,7 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 		return nil, ErrReadOnly
 	}
 	if _, err := os.Stat(j.BackupPath); err != nil {
-		_ = s.exec(ctx, `UPDATE conversions SET backup_path = '' WHERE id = ?`, id)
+		_ = db.Exec(ctx, s.DB, `UPDATE conversions SET backup_path = '' WHERE id = ?`, id)
 		return nil, ErrNoBackup
 	}
 

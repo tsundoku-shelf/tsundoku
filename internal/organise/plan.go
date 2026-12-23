@@ -127,16 +127,11 @@ func (s *Service) loadLibrary(ctx context.Context, id int64) (libInfo, error) {
 		return l, err
 	}
 	l.Kind, l.Target, l.With, l.Without = library.Kind(kind), target.String, with.String, without.String
-	rows, err := s.DB.QueryContext(ctx, `SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, id)
+	paths, err := library.Roots(ctx, s.DB, id)
 	if err != nil {
 		return l, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return l, err
-		}
+	for _, p := range paths {
 		if abs, err := filepath.Abs(p); err == nil {
 			l.Roots = append(l.Roots, abs)
 		}
@@ -149,7 +144,7 @@ func (s *Service) loadLibrary(ctx context.Context, id int64) (libInfo, error) {
 			}
 		}
 	}
-	return l, rows.Err()
+	return l, nil
 }
 
 // bookRec is a book with what the templates need.

@@ -5,9 +5,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"unicode"
-
-	"golang.org/x/text/unicode/norm"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
@@ -21,20 +18,6 @@ type authorDoc struct {
 	Name      string `json:"name"`
 	BirthDate string `json:"birth_date"`
 	WorkCount int    `json:"work_count"`
-}
-
-func foldName(s string) string {
-	var sb strings.Builder
-	for _, r := range norm.NFD.String(s) {
-		switch {
-		case unicode.Is(unicode.Mn, r):
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			sb.WriteRune(unicode.ToLower(r))
-		default:
-			sb.WriteRune(' ')
-		}
-	}
-	return strings.Join(strings.Fields(sb.String()), " ")
 }
 
 func yearOfDate(s string) int {
@@ -54,7 +37,7 @@ func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*m
 	}
 	if id == "" {
 		name := strings.TrimSpace(q.Name)
-		if foldName(name) == "" {
+		if metadata.FoldName(name) == "" {
 			return nil, metadata.ErrNotFound
 		}
 		var res struct {
@@ -65,7 +48,7 @@ func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*m
 		}
 		var same []authorDoc
 		for _, d := range res.Docs {
-			if foldName(d.Name) == foldName(name) && reID.MatchString(idOf(d.Key)) {
+			if metadata.FoldName(d.Name) == metadata.FoldName(name) && reID.MatchString(idOf(d.Key)) {
 				same = append(same, d)
 			}
 		}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 )
 
@@ -400,11 +401,7 @@ func (s *Store) CreateClient(ctx context.Context, in ClientInput) (*ClientRecord
 	return s.Client(ctx, id)
 }
 
-type execer interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}
-
-func (s *Store) writeSecrets(ctx context.Context, x execer, id int64, in ClientInput) error {
+func (s *Store) writeSecrets(ctx context.Context, x db.Execer, id int64, in ClientInput) error {
 	if in.Password != "" {
 		if _, err := x.ExecContext(ctx, `UPDATE download_clients SET password = ? WHERE id = ?`, s.seal(in.Password, clientCtx(id, "password")), id); err != nil {
 			return err

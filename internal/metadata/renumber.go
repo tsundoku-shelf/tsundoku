@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 // Thresholds of the renumbering by title. A book is only moved to another volume number when its title
@@ -41,7 +43,7 @@ type renumberBook struct {
 // best volume ahead of the second by renumberMargin, one book per volume, and the target number not
 // held by a book that stays. Books with a generic title, a manually set or locked number, or a series
 // the person chose (series_manual) are never moved.
-func planRenumber(ctx context.Context, q queryer, seriesID int64, vols []knownVolume) ([]Renumbering, error) {
+func planRenumber(ctx context.Context, q db.Queryer, seriesID int64, vols []knownVolume) ([]Renumbering, error) {
 	if len(vols) == 0 {
 		return nil, nil
 	}
@@ -264,7 +266,7 @@ func bookTitleVariants(b renumberBook, names []string, volumes []float64) []stri
 // written by the provider (metadata_field_sources, kind provider): the scanner leaves such numbers
 // alone, and a later run may correct them again, but a person's choice (manual) is never replaced.
 // A book whose number or series changed since the plan is skipped. It returns the books moved.
-func applyRenumbering(ctx context.Context, tx queryer, seriesID int64, plan []Renumbering) ([]Renumbering, error) {
+func applyRenumbering(ctx context.Context, tx db.Queryer, seriesID int64, plan []Renumbering) ([]Renumbering, error) {
 	var done []Renumbering
 	for _, r := range plan {
 		res, err := tx.ExecContext(ctx, `
@@ -322,7 +324,7 @@ func (s *Service) renumberAfterLookup(ctx context.Context, seriesID int64) error
 }
 
 // loadKnownVolumes reads series_known_volumes.
-func loadKnownVolumes(ctx context.Context, q queryer, seriesID int64) ([]knownVolume, error) {
+func loadKnownVolumes(ctx context.Context, q db.Queryer, seriesID int64) ([]knownVolume, error) {
 	rows, err := q.QueryContext(ctx, `SELECT number, COALESCE(release_date, ''), COALESCE(provider, ''), COALESCE(title, ''), COALESCE(language, ''), COALESCE(author, '')
 		FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
 	if err != nil {

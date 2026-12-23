@@ -646,7 +646,7 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 			writeError(w, status, msg)
 			return
 		}
-		old, err := a.libraryPaths(ctx, id)
+		old, err := library.Roots(ctx, a.db, id)
 		if err != nil {
 			serverError(w, err)
 			return
@@ -721,24 +721,6 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, l)
-}
-
-// libraryPaths returns the folders of a library in order.
-func (a *libraryAPI) libraryPaths(ctx context.Context, id int64) ([]string, error) {
-	rows, err := a.db.QueryContext(ctx, `SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
 }
 
 func pathsOverlap(a, b string) bool {

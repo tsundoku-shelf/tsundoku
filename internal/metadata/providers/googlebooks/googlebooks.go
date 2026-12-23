@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -182,7 +183,7 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 			c.Authors = append(c.Authors, a.Name)
 		}
 		for _, id := range vol.VolumeInfo.IndustryIdentifiers {
-			if n := metadata.NormalizeISBN(id.Identifier); n != "" && !contains(c.ISBNs, n) {
+			if n := metadata.NormalizeISBN(id.Identifier); n != "" && !slices.Contains(c.ISBNs, n) {
 				c.ISBNs = append(c.ISBNs, n)
 			}
 		}
@@ -242,7 +243,7 @@ func (p *Provider) book(v *volume) *metadata.BookMetadata {
 	}
 	// Best image first; the smaller ones are fallbacks.
 	for _, size := range []string{"extraLarge", "large", "medium", "small", "thumbnail", "smallThumbnail"} {
-		if u := upgradeCover(vi.ImageLinks[size]); u != "" && !contains(b.CoverURLs, u) {
+		if u := upgradeCover(vi.ImageLinks[size]); u != "" && !slices.Contains(b.CoverURLs, u) {
 			b.CoverURLs = append(b.CoverURLs, u)
 		}
 	}
@@ -291,7 +292,7 @@ func categories(in []string) []string {
 	for _, c := range in {
 		for _, part := range strings.Split(c, "/") {
 			part = strings.TrimSpace(part)
-			if part == "" || strings.EqualFold(part, "general") || contains(out, part) {
+			if part == "" || strings.EqualFold(part, "general") || slices.Contains(out, part) {
 				continue
 			}
 			out = append(out, part)
@@ -302,13 +303,4 @@ func categories(in []string) []string {
 
 func quote(s string) string {
 	return `"` + strings.Join(strings.Fields(strings.NewReplacer(`"`, " ").Replace(s)), " ") + `"`
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

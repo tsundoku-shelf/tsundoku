@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -99,7 +100,7 @@ func (m manga) banner() string {
 func (p *Provider) FindBanner(ctx context.Context, q metadata.Query) (string, error) {
 	var titles []string
 	for _, t := range append([]string{q.Title}, q.AltTitles...) {
-		if t = strings.TrimSpace(t); t != "" && len(titles) < maxQueries && !contains(titles, t) {
+		if t = strings.TrimSpace(t); t != "" && len(titles) < maxQueries && !slices.Contains(titles, t) {
 			titles = append(titles, t)
 		}
 	}
@@ -181,15 +182,6 @@ func pick(list []manga, want []string) string {
 		}
 	}
 	return best
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // SearchSeries implements metadata.Provider: Kitsu only offers pictures.

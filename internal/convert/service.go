@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
@@ -228,7 +228,7 @@ func (s *Service) process(ctx context.Context, j *Job) {
 	// A job interrupted by shutdown is not a failure: it goes back in the queue.
 	bg := context.WithoutCancel(ctx)
 	if err != nil && ctx.Err() != nil {
-		_ = s.exec(bg, `UPDATE conversions SET status = 'queued', started_at = NULL WHERE id = ? AND status = 'running'`, j.ID)
+		_ = db.Exec(bg, s.DB, `UPDATE conversions SET status = 'queued', started_at = NULL WHERE id = ? AND status = 'running'`, j.ID)
 		return
 	}
 	if err != nil {
@@ -237,25 +237,10 @@ func (s *Service) process(ctx context.Context, j *Job) {
 		if len(msg) > 4000 {
 			msg = msg[:4000]
 		}
-		if e := s.exec(bg, `UPDATE conversions SET status = 'failed', error = ?, finished_at = ? WHERE id = ?`, msg, s.stamp(), j.ID); e != nil {
+		if e := db.Exec(bg, s.DB, `UPDATE conversions SET status = 'failed', error = ?, finished_at = ? WHERE id = ?`, msg, s.stamp(), j.ID); e != nil {
 			log.Error("recording a failed conversion failed", "err", e)
 		}
 		return
 	}
 	log.Info("conversion finished")
-}
-
-// exec runs a write, trying again when the database is busy.
-func (s *Service) exec(ctx context.Context, q string, args ...any) error {
-	for attempt := 0; ; attempt++ {
-		_, err := s.DB.ExecContext(ctx, q, args...)
-		if err == nil || attempt >= 6 || !strings.Contains(err.Error(), "SQLITE_BUSY") {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Duration(attempt+1) * 40 * time.Millisecond):
-		}
-	}
 }

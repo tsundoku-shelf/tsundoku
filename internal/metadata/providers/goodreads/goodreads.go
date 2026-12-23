@@ -20,6 +20,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -433,7 +434,7 @@ func fromApollo(doc *html.Node, id string) *metadata.BookMetadata {
 		}
 	}
 	for _, g := range bk.BookGenres {
-		if n := strings.TrimSpace(g.Genre.Name); n != "" && !contains(b.Genres, n) && len(b.Genres) < maxGenres {
+		if n := strings.TrimSpace(g.Genre.Name); n != "" && !slices.Contains(b.Genres, n) && len(b.Genres) < maxGenres {
 			b.Genres = append(b.Genres, n)
 		}
 	}
@@ -565,13 +566,4 @@ func dedupePeople(in []metadata.Person) []metadata.Person {
 		}
 	}
 	return out
-}
-
-func contains(s []string, v string) bool {
-	for _, x := range s {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }

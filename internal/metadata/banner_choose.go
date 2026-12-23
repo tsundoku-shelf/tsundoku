@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 // The manual choice of the series picture: the editor asks the providers that know wide pictures for offers, shows
@@ -300,7 +302,7 @@ func (s *Service) ChooseBanner(ctx context.Context, seriesID int64, provider, to
 }
 
 // loadAltTitles reads the other titles of a series (the original and the alternative ones) for the title search.
-func loadAltTitles(ctx context.Context, db queryer, seriesID int64) []string {
+func loadAltTitles(ctx context.Context, db db.Queryer, seriesID int64) []string {
 	var orig, alt sql.NullString
 	if err := db.QueryRowContext(ctx, `SELECT original_title, alt_titles FROM series WHERE id = ?`, seriesID).Scan(&orig, &alt); err != nil {
 		return nil

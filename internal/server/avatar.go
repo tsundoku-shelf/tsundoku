@@ -42,42 +42,8 @@ func removeAvatarFile(dataDir string, id int64) {
 // uploadAvatar takes a PNG, JPEG or WebP image (multipart field "file"), crops it to a square and
 // stores it as a 256 x 256 PNG. Re-encoding drops all metadata and anything hidden in the file.
 func (a *authAPI) uploadAvatar(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, avatarMaxBytes+(64<<10))
-	mr, err := r.MultipartReader()
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "expected a multipart upload")
-		return
-	}
-	var data []byte
-	for {
-		part, err := mr.NextPart()
-		if err != nil {
-			if tooLarge(err) {
-				writeError(w, http.StatusRequestEntityTooLarge, "the image is larger than 5 MB")
-				return
-			}
-			break
-		}
-		if part.FormName() != "file" {
-			continue
-		}
-		data, err = io.ReadAll(io.LimitReader(part, avatarMaxBytes+1))
-		if err != nil {
-			if tooLarge(err) {
-				writeError(w, http.StatusRequestEntityTooLarge, "the image is larger than 5 MB")
-				return
-			}
-			writeError(w, http.StatusBadRequest, "invalid upload")
-			return
-		}
-		break
-	}
-	if data == nil {
-		writeError(w, http.StatusBadRequest, `the upload needs a "file" part`)
-		return
-	}
-	if len(data) > avatarMaxBytes {
-		writeError(w, http.StatusRequestEntityTooLarge, "the image is larger than 5 MB")
+	data, ok := readImageUpload(w, r, avatarMaxBytes)
+	if !ok {
 		return
 	}
 	out, err := renderAvatar(data)
@@ -101,11 +67,6 @@ func (a *authAPI) uploadAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"user": u})
-}
-
-func tooLarge(err error) bool {
-	var mb *http.MaxBytesError
-	return errors.As(err, &mb)
 }
 
 // renderAvatar decodes the upload (PNG, JPEG or WebP only), crops the centre square and scales it.

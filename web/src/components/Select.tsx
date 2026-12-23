@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { naturalHeight, POPUP_MARGIN, popupLeft, popupPlacement, usePopupPosition, type PopupPlacement } from '../lib/usePopupPosition'
 import { useBackClose } from './useBackClose'
 
 export type SelectOption = {
@@ -30,11 +31,18 @@ type Props = {
   'aria-invalid'?: boolean
 }
 
-const MARGIN = 8
-const GAP = 6
 const MAX_HEIGHT = 320
 
-type Pos = { left: number; top?: number; bottom?: number; minWidth: number; maxWidth: number; maxHeight: number; above: boolean }
+type Pos = PopupPlacement & { left: number; minWidth: number; maxWidth: number }
+
+/** As wide as the content but at least as the trigger, kept inside the viewport. */
+function position(r: DOMRect, p: HTMLElement): Pos {
+  const vw = document.documentElement.clientWidth
+  const placement = popupPlacement(r, naturalHeight(p), window.innerHeight, { minHeight: 96, maxHeight: MAX_HEIGHT })
+  const maxWidth = vw - 2 * POPUP_MARGIN
+  const width = Math.min(Math.max(p.offsetWidth, r.width), maxWidth)
+  return { ...placement, left: popupLeft(r.left, width, vw), minWidth: Math.min(r.width, maxWidth), maxWidth }
+}
 
 function Chevron() {
   return (
@@ -91,48 +99,10 @@ export function Select({ value, onChange, options, id, disabled, size = 'field',
 
   useBackClose(open, () => close())
 
-  const place = useCallback(() => {
-    const t = trigger.current
-    const p = panel.current
-    if (!t || !p) return
-    const r = t.getBoundingClientRect()
-    const vw = document.documentElement.clientWidth
-    const vh = window.innerHeight
-    // Natural height: content plus the border (scrollHeight leaves it out).
-    const natural = Math.min(MAX_HEIGHT, p.scrollHeight + (p.offsetHeight - p.clientHeight))
-    const below = vh - r.bottom - GAP - MARGIN
-    const above = r.top - GAP - MARGIN
-    const up = natural > below && above > below
-    const room = Math.max(96, Math.min(MAX_HEIGHT, up ? above : below))
-    const maxWidth = vw - 2 * MARGIN
-    const width = Math.min(Math.max(p.offsetWidth, r.width), maxWidth)
-    const left = Math.min(Math.max(r.left, MARGIN), Math.max(MARGIN, vw - MARGIN - width))
-    setPos({ left, minWidth: Math.min(r.width, maxWidth), maxWidth, maxHeight: room, above: up, ...(up ? { bottom: vh - r.top + GAP } : { top: r.bottom + GAP }) })
-  }, [])
-
+  const place = usePopupPosition(open, trigger, panel, position, setPos, close)
   useLayoutEffect(() => {
     if (open) place()
   }, [open, options, place])
-
-  useEffect(() => {
-    if (!open) return
-    const onScroll = (e: Event) => {
-      if (panel.current && e.target instanceof Node && panel.current.contains(e.target)) return
-      place()
-    }
-    const onDown = (e: PointerEvent) => {
-      const n = e.target as Node
-      if (!panel.current?.contains(n) && !trigger.current?.contains(n)) close()
-    }
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', place)
-    document.addEventListener('pointerdown', onDown)
-    return () => {
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', place)
-      document.removeEventListener('pointerdown', onDown)
-    }
-  }, [open, place, close])
 
   // Keep the active option in view.
   useEffect(() => {

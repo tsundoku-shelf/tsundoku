@@ -334,24 +334,6 @@ export const repeatBody = (r: RequestItem) => ({
   series_id: r.series_id,
 })
 
-/** "3 hours ago" in the UI language. */
-export function relativeTime(iso: string, lang: string, now = Date.now()): string {
-  const secs = Math.round((new Date(iso).getTime() - now) / 1000)
-  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
-  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 31536000],
-    ['month', 2592000],
-    ['week', 604800],
-    ['day', 86400],
-    ['hour', 3600],
-    ['minute', 60],
-  ]
-  for (const [unit, size] of steps) {
-    if (Math.abs(secs) >= size) return rtf.format(Math.round(secs / size), unit)
-  }
-  return rtf.format(0, 'second')
-}
-
 // ---------- Missing volumes and watched series (stage 5) ----------
 
 /** GET /series/{id}/volumes-status */
@@ -402,9 +384,6 @@ export type WatchedSeries = {
 }
 
 export const watchedKey = ['requests', 'watched'] as const
-
-/** The statuses of a requested volume that change by themselves, so the page keeps asking. */
-export const isActiveVolume = (s: RequestStatus) => s === 'approved' || s === 'searching' || s === 'downloading' || s === 'importing'
 
 /**
  * A release date as the UI shows it: "6 Jan." (the year too when it is not this one), "Mar 2027" for a month, "2027"

@@ -7,8 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
@@ -40,6 +44,23 @@ type Portrait struct {
 // and must not guess: an ambiguous name is "none".
 type PortraitProvider interface {
 	FindPortrait(ctx context.Context, q AuthorQuery) (*Portrait, error)
+}
+
+// FoldName makes the names of people comparable for portrait lookups: lower case, no accents or punctuation, one
+// space between words. It decides whether an entry of a provider is the author (a wrong face is worse than none),
+// so it is stricter than the folding of titles.
+func FoldName(s string) string {
+	var sb strings.Builder
+	for _, r := range norm.NFD.String(s) {
+		switch {
+		case unicode.Is(unicode.Mn, r):
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			sb.WriteRune(unicode.ToLower(r))
+		default:
+			sb.WriteRune(' ')
+		}
+	}
+	return strings.Join(strings.Fields(sb.String()), " ")
 }
 
 // Portrait lookups are remembered for this long before a library refresh asks again.

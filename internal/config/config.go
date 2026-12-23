@@ -176,49 +176,14 @@ func FromEnv() (Config, error) {
 		return cfg, err
 	}
 
-	for _, l := range dictionary.Languages {
-		name := "TSUNDOKU_DICTIONARY_URL_" + strings.ToUpper(l.Code)
-		v := strings.TrimSpace(os.Getenv(name))
-		if v == "" {
-			continue
-		}
-		if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") && !strings.HasPrefix(v, "file://") {
-			return cfg, fmt.Errorf("%s: want an http(s) or file:// URL, got %q", name, v)
-		}
-		if cfg.DictionaryURLs == nil {
-			cfg.DictionaryURLs = map[string]string{}
-		}
-		cfg.DictionaryURLs[l.Code] = v
+	if cfg.DictionaryURLs, err = languageURLs("TSUNDOKU_DICTIONARY_URL_"); err != nil {
+		return cfg, err
 	}
-
-	for _, l := range dictionary.Languages {
-		name := "TSUNDOKU_WORDFREQ_URL_" + strings.ToUpper(l.Code)
-		v := strings.TrimSpace(os.Getenv(name))
-		if v == "" {
-			continue
-		}
-		if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") && !strings.HasPrefix(v, "file://") {
-			return cfg, fmt.Errorf("%s: want an http(s) or file:// URL, got %q", name, v)
-		}
-		if cfg.WordfreqURLs == nil {
-			cfg.WordfreqURLs = map[string]string{}
-		}
-		cfg.WordfreqURLs[l.Code] = v
+	if cfg.WordfreqURLs, err = languageURLs("TSUNDOKU_WORDFREQ_URL_"); err != nil {
+		return cfg, err
 	}
-
-	for _, l := range dictionary.Languages {
-		name := "TSUNDOKU_HINTS_URL_" + strings.ToUpper(l.Code)
-		v := strings.TrimSpace(os.Getenv(name))
-		if v == "" {
-			continue
-		}
-		if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") && !strings.HasPrefix(v, "file://") {
-			return cfg, fmt.Errorf("%s: want an http(s) or file:// URL, got %q", name, v)
-		}
-		if cfg.HintsURLs == nil {
-			cfg.HintsURLs = map[string]string{}
-		}
-		cfg.HintsURLs[l.Code] = v
+	if cfg.HintsURLs, err = languageURLs("TSUNDOKU_HINTS_URL_"); err != nil {
+		return cfg, err
 	}
 
 	iv := getenv("TSUNDOKU_SCAN_INTERVAL", "1h")
@@ -231,6 +196,27 @@ func FromEnv() (Config, error) {
 	}
 	cfg.ScanInterval = d
 	return cfg, nil
+}
+
+// languageURLs reads the variables prefix + language code (e.g. prefix + "DE") of the dictionary languages; nil if
+// none is set.
+func languageURLs(prefix string) (map[string]string, error) {
+	var urls map[string]string
+	for _, l := range dictionary.Languages {
+		name := prefix + strings.ToUpper(l.Code)
+		v := strings.TrimSpace(os.Getenv(name))
+		if v == "" {
+			continue
+		}
+		if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") && !strings.HasPrefix(v, "file://") {
+			return nil, fmt.Errorf("%s: want an http(s) or file:// URL, got %q", name, v)
+		}
+		if urls == nil {
+			urls = map[string]string{}
+		}
+		urls[l.Code] = v
+	}
+	return urls, nil
 }
 
 var (

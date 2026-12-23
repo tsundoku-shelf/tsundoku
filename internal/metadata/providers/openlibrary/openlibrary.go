@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -276,7 +277,7 @@ func (p *Provider) search(ctx context.Context, q metadata.Query, author string) 
 			c.Language = metadata.LanguageCode(d.Language[0])
 		}
 		for _, isbn := range d.ISBN {
-			if n := metadata.NormalizeISBN(isbn); n != "" && len(c.ISBNs) < 5 && !contains(c.ISBNs, n) {
+			if n := metadata.NormalizeISBN(isbn); n != "" && len(c.ISBNs) < 5 && !slices.Contains(c.ISBNs, n) {
 				c.ISBNs = append(c.ISBNs, n)
 			}
 		}
@@ -355,7 +356,7 @@ func (p *Provider) GetBook(ctx context.Context, id string) (*metadata.BookMetada
 	}
 	for _, c := range append(append([]int{}, ed.Covers...), w.Covers...) {
 		if c > 0 {
-			if u := p.coverID(c); !contains(b.CoverURLs, u) {
+			if u := p.coverID(c); !slices.Contains(b.CoverURLs, u) {
 				b.CoverURLs = append(b.CoverURLs, u)
 			}
 		}
@@ -433,7 +434,7 @@ subject:
 				continue subject
 			}
 		}
-		if contains(out, strings.TrimSpace(s)) {
+		if slices.Contains(out, strings.TrimSpace(s)) {
 			continue
 		}
 		out = append(out, strings.TrimSpace(s))
@@ -459,13 +460,4 @@ func atoi(s string) int {
 	}
 	n, _ := strconv.Atoi(s[:4])
 	return n
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { api, type Library, type MediaKind } from '../api'
 import { ConvertIcon, PencilIcon, TickIcon } from '../components/icons'
 import { errorText } from '../lib/errors'
+import { parseTime, relativeTimeOrDate } from '../lib/relativeTime'
 import { LibrarySheet } from './LibrarySheet'
 import { OrganiseSheet } from './OrganiseSheet'
 import { AlertIcon, FolderIcon, KindIcon, ModeIcon, RescanIcon, ShieldOkIcon, TrashIcon } from '../components/libraryIcons'
@@ -143,24 +144,6 @@ function PlusIcon() {
   )
 }
 
-/** SQLite-style timestamps ("2026-01-02 03:04:05") are UTC without a zone. */
-function parseTime(s: string): Date {
-  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T') + 'Z')
-}
-
-function relative(date: Date, at: number, lang: string, justNow: string): string {
-  const secs = (date.getTime() - at) / 1000
-  if (Math.abs(secs) < 45) return justNow
-  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
-  const mins = Math.round(secs / 60)
-  if (Math.abs(mins) < 60) return rtf.format(mins, 'minute')
-  const hours = Math.round(secs / 3600)
-  if (Math.abs(hours) < 24) return rtf.format(hours, 'hour')
-  const days = Math.round(secs / 86400)
-  if (Math.abs(days) < 8) return rtf.format(days, 'day')
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(date)
-}
-
 function OrganiseIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -283,7 +266,7 @@ function LibraryCard({ library: l, index, at, onScan, onEdit, onOrganise, onDupl
               {scan?.error ? (
                 <span className="lb-failed">{t('libraries.scan.failed', { error: scan.error })}</span>
               ) : (
-                <span>{l.last_scan_at ? t('libraries.scan.last', { when: relative(parseTime(l.last_scan_at), at, i18n.language, t('libraries.scan.now')) }) : t('libraries.scan.never')}</span>
+                <span>{l.last_scan_at ? t('libraries.scan.last', { when: relativeTimeOrDate(parseTime(l.last_scan_at), at, i18n.language, t('libraries.scan.now')) }) : t('libraries.scan.never')}</span>
               )}
               {added > 0 && <span className="lb-new">{t('libraries.scan.added', { count: added })}</span>}
             </>
