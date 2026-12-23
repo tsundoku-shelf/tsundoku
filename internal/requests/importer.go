@@ -336,7 +336,7 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 	// New files go next to the series: into its folder, in whichever folder of the library that is.
 	var folder string
 	if si != nil && si.LibraryID == lib.ID && si.Folder != "" {
-		paths, err := s.Store.libraryPaths(ctx, lib.ID)
+		paths, err := library.Roots(ctx, s.Store.DB, lib.ID)
 		if err != nil {
 			return nil, transient("reading the libraries failed: %v", err)
 		}

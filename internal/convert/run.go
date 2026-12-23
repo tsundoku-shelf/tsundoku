@@ -47,22 +47,13 @@ func (s *Service) loadLibrary(ctx context.Context, q interface {
 		return nil, err
 	}
 	l.kind = library.Kind(kind)
-	rows, err := q.QueryContext(ctx, `SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, id)
-	if err != nil {
+	if l.roots, err = library.Roots(ctx, q, id); err != nil {
 		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
-		l.roots = append(l.roots, p)
 	}
 	if len(l.roots) == 0 {
 		l.roots = []string{root}
 	}
-	return l, rows.Err()
+	return l, nil
 }
 
 // rootOf returns the library folder that holds p.

@@ -324,23 +324,15 @@ func (s *BookService) Delete(ctx context.Context, bookID int64) (*DeleteResult, 
 }
 
 func (s *BookService) roots(ctx context.Context, libID int64) ([]string, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, libID)
+	paths, err := Roots(ctx, s.DB, libID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
+	for _, p := range paths {
 		if abs, err := filepath.Abs(p); err == nil {
 			out = append(out, abs)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if len(out) == 0 {
 		var p string

@@ -414,20 +414,8 @@ func (m *Manager) loadLibrary(id int64) (Library, error) {
 		return lib, err
 	}
 	lib.Kind = Kind(kind)
-	rows, err := m.Scanner.DB.QueryContext(m.ctx,
-		`SELECT path FROM library_paths WHERE library_id = ? ORDER BY position, id`, id)
-	if err != nil {
-		return lib, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return lib, err
-		}
-		lib.Roots = append(lib.Roots, p)
-	}
-	return lib, rows.Err()
+	lib.Roots, err = Roots(m.ctx, m.Scanner.DB, id)
+	return lib, err
 }
 
 // ErrLibraryNotFound is returned for unknown library IDs.
