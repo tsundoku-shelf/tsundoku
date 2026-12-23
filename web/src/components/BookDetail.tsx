@@ -135,7 +135,7 @@ export function BookDetail({
   if (book.publisher) facts.push({ key: 'publisher', label: t('book.fact.publisher'), value: book.publisher })
   const released = book.release_date ? formatRelease(book.release_date, lang) : book.year ? String(book.year) : ''
   if (released) facts.push({ key: 'released', label: t('book.fact.released'), value: released })
-  if (book.page_count) facts.push({ key: 'pages', label: t('book.fact.pages'), value: String(book.page_count) })
+  if (book.page_count) facts.push({ key: 'pages', label: t('book.fact.pages'), value: book.page_count_estimated ? t('book.fact.pagesEstimate', { count: book.page_count }) : String(book.page_count) })
   if (book.format) facts.push({ key: 'format', label: t('book.fact.format'), value: book.format.toUpperCase() })
   if (book.size_bytes) facts.push({ key: 'size', label: t('book.fact.size'), value: formatSize(book.size_bytes, lang) })
   if (book.isbn) facts.push({ key: 'isbn', label: t('book.fact.isbn'), value: book.isbn })

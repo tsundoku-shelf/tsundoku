@@ -240,7 +240,11 @@ func Fingerprint(m *Meta) string {
 	}
 	w("|")
 	w(strconv.FormatBool(m.RightToLeft))
-	w(strconv.Itoa(m.PageCount))
+	pages := m.PageCount
+	if m.BookPages {
+		pages = 0
+	}
+	w(strconv.Itoa(pages))
 	cs := sha1.Sum(m.Cover)
 	w(hex.EncodeToString(cs[:]))
 	return hex.EncodeToString(h.Sum(nil))

@@ -1,6 +1,10 @@
 package db
 
 import (
+	"database/sql"
+	"io/fs"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -166,5 +170,63 @@ func TestIDHighWaterMigration(t *testing.T) {
 	}
 	if got := hw("books"); got != 20 {
 		t.Errorf("books high water after insert/delete = %d, want 20", got)
+	}
+}
+
+func TestPageCountSourceMigration(t *testing.T) {
+	dir := t.TempDir()
+	// The database as it was before the migration.
+	conn, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "tsundoku.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := conn.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`CREATE TABLE schema_migrations (name TEXT PRIMARY KEY)`)
+	for _, f := range files {
+		if strings.Compare(f, "migrations/0044") >= 0 {
+			break
+		}
+		body, err := migrations.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		exec(string(body))
+		exec(`INSERT INTO schema_migrations (name) VALUES ('` + f + `')`)
+	}
+	exec(`INSERT INTO libraries (id, name, root_path, kind) VALUES (1, 'A', '/a', 'book')`)
+	exec(`INSERT INTO books (id, library_id, path, format, title, size_bytes, page_count) VALUES
+		(1, 1, '/a/1.cbz', 'cbz', '1', 1, 10), (2, 1, '/a/2.pdf', 'pdf', '2', 1, 20), (3, 1, '/a/3.cbz', 'cbz', '3', 1, 30),
+		(4, 1, '/a/4.epub', 'epub', '4', 1, 40), (5, 1, '/a/5.cbr', 'cbr', '5', 1, NULL)`)
+	exec(`INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES
+		('book', 3, 'page_count', 'ol', 'provider'), ('book', 4, 'page_count', '', 'manual'), ('book', 4, 'isbn', '', 'manual')`)
+	exec(`INSERT INTO book_locked_fields (book_id, field) VALUES (1, 'pages'), (4, 'page_count'), (4, 'title')`)
+	conn.Close()
+
+	conn, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for q, want := range map[string]string{
+		`SELECT group_concat(id || ':' || COALESCE(page_count, '-') || ':' || COALESCE(page_count_source, '-'), ' ') FROM (SELECT * FROM books ORDER BY id)`: "1:10:file 2:20:file 3:30:- 4:40:- 5:-:-",
+		`SELECT group_concat(field) FROM metadata_field_sources`: "isbn",
+		`SELECT group_concat(field) FROM book_locked_fields`:     "title",
+	} {
+		var got string
+		if err := conn.QueryRow(q).Scan(&got); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", q, got, want)
+		}
 	}
 }

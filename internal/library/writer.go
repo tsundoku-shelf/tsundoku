@@ -299,10 +299,7 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 	if year == 0 {
 		year = it.pi.Year
 	}
-	var pages any
-	if m.PageCount > 0 {
-		pages = m.PageCount
-	}
+	pages, pagesSource := PageColumns(m, it.err)
 	var scanErr any
 	if it.err != nil {
 		scanErr = it.err.Error()
@@ -315,12 +312,12 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 
 	if it.bookID == 0 {
 		err = w.tx.QueryRowContext(ctx, `
-			INSERT INTO books (id, library_id, series_id, path, format, title, number, page_count, size_bytes,
-			                   file_hash, mtime, summary, year, release_date, publisher, language, isbn,
+			INSERT INTO books (id, library_id, series_id, path, format, title, number, page_count, page_count_source,
+			                   size_bytes, file_hash, mtime, summary, year, release_date, publisher, language, isbn,
 			                   age_rating, has_cover, scan_error)
-			VALUES (`+db.NextBookID+`, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			VALUES (`+db.NextBookID+`, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING id`,
-			w.lib.ID, series, it.path, format, title, number, pages, it.size,
+			w.lib.ID, series, it.path, format, title, number, pages, pagesSource, it.size,
 			nullStr(it.hash), it.mtime, nullStr(m.Summary), nullInt(year), nullStr(m.ReleaseDate),
 			nullStr(m.Publisher), nullStr(m.Language), nullStr(m.ISBN), nullStr(m.AgeRating),
 			hasCover, scanErr,
@@ -328,12 +325,12 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 	} else {
 		_, err = w.tx.ExecContext(ctx, `
 			UPDATE books SET series_id = ?, path = ?, format = ?, title = ?, number = ?, page_count = ?,
-			       size_bytes = ?, file_hash = ?, mtime = ?, summary = ?, year = ?, release_date = ?,
+			       page_count_source = ?, size_bytes = ?, file_hash = ?, mtime = ?, summary = ?, year = ?, release_date = ?,
 			       publisher = ?, language = ?, isbn = ?, age_rating = ?, has_cover = ?, scan_error = ?,
 			       cover_url = NULL, metadata_refreshed_at = NULL, updated_at = datetime('now'),
 			       writeback_fp = NULL, writeback_spec = NULL, duplicate_cover = NULL
 			WHERE id = ?`,
-			series, it.path, format, title, number, pages, it.size,
+			series, it.path, format, title, number, pages, pagesSource, it.size,
 			nullStr(it.hash), it.mtime, nullStr(m.Summary), nullInt(year), nullStr(m.ReleaseDate),
 			nullStr(m.Publisher), nullStr(m.Language), nullStr(m.ISBN), nullStr(m.AgeRating),
 			hasCover, scanErr, it.bookID,

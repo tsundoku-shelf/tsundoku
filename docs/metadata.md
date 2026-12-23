@@ -698,7 +698,7 @@ It uses:
 `GET {p}/field-search?field=<field>&q=<text>[&provider=<id>]`. Searchable fields are, for series,
 `summary`, `original_title`, `alt_titles`, `publisher`, `year`, `status`, `total_volumes`, `genres`,
 `tags`, `authors`, `age_rating`, `language`, and for books `summary`, `publisher`, `release_date`,
-`year`, `isbn`, `page_count`, `authors`, `age_rating`, `language` (others: 400). All enabled providers
+`year`, `isbn`, `authors`, `age_rating`, `language` (others: 400). All enabled providers
 that can search for the type (or only `provider`) are asked in parallel, each through its rate-limited
 client, within 25 s overall; per-provider errors are collected in `failed`. The search and the scoring
 are those of the manual search (`searchQuery`, `searchProvider`), so scores are comparable. Per provider
@@ -796,10 +796,14 @@ which is how a provider that moves up in the priority list takes over. When the 
 changed file or `series.nfo`, it deletes the rows of the fields it sets, so those values become local
 again, and marks the entry for a new lookup. Fields: `title`, `sort_title`, `original_title`,
 `alt_titles`, `summary`, `publisher`, `release_date`, `year`, `language`, `genres`, `tags`,
-`age_rating`, `status`, `total_volumes`, `authors`, `cover`, `isbn`, `page_count`, `number`.
+`age_rating`, `status`, `total_volumes`, `authors`, `cover`, `isbn`, `number`.
+
+The page count is not a metadata field: it is read from the file (see
+[Page count](scanning.md#page-count)) and cannot be edited, locked, picked or searched. The page count a
+provider reports is only shown on search hits and used to recognise the edition.
 
 Series metadata can list volumes. Volumes of the series are matched by number and get ISBN, release
-date, page count and cover under the same rules.
+date and cover under the same rules.
 
 **Covers** are downloaded through the provider's rate-limited client, scaled to the usual thumbnail
 size and stored next to the others in `covers/`. A cover is only fetched if the entry has none (a
@@ -888,7 +892,7 @@ Admin and librarian (only for libraries they may see; others answer 404):
 | `GET /api/v1/series/{id}/metadata/matches`, `GET /api/v1/books/{id}/metadata/matches` | stored matches of one entry |
 | `POST /api/v1/series/{id}/metadata/match`, `POST /api/v1/books/{id}/metadata/match` | `{"provider", "action": "confirm" \| "set" \| "reject", "external_id"}`: `confirm` accepts a stored candidate, `set` any ID entered by hand, `reject` says none fits; with an empty `provider` it rejects the pending suggestions of every provider of the entry. Confirming and setting also drop the other providers' pending suggestions and queue a refresh that applies the metadata |
 | `GET /api/v1/series/{id}/metadata`, `GET /api/v1/books/{id}/metadata` | `values`, `origins` (`file`, `nfo`, `manual` or provider ID, only for fields with a value), `locked`, `fields`, `roles`, `search_providers`, `cover_url` |
-| `PATCH` the same | edit fields (`title`, `sort_title`, `original_title`, `alt_titles`, `summary`, `publisher`, `year`, `language`, `status`, `total_volumes`, `age_rating`, `reading_direction`, `genres`, `tags`, `authors` [`{name, role}`] for series; `title`, `number` (null clears), `isbn`, `release_date`, `page_count`, ... for books) and `"locked": {"field": true\|false}`; 400 with `error` and `field` if invalid; answers like GET |
+| `PATCH` the same | edit fields (`title`, `sort_title`, `original_title`, `alt_titles`, `summary`, `publisher`, `year`, `language`, `status`, `total_volumes`, `age_rating`, `reading_direction`, `genres`, `tags`, `authors` [`{name, role}`] for series; `title`, `number` (null clears), `isbn`, `release_date`, ... for books) and `"locked": {"field": true\|false}`; 400 with `error` and `field` if invalid; answers like GET |
 | `POST .../metadata/reset/{field}` | drop the value (see above), queue a refresh; answers like GET |
 | `GET .../metadata/search?provider=&q=` | live search; `{"items": [candidates with score, cover_url, cover_proxy, year, authors, summary]}`; 503 if the provider is busy, 502 if it failed |
 | `GET .../metadata/candidate-cover?provider=&url=` | the image of a candidate through the provider's client |

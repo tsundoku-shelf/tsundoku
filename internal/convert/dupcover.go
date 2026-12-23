@@ -527,12 +527,12 @@ func (s *Service) swapDup(ctx context.Context, t *task, pr *media.Prepared, form
 // the file, the thumbnail and its colour.
 func (s *Service) refreshAfterRewrite(ctx context.Context, bookID int64, path string, format media.Format) {
 	ctx = context.WithoutCancel(ctx)
-	m, _ := media.Read(path, format)
+	m, err := media.Read(path, format)
 	if m == nil {
 		return
 	}
-	if m.PageCount > 0 {
-		_ = s.exec(ctx, `UPDATE books SET page_count = ? WHERE id = ?`, m.PageCount, bookID)
+	if pages, source := library.PageColumns(m, err); source != nil {
+		_ = s.exec(ctx, `UPDATE books SET page_count = ?, page_count_source = ? WHERE id = ?`, pages, source, bookID)
 	}
 	var coverURL sql.NullString
 	if err := s.DB.QueryRowContext(ctx, `SELECT cover_url FROM books WHERE id = ?`, bookID).Scan(&coverURL); err != nil || coverURL.Valid {

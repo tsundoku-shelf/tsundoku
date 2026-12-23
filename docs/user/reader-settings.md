@@ -51,7 +51,7 @@ For EPUB, MOBI and AZW3. The settings appear in this order.
 | **View** | **Pages** or **Scroll** |
 | **Columns** | **Automatic**, **One** or **Two** (wide screens, in the **Pages** view). Narrow screens always show one column. |
 | **Page turning** | See [Page turning](#page-turning) |
-| **Status line** | What is shown at the foot of the page: **Page**, **Percent**, **Time left** or **Off** |
+| **Status line** | What is shown at the foot of the page: **Page**, **Percent**, **Time left** or **Off**. In the **Scroll** view it is a slim bar with the percentage or the time left below the text; **Off** hides it. |
 | **Hint at the gutter** | Draws the spine and page edges of a book (when two columns are shown) |
 | **Justified text** | An even right edge, like in print (on by default) |
 | **Hyphenation** | Splits long words at the line end (on by default) |
@@ -79,7 +79,7 @@ For CBZ, CBR and CB7, and for PDFs (with the differences below).
 
 ![Reader settings for a comic](../screenshots/reader-comic-paper.png)
 
-With **Vertical** reading the pages are stacked without gaps and you scroll. The settings for pages, fit, page turning, cover and spine are then hidden.
+With **Vertical** reading the pages are stacked without gaps and you scroll. The settings for pages, fit, page turning, cover and spine are then hidden. A slim bar with the percentage below the pages fills as you scroll.
 
 On a phone the **View** sheet has the reading direction, **Two-page art in portrait**, page turning and background; the others apply on wide screens.
 

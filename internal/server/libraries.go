@@ -1067,23 +1067,25 @@ func (a *libraryAPI) listSeries(w http.ResponseWriter, r *http.Request) {
 }
 
 type bookJSON struct {
-	ID          int64    `json:"id"`
-	LibraryID   int64    `json:"library_id"`
-	SeriesID    *int64   `json:"series_id"`
-	Title       string   `json:"title"`
-	Number      *float64 `json:"number"`
-	Format      string   `json:"format"`
-	PageCount   *int     `json:"page_count"`
-	SizeBytes   int64    `json:"size_bytes"`
-	Year        *int     `json:"year"`
-	ReleaseDate *string  `json:"release_date"`
-	Publisher   *string  `json:"publisher"`
-	Language    *string  `json:"language"`
-	ISBN        *string  `json:"isbn"`
-	Summary     *string  `json:"summary,omitempty"`
-	Path        string   `json:"path,omitempty"` // librarians and admins only
-	ScanError   *string  `json:"scan_error,omitempty"`
-	CoverURL    string   `json:"cover_url"`
+	ID        int64    `json:"id"`
+	LibraryID int64    `json:"library_id"`
+	SeriesID  *int64   `json:"series_id"`
+	Title     string   `json:"title"`
+	Number    *float64 `json:"number"`
+	Format    string   `json:"format"`
+	PageCount *int     `json:"page_count"`
+	// PageCountEstimated: page_count is an estimate, the e-book has no fixed pages.
+	PageCountEstimated bool    `json:"page_count_estimated"`
+	SizeBytes          int64   `json:"size_bytes"`
+	Year               *int    `json:"year"`
+	ReleaseDate        *string `json:"release_date"`
+	Publisher          *string `json:"publisher"`
+	Language           *string `json:"language"`
+	ISBN               *string `json:"isbn"`
+	Summary            *string `json:"summary,omitempty"`
+	Path               string  `json:"path,omitempty"` // librarians and admins only
+	ScanError          *string `json:"scan_error,omitempty"`
+	CoverURL           string  `json:"cover_url"`
 	// CoverColor is the dominant colour of the cover as "#rrggbb"; "" if there is no cover or no colour yet.
 	CoverColor  string       `json:"cover_color"`
 	Authors     []authorJSON `json:"authors"`
@@ -1123,7 +1125,8 @@ func bookCoverURL(id, version int64) string {
 const bookSelect = `
 	SELECT b.id, b.library_id, b.series_id, b.title, b.number, b.format, b.page_count, b.size_bytes, b.year,
 	       b.release_date, b.publisher, b.language, b.isbn, b.summary, b.path, b.scan_error,
-	       sr.title, lb.kind, COALESCE(b.cover_color, ''), ` + unixUpdated + `
+	       sr.title, lb.kind, COALESCE(b.cover_color, ''), ` + unixUpdated + `,
+	       COALESCE(b.page_count_source, '') = 'estimate'
 	FROM books b
 	LEFT JOIN series sr ON sr.id = b.series_id
 	JOIN libraries lb ON lb.id = b.library_id`
@@ -1133,7 +1136,7 @@ func scanBook(u *auth.User, row interface{ Scan(...any) error }) (bookJSON, erro
 	var version int64
 	err := row.Scan(&b.ID, &b.LibraryID, &b.SeriesID, &b.Title, &b.Number, &b.Format, &b.PageCount,
 		&b.SizeBytes, &b.Year, &b.ReleaseDate, &b.Publisher, &b.Language, &b.ISBN, &b.Summary, &b.Path,
-		&b.ScanError, &b.SeriesTitle, &b.LibraryKind, &b.CoverColor, &version)
+		&b.ScanError, &b.SeriesTitle, &b.LibraryKind, &b.CoverColor, &version, &b.PageCountEstimated)
 	b.CoverURL = bookCoverURL(b.ID, version)
 	if !u.Role.AtLeast(auth.RoleLibrarian) {
 		b.Path = ""

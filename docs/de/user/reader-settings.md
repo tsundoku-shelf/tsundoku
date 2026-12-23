@@ -51,7 +51,7 @@ Für EPUB, MOBI und AZW3. Die Einstellungen erscheinen in dieser Reihenfolge.
 | **Ansicht** | **Seiten** oder **Scrollen** |
 | **Spalten** | **Automatisch**, **Eine** oder **Zwei** (breite Bildschirme, in der Ansicht **Seiten**). Schmale Bildschirme zeigen immer eine Spalte. |
 | **Seitenwechsel** | Siehe [Seitenwechsel](#seitenwechsel) |
-| **Statuszeile** | Was am Fuß der Seite steht: **Seite**, **Prozent**, **Restzeit** oder **Aus** |
+| **Statuszeile** | Was am Fuß der Seite steht: **Seite**, **Prozent**, **Restzeit** oder **Aus**. In der Ansicht **Scrollen** ist es ein schmaler Balken mit Prozentzahl oder Restzeit unter dem Text; **Aus** blendet ihn aus. |
 | **Buchsteg andeuten** | Zeichnet Buchrücken und Seitenkanten eines Buches (bei zwei Spalten) |
 | **Blocksatz** | Gleichmäßiger rechter Rand wie im Druck (standardmäßig an) |
 | **Silbentrennung** | Trennt lange Wörter am Zeilenende (standardmäßig an) |
@@ -79,7 +79,7 @@ Für CBZ, CBR und CB7 sowie für PDFs (mit den Unterschieden weiter unten).
 
 ![Leser-Einstellungen für einen Comic](../../screenshots/reader-comic-paper.png)
 
-Bei **Vertikal** stehen die Seiten ohne Lücken untereinander, und du scrollst. Die Einstellungen für Seiten, Einpassen, Seitenwechsel, Cover und Falz sind dann ausgeblendet.
+Bei **Vertikal** stehen die Seiten ohne Lücken untereinander, und du scrollst. Die Einstellungen für Seiten, Einpassen, Seitenwechsel, Cover und Falz sind dann ausgeblendet. Unter den Seiten füllt sich beim Scrollen ein schmaler Balken mit Prozentzahl.
 
 Auf dem Handy enthält das Blatt **Ansicht** die Leserichtung, **Doppelseiten im Hochformat**, den Seitenwechsel und den Hintergrund; die übrigen gelten auf breiten Bildschirmen.
 
