@@ -335,5 +335,5 @@ export type FieldSearchResult = {
 /** Fields the field search (the magnifier of the edit form) can ask for. */
 export const SEARCHABLE: Record<TargetType, string[]> = {
   series: ['summary', 'original_title', 'alt_titles', 'publisher', 'year', 'status', 'total_volumes', 'genres', 'tags', 'authors', 'age_rating', 'language'],
-  book: ['summary', 'publisher', 'release_date', 'year', 'isbn', 'page_count', 'authors', 'age_rating', 'language'],
+  book: ['summary', 'publisher', 'release_date', 'year', 'isbn', 'authors', 'age_rating', 'language'],
 }

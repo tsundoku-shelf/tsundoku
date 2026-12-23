@@ -81,6 +81,7 @@ type bookRow struct {
 	summary, release, publisher    sql.NullString
 	lang, isbn, age, scanErr, spec sql.NullString
 	year, pages                    sql.NullInt64
+	pagesSource                    sql.NullString
 	hasCover                       bool
 	size, mtime                    int64
 	mode, kind                     string
@@ -96,14 +97,14 @@ func (w *Writer) WriteBook(ctx context.Context, id int64) (Outcome, error) {
 	var b bookRow
 	err := w.DB.QueryRowContext(ctx, `
 		SELECT b.id, b.path, b.format, b.title, b.number, b.summary, b.release_date, b.publisher, b.language,
-		       b.isbn, b.age_rating, b.scan_error, b.writeback_spec, b.year, b.page_count, b.has_cover,
+		       b.isbn, b.age_rating, b.scan_error, b.writeback_spec, b.year, b.page_count, b.page_count_source, b.has_cover,
 		       b.size_bytes, COALESCE(b.mtime, 0), l.mode, l.kind, l.writeback,
 		       s.id, s.title, s.reading_direction, s.total_volumes,
 		       EXISTS (SELECT 1 FROM metadata_field_sources o WHERE o.target_type = 'book' AND o.target_id = b.id
 		               AND o.field = 'cover' AND o.kind IN ('manual', 'provider', 'pick'))
 		FROM books b JOIN libraries l ON l.id = b.library_id LEFT JOIN series s ON s.id = b.series_id
 		WHERE b.id = ?`, id).Scan(&b.id, &b.path, &b.format, &b.title, &b.number, &b.summary, &b.release,
-		&b.publisher, &b.lang, &b.isbn, &b.age, &b.scanErr, &b.spec, &b.year, &b.pages, &b.hasCover,
+		&b.publisher, &b.lang, &b.isbn, &b.age, &b.scanErr, &b.spec, &b.year, &b.pages, &b.pagesSource, &b.hasCover,
 		&b.size, &b.mtime, &b.mode, &b.kind, &b.enabled, &b.seriesID, &b.seriesTitle, &b.direction,
 		&b.totalVolumes, &b.coverOwned)
 	if errors.Is(err, sql.ErrNoRows) {

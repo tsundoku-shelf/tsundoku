@@ -412,13 +412,13 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			if to, ok := newNumber[id]; ok {
 				n = to // the volume details are those of the number the book is about to get
 			}
-			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldPageCount, FieldCover}, PreferPlot: settings.PreferPlotSummaries}
+			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldCover}, PreferPlot: settings.PreferPlotSummaries}
 			for _, v := range vols {
 				for _, vm := range v.list {
 					if vm.Number != n {
 						continue
 					}
-					f := Fields{ISBN: NormalizeISBN(vm.ISBN), ReleaseDate: vm.ReleaseDate, PageCount: vm.PageCount, Cover: vm.CoverURL}
+					f := Fields{ISBN: NormalizeISBN(vm.ISBN), ReleaseDate: vm.ReleaseDate, Cover: vm.CoverURL}
 					if len(vm.ReleaseDate) >= 4 {
 						f.Year = atoiPrefix(vm.ReleaseDate[:4])
 					}

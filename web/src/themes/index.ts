@@ -4,6 +4,7 @@
 import './papier.css'
 import './tusche.css'
 import { isAndroidApp } from '../pwa/install'
+import { isLegacyAndroidApp } from '../pwa/userAgent'
 import { barIntentUrl, barKey, barVariants, toHex6 } from './appBar'
 
 export const themes = [
@@ -74,6 +75,7 @@ function syncThemeColor() {
 
 const BAR_KEY = 'tsundoku.appBar'
 let barQueued = false
+let barSent = '' // legacy app only: the last pair sent by this page
 
 function headerColor(): string | null {
   return toHex6(getComputedStyle(document.documentElement).getPropertyValue('--header-bg'))
@@ -97,13 +99,20 @@ function sendAppBar() {
   const dark = readVariant(dv)
   if (!light || !dark) return
   const key = barKey(light, dark)
-  try {
-    if (localStorage.getItem(BAR_KEY) === key) return
-    // The browser closes its tab on this intent and the app reopens the page, so resending on every load
-    // would loop. Each colour pair is therefore stored first and sent only once.
-    localStorage.setItem(BAR_KEY, key)
-  } catch {
-    return // without storage a changed value could not be remembered, which would loop
+  // The legacy app keeps the page open and applies the colours live, so nothing can loop: send once per page
+  // load and on every change, which also restores the bars after a restart of the app.
+  if (isLegacyAndroidApp(navigator.userAgent)) {
+    if (barSent === key) return
+    barSent = key
+  } else {
+    try {
+      if (localStorage.getItem(BAR_KEY) === key) return
+      // The browser closes its tab on this intent and the app reopens the page, so resending on every load
+      // would loop. Each colour pair is therefore stored first and sent only once.
+      localStorage.setItem(BAR_KEY, key)
+    } catch {
+      return // without storage a changed value could not be remembered, which would loop
+    }
   }
   window.location.href = barIntentUrl(light, dark, window.location.href)
 }

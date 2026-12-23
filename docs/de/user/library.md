@@ -65,7 +65,7 @@ Bibliothekare und Admins wählen selbst, welche Werte sie von einem Anbieter üb
 
 ## Ein Band
 
-Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und eine Reihe von Angaben wie Autoren, Verlag, Erscheinungsdatum, Seitenzahl, Format, Dateigröße, ISBN, Sprache und Altersfreigabe.
+Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und eine Reihe von Angaben wie Autoren, Verlag, Erscheinungsdatum, Seitenzahl, Format, Dateigröße, ISBN, Sprache und Altersfreigabe. Die Seitenzahl wird aus der Datei gelesen und lässt sich nicht ändern; bei E-Books, deren Text keine festen Seiten hat, ist sie geschätzt und erscheint als „ca. 350“.
 
 - Der Hauptknopf heißt je nach Fortschritt **Lesen**, **Weiterlesen** oder **Nochmal lesen**. Eine Zeile zeigt, wie viel du gelesen hast („42 % gelesen“), oder **Ungelesen** beziehungsweise **Gelesen**.
 - **Als gelesen markieren** und **Als ungelesen markieren** setzen den Zustand von Hand. Gelesen heißt 99,9 % oder mehr; ein Buch als ungelesen zu markieren verwirft seinen Fortschritt.
