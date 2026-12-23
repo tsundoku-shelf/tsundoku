@@ -1427,6 +1427,8 @@
       "unreachableTitle": "Indexers not reachable"
     },
     "series": {
+      "requestVolumes_one": "Request {{count}} volume",
+      "requestVolumes_other": "Request {{count}} volumes",
       "choose": "Choose volumes",
       "open": "Open series",
       "exists": "Already added",

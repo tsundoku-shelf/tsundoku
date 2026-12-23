@@ -30,6 +30,10 @@ The series is on the shelf right away, still empty, and fills up as the volumes 
 
 Book series only appear if a source that knows series is enabled, for example Goodreads, Hardcover, buecherserien.de or Wikipedia. Ask your admin if you find none.
 
+### A series card among the book results
+
+Sometimes a series is only found as single books. Those are grouped under **Series** in a card such as "Series: Dune"; open it to see the volumes. **Request … volumes** on the card asks for all of them with one click, one after another, without opening it. Volumes that someone has already requested, or that are on the shelf, are left out. It covers only the volumes the search found, not necessarily the whole series. If something goes wrong, the button counts what is left, so you can choose it again.
+
 ### Collected editions
 
 Tsundoku prefers single volumes. Omnibuses, box sets and other collected editions are folded away under **Collected editions** at the end of the results. They are not downloaded automatically for a single volume. A download that holds several single volumes is only taken when the volume is not available on its own.

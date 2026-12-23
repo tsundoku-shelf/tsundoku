@@ -1427,6 +1427,8 @@
       "unreachableTitle": "Indexer nicht erreichbar"
     },
     "series": {
+      "requestVolumes_one": "{{count}} Band anfragen",
+      "requestVolumes_other": "{{count}} Bände anfragen",
       "choose": "Bände wählen",
       "open": "Zur Serie",
       "exists": "Schon angelegt",

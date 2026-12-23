@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Hit } from '../../api/requests.ts'
-import { authorKey, authorsOf, firstLast, fold, seriesOf } from './grouping.ts'
+import { authorKey, authorsOf, firstLast, fold, openVolumes, seriesOf } from './grouping.ts'
 
 const hit = (key: string, over: Partial<Hit> = {}): Hit => ({
   key,
@@ -164,4 +164,15 @@ test('seriesOf leaves covered series in the rest', () => {
 
 test('seriesOf of nothing', () => {
   assert.deepEqual(seriesOf([], new Set()), { series: [], rest: [] })
+})
+
+test('openVolumes takes the first hit of each number', () => {
+  const hits = [vol('none', 'S'), vol('zero', 'S', 0), vol('a', 'S', 1), vol('b', 'S', 1), vol('c', 'S', 2)]
+  assert.deepEqual(keys(openVolumes(hits)), ['zero', 'a', 'c'])
+})
+
+test('openVolumes skips a volume of which any hit is taken', () => {
+  const hits = [vol('a', 'S', 1), hit('b', { volume: 1, in_library: true }), vol('c', 'S', 2), hit('d', { volume: 2, requested: true }), vol('e', 'S', 3)]
+  assert.deepEqual(keys(openVolumes(hits)), ['e'])
+  assert.deepEqual(openVolumes([hit('x', { volume: 1, requested: true })]), [])
 })

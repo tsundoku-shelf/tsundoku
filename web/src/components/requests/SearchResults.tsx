@@ -148,7 +148,7 @@ export function Results({ search, onClose }: { search: { q: string; type: TypeCh
               {series.length > 0 && (
                 <div className="req-series-list">
                   {series.map((e) => (
-                    <SeriesCard key={e.key} entry={e} render={grid} />
+                    <SeriesCard key={e.key} entry={e} searchKey={searchKey} render={grid} />
                   ))}
                 </div>
               )}
