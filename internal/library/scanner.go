@@ -502,7 +502,15 @@ func (r *scanRun) readAndStore(ctx context.Context, jobs []job, authorNFOs map[s
 		return nil
 	}
 
-	items := r.s.readAll(ctx, r.lib.Kind, jobs, authorNFOs)
+	// If writing fails, the readers still wait to hand over files: stop them, and wait until they are done
+	// so that none reads on after the scan has returned.
+	readCtx, stopReading := context.WithCancel(ctx)
+	items := r.s.readAll(readCtx, r.lib.Kind, jobs, authorNFOs)
+	defer func() {
+		stopReading()
+		for range items {
+		}
+	}()
 	done := 0
 	for it := range items {
 		done++

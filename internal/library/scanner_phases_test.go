@@ -3,9 +3,12 @@ package library_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media/mediatest"
@@ -58,6 +61,26 @@ func TestScanFailingBatchIsNotCounted(t *testing.T) {
 	}
 	if res.Added != 0 || len(res.AddedIDs) != 0 || !res.Initial {
 		t.Errorf("result: %+v", res)
+	}
+}
+
+func TestScanFailingBatchStopsTheReaders(t *testing.T) {
+	e := newEnv(t, library.KindBook)
+	e.s.Workers = 2
+	// More than one batch (200) and the readers' buffer, so that readers are left with files to hand over.
+	book := mediatest.EPUB(mediatest.EPUBOptions{Title: "Title"})
+	for i := range 230 {
+		e.write(fmt.Sprintf("Author/Title %d.epub", i), book)
+	}
+	e.failOn(`INSERT ON books`)
+	before := runtime.NumGoroutine()
+	if _, err := e.s.Scan(context.Background(), e.lib, library.Options{}); err == nil {
+		t.Fatal("no error")
+	}
+	for deadline := time.Now().Add(5 * time.Second); runtime.NumGoroutine() > before; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("goroutines: %d before the scan, %d after it", before, runtime.NumGoroutine())
+		}
 	}
 }
 
