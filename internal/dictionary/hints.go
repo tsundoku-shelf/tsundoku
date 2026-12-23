@@ -20,6 +20,9 @@ import (
 // While installing, the importer keeps the first usable gloss and the synonyms of every entry
 // (hint_src). Once the frequency list is loaded (freq: word_norm -> Zipf), buildHints turns them
 // into hints(word_norm, hint). At read time the thresholds below decide which words get one.
+//
+// Senses with an annotation (annotations.go, sense_hints) are preferred: their level and hint win.
+// The rules of this file are the fallback for words and senses without one.
 
 const (
 	maxHintLen   = 44 // bytes
@@ -36,9 +39,9 @@ const (
 	// hintsVersion is stored in meta.hints. 1: first version; 2: casefolded frequencies, no cut before
 	// relative clauses, no pronoun-only hints; 3: hints are complete phrases or nothing (see
 	// hintFromGloss); 4: word formation (parts), grammar-form entries are forms, German noun phrases end in
-	// their head noun. Older installs keep working (the reading side compensates) but are reported as
-	// outdated.
-	hintsVersion = 4
+	// their head noun; 5: annotations per sense with a level and a hint (sense_hints). Older installs keep
+	// working (the reading side compensates) but are reported as outdated.
+	hintsVersion = 5
 )
 
 // HintLevels maps the reader's level (1..5) to the Zipf threshold: words rarer than this get a
@@ -309,6 +312,28 @@ func prepareIn(db *sql.DB, query string) (*inStmt, error) {
 }
 
 func (s *inStmt) each(ctx context.Context, keys []string, fn func(a, b string, z float64)) error {
+	return batches(keys, func(args []any) error { return s.run(ctx, args, fn) })
+}
+
+// query calls scan for every row of the keys.
+func (s *inStmt) query(ctx context.Context, keys []string, scan func(*sql.Rows) error) error {
+	return batches(keys, func(args []any) error {
+		rows, err := s.st.QueryContext(ctx, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err := scan(rows); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
+	})
+}
+
+// batches calls fn with the keys in arguments of hintBatch.
+func batches(keys []string, fn func(args []any) error) error {
 	args := make([]any, hintBatch)
 	for i := 0; i < len(keys); i += hintBatch {
 		chunk := keys[i:min(i+hintBatch, len(keys))]
@@ -319,7 +344,7 @@ func (s *inStmt) each(ctx context.Context, keys []string, fn func(a, b string, z
 				args[j] = ""
 			}
 		}
-		if err := s.run(ctx, args, fn); err != nil {
+		if err := fn(args); err != nil {
 			return err
 		}
 	}
@@ -350,7 +375,12 @@ func (s *inStmt) run(ctx context.Context, args []any, fn func(a, b string, z flo
 	return rows.Err()
 }
 
-type hintStmts struct{ freq, hint, forms, pos *inStmt }
+type hintStmts struct {
+	freq, hint, forms, pos *inStmt
+	// nil for dictionaries installed before annotations (no sense_hints table).
+	sense  *inStmt
+	senses *sql.Stmt // senses_json of an entry
+}
 
 func (s *Store) prepareHints() {
 	var ok int
@@ -370,6 +400,15 @@ func (s *Store) prepareHints() {
 	}
 	if h.pos, err = prepareIn(s.db, `SELECT word_norm, pos FROM entries WHERE word_norm IN (?)`); err != nil {
 		return
+	}
+	if s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sense_hints'`).Scan(&ok) == nil && ok == 1 {
+		if h.sense, err = prepareIn(s.db, `SELECT word_norm, entry_id, sense, word, pos, level, hint FROM sense_hints
+			WHERE word_norm IN (?) ORDER BY word_norm, ord`); err != nil {
+			return
+		}
+		if h.senses, err = s.db.Prepare(`SELECT senses_json FROM entries WHERE id = ?`); err != nil {
+			return
+		}
 	}
 	s.hints = &h
 }
@@ -420,6 +459,10 @@ type HintToken struct {
 // common reading has no hint, or another reading with a different hint is within ambiguityMargin
 // of it, there is no hint. Frequencies are looked up the way wordfreq stores them (casefolded).
 // Words that are not in the frequency list are hinted only if they have a hint and at least four letters.
+//
+// If the winning reading is annotated, the annotations decide instead of these rules (see wordEase and
+// annotatedDecision) and the hint is that of its primary sense; here there is no sentence, so no other
+// sense is ever chosen.
 func (s *Store) Hints(ctx context.Context, words []string, level int) (map[string]string, error) {
 	if s.hints == nil {
 		return nil, ErrNoHints
@@ -431,7 +474,7 @@ func (s *Store) Hints(ctx context.Context, words []string, level int) (map[strin
 	for i, w := range words {
 		toks[i].Word = w
 	}
-	res, err := s.hintTokens(ctx, toks, level)
+	res, err := s.hintTokens(ctx, toks, nil, level)
 	if err != nil {
 		return nil, err
 	}
@@ -465,6 +508,7 @@ func (s *Store) HintsInContext(ctx context.Context, sentences [][]string, level 
 	var toks []HintToken
 	type pos struct{ s, t int }
 	var at []pos
+	var ids []int // sentence of every token
 	for si, sent := range sentences {
 		var tags []string
 		if tagger != nil {
@@ -480,9 +524,10 @@ func (s *Store) HintsInContext(ctx context.Context, sentences [][]string, level 
 			}
 			toks = append(toks, tok)
 			at = append(at, pos{si, ti})
+			ids = append(ids, si)
 		}
 	}
-	res, err := s.hintTokens(ctx, toks, level)
+	res, err := s.hintTokens(ctx, toks, ids, level)
 	if err != nil {
 		return nil, err
 	}
@@ -495,8 +540,9 @@ func (s *Store) HintsInContext(ctx context.Context, sentences [][]string, level 
 	return out, nil
 }
 
-// hintTokens returns the hint of every token ("" for none).
-func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]string, error) {
+// hintTokens returns the hint of every token ("" for none). sentences gives the sentence of every token
+// (tokens of a sentence are adjacent); nil if the tokens are no sentences.
+func (s *Store) hintTokens(ctx context.Context, toks []HintToken, sentences []int, level int) ([]string, error) {
 	if err := s.acquireHints(ctx); err != nil {
 		return nil, err
 	}
@@ -567,9 +613,22 @@ func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]
 	if err := hs.hint.each(ctx, lemmaKeys, func(a, b string, _ float64) { hint[a] = b }); err != nil {
 		return nil, err
 	}
+	annotated := map[string][]senseHint{}
+	if hs.sense != nil {
+		ks := slices.Clone(keys)
+		for _, l := range lemmaKeys {
+			if !uniq[l] {
+				ks = append(ks, l)
+			}
+		}
+		if err := s.loadSenseHints(ctx, ks, annotated); err != nil {
+			return nil, err
+		}
+	}
 	// The parts of speech of the entries decide between readings once the tagger has spoken.
 	tagged := slices.ContainsFunc(toks, func(t HintToken) bool { return t.Tag != "" })
-	if tagged {
+	// With annotations they are always needed: every headword is a reading and some words are left out.
+	if tagged || hs.sense != nil {
 		add := func(a, b string, _ float64) { poses[a] = append(poses[a], b) }
 		if err := hs.pos.each(ctx, append(slices.Clone(keys), lemmaKeys...), add); err != nil {
 			return nil, err
@@ -582,36 +641,49 @@ func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]
 		}
 		return h
 	}
-	memo := map[string]string{}
+	memo := map[string]decision{}
 	easyMemo := map[string]float64{}
-	out := make([]string, len(toks))
-	for i, tk := range toks {
-		n := norms[i]
-		if n == "" {
-			continue
-		}
-		key := n + "\x00" + tk.Tag
-		if h, ok := memo[key]; ok {
-			out[i] = h
-			continue
+	// decide is what does not depend on the sentence.
+	decide := func(n, tag string, lower, upper bool) decision {
+		ease, never := s.wordEase(n, lemmas[n], annotated, lower)
+		if never {
+			return decision{}
 		}
 		var rs []reading
 		z, known := zipfOf(n)
-		if h, ok := hint[n]; ok {
+		// With annotations every headword is a reading, so that a common word without a hint does not lose
+		// to a rare lemma.
+		if h, ok := hint[n]; ok || hs.sense != nil && len(poses[n]) > 0 {
 			rs = append(rs, reading{n, usable(h), z, known, poses[n]})
 		}
 		for _, l := range lemmas[n] {
 			lz, lk := zipfOf(l)
 			rs = append(rs, reading{l, usable(hint[l]), lz, lk, poses[l]})
 		}
-		rs = preferTagged(rs, tk.Tag)
+		rs = preferTagged(rs, tag)
+		if len(rs) == 0 {
+			return decision{}
+		}
+		slices.SortStableFunc(rs, func(a, b reading) int { return cmp.Compare(b.z, a.z) })
+		if senses, ok := s.annotatedEntry(annotated[rs[0].lemma], rs[0].pos, tag, lower); ok {
+			// Neither the frequency limit nor the effective difficulty applies.
+			switch {
+			case ease > level,
+				known && z >= maxAnnotatedZipf || rs[0].known && rs[0].z >= maxAnnotatedZipf,
+				known && z >= functionWordZipf && isFunctionWord(poses[n]),
+				s.lang == "en" && upper && slices.ContainsFunc(poses[n], isNamePos):
+				return decision{}
+			}
+			return s.annotatedDecision(rs, senses, n, tag, lower, annotated, poses)
+		}
 		for _, r := range rs {
 			if r.lemma != n && r.known {
 				known = true
 				z = max(z, r.z)
 			}
 		}
-		if len(rs) > 0 && (!known || z < limit) {
+		// Without any hint there is nothing to show, and the effective difficulty is expensive.
+		if (!known || z < limit) && slices.ContainsFunc(rs, func(r reading) bool { return r.hint != "" }) {
 			// Rare but easy: made of common words or a common stem and an affix.
 			for _, w := range append([]string{n}, lemmas[n]...) {
 				e, ok := easyMemo[w]
@@ -624,11 +696,48 @@ func (s *Store) hintTokens(ctx context.Context, toks []HintToken, level int) ([]
 				}
 			}
 		}
-		h := ""
-		if len(rs) > 0 {
-			h = pickHint(rs, n, z, known, limit)
+		return decision{hint: pickHint(rs, n, z, known, limit)}
+	}
+	var chooser *contextChooser
+	lo, hi := 0, 0 // the sentence of the current token
+	out := make([]string, len(toks))
+	for i, tk := range toks {
+		n := norms[i]
+		if n == "" {
+			continue
 		}
-		memo[key] = h
+		lower := s.lang == "en" && startsLower(tk.Word)
+		upper := s.lang == "en" && startsUpper(tk.Word)
+		key := n + "\x00" + tk.Tag
+		switch {
+		case lower:
+			key += "\x00l"
+		case upper:
+			key += "\x00u"
+		}
+		d, ok := memo[key]
+		if !ok {
+			d = decide(n, tk.Tag, lower, upper)
+			memo[key] = d
+		}
+		out[i] = d.hint
+		if d.senses == nil || sentences == nil {
+			continue
+		}
+		if chooser == nil {
+			chooser = s.newContextChooser()
+		}
+		if i >= hi {
+			for lo, hi = i, i+1; lo > 0 && sentences[lo-1] == sentences[i]; lo-- {
+			}
+			for hi < len(toks) && sentences[hi] == sentences[i] {
+				hi++
+			}
+		}
+		h, err := chooser.hint(ctx, d, toks, max(lo, i-contextWindow), min(hi, i+contextWindow+1), i, n)
+		if err != nil {
+			return nil, err
+		}
 		out[i] = h
 	}
 	return out, nil

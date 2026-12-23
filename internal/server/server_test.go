@@ -72,6 +72,8 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	freqAbs, _ := filepath.Abs("../dictionary/testdata/wordfreq_de.msgpack.gz")
 	dicts := dictionary.New(t.Context(), data, ts.dictURLs)
 	dicts.SetFrequencyURLs(map[string]string{"de": "file://" + freqAbs, "en": "file://" + freqAbs})
+	annAbs, _ := filepath.Abs("../dictionary/testdata/hints_none.jsonl")
+	dicts.SetAnnotationURLs(map[string]string{"de": "file://" + annAbs, "en": "file://" + annAbs})
 	ts.h = New(Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
 		Scans: scans, Metadata: meta, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,

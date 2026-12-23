@@ -29,9 +29,10 @@ If the dictionary for it is not installed the card says so; admins get a link to
 
 Admin menu, **Dictionaries**: German and English can be installed, cancelled while running, reinstalled and removed.
 The page shows download progress (bytes, when the server tells the size), imported entries, and afterwards entries,
-size on disk, source and date. Installing has two steps: the dictionary itself, then the word frequency list for the
-[word hints](#word-hints) (its own progress label) and the hints built from both. Only one installation runs per
-language, and a failed one (also a failed frequency download) keeps the previous dictionary. A dictionary installed
+size on disk, source and date. Installing downloads the [word hint annotations](#sources-and-licence) first (small, so
+that an unreachable file fails early), then the dictionary itself, then the word frequency list, and builds the
+[word hints](#word-hints). Only one installation runs per language, and a failed one (also a failed annotation or
+frequency download) keeps the previous dictionary. A dictionary installed
 before word hints existed keeps working for look-ups until it is [reinstalled](#reinstall), which happens
 automatically after an update (see below). The same goes for [translations](#translations): installing German also
 enables English to German, installing English German to English.
@@ -68,6 +69,30 @@ after the header holds the words of frequency -(n-1) centibels, which is Zipf va
 the frequency per billion words: 3 is one word in a million, 5 one in 10,000). The server reads it with a small
 decoder of its own.
 
+The **word hint annotations** give single Wiktionary senses a difficulty level and a short hint
+([tsundoku-dictionaries](https://github.com/tsundoku-shelf/tsundoku-dictionaries), licence **CC BY-SA 4.0**). They were
+precomputed once with a language model (Claude Haiku) from Wiktionary glosses and are shipped as data; nothing is sent
+anywhere at run time.
+
+| Language | Default annotation file |
+|---|---|
+| German | `https://github.com/tsundoku-shelf/tsundoku-dictionaries/releases/download/v1/hints-de.jsonl.gz` |
+| English | `https://github.com/tsundoku-shelf/tsundoku-dictionaries/releases/download/v1/hints-en.jsonl.gz` |
+
+Override them with `TSUNDOKU_HINTS_URL_DE` and `TSUNDOKU_HINTS_URL_EN` (`http(s)://` or `file://` path, gzipped or
+not). The format is JSONL with one line per sense:
+
+```json
+{"key":"943d921dbad052a5","word":"...","pos":"noun","level":1,"hint":"whisper"}
+```
+
+`level` is 1 to 5, or `null` for a sense that is never hinted. `key` is the first 16 hex digits of
+`sha1(lang|word|pos|gloss)` with `word`, `pos` and `gloss` as stored in `entries` (the gloss shortened as stored, with
+its whitespace collapsed). Unknown fields and lines without `key` (a header such as `{"format":1}`) are ignored, as are
+unusable lines (another level, a hint of more than 60 bytes, a line of more than 64 KB). The installation fails if the
+file cannot be downloaded, holds no annotation or is larger than 128 MB uncompressed. Its source is kept in `meta`
+(`annotations_source`).
+
 The part-of-speech tagger (see [Context](#context-part-of-speech-tagging-and-sense-ranking)) is trained from
 [UD German-GSD](https://github.com/UniversalDependencies/UD_German-GSD) and
 [UD English-EWT](https://github.com/UniversalDependencies/UD_English-EWT) of
@@ -84,7 +109,9 @@ The main database is not touched.
   normalised key, part of speech and up to 8 short meanings (the first three with an example, tags).
 - `forms(form_norm, lemma_norm, tags)`: inflected form to lemma.
 - `freq(word_norm, zipf)`: the Zipf value of every word of the wordfreq list (normalised the same way).
-- `hints(word_norm, hint)`: the precomputed hint of a headword, see below.
+- `hints(word_norm, hint)`: the hint of a headword made by the rules, see below.
+- `sense_hints(word_norm, ord, entry_id, sense, word, pos, level, hint)`: the annotated senses of a headword, the
+  primary one of each entry first. `sense` is the index into `entries.senses_json`, `level` is `NULL` for "never".
 - `parts(word_norm, part_norm, kind, grp)`: word formation of a headword from Wiktionary, see
   [Word formation](#word-formation). `kind` is `part` or `affix`, `grp` numbers the alternative analyses.
 - `trans(src_lang, tgt_lang, word_norm, pos, glosses_json)`: words of the
@@ -108,7 +135,8 @@ with the parts `donau`, `dampf`, `schiff`; Fugen letters such as `-s-` and `-en-
 ## Word hints
 
 Like Kindle's Word Wise: with **Word hints** on, rare words in the text get a short explanation in small type above
-them. Everything is offline; there is no AI and no user-supplied dictionary. In a book's reader settings (EPUB and
+them. Everything is offline and there is no user-supplied dictionary; the only use of a language model was making the
+[annotations](#sources-and-licence) beforehand. In a book's reader settings (EPUB and
 the other reflowable formats), next to hyphenation:
 
 - **Word hints** (off by default): on or off.
@@ -117,6 +145,10 @@ the other reflowable formats), next to hyphenation:
 Both are settings like the others and can be set for all books, a series or one book. The switch is disabled with
 a note while the dictionary of the book's language is not installed (or was installed before hints existed).
 The language is the book's, as for look-ups.
+
+Hints come from two sources. [Annotated senses](#annotations) carry their own level: **1** is the hardest, **5** the
+easiest thing still worth explaining, and the reader's level shows every sense whose level is at most that number.
+Everything without annotation follows the rules, where the level is a frequency limit:
 
 | Level | Words rarer than (Zipf) | Roughly |
 |---|---|---|
@@ -128,6 +160,49 @@ The language is the book's, as for look-ups.
 
 The numbers are `HintLevels` in `internal/dictionary/hints.go`. Words that are not in the frequency list at all
 (Zipf below 1) are hinted only if they have a hint and at least four letters.
+
+### Annotations
+
+For every entry (names are skipped) the importer looks at the senses that were annotated: the first four in stored
+order whose gloss is not empty, does not start like a grammar or variant note ("plural of", "Abkürzung", ...), does not
+contain "Abkürzung" or "abbreviation" (English also "spelling of", "form of", "misspelling"), does not end in ":" and
+holds no grammar term. Of these, senses tagged vulgar, slur, derogatory, offensive, ethnic-slur or misspelling are never
+used, and obsolete, archaic, dialectal, regional, dated or nonstandard ones come after the plain ones. The first that
+remains is the **primary sense**. If it has no annotation, the entry counts as not annotated and the rules apply;
+otherwise it and the other annotated ones are stored. A hint that is just the word itself becomes "never".
+
+While reading, the reading of a word is chosen [as below](#frequencies-and-ambiguous-words) (part of speech, then the
+most common one). In a dictionary with annotations every headword of the dictionary is a reading, also one without any
+hint, so that a common word is not explained as a rare word it happens to be a form of.
+
+**How hard a word is** is decided over all annotated senses it could have (every entry and part of speech of the word and
+of the lemmas it is a form of; for a lower-case English word without the capitalised headwords): a word is only as hard as
+its easiest sense. If any of them is "never", there is no hint at all. Otherwise the highest of their levels counts, and
+the hint is shown if it is at most the reader's level.
+
+If the winning reading has annotated senses (of an entry with the tagged part of speech; if the word has no entry of that
+part of speech, of any), they replace the rules: the hint is that of the primary sense of the first such entry. Neither
+the level's frequency limit, the effective difficulty nor the minimum length of unknown words applies. There is no hint:
+
+- if the word or the winning lemma has a Zipf value of **4.6** or more (`maxAnnotatedZipf`);
+- if the word has a Zipf value of 3.0 or more and also an entry as a function word (preposition, postposition,
+  contraction, conjunction, pronoun, determiner, article, numeral or interjection);
+- if another reading within 0.5 Zipf has a different (primary) hint;
+- English: if the word starts with a capital and also has a name entry ("Sally" is not a willow), or is tagged as a
+  proper noun (PROPN), so that names in novels are not explained. A lower-case word never means a capitalised headword
+  ("fritz" is not "Fritz");
+- German: if the word is tagged PROPN and also has a name entry; otherwise it counts as a noun.
+
+**Context:** if the entry has other annotated senses with a different hint, the content words of the sentence (at most
+50 tokens on each side) are compared with the gloss and example of each, as in
+[sense ranking](#ranking-the-senses-simplified-lesk). Another sense replaces the primary one only if at least two words
+of the sentence occur in it, and more than in the primary one. This only chooses the text of the hint, not whether there
+is one. The words-only request has no sentence and uses the primary sense.
+
+While installing, the level of an English annotation is raised for common words (`calibratedLevel` in `annotations.go`):
+Zipf 4.0 or more gives at least level 4, 3.5 at least 3, 3.0 at least 2. The English Wiktionary splits words into far
+more senses than the German one and the model gave level 1 to 43 % of them (German 12 %), also for words every reader
+has seen. German levels are kept.
 
 ### Effective difficulty
 
@@ -201,9 +276,9 @@ minutes and the file is 470 MB (`parts` holds about 200,000 rows).
 Sample ("Per Anhalter durch die Galaxis", German, real dump and wordfreq list): at level 1 nothing is hinted ("unerforschten",
 "Spiralarms", "genagelt", "Lichtstrahl", "balancierend" are all easy), at level 2 only "drollig", at level 3 also "Einöden".
 
-### Where the hints come from
+### Where the rule hints come from
 
-While installing, each headword (proper names are skipped; of several entries of a word the first that is no name
+These rules are the fallback for words and senses without annotation. While installing, each headword (proper names are skipped; of several entries of a word the first that is no name
 counts) gets at most one hint of up to 44 bytes and seven words:
 
 1. a synonym (`synonyms` of the senses or of the entry) of one or two words that is clearly more common: its Zipf
@@ -287,9 +362,9 @@ shown; "Die Wand ist weiß": ADJ, the colour.
 
 ### Reinstall
 
-The hints are built while installing, so the better glosses (relative clauses, no pronoun-only hints, complete phrases instead of fragments) need a
+The hints are built while installing, so the annotations, the better glosses (relative clauses, no pronoun-only hints, complete phrases instead of fragments) need a
 reinstall. The frequency lookup and the choice between readings happen when reading, so they also fix a dictionary
-installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 4 (`hintsVersion`; 3 = hints are complete phrases or nothing; 4 = word formation `parts`, grammar-form entries are forms, German noun phrases end in their head noun).
+installed before. Such a dictionary stores `hints = 1` in `meta`; the current version is 5 (`hintsVersion`; 5 = annotations per sense; 3 = hints are complete phrases or nothing; 4 = word formation `parts`, grammar-form entries are forms, German noun phrases end in their head noun).
 `GET /dictionaries` reports it as `hints_outdated: true`. The hints keep working meanwhile (a useless stored "jemand" is simply not shown). The context features (tagging, ranking of
 readings and senses) need no new data in the dictionary file: no schema change, no reinstall, and they work for dictionaries
 installed before.
@@ -379,8 +454,8 @@ stopword lists (`lesk.go`), at least three letters, and without the word looked 
 compared by their lemmas (through `forms`: "brachte" and "bringen" match). A sense moves up only if it has more overlapping
 words than the ones before it; equal scores keep the dictionary's order, and so do entries among those with the same
 standing. The best sense simply comes first, with no extra marking. "Er brachte das Geld zur Bank." puts "Geldinstitut" before
-"Sitzgelegenheit", "Wir saßen im Park auf der Bank." keeps the order. Hints do not use this: they keep their precomputed
-text.
+"Sitzgelegenheit", "Wir saßen im Park auf der Bank." keeps the order. [Annotated hints](#annotations) use the same
+overlap to choose a sense; the rule hints keep their precomputed text.
 
 ## Translations
 
@@ -414,7 +489,7 @@ All paths below `/api/v1`, session cookie as everywhere.
 | Request | Who | Meaning |
 |---|---|---|
 | `GET /dictionary/lookup?lang=de&word=ging[&target=en][&sentence=...][&offset=n]` | signed in | result with `found`, `word`, `entries[]` (`word`, `pos`, `senses[]`, `url`, `other`), `form_of`, `compound`, `attribution`; `found: false` and empty `entries` for an unknown word. Error code `not_installed` (404) if the language is not installed, `unsupported_language` (400). With `target` the result also has `target`, `translations[]` (`pos`, `glosses[]`) and `translation_attribution`; then a missing dictionary of `lang` is not an error (`found: false`, translations only), but a missing one of the target is: `target_not_installed` (404), `translations_unavailable` (409, installed before translations), `same_language` (400). `sentence` (at most 2000 bytes) and `offset` (position of the word in it in code points, 0 to 2000, 400 otherwise) order readings and senses, see [Context](#context-part-of-speech-tagging-and-sense-ranking). |
-| `POST /dictionary/hints` with `{"lang": "de", "level": 2, "sentences": [["Oh", ",", "ich", "weiß", ...], ...]}` | signed in | `{"hints": [[0, 3, "Kenntnis von etwas haben"], ...]}`: `[sentence index, token index, hint]` for the tokens that are rarer than the threshold of the level (1 to 5) and have a hint. A sentence is the list of its tokens in order: **all** non-space segments, punctuation included (the tagger needs it); the server only explains tokens with letters (at least three), the others are context. At most 20,000 tokens per request (the client sends about 3000), body at most 1 MiB; 400 for a bad level, language or too many tokens. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. The older bag of words `{"lang": "de", "level": 2, "words": ["Obdach", "Hund"]}` (at most 2000 words) is still accepted, has no context, and answers `{"hints": {"Obdach": "Unterkunft"}}`. |
+| `POST /dictionary/hints` with `{"lang": "de", "level": 2, "sentences": [["Oh", ",", "ich", "weiß", ...], ...]}` | signed in | `{"hints": [[0, 3, "Kenntnis von etwas haben"], ...]}`: `[sentence index, token index, hint]` for the tokens that have a hint at the level (1 to 5), see [word hints](#word-hints). A sentence is the list of its tokens in order: **all** non-space segments, punctuation included (the tagger needs it); the server only explains tokens with letters (at least three), the others are context. At most 20,000 tokens per request (the client sends about 3000), body at most 1 MiB; 400 for a bad level, language or too many tokens. Error code `not_installed` (404) like look-ups, and `hints_unavailable` (409) for a dictionary installed before hints existed. The older bag of words `{"lang": "de", "level": 2, "words": ["Obdach", "Hund"]}` (at most 2000 words) is still accepted, has no context, and answers `{"hints": {"Obdach": "Unterkunft"}}`. |
 | `GET /dictionaries` | signed in | `{"dictionaries": [...], "auto_update": bool}`. Status per language: `state` (`not_installed`, `installing`, `installed`, `failed`), `step` while installing (`dictionary`, `frequencies`, `hints`), `automatic` (the running installation is an automatic update), progress, entries, size, source, `freq_source`, `hints` (whether word hints work), `hints_outdated` (built by an older version), `translations` (whether translations work), `update_needed` (installed, but needs a reinstall), `usable` (lookups work: installed, or installing over an old file that keeps serving), date, error |
 | `PUT /dictionaries/settings` | admin | `{"auto_update": bool}`: whether dictionaries that need it are reinstalled automatically (default on); answers `{"auto_update": bool}` |
 | `POST /dictionaries/{lang}/install` | admin | starts the installation in the background (409 if one is running) |

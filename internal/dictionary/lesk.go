@@ -72,6 +72,38 @@ func (s *Store) contentWords(text string) []string {
 	return out
 }
 
+// sentenceKeys returns the keys of a word of a sentence, or nil if it is no content word. tag is its
+// part of speech ("" if there is no tagger).
+func (s *Store) sentenceKeys(ctx context.Context, text, tag string, cache map[string][]string) []string {
+	n := Normalize(text)
+	if utf8.RuneCountInString(n) < 3 || !hasLetter(n) || stopwords[s.lang][n] || tag != "" && !contentUPOS[tag] {
+		return nil
+	}
+	return s.lemmaKeys(ctx, n, cache)
+}
+
+// senseKeys returns the keys of the content words of a sense's gloss and example.
+func (s *Store) senseKeys(ctx context.Context, gloss, example string, cache map[string][]string) map[string]bool {
+	have := map[string]bool{}
+	for _, w := range s.contentWords(gloss + " " + example) {
+		for _, k := range s.lemmaKeys(ctx, w, cache) {
+			have[k] = true
+		}
+	}
+	return have
+}
+
+// overlap counts the words of the sentence (each given by its keys) that occur in a sense.
+func overlap(sent [][]string, sense map[string]bool) int {
+	n := 0
+	for _, keys := range sent {
+		if anyIn(keys, sense) {
+			n++
+		}
+	}
+	return n
+}
+
 // rankSenses reorders the senses of each entry, and the entries within each group of equal standing
 // (the entries up to split are the matching ones, the rest the others), by overlap with the sentence.
 // target is the key of the word that was looked up; it never counts as overlap.
@@ -95,18 +127,14 @@ func (s *Store) rankSenses(ctx context.Context, entries []Entry, split int, ts *
 		skip[Normalize(e.Word)] = true
 	}
 	// The content words of the sentence, as sets of keys (word and lemmas).
-	stop := stopwords[s.lang]
 	var sent [][]string
 	for i, tk := range ts.toks {
-		n := Normalize(tk.Text)
-		if utf8.RuneCountInString(n) < 3 || !hasLetter(n) || stop[n] {
-			continue
+		tag := ""
+		if ts.tags != nil {
+			tag = ts.tags[i]
 		}
-		if ts.tags != nil && !contentUPOS[ts.tags[i]] {
-			continue
-		}
-		keys := s.lemmaKeys(ctx, n, cache)
-		if anyIn(keys, skip) {
+		keys := s.sentenceKeys(ctx, tk.Text, tag, cache)
+		if keys == nil || anyIn(keys, skip) {
 			continue
 		}
 		sent = append(sent, keys)
@@ -114,21 +142,7 @@ func (s *Store) rankSenses(ctx context.Context, entries []Entry, split int, ts *
 	if len(sent) == 0 {
 		return
 	}
-	score := func(sn Sense) int {
-		have := map[string]bool{}
-		for _, w := range s.contentWords(sn.Gloss + " " + sn.Example) {
-			for _, k := range s.lemmaKeys(ctx, w, cache) {
-				have[k] = true
-			}
-		}
-		n := 0
-		for _, keys := range sent {
-			if anyIn(keys, have) {
-				n++
-			}
-		}
-		return n
-	}
+	score := func(sn Sense) int { return overlap(sent, s.senseKeys(ctx, sn.Gloss, sn.Example, cache)) }
 	best := make([]int, len(entries))
 	for i := range entries {
 		sc := make([]int, len(entries[i].Senses))

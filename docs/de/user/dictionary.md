@@ -42,7 +42,7 @@ Worthinweise setzen eine kurze Erklärung in kleiner Schrift über seltene Wört
 
 1. Öffne **Ansicht anpassen** und wähle bei Bedarf **Gilt für**, siehe [Leser-Einstellungen](reader-settings.md#wofür-eine-einstellung-gilt).
 2. Schalte **Worthinweise** ein.
-3. Stelle die **Hinweisstufe** von 1 bis 5 ein. Eine niedrige Stufe erklärt nur sehr seltene Wörter, eine hohe die meisten ungewöhnlichen. Der Regler reicht von **Wenige** bis **Viele**.
+3. Stelle die **Hinweisstufe** von 1 bis 5 ein. Die Stufe richtet sich nach der Schwierigkeit: Stufe 1 erklärt nur die schwersten Wörter, jede höhere Stufe nimmt leichtere dazu. Bei Wörtern ohne Einstufung entscheidet, wie selten das Wort ist. Der Regler reicht von **Wenige** bis **Viele**.
 
 Standard ist aus, mit Stufe 2. Die Hinweise stehen immer in der Sprache des Buchs und werden nicht übersetzt.
 

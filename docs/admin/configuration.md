@@ -45,6 +45,7 @@ Only needed if you host the dictionary files yourself, for example for an offlin
 |---|---|---|
 | `TSUNDOKU_DICTIONARY_URL_DE`, `TSUNDOKU_DICTIONARY_URL_EN` | kaikki.org dumps | Where the dictionary of that language is downloaded from: an `http(s)://` address or a `file://` path. |
 | `TSUNDOKU_WORDFREQ_URL_DE`, `TSUNDOKU_WORDFREQ_URL_EN` | wordfreq lists on GitHub | Where the word frequency list for the reader's word hints is downloaded from while a dictionary is installed. Same formats. |
+| `TSUNDOKU_HINTS_URL_DE`, `TSUNDOKU_HINTS_URL_EN` | files of `tsundoku-dictionaries` on GitHub | Where the word hint annotations (difficulty level and short explanation per meaning) are downloaded from while a dictionary is installed. `http(s)://` or `file://`, a JSONL file, gzipped or not. |
 
 Details in the [dictionary reference](../dictionary.md).
 

@@ -64,6 +64,7 @@ func bothInstalled(t *testing.T, only ...string) *Service {
 	svc := New(t.Context(), t.TempDir(), map[string]string{"de": "file://" + de, "en": "file://" + en})
 	f := freqFixture(t)
 	svc.SetFrequencyURLs(map[string]string{"de": f, "en": f})
+	svc.SetAnnotationURLs(map[string]string{"de": annFixture(t), "en": annFixture(t)})
 	t.Cleanup(svc.Close)
 	for _, l := range only {
 		if err := svc.Install(l); err != nil {

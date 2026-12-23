@@ -42,7 +42,8 @@ type Status struct {
 	Error       string     `json:"error,omitempty"`
 	License     string     `json:"license"`
 	// Step is what an installation is doing: "dictionary", "frequencies" (download of the word
-	// frequency list) or "hints" (building them).
+	// frequency list) or "hints" (downloading the annotations, before the dictionary, and building the
+	// hints).
 	Step string `json:"step,omitempty"`
 	// Hints is true if the installed dictionary can serve word hints; false for one installed before
 	// they existed (reinstall it).
@@ -94,6 +95,7 @@ type Service struct {
 	dir    string
 	urls   map[string]string
 	freq   map[string]string
+	ann    map[string]string
 	client *http.Client
 	ctx    context.Context
 	now    func() time.Time
@@ -136,6 +138,36 @@ func (s *Service) FrequencySource(lang string) string {
 		}
 	}
 	return ""
+}
+
+// SetAnnotationURLs overrides the source of the word hint annotations by language code. Call it before
+// the first installation.
+func (s *Service) SetAnnotationURLs(urls map[string]string) { s.ann = urls }
+
+// AnnotationSource is the URL the word hint annotations of a language are downloaded from.
+func (s *Service) AnnotationSource(lang string) string {
+	if u := strings.TrimSpace(s.ann[lang]); u != "" {
+		return u
+	}
+	for _, l := range Languages {
+		if l.Code == lang {
+			return l.Annotations
+		}
+	}
+	return ""
+}
+
+// loadAnnotations downloads the word hint annotations of a language into memory.
+func (s *Service) loadAnnotations(ctx context.Context, source string, j *job) (map[uint64]annotation, error) {
+	body, err := s.open(ctx, source, j)
+	if err == nil {
+		defer body.Close()
+		var ann map[uint64]annotation
+		if ann, err = readAnnotations(ctx, countingReader{body, &j.read}); err == nil {
+			return ann, nil
+		}
+	}
+	return nil, fmt.Errorf("word hint annotations: %w", err)
 }
 
 // Wait blocks until running installs have stopped (after the context is cancelled).
@@ -525,6 +557,13 @@ func (s *Service) open(ctx context.Context, source string, j *job) (io.ReadClose
 }
 
 func (s *Service) install(ctx context.Context, lang string, j *job) (Stats, error) {
+	// The annotations come first: an unreachable file fails before the big download.
+	j.step.Store("hints")
+	asrc := s.AnnotationSource(lang)
+	ann, err := s.loadAnnotations(ctx, asrc, j)
+	if err != nil {
+		return Stats{}, err
+	}
 	j.step.Store("dictionary")
 	body, err := s.open(ctx, j.source, j)
 	if err != nil {
@@ -568,7 +607,12 @@ func (s *Service) install(ctx context.Context, lang string, j *job) (Stats, erro
 		if _, err := buildHints(ctx, tx, lang, zipf); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta (key, value) VALUES ('freq_source', ?)`, fsrc); err != nil {
+		n, err := buildSenseHints(ctx, tx, lang, ann, zipf)
+		if err != nil {
+			return err
+		}
+		slog.Info("dictionary word hint annotations matched", "lang", logsafe.String(lang), "annotations", len(ann), "senses", n)
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta (key, value) VALUES ('freq_source', ?), ('annotations_source', ?)`, fsrc, asrc); err != nil {
 			return err
 		}
 		return tx.Commit()

@@ -43,6 +43,7 @@ These are not part of the repository or the image. An administrator downloads th
 
 - Dictionary data from [Wiktionary](https://www.wiktionary.org/), extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and published by [kaikki.org](https://kaikki.org/), licensed under **CC BY-SA 4.0** (with GFDL). The reader shows an attribution notice next to the dictionary.
 - Word frequency lists from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer (the `large` lists), data licensed under **CC BY-SA 4.0**.
+- Word hint annotations (a difficulty level and a short explanation per word sense) from [tsundoku-dictionaries](https://github.com/tsundoku-shelf/tsundoku-dictionaries), licensed under **CC BY-SA 4.0**. They were precomputed once with a language model (Claude Haiku) from Wiktionary glosses.
 
 ## External programs
 
