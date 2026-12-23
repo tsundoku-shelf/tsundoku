@@ -39,7 +39,7 @@ type MatchReason struct {
 // Factors a contradiction scales the score with. A contradiction (both sides know, and they differ)
 // weighs more than a gap (one side does not know).
 const (
-	authorMismatchFactor = 0.5  // known authors, none in common
+	authorMismatchFactor = 0.3  // known authors, none in common
 	mediaMismatchFactor  = 0.6  // novel or audiobook against a manga library, or the other way round
 	volumeNumberFactor   = 0.6  // another volume number of the same series
 	seriesMismatchFactor = 0.5  // another series that only mentions the title
@@ -114,7 +114,7 @@ func evaluate(q Query, c Candidate, agree bool) evaluation {
 		switch {
 		case sim >= autoTitleSimilarity:
 			add(SignalSeries, VerdictMatch)
-		case sim < 0.6 && len(q.Authors) > 0 && len(c.Authors) > 0 && authorOverlap(q.Authors, c.Authors) >= 0.5:
+		case sim < 0.6 && len(q.Authors) > 0 && len(c.Authors) > 0 && authorOverlap(q.Authors, c.Authors, q.AuthorAliases) >= 0.5:
 			// The same author: the series name is a translation, not another series.
 			add(SignalSeries, VerdictPartial)
 		case sim < 0.6:
@@ -134,7 +134,7 @@ func evaluate(q Query, c Candidate, agree bool) evaluation {
 
 	// Authors.
 	if len(q.Authors) > 0 && len(c.Authors) > 0 {
-		o := authorOverlap(q.Authors, c.Authors)
+		o := authorOverlap(q.Authors, c.Authors, q.AuthorAliases)
 		switch {
 		case o >= 0.5:
 			add(SignalAuthor, VerdictMatch)
@@ -143,9 +143,8 @@ func evaluate(q Query, c Candidate, agree bool) evaluation {
 		case o > 0:
 			add(SignalAuthor, VerdictPartial)
 			sum, weight = sum+o*weightAuthor, weight+weightAuthor
-		case hasNonLatin(q.Authors) == hasNonLatin(c.Authors):
-			// Known and different: a contradiction, not a gap. (Names in another script cannot be
-			// compared, so they are no contradiction.)
+		case !authorsUnjudgeable(q.Authors, c.Authors, q.AuthorAliases):
+			// Known and different: a contradiction, not a gap.
 			add(SignalAuthor, VerdictMismatch)
 			factor *= authorMismatchFactor
 		}
@@ -387,7 +386,7 @@ func Agrees(c Candidate, others []Candidate) bool {
 		}
 		nt := NormalizeTitle(c.Title)
 		if nt != "" && nt == NormalizeTitle(o.Title) && len(c.Authors) > 0 && len(o.Authors) > 0 &&
-			authorOverlap(c.Authors, o.Authors) >= 0.5 {
+			authorOverlap(c.Authors, o.Authors, nil) >= 0.5 {
 			return true
 		}
 	}
