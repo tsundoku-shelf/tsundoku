@@ -264,8 +264,8 @@ func (s *Service) prowlarr(ctx context.Context) (*Prowlarr, *IndexerConfig, erro
 // Releases searches Prowlarr for a request now and returns every release found with its score, the
 // best first. A search that fails for all queries returns the error.
 //
-// With custom set, Prowlarr is asked with exactly that query instead of the generated ones; the
-// results are scored against the request as usual.
+// With custom set, Prowlarr is asked with that query instead of the generated ones, and once more without
+// the author's words if it gives nothing acceptable; the results are scored against the request as usual.
 func (s *Service) Releases(ctx context.Context, r *Request, custom string) ([]Scored, error) {
 	return s.search(ctx, r, custom, nil)
 }
@@ -276,6 +276,11 @@ func (s *Service) AutoQuery(ctx context.Context, r *Request) string {
 		return qs[0]
 	}
 	return ""
+}
+
+// anyAcceptable tells whether one of the releases is not rejected.
+func anyAcceptable(rs []Scored) bool {
+	return slices.ContainsFunc(rs, func(x Scored) bool { return x.Score.Rejected == "" })
 }
 
 // search is Releases; with stop it asks the next query only while stop finds no release in the ranked
@@ -294,6 +299,11 @@ func (s *Service) search(ctx context.Context, r *Request, custom string, stop fu
 	queries := Queries(w)
 	if custom != "" {
 		queries = []string{custom}
+		// The author may be spelled differently in the release names.
+		if q := withoutAuthor(custom, w); q != "" {
+			queries = append(queries, q)
+			stop = anyAcceptable
+		}
 	}
 	for _, q := range queries {
 		rs, err := p.Search(ctx, q, cfg.categoriesFor(r.MediaType))

@@ -865,3 +865,59 @@ func TestWorkerWaitsForTheRequestedVolume(t *testing.T) {
 		t.Fatalf("volume 21 appeared: %+v", r)
 	}
 }
+
+func TestWithoutAuthor(t *testing.T) {
+	book := bookWanted("Die Tagebücher der Apothekerin", "", "Hyuganatsu", nil)
+	for _, c := range []struct {
+		q    string
+		w    Wanted
+		want string
+	}{
+		{"Die Tagebücher der Apothekerin Hyuganatsu", book, "Die Tagebücher der Apothekerin"},
+		{"Natsu Hyuuga - Die Tagebücher der Apothekerin", book, "Die Tagebücher der Apothekerin"},
+		{"Apothekerin Hyuuga, Natsu 1", book, "Apothekerin 1"},
+		{"Dune Frank Herbert", bookWanted("Dune", "", "Frank Herbert", nil), "Dune"},
+		{"NEINhorn Mark-Uwe", bookWanted("Das NEINhorn", "", "Marc-Uwe Kling", nil), "NEINhorn"},
+		{"Otomo Akira", Wanted{MediaType: metadata.MediaManga, Title: "Akira", Author: "Katsuhiro Ootomo"}, "Akira"},
+		{"King Stephen King", bookWanted("King", "", "Stephen King", nil), "King King"},
+		{"Die Tagebücher der Apothekerin", book, ""},
+		{"Natsu Hyuuga", book, ""},
+		{"Hyuganatsu epub", book, ""},
+		{"Dune Frank Herbert", bookWanted("Dune", "", "", nil), ""},
+	} {
+		if got := withoutAuthor(c.q, c.w); got != c.want {
+			t.Errorf("withoutAuthor(%q) = %q, want %q", c.q, got, c.want)
+		}
+	}
+}
+
+func TestCustomQueryFallsBackToOneWithoutTheAuthor(t *testing.T) {
+	good := rel("g1", "Frank Herbert - Dune [EPUB]", "torrent", 2<<20, 40)
+	other := rel("g2", "Neuromancer epub", "torrent", 2<<20, 40)
+	for _, c := range []struct {
+		name    string
+		query   string
+		first   []map[string]any
+		queries string
+		found   int
+	}{
+		{"nothing", "Dune Herbert", []map[string]any{}, "Dune Herbert|Dune", 1},
+		{"only rejected", "Dune Herbert", []map[string]any{other}, "Dune Herbert|Dune", 2},
+		{"acceptable", "Dune Herbert", []map[string]any{good}, "Dune Herbert", 1},
+		{"no author word", "Dune Messiah", []map[string]any{}, "Dune Messiah", 0},
+		{"only the author", "Frank Herbert", []map[string]any{}, "Frank Herbert", 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, true)
+			f.prow.byQuery = map[string][]map[string]any{c.query: c.first, "Dune": {good}}
+			r := f.request(StatusApproved, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+			got, err := f.svc.Releases(ctx(t), r, c.query)
+			if err != nil || len(got) != c.found {
+				t.Fatalf("%d releases, %v", len(got), err)
+			}
+			if q := strings.Join(f.prow.queries, "|"); q != c.queries {
+				t.Fatalf("queries: %s", q)
+			}
+		})
+	}
+}

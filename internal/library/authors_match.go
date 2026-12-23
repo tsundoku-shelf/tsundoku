@@ -124,6 +124,9 @@ func foldToken(t string) string {
 	return string(res)
 }
 
+// FoldNameWord is the spelling-independent form of one word of a name (lower case, no accents), see foldToken.
+func FoldNameWord(word string) string { return foldToken(word) }
+
 // foldTokens folds every token.
 func foldTokens(t []string) []string {
 	out := make([]string, len(t))

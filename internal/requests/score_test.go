@@ -1,6 +1,7 @@
 package requests
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -496,4 +497,73 @@ func TestCollectedEditions(t *testing.T) {
 			t.Fatalf("%+v", sc)
 		}
 	}
+}
+
+// The author may be written in another order, with other long vowels, or in one word.
+func TestAuthorSpellingVariants(t *testing.T) {
+	const MB = 1 << 20
+	const release = "Geheimnisse am Kaiserhof 1 -- Natsu Hyuuga Nekokurage -- Die Tagebücher der Apothekerin"
+	wanted := func(author string, volume float64) Wanted {
+		w := bookWanted("Die Tagebücher der Apothekerin (Light Novel)", "", author, vol(volume))
+		w.Language = "de"
+		return w
+	}
+
+	big := ScoreRelease(wanted("Hyuganatsu", 1), nzb(release, 143*MB), scoreNow)
+	if big.Rejected != "" || big.AutoOK() || !hasPart(big, "large for an ebook") || !hasPart(big, "author") {
+		t.Errorf("143 MB: %+v", big)
+	}
+	small := ScoreRelease(wanted("Hyuganatsu", 1), nzb(release, 3*MB/2), scoreNow)
+	if small.Rejected != "" || small.AutoOK() {
+		t.Errorf("1.5 MB: %+v", small)
+	}
+	if got := ScoreRelease(wanted("Hyuganatsu", 2), nzb(release, 143*MB), scoreNow).Rejected; got != "another volume" {
+		t.Errorf("volume 2: rejected = %q", got)
+	}
+
+	for _, c := range [][2]string{
+		{"Hyuganatsu", "Hyuuga Natsu - Dune epub"},
+		{"Hyuganatsu", "Hyuganatsu - Dune epub"},
+		{"Natsu Hyuuga", "Hyuganatsu - Dune epub"},
+		{"Marc-Uwe Kling", "Marcuwe Kling - Dune epub"},
+		{"Katsuhiro Otomo", "Ootomo - Dune epub"},
+		{"Yuki Urushibara", "Yuuki - Dune epub"},
+	} {
+		if got := ScoreRelease(bookWanted("Dune", "", c[0], nil), nzb(c[1], 2*MB), scoreNow); got.Rejected != "" {
+			t.Errorf("%s / %s: rejected = %q", c[0], c[1], got.Rejected)
+		}
+	}
+	for _, c := range [][2]string{
+		{"Hyuganatsu", "Volkers Mara - Dune"},
+		{"Frank Herbert", "Volkers Mara - Dune"},
+		{"Hyuganatsu", "Natsu Kobayashi - Dune"},
+	} {
+		if got := ScoreRelease(bookWanted("Dune", "", c[0], nil), nzb(c[1], 2*MB), scoreNow).Rejected; got != "the author does not match" {
+			t.Errorf("%s / %s: rejected = %q", c[0], c[1], got)
+		}
+	}
+
+	manga := Wanted{MediaType: metadata.MediaManga, Title: "Apothekerin", Author: "Hyuganatsu"}
+	got := ScoreRelease(manga, nzb("Hyuga Natsu - Apothekerin cbz", 100*MB), scoreNow)
+	if !hasPart(got, "author") || hasPart(got, "extra words") {
+		t.Errorf("manga: %+v", got)
+	}
+}
+
+func TestSizeOfReleaseWithoutFormat(t *testing.T) {
+	const MB = 1 << 20
+	w := bookWanted("Dune", "", "Frank Herbert", nil)
+	got := ScoreRelease(w, nzb("Frank Herbert - Dune", 41*MB), scoreNow)
+	if !hasPart(got, "large for an ebook") || got.NotAuto != "too large for an ebook" {
+		t.Errorf("single: %+v", got)
+	}
+	for _, r := range []Release{nzb("Frank Herbert - Dune Band 1-6", 200*MB), nzb("Frank Herbert - Dune pdf", 200*MB)} {
+		if got := ScoreRelease(w, r, scoreNow); got.Rejected != "" || hasPart(got, "large for an ebook") {
+			t.Errorf("%s: %+v", r.Title, got)
+		}
+	}
+}
+
+func hasPart(s Score, name string) bool {
+	return slices.ContainsFunc(s.Parts, func(p Part) bool { return p.Name == name })
 }
