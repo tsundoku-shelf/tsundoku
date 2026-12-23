@@ -20,12 +20,20 @@ Hast du noch kein Konto, frag den Admin deines Servers.
 
 ## Die Startseite
 
-Nach der Anmeldung landest du auf **Start**. Sie begrüßt dich, zeigt, wie viele Bände in deinem Regal stehen, und darunter:
+Nach der Anmeldung landest du auf **Start**. Die Seite begrüßt dich und zeigt, wie viele Bände in deinem Regal stehen. Darunter stehen diese Bereiche. Ein Bereich, der nichts zu zeigen hat, bleibt weg.
 
-- **Weiterlesen**: die Bücher, die du angefangen hast, mit Cover, Titel und Fortschrittsbalken. Wähle eins, um dort weiterzumachen.
-- **Neu im Regal**: die neuesten Zugänge, mit dem Link **Zur Bibliothek**.
-- **Vom Stapel gezogen**: ein Buch aus deinem Regal, das noch wartet. **Anderen ziehen** wählt ein anderes.
-- **Neu in deinen Serien**: Bände, die später zu einer Serie dazugekommen sind, mit einem Knopf, um sie gleich zu lesen.
+- **Weiterlesen**: die Bücher, die du angefangen hast, mit Cover, Titel und Fortschrittsbalken. Wähle eins, um dort weiterzumachen. Der Knopf **Details** (ein i im Kreis) rechts öffnet stattdessen die Details zum Buch.
+- **Als Nächstes**: der nächste Band der Serien, deren letzten Band du beendet hast. Die Karten funktionieren wie bei **Weiterlesen**.
+- **Neu im Regal**: die neuesten Zugänge, mit dem Link **Zur Bibliothek**. Ein Cover öffnet die Details zum Buch.
+- **Mehr von** einem Autor: weitere Bücher eines Autors. Ein Cover öffnet die Details zum Buch, **Zum Autor** öffnet die Seite des Autors.
+- **Fast geschafft**: Serien, denen nur wenige Bände fehlen. Du siehst, wie viele du hast und welche fehlen. Eine Karte öffnet die Serie. Diesen Bereich sehen nur Bibliothekare und Admins.
+- **Vom Stapel gezogen**: ein Buch aus deinem Regal, das noch wartet. **Anderen ziehen** wählt ein anderes. Das Buch selbst zeigt seine Details oder seine Serie. Der Lese-Knopf öffnet den Reader.
+- **Unterwegs**: bis zu vier Requests, die gerade gesucht, geladen oder importiert werden, mit einem Link zu allen Requests.
+- **Erscheint bald**: angekündigte Bände deiner Serien mit ihrem Erscheinungsdatum.
+- **Neu in deinen Serien**: Bände, die später zu einer Serie dazugekommen sind. Ein Band zeigt seine Details, und ein Knopf öffnet ihn gleich zum Lesen.
+- **Dein Lesejahr**: die Bände, die du dieses Jahr beendet hast, deine Lesetage und ein Balken pro Monat. Es zählen Bände, die du im Reader oder auf einem Kobo beendet hast. Eine ganze Serie als gelesen zu markieren zählt nicht.
+
+Was du sehen willst, legst du über **Anpassen** unter der Begrüßung fest. Schalte Bereiche ein oder aus. Die Auswahl wird sofort in deinem Konto gespeichert.
 
 Steht dort „Für dich wurden noch keine Bibliotheken freigegeben“, bitte einen Admin um Zugriff.
 

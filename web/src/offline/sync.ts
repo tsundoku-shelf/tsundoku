@@ -20,7 +20,7 @@ export function useProgressSync(active: boolean) {
       void flushMarks().then((sent) => {
         if (sent) void qc.invalidateQueries({ queryKey: ['reader', 'marks'] })
       })
-      if (await flushProgress()) for (const key of ['books', 'series', 'library', 'spotlight']) void qc.invalidateQueries({ queryKey: [key] })
+      if (await flushProgress()) for (const key of ['books', 'series', 'library', 'spotlight', 'reading', 'home']) void qc.invalidateQueries({ queryKey: [key] })
     }
     const onVisible = () => document.visibilityState === 'visible' && void run()
     void run()

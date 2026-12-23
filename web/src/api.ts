@@ -20,6 +20,8 @@ export type User = {
   sso: boolean
   theme: string
   color_mode: 'system' | 'light' | 'dark'
+  /** IDs of the home page sections this user has hidden. */
+  home_hidden: string[]
   /** '' = initials, 'm1'..'m11' = a built-in motif, 'upload' = an uploaded picture. */
   avatar: string
   /** Changes with every avatar update; added to the image URL as a cache buster. */

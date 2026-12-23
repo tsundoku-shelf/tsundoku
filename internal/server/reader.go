@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"container/list"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -78,6 +79,7 @@ func (a *readerAPI) routes(r chi.Router) {
 	r.Put("/books/{id}/progress", a.putProgress)
 	r.Delete("/books/{id}/progress", a.deleteProgress)
 	r.Put("/books/{id}/read", a.putRead)
+	r.Get("/reading/year", a.readingYear)
 	r.Put("/progress/restore", a.restoreProgress)
 	r.Get("/books/{id}/marks", a.getMarks)
 	r.Put("/books/{id}/marks/{markId}", a.putMark)
@@ -767,23 +769,49 @@ func (a *readerAPI) putRead(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "read must be true or false")
 		return
 	}
-	var err error
-	if *in.Read {
-		// The locator of an existing row is kept so that re-reading can still resume if wanted.
-		_, err = a.db.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
-			VALUES (?, ?, '', 1, 1, datetime('now'))
-			ON CONFLICT (user_id, book_id) DO UPDATE SET percent = 1, completed = 1, updated_at = excluded.updated_at
-			WHERE read_progress.completed = 0 OR read_progress.percent < 1`, currentUser(r).ID, b.id)
-	} else {
-		_, err = a.db.ExecContext(r.Context(), `UPDATE read_progress SET locator = '', percent = 0, completed = 0,
-			updated_at = datetime('now') WHERE user_id = ? AND book_id = ? AND (percent <> 0 OR completed <> 0)`,
-			currentUser(r).ID, b.id)
-	}
-	if err != nil {
+	if err := a.markRead(r.Context(), currentUser(r).ID, b.id, *in.Read); err != nil {
 		serverError(w, err)
 		return
 	}
 	a.writeProgress(w, r, b.id)
+}
+
+// markRead is the write of putRead, in one transaction with the reading log.
+func (a *readerAPI) markRead(ctx context.Context, userID, bookID int64, read bool) error {
+	tx, err := a.db.BeginTx(ctx, nil) // takes the write lock (see db.Open)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if read {
+		prev, err := progressBefore(ctx, tx, userID, bookID)
+		if err != nil {
+			return err
+		}
+		// The locator of an existing row is kept so that re-reading can still resume if wanted.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
+			VALUES (?, ?, '', 1, 1, datetime('now'))
+			ON CONFLICT (user_id, book_id) DO UPDATE SET percent = 1, completed = 1, updated_at = excluded.updated_at
+			WHERE read_progress.completed = 0 OR read_progress.percent < 1`, userID, bookID); err != nil {
+			return err
+		}
+		// Ticking off a book that was never opened here says nothing about when it was read.
+		if prev != nil && prev.percent > 0 && !prev.completed {
+			if err := recordFinish(ctx, tx, userID, bookID, time.Now().UTC().Format(time.DateTime)); err != nil {
+				return err
+			}
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, `UPDATE read_progress SET locator = '', percent = 0, completed = 0,
+			updated_at = datetime('now') WHERE user_id = ? AND book_id = ? AND (percent <> 0 OR completed <> 0)`,
+			userID, bookID); err != nil {
+			return err
+		}
+		if err := undoFinish(ctx, tx, userID, bookID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // progressState is the stored progress of one book, as PUT /series/{id}/read reports it and PUT /progress/restore
@@ -803,7 +831,8 @@ const (
 
 // restoreProgress puts back the progress of books for the current user (the undo of marking read or unread). Books the
 // user cannot see are skipped. updated_at is now, not the old time, so that the Kobo sync (see putRead) sends the rows
-// again. A state without progress zeroes an existing row and creates none.
+// again. A state without progress zeroes an existing row and creates none. The reading log follows the books written
+// (see restoredProgress).
 func (a *readerAPI) restoreProgress(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Items []progressState `json:"items"`
@@ -853,12 +882,21 @@ func (a *readerAPI) restoreProgress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer zero.Close()
+	now := time.Now().UTC().Format(time.DateTime)
 	for _, it := range in.Items {
+		var res sql.Result
 		if it.Locator == "" && it.Percent == 0 && !it.Completed {
-			_, err = zero.ExecContext(r.Context(), append([]any{u.ID, it.BookID}, bargs...)...)
+			res, err = zero.ExecContext(r.Context(), append([]any{u.ID, it.BookID}, bargs...)...)
 		} else {
-			_, err = upsert.ExecContext(r.Context(),
+			res, err = upsert.ExecContext(r.Context(),
 				append([]any{u.ID, it.Locator, it.Percent, it.Completed, it.BookID}, bargs...)...)
+		}
+		var written int64
+		if err == nil {
+			written, err = res.RowsAffected()
+		}
+		if err == nil && written > 0 {
+			err = restoredProgress(r.Context(), tx, u.ID, it, now)
 		}
 		if err != nil {
 			serverError(w, err)
@@ -914,17 +952,46 @@ func (a *readerAPI) putProgress(w http.ResponseWriter, r *http.Request) {
 		}
 		at = t.UTC().Format("2006-01-02 15:04:05")
 	}
-	_, err := a.db.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
-		VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
-		ON CONFLICT (user_id, book_id) DO UPDATE SET locator = excluded.locator, percent = excluded.percent,
-			completed = excluded.completed, updated_at = excluded.updated_at
-		WHERE ? IS NULL OR excluded.updated_at >= read_progress.updated_at`,
-		currentUser(r).ID, b.id, in.Locator, *in.Percent, completed, at, at)
-	if err != nil {
+	if err := a.saveProgress(r.Context(), currentUser(r).ID, b.id, in.Locator, *in.Percent, completed, at); err != nil {
 		serverError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// saveProgress is the write of putProgress, in one transaction with the reading log. at is the time
+// of an offline reading, nil for now.
+func (a *readerAPI) saveProgress(ctx context.Context, userID, bookID int64, locator string, percent float64, completed bool, at any) error {
+	tx, err := a.db.BeginTx(ctx, nil) // takes the write lock (see db.Open)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	prev, err := progressBefore(ctx, tx, userID, bookID)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
+		VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+		ON CONFLICT (user_id, book_id) DO UPDATE SET locator = excluded.locator, percent = excluded.percent,
+			completed = excluded.completed, updated_at = excluded.updated_at
+		WHERE ? IS NULL OR excluded.updated_at >= read_progress.updated_at`,
+		userID, bookID, locator, percent, completed, at, at)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n > 0 { // an older offline reading that lost is not logged
+		read, ok := at.(string)
+		if !ok {
+			read = time.Now().UTC().Format(time.DateTime)
+		}
+		if err := recordProgress(ctx, tx, userID, bookID, prev, percent, completed, read); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (a *readerAPI) deleteProgress(w http.ResponseWriter, r *http.Request) {

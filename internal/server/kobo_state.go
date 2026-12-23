@@ -50,8 +50,14 @@ func (k *koboAPI) progressOf(ctx context.Context, userID int64, books []koboBook
 }
 
 func (k *koboAPI) loadProgress(ctx context.Context, userID, bookID int64) (*koboProgress, error) {
+	return loadKoboProgress(ctx, k.db, userID, bookID)
+}
+
+func loadKoboProgress(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, userID, bookID int64) (*koboProgress, error) {
 	var p koboProgress
-	err := k.db.QueryRowContext(ctx, `SELECT locator, percent, completed, updated_at FROM read_progress
+	err := q.QueryRowContext(ctx, `SELECT locator, percent, completed, updated_at FROM read_progress
 		WHERE user_id = ? AND book_id = ?`, userID, bookID).Scan(&p.Locator, &p.Percent, &p.Completed, &p.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -209,7 +215,14 @@ func (k *koboAPI) putState(w http.ResponseWriter, r *http.Request) {
 	}
 	st := in.ReadingStates[0]
 	uid := currentUser(r).ID
-	cur, err := k.loadProgress(r.Context(), uid, b.ID)
+	// Read, write and log in one transaction; it takes the write lock at once (see db.Open).
+	tx, err := k.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer tx.Rollback()
+	cur, err := loadKoboProgress(r.Context(), tx, uid, b.ID)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -251,13 +264,23 @@ func (k *koboAPI) putState(w http.ResponseWriter, r *http.Request) {
 	}
 	if next.Percent == 0 && !next.Completed {
 		// Back to unread: the same as "mark as unread" in the web reader.
-		_, err = k.db.ExecContext(r.Context(), `DELETE FROM read_progress WHERE user_id = ? AND book_id = ?`, uid, b.ID)
+		_, err = tx.ExecContext(r.Context(), `DELETE FROM read_progress WHERE user_id = ? AND book_id = ?`, uid, b.ID)
 	} else {
-		_, err = k.db.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
+		_, err = tx.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
 			VALUES (?, ?, ?, ?, ?, datetime('now'))
 			ON CONFLICT (user_id, book_id) DO UPDATE SET locator = excluded.locator, percent = excluded.percent,
 				completed = excluded.completed, updated_at = excluded.updated_at`,
 			uid, b.ID, next.Locator, next.Percent, next.Completed)
+		if err == nil {
+			var prev *storedProgress
+			if cur != nil {
+				prev = &storedProgress{percent: cur.Percent, completed: cur.Completed}
+			}
+			err = recordProgress(r.Context(), tx, uid, b.ID, prev, next.Percent, next.Completed, time.Now().UTC().Format(time.DateTime))
+		}
+	}
+	if err == nil {
+		err = tx.Commit()
 	}
 	if err != nil {
 		serverError(w, err)

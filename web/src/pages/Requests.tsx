@@ -16,11 +16,11 @@ import {
   formatDuration,
   formatSize,
   formatSpeed,
-  isMoving,
   relativeTime,
   repeatBody,
   requestBody,
   requestsKey,
+  requestsRefetchInterval,
   type ClientStatus,
   type DownloadsStatus,
   type Hit,
@@ -496,8 +496,7 @@ function RequestsList({ staff, admin }: { staff: boolean; admin: boolean }) {
   const q = useQuery({
     queryKey: [...requestsKey, filter],
     queryFn: () => api<RequestList>('GET', `/requests?filter=${filter}`),
-    // Quicker while something is on the move; TanStack Query does not poll in a hidden tab.
-    refetchInterval: (query) => (query.state.data?.items.some((i) => isMoving(i.status)) ? 5_000 : 15_000),
+    refetchInterval: (query) => requestsRefetchInterval(query.state.data),
   })
   const counts = q.data?.counts
   const tabs: RequestFilter[] = staff ? ['open', 'pending', 'done', 'failed'] : ['open', 'done', 'failed']

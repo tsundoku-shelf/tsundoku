@@ -2,12 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, type Book } from '../api'
+import { bookDetailPath } from './bookMeta'
+import { AsidePending } from './home/AsidePending'
 import { Cover } from './shelf/Cover'
 
 /** Volumes that arrived later in a series, series the user is reading first. */
 export function NewVolumes() {
   const { t, i18n } = useTranslation()
   const q = useQuery({ queryKey: ['books', 'new-volumes'], queryFn: () => api<Book[]>('GET', '/books/new-volumes?limit=5') })
+  if (!q.isFetched) return <AsidePending />
   if (!q.data || q.data.length === 0) return null
   const num = new Intl.NumberFormat(i18n.language)
   return (
@@ -19,7 +22,7 @@ export function NewVolumes() {
         <ul className="newvol-list">
           {q.data.map((b) => (
             <li key={b.id} className="newvol-item">
-              <Link to={`/series/${b.series_id}`} className="newvol-row">
+              <Link to={bookDetailPath(b)} className="newvol-row">
                 <span className="thumb">
                   <Cover src={b.cover_url} title={b.title} />
                 </span>

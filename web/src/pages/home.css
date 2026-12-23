@@ -5,7 +5,10 @@
 .home-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .home-main section > .label { display: inline-block; margin-bottom: 12px; }
 .home-main .section-head .label { margin-bottom: 0; }
-.home-aside { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 88px; min-width: 0; }
+.home-aside { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+/* Sections without content render nothing: an empty aside gives its column to the main one. */
+.home-aside:empty { display: none; }
+.home-grid:has(> .home-aside:empty) { grid-template-columns: minmax(0, 1fr); }
 
 /* Hero: the greeting beside a small shelf that places its books (the one place that may animate) */
 .hero {
@@ -16,17 +19,28 @@
 .hero-text { padding-bottom: 34px; min-width: 0; }
 .greeting { margin: 0; font-weight: var(--greet-weight); font-size: var(--greet-size); line-height: 1.05; overflow-wrap: anywhere; }
 .hero .sub { margin: 10px 0 0; }
+.home-customise {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 8px 0 -8px -8px; padding: 0 8px; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--muted); background: none; border: 0; border-radius: var(--btn-radius); box-shadow: none; cursor: pointer;
+}
+.home-customise:hover { color: var(--fg); background: var(--btn-hover-bg); }
+.home-customise:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
 .hero-shelf { flex: none; width: 300px; }
 .hero .au-row { height: calc(160px * var(--hk)); padding: 0 12px; gap: 2px; }
 
 /* Continue reading: cards */
 .reading-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+/* The frame is on the item: the reader link fills it, the details link lies on its right side. */
+.reading-item { position: relative; display: grid; background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); transition: translate 0.2s; }
+.reading-item:hover { translate: 0 -2px; }
 .reading-row {
-  display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 16px; height: 100%; padding: 14px; color: inherit; text-decoration: none; box-sizing: border-box;
-  background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); transition: translate 0.2s;
+  display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 16px; padding: 14px 56px 14px 14px; color: inherit; text-decoration: none; box-sizing: border-box;
+  border-radius: var(--ui-radius-lg);
 }
-.reading-row:hover { translate: 0 -2px; }
 .reading-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.reading-details { position: absolute; top: 50%; right: 8px; translate: 0 -50%; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; color: var(--muted); border-radius: var(--btn-radius); }
+.reading-details:hover { color: var(--fg); background: var(--btn-hover-bg); }
+.reading-details:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
 .reading-row:hover .reading-title { text-decoration: none; }
 .reading-row .thumb { width: 74px; height: 108px; }
 .reading-row .reading-text { display: grid; align-content: space-between; gap: 8px; }
@@ -39,6 +53,22 @@
 .new-row { display: flex; align-items: flex-end; gap: 14px; height: var(--shelf-h); margin: 0; padding: 0 12px; list-style: none; }
 .new-row li { flex: none; width: calc(var(--shelf-h) * 2 / 3); height: 100%; }
 .new-shelf .shelf-scroll { overflow-x: clip; padding-top: 22px; }
+
+.next-volume { font-weight: 600; }
+.home-main .section-head .label { min-width: 0; overflow-wrap: anywhere; }
+
+/* Almost complete: compact cards */
+.almost-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.almost-list li { display: grid; min-width: 0; }
+.almost-card {
+  display: flex; gap: 14px; padding: 12px; color: inherit; text-decoration: none; background: var(--surface); border: var(--card-border);
+  border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); transition: translate 0.2s;
+}
+.almost-card:hover { translate: 0 -2px; }
+.almost-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.almost-card .thumb { width: 56px; height: 82px; }
+.almost-card .reading-title { font-size: 17px; line-height: 1.25; }
+.almost-card .bar { height: max(var(--bar-h), 6px); margin: 2px 0; }
 
 /* Aside cards (ui.css .card) */
 .home-aside .side-card { display: block; padding: 4px 22px 6px; }
@@ -53,11 +83,42 @@ a.spot:hover .spot-title { text-decoration: underline; }
 .spot-actions { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 8px; margin: 16px 0 16px; }
 .newvol-list { padding-bottom: 8px; }
 .newvol-list .thumb { width: 38px; height: 56px; }
+.onway-row:hover .reading-title { text-decoration: none; }
+.onway-row .bar { height: max(var(--bar-h), 6px); margin-top: 2px; }
+.onway-more { display: block; padding: 10px 0; border-top: var(--row-line); }
+
+/* Reading year: figures and one bar per month (one hue, text never in the bar colour) */
+.year-card.side-card { padding-bottom: 16px; }
+.year-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
+.year-total strong { font-family: var(--font-display); font-size: 44px; line-height: 1; font-weight: var(--title-weight); }
+.year-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 8px; }
+.year-figures div { display: flex; flex-direction: column; }
+.year-figures dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0; font-size: 22px; font-weight: 600; }
+.year-figures dd .small { font-weight: 400; }
+.year-chart { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 2px; }
+.year-col { display: flex; flex-direction: column; min-width: 0; cursor: default; border-radius: 4px; }
+.year-col:hover { background: var(--btn-hover-bg); }
+.year-col:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+/* The space above the tallest bar holds its value. */
+.year-plot { display: flex; align-items: flex-end; justify-content: center; height: 100px; padding-top: 20px; border-bottom: 1px solid var(--border); }
+.year-bar { position: relative; width: 100%; max-width: 24px; height: calc(var(--h) * 100%); min-height: 3px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.year-peak { position: absolute; bottom: 100%; left: 50%; translate: -50% 0; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--fg); font-variant-numeric: tabular-nums; }
+.year-letter { padding-top: 4px; font-size: 11px; line-height: 1.4; text-align: center; color: var(--muted); }
+/* Tooltip: centred above the whole chart, so it stays inside the card for every month. */
+.year-tip {
+  position: absolute; z-index: 2; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; padding: 4px 8px; font-size: 12.5px; white-space: nowrap; pointer-events: none; visibility: hidden;
+  color: var(--fg); background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius); box-shadow: var(--card-shadow);
+}
+.year-col:hover .year-tip, .year-col:focus .year-tip { visibility: visible; }
 
 @media (max-width: 1000px) {
   .home-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .home-aside { position: static; }
+  .home-main:empty { display: none; }
 }
+/* Customise sheet */
+.home-opts { list-style: none; margin: 0; padding: 0; }
+.home-opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
+.home-opt + .home-opt { border-top: var(--ui-line); }
 @media (max-width: 720px) {
   .home { --hk: 0.44; gap: 18px; padding: 16px 16px 32px; }
   .hero { flex-direction: column; align-items: stretch; gap: 4px; padding: 18px 18px 0; }
@@ -65,8 +126,13 @@ a.spot:hover .spot-title { text-decoration: underline; }
   .hero-shelf { width: 100%; }
   .greeting { font-size: calc(var(--greet-size) * 0.75); }
   .reading-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .reading-row { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 10px; }
+  .reading-row { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 10px 56px 10px 10px; }
+  .reading-details { right: 6px; width: 44px; height: 44px; }
   .reading-row .thumb { width: 56px; height: 82px; }
   .new-row { gap: 10px; }
   .home-aside { gap: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-item, .almost-card { transition: none; }
+  .reading-item:hover, .almost-card:hover { translate: none; }
 }

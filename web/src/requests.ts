@@ -203,6 +203,9 @@ export const downloadsStatusKey = ['requests', 'downloads', 'status'] as const
 /** The statuses in which the page keeps asking the server for news. */
 export const isMoving = (s: RequestStatus) => s === 'approved' || s === 'searching' || s === 'downloading' || s === 'importing'
 
+/** How often the list of requests is asked for again: quicker while something is on the move. TanStack Query does not poll in a hidden tab. */
+export const requestsRefetchInterval = (data: { items: { status: RequestStatus }[] } | undefined) => (data?.items.some((i) => isMoving(i.status)) ? 5_000 : 15_000)
+
 /** Bytes per second as "4.1 MB/s". */
 export function formatSpeed(bytes: number, lang: string): string {
   return `${formatSize(bytes, lang)}/s`

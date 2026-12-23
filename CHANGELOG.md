@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The server serves `/.well-known/assetlinks.json` so Chrome can verify the app. Forks and self-built apps can be added with `TSUNDOKU_ANDROID_CERT_FINGERPRINTS` and `TSUNDOKU_ANDROID_PACKAGE`. See [Android app](https://tsundoku-shelf.github.io/tsundoku/admin/android-app/).
 - **Gaps**, a third view of the library next to Shelf and Authors: all missing volumes of all series in one place, with requests per series or per volume, for librarians and admins. See [Requests](https://tsundoku-shelf.github.io/tsundoku/user/requests/#all-missing-volumes-at-once).
 - Inside the Android app, the install hints are hidden.
+- The home page has six new sections: Up next, More by an author, Almost complete, On the way, Coming soon and Your reading year. With **Customise** you choose which sections you see. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#the-home-page).
 - The Thalia provider now also serves manga and comic libraries (German volume titles, series through its book search, also in the lookup of missing volumes and in requests). It is still off by default. See [Metadata](https://tsundoku-shelf.github.io/tsundoku/metadata/#thalia).
 - Separate app for older devices (Android 5 to 7) with its own browser engine, recognised by the web app like the normal Android app. See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/#older-devices-android-5-to-7).
 - Android app: change the server or check for updates from the account settings, and use a different server from the sign-in page.
@@ -27,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Requests prefer single volumes: collected editions (omnibus, box set, "Gesamtausgabe") are listed last in the search and are not grabbed automatically for a single volume, and packs of several volumes only when the volume is not available alone.
 - On touch devices, press and hold on covers, links, buttons and pictures no longer opens the browser's menu. Text fields, text selection and the dictionary's press and hold work as before.
+- The home page leads to the details of a book: a button on the **Continue reading** cards, the covers under **New on the shelf**, and the volumes under **New in your series**. The rest of a **Continue reading** card and the read buttons still open the reader. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#the-home-page).
 - The page count is read from the file and is no longer a metadata field: it cannot be edited, locked, picked or searched, and providers do not change it. EPUB, MOBI and AZW3 books now have one too, estimated ("about 350") where the file has no fixed pages. Books already in the library get theirs in the background after the update. A `page_count` sent to the metadata API is rejected. See [Scanning](https://tsundoku-shelf.github.io/tsundoku/scanning/#page-count).
 
 ### Fixed
