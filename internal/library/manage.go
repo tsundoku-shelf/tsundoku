@@ -1,4 +1,4 @@
-package server
+package library
 
 import (
 	"context"
@@ -10,12 +10,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
 // Creating, changing and deleting libraries. Besides SettingError the methods of LibraryService
-// return library.ErrLibraryNotFound, library.ErrScanRunning, ErrOverlapCheck and database errors.
+// return ErrLibraryNotFound, ErrScanRunning, ErrOverlapCheck and database errors.
 
 // SettingError says why a setting of a library is not accepted.
 type SettingError struct {
@@ -35,7 +33,7 @@ var ErrOverlapCheck = errors.New("internal error")
 type LibraryService struct {
 	DB      *sql.DB
 	DataDir string // covers live here
-	Scans   *library.Manager
+	Scans   *Manager
 }
 
 // NewLibrary holds the settings of a library to create.
@@ -130,9 +128,9 @@ func validateNaming(template, noSeries, author *string) ([2]string, error) {
 		if p == nil {
 			continue
 		}
-		norm := library.NormalizeTemplate
+		norm := NormalizeTemplate
 		if i == 1 {
-			norm = library.NormalizeNoSeriesTemplate
+			norm = NormalizeNoSeriesTemplate
 		}
 		n, err := norm(*p)
 		if err != nil {
@@ -140,7 +138,7 @@ func validateNaming(template, noSeries, author *string) ([2]string, error) {
 		}
 		out[i] = n
 	}
-	if author != nil && *author != library.AuthorNatural && *author != library.AuthorSorted {
+	if author != nil && *author != AuthorNatural && *author != AuthorSorted {
 		return out, badSetting("naming_author must be natural or sorted")
 	}
 	return out, nil
@@ -154,7 +152,7 @@ func (s *LibraryService) checkPaths(ctx context.Context, in []string, self int64
 	}
 	paths := make([]string, 0, len(in))
 	for _, p := range in {
-		if !filepath.IsAbs(p) || hasParentElement(p) {
+		if !filepath.IsAbs(p) || HasParentElement(p) {
 			return nil, badSetting("folders must be absolute paths")
 		}
 		p = filepath.Clean(p)
@@ -194,6 +192,17 @@ func (s *LibraryService) checkPaths(ctx context.Context, in []string, self int64
 		}
 	}
 	return paths, nil
+}
+
+// HasParentElement reports whether a path has a ".." element. Admins pick any absolute folder of the
+// host, but a path is given in its final form, never as a walk through parent folders.
+func HasParentElement(p string) bool {
+	for _, e := range strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == filepath.Separator }) {
+		if e == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 func pathsOverlap(a, b string) bool {
@@ -246,7 +255,7 @@ func (s *LibraryService) Create(ctx context.Context, in NewLibrary) (int64, erro
 	if err != nil {
 		return 0, err
 	}
-	authorOrder := library.AuthorNatural
+	authorOrder := AuthorNatural
 	if in.NamingAuthor != nil {
 		authorOrder = *in.NamingAuthor
 	}
@@ -298,7 +307,7 @@ func (s *LibraryService) Update(ctx context.Context, id int64, in LibraryChange)
 	var target sql.NullString
 	err = s.DB.QueryRowContext(ctx, `SELECT kind, mode, target_format FROM libraries WHERE id = ?`, id).Scan(&kind, &mode, &target)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, library.ErrLibraryNotFound
+		return false, ErrLibraryNotFound
 	}
 	if err != nil {
 		return false, err
@@ -331,12 +340,12 @@ func (s *LibraryService) Update(ctx context.Context, id int64, in LibraryChange)
 		if paths, err = s.checkPaths(ctx, *in.Paths, id); err != nil {
 			return false, err
 		}
-		old, err := library.Roots(ctx, s.DB, id)
+		old, err := Roots(ctx, s.DB, id)
 		if err != nil {
 			return false, err
 		}
 		if pathsChanged = !slices.Equal(old, paths); pathsChanged && s.Scans.Status(id).Running {
-			return false, library.ErrScanRunning
+			return false, ErrScanRunning
 		}
 	}
 
@@ -396,7 +405,7 @@ func (s *LibraryService) Update(ctx context.Context, id int64, in LibraryChange)
 // Delete removes a library with its covers. The files in the library folders are never touched.
 func (s *LibraryService) Delete(ctx context.Context, id int64) error {
 	if s.Scans.Status(id).Running {
-		return library.ErrScanRunning
+		return ErrScanRunning
 	}
 	bookIDs, _ := s.ids(ctx, `SELECT id FROM books WHERE library_id = ?`, id)
 	seriesIDs, _ := s.ids(ctx, `SELECT id FROM series WHERE library_id = ?`, id)
@@ -406,18 +415,18 @@ func (s *LibraryService) Delete(ctx context.Context, id int64) error {
 	}
 	_, _ = s.DB.ExecContext(ctx, `DELETE FROM library_sort WHERE scope = ?`, strconv.FormatInt(id, 10))
 	if n, _ := res.RowsAffected(); n == 0 {
-		return library.ErrLibraryNotFound
+		return ErrLibraryNotFound
 	}
 	// Only Tsundoku's own data goes.
 	for _, b := range bookIDs {
-		os.Remove(library.BookCoverPath(s.DataDir, b))
-		os.Remove(library.BookOriginalCoverPath(s.DataDir, b))
+		os.Remove(BookCoverPath(s.DataDir, b))
+		os.Remove(BookOriginalCoverPath(s.DataDir, b))
 	}
 	for _, se := range seriesIDs {
-		os.Remove(library.SeriesCoverPath(s.DataDir, se))
-		os.Remove(library.SeriesBannerPath(s.DataDir, se))
+		os.Remove(SeriesCoverPath(s.DataDir, se))
+		os.Remove(SeriesBannerPath(s.DataDir, se))
 	}
-	_, _ = s.DB.ExecContext(ctx, library.OrphanAuthorsSQL)
+	_, _ = s.DB.ExecContext(ctx, OrphanAuthorsSQL)
 	return nil
 }
 

@@ -319,13 +319,13 @@ func (a *libraryAPI) getLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, l)
 }
 
-func (a *libraryAPI) libraryService() *LibraryService {
-	return &LibraryService{DB: a.db, DataDir: a.dataDir, Scans: a.scans}
+func (a *libraryAPI) libraryService() *library.LibraryService {
+	return &library.LibraryService{DB: a.db, DataDir: a.dataDir, Scans: a.scans}
 }
 
 // writeLibraryError answers an error of the library service.
 func writeLibraryError(w http.ResponseWriter, err error) {
-	var bad *SettingError
+	var bad *library.SettingError
 	switch {
 	case errors.As(err, &bad):
 		status := http.StatusBadRequest
@@ -337,7 +337,7 @@ func writeLibraryError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, library.ErrScanRunning):
 		writeError(w, http.StatusConflict, err.Error())
-	case errors.Is(err, ErrOverlapCheck):
+	case errors.Is(err, library.ErrOverlapCheck):
 		writeError(w, http.StatusInternalServerError, err.Error())
 	default:
 		serverError(w, err)
@@ -365,7 +365,7 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if len(in.Paths) == 0 && in.RootPath != "" {
 		in.Paths = []string{in.RootPath}
 	}
-	id, err := a.libraryService().Create(r.Context(), NewLibrary{
+	id, err := a.libraryService().Create(r.Context(), library.NewLibrary{
 		Name: in.Name, Paths: in.Paths, Kind: in.Kind, Mode: in.Mode, TargetFormat: in.TargetFormat,
 		Writeback: in.Writeback, ConvertPDF: in.ConvertPDF, KeepDays: in.KeepDays,
 		Naming: in.Naming, NamingNoSeries: in.NamingNoSer, NamingAuthor: in.NamingAuthor,
@@ -409,7 +409,7 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	pathsChanged, err := a.libraryService().Update(r.Context(), id, LibraryChange{
+	pathsChanged, err := a.libraryService().Update(r.Context(), id, library.LibraryChange{
 		Name: in.Name, Kind: in.Kind, Mode: in.Mode, Paths: in.Paths, TargetFormat: in.TargetFormat,
 		Writeback: in.Writeback, ConvertPDF: in.ConvertPDF, KeepDays: in.KeepDays,
 		Naming: in.Naming, NamingNoSeries: in.NamingNoSer, NamingAuthor: in.NamingAuthor,
