@@ -10,6 +10,7 @@ import { segStyle } from '../components/seg'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { useQuickRead } from '../components/quickRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { LibrarySort } from '../components/LibrarySort'
@@ -43,7 +44,8 @@ export default function LibraryView() {
   const sort = useLibrarySort(id)
   // Wait for the saved order, so the shelves are not loaded twice.
   const q = useQuery({ ...libraryItemsQuery(id, sort.sort, sort.order), enabled: sort.ready })
-  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
+  const toggleRead = useQuickRead()
+  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`), true, toggleRead), [t, navigate, toggleRead])
   const retry = q.refetch
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
     () => [

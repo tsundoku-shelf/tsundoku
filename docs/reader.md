@@ -237,6 +237,9 @@ All endpoints live under `/api/v1`, need a signed-in user and only see books the
 | `GET /books/{id}/progress` | `{"locator", "percent", "completed", "updated_at"}` or `null`. |
 | `PUT /books/{id}/progress` | Body `{"locator", "percent", "completed"?}`; locator at most 2 KB, percent 0..1, `completed` defaults to percent >= 0.999. |
 | `DELETE /books/{id}/progress` | Marks the book unread. |
+| `PUT /books/{id}/read` | Body `{"read"}`; marks the book read or unread and answers with the new progress (or `null`). |
+| `PUT /series/{id}/read` | Body `{"read"}`; the same for every volume the user sees. Answers `{"changed", "previous"}`: `previous` holds the earlier state of exactly the changed volumes as `{"book_id", "locator", "percent", "completed"}` (empty locator and percent 0 without any). |
+| `PUT /progress/restore` | Body `{"items": [...]}` with states like those in `previous` (1 to 5000): puts them back in one transaction, with `updated_at` now so that the Kobo sync sends them. Books the user cannot see are skipped; an item without progress leaves no progress. Answers 204. |
 | `GET /reader/settings?book={id}` | `{"type", "series_id", "type_settings", "series_settings", "book_settings"}`; the client merges defaults < type < series < book. |
 | `GET /reader/settings` | `{"books", "manga", "comics"}` type settings. |
 | `PUT /reader/settings/{scope}` | Body is a JSON object of at most 16 KB. Scopes: `type:books`, `type:manga`, `type:comics`, `series:<id>`, `book:<id>`. |

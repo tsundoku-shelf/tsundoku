@@ -474,7 +474,24 @@
       "none": "Keine Dubletten gefunden."
     }
   },
+  "quickRead": {
+    "markBook": "„{{title}}“ als gelesen markieren",
+    "markBookUnread": "„{{title}}“ als ungelesen markieren",
+    "markSeries": "Alle Bände von „{{title}}“ als gelesen markieren",
+    "markSeriesUnread": "Alle Bände von „{{title}}“ als ungelesen markieren",
+    "partly": "{{label}} ({{read}} von {{total}} gelesen)",
+    "done": "„{{title}}“ als gelesen markiert",
+    "doneUnread": "„{{title}}“ als ungelesen markiert",
+    "doneSeries_one": "{{count}} Band von „{{title}}“ als gelesen markiert",
+    "doneSeries_other": "{{count}} Bände von „{{title}}“ als gelesen markiert",
+    "doneSeriesUnread_one": "{{count}} Band von „{{title}}“ als ungelesen markiert",
+    "doneSeriesUnread_other": "{{count}} Bände von „{{title}}“ als ungelesen markiert",
+    "undo": "Rückgängig",
+    "failed": "Das ließ sich nicht speichern. Versuch es noch einmal.",
+    "undoFailed": "Das ließ sich nicht rückgängig machen. Versuch es noch einmal."
+  },
   "library": {
+    "openSeriesReading": "{{label}}, du liest Band {{n}}",
     "view": {
       "label": "Ansicht",
       "shelf": "Regal",

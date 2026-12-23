@@ -300,5 +300,5 @@ These endpoints are not protected yet; access control follows with the login.
 - **Cover colour**: a dominant, vibrant colour per volume (`cover_color`, `#rrggbb`) is computed once when the cover is stored
   (scan, metadata, upload). Books scanned earlier get theirs in the background at startup. Series lists also carry
   `volume_colors` and `volume_titles` (the volume's own title, empty if none or equal to the series title) for every volume, in
-  volume order (one shelf spine each), next to `volume_covers`, which holds the cover URL of every volume (the spine marks; the hover fan uses the first twelve).
+  volume order (one shelf spine each), next to `volume_covers`, which holds the cover URL of every volume (the spine marks; the hover fan uses the first twelve). `volume_progress` is the signed-in user's progress (0..1, 1 when completed) in every volume, in the same order; it is left out when all are 0.
 - `GET /api/v1/libraries/{id}/items` returns series and standalone volumes mixed, sorted by title without leading articles.

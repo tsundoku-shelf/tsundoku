@@ -1,10 +1,11 @@
 /* Shelves: books standing on a board, series bundles (real 3D books), tags below the board.
    Loaded after index.css and ui.css (see main.tsx). Colours, radii and shadows are theme tokens. */
 
-/* Sizes. Phones get smaller books. JS packs rows with the same numbers (components/shelf/spines.ts). */
-.shelf { --sw: 26px; --min-item: 76px; --spread: 30px; --d: calc(var(--shelf-h) * 2 / 3); }
+/* Sizes. Phones get smaller books. JS packs rows with the same numbers (components/shelf/spines.ts). --min-item leaves room
+   for the tag under a narrow bundle: ring and "3 Bände" in the theme with the widest tags. */
+.shelf { --sw: 26px; --min-item: 92px; --spread: 30px; --d: calc(var(--shelf-h) * 2 / 3); }
 @media (max-width: 720px) {
-  .shelf { --shelf-h: 112px; --shelf-head: 36px; --sw: 20px; --min-item: 64px; --spread: 12px; }
+  .shelf { --shelf-h: 112px; --shelf-head: 36px; --sw: 20px; --min-item: 92px; --spread: 12px; }
   .shelf-items, .shelf-tags { gap: var(--gap, 10px); padding: 0 8px; }
   .new-shelf { --shelf-h: 92px; }
 }
@@ -36,6 +37,26 @@
 .tag-read::before { content: ''; flex: none; width: 7px; height: 4px; margin: -2px 1px 0 0; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; }
 .shelf-tag-cell .tag:not(.tag-new):not(.tag-read) { background: var(--tag-bg); }
 .tag-read, .shelf-tags .tag { text-align: center; }
+
+/* The tag as read toggle: ring and text, the same place in both states. The text ellipsises, the ring stays. The check
+   of the ring takes the tag's background. Touch gets a 40px high target that reaches a little onto the board above and
+   into the space below, so the row does not grow; the cell must not clip it (its children clip themselves). */
+.shelf-tag-cell:has(.tag-toggle) { overflow: visible; }
+.shelf-tag-cell .tag.tag-toggle {
+  --ring-mark: var(--surface); position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; overflow: visible;
+  min-height: 0; margin: 0; font-family: inherit; line-height: inherit; box-shadow: none; border-radius: 0; cursor: pointer;
+}
+.shelf-tag-cell .tag.tag-toggle.tag-read { --ring-mark: var(--ui-sel-bg); }
+.shelf-tag-cell .tag.tag-toggle.tag-read::before { content: none; }
+.shelf-tag-cell.is-selected .tag.tag-toggle { --ring-mark: var(--fg); }
+/* Ink's boxed, wide-set capitals leave the ring little room in a narrow cell. */
+[data-theme='tusche'] .shelf-tag-cell .tag.tag-toggle { gap: 4px; padding-inline: 4px; letter-spacing: 0.03em; }
+.tag-toggle .tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shelf-tag-cell .tag.tag-toggle:hover { filter: brightness(0.93); text-decoration: underline; text-underline-offset: 2px; }
+.shelf-tag-cell .tag.tag-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+@media (pointer: coarse) {
+  .tag-toggle::after { content: ''; position: absolute; left: 50%; top: -10px; width: max(100%, 40px); height: 40px; translate: -50% 0; }
+}
 
 /* ---------- Series bundle ---------- */
 .bundle { position: relative; display: block; width: 100%; height: var(--shelf-h); padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
@@ -290,6 +311,38 @@
   text-transform: var(--vol-title-caps); letter-spacing: var(--vol-title-track); color: var(--vol-title-fg);
 }
 @media (max-width: 720px) { .shelf-tag-cell .vol-title { font-size: var(--vol-title-size-phone); } }
+
+/* ---------- A volume being read, inside a bundle ----------
+   The ribbon of the single covers (same tokens, forked end), here outside the spine so it never covers the number: a
+   stub above it and the tail hanging over the board, centred. With a pointer it turns away with the spine, and the fanned
+   cover carries its own (.v3-rb, a plane in the same place as .v3-cv), at the spine edge (right for manga). */
+.v3-mark, .v3-rb-top, .v3-rb-tail { position: absolute; display: block; width: var(--ribbon-w, 8px); background: var(--ribbon); box-shadow: var(--ribbon-edge, inset -2px 0 0 rgb(0 0 0 / 0.18)); pointer-events: none; }
+.v3-mark { --rw: min(var(--ribbon-w, 8px), calc(var(--sw) / 2)); width: var(--rw); left: calc((var(--sw) - var(--rw)) / 2); }
+.v3-mark-top { bottom: 100%; height: 7px; border-radius: 2px 2px 0 0; }
+.v3-mark-tail, .v3-rb-tail { top: 100%; height: 22px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+.bundle[data-narrow] .v3-mark { --ribbon-edge: inset -1px 0 0 rgb(0 0 0 / 0.18); }
+[data-theme='tusche'] .bundle[data-narrow] .v3-mark { --ribbon-edge: inset 0 0 0 1px var(--ink); }
+@media (max-width: 720px) { .v3-mark-tail { height: 18px; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bundle[data-armed] .v3 > .v3-mark { transform: translateZ(calc(var(--d) / 2)); backface-visibility: hidden; }
+  /* The cover's plane: as wide as a cover and as high as the volume. The fan scales the volume by 1 / --hr, so what
+     sticks out of it is shortened by --hr here and comes out at its true length. */
+  .v3 > .v3-rb { top: 0; height: 100%; width: var(--d); left: calc((var(--sw) - var(--d)) / 2); transform: rotateY(90deg) translateZ(calc(var(--sw) / 2)); backface-visibility: hidden; visibility: hidden; pointer-events: none; }
+  .bundle[data-turn] .v3 > .v3-rb { visibility: visible; }
+  /* Fanned, the spine ribbon goes with the turning spine (its tail would stay behind as a sliver between the covers), and
+     the top faces go once the group is round: Chrome's depth sorting lets them swallow the stubs above the covers. Both
+     are leaves of the 3D tree, so fading them flattens nothing; the timing is that of the spine's shade. */
+  .bundle[data-ready] .v3 > .v3-mark { transition: opacity 240ms cubic-bezier(0.7, 0, 0.9, 0.6) calc(130ms + (var(--n) - 1) * 18ms); }
+  .bundle[data-ready]:hover .v3 > .v3-mark { opacity: 0; transition: opacity 240ms cubic-bezier(0.4, 0.1, 0.3, 1) 0ms; }
+  .bundle[data-ready]:hover:has(.v3-rb) .v3 > .v3-tp { visibility: hidden; transition: visibility 0s 260ms; }
+  .v3-rb-top, .v3-rb-tail { left: 14%; }
+  .v3-rb-rtl .v3-rb-top, .v3-rb-rtl .v3-rb-tail { left: auto; right: 14%; }
+  .v3-rb-top { bottom: 100%; height: calc(7px * var(--hr)); border-radius: 2px 2px 0 0; }
+  .v3-rb-tail { height: calc(22px * var(--hr)); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (max-width: 720px) {
+  .v3-rb-tail { height: calc(18px * var(--hr)); }
+}
 
 /* Tusche: on narrowed spines the 3px ink borders, gaps and offset shadows would outweigh the paper (a barcode). Spines
    then share thin ink lines: no gap, 1px borders, no per-spine shadow; the bundle keeps one shadow as a whole. The

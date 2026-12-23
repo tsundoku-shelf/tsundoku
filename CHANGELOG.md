@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Mark books and series as read or unread in one tap: the small tag under a book, a volume or a series bundle is now a button (ring or check mark), as are the state in the list view of a series and a new button next to its progress. A message offers **Undo**, which also brings back reading positions. API: `PUT /api/v1/progress/restore`, `previous` in the answer of `PUT /api/v1/series/{id}/read`, and `volume_progress` in series lists. See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#marking-as-read).
+- Volumes you are reading show their ribbon inside a series bundle too, on the spine and on the fanned cover.
 - Librarians can delete a second cover on page 2 directly in the reader (CBZ and EPUB in managed libraries), with undo. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#deleting-a-second-cover).
 - Bookmarks and notes in the reader, for books, comics and PDFs. Set a bookmark with the ribbon in the top bar or `B`, write a note on a page with `N`, or note a word, sentence or paragraph of a book from the dictionary card; the passage stays highlighted. Lists in the contents panel (in comics in their own panel) jump to the place, and removing can be undone. They are private to each user, sync between devices and work offline. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#bookmarks-and-notes).
 - Official Android app (a Trusted Web Activity): enter the address of your server on first start and Tsundoku opens fullscreen in Chrome, with passkeys and offline reading as in the browser. Get it from Google Play (soon) or as an APK from [tsundoku-android releases](https://github.com/tsundoku-shelf/tsundoku-android/releases). See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/).
@@ -24,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Requests for a volume no longer download another one: numbers without "Vol." or "Band" (`Title 20`, `Einzelband 14`) are recognised, and a release that shows no number is not grabbed automatically unless it carries the volume's own title. The release list says when nothing fits yet.
 - Word hints in the reader came slowly or not at all on busy or slower servers (requests ran into the 60 s limit). The server now caches the difficulty of compound and derived words, runs at most two hint requests per dictionary at a time, and stops computing hints for a section once the reader has left it.
 - Android app no longer closes right after opening when reporting bar colours.
+- **Mark as read** had no effect on a book an e-reader had reported as finished below 100 %.
 - A volume requested from a series page no longer ends up in a second series of the same name. It is imported into the library (and library folder) of that series and put into it, and scans no longer create a second series when a series without a folder gets one, or the other way round.
 
 ## [0.2.0] - 2026-12-16
