@@ -26,10 +26,11 @@ import (
 // Factories returns the built-in providers. The order is the default priority until an admin changes
 // it per media type. Books: the one with series and contributors first, then the national library
 // for German editions, the open catalogues, the paid database, and last the providers that read web
-// pages (Goodreads, Thalia, Bücherserien.de, Amazon, Kobo), which are off until an admin switches them on. Manga: AniList for the
+// pages (Goodreads, Bücherserien.de, Amazon, Kobo, Thalia), which are off until an admin switches them on. Manga: AniList for the
 // series data, MangaDex for the covers of the volumes, then MangaUpdates, then Kitsu (only a series picture, when AniList has none), then ComicVine for
 // manga in Western editions (English volumes and the like). Comics: Metron (open data,
-// ISBN and page counts) before ComicVine. Wikipedia is last for every media type: its plot summary wins
+// ISBN and page counts) before ComicVine. Thalia (a web page provider for all three media types) comes after
+// the specialised manga and comic sources. Wikipedia is last for every media type: its plot summary wins
 // over the blurbs whatever its place (see Merge), and for the other fields the specialised sources come first.
 func Factories() []metadata.Factory {
 	return []metadata.Factory{
@@ -40,7 +41,6 @@ func Factories() []metadata.Factory {
 		googlebooks.Factory(),
 		isbndb.Factory(),
 		goodreads.Factory(),
-		thalia.Factory(),
 		buecherserien.Factory(),
 		amazon.Factory(),
 		kobo.Factory(),
@@ -50,6 +50,7 @@ func Factories() []metadata.Factory {
 		kitsu.Factory(),
 		metron.Factory(),
 		comicvine.Factory(),
+		thalia.Factory(),
 		wikipedia.Factory(),
 	}
 }

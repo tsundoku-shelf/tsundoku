@@ -12,6 +12,8 @@ import { ReviewLink } from '../components/ReviewLink'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { useQuickRead } from '../components/quickRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
+import { MissingView } from '../components/missing/MissingView'
+import { missingVolumesQuery } from '../components/missing/query'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { LibrarySort } from '../components/LibrarySort'
 import { useLibrarySort } from '../components/useLibrarySort'
@@ -20,26 +22,28 @@ import { useLibrarySearch } from '../components/useLibrarySearch'
 import { BackButton } from './BackButton'
 import { LoadError } from '../components/LoadError'
 
-/** One library: series bundles and standalone volumes mixed, wrapped onto shelves (or, with ?view=authors, its authors on shelves). All of it is loaded at once and rendered virtually. */
+/** One library: series bundles and standalone volumes mixed, wrapped onto shelves (or, with ?view=authors, its authors on shelves; with ?view=missing, its missing volumes). All of it is loaded at once and rendered virtually. */
 export default function LibraryView() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const id = Number(useParams().id)
+  // Librarians and admins: refresh the metadata, see the gaps.
   const canRefresh = atLeast(useAuth().data?.user?.role, 'librarian')
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const lib = libs.data?.find((l) => l.id === id)
   const search = useLibrarySearch()
   // The view is in the address, so Back returns from the authors to the shelf.
   const [params, setParams] = useSearchParams()
-  const view = params.get('view') === 'authors' && lib?.has_authors ? 'authors' : 'shelf'
-  const views = ['shelf', 'authors'] as const
+  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? !!lib?.has_authors : canRefresh && (lib?.series_count ?? 0) > 0))
+  const view = views.find((v) => v === params.get('view')) ?? 'shelf'
   const setView = (v: (typeof views)[number]) =>
     setParams((p) => {
-      if (v === 'authors') p.set('view', 'authors')
-      else p.delete('view')
+      if (v === 'shelf') p.delete('view')
+      else p.set('view', v)
       return p
     })
   const authors = useQuery({ ...libraryAuthorsQuery(id), enabled: view === 'authors' })
+  const missing = useQuery({ ...missingVolumesQuery({ library: id }), enabled: view === 'missing' })
 
   const sort = useLibrarySort(id)
   // Wait for the saved order, so the shelves are not loaded twice.
@@ -74,9 +78,9 @@ export default function LibraryView() {
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={lib ? t('search.placeholderIn', { name: lib.name }) : t('search.placeholder')} />
         {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={sort.set} />}
-        {lib && (lib.has_authors || canRefresh) && (
+        {lib && (views.length > 1 || canRefresh) && (
           <div className="page-actions lib-head-actions">
-            {lib.has_authors && (
+            {views.length > 1 && (
               <div className="seg" style={segStyle(views.length, views.indexOf(view))} role="group" aria-label={t('library.view.label')}>
                 {views.map((v) => (
                   <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
@@ -101,6 +105,10 @@ export default function LibraryView() {
       ) : view === 'authors' ? (
         <Fade id="authors">
           <AuthorsView libraryId={id} authors={authors.data} failed={authors.isError} restoreKey={`/library/${id}?view=authors`} />
+        </Fade>
+      ) : view === 'missing' ? (
+        <Fade id="missing">
+          <MissingView data={missing.data} failed={missing.isError} onRetry={() => void missing.refetch()} restoreKey={`/library/${id}?view=missing`} />
         </Fade>
       ) : (
         <Fade id="shelves">

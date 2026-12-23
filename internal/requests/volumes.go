@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"math"
 	"slices"
@@ -113,6 +114,11 @@ func (v VolumeInfo) isExtra(n float64, total int, manual bool) bool {
 		return false // a whole number added by hand is a volume of the series, whatever the total says
 	}
 	return total > 0 && v.Finished && n > float64(total)
+}
+
+// IsExtra tells whether a number lies outside the series proper (see VolumePlan.Extras).
+func (v VolumeInfo) IsExtra(n float64) bool {
+	return v.isExtra(n, min(max(v.Total, 0), maxKnownTotal), v.Added[n])
 }
 
 // PlanVolumes works out the gaps of a series. Known volumes are the whole numbers 1 to Total plus every
@@ -237,131 +243,219 @@ func (s *Store) Series(ctx context.Context, id int64) (*SeriesRef, error) {
 // SeriesVolumes reads the volume information, the numbers in the library and the active requests of a series,
 // with the hand-kept volume list (series_manual_volumes) laid over what the providers say.
 func (s *Store) SeriesVolumes(ctx context.Context, seriesID int64) (*SeriesVolumes, error) {
-	return s.seriesVolumes(ctx, seriesID, true)
+	return s.oneSeriesVolumes(ctx, seriesID, true)
 }
 
 // ProviderVolumes is SeriesVolumes without the hand-kept list: what the providers and lookups say. The volume
 // editor shows it next to the hand values.
 func (s *Store) ProviderVolumes(ctx context.Context, seriesID int64) (*SeriesVolumes, error) {
-	return s.seriesVolumes(ctx, seriesID, false)
+	return s.oneSeriesVolumes(ctx, seriesID, false)
 }
 
-func (s *Store) seriesVolumes(ctx context.Context, seriesID int64, manual bool) (*SeriesVolumes, error) {
-	out := &SeriesVolumes{}
-	var total sql.NullInt64
-	var checked, status sql.NullString
-	var marked bool
-	err := s.DB.QueryRowContext(ctx, `SELECT total_volumes, volumes_checked_at, status, marked_complete FROM series WHERE id = ?`, seriesID).Scan(&total, &checked, &status, &marked)
-	if errors.Is(err, sql.ErrNoRows) {
+// SeriesVolumesBulk is SeriesVolumes for many series with a fixed number of queries. Unknown IDs are left out.
+func (s *Store) SeriesVolumesBulk(ctx context.Context, ids []int64) (map[int64]*SeriesVolumes, error) {
+	return s.loadSeriesVolumes(ctx, ids, true)
+}
+
+func (s *Store) oneSeriesVolumes(ctx context.Context, seriesID int64, manual bool) (*SeriesVolumes, error) {
+	m, err := s.loadSeriesVolumes(ctx, []int64{seriesID}, manual)
+	if err != nil {
+		return nil, err
+	}
+	if m[seriesID] == nil {
 		return nil, ErrNotFound
 	}
+	return m[seriesID], nil
+}
+
+// maxRequestsPerSeries bounds the active requests read per series, the newest first.
+const maxRequestsPerSeries = 500
+
+// loadSeriesVolumes is the one loader behind the single and the bulk reads: one query per table. The IDs are
+// passed as one JSON array, so their number is not bound by SQLite's variable limit.
+func (s *Store) loadSeriesVolumes(ctx context.Context, ids []int64, manual bool) (map[int64]*SeriesVolumes, error) {
+	out := make(map[int64]*SeriesVolumes, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	list, err := json.Marshal(ids)
 	if err != nil {
 		return nil, err
 	}
-	out.Info.Total, out.Info.Checked, out.CheckedAt, out.Status = int(total.Int64), checked.Valid, checked.String, status.String
-	out.MarkedComplete = marked
-	out.Info.Finished = out.Finished()
-	rows, err := s.DB.QueryContext(ctx, `SELECT number, release_date, title, author FROM series_known_volumes WHERE series_id = ? ORDER BY number`, seriesID)
+	const in = ` IN (SELECT value FROM json_each(?))`
+	arg := string(list)
+
+	err = s.eachRow(ctx, `SELECT id, total_volumes, volumes_checked_at, status, marked_complete FROM series WHERE id`+in, func(rows *sql.Rows) error {
+		var id int64
+		var total sql.NullInt64
+		var checked, status sql.NullString
+		v := &SeriesVolumes{}
+		if err := rows.Scan(&id, &total, &checked, &status, &v.MarkedComplete); err != nil {
+			return err
+		}
+		v.Info.Total, v.Info.Checked, v.CheckedAt, v.Status = int(total.Int64), checked.Valid, checked.String, status.String
+		v.Info.Finished = v.Finished()
+		out[id] = v
+		return nil
+	}, arg)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
+	err = s.eachRow(ctx, `SELECT series_id, number, release_date, title, author FROM series_known_volumes
+		WHERE series_id`+in+` ORDER BY series_id, number`, func(rows *sql.Rows) error {
+		var id int64
 		var k KnownVolume
 		var title, author string
-		if err := rows.Scan(&k.Number, &k.Date, &title, &author); err != nil {
-			rows.Close()
-			return nil, err
+		if err := rows.Scan(&id, &k.Number, &k.Date, &title, &author); err != nil {
+			return err
 		}
-		out.Info.Known = append(out.Info.Known, k)
-		if author != "" {
-			if out.Info.Authors == nil {
-				out.Info.Authors = map[float64]string{}
-			}
-			out.Info.Authors[k.Number] = author
+		if v := out[id]; v != nil {
+			v.addKnown(k, title, author)
 		}
-		if title != "" {
-			if out.Info.Titles == nil {
-				out.Info.Titles = map[float64]string{}
-			}
-			out.Info.Titles[k.Number] = title
-		}
-	}
-	if err := rows.Close(); err != nil {
+		return nil
+	}, arg)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.applyLookups(ctx, seriesID, out); err != nil {
+	err = s.eachRow(ctx, `SELECT series_id, number, title, release_date, provider, author FROM series_volume_lookups
+		WHERE series_id`+in+` AND provider <> '' ORDER BY series_id, number`, func(rows *sql.Rows) error {
+		var id int64
+		var l volumeLookup
+		if err := rows.Scan(&id, &l.number, &l.title, &l.date, &l.provider, &l.author); err != nil {
+			return err
+		}
+		if v := out[id]; v != nil {
+			v.applyLookup(l)
+		}
+		return nil
+	}, arg)
+	if err != nil {
 		return nil, err
 	}
 	if manual {
-		if err := s.applyManual(ctx, seriesID, out); err != nil {
+		hand := map[int64][]ManualVolume{}
+		err = s.eachRow(ctx, `SELECT series_id, number, title, author, release_date, hidden, added FROM series_manual_volumes
+			WHERE series_id`+in+` ORDER BY series_id, number`, func(rows *sql.Rows) error {
+			var id int64
+			var m ManualVolume
+			if err := rows.Scan(&id, &m.Number, &m.Title, &m.Author, &m.Date, &m.Hidden, &m.Added); err != nil {
+				return err
+			}
+			hand[id] = append(hand[id], m)
+			return nil
+		}, arg)
+		if err != nil {
 			return nil, err
 		}
+		for id, v := range out {
+			v.applyManual(hand[id])
+		}
 	}
-	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT number FROM books WHERE series_id = ? AND number IS NOT NULL ORDER BY number`, seriesID)
+	err = s.eachRow(ctx, `SELECT DISTINCT series_id, number FROM books
+		WHERE series_id`+in+` AND number IS NOT NULL ORDER BY series_id, number`, func(rows *sql.Rows) error {
+		var id int64
+		var n float64
+		if err := rows.Scan(&id, &n); err != nil {
+			return err
+		}
+		if v := out[id]; v != nil {
+			v.Owned = append(v.Owned, n)
+		}
+		return nil
+	}, arg)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var n float64
-		if err := rows.Scan(&n); err != nil {
-			rows.Close()
-			return nil, err
+	err = s.eachRow(ctx, `SELECT `+requestCols+requestFrom+` WHERE r.series_id`+in+` AND r.volume IS NOT NULL AND r.status IN `+
+		placeholders(len(Active))+` ORDER BY r.id DESC`, func(rows *sql.Rows) error {
+		r, err := scanRequest(rows)
+		if err != nil {
+			return err
 		}
-		out.Owned = append(out.Owned, n)
-	}
-	if err := rows.Close(); err != nil {
+		if r.SeriesID == nil {
+			return nil
+		}
+		if v := out[*r.SeriesID]; v != nil && len(v.Requested) < maxRequestsPerSeries {
+			v.Requested = append(v.Requested, r)
+		}
+		return nil
+	}, append([]any{arg}, statusArgs(Active)...)...)
+	if err != nil {
 		return nil, err
 	}
-	out.Requested, err = s.query(ctx, `r.series_id = ? AND r.volume IS NOT NULL AND r.status IN `+placeholders(len(Active)),
-		append([]any{seriesID}, statusArgs(Active)...)...)
-	return out, err
+	return out, nil
 }
 
-// applyLookups lays the result of the per-volume lookups in the language of the series (series_volume_lookups)
-// over what the providers of the series listed: a volume found there takes its title (a found volume
-// without a distinct title loses the title in the other language), and its date where the volume is already
-// known or within the total; a lookup never makes up volumes.
-func (s *Store) applyLookups(ctx context.Context, seriesID int64, out *SeriesVolumes) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT number, title, release_date, provider, author FROM series_volume_lookups
-		WHERE series_id = ? AND provider <> ''`, seriesID)
+// eachRow runs a query, calls fn for every row and closes the rows.
+func (s *Store) eachRow(ctx context.Context, q string, fn func(*sql.Rows) error, args ...any) error {
+	rows, err := s.DB.QueryContext(ctx, q, args...)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var n float64
-		var title, date, provider, author string
-		if err := rows.Scan(&n, &title, &date, &provider, &author); err != nil {
+		if err := fn(rows); err != nil {
 			return err
-		}
-		if out.Info.Titles == nil {
-			out.Info.Titles = map[float64]string{}
-		}
-		if title != "" {
-			out.Info.Titles[n] = title
-		} else {
-			delete(out.Info.Titles, n)
-		}
-		if out.Info.Sources == nil {
-			out.Info.Sources = map[float64]string{}
-		}
-		out.Info.Sources[n] = provider
-		if author != "" {
-			if out.Info.Authors == nil {
-				out.Info.Authors = map[float64]string{}
-			}
-			out.Info.Authors[n] = author
-		}
-		if date == "" {
-			continue
-		}
-		if i := slices.IndexFunc(out.Info.Known, func(k KnownVolume) bool { return k.Number == n }); i >= 0 {
-			out.Info.Known[i].Date = date
-		} else if n == math.Trunc(n) && n >= 1 && n <= float64(min(out.Info.Total, maxKnownTotal)) {
-			out.Info.Known = append(out.Info.Known, KnownVolume{Number: n, Date: date})
 		}
 	}
 	return rows.Err()
+}
+
+// addKnown adds a volume the providers list.
+func (v *SeriesVolumes) addKnown(k KnownVolume, title, author string) {
+	v.Info.Known = append(v.Info.Known, k)
+	if author != "" {
+		if v.Info.Authors == nil {
+			v.Info.Authors = map[float64]string{}
+		}
+		v.Info.Authors[k.Number] = author
+	}
+	if title != "" {
+		if v.Info.Titles == nil {
+			v.Info.Titles = map[float64]string{}
+		}
+		v.Info.Titles[k.Number] = title
+	}
+}
+
+// volumeLookup is a successful row of series_volume_lookups.
+type volumeLookup struct {
+	number                        float64
+	title, date, provider, author string
+}
+
+// applyLookup lays the result of a per-volume lookup in the language of the series (series_volume_lookups)
+// over what the providers of the series listed: a volume found there takes its title (a found volume
+// without a distinct title loses the title in the other language), and its date where the volume is already
+// known or within the total; a lookup never makes up volumes.
+func (out *SeriesVolumes) applyLookup(l volumeLookup) {
+	n := l.number
+	if out.Info.Titles == nil {
+		out.Info.Titles = map[float64]string{}
+	}
+	if l.title != "" {
+		out.Info.Titles[n] = l.title
+	} else {
+		delete(out.Info.Titles, n)
+	}
+	if out.Info.Sources == nil {
+		out.Info.Sources = map[float64]string{}
+	}
+	out.Info.Sources[n] = l.provider
+	if l.author != "" {
+		if out.Info.Authors == nil {
+			out.Info.Authors = map[float64]string{}
+		}
+		out.Info.Authors[n] = l.author
+	}
+	if l.date == "" {
+		return
+	}
+	if i := slices.IndexFunc(out.Info.Known, func(k KnownVolume) bool { return k.Number == n }); i >= 0 {
+		out.Info.Known[i].Date = l.date
+	} else if n == math.Trunc(n) && n >= 1 && n <= float64(min(out.Info.Total, maxKnownTotal)) {
+		out.Info.Known = append(out.Info.Known, KnownVolume{Number: n, Date: l.date})
+	}
 }
 
 // ManualVolume is one row of series_manual_volumes: what staff entered for a volume. Empty fields take the
@@ -398,11 +492,7 @@ func (s *Store) ManualVolumes(ctx context.Context, seriesID int64) ([]ManualVolu
 // said: hidden numbers disappear, a title or date entered by hand wins, a volume added by hand is known
 // even beyond the total. Hand values always win, so a metadata run (which replaces series_known_volumes)
 // changes nothing here.
-func (s *Store) applyManual(ctx context.Context, seriesID int64, out *SeriesVolumes) error {
-	list, err := s.ManualVolumes(ctx, seriesID)
-	if err != nil {
-		return err
-	}
+func (out *SeriesVolumes) applyManual(list []ManualVolume) {
 	for _, m := range list {
 		n := m.Number
 		i := slices.IndexFunc(out.Info.Known, func(k KnownVolume) bool { return k.Number == n })
@@ -456,7 +546,6 @@ func (s *Store) applyManual(ctx context.Context, seriesID int64, out *SeriesVolu
 		}
 	}
 	slices.SortFunc(out.Info.Known, func(a, b KnownVolume) int { return cmp.Compare(a.Number, b.Number) })
-	return nil
 }
 
 // RequestedNumbers are the volume numbers of the active requests.

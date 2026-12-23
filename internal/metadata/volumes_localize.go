@@ -32,8 +32,13 @@ var languageProviders = map[string][]string{
 
 // lookupOrder puts the providers that are best for a language first.
 var lookupOrder = map[string][]string{
-	"de": {"dnb", "buecherserien", "googlebooks", "openlibrary"},
+	"de": {"dnb", "buecherserien", "thalia", "googlebooks", "openlibrary"},
 }
+
+// searchAsLibrary are providers whose volume search depends on the kind of library (Thalia reads the
+// volume number off manga and comic titles). The others that serve books are asked for a book, also for a
+// manga or comic series.
+var searchAsLibrary = []string{"thalia"}
 
 // needsLocalization tells whether a known volume still has to be looked up in the language lang: it has
 // no title, or the provider gave it in another language, or did not say and is not a provider of that
@@ -287,7 +292,7 @@ func (s *Service) lookupVolume(ctx context.Context, provs []Active, info *target
 	q.VolumeNumber = &n
 	for _, a := range provs {
 		q.MediaType = info.Media
-		if slices.Contains(a.Info.MediaTypes, MediaBook) {
+		if a.Info.Supports(MediaBook) && !(slices.Contains(searchAsLibrary, a.Info.ID) && a.Info.Supports(info.Media)) {
 			q.MediaType = MediaBook
 		}
 		cands, err := a.Provider.SearchBook(ctx, q)

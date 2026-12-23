@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { ActionMenu, MenuConfirm } from '../components/ActionMenu'
@@ -21,7 +21,7 @@ import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
 import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon } from '../components/icons'
-import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
+import { formatRelease, isActiveVolume, missingVolumesKey, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
 import { LoadError } from '../components/LoadError'
@@ -68,6 +68,8 @@ export default function SeriesPage() {
   const [editVolumes, setEditVolumes] = useState(false)
   const qc = useQueryClient()
   const navigate = useNavigate()
+  // Opened from the list of gaps: the back button returns to that list rather than to the library's shelves.
+  const fromGaps = (useLocation().state as { fromGaps?: boolean } | null)?.fromGaps === true
   const [params, setParams] = useSearchParams()
   const bandParam = Number(params.get('band'))
   const band = Number.isInteger(bandParam) && bandParam > 0 ? bandParam : null
@@ -108,6 +110,7 @@ export default function SeriesPage() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: volumesKey(id) })
       qc.invalidateQueries({ queryKey: requestsKey })
+      qc.invalidateQueries({ queryKey: missingVolumesKey })
     },
   })
   const lang = i18n.language
@@ -187,7 +190,7 @@ export default function SeriesPage() {
     const to = volumeNumber(nums[nums.length - 1])
     return from === to ? t('library.rangeOne', { n: from }) : t('library.range', { from, to })
   }
-  const back = <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} />
+  const back = <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} history={fromGaps} />
   const hasBooks = !!books && books.length > 0
   // Rare actions in the "⋯" menu: offline, mark all read or unread, mark the series as complete.
   // Both directions are there for a partly read series: read while something is left, unread once anything is started.
@@ -420,6 +423,7 @@ function useShelfStatus({ id, status: vs, onShelf, lang, busy, done, error, onRe
     onSettled: () => {
       qc.invalidateQueries({ queryKey: volumesKey(id) })
       qc.invalidateQueries({ queryKey: watchedKey })
+      qc.invalidateQueries({ queryKey: missingVolumesKey })
     },
   })
   const none = { shelf: null, mark: null }

@@ -56,9 +56,9 @@ func TestDefaultPriority(t *testing.T) {
 		}
 	}
 	want := map[metadata.MediaType][]string{
-		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "applebooks", "googlebooks", "isbndb", "goodreads", "thalia", "buecherserien", "amazon", "kobo", "wikipedia"},
-		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates", "kitsu", "comicvine", "wikipedia"},
-		metadata.MediaComic: {"metron", "comicvine", "wikipedia"},
+		metadata.MediaBook:  {"hardcover", "dnb", "openlibrary", "applebooks", "googlebooks", "isbndb", "goodreads", "buecherserien", "amazon", "kobo", "thalia", "wikipedia"},
+		metadata.MediaManga: {"anilist", "mangadex", "mangaupdates", "kitsu", "comicvine", "thalia", "wikipedia"},
+		metadata.MediaComic: {"metron", "comicvine", "thalia", "wikipedia"},
 	}
 	for m, w := range want {
 		if !slices.Equal(order[m], w) {

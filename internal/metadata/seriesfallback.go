@@ -6,9 +6,11 @@ import (
 	"strings"
 )
 
-// Series search through book search. Most book providers (Open Library, DNB, Google Books, ISBNdb,
-// Goodreads, Amazon, Kobo) have no series endpoint. For them the registry hands out a provider
-// wrapped in seriesViaBooks (media type book only), which advertises SeriesSearch and
+// Series search through book search. Many providers that know books (Open Library, DNB, Google Books,
+// ISBNdb, Amazon, Kobo, Thalia and others) have no series endpoint. For them the registry hands out a
+// provider wrapped in seriesViaBooks, for every media type they serve (only Thalia serves manga and
+// comics this way; all other manga and comic providers search series themselves or no books at all),
+// which advertises SeriesSearch and
 // SeriesViaBooks and answers series requests from the book search:
 //
 //   - SearchSeries runs ONE book search with the series title (and authors). Results that carry
@@ -61,12 +63,12 @@ func ParseFallbackID(id string) (series, bookID string, ok bool) {
 	return "", "", false
 }
 
-// needsSeriesFallback says whether the registry wraps the provider for the media type.
-func needsSeriesFallback(i Info, mt MediaType) bool {
-	return mt == MediaBook && !i.Capabilities.SeriesSearch && i.Capabilities.BookSearch
+// needsSeriesFallback says whether the registry wraps the provider: it can search books but not series.
+func needsSeriesFallback(i Info) bool {
+	return !i.Capabilities.SeriesSearch && i.Capabilities.BookSearch
 }
 
-// withSeriesFallback wraps a book-only provider so that it can search and fetch series.
+// withSeriesFallback wraps a provider without series search so that it can search and fetch series.
 func withSeriesFallback(a Active) Active {
 	a.Info.Capabilities.SeriesSearch = true
 	a.Info.Capabilities.SeriesViaBooks = true

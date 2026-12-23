@@ -66,6 +66,14 @@ On a series page the header shows how many volumes you have, for example "6 of 1
 
 After that, the volumes follow the same path as any other request. The message "2 volumes requested; they wait for approval." tells you if approval is still needed.
 
+### All missing volumes at once
+
+Librarians and admins: in the **Library** (or inside one library) set the **View** switch to **Gaps**. You see every series with volumes that are missing, or requested and not yet on the shelf, with the missing numbers, for example "3, 5–7, 12".
+
+- Sort by **Title**, **Most missing** or **Almost complete**. The **Media type** switch applies here too.
+- **Request missing (n)** asks for all missing volumes of that series. The arrow next to it opens the list of volumes, where you can request one at a time or see how far a request is.
+- The same rules as on the series page apply: special volumes, announced volumes and series marked as complete are not listed. Series whose number of volumes is unknown cannot show gaps; a line below the list says how many there are.
+
 ## Next
 
 Continue with [Your account](account.md). The technical details are in the [requests reference](../requests.md).
