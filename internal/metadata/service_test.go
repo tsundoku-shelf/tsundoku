@@ -611,8 +611,8 @@ func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
 
 	e := newEnv(t)
 	e.svc.AllowPrivateHosts = true // the stub servers listen on loopback
-	exec(t, e.db, `INSERT INTO books (id, library_id, path, format, title, size_bytes, isbn, year) VALUES
-		(1, 2, '/b/1.epub', 'epub', 'Working title', 1, '3-16-148410-X', 2001)`)
+	exec(t, e.db, `INSERT INTO books (id, library_id, path, format, title, size_bytes, isbn, year, page_count, page_count_source) VALUES
+		(1, 2, '/b/1.epub', 'epub', 'Working title', 1, '3-16-148410-X', 2001, 111, 'estimate')`)
 	e.series(1, "Cover Series", 2) // a series without any volume cover
 	p := metadatatest.New("ol").AddBook(metadata.BookMetadata{
 		Common: metadata.Common{ExternalID: "OL1", Title: "The Real Title", Summary: "A book.", Publisher: "Pub",
@@ -630,7 +630,7 @@ func TestStandaloneBookWithISBNAndSeriesCover(t *testing.T) {
 	for q, want := range map[string]string{
 		`SELECT title FROM books WHERE id = 1`:                                     "Working title",
 		`SELECT summary FROM books WHERE id = 1`:                                   "A book.",
-		`SELECT page_count FROM books WHERE id = 1`:                                "321",
+		`SELECT page_count FROM books WHERE id = 1`:                                "111", // from the file, not the provider
 		`SELECT publisher FROM books WHERE id = 1`:                                 "Pub",
 		`SELECT year FROM books WHERE id = 1`:                                      "2001",
 		`SELECT has_cover FROM books WHERE id = 1`:                                 "1",

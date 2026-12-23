@@ -43,8 +43,8 @@ export function SeriesList({ items, band, titleOf, volumeTo, lang, onEdit, onReq
         const b = it.book
         const state = readState(b)
         const percent = Math.round((b.progress?.percent ?? 0) * 100)
-        const sub = [b.year, b.page_count ? t('library.pageCount', { count: b.page_count }) : null, b.format.toUpperCase()].filter(Boolean).join(' · ')
         const toggle = onToggle && toggleProps(t, { kind: 'book', id: b.id, seriesId: b.series_id, title: b.title }, state === 'read', onToggle)
+        const sub = [b.year, b.page_count ? t(b.page_count_estimated ? 'library.pageCountEstimate' : 'library.pageCount', { count: b.page_count }) : null, b.format.toUpperCase()].filter(Boolean).join(' · ')
         return (
           <li key={b.id} className={`sl-row${b.id === band ? ' is-selected' : ''}`}>
             <Link to={volumeTo(b)} className="sl-main" aria-current={b.id === band || undefined} aria-label={t('library.openVolume', { title: b.title })}>

@@ -555,7 +555,9 @@
       "unread": "Unread"
     },
     "pageCount_one": "{{count}} page",
-    "pageCount_other": "{{count}} pages"
+    "pageCount_other": "{{count}} pages",
+    "pageCountEstimate_one": "about {{count}} page",
+    "pageCountEstimate_other": "about {{count}} pages"
   },
   "reader": {
     "removeCover": {
@@ -1594,8 +1596,7 @@
         "tags": "Tags",
         "number": "Volume number",
         "release_date": "Release date",
-        "isbn": "ISBN",
-        "page_count": "Pages"
+        "isbn": "ISBN"
       },
       "option": {
         "status": {
@@ -2248,6 +2249,7 @@
       "publisher": "Publisher",
       "released": "Released",
       "pages": "Pages",
+      "pagesEstimate": "about {{count}}",
       "format": "Format",
       "size": "File size",
       "isbn": "ISBN",

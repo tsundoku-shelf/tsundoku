@@ -63,6 +63,11 @@ type Meta struct {
 	AgeRating   string
 	Genres      []string
 	PageCount   int
+	// PagesEstimated: PageCount is an estimate (an e-book whose text has no fixed pages).
+	PagesEstimated bool
+	// BookPages: PageCount was derived from the content of an e-book (EPUB, MOBI). It is not part of
+	// the Fingerprint, which was recorded for these files without a count.
+	BookPages   bool
 	RightToLeft bool // ComicInfo <Manga>YesAndRightToLeft</Manga>
 
 	// Cover is the raw cover image (JPEG, PNG, GIF or WebP); nil if the file has none.

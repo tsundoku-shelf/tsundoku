@@ -31,7 +31,7 @@ func SearchableFields(t TargetType) []Field {
 		return []Field{FieldSummary, FieldOriginalTitle, FieldAltTitles, FieldPublisher, FieldYear, FieldStatus,
 			FieldTotalVolumes, FieldGenres, FieldTags, FieldAuthors, FieldAgeRating, FieldLanguage}
 	}
-	return []Field{FieldSummary, FieldPublisher, FieldReleaseDate, FieldYear, FieldISBN, FieldPageCount,
+	return []Field{FieldSummary, FieldPublisher, FieldReleaseDate, FieldYear, FieldISBN,
 		FieldAuthors, FieldAgeRating, FieldLanguage}
 }
 
