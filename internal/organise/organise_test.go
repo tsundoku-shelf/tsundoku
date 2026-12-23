@@ -937,3 +937,17 @@ func TestApplyDetachesAuthorNamedSeries(t *testing.T) {
 		t.Errorf("%d series left", n)
 	}
 }
+
+// A library without rows in library_paths has its root_path as its only folder.
+func TestPlanFallsBackToTheRootPath(t *testing.T) {
+	e := newEnv(t, library.KindBook, "managed", "epub")
+	e.books()
+	e.exec(`DELETE FROM library_paths WHERE library_id = ?`, e.libID)
+	p := e.plan()
+	if p.Counts.Unchanged != 1 || p.Counts.Rename != 1 || p.Counts.Convert != 1 || p.Counts.Conflict != 0 {
+		t.Fatalf("counts %+v, items %+v", p.Counts, p.Items)
+	}
+	if it := byFrom(p)["misc/dune.epub"]; it.To != "Frank Herbert/Dune.epub" {
+		t.Errorf("rename: %+v", it)
+	}
+}
