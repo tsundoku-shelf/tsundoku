@@ -290,12 +290,12 @@ type volumesPut struct {
 }
 
 // edits is the request as the series service takes it.
-func (in *volumesPut) edits() VolumeEdits {
-	rows := make([]VolumeRow, len(in.Volumes))
+func (in *volumesPut) edits() requests.VolumeEdits {
+	rows := make([]requests.VolumeRow, len(in.Volumes))
 	for i, v := range in.Volumes {
-		rows[i] = VolumeRow(v)
+		rows[i] = requests.VolumeRow(v)
 	}
-	return VolumeEdits{Total: in.Total, ResetTotal: in.ResetTotal, Volumes: rows, Removed: in.Removed}
+	return requests.VolumeEdits{Total: in.Total, ResetTotal: in.ResetTotal, Volumes: rows, Removed: in.Removed}
 }
 
 func (a *requestsAPI) putVolumes(w http.ResponseWriter, r *http.Request) {

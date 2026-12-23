@@ -26,7 +26,7 @@ type requestsAPI struct {
 	box   *secrets.Box
 	dl    *requests.Service
 	// series changes series and their volume lists.
-	series *SeriesService
+	series *requests.SeriesService
 }
 
 func (a *requestsAPI) routes(r chi.Router) {
