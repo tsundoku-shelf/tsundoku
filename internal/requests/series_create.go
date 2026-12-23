@@ -57,6 +57,13 @@ var errNoVolumeChosen = errors.New("no volume chosen")
 // MaxVolumesPerCall bounds how many requests one call creates.
 const MaxVolumesPerCall = 200
 
+func (s *SeriesService) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
 // releasedPreview are the numbers of the previewed volumes that are released.
 func releasedPreview(p *metadata.SeriesPreview, today time.Time) []float64 {
 	plan := PlanPreview(p, today)
@@ -112,7 +119,7 @@ func (s *SeriesService) Create(ctx context.Context, in NewSeries) (CreatedSeries
 	if p.Total == 0 && len(p.Volumes) == 0 && in.Total != nil {
 		p.Total = *in.Total
 	}
-	released := releasedPreview(p, time.Now().UTC())
+	released := releasedPreview(p, s.now())
 
 	id, created, err := s.findOrCreateSeries(ctx, p, *in.LibraryID, language, staff, func(created bool) error {
 		if created && !staff && !slices.ContainsFunc(numbers, func(n float64) bool { return slices.Contains(released, n) }) {
@@ -142,7 +149,7 @@ func (s *SeriesService) Create(ctx context.Context, in NewSeries) (CreatedSeries
 		return none, err
 	}
 	// What the series itself knows (hand-kept volumes included) counts too.
-	plan := PlanVolumes(v.Info, nil, nil, time.Now().UTC())
+	plan := PlanVolumes(v.Info, nil, nil, s.now())
 	allowed := append(released, plan.Missing...)
 	for _, k := range plan.Extras {
 		if slices.Contains(plan.Released, k.Number) {
@@ -177,7 +184,7 @@ func (s *SeriesService) Create(ctx context.Context, in NewSeries) (CreatedSeries
 		return none, err
 	}
 	if in.Watch && staff && !v.MarkedComplete {
-		if err := s.Store.SetWatch(ctx, id, in.UserID, true, time.Now().UTC()); err != nil {
+		if err := s.Store.SetWatch(ctx, id, in.UserID, true, s.now()); err != nil {
 			// Not wrapped: a series that vanished meanwhile is a failure here, not "not found".
 			return none, fmt.Errorf("watching series %d: %v", id, err)
 		}

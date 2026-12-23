@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
@@ -19,6 +20,8 @@ type SeriesService struct {
 	Meta  *metadata.Service
 	// Downloads is told about new and cancelled requests; may be nil for changing volume lists.
 	Downloads *Service
+	// Now replaces the clock (tests).
+	Now func() time.Time
 
 	// createMu makes finding and creating a series one step.
 	createMu sync.Mutex
