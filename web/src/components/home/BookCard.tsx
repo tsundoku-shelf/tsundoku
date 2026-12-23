@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { Book } from '../../api'
+import type { Book } from '../../api/books'
 import { bookDetailPath } from '../bookMeta'
 import { InfoIcon } from '../icons'
 import { Cover } from '../shelf/Cover'

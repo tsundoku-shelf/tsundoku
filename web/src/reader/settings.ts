@@ -1,7 +1,8 @@
 // Reader settings model. Settings are stored on the server as opaque JSON objects per scope
 // (type:<books|manga|comics>, series:<id>, book:<id>) and merged on the client:
 // built-in defaults < type < series < book. A stored scope only holds the keys the user changed.
-import type { Book, Library } from '../api'
+import type { Book } from '../api/books'
+import type { Library } from '../api/libraries'
 
 export type ReaderType = 'books' | 'manga' | 'comics'
 

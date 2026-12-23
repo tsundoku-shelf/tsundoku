@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link, type To } from 'react-router'
-import type { Book } from '../api'
+import type { Book } from '../api/books'
 import { PencilIcon } from '../components/icons'
 import { toggleProps, type QuickToggle } from '../components/quickRead'
 import { ReadRing } from '../components/ReadRing'

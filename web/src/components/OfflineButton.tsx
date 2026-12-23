@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { Book } from '../api'
+import type { Book } from '../api/books'
 import { useAuth } from '../auth'
 import { isOutdated } from '../offline/shared'
 import { cancelDownload, enqueueDownloads, removeOfflineBook, useOffline } from '../offline/store'

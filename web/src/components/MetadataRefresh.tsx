@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError } from '../api'
+import { api, ApiError } from '../api/client'
 import { errorText } from '../lib/errors'
 import { StatusNote } from './StatusNote'
 

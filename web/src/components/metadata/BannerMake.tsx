@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError, apiForm } from '../../api'
+import { api, ApiError, apiForm } from '../../api/client'
 import { base as apiBase, entryKey, type MetadataEntry, type SeriesBanner } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
 import { ImageIcon, UploadIcon } from '../icons'

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type Book } from '../../api'
+import { api } from '../../api/client'
+import type { Book } from '../../api/books'
 import { BookCard } from './BookCard'
 
 export function ContinueReading() {

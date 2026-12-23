@@ -1,4 +1,4 @@
-import type { AuthorOrder, Library, MediaKind } from '../api'
+import type { AuthorOrder, Library, MediaKind } from '../api/libraries'
 
 /** Canonical token names of naming templates (internal/library/template.go), in the order the UI lists them. */
 export const TOKEN_IDS = ['author', 'author_sort', 'series', 'number', 'title', 'year', 'publisher', 'language', 'isbn'] as const

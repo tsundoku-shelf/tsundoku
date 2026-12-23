@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../api'
+import { api } from '../../api/client'
 import { errorText } from '../../lib/errors'
 import { requestsKey, requestsRefetchInterval, type RequestFilter, type RequestList } from '../../api/requests'
 import { segStyle } from '../seg'

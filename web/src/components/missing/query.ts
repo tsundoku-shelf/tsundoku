@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
-import { api } from '../../api'
+import { api } from '../../api/client'
 import { isMoving, missingVolumesKey, type MissingVolumes, type RequestKind } from '../../api/requests'
 
 /** The missing volumes of one library or of all; asked again every 15 s while a requested volume is on the move. */

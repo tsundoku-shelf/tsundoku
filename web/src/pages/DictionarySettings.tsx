@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../api'
+import { api } from '../api/client'
+import { dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../api/dictionary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatSize } from '../api/requests'
 import { errorText } from '../lib/errors'

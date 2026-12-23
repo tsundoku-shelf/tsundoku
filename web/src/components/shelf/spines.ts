@@ -1,4 +1,4 @@
-import type { Series } from '../../api'
+import type { Series } from '../../api/books'
 
 /** Number of colour pairs a theme defines as --spine-N-bg / --spine-N-fg. */
 export const SPINE_PALETTE = 8

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { api, type Book } from '../../api'
+import { api } from '../../api/client'
+import type { Book } from '../../api/books'
 import { CoverShelf } from './CoverShelf'
 
 type ByAuthorData = { author: { id: number; name: string }; items: Book[] }

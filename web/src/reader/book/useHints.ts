@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../../api'
+import { api } from '../../api/client'
+import { dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../../api/dictionary'
 import { hintsReady } from './hints'
 
 /** Languages the offline dictionaries can translate between (see docs/dictionary.md). */

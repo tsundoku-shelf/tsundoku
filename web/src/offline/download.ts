@@ -1,6 +1,7 @@
 // Saves one book for offline reading: fetches everything the reader needs and stores the responses in
 // the offline cache (served later by the service worker, see sw.ts), then adds it to the index.
-import { ApiError, type Book } from '../api'
+import { ApiError } from '../api/client'
+import type { Book } from '../api/books'
 import { engineFor } from '../reader/settings'
 import { deleteBookEntries, openOfflineCache } from './cache'
 import { idb, type OfflineBook } from './idb'

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { Book } from '../api'
+import type { Book } from '../api/books'
 import { volumeNumber } from './shelf/entries'
 
 /** The volumes before and after `id` in the series order. */

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { User } from '../api'
+import type { User } from '../api/account'
 import { useSetColorMode } from '../auth'
 import { colorModes, isColorMode } from '../themes'
 import { MonitorIcon, MoonIcon, SunIcon } from './icons'

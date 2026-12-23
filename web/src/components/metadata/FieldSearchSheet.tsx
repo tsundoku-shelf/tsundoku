@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../api'
+import { api } from '../../api/client'
 import { applyProposal, base, identifyPrefill, type FieldGroup, type FieldSearchResult, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
 import { Spinner } from '../busy'

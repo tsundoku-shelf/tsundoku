@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { api, ApiError, setUnauthorizedHandler, type AuthStatus, type Role, type User } from './api'
+import { api, ApiError, setUnauthorizedHandler } from './api/client'
+import type { AuthStatus, Role, User } from './api/account'
 import { applyColorMode, applyTheme } from './themes'
 
 const rank: Record<Role, number> = { reader: 1, librarian: 2, admin: 3 }

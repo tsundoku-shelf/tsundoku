@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../api'
+import { api } from '../../api/client'
 import { errorText } from '../../lib/errors'
 import { formatSize, requestsKey, type RequestItem } from '../../api/requests'
 import { Sheet } from '../Sheet'

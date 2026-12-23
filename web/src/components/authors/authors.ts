@@ -1,4 +1,4 @@
-import { api, apiForm, type Paged } from '../../api'
+import { api, apiForm, type Paged } from '../../api/client'
 import type { LibraryItem } from '../shelf/entries'
 
 /** The cover of one work of an author, as the shelf uses it: the first volume of a series or a standalone volume. */

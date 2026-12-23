@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError } from '../../api'
+import { api, ApiError } from '../../api/client'
 import { base, bustCover, entryKey, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
 import { Spinner } from '../busy'

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { Link, type To } from 'react-router'
 import { PencilIcon } from '../icons'
-import type { Book, Series } from '../../api'
+import type { Book, Series } from '../../api/books'
 import { formatRelease, type RequestStatus } from '../../api/requests'
 import { toggleProps, type QuickTarget, type QuickToggle } from '../quickRead'
 import { Cover } from './Cover'

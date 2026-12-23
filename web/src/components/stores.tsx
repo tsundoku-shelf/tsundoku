@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { SettingField } from '../api'
+import type { SettingField } from '../api/metadata'
 import { Flag } from './flags'
 import type { SelectOption } from './Select'
 

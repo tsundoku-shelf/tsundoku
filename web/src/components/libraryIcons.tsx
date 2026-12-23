@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { MediaKind } from '../api'
+import type { MediaKind } from '../api/libraries'
 
 /** Icon outline per kind of library (24x24 grid). */
 const KIND_ICON: Record<MediaKind, string> = {
