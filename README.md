@@ -301,7 +301,7 @@ Project layout:
 ```
 cmd/tsundoku/        server entry point
 internal/            backend: config, db, auth, server (HTTP API), library (scanning), media,
-                     convert, metadata, nfo, requests, dictionary
+                     convert, metadata, nfo, requests, dictionary, organise, writeback
 web/                 PWA (React + Vite), embedded into the binary
 web/src/locales/     UI translations
 docs/                design and behaviour notes for each area

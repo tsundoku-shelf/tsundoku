@@ -4,7 +4,6 @@ package server
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"io/fs"
 	"net/http"
 	"net/netip"
@@ -211,10 +210,4 @@ func spaHandler(dist fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
 }

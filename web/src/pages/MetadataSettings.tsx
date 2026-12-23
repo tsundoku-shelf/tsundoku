@@ -9,7 +9,7 @@ import { settingOptions } from '../components/stores'
 import { LibraryWriteback } from '../components/LibraryWriteback'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 import { segStyle } from '../components/seg'
 import { LoadError } from '../components/LoadError'
 

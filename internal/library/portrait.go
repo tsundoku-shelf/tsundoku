@@ -68,12 +68,11 @@ func (w *writer) readAuthorPortraits(ctx context.Context, nfos map[string]*nfo.A
 		return nil, nil
 	}
 	type known struct {
-		id      int64
-		name    string
-		source  string
-		mtime   int64
-		locked  bool
-		hasFile bool
+		id     int64
+		name   string
+		source string
+		mtime  int64
+		locked bool
 	}
 	rows, err := w.s.DB.QueryContext(ctx, `
 		SELECT DISTINCT a.id, a.name, a.image_source, COALESCE(a.image_mtime, 0), a.image_locked

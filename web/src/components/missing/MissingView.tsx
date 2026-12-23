@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } fro
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigationType } from 'react-router'
 import { api } from '../../api'
-import { errorText } from '../../pages/errors'
+import { errorText } from '../../lib/errors'
 import { formatRelease, missingVolumesKey, requestsKey, volumesKey, type MissingSeries, type MissingVolumes } from '../../requests'
 import { AuthorLink } from '../authors/AuthorLink'
 import { displayName } from '../authors/authors'

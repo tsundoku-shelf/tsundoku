@@ -182,16 +182,6 @@ func Attr(n *html.Node, key string) string {
 	return ""
 }
 
-// Within reports whether n is below an element that satisfies the predicate.
-func Within(n *html.Node, p Pred) bool {
-	for a := n.Parent; a != nil; a = a.Parent {
-		if a.Type == html.ElementNode && p(a) {
-			return true
-		}
-	}
-	return false
-}
-
 var reSpace = regexp.MustCompile(`[\s\x{a0}\x{200e}\x{200f}\x{202a}-\x{202e}]+`)
 
 // Clean collapses white space and removes the invisible direction marks Amazon puts around labels.

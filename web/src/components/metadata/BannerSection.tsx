@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
 import { base as apiBase, entryKey, providerName, type MetadataEntry, type SeriesBanner } from '../../metadata'
-import { errorText } from '../../pages/errors'
+import { errorText } from '../../lib/errors'
 import { ChangeMenu } from './ChangeMenu'
 import { BannerPicker } from './BannerPicker'
 

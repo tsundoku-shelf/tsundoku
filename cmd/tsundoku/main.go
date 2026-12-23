@@ -98,7 +98,6 @@ func run() error {
 	// Managed libraries get the metadata written into their EPUB and CBZ files and NFO files.
 	wb := &writeback.Writer{DB: database, DataDir: cfg.DataDir}
 	meta.Writeback = wb
-	scans.AfterScan = meta.AfterScan
 	// Files of managed libraries are converted into the library's target format in the background:
 	// new files found by a scan or imported from a download. Existing collections are not touched.
 	conv := &convert.Service{

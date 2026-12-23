@@ -28,7 +28,7 @@ import {
   type RequestSettings as RequestSettingsData,
   type TestResult,
 } from '../requests'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 import { LoadError } from '../components/LoadError'
 
 /** Admin page: the connection to Prowlarr and to the download clients that requests use. */

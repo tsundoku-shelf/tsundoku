@@ -6,7 +6,7 @@ import { api, ApiError, type Identity, type MFAStatus, type Passkey } from '../a
 import { KeyIcon, LinkIcon, ListIcon, PhoneIcon, ShieldAlertIcon, ShieldIcon } from '../components/icons'
 import { Dialog, PasswordDialog } from '../components/PasswordDialog'
 import { passkeysAvailable, registerPasskey } from '../passkeys'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 import './account.css'
 import './auth.css'
 

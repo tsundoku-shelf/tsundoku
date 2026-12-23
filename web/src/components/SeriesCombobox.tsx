@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
-import { errorText } from '../pages/errors'
+import { errorText } from '../lib/errors'
 import { useBackClose } from './useBackClose'
 
 export type PickerSeries = { id: number; title: string; book_count: number; author: string | null; next_number: number }

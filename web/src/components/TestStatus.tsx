@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { TestResult } from '../requests'
-import { errorText } from '../pages/errors'
+import { errorText } from '../lib/errors'
 
 /** The outcome of a connection test, shown next to the button that ran it. */
 export function TestStatus({ pending, result, error }: { pending: boolean; result?: TestResult; error?: unknown }) {

@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"net/url"
@@ -345,11 +344,11 @@ func (a *requestsAPI) inLibrary(ctx context.Context, u *auth.User, hits []metada
 		}
 	}
 	for _, q := range []struct {
-		table, col, cond string
-		args             []any
+		cond string
+		args []any
 	}{
-		{"series_provider_ids", "series_id", `SELECT p.provider, p.value FROM series_provider_ids p JOIN series s ON s.id = p.series_id WHERE (` + sv + `) AND ` + hasBooksOrPlain + ` AND (`, sa},
-		{"book_provider_ids", "book_id", `SELECT p.provider, p.value FROM book_provider_ids p JOIN books b ON b.id = p.book_id WHERE (` + bv + `) AND (`, ba},
+		{`SELECT p.provider, p.value FROM series_provider_ids p JOIN series s ON s.id = p.series_id WHERE (` + sv + `) AND ` + hasBooksOrPlain + ` AND (`, sa},
+		{`SELECT p.provider, p.value FROM book_provider_ids p JOIN books b ON b.id = p.book_id WHERE (` + bv + `) AND (`, ba},
 	} {
 		args := append([]any{}, q.args...)
 		var or []string
@@ -549,14 +548,13 @@ func (a *requestsAPI) create(w http.ResponseWriter, r *http.Request) {
 		n.Status, n.DecidedBy = requests.StatusApproved, &u.ID
 	}
 	if in.SeriesID != nil {
-		cond, args := seriesVisible(u)
-		var one int
-		err := a.db.QueryRowContext(r.Context(), `SELECT 1 FROM series s WHERE s.id = ? AND (`+cond+`)`, append([]any{*in.SeriesID}, args...)...).Scan(&one)
-		if errors.Is(err, sql.ErrNoRows) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown series", "field": "series_id"})
-			return
-		} else if err != nil {
+		found, err := canSeeSeries(r.Context(), a.db, u, *in.SeriesID)
+		if err != nil {
 			serverError(w, err)
+			return
+		}
+		if !found {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown series", "field": "series_id"})
 			return
 		}
 	}

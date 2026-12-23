@@ -79,6 +79,7 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 		Scans: scans, Metadata: meta, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
 		Now:   func() time.Time { return ts.now },
 		Guard: guard, Downloads: ts.dl, Dictionaries: dicts,
+		DisableKoboStoreProxy: true, // keeps tests off the network; TestKoboStoreProxy uses a fake store
 	})
 	return ts
 }

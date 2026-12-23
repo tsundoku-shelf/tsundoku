@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { errorText } from '../../pages/errors'
+import { errorText } from '../../lib/errors'
 import { ConfirmButton } from '../ConfirmButton'
 import { UploadIcon } from '../icons'
 import { Sheet } from '../Sheet'

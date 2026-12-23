@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../api'
-import { errorText } from '../pages/errors'
+import { errorText } from '../lib/errors'
 import { StatusNote } from './StatusNote'
 
 /** Queues a metadata lookup for every series and book of a library (librarians and admins). */
