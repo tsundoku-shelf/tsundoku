@@ -18,6 +18,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
+	"github.com/tsundoku-shelf/tsundoku/internal/pagecache"
 )
 
 // opdsPageSize is how many entries a feed page holds.
@@ -769,7 +770,7 @@ func (o *opdsAPI) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, etag, ctype := cw.body.Bytes(), cw.h.Get("ETag"), cw.h.Get("Content-Type")
-	if d := dimsOf(body); d.W > mw {
+	if d := pagecache.DimsOf(body); d.W > mw {
 		if small, err := media.ThumbnailAt(body, mw); err == nil {
 			body, ctype = small, "image/jpeg"
 			etag = strings.TrimSuffix(etag, `"`) + `-w` + strconv.Itoa(mw) + `"`
