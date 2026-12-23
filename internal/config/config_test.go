@@ -141,3 +141,38 @@ func TestAndroidSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestLanguageURLSettings(t *testing.T) {
+	kinds := []string{"DICTIONARY", "WORDFREQ", "HINTS"}
+	urls := func(c Config) []map[string]string {
+		return []map[string]string{c.DictionaryURLs, c.WordfreqURLs, c.HintsURLs}
+	}
+	for i, kind := range kinds {
+		t.Run(kind, func(t *testing.T) {
+			name := "TSUNDOKU_" + kind + "_URL_DE"
+			// A blank value counts as unset.
+			t.Setenv(name, "  ")
+			cfg, err := FromEnv()
+			if err != nil || urls(cfg)[i] != nil {
+				t.Errorf("blank: %v, %v", urls(cfg)[i], err)
+			}
+			t.Setenv(name, " http://example.com/x ")
+			cfg, err = FromEnv()
+			if err != nil || len(urls(cfg)[i]) != 1 || urls(cfg)[i]["de"] != "http://example.com/x" {
+				t.Errorf("trimmed: %v, %v", urls(cfg)[i], err)
+			}
+			t.Setenv(name, " ftp://x ")
+			want := name + `: want an http(s) or file:// URL, got "ftp://x"`
+			if _, err := FromEnv(); err == nil || err.Error() != want {
+				t.Errorf("error = %v, want %s", err, want)
+			}
+		})
+	}
+	// The first wrong setting is reported: dictionaries, then word frequencies, then hints.
+	for i := len(kinds) - 1; i >= 0; i-- {
+		t.Setenv("TSUNDOKU_"+kinds[i]+"_URL_EN", "ftp://x")
+		if _, err := FromEnv(); err == nil || !strings.HasPrefix(err.Error(), "TSUNDOKU_"+kinds[i]+"_URL_EN:") {
+			t.Errorf("error = %v, want one about %s", err, kinds[i])
+		}
+	}
+}
