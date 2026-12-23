@@ -568,6 +568,8 @@
     "thumbnails": "Seiten",
     "goToPage": "Zu Seite {{n}}",
     "position": "Position im Buch",
+    "fullscreen": "Vollbild",
+    "fullscreenExit": "Vollbild beenden",
     "volumeTitle": "{{series}}, Band {{number}}",
     "page": {
       "one": "Seite {{n}} von {{total}}",
