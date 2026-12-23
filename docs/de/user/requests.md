@@ -30,6 +30,10 @@ Die Serie steht sofort im Regal, zunächst leer, und füllt sich mit den eintref
 
 Buchreihen erscheinen nur, wenn eine Quelle eingeschaltet ist, die Reihen kennt, zum Beispiel Goodreads, Hardcover, buecherserien.de oder Wikipedia. Findest du keine, frag deinen Admin.
 
+### Eine Serienkarte bei den Büchern
+
+Manchmal wird eine Reihe nur als einzelne Bücher gefunden. Sie stehen dann unter **Serien** in einer Karte wie „Serie: Dune“; öffne sie, um die Bände zu sehen. **… Bände anfragen** auf der Karte fragt sie alle mit einem Klick an, nacheinander und ohne die Karte zu öffnen. Bände, die schon angefragt sind oder im Regal stehen, werden ausgelassen. Erfasst sind nur die Bände, die die Suche gefunden hat, also nicht unbedingt die ganze Reihe. Geht etwas schief, zählt der Knopf die übrigen Bände, und du kannst ihn erneut wählen.
+
 ### Gesamtausgaben und Sammelbände
 
 Tsundoku bevorzugt einzelne Bände. Gesamtausgaben, Schuber und Sammelbände stehen eingeklappt unter **Gesamtausgaben und Sammelbände** am Ende der Treffer. Für einen einzelnen Band werden sie nicht automatisch geladen. Ein Download, der mehrere Einzelbände enthält, wird nur genommen, wenn es den Band nicht allein gibt.

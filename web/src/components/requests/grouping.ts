@@ -56,3 +56,16 @@ export function seriesOf(books: Hit[], covered: Set<string>): { series: SeriesEn
   const used = new Set(series.flatMap((e) => e.hits))
   return { series, rest: books.filter((h) => !used.has(h)) }
 }
+
+/**
+ * The volumes of a series card that are still to be requested: the first hit of each number. Hits without a number
+ * are left out, and so is a volume of which any hit is in a library or requested.
+ */
+export function openVolumes(hits: Hit[]): Hit[] {
+  const taken = new Set(hits.filter((h) => h.in_library || h.requested).map((h) => h.volume))
+  return hits.filter((h) => {
+    if (h.volume == null || taken.has(h.volume)) return false
+    taken.add(h.volume)
+    return true
+  })
+}

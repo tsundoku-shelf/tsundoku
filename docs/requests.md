@@ -617,3 +617,6 @@ A series hit can be created in a library before it has a single book, and its vo
   series; a new folder of its name adopts it. OPDS lists leave series without books out.
 - **Remove** `DELETE /series/{id}` (librarian, admin): only without books (else 409); its active requests are
   cancelled.
+
+Book hits that only share a series name (no series hit) are grouped in a card, whose button requests one hit per
+open volume number with `POST /requests`, one after another, and stops at the first error.
