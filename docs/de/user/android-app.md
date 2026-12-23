@@ -17,6 +17,8 @@ Die App braucht Chrome oder einen anderen Browser, der Trusted Web Activities un
 
 Für ältere Geräte, zum Beispiel das Fire HD 10 von 2017, gibt es eine eigene App: Lade `tsundoku_legacy_android.apk` aus dem [neuesten Release](https://github.com/tsundoku-shelf/tsundoku-android/releases/latest) herunter und öffne die Datei zum Installieren.
 
+Tsundoku bietet dir auf diesen Geräten selbst die passende App an: Im Browser verlinkt die Anleitung hinter **Android-App** diesen Download und zeigt die Serveradresse zum Eintippen. Ein sehr alter Browser, in dem Tsundoku gar nicht läuft, zeigt statt einer leeren Seite einen Hinweis mit dem Download.
+
 - Sie bringt ihre eigene Browser-Engine mit und braucht kein Chrome, deshalb ist der Download größer.
 - Sie wird neben der normalen App installiert.
 - Ihre Engine bekommt keine Sicherheitsupdates mehr. Nutze sie nur für deinen eigenen Server.

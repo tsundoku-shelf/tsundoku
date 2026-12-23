@@ -42,7 +42,7 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'theme-init.js', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'theme-init.js', 'old-browser.js', 'old-browser.css', 'apple-touch-icon.png'],
       manifest: {
         id: '/',
         name: 'Tsundoku',
