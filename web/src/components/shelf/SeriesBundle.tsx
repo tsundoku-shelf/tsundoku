@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Series } from '../../api'
 import { Cover } from './Cover'
 import { FAN_MAX, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia, type SpineFit } from './spines'
-import { inkOn, validColor } from './traces'
+import { inkOn, isRtl, stateOf, validColor } from './traces'
 
 /** Spine widths of a fitted bundle: the regular spines share what the end spine and the real (theme) gaps leave of the width, never wider than natural. */
 function fitVars(f: SpineFit, more: boolean) {
@@ -34,6 +34,11 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   const narrow = !!spineFit && spineFit.sw < 16
   const fan = useMedia(FAN_QUERY) && shown <= FAN_MAX && !more
   const ref = useRef<HTMLButtonElement>(null)
+  // Volumes being read carry a ribbon, like a single cover (see shelf.css, .v3-rb*). The "+N" spine stands for all it hides.
+  const reading = (k: number) => stateOf(series.volume_progress?.[k] ?? 0) === 'started'
+  const readingAt = series.volume_progress?.findIndex((p) => stateOf(p) === 'started') ?? -1
+  const rtl = isRtl({ library_kind: series.library_kind ?? 'book' }, series)
+  const label = t('library.openSeries', { title: series.title, count: series.book_count })
   /** Cover of volume k: only its own (never another volume's, the series cover is volume 1); "" shows the cover face of the volume. */
   const cover = (k: number) => series.volume_covers?.[k] || ''
   /** Mark of spine k: its own volume's cover; the series cover only for volume 1 (it is that cover); else none. */
@@ -144,7 +149,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
       onClick={onOpen}
       onPointerEnter={fan ? enter : undefined}
       onPointerLeave={fan ? leave : undefined}
-      aria-label={t('library.openSeries', { title: series.title, count: series.book_count })}
+      aria-label={readingAt < 0 ? label : t('library.openSeriesReading', { label, n: readingAt + 1 })}
     >
       <span className="bundle-hopper" aria-hidden="true">
         <span className="b3">
@@ -161,6 +166,7 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
               '--b-bg': `var(--spine-${pair(series.id + 1)}-bg)`,
               '--b-fg': `var(--spine-${pair(series.id + 1)}-fg)`,
             } as CSSProperties
+            const ribbon = reading(k) || (last && !!series.volume_progress?.slice(k).some((p) => stateOf(p) === 'started'))
             const color = validColor(series.volume_colors?.[k])
             const spineStyle = color ? ({ '--c': color, '--cf': inkOn(color) } as CSSProperties) : undefined
             return (
@@ -172,6 +178,12 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
                     <span className="v3-cv">
                       <Cover src={cover(k)} title={series.volume_titles?.[k] || series.title} badge={`${k + 1}`} />
                     </span>
+                    {ribbon && (
+                      <span className={rtl ? 'v3-rb v3-rb-rtl' : 'v3-rb'}>
+                        <span className="v3-rb-top" />
+                        <span className="v3-rb-tail" />
+                      </span>
+                    )}
                   </>
                 )}
                 {picture ? (
@@ -191,6 +203,12 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
                     <span className="spine-title">{series.volume_titles?.[k] || t('library.spineVolume', { n: k + 1 })}</span>
                     <span className={last ? 'spine-no spine-no-more' : 'spine-no'}>{n}</span>
                   </span>
+                )}
+                {ribbon && (
+                  <>
+                    <span className="v3-mark v3-mark-top" />
+                    <span className="v3-mark v3-mark-tail" />
+                  </>
                 )}
               </span>
             )

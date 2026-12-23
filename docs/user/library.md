@@ -14,11 +14,20 @@ Select **Library** to see all your libraries as shelves, one row per library. Th
 
 ![The shelf](../screenshots/shelf-paper.png)
 
-- Series stand as bundles of spines, standalone volumes face out. A small tag under an item tells whether it is new, started or read.
+- Series stand as bundles of spines, standalone volumes face out. A small tag under an item carries the author, the volume number or the number of volumes; it also marks the item as read (see [Marking as read](#marking-as-read)). A ribbon marks a book you are reading, also a volume inside a series bundle.
 - If you have libraries of more than one kind, the **Media type** switch (**All**, **Books**, **Manga**, **Comics**) narrows the shelves down.
 - The **View** switch changes between **Shelf** and **Authors** (when there are authors), both on this page and inside a single library. On this page the **Authors** view lists the authors of all your libraries, each one once with the numbers added up, and follows the **Media type** switch.
 - The **View** switch also offers **Gaps**: all series with missing volumes, to request from one place (see [Requests](requests.md#all-missing-volumes-at-once)).
 - The **Authors** view lists authors with a letter index (**Jump to a letter**). Select an author for a page with their portrait, biography and all their works in your libraries.
+
+## Marking as read
+
+Tap the tag under an item to mark it as read; tap it again to mark it as unread. The ring in front of the text is empty while the item is unread or partly read, and shows a check mark once it is read.
+
+- Under a standalone book or a one-shot the tag marks that book, under a series bundle **all** volumes of the series (a partly read series becomes read), on a series page that volume.
+- The series page also has the toggle next to "x of y read", for the whole series, and the list view has it in each row.
+- After each tap a message appears for a few seconds with **Undo**. It restores the previous state, including the places where you stopped reading. Without it, marking as unread discards your progress. The message stays while the pointer is on it.
+- Search results have no toggle.
 
 ## Sorting
 
@@ -39,9 +48,9 @@ Items without a value (no author, never read, no year) always come last. Your ch
 Select a series to open its page.
 
 - The header shows the cover, title, authors and how many volumes you have read, with one main button: **Start reading**, **Continue reading** or **Read again**.
-- Below, the volumes stand on shelf boards with their volume number. A progress bar marks the volume you are reading and a check mark the finished ones. **View** switches between **Shelf** and **List**.
+- Below, the volumes stand on shelf boards with their volume number. A progress bar marks the volume you are reading and a check mark in the tag the finished ones. **View** switches between **Shelf** and **List**.
 - Long series are split into ranges such as "Volumes 1–20"; **More volumes** shows the rest.
-- The "⋯" menu has **Mark all as read** and **Mark all as unread**. The latter asks first, because it discards your reading progress for all volumes.
+- The "⋯" menu has **Mark all as read** (while something is unread) and **Mark all as unread** (once anything is started), so a partly read series offers both. The latter asks first, because it discards your reading progress for all volumes.
 - If the series has gaps, the header shows how many volumes you have, and a button lets you ask for the missing ones. See [Requests](requests.md).
 
 ![A series page](../screenshots/series-paper.png)

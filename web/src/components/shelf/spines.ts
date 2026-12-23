@@ -49,6 +49,6 @@ export { useMediaQuery as useMedia } from '../../lib/useMediaQuery'
 /** Spine width, cover width and gaps in px at the default shelf height, for packing rows. */
 export function shelfMetrics(compact: boolean) {
   return compact
-    ? { spine: 20, cover: 75, gap: 10, pad: 16, minItem: 64 }
-    : { spine: 26, cover: 100, gap: 18, pad: 32, minItem: 76 }
+    ? { spine: 20, cover: 75, gap: 10, pad: 16, minItem: 92 }
+    : { spine: 26, cover: 100, gap: 18, pad: 32, minItem: 92 }
 }

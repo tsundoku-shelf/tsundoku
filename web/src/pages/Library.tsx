@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth'
 import { api, type Library as Lib } from '../api'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { useQuickRead } from '../components/quickRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { AuthorsView } from '../components/authors/AuthorsView'
 import { allAuthorsQuery } from '../components/authors/authors'
@@ -48,7 +49,8 @@ export default function Library() {
   const authors = useQuery({ ...allAuthorsQuery(filter === 'all' ? undefined : filter), enabled: view === 'authors' })
   const missing = useQuery({ ...missingVolumesQuery({ kind: filter === 'all' ? undefined : filter }), enabled: view === 'missing' })
   const navigate = useNavigate()
-  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`)), [t, navigate])
+  const toggleRead = useQuickRead()
+  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`), true, toggleRead), [t, navigate, toggleRead])
   // One request pair per library, all of it: the shelves are virtualised, so every entry is there at once.
   const sort = useLibrarySort('all')
   const lists = useQueries({
