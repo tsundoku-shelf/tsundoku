@@ -478,7 +478,8 @@
     "view": {
       "label": "View",
       "shelf": "Shelf",
-      "authors": "Authors"
+      "authors": "Authors",
+      "missing": "Gaps"
     },
     "heroRead": "{{read}} of {{total}} read",
     "markAllRead": "Mark all as read",
@@ -2575,5 +2576,23 @@
       "date": "A release date must look like 2019, 2019-05 or 2019-05-17.",
       "count": "The volume count must be a whole number."
     }
+  },
+  "missing": {
+    "head_one": "{{count}} missing volume in {{series}}",
+    "head_other": "{{count}} missing volumes in {{series}}",
+    "headRequested": "All missing volumes have been requested.",
+    "sortLabel": "Sort by",
+    "sortTitle": "Title",
+    "sortMost": "Most missing",
+    "sortAlmost": "Almost complete",
+    "numbers": "Missing: {{list}}",
+    "requested_one": "{{count}} requested",
+    "requested_other": "{{count}} requested",
+    "volumes": "Show volumes: {{title}}",
+    "showAll": "Show all ({{n}})",
+    "emptyTitle": "No gaps",
+    "emptyBody": "None of your series is missing a volume.",
+    "unknown_one": "For {{count}} series the number of volumes is unknown, so gaps cannot be shown there.",
+    "unknown_other": "For {{count}} series the number of volumes is unknown, so gaps cannot be shown there."
   }
 }

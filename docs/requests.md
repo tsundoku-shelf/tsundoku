@@ -543,6 +543,7 @@ are `approved`, in the name of whoever switched watching on (the first active ad
 
 | Method and path | Purpose |
 |-----------------|---------|
+| `GET /missing-volumes?library=<id>&kind=book\|manga\|comic` | both optional. `items` (series with at least one missing or requested, not yet arrived volume, by title: `series_id`, `library_id`, `title`, `author`, `author_id`, `media_type`, `cover_url`, `total`, `have`, `finished`, `missing`, `titles`, `requested`, `next`), `missing_total`, `unknown` (series with an unknown number of volumes), `request_status` |
 | `GET /series/{id}/volumes-status` | `total`, `checked_at`, `owned`, `missing`, `requested` (`number`, `request_id`, `status`, `progress`, `mine`), `announced` and `extras` (`number`, `date`, `title` where known; `titles` maps every known number to its title), `marked_complete`, `watched`, `watched_by` (staff), `can_watch`, `finished` (metadata status `ended`), `complete` (nothing missing or announced), `request_status` |
 | `POST /series/{id}/request-missing` | `{"numbers": [..]}` (default: all missing; at most 200). One request per volume, started like any request (pending, or approved for staff and `auto_approve_requests`). Numbers that are not missing are returned in `skipped`. 201 if something was created, else 200: `created`, `existing`, `skipped` |
 | `PUT /series/{id}/complete` | `{"on": bool}`; marks the series as complete (ends its watch) or undoes it; librarian, admin |
@@ -566,3 +567,8 @@ shows "Series marked as complete" with **Undo**.
 Titles and dates of missing, announced and extra volumes come from the providers of the series and, where those are not
 in the language of the series, from an extra lookup per volume (see metadata.md). Extras stand as slots like missing
 volumes, in a collapsed `<details>` section.
+
+The library has a third view, **Gaps** (`?view=missing` on `/library` and `/library/{id}`), built on
+`GET /missing-volumes`: one row per series with the missing numbers as ranges, **Request missing (n)** and a volume
+list to request one at a time. It counts by the same rules as the series page: extras, announced volumes and series
+marked complete are not included. The page asks again every 15 s while a requested volume is on the move.

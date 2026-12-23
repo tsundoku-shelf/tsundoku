@@ -478,7 +478,8 @@
     "view": {
       "label": "Ansicht",
       "shelf": "Regal",
-      "authors": "Autoren"
+      "authors": "Autoren",
+      "missing": "Lücken"
     },
     "heroRead": "{{read}} von {{total}} gelesen",
     "markAllRead": "Alle als gelesen markieren",
@@ -2575,5 +2576,23 @@
       "date": "Ein Erscheinungsdatum muss wie 2019, 2019-05 oder 2019-05-17 aussehen.",
       "count": "Die Bandanzahl muss eine ganze Zahl sein."
     }
+  },
+  "missing": {
+    "head_one": "{{count}} fehlender Band in {{series}}",
+    "head_other": "{{count}} fehlende Bände in {{series}}",
+    "headRequested": "Alle fehlenden Bände sind angefragt.",
+    "sortLabel": "Sortieren nach",
+    "sortTitle": "Titel",
+    "sortMost": "Die meisten fehlen",
+    "sortAlmost": "Fast vollständig",
+    "numbers": "Fehlt: {{list}}",
+    "requested_one": "{{count}} angefragt",
+    "requested_other": "{{count}} angefragt",
+    "volumes": "Bände anzeigen: {{title}}",
+    "showAll": "Alle anzeigen ({{n}})",
+    "emptyTitle": "Keine Lücken",
+    "emptyBody": "In deinen Serien fehlt kein Band.",
+    "unknown_one": "Bei {{count}} Serie ist die Zahl der Bände unbekannt, darum lassen sich dort keine Lücken zeigen.",
+    "unknown_other": "Bei {{count}} Serien ist die Zahl der Bände unbekannt, darum lassen sich dort keine Lücken zeigen."
   }
 }
