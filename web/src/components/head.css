@@ -54,6 +54,11 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; min-width: 0; padding: 14px 32px;
   background: var(--head-bar-bg); border-top: var(--head-bar-line);
 }
+/* The series toggle beside the reading progress. */
+.head-read { display: flex; align-items: center; gap: 12px; flex: none; max-width: 100%; }
+.head-read .head-toggle { flex: none; height: 42px; }
+.head-toggle .read-ring { width: 20px; height: 20px; }
+.head-toggle[aria-pressed='true'] { --ring-mark: var(--ui-sel-bg); background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
 .head-prog { display: grid; flex: none; gap: 6px; width: 250px; max-width: 100%; }
 .head-prog-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .head-prog .bar { height: max(var(--bar-h), 6px); }
@@ -97,7 +102,8 @@
   .head-card .hero-summary { font-size: 13.5px; line-height: 1.5; }
   .head-card .hero-chips .chip:nth-child(n + 4) { display: none; }
   .head-bar { gap: 12px; padding: 12px 14px; }
-  .head-prog { width: 100%; }
+  .head-read { width: 100%; }
+  .head-read .head-prog { flex: 1; min-width: 0; }
   .head-shelf { flex: 1 1 100%; min-width: 0; }
   .head-nav { width: 100%; }
   .head-nav .btn { flex: 1; min-width: 0; }

@@ -1,9 +1,11 @@
 import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import type { ReadToggleProps } from '../quickRead'
+import { ReadRing } from '../ReadRing'
 import { splitRows, useWidth } from './rows'
 import { ShelfBoard } from './ShelfBoard'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from './spines'
 
-export type ShelfTag = { /** First line of a caption: the title of the item, one line, centred. */ title?: string; /** Narrow cell: the title may wrap to two lines instead of being cut to a few letters. */ wrap?: boolean; text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number; /** Title of the volume under the number and progress bar: up to two lines, centred. */ volTitle?: string; /** Tooltip of volTitle: the full title. */ volTitleFull?: string }
+export type ShelfTag = { /** First line of a caption: the title of the item, one line, centred. */ title?: string; /** Narrow cell: the title may wrap to two lines instead of being cut to a few letters. */ wrap?: boolean; text: string; fresh?: boolean; /** Finished: marked with a tinted fill and a check mark. */ read?: boolean; progress?: number; /** Title of the volume under the number and progress bar: up to two lines, centred. */ volTitle?: string; /** Tooltip of volTitle: the full title. */ volTitleFull?: string; /** Makes the tag the button that marks the item read or unread. */ toggle?: ReadToggleProps }
 
 export type ShelfEntry = {
   key: string | number
@@ -41,9 +43,7 @@ export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; 
                       {e.tag.title}
                     </span>
                   )}
-                  {e.tag && e.tag.text && (
-                    <span className={`tag${e.tag.fresh ? ' tag-new' : ''}${e.tag.read ? ' tag-read' : ''}`}>{e.tag.text}</span>
-                  )}
+                  {e.tag && e.tag.text && <Tag tag={e.tag} />}
                   {e.tag?.progress !== undefined && e.tag.progress > 0 && (
                     <span className="mini-bar" aria-hidden="true">
                       <span style={{ width: `${Math.round(e.tag.progress * 100)}%` }} />
@@ -62,6 +62,18 @@ export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; 
         </div>
       </div>
     </div>
+  )
+}
+
+function Tag({ tag }: { tag: ShelfTag }) {
+  const { toggle } = tag
+  const className = `tag${tag.fresh ? ' tag-new' : ''}${(toggle ? toggle.read : tag.read) ? ' tag-read' : ''}`
+  if (!toggle) return <span className={className}>{tag.text}</span>
+  return (
+    <button type="button" className={`${className} tag-toggle`} aria-pressed={toggle.read} aria-label={toggle.label} title={toggle.hint ?? toggle.label} onClick={toggle.onToggle}>
+      <ReadRing read={toggle.read} />
+      <span className="tag-text">{tag.text}</span>
+    </button>
   )
 }
 

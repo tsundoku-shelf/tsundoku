@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, type To } from 'react-router'
 import type { Book } from '../api'
 import { PencilIcon } from '../components/icons'
+import { toggleProps, type QuickToggle } from '../components/quickRead'
+import { ReadRing } from '../components/ReadRing'
 import { Cover } from '../components/shelf/Cover'
 import { slotLabel, volumeNumber, type VolumeSlot } from '../components/shelf/entries'
 import { readState } from '../components/shelf/traces'
@@ -11,7 +13,7 @@ export type ShelfItem = { type: 'book'; book: Book } | { type: 'slot'; slot: Vol
 
 /** The series as a list: one row per volume or slot, in the order of the shelf. Plain rows (no per-row requests), so
  * long series stay fast. */
-export function SeriesList({ items, band, titleOf, volumeTo, lang, onEdit, onRequest }: { items: ShelfItem[]; band: number | null; /** The title shown for a volume; default its own. */ titleOf?: (b: Book) => string; volumeTo: (b: Book) => To; lang: string; onEdit?: (book: Book) => void; onRequest: (n: number) => void }) {
+export function SeriesList({ items, band, titleOf, volumeTo, lang, onEdit, onRequest, onToggle }: { items: ShelfItem[]; band: number | null; /** The title shown for a volume; default its own. */ titleOf?: (b: Book) => string; volumeTo: (b: Book) => To; lang: string; onEdit?: (book: Book) => void; onRequest: (n: number) => void; onToggle?: QuickToggle }) {
   const { t } = useTranslation()
   return (
     <ul className="series-list card" aria-label={t('library.seriesView.list')}>
@@ -41,6 +43,7 @@ export function SeriesList({ items, band, titleOf, volumeTo, lang, onEdit, onReq
         const b = it.book
         const state = readState(b)
         const percent = Math.round((b.progress?.percent ?? 0) * 100)
+        const toggle = onToggle && toggleProps(t, { kind: 'book', id: b.id, seriesId: b.series_id, title: b.title }, state === 'read', onToggle)
         const sub = [b.year, b.page_count ? t(b.page_count_estimated ? 'library.pageCountEstimate' : 'library.pageCount', { count: b.page_count }) : null, b.format.toUpperCase()].filter(Boolean).join(' · ')
         return (
           <li key={b.id} className={`sl-row${b.id === band ? ' is-selected' : ''}`}>
@@ -53,18 +56,23 @@ export function SeriesList({ items, band, titleOf, volumeTo, lang, onEdit, onReq
                 <span className="sl-title">{titleOf ? titleOf(b) : b.title}</span>
                 {sub && <span className="sl-sub">{sub}</span>}
               </span>
-              <span className={`sl-state sl-${state}${state === 'read' ? ' tag-read' : ''}`}>{t(`library.state.${state}`)}</span>
-              <span className="sl-prog" aria-hidden="true">
-                {state === 'started' && (
-                  <>
-                    <span className="sl-pct">{percent}%</span>
-                    <span className="mini-bar">
-                      <span style={{ width: `${percent}%` }} />
-                    </span>
-                  </>
-                )}
-              </span>
             </Link>
+            {toggle && (
+              <button type="button" className={`sl-state sl-${state}`} aria-pressed={toggle.read} aria-label={toggle.label} title={toggle.label} onClick={toggle.onToggle}>
+                <ReadRing read={toggle.read} />
+                {t(`library.state.${state}`)}
+              </button>
+            )}
+            <span className="sl-prog" aria-hidden="true">
+              {state === 'started' && (
+                <>
+                  <span className="sl-pct">{percent}%</span>
+                  <span className="mini-bar">
+                    <span style={{ width: `${percent}%` }} />
+                  </span>
+                </>
+              )}
+            </span>
             {onEdit && (
               <button type="button" className="btn icon sl-edit" onClick={() => onEdit(b)} aria-label={t('metadata.edit.editVolume', { title: b.title })}>
                 <PencilIcon />
