@@ -13,6 +13,7 @@ import { useRefresh } from '../components/DuplicateCovers'
 import { flushMarks } from '../offline/marksQueue'
 import { flushProgress } from '../offline/progressQueue'
 import { redownload } from '../offline/store'
+import { useReaderFullscreen } from './fullscreen'
 import { useMarks } from './marks/useMarks'
 import { CoverRemoved } from './RemoveCover'
 import './reader.css'
@@ -70,6 +71,8 @@ export default function ReaderPage() {
     staleTime: 0,
     networkMode: 'always',
   })
+
+  useReaderFullscreen()
 
   // Full-bleed: no page scroll or pull-to-refresh behind the reader.
   useEffect(() => {

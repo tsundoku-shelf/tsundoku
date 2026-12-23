@@ -585,6 +585,8 @@
     "thumbnails": "Pages",
     "goToPage": "Go to page {{n}}",
     "position": "Position in the book",
+    "fullscreen": "Full screen",
+    "fullscreenExit": "Leave full screen",
     "volumeTitle": "{{series}}, volume {{number}}",
     "page": {
       "one": "Page {{n}} of {{total}}",
