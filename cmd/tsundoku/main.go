@@ -159,6 +159,18 @@ func run() error {
 			slog.Info("series pictures: focal points worked out", "series", n)
 		}
 	}()
+	// The page count comes from the file; books scanned before get it in the background.
+	var pagesDone sync.WaitGroup
+	pagesDone.Add(1)
+	go func() {
+		defer pagesDone.Done()
+		n, skipped, err := library.BackfillPageCounts(ctx, database, slog.Default())
+		if err != nil && ctx.Err() == nil {
+			slog.Warn("page counts: backfill failed", "err", err)
+		} else if n+skipped > 0 {
+			slog.Info("page counts: read from files", "books", n, "skipped", skipped)
+		}
+	}()
 	defer func() {
 		stop() // cancel running scans and metadata jobs, also when the server failed to start
 		scans.Wait()
@@ -166,6 +178,7 @@ func run() error {
 		conv.Wait()
 		org.Wait()
 		downloadsDone.Wait()
+		pagesDone.Wait()
 		dicts.Wait()
 	}()
 	store := &auth.Store{DB: database, Box: box}

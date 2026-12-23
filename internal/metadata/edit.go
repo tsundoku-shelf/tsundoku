@@ -87,7 +87,6 @@ type Patch struct {
 	Authors          *[]Person `json:"authors"`
 	Number           OptFloat  `json:"number"` // books
 	ISBN             *string   `json:"isbn"`   // books
-	PageCount        *int      `json:"page_count"`
 	// Locked sets (true) or removes (false) the lock of fields; locked fields are never changed by providers.
 	Locked map[string]bool `json:"locked"`
 }
@@ -164,7 +163,7 @@ func (p *Patch) clean(typ TargetType) error {
 		{"total_volumes", p.TotalVolumes != nil, series}, {"reading_direction", p.ReadingDirection != nil, series},
 		{"genres", p.Genres != nil, series}, {"tags", p.Tags != nil, series},
 		{"release_date", p.ReleaseDate != nil, !series}, {"number", p.Number.Set, !series},
-		{"isbn", p.ISBN != nil, !series}, {"page_count", p.PageCount != nil, !series},
+		{"isbn", p.ISBN != nil, !series},
 	} {
 		if err := only(c.name, c.present, c.ok); err != nil {
 			return err
@@ -200,9 +199,6 @@ func (p *Patch) clean(typ TargetType) error {
 	}
 	if p.TotalVolumes != nil && (*p.TotalVolumes < 0 || *p.TotalVolumes > 10000) {
 		return bad("total_volumes", "total volumes must be between 0 and 10000")
-	}
-	if p.PageCount != nil && (*p.PageCount < 0 || *p.PageCount > 100000) {
-		return bad("page_count", "page count must be between 0 and 100000")
 	}
 	if p.Number.Set && p.Number.Value != nil && (*p.Number.Value < 0 || *p.Number.Value > 100000) {
 		return bad("number", "number must be between 0 and 100000")
@@ -336,7 +332,6 @@ func (p *Patch) values() (Fields, []Field) {
 		set = append(set, FieldNumber)
 	}
 	str(FieldISBN, &f.ISBN, p.ISBN)
-	num(FieldPageCount, &f.PageCount, p.PageCount)
 	return f, set
 }
 

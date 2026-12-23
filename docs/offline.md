@@ -24,7 +24,7 @@ over HTTPS and set `TSUNDOKU_PUBLIC_URL`.
 
 - **Book page**: **Save offline** next to Read. It shows the progress, can be cancelled, and then turns into
   **On this device** with a button to remove the book from the device again. If the file on the server
-  changed since (size or page count), the button offers **Update offline copy**.
+  changed since (its size), the button offers **Update offline copy**.
 - **Series page**: **Save unread volumes offline** downloads every volume that is not finished yet, with
   one overall progress.
 - **On this device** (`/offline`, in the account menu): the saved books with cover, size and progress, remove

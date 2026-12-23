@@ -111,7 +111,9 @@
   .bundle[data-turn] .v3-cv, .bundle[data-turn] .v3-bk, .bundle[data-turn] .v3-tp { visibility: visible; }
   .spine, .v3-bk { backface-visibility: hidden; }
   .v3-cv, .v3-bk { top: 0; height: 100%; width: var(--d); left: calc((var(--sw) - var(--d)) / 2); }
-  .v3-cv { transform: rotateY(90deg) translateZ(calc(var(--sw) / 2)); overflow: hidden; }
+  /* The cover is laid out at the full shelf height, whatever the height of its spine, and squeezed to the spine's height by
+     --hr. The fanned book's scale (1 / --hr) undoes that exactly, so every cover ends up whole, undistorted and equally tall. */
+  .v3-cv { height: var(--shelf-h); transform: rotateY(90deg) translateZ(calc(var(--sw) / 2)) scaleY(var(--hr)); transform-origin: 50% 0; overflow: hidden; }
   .v3-cv .cover { height: 100%; border-radius: 0; box-shadow: none; transition: none; }
   .v3-bk { transform: rotateY(-90deg) translateZ(calc(var(--sw) / 2)); background: var(--a-bg); border: var(--spine-border); filter: brightness(0.8); }
   .v3-tp {
