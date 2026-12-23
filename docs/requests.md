@@ -243,6 +243,28 @@ volume "Afterliff" is by John Lloyd and Jon Canter. A request still carrying the
 before its next search. An author the requester chose is kept. `GET /series/{id}/volumes-status` returns the known
 volume authors as `authors` (number to name).
 
+### Volume numbers of manga and comics
+
+A request for a volume or issue only takes releases that show that number: better keep searching than
+grab a wrong one. The wanted title and the series name are taken out of the release name first (once each,
+ignoring case, accents and separators), so their digits are not volumes (`7 Seeds`, `Area 51`, `20th Century
+Boys`). A number the request's title carries (`Fate-stay night 21`, `Band 21`) stays visible.
+
+1. **Marked numbers** win: `v`, `Vol`, `Volume`, `Band`, `Bd.`, `Tome`, `Issue`, `No.`, `Nr.`, `#`,
+   `Einzelband`, `Sammelband`, `Heft`, `Ausgabe`, `Teil`, `Buch`, `Book`, `Folge`, `Part`. So do ranges
+   (`v01-12`, `01-20`).
+2. Otherwise **bare numbers** of up to four digits (also with one decimal, `4.5`): a number directly after the title or series name is
+   the volume, else the numbers outside brackets, else a number alone in brackets (`(20)`). Several
+   different numbers that include the wanted one are ambiguous and count as no number.
+3. Never a volume: chapters (`Ch. 21`, `Chapter`, `Kapitel`, `c021`), years (1900 to 2099), dates, sizes,
+   part counters (`[01/25]`, `1 of 5`), numbers before `Auflage` or `Edition`, and digits inside a word
+   (`1200px`, `2nd`, `x264`).
+
+Another number is rejected. A range stands for a whole number, not for a fraction like 4.5. Without a
+number the release is not grabbed automatically ("no volume number"), unless the request has its own
+volume title (not the series name or a placeholder such as "Band 21") and the release has it whole.
+"Complete" or "Gesamtausgabe" without numbers is never automatic.
+
 ### Matching rules for books
 
 Besides the score, a release has a reason not to be grabbed automatically (`not_auto`). Such a release is
@@ -259,9 +281,10 @@ still listed and can be picked by hand; hard rejections (`rejected`) stay hidden
   author word at all is rejected.
 - **Volume** (books with a volume): markers `Band`, `Bd.`, `Book`, `Buch`, `Vol`, `Teil`, `Folge`, `Part`,
   `Nr.`, `#`, a number with a leading zero (`Cryptos.02.-.Canvas`, `03 - Title`) or a number before a
-  dash. Another number: rejected. Fractions (4.5) need exact numbers; a range does not stand for them. No
-  number: automatic only when the request has its own volume title (different from the series name) and
-  the release has it whole; otherwise "no volume number" (not automatic). A release that names the series
+  dash, and a bare number directly after the title or series name (`Das NEINhorn 2`; not a year, not before
+  `Auflage` or `Edition`). Another number: rejected. Fractions (4.5) need exact numbers; a range does not
+  stand for them. "Complete" without a number is not automatic ("no volume number"). No number: automatic only when the request has its own volume title
+  (different from the series name) and the release has it whole; otherwise "no volume number" (not automatic). A release that names the series
   and the exact volume number, but not the volume title, is accepted.
 - **Size**: EPUB, AZW3 and MOBI over 40 MB: -40 and not automatic, unless the name says illustrated,
   collection, omnibus, complete and the like.
@@ -284,7 +307,7 @@ best three candidates that were not taken are logged with their reasons.
 | format, books | EPUB 30, AZW3 22, MOBI 14, PDF 6 |
 | format, manga and comics | CBZ 30, CBR 22, CB7 14, PDF 8, EPUB 4 |
 | language: match or multi / untagged English / untagged other / other language | +20 / +5 / -5 / -60 |
-| volume (manga, comics): exact / inside a range or "complete" / none named | +25 / +10 / -10; another volume is rejected |
+| volume (manga, comics): exact / inside a range or "complete" / none named | +25 / +10 / -10; another volume is rejected; none named or "complete" alone is not automatic (see above) |
 | no volume wanted: a pack / a single volume | +10 / -10 |
 | torrent seeders | up to 5 (log scale); 0 seeders is rejected |
 | usenet age | 5 (30 days), 4 (a year), 3, 2 |
@@ -358,6 +381,10 @@ the only managed library of that type, if there is exactly one. Read-only librar
 Without a target the request fails with `No library to import into for manga...`. Table
 `request_import_targets`, migration `0016_request_import.sql`.
 
+A request made from a series page goes into the library of that series instead, if that is a managed library
+of the request's media type; this also works when no target is configured. If the series is in a read-only
+library (or one of another type), the target is used as above.
+
 ### Picking the files
 
 The download path (a file or a folder, searched recursively) is looked at for the formats a release of
@@ -376,7 +403,8 @@ extracted. Several archives, or one with several files, fail with a clear messag
 
 The name follows the scanner's layout (`library.Place`): books `Author/Title (Year).ext` or
 `Author/Series/NN - Title.ext`, manga `Series/Series v01.ext`, comics `Series (Year)/Series #001 (Year).ext`.
-If the request belongs to a series of the target library, that series' folder is used.
+If the request belongs to a series of the library that has a folder, that folder is used, also when it lies in
+an additional folder of the library.
 
 - Torrents: hard link when both folders are on the same file system, else copy, so the client keeps seeding.
 - Usenet: moved (link and delete the source; copy and delete across file systems).
@@ -384,7 +412,13 @@ If the request belongs to a series of the target library, that series' folder is
   already in the folder, in any format, nothing is added, and the request becomes `available` with
   `already in library`. A better format is not swapped in; do that by hand.
 
-Then the library is scanned, the request's provider and ID are stored as the provider ID of the new
+Then the library is scanned. If the scan did not put an imported book into the series of the request (the naming
+template has no series folder, or another series of the same name owns the folder), the importer moves it
+there, as *Change series* does, keeping the volume number; such a book keeps this series in later scans
+(`series_manual`). A volume that was there already is only moved if nobody chose its series and it is in no
+series or in one of the same name, as after an import that stopped half way. A series left empty is removed.
+
+Then the request's provider and ID are stored as the provider ID of the new
 series (manga, comics) or volume (books) and a metadata refresh is queued, so the metadata job matches that title.
 `series_id` and `book_id` of the request point at what was imported (the Available row opens the series, or the
 book if it has none); the status is `available` with `Imported into <library>`. Writing metadata into files and NFOs
@@ -459,7 +493,7 @@ unlocks it and resets the field like the metadata editor.
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /series/{id}/volumes-edit` | `total`, `total_manual`, `total_locked`, `provider_total` (`value`, `provider`; only while the total is not manual), and `rows` by number: `status` (`owned`, `missing`, `announced`, `extra`; empty if hidden), `owned` (`id`, `title`, `authors`, `release_date`, `edited`), `provider` (`title`, `author`, `release_date`, `sources`), `manual`, `hidden`, `added`; librarian, admin |
+| `GET /series/{id}/volumes-edit` | `total`, `total_manual`, `total_locked`, `provider_total` (`value`, `provider`; only while the total is not manual), and `rows` by number: `status` (`owned`, `missing`, `announced`, `extra`; empty if hidden), `owned` (`id`, `title`, `authors`, `release_date`, `edited`), `provider` (`title`, `author`, `release_date`, `sources`), `manual`, `hidden`, `added`; `unlisted` (`number`, `title`, `release_date`): known volumes without a row (undated ones outside the total, number 0); librarian, admin |
 | `PUT /series/{id}/volumes` | `{"total": n/null, "reset_total": bool, "volumes": [{number, title, author, release_date, hidden, added, book_id?, new_number?}], "removed": [numbers]}`; at most 1000 rows; answers like the GET. A row without overrides that is not hidden or added is deleted. For a row with `book_id` the values are those of the book (an empty title is ignored, an empty author or date clears it); librarian, admin |
 
 ### Missing, requested, announced
