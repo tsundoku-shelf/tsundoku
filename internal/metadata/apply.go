@@ -36,7 +36,7 @@ var seriesFieldColumns = map[Field]string{
 var bookFieldColumns = map[Field]string{
 	FieldTitle: "title", FieldSummary: "summary", FieldPublisher: "publisher", FieldReleaseDate: "release_date",
 	FieldYear: "year", FieldLanguage: "language", FieldAgeRating: "age_rating", FieldISBN: "isbn",
-	FieldPageCount: "page_count", FieldNumber: "number",
+	FieldNumber: "number",
 }
 
 func nullStr(s string) any {
@@ -209,13 +209,13 @@ func loadSeriesFields(ctx context.Context, q queryer, id int64, owners map[Field
 func loadBookFields(ctx context.Context, q queryer, id int64, owners map[Field]string) (Fields, error) {
 	var f Fields
 	var summary, release, publisher, lang, isbn, age, coverURL sql.NullString
-	var year, pages sql.NullInt64
+	var year sql.NullInt64
 	var number sql.NullFloat64
 	var hasCover bool
 	err := q.QueryRowContext(ctx, `
-		SELECT title, summary, release_date, publisher, year, language, isbn, age_rating, page_count, number,
+		SELECT title, summary, release_date, publisher, year, language, isbn, age_rating, number,
 		       has_cover, cover_url FROM books WHERE id = ?`, id).
-		Scan(&f.Title, &summary, &release, &publisher, &year, &lang, &isbn, &age, &pages, &number, &hasCover, &coverURL)
+		Scan(&f.Title, &summary, &release, &publisher, &year, &lang, &isbn, &age, &number, &hasCover, &coverURL)
 	if errors.Is(err, sql.ErrNoRows) {
 		return f, ErrTargetGone
 	}
@@ -224,7 +224,6 @@ func loadBookFields(ctx context.Context, q queryer, id int64, owners map[Field]s
 	}
 	f.Summary, f.ReleaseDate, f.Publisher = summary.String, release.String, publisher.String
 	f.Year, f.Language, f.ISBN, f.AgeRating = int(year.Int64), lang.String, isbn.String, age.String
-	f.PageCount = int(pages.Int64)
 	if number.Valid {
 		f.Number = &number.Float64
 	}
@@ -298,8 +297,6 @@ func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResu
 				args = append(args, nullInt(res.Values.Year))
 			case FieldTotalVolumes:
 				args = append(args, nullInt(res.Values.TotalVolumes))
-			case FieldPageCount:
-				args = append(args, nullInt(res.Values.PageCount))
 			case FieldNumber:
 				args = append(args, res.Values.Number)
 			default:

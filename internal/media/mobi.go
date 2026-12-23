@@ -80,6 +80,7 @@ func ReadMOBI(p string) (*Meta, error) {
 	if len(rec0) < 16 {
 		return m, errors.New("invalid MOBI: short header")
 	}
+	setMOBIPages(m, rec0)
 	if enc := binary.BigEndian.Uint16(rec0[12:14]); enc != 0 {
 		return m, ErrDRM
 	}

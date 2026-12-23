@@ -449,6 +449,7 @@ export class Paginator extends HTMLElement {
     #index = -1
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
     #justAnchored = false
+    #anchoredStart = 0 // tsundoku patch: scroll position when #justAnchored was set
     #locked = false // while true, prevent any further navigation
     #styles
     #styleMap = new WeakMap()
@@ -568,8 +569,11 @@ export class Paginator extends HTMLElement {
         this.#container.addEventListener('scroll', () => this.dispatchEvent(new Event('scroll')))
         this.#container.addEventListener('scroll', debounce(() => {
             if (this.scrolled) {
-                if (this.#justAnchored) this.#justAnchored = false
-                else this.#afterScroll('scroll')
+                // tsundoku patch: skip only if still at the anchored position, else this is
+                // the user's own scroll (anchoring need not fire a scroll event of its own)
+                const anchored = this.#justAnchored && Math.abs(this.start - this.#anchoredStart) <= 1
+                this.#justAnchored = false
+                if (!anchored) this.#afterScroll('scroll')
             }
         }, 250))
 
@@ -969,7 +973,10 @@ export class Paginator extends HTMLElement {
         // don't set new anchor if relocation was to scroll to anchor
         if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
             this.#anchor = range
-        else this.#justAnchored = true
+        else {
+            this.#justAnchored = true
+            this.#anchoredStart = this.start
+        }
 
         const index = this.#index
         const detail = { reason, range, index }

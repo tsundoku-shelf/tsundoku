@@ -13,6 +13,16 @@ Wenn du Tsundoku im Browser auf einem Android-Handy öffnest, bietet dir die Sei
 
 Die App braucht Chrome oder einen anderen Browser, der Trusted Web Activities unterstützt. Chrome ist auf den meisten Android-Handys installiert.
 
+## Ältere Geräte (Android 5 bis 7)
+
+Für ältere Geräte, zum Beispiel das Fire HD 10 von 2017, gibt es eine eigene App: Lade `tsundoku_legacy_android.apk` aus dem [neuesten Release](https://github.com/tsundoku-shelf/tsundoku-android/releases/latest) herunter und öffne die Datei zum Installieren.
+
+- Sie bringt ihre eigene Browser-Engine mit und braucht kein Chrome, deshalb ist der Download größer.
+- Sie wird neben der normalen App installiert.
+- Ihre Engine bekommt keine Sicherheitsupdates mehr. Nutze sie nur für deinen eigenen Server.
+- Ab Android 8 nimmst du die normale App.
+- Passkeys stehen möglicherweise nicht zur Verfügung. Melde dich dann mit deinem Passwort an.
+
 ## Erster Start
 
 1. Öffne die App.

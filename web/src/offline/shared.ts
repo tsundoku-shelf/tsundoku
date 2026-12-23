@@ -16,6 +16,12 @@ export const pagesUrl = (id: number) => `${BASE}/books/${id}/pages`
 export const pageUrl = (id: number, n: number) => `${BASE}/books/${id}/pages/${n}`
 export const thumbUrl = (id: number, n: number) => `${BASE}/books/${id}/pages/${n}/thumb`
 
+/** Identifies the file behind a downloaded copy. The page count is not part of it: it can change without the file. */
+export const marker = (b: { size_bytes?: number }) => `${b.size_bytes ?? 0}`
+
+/** Whether the file on the server is another one than the downloaded one. Older markers are "size:pages". */
+export const isOutdated = (stored: string, b: { size_bytes?: number }) => b.size_bytes !== undefined && stored.split(':')[0] !== marker(b)
+
 /**
  * How the service worker treats a URL: `binary` (file, cover, page images) is served cache-first,
  * `json` (book, settings, progress, marks, page list) network-first with the stored copy as fallback.

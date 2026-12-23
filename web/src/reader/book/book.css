@@ -14,8 +14,9 @@
 .bk-shield { position: absolute; inset: 0; z-index: 3; }
 /* Like .bk-host: a light colour scheme keeps the book iframe transparent while the app is dark (otherwise it paints white). */
 .bk-scroll { position: absolute; inset: 0; background: var(--rd-page); color-scheme: light; }
-.bk-status { position: absolute; right: 16px; bottom: 4px; z-index: 2; font-size: 12px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--rd-ink) 55%, var(--rd-page)); pointer-events: none; transition: opacity 0.25s ease; }
-.bk[data-chrome='true'] .bk-status { opacity: 0; }
+.bk-stage[data-strip='true'] .bk-scroll { bottom: 24px; }
+/* The strip under scrolled text is the foot of the page: its colours come from paper and ink, not from the app theme. */
+.reader.bk .rd-stage .rd-sp { --sp-fg: color-mix(in srgb, var(--rd-ink) 55%, var(--rd-page)); --sp-track: color-mix(in srgb, var(--rd-ink) 16%, var(--rd-page)); --sp-fill: color-mix(in srgb, var(--accent) 60%, var(--rd-ink)); background: var(--rd-page); }
 
 /* ---- the closed book: only the cover, edge to edge. In two columns it lies where the right-hand page would be. ---- */
 .bk-spread[data-cover] { background: transparent; }
