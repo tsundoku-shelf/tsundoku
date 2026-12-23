@@ -126,7 +126,8 @@ func (s *Service) Cleanup(ctx context.Context) (int, error) {
 // Restore undoes a finished conversion: the original is put back where it was, the converted file is
 // removed and the book points at the original again (same book ID, so progress and metadata stay). It
 // fails with ErrNoBackup if the original is no longer kept, ErrReadOnly for a library that is no longer
-// managed, and ErrConflict if something else sits where the original belongs.
+// managed, and ErrConflict if something else sits where the original belongs. Reading positions and marks
+// move back to where they were before pages were removed.
 func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 	s.init()
 	j, err := s.Get(ctx, id)
@@ -204,6 +205,10 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
+	overtaken, err := s.unshiftRemoved(ctx, tx, *j.BookID, id)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?,
 		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, duplicate_cover = NULL, updated_at = datetime('now')
@@ -217,6 +222,12 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 		return nil, err
 	}
 	committed = true
+	for _, p := range overtaken {
+		if s.underOriginals(p) {
+			_ = os.Remove(p)
+			s.prune(p)
+		}
+	}
 
 	if !inPlace {
 		if err := os.Remove(j.OutputPath); err != nil && !errors.Is(err, fs.ErrNotExist) {

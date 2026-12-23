@@ -7,6 +7,7 @@
 // next spread, plus a spare for the back of a curling sheet. Turning a page only re-points the
 // slot that fell out of the window (usually just a scroll inside an already loaded iframe).
 // Slot s shows virtual spread index i when i % 3 === s; the page turner is given the same indices.
+import { installTouchMenuGuard } from '../../lib/touchMenu'
 import { COVER_ID } from './open'
 import { HintRun, type HintConfig } from './hints'
 import { passageAt, startsWithin, textRects, visiblePoint, type Extent } from '../marks/passage'
@@ -500,10 +501,9 @@ export class BookController {
       if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > LONG_PRESS_SLOP) stop()
     })
     for (const type of ['pointerup', 'pointercancel']) doc.addEventListener(type, stop)
-    // The browser's own menu / selection after a long press would cover the card.
-    doc.addEventListener('contextmenu', (e) => {
-      if (fired) e.preventDefault()
-    })
+    // The browser's own menu / selection after a long press would cover the card. The menu can come before our
+    // timer, and a press on a picture has no use for it either.
+    installTouchMenuGuard(doc, { all: true })
     doc.addEventListener('selectstart', (e) => {
       if (press === null && fired) e.preventDefault()
     })
@@ -811,6 +811,10 @@ export class BookController {
   }
   get index() {
     return this.virt
+  }
+  /** The section of what is shown now. */
+  get section() {
+    return this.cur.detail?.index ?? null
   }
   /** A slot with something to show (the current one or a neighbour); others stay hidden. */
   active(id: number) {

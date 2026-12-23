@@ -168,13 +168,17 @@ func (s *Service) StartDuplicateCheck(libID int64, all bool) error {
 }
 
 // detectSafely detects a duplicate cover; a panic on a broken file is an error, not a crash.
-func detectSafely(p string) (d *media.DupCover, err error) {
+func detectSafely(p string) (*media.DupCover, error) {
+	return detectFormatSafely(p, media.DetectFormat(p))
+}
+
+// detectFormatSafely is detectSafely for a file whose name does not tell its format.
+func detectFormatSafely(p string, f media.Format) (d *media.DupCover, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("internal error: %v", r)
 		}
 	}()
-	f := media.DetectFormat(p)
 	if !dupSupported(f) {
 		return nil, nil
 	}
@@ -299,6 +303,67 @@ func (s *Service) DuplicateCover(ctx context.Context, bookID int64) (*media.DupC
 // The original is kept like a converted one and the cleanup shows in the conversion history; the returned
 // job is that entry. The file is checked again first: ErrDupChanged if it no longer shows the finding.
 func (s *Service) RemoveDuplicateCover(ctx context.Context, bookID int64, keep int) (*Job, error) {
+	return s.removeCover(ctx, bookID, func(path string, format media.Format) (*media.Prepared, any, error) {
+		finding, _, _, err := s.DuplicateCover(ctx, bookID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if finding == nil {
+			return nil, nil, ErrNoDuplicate
+		}
+		k := keep
+		if k < 0 {
+			k = finding.Keep
+		}
+		if k >= len(finding.Pages) {
+			return nil, nil, ErrBadKeep
+		}
+		pr, err := media.PrepareDuplicateCoverRemoval(path, format, finding, k)
+		if errors.Is(err, media.ErrDupChanged) {
+			_ = s.exec(ctx, `UPDATE books SET duplicate_cover = NULL WHERE id = ?`, bookID)
+		}
+		return pr, "", err
+	})
+}
+
+// CoverPage names a page a person has seen to be a second cover: of a comic Page (only 2) and Pages, the
+// page count they saw; of an EPUB Doc, the spine document.
+type CoverPage struct {
+	Page, Pages int
+	Doc         string
+}
+
+// RemoveCoverPage removes a page chosen by hand, like RemoveDuplicateCover but without a finding.
+// ErrDupChanged if the file is not what the caller saw.
+func (s *Service) RemoveCoverPage(ctx context.Context, bookID int64, page CoverPage) (*Job, error) {
+	return s.removeCover(ctx, bookID, func(path string, format media.Format) (pr *media.Prepared, finding any, err error) {
+		if (format == media.EPUB) != (page.Doc != "") {
+			return nil, nil, fmt.Errorf("%w: the request does not match the format of the file", ErrNotRewritten)
+		}
+		if format == media.EPUB {
+			pr, err = media.PrepareEPUBPageRemoval(path, page.Doc)
+		} else {
+			pr, err = media.PrepareComicPageRemoval(path, page.Page, page.Pages)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		// What the new file shows; NULL (check again later) if it cannot be told.
+		if d, err := detectFormatSafely(pr.Temp, format); err == nil {
+			finding = ""
+			if d != nil {
+				j, _ := json.Marshal(d)
+				finding = string(j)
+			}
+		}
+		return pr, finding, nil
+	})
+}
+
+// removeCover rewrites the file of a book without a page: claim, prepare, backup, swap, refresh. prepare
+// writes the new file and says what to store as books.duplicate_cover.
+func (s *Service) removeCover(ctx context.Context, bookID int64,
+	prepare func(path string, format media.Format) (*media.Prepared, any, error)) (*Job, error) {
 	s.init()
 	var libID int64
 	var path string
@@ -316,19 +381,6 @@ func (s *Service) RemoveDuplicateCover(ctx context.Context, bookID int64, keep i
 	}
 	if l.mode != "managed" {
 		return nil, ErrReadOnly
-	}
-	finding, _, _, err := s.DuplicateCover(ctx, bookID)
-	if err != nil {
-		return nil, err
-	}
-	if finding == nil {
-		return nil, ErrNoDuplicate
-	}
-	if keep < 0 {
-		keep = finding.Keep
-	}
-	if keep >= len(finding.Pages) {
-		return nil, ErrBadKeep
 	}
 	format := media.DetectFormat(path)
 	if format != media.EPUB && format != media.CBZ {
@@ -365,11 +417,10 @@ func (s *Service) RemoveDuplicateCover(ctx context.Context, bookID int64, keep i
 		}
 	}()
 
-	pr, err := media.PrepareDuplicateCoverRemoval(path, format, finding, keep)
+	pr, finding, err := prepare(path, format)
 	if err != nil {
 		switch {
 		case errors.Is(err, media.ErrDupChanged):
-			_ = s.exec(ctx, `UPDATE books SET duplicate_cover = NULL WHERE id = ?`, bookID)
 			return nil, ErrDupChanged
 		case media.IsSkip(err):
 			return nil, fmt.Errorf("%w: %v", ErrNotRewritten, err)
@@ -398,7 +449,7 @@ func (s *Service) RemoveDuplicateCover(ctx context.Context, bookID int64, keep i
 		}
 	}()
 
-	if err := s.swapDup(ctx, t, pr, backup, hash, jobID); err != nil {
+	if err := s.swapDup(ctx, t, pr, format, finding, backup, hash, jobID); err != nil {
 		return nil, err
 	}
 	prepared, keepBackup, done = false, true, true
@@ -413,7 +464,8 @@ func (s *Service) RemoveDuplicateCover(ctx context.Context, bookID int64, keep i
 }
 
 // swapDup replaces the file under the library lock and records the result.
-func (s *Service) swapDup(ctx context.Context, t *task, pr *media.Prepared, backup, hash string, jobID int64) error {
+func (s *Service) swapDup(ctx context.Context, t *task, pr *media.Prepared, format media.Format, finding any,
+	backup, hash string, jobID int64) error {
 	mu := s.gate.For(t.lib.id)
 	mu.Lock()
 	defer mu.Unlock()
@@ -438,15 +490,24 @@ func (s *Service) swapDup(ctx context.Context, t *task, pr *media.Prepared, back
 	if curPath != t.src {
 		return errors.New("the book moved while it was being rewritten; try again")
 	}
+	// Positions first: the page count used for the percentages is the old one.
+	if err := shiftPositions(ctx, tx, t.bookID, removal{comic: format != media.EPUB, removed: pr.Removed, total: pr.Total}); err != nil {
+		return err
+	}
+	removed := ""
+	if len(pr.Removed) > 0 {
+		j, _ := json.Marshal(pr.Removed)
+		removed = string(j)
+	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE books SET size_bytes = ?, file_hash = ?, mtime = ?, scan_error = NULL, writeback_spec = NULL,
-		       writeback_fp = NULL, duplicate_cover = '', updated_at = datetime('now')
-		WHERE id = ?`, pr.Info.Size(), nullStr(hash), pr.Info.ModTime().UnixNano(), t.bookID); err != nil {
+		       writeback_fp = NULL, duplicate_cover = ?, updated_at = datetime('now')
+		WHERE id = ?`, pr.Info.Size(), nullStr(hash), pr.Info.ModTime().UnixNano(), finding, t.bookID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE conversions SET status = 'done', error = '', output_path = ?, backup_path = ?, finished_at = ? WHERE id = ?`,
-		t.src, backup, s.stamp(), jobID); err != nil {
+		UPDATE conversions SET status = 'done', error = '', output_path = ?, backup_path = ?, finished_at = ?, removed_pages = ? WHERE id = ?`,
+		t.src, backup, s.stamp(), removed, jobID); err != nil {
 		return err
 	}
 	if err := pr.Commit(); err != nil {

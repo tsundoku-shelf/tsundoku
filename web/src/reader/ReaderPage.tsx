@@ -3,15 +3,21 @@
 // and owns saving of settings and progress. Engines (see types.ts) only draw the content and the
 // shared chrome. Engines are added in `engineFor` (settings.ts) and in the switch below, as lazily
 // loaded chunks (comic viewer, foliate-js book engine, PDF.js).
-import { useQuery } from '@tanstack/react-query'
-import { Suspense, useCallback, useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api, ApiError, type Book, type Progress } from '../api'
+import { useAuth } from '../auth'
+import { useRefresh } from '../components/DuplicateCovers'
+import { flushMarks } from '../offline/marksQueue'
 import { flushProgress } from '../offline/progressQueue'
+import { redownload } from '../offline/store'
 import { useMarks } from './marks/useMarks'
+import { CoverRemoved } from './RemoveCover'
 import './reader.css'
 import { engineFor, type BookSettings, type ComicSettings, type SettingsResponse } from './settings'
+import type { FileJob } from './types'
 import type { ReaderSettingsApi } from './useReaderSettings'
 import { useReaderSettings } from './useReaderSettings'
 import { useProgressSaver } from './useProgress'
@@ -25,13 +31,26 @@ const ComingSoon = lazyWithReload(() => import('./ComingSoon'))
 
 type StoredProgress = Progress & { locator: string; completed: boolean }
 
+/** A page was removed here: what undoes it, and where the reader was. */
+type Removed = { job: FileJob; locator: string }
+
+/** Sends what waits in the offline queues, without holding the reader up for long. */
+const sendQueued = (queues: Promise<unknown>) => Promise.race([queues, new Promise((r) => setTimeout(r, 3000))])
+
 export default function ReaderPage() {
   const { t } = useTranslation()
   const id = Number(useParams().bookId)
   const navigate = useNavigate()
   // 'always': a downloaded book opens without a connection (the service worker answers from the offline
   // cache); react-query would otherwise wait for the network to come back.
-  const book = useQuery({ queryKey: ['book', id], queryFn: () => api<Book>('GET', `/books/${id}`), networkMode: 'always' })
+  const qc = useQueryClient()
+  const refresh = useRefresh()
+  const userId = useAuth().data?.user?.id
+  // Counted up when the file changed: everything about it is loaded again and the session remounts.
+  // `locator` overrides the stored position.
+  const [rev, setRev] = useState<{ n: number; locator?: string }>({ n: 0 })
+  const [removed, setRemoved] = useState<Removed | null>(null)
+  const book = useQuery({ queryKey: rev.n ? ['book', id, rev.n] : ['book', id], queryFn: () => api<Book>('GET', `/books/${id}`), networkMode: 'always' })
   // Always fresh: the session below seeds its local state from these once.
   const settings = useQuery({
     queryKey: ['reader', 'settings', id],
@@ -41,10 +60,10 @@ export default function ReaderPage() {
     networkMode: 'always',
   })
   const progress = useQuery({
-    queryKey: ['reader', 'progress', id],
+    queryKey: ['reader', 'progress', id, rev.n],
     queryFn: async () => {
       // Positions read offline go first, so the book resumes where the reading really stopped.
-      if (navigator.onLine) await Promise.race([flushProgress(), new Promise((r) => setTimeout(r, 3000))])
+      if (navigator.onLine) await sendQueued(flushProgress())
       return api<StoredProgress | null>('GET', `/books/${id}/progress`)
     },
     gcTime: 0,
@@ -64,6 +83,19 @@ export default function ReaderPage() {
     if (idx > 0) navigate(-1)
     else navigate(book.data?.series_id ? `/series/${book.data.series_id}` : '/', { replace: true })
   }, [navigate, book.data])
+
+  const fileChanged = useCallback(
+    async (locator?: string) => {
+      // A downloaded copy is served first by the service worker: it goes before anything is loaded again.
+      if (userId !== undefined) await redownload(id, userId).catch(() => {})
+      refresh()
+      void qc.invalidateQueries({ queryKey: ['book', id] })
+      for (const key of ['pages', 'marks']) qc.removeQueries({ queryKey: ['reader', key, id] })
+      setRev((r) => ({ n: r.n + 1, locator }))
+    },
+    [qc, refresh, id, userId],
+  )
+  const dismiss = useCallback(() => setRemoved(null), [])
 
   const failed = book.error ?? settings.error ?? progress.error
   if (failed) {
@@ -86,41 +118,82 @@ export default function ReaderPage() {
       </div>
     )
   }
-  return <Session book={book.data} settingsData={settings.data} progress={progress.data} onExit={exit} />
+  return (
+    <Session
+      key={rev.n}
+      book={book.data}
+      settingsData={settings.data}
+      progress={progress.data}
+      openAt={rev.locator}
+      onExit={exit}
+      removed={removed}
+      onRemoved={(job, locator) => void fileChanged().then(() => setRemoved({ job, locator }))}
+      onUndone={async (locator) => {
+        await fileChanged(locator)
+        setRemoved(null)
+      }}
+      onDismiss={dismiss}
+    />
+  )
 }
 
-function Session({ book, settingsData, progress, onExit }: { book: Book; settingsData: SettingsResponse; progress: StoredProgress | null; onExit: () => void }) {
+type SessionProps = {
+  book: Book
+  settingsData: SettingsResponse
+  progress: StoredProgress | null
+  openAt?: string
+  onExit: () => void
+  removed: Removed | null
+  onRemoved: (job: FileJob, locator: string) => void
+  onUndone: (locator: string) => Promise<void>
+  onDismiss: () => void
+}
+
+function Session({ book, settingsData, progress, openAt, onExit, removed, onRemoved, onUndone, onDismiss }: SessionProps) {
   const engine = engineFor(book.format)
   // PDFs use the fixed-layout (page image) settings of the reader type of their library.
   const settings = useReaderSettings(book, settingsData, engine === 'pdf')
-  const report = useProgressSaver(book.id)
+  const { report, hold } = useProgressSaver(book.id)
+  const holdPosition = useCallback(
+    async (on: boolean) => {
+      await hold(on)
+      // The server moves positions and marks with the pages: it needs all of them before that.
+      if (on) await sendQueued(Promise.all([flushProgress(), flushMarks()]))
+    },
+    [hold],
+  )
   const marks = useMarks(book.id)
   const { t } = useTranslation()
   // A finished book starts again from the beginning.
   // A position that is not an EPUB CFI (a Kobo e-reader stores its own kind) opens by percent instead.
   // An empty locator is a book marked as unread: start from the beginning.
   const stored = progress && !progress.completed && progress.locator !== '' ? progress.locator : null
-  const locator = stored !== null && engine === 'epub' && !stored.startsWith('epubcfi(') ? `fraction:${progress?.percent ?? 0}` : stored
+  const resume = stored !== null && engine === 'epub' && !stored.startsWith('epubcfi(') ? `fraction:${progress?.percent ?? 0}` : stored
+  const locator = openAt || resume
+  const file = { holdPosition, onFileChanged: onRemoved }
 
   return (
-    <Suspense
-      fallback={
-        <div className="reader rd-fill" data-dark="false" aria-busy="true">
-          <div className="rd-status">{t('reader.loading')}</div>
-        </div>
-      }
-    >
-      {engine === 'comic' ? (
-        <ComicReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} />
-      ) : engine === 'epub' ? (
-        <BookReader book={book} settings={settings as unknown as ReaderSettingsApi<BookSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} />
-      ) : engine === 'pdf' ? (
-        <PdfReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} />
-      ) : (
-        <div className="reader rd-fill" data-dark="false">
-          <ComingSoon book={book} onExit={onExit} />
-        </div>
-      )}
-    </Suspense>
+    <>
+      <Suspense
+        fallback={
+          <div className="reader rd-fill" data-dark="false" aria-busy="true">
+            <div className="rd-status">{t('reader.loading')}</div>
+          </div>
+        }
+      >
+        {engine === 'comic' ? (
+          <ComicReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} {...file} />
+        ) : engine === 'epub' ? (
+          <BookReader book={book} settings={settings as unknown as ReaderSettingsApi<BookSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} {...file} />
+        ) : engine === 'pdf' ? (
+          <PdfReader book={book} settings={settings as unknown as ReaderSettingsApi<ComicSettings>} initialLocator={locator} onPosition={report} onExit={onExit} marks={marks} {...file} />
+        ) : (
+          <div className="reader rd-fill" data-dark="false">
+            <ComingSoon book={book} onExit={onExit} />
+          </div>
+        )}
+      </Suspense>
+      {removed && <CoverRemoved key={removed.job.id} job={removed.job} holdPosition={holdPosition} onUndone={() => onUndone(removed.locator)} onDismiss={onDismiss} />}
+    </>
   )
 }

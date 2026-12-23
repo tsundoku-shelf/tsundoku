@@ -1,4 +1,4 @@
-import type { Book } from '../api'
+import type { Book, Conversion } from '../api'
 import type { MarksApi } from './marks/useMarks'
 import type { ReaderSettingsApi } from './useReaderSettings'
 
@@ -18,7 +18,14 @@ export type EngineProps<S> = {
   onExit: () => void
   /** Bookmarks and notes of the book. */
   marks: MarksApi
+  /** `true` before the file is changed on the server (sends the position, then holds saving); `false` if it was not. */
+  holdPosition: (on: boolean) => Promise<void>
+  /** The file was changed (a page was removed): the shell reloads the book and offers to undo. */
+  onFileChanged: (job: FileJob, locator: string) => void
 }
+
+/** The conversion job of a change to the file, as far as undoing it needs it. */
+export type FileJob = Pick<Conversion, 'id' | 'can_restore'>
 
 /** A page of a comic archive as listed by GET /books/{id}/pages. */
 export type PageInfo = { n: number; width: number; height: number }

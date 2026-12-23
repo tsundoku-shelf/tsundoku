@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, type Book, type Library } from '../api'
 import { errorText } from '../pages/errors'
 import { formatRelease, volumesKey, type VolumesStatus } from '../requests'
+import { volumeOffers, type Offer, type OfferKind } from '../volumeOffers'
+import { volumesEditKey, type VolumesEdit } from '../volumes'
 import { ConfirmButton } from './ConfirmButton'
 import { SeriesCombobox, type SeriesChoice } from './SeriesCombobox'
 import { Sheet } from './Sheet'
@@ -95,81 +97,59 @@ function parseNumber(text: string): number | null | 'invalid' {
   return n >= 0 && n <= 100000 ? n : 'invalid'
 }
 
-const FIRST_GAPS = 12
+const KIND_ORDER: OfferKind[] = ['current', 'missing', 'extra', 'requested', 'announced', 'hidden', 'next']
 
-type Offer = { number: number; kind: 'missing' | 'requested' | 'announced' | 'next' | 'current'; title?: string; date?: string }
-
-/** The numbers worth offering for a series: gaps, requested and announced volumes not on the shelf, the next one. */
-function volumeOffers(vs: VolumesStatus, own: number | null): { offers: Offer[]; occupied: Set<number> } {
-  const occupied = new Set(vs.owned)
-  if (own !== null) occupied.delete(own)
-  const seen = new Set<number>()
-  const offers: Offer[] = []
-  const add = (number: number, kind: Offer['kind']) => {
-    if (occupied.has(number) || seen.has(number)) return
-    seen.add(number)
-    offers.push({ number, kind, title: vs.titles?.[String(number)] })
-  }
-  if (own !== null) add(own, 'current')
-  // Gaps from the metadata plus every whole number below the highest present volume that is not there.
-  const listed = new Set([...vs.requested.map((r) => r.number), ...vs.announced.map((a) => a.number)])
-  const gaps = new Set(vs.missing)
-  const highest = Math.min(2000, Math.floor(Math.max(0, ...vs.owned)))
-  for (let n = 1; n <= highest; n++) if (!occupied.has(n) && !listed.has(n)) gaps.add(n)
-  for (const n of [...gaps].sort((a, b) => a - b)) add(n, 'missing')
-  for (const r of vs.requested) add(r.number, 'requested')
-  for (const a of vs.announced) add(a.number, 'announced')
-  for (const o of offers) if (o.kind === 'announced') o.date = vs.announced.find((a) => a.number === o.number)?.date
-  const top = Math.max(0, ...vs.owned, ...vs.requested.map((r) => r.number))
-  add(Math.floor(top) + 1, 'next')
-  return { offers, occupied }
+/**
+ * The list scrolls inside its own box. When it appears, the chosen volume is brought into view; only the box
+ * scrolls, never the sheet or the page.
+ */
+function useShowSelected() {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!box.current || !el) return
+    const { scrollTop, clientHeight } = box.current
+    if (el.offsetTop < scrollTop || el.offsetTop + el.offsetHeight > scrollTop + clientHeight) {
+      box.current.scrollTop = el.offsetTop - (clientHeight - el.offsetHeight) / 2
+    }
+  }, [])
+  return box
 }
-
-/** Rows shown before "+N weitere" when the volumes have titles. */
-const FIRST_ROWS = 6
-
-const KIND_ORDER: Offer['kind'][] = ['current', 'missing', 'requested', 'announced', 'next']
 
 /** One line of number chips; a small muted word before each kind says what it is, so no headings are needed. */
 function VolumePicker({ offers, value, onPick }: { offers: Offer[]; value: number | null; onPick: (n: number) => void }) {
-  const { t } = useTranslation()
-  const [all, setAll] = useState(false)
   // With titles the volumes are told apart by name: one row each, the number in a column, the state at the end.
-  if (offers.some((o) => o.title)) return <VolumeRows offers={offers} value={value} onPick={onPick} />
+  return offers.some((o) => o.title) ? <VolumeRows offers={offers} value={value} onPick={onPick} /> : <VolumeChips offers={offers} value={value} onPick={onPick} />
+}
+
+function VolumeChips({ offers, value, onPick }: { offers: Offer[]; value: number | null; onPick: (n: number) => void }) {
+  const { t } = useTranslation()
+  const box = useShowSelected()
   const groups = KIND_ORDER.map((kind) => ({ kind, items: offers.filter((o) => o.kind === kind) })).filter((g) => g.items.length > 0)
   return (
-    <div className="bm-vols" role="group" aria-label={t('bookManage.pickVolume')}>
-      {groups.map((g) => {
-        const limited = g.kind === 'missing' && !all && g.items.length > FIRST_GAPS + 2
-        const shown = limited ? g.items.slice(0, FIRST_GAPS) : g.items
-        return (
-          <div className="bm-vol-group" key={g.kind}>
-            <span className="bm-vol-tag">{t(`bookManage.tag.${g.kind}`)}</span>
-            {shown.map((o) => (
-              <button
-                type="button"
-                key={o.number}
-                className="chip bm-vol"
-                aria-pressed={value === o.number}
-                aria-label={`${t('bookManage.volumeN', { n: o.number })}, ${t(`bookManage.tag.${o.kind}`)}`}
-                onClick={() => onPick(o.number)}
-              >
-                {value === o.number && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                )}
-                {o.number}
-              </button>
-            ))}
-            {limited && (
-              <button type="button" className="chip bm-vol bm-more" aria-label={t('bookManage.moreLabel', { count: g.items.length - FIRST_GAPS })} onClick={() => setAll(true)}>
-                {t('bookManage.more', { count: g.items.length - FIRST_GAPS })}
-              </button>
-            )}
-          </div>
-        )
-      })}
+    <div className="bm-vols" ref={box} role="group" aria-label={t('bookManage.pickVolume')}>
+      {groups.map((g) => (
+        <div className="bm-vol-group" key={g.kind}>
+          <span className="bm-vol-tag">{t(`bookManage.tag.${g.kind}`)}</span>
+          {g.items.map((o) => (
+            <button
+              type="button"
+              key={o.number}
+              className={`chip bm-vol${o.kind === 'hidden' ? ' dim' : ''}`}
+              aria-pressed={value === o.number}
+              aria-label={`${t('bookManage.volumeN', { n: o.number })}, ${t(`bookManage.tag.${o.kind}`)}`}
+              onClick={() => onPick(o.number)}
+            >
+              {value === o.number && (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              )}
+              {o.number}
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }
@@ -180,23 +160,19 @@ const Check = () => (
   </svg>
 )
 
-/** The offered volumes as a short list: "3  Title  fehlt". Same selected look as the series list. */
+/** The offered volumes as a list: "3  Title  fehlt". Same selected look as the series list. */
 function VolumeRows({ offers, value, onPick }: { offers: Offer[]; value: number | null; onPick: (n: number) => void }) {
   const { t, i18n } = useTranslation()
-  const [all, setAll] = useState(false)
-  const sorted = [...offers].sort((a, b) => a.number - b.number)
-  // The chosen row stays visible even when it lies beyond the first rows.
-  const limited = !all && sorted.length > FIRST_ROWS + 1
-  const shown = limited ? sorted.filter((o, i) => i < FIRST_ROWS || o.number === value) : sorted
+  const box = useShowSelected()
   return (
-    <div className="bm-rows" role="group" aria-label={t('bookManage.pickVolume')}>
-      {shown.map((o) => {
+    <div className="bm-rows" ref={box} role="group" aria-label={t('bookManage.pickVolume')}>
+      {offers.map((o) => {
         const tag = t(`bookManage.tag.${o.kind}`)
         const date = o.kind === 'announced' && o.date ? formatRelease(o.date, i18n.language) : ''
         const state = date ? `${tag} · ${date}` : tag
         const label = `${t('bookManage.volumeN', { n: o.number })}${o.title ? `: ${o.title}` : ''}, ${state}`
         return (
-          <button type="button" key={o.number} className="bm-row" aria-pressed={value === o.number} aria-label={label} title={o.title ? `${o.number}: ${o.title}` : undefined} onClick={() => onPick(o.number)}>
+          <button type="button" key={o.number} className={`bm-row${o.kind === 'hidden' ? ' dim' : ''}`} aria-pressed={value === o.number} aria-label={label} title={o.title ? `${o.number}: ${o.title}` : undefined} onClick={() => onPick(o.number)}>
             <span className="bm-row-no">{o.number}</span>
             <span className={`bm-row-title${o.title ? '' : ' none'}`}>{o.title ?? ''}</span>
             <span className="bm-row-state">{state}</span>
@@ -204,11 +180,6 @@ function VolumeRows({ offers, value, onPick }: { offers: Offer[]; value: number 
           </button>
         )
       })}
-      {limited && (
-        <button type="button" className="bm-rows-more" aria-label={t('bookManage.moreLabel', { count: sorted.length - shown.length })} onClick={() => setAll(true)}>
-          {t('bookManage.moreRows', { count: sorted.length - shown.length })}
-        </button>
-      )}
     </div>
   )
 }
@@ -232,8 +203,15 @@ function SeriesSheet({ book, onClose }: { book: Book; onClose: () => void }) {
     queryFn: () => api<VolumesStatus>('GET', `/series/${picked!.id}/volumes-status`),
     enabled: picked !== null,
   })
+  // The volume list of staff adds extras and hidden volumes; if it fails the status alone has to do.
+  const edit = useQuery({
+    queryKey: volumesEditKey(picked?.id ?? 0),
+    queryFn: () => api<VolumesEdit>('GET', `/series/${picked!.id}/volumes-edit`),
+    enabled: picked !== null,
+  })
   const own = picked !== null && picked.id === book.series_id ? book.number : null
-  const offered = picked !== null && vols.data ? volumeOffers(vols.data, own) : null
+  // Both have to be there, so no partial list shows first.
+  const offered = picked !== null && vols.data && (edit.data || edit.isError) ? volumeOffers(vols.data, edit.data, own) : null
   const parsed = parseNumber(number)
   const value = typeof parsed === 'number' ? parsed : null
 
@@ -308,7 +286,7 @@ function SeriesSheet({ book, onClose }: { book: Book; onClose: () => void }) {
               <p className="bm-warn" role="status">{t('bookManage.taken', { n: value })}</p>
             )}
             {numberError && <p className="error small" role="alert">{t('bookManage.numberInvalid')}</p>}
-            {offered && offered.offers.length > 0 && <VolumePicker offers={offered.offers} value={value} onPick={(n) => { setNumber(String(n)); setTouched(true); setNumberError(false) }} />}
+            {offered && offered.offers.length > 0 && <VolumePicker key={picked!.id} offers={offered.offers} value={value} onPick={(n) => { setNumber(String(n)); setTouched(true); setNumberError(false) }} />}
           </div>
         )}
 

@@ -3,8 +3,11 @@ package requests
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
@@ -299,38 +302,256 @@ var (
 )
 
 // detectBookVolumes reads the volume numbers of a book release name. Numbers that are part of the wanted
-// title (skip) and years are not volumes.
-func detectBookVolumes(title string, skip map[float64]bool) volumes {
+// title (skip) and years are not volumes, except a number that follows the title or series name.
+func detectBookVolumes(title string, w Wanted, skip map[float64]bool) volumes {
 	t := reExt.ReplaceAllString(strings.TrimSpace(title), "")
 	v := detectVolumes(t)
-	add := func(s string) {
-		n, err := strconv.ParseFloat(s, 64)
-		if err != nil || n >= 1000 || skip[n] {
-			return
-		}
-		for _, x := range v.singles {
-			if x == n {
-				return
-			}
-		}
-		v.singles = append(v.singles, n)
-	}
-	kept := v.singles[:0]
-	for _, n := range v.singles {
-		if n < 1000 && !skip[n] {
-			kept = append(kept, n)
+	add := func(n float64) {
+		if !slices.Contains(v.singles, n) {
+			v.singles = append(v.singles, n)
 		}
 	}
-	v.singles = kept
+	v.singles = slices.DeleteFunc(v.singles, func(n float64) bool { return n >= 1000 || skip[n] })
 	if len(v.ranges) > 0 {
 		return v
 	}
 	for _, re := range []*regexp.Regexp{reBookVol, reBarePad, reBareStart, reBareDash} {
 		for _, m := range re.FindAllStringSubmatch(t, -1) {
-			add(m[1])
+			if n, err := strconv.ParseFloat(m[1], 64); err == nil && n < 1000 && !skip[n] {
+				add(n)
+			}
+		}
+	}
+	// "Die Reihe 3 Das Buch": the title is gone from the text, so its own digits cannot be meant.
+	for _, b := range bareNumbers(withoutNames(title, w)) {
+		if b.afterName {
+			add(b.n)
 		}
 	}
 	return v
+}
+
+// ---- volumes of manga and comics ----
+
+// nameMark stands for the wanted title or series name that was taken out of a release name.
+const nameMark = "\x01"
+
+var (
+	reWord = regexp.MustCompile(`[\pL\pM\pN'’]+`)
+	// The number a request title may carry at its end, with or without a marker ("Band 21", "Title 21").
+	reTitleNumber = regexp.MustCompile(`(?i)(?:^|[\s_.,:-]+|#\s*)(?:(?:einzelband|sammelband|band|bd|volume|vol|v|tome|issue|no|nr|heft|ausgabe|teil|buch|book|folge|part)\.?\s*|#\s*)?0*(\d+(?:\.\d+)?)\s*$`)
+	// Numbers that are never a volume: chapters, dates, sizes and counters of the parts of a post.
+	reChapter     = regexp.MustCompile(`(?i)(?:\b(?:chapters?|chap|ch|kapitel|kap)[\s.#]*|\bc)\d+(?:\.\d)?(?:\s*-\s*c?\d+(?:\.\d)?)?\b`)
+	reDate        = regexp.MustCompile(`\b(?:(?:\d{1,2}\.\d{1,2}\.|\d{1,2}-\d{1,2}-|\d{1,2}/\d{1,2}/)(?:19|20)\d{2}|(?:19|20)\d{2}[./-]\d{1,2}[./-]\d{1,2})\b`)
+	reFileSize    = regexp.MustCompile(`(?i)\b\d+(?:[.,]\d+)?\s*(?:kb|mb|gb|mib|gib|dpi|px|seiten|pages)\b`)
+	rePartCounter = regexp.MustCompile(`(?i)[\[(]\s*\d+\s*(?:/|of|von)\s*\d+\s*[\])]|\b\d+\s*/\s*\d+\b`)
+	reOfCounter   = regexp.MustCompile(`(?i)\b(\d+)\s*(?:of|von)\s*\d+\b`)
+	reMarked      = regexp.MustCompile(`(?i)(?:\b(?:einzelband|sammelband|band|bd|volumes?|vols?|v|tome|issue|no|nr|heft|ausgabe|teil|buch|book|folge|part)[\s.]*#?[\s.]*|#\s*)(\d+)`)
+	reEndsMarker  = regexp.MustCompile(`(?i)(?:\b(?:einzelband|sammelband|band|bd|volumes?|vols?|v|tome|issue|no|nr|heft|ausgabe|teil|buch|book|folge|part)[\s.]*#?|#)[\s.]*$`)
+	reDigits      = regexp.MustCompile(`\d+`)
+	reEdition     = regexp.MustCompile(`(?i)^[\s.-]*(?:auflage|aufl|edition)\b`)
+	reSeparators  = regexp.MustCompile(`^[\s.\-–—:,#]*$`)
+)
+
+var volumeWords = map[string]bool{"einzelband": true, "sammelband": true, "band": true, "bd": true, "volume": true, "volumes": true,
+	"vol": true, "v": true, "tome": true, "issue": true, "no": true, "nr": true, "heft": true, "ausgabe": true, "teil": true,
+	"buch": true, "book": true, "folge": true, "part": true}
+
+// removeName replaces the first run of the words name in t with nameMark, whatever the case, accents
+// and separators in t are. A leading article may be missing.
+func removeName(t string, name []string) (string, bool) {
+	if len(name) == 0 {
+		return t, false
+	}
+	var words []string
+	var spans [][]int
+	for _, sp := range reWord.FindAllStringIndex(t, -1) {
+		for _, f := range fold(t[sp[0]:sp[1]]) {
+			words = append(words, f)
+			spans = append(spans, sp)
+		}
+	}
+	for _, v := range titleVariants(name) {
+		if i := findSeq(words, v); i >= 0 {
+			return t[:spans[i][0]] + nameMark + t[spans[i+len(v)-1][1]:], true
+		}
+	}
+	return t, false
+}
+
+// withoutNames is a release name without the extension, the wanted title and the series name (one
+// occurrence each) and without the numbers that are never a volume. What digits are left may be one.
+func withoutNames(title string, w Wanted) string {
+	t := reExt.ReplaceAllString(strings.TrimSpace(title), "")
+	t = strings.ReplaceAll(t, "_", " ")
+	series := fold(w.Series)
+	strip := func(name []string) (string, bool) {
+		out, found := removeName(t, name)
+		// The series is inside the title or next to it: once each.
+		if !slices.Equal(name, series) {
+			var s bool
+			out, s = removeName(out, series)
+			found = found || s
+		}
+		return clean(out), found
+	}
+	full := fold(wantedTitle(w.Title))
+	out, found := strip(full)
+	// A request title such as "Fate-stay night 21" carries the wanted number, which has to stay visible.
+	// Not if it is the series name, or the release has that title and a number besides ("Area 51 03").
+	if w.Volume == nil || slices.Equal(full, series) {
+		return out
+	}
+	raw := wantedTitle(w.Title)
+	m := reTitleNumber.FindStringSubmatchIndex(raw)
+	if m == nil {
+		return out
+	}
+	if n, err := strconv.ParseFloat(raw[m[2]:m[3]], 64); err != nil || n != *w.Volume {
+		return out
+	}
+	if found && len(bareNumbers(out))+len(reMarked.FindAllString(out, -1)) > 0 {
+		return out
+	}
+	out, _ = strip(fold(raw[:m[0]]))
+	return out
+}
+
+// clean blanks the numbers that are never a volume.
+func clean(t string) string {
+	for _, re := range []*regexp.Regexp{reChapter, reDate, reFileSize, rePartCounter} {
+		t = re.ReplaceAllString(t, " | ")
+	}
+	// "Band 3 von 12" keeps its 3, "1 of 5" goes completely.
+	var b strings.Builder
+	last := 0
+	for _, m := range reOfCounter.FindAllStringSubmatchIndex(t, -1) {
+		keep := m[0]
+		if reEndsMarker.MatchString(t[:m[0]]) {
+			keep = m[3]
+		}
+		b.WriteString(t[last:keep])
+		b.WriteString(" | ")
+		last = m[1]
+	}
+	b.WriteString(t[last:])
+	return b.String()
+}
+
+// numberAt reads the number whose digits are t[start:end], with one decimal (".5") that may follow, and tells
+// where it ends. It fails if the digits are part of a longer word ("2nd") or a year.
+func numberAt(t string, start, end int) (float64, int, bool) {
+	wordRune := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	if rest := t[end:]; len(rest) > 1 && rest[0] == '.' && rest[1] >= '0' && rest[1] <= '9' {
+		if r, _ := utf8.DecodeRuneInString(rest[2:]); !wordRune(r) {
+			end += 2
+		}
+	}
+	if r, _ := utf8.DecodeRuneInString(t[end:]); wordRune(r) {
+		return 0, 0, false
+	}
+	n, err := strconv.ParseFloat(t[start:end], 64)
+	digits, _, _ := strings.Cut(t[start:end], ".")
+	if err != nil || len(digits) > 4 || (n >= 1900 && n < 2100) {
+		return 0, 0, false
+	}
+	return n, end, true
+}
+
+// bareNumber is a number without a volume marker.
+type bareNumber struct {
+	n         float64
+	afterName bool // directly after the title or series name
+	bracketed bool
+	alone     bool // the only content of its brackets
+}
+
+// bareNumbers lists the numbers of a release name (see withoutNames) that could be a volume by
+// their position alone.
+func bareNumbers(t string) []bareNumber {
+	var out []bareNumber
+	done := 0
+	for _, m := range reDigits.FindAllStringIndex(t, -1) {
+		if m[0] < done {
+			continue // the decimal of the number before
+		}
+		if r, _ := utf8.DecodeLastRuneInString(t[:m[0]]); unicode.IsLetter(r) {
+			continue
+		}
+		n, end, ok := numberAt(t, m[0], m[1])
+		if !ok || reEdition.MatchString(t[end:]) {
+			continue
+		}
+		done = end
+		b := bareNumber{n: n}
+		before := t[:m[0]]
+		if i := strings.LastIndex(before, nameMark); i >= 0 {
+			b.afterName = reSeparators.MatchString(before[i+len(nameMark):])
+		}
+		if open := strings.LastIndexAny(before, "([{"); open > strings.LastIndexAny(before, ")]}") {
+			b.bracketed = true
+			after := strings.TrimSpace(t[end:])
+			b.alone = strings.TrimSpace(before[open+1:]) == "" && after != "" && strings.ContainsRune(")]}", rune(after[0]))
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+// detectSeriesVolumes reads the volume or issue numbers of a manga or comic release name for a request
+// with a volume. Marked numbers and ranges win; without them a number directly after the title or
+// series name, else the numbers outside brackets, else a number alone in brackets.
+func detectSeriesVolumes(title string, w Wanted) volumes {
+	t := withoutNames(title, w)
+	v := volumes{complete: reCmpl.MatchString(t), ranges: findRanges(t)}
+	if len(v.ranges) > 0 {
+		return v
+	}
+	for _, m := range reMarked.FindAllStringSubmatchIndex(t, -1) {
+		if n, _, ok := numberAt(t, m[2], m[3]); ok {
+			v.singles = append(v.singles, n)
+		}
+	}
+	if len(v.singles) > 0 {
+		return v
+	}
+	var outside, alone []float64
+	for _, b := range bareNumbers(t) {
+		switch {
+		case b.afterName && !b.bracketed:
+			v.singles = []float64{b.n}
+			return v
+		case !b.bracketed && !slices.Contains(outside, b.n):
+			outside = append(outside, b.n)
+		case b.alone && !slices.Contains(alone, b.n):
+			alone = append(alone, b.n)
+		}
+	}
+	if len(outside) == 0 {
+		outside = alone
+	}
+	// Several numbers, the wanted one among them: which one is the volume is anyone's guess.
+	if len(outside) > 1 && w.Volume != nil && slices.Contains(outside, *w.Volume) {
+		v.ambiguous = true
+		return v
+	}
+	v.singles = outside
+	return v
+}
+
+// hasOwnTitle tells whether a volume request has a title of its own, not the series name or a
+// placeholder such as "Band 21", and the release spells it out completely.
+func hasOwnTitle(w Wanted, release string) bool {
+	series, title := fold(w.Series), fold(wantedTitle(w.Title))
+	if len(series) == 0 {
+		return false
+	}
+	rest := slices.Clone(title)
+	if i := findSeq(rest, series); i >= 0 {
+		rest = slices.Delete(rest, i, i+len(series))
+	}
+	own := slices.ContainsFunc(rest, func(x string) bool { return !volumeWords[x] && !noiseWord(x) })
+	return own && findSeq(fold(release), title) >= 0
 }
 
 // containsExact tells whether a single volume number equals n; ranges count only for whole numbers.
@@ -364,7 +585,7 @@ func scoreBookText(sc *Score, w Wanted, r Release, notAuto func(string)) string 
 	var vs volumes
 	exact := false
 	if w.Volume != nil {
-		vs = detectBookVolumes(r.Title, m.titleNums)
+		vs = detectBookVolumes(r.Title, w, m.titleNums)
 		exact = vs.containsExact(*w.Volume) && !vs.pack()
 	}
 	seriesRoute := !m.whole && m.cover < 1 && w.Series != "" && m.seriesFound && exact
@@ -415,7 +636,6 @@ func scoreBookText(sc *Score, w Wanted, r Release, notAuto func(string)) string 
 
 	// Volume.
 	if w.Volume != nil {
-		fractional := *w.Volume != math.Trunc(*w.Volume)
 		switch {
 		case exact:
 			sc.add("volume", wVolExact)
@@ -423,9 +643,7 @@ func scoreBookText(sc *Score, w Wanted, r Release, notAuto func(string)) string 
 			sc.add("volume (pack)", wVolPack)
 		case vs.complete && len(vs.ranges) == 0 && len(vs.singles) == 0:
 			sc.add("volume (pack)", wVolPack)
-			if fractional {
-				notAuto("no volume number")
-			}
+			notAuto("no volume number") // nobody knows whether it reaches that volume
 		case vs.any() && !(vs.complete && len(vs.singles) == 0 && len(vs.ranges) == 0):
 			return "another volume"
 		default:

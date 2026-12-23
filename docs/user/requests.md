@@ -32,7 +32,7 @@ Each request is a card with the cover, title, type, author, volume and when you 
 | --- | --- |
 | **Needs approval** | A librarian or admin has to approve it first. |
 | **Approved** | Approved, waiting for the search. |
-| **Searching** | Tsundoku is looking for a suitable release. If nothing fits yet, it keeps trying. |
+| **Searching** | Tsundoku is looking for a suitable release. If nothing fits yet, it keeps trying. A request for a volume only takes releases with that number. |
 | **Downloading** | The download is running. You see the progress and the time left. |
 | **Importing…** | The download is finished and is being put into the library. |
 | **On the shelf** | Done. The book is in your library. |
