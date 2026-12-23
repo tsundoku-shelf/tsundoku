@@ -1958,6 +1958,15 @@
       "already": "Already set"
     }
   },
+  "seriesScan": {
+    "check": "Check for new volumes",
+    "running": "Checking the folder…",
+    "waiting": "Waiting for the running library scan…",
+    "found_one": "{{count}} new volume found",
+    "found_other": "{{count}} new volumes found",
+    "none": "No new volumes found",
+    "failed": "Check failed: {{error}}"
+  },
   "libraries": {
     "title": "Libraries",
     "intro": "Folders on the server that Tsundoku reads. Each library holds one kind of content and is either read only or managed by Tsundoku.",

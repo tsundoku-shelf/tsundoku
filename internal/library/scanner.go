@@ -56,13 +56,16 @@ func (l Library) roots() ([]string, error) {
 type Options struct {
 	// Force re-reads every file instead of only new and changed ones.
 	Force bool
+	// SeriesID, if not 0, limits the scan to the folders of this series (see seriesScope). Such a scan
+	// adds and updates books but never removes any, and it does not count as a scan of the library.
+	SeriesID int64
 	// Progress, if set, is called from the scanning goroutine as the scan advances.
 	Progress func(Progress)
 }
 
 // Progress describes how far a running scan is.
 type Progress struct {
-	Phase string `json:"phase"` // walking, reading, cleanup, metadata
+	Phase string `json:"phase"` // walking, reading, cleanup, metadata; waiting (series scans, see Manager)
 	Total int    `json:"total"`
 	Done  int    `json:"done"`
 }
@@ -181,7 +184,7 @@ func (s *Scanner) log() *slog.Logger {
 	return slog.Default()
 }
 
-// Scan synchronizes one library with its folder.
+// Scan synchronizes one library with its folder, or with Options.SeriesID the folders of one series of it.
 func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, error) {
 	start := time.Now()
 	var res Result
@@ -235,14 +238,33 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		return res, err
 	}
 
+	// What to walk: the whole library folders, or the folders of one series.
+	var starts []scanStart
+	if opt.SeriesID != 0 {
+		if starts, err = s.seriesScope(ctx, lib, roots, opt.SeriesID); err != nil {
+			return res, err
+		}
+	} else {
+		for _, root := range roots {
+			starts = append(starts, scanStart{root: root, dir: root, recursive: true})
+		}
+	}
+
 	// 1. Walk the folders and find new and changed files.
 	progress("walking", 0, 0)
 	var jobs []job
 	var numberFixes []numberFix
 	seen := make(map[string]bool, len(existing))
 	authorDirs := map[string]string{} // author folder (relative) -> root where it was found first
-	for _, root := range roots {
-		walkErr := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	for _, start := range starts {
+		root := start.root
+		if opt.SeriesID != 0 {
+			// A folder of the series that is not (or no longer) there, e.g. in another library folder.
+			if _, err := os.Lstat(start.dir); os.IsNotExist(err) {
+				continue
+			}
+		}
+		walkErr := filepath.WalkDir(start.dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				if p == root {
 					return err
@@ -266,6 +288,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			rel, _ := filepath.Rel(root, p)
 			rel = filepath.ToSlash(rel)
 			if d.IsDir() {
+				if !start.recursive && p != start.dir {
+					return fs.SkipDir
+				}
 				if lib.Kind == KindBook && p != root && !strings.Contains(rel, "/") {
 					if _, ok := authorDirs[rel]; !ok {
 						authorDirs[rel] = root
@@ -282,6 +307,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 			}
 			info, err := d.Info()
 			if err != nil {
+				return nil
+			}
+			if seen[p] {
 				return nil
 			}
 			if excl.paths[p] {
@@ -329,16 +357,31 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 
 	// Files that are gone. They may show up among the new files under another name (moved).
 	missing := map[string]*existingBook{}
-	for p, e := range existing {
-		if !seen[p] {
-			missing[p] = e
-		}
-	}
 	missingByHash := map[string]*existingBook{}
-	for _, e := range missing {
-		if e.hash != "" {
-			missingByHash[e.hash] = e
+	var takeMoved func(hash string) *existingBook // the gone book with this content, which is then used up
+	if opt.SeriesID == 0 {
+		for p, e := range existing {
+			if !seen[p] {
+				missing[p] = e
+			}
 		}
+		for _, e := range missing {
+			if e.hash != "" {
+				missingByHash[e.hash] = e
+			}
+		}
+		takeMoved = func(hash string) *existingBook {
+			m, ok := missingByHash[hash]
+			if !ok {
+				return nil
+			}
+			delete(missingByHash, hash)
+			delete(missing, m.path)
+			return m
+		}
+	} else {
+		// A series scan has not seen most of the library, and it never removes a book: missing stays empty.
+		takeMoved = movedFinder(existing, seen)
 	}
 
 	authorNFOs := s.readAuthorNFOs(authorDirs)
@@ -415,10 +458,8 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		}
 		e := entry{it: it}
 		if it.bookID == 0 && it.hash != "" {
-			if m, ok := missingByHash[it.hash]; ok {
+			if m := takeMoved(it.hash); m != nil {
 				e.it.bookID = m.id
-				delete(missingByHash, it.hash)
-				delete(missing, m.path)
 				e.moved = true
 			}
 		}
@@ -438,7 +479,7 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		return res, err
 	}
 
-	// 3. Remove files that are gone, then series and authors that became empty.
+	// 3. Remove files that are gone (none in a series scan), then series and authors that became empty.
 	progress("cleanup", len(missing), 0)
 	gone := make([]*existingBook, 0, len(missing))
 	for _, e := range missing {
@@ -480,14 +521,20 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 
 	// 4. Series and author metadata from NFO files, series cover images.
 	progress("metadata", 0, 0)
-	if err := w.applySeriesNFOs(ctx, opt.Force); err != nil {
+	var inScope func(folder string) bool // nil: every series folder
+	if opt.SeriesID != 0 {
+		inScope = func(folder string) bool { return inStarts(starts, folder) }
+	}
+	if err := w.applySeriesNFOs(ctx, opt.Force, inScope); err != nil {
 		return res, err
 	}
-	if err := w.generateBanners(ctx); err != nil {
-		return res, err
-	}
-	if err := w.focusBanners(ctx); err != nil {
-		return res, err
+	if opt.SeriesID == 0 || res.Added+res.Updated+res.Moved > 0 {
+		if err := w.generateBanners(ctx); err != nil {
+			return res, err
+		}
+		if err := w.focusBanners(ctx); err != nil {
+			return res, err
+		}
 	}
 	// Portraits in the author folders are read and scaled outside the transaction.
 	portraits, err := w.readAuthorPortraits(ctx, authorNFOs, opt.Force)
@@ -500,6 +547,9 @@ func (s *Scanner) Scan(ctx context.Context, lib Library, opt Options) (Result, e
 		}
 		if err := w.applyAuthorPortraits(ctx, portraits); err != nil {
 			return err
+		}
+		if opt.SeriesID != 0 {
+			return nil // only a scan of the whole library counts
 		}
 		_, err := w.tx.ExecContext(ctx, `UPDATE libraries SET last_scan_at = datetime('now') WHERE id = ?`, lib.ID)
 		return err

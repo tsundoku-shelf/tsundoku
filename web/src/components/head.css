@@ -72,6 +72,9 @@
 .head-watch { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
 .head-status { flex: 1 0 100%; order: 9; margin: 0; font-size: 13px; }
 .head-status:empty { display: none; }
+.head-note { flex: 1 0 100%; order: 9; min-width: 0; }
+.head-note:empty { display: none; }
+.head-note .status-note { margin: 0; }
 .head-nav { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .head-actions { display: flex; align-items: center; gap: 10px; flex: none; margin-left: auto; }
 .head-actions .btn { height: 42px; }

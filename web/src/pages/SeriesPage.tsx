@@ -10,6 +10,7 @@ import { useMarkSeriesRead } from '../components/readState'
 import { toggleProps, useQuickRead } from '../components/quickRead'
 import { BookDetail } from '../components/BookDetail'
 import { SeriesOffline } from '../components/SeriesOffline'
+import { useSeriesScan } from '../components/useSeriesScan'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { VolumesDialog } from '../components/volumes/VolumesDialog'
 import { SeriesBanner, SeriesHero } from '../components/SeriesHero'
@@ -23,6 +24,7 @@ import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spine
 import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon, TrashIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, missingVolumesKey, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
+import { RescanIcon } from './libraryIcons'
 import { errorText } from './errors'
 import { LoadError } from '../components/LoadError'
 import { SeriesList, type ShelfItem } from './SeriesList'
@@ -94,6 +96,7 @@ export default function SeriesPage() {
     refetchInterval: moving ? 5_000 : false,
   })
   const [view, setView] = useSeriesView()
+  const scan = useSeriesScan(id)
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
   const compact = useMedia(COMPACT_QUERY)
@@ -229,6 +232,12 @@ export default function SeriesPage() {
               {t('volumes.open')}
             </button>
           )}
+          {canEdit && (
+            <button type="button" role="menuitem" className="menuitem" disabled={scan.running} onClick={scan.start}>
+              <RescanIcon />
+              {t('seriesScan.check')}
+            </button>
+          )}
           {removable && <MenuConfirm icon={<TrashIcon />} label={t('library.removeSeries')} question={t('library.removeSeriesAsk')} disabled={remove.isPending} onConfirm={() => remove.mutate()} />}
         </ActionMenu>
       )}
@@ -303,7 +312,7 @@ export default function SeriesPage() {
             </motion.section>
           ) : (
             <motion.div key="series" className="series-top" {...fade}>
-              <SeriesHero series={series} books={books} read={read} toggle={books && books.length > 0 ? toggleProps(t, { kind: 'series', id, title: series.title }, allRead, toggleRead, { read, total: books.length }) : undefined} back={back} shelf={shelfStatus.shelf} actions={actions} />
+              <SeriesHero series={series} books={books} read={read} toggle={books && books.length > 0 ? toggleProps(t, { kind: 'series', id, title: series.title }, allRead, toggleRead, { read, total: books.length }) : undefined} back={back} shelf={shelfStatus.shelf} actions={actions} note={scan.note} />
             </motion.div>
           )}
         </AnimatePresence>

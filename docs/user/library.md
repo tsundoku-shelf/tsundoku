@@ -51,6 +51,7 @@ Select a series to open its page.
 - Below, the volumes stand on shelf boards with their volume number. A progress bar marks the volume you are reading and a check mark in the tag the finished ones. **View** switches between **Shelf** and **List**.
 - Long series are split into ranges such as "Volumes 1–20"; **More volumes** shows the rest.
 - The "⋯" menu has **Mark all as read** (while something is unread) and **Mark all as unread** (once anything is started), so a partly read series offers both. The latter asks first, because it discards your reading progress for all volumes.
+- Librarians and admins find **Check for new volumes** in the "⋯" menu. It looks for new files in the folders of this series only. Deleted files are only removed by the regular library scan.
 - If the series has gaps, the header shows how many volumes you have, and a button lets you ask for the missing ones. See [Requests](requests.md).
 
 ![A series page](../screenshots/series-paper.png)

@@ -67,7 +67,7 @@ Tsundoku runs as an unprivileged user inside the container (`PUID`/`PGID`, defau
 4. Supported are EPUB, PDF, MOBI/AZW/AZW3, CBZ, CBR and CB7. Corrupt or DRM-protected files are listed with an error instead of a cover.
 5. The folder layout decides the series, see [First steps](first-steps.md#how-folders-become-series). Odd names can put a book in an unexpected series; check the reference for [the rules](../scanning.md#from-folders-to-series).
 6. Folders of two libraries must not be nested.
-7. Run **Scan** on the library card, or **Rescan** to reread unchanged files. By default libraries are rescanned every hour (`TSUNDOKU_SCAN_INTERVAL`).
+7. Run **Scan** on the library card, or **Rescan** to reread unchanged files. By default libraries are rescanned every hour (`TSUNDOKU_SCAN_INTERVAL`). For new volumes of one series, **⋯ > Check for new volumes** on its page is quicker.
 8. In a read-only library, a book you deleted stays hidden: Tsundoku remembers the path instead of touching the file.
 
 ## Metadata does not arrive

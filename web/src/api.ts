@@ -119,12 +119,15 @@ export type DupList = { items: DupBook[]; counts: { flagged: number; same: numbe
 /** Scan state of one library as reported by the server (internal/library Status). */
 export type ScanStatus = {
   running: boolean
-  progress: { phase: 'walking' | 'reading' | 'cleanup' | 'metadata' | ''; total: number; done: number }
+  progress: { phase: 'walking' | 'reading' | 'cleanup' | 'metadata' | 'waiting' | ''; total: number; done: number }
   started_at?: string
   finished_at?: string
   result?: { added: number; updated: number; moved: number; removed: number; unchanged: number }
   error?: string
 }
+
+/** Scan state of one series (GET /series/{id}/scan); 'waiting' while another scan of the library runs. */
+export type SeriesScanStatus = ScanStatus & { new_volumes: number }
 
 /** One entry of GET /fs/dirs. `library` is set when the folder is a library root, `inside_library` when it lies strictly below one (locked), `contains_library` when a library folder lies strictly below it (browsable, not choosable). */
 export type FsDir = { name: string; path: string; library: { id: number; name: string } | null; inside_library: { id: number; name: string } | null; contains_library: { id: number; name: string } | null }

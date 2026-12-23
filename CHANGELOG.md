@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Separate app for older devices (Android 5 to 7) with its own browser engine, recognised by the web app like the normal Android app. On those devices Tsundoku offers this app instead of the normal one, and browsers too old to run Tsundoku show a notice with the download instead of a blank page. See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/#older-devices-android-5-to-7).
 - Android app: change the server or check for updates from the account settings, and use a different server from the sign-in page.
 - Dictionaries that a new version builds differently (for example for better word hints) are reinstalled automatically in the background after an update, one at a time. The old dictionary stays usable meanwhile. Admins can turn this off with "Update automatically" under Dictionaries.
+- Librarians can check a single series for new volumes from the "⋯" menu on its page, without a scan of the whole library. See [A series](https://tsundoku-shelf.github.io/tsundoku/user/library/#a-series).
 
 ### Changed
 

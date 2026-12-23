@@ -1958,6 +1958,15 @@
       "already": "Schon gesetzt"
     }
   },
+  "seriesScan": {
+    "check": "Auf neue Bände prüfen",
+    "running": "Ordner wird geprüft…",
+    "waiting": "Wartet auf den laufenden Scan der Bibliothek…",
+    "found_one": "{{count}} neuer Band gefunden",
+    "found_other": "{{count}} neue Bände gefunden",
+    "none": "Keine neuen Bände gefunden",
+    "failed": "Prüfung fehlgeschlagen: {{error}}"
+  },
   "libraries": {
     "title": "Bibliotheken",
     "intro": "Ordner auf dem Server, die Tsundoku einliest. Jede Bibliothek enthält eine Art von Inhalten und wird entweder nur gelesen oder von Tsundoku verwaltet.",

@@ -11,8 +11,28 @@ name starts with a dot are skipped, which includes the `.tsundoku-tmp` folder co
 - when a library is created
 - at startup and then every `TSUNDOKU_SCAN_INTERVAL` (default `1h`, `0` disables it)
 - on request: `POST /api/v1/libraries/{id}/scan` (add `?force=1` to re-read every file)
+- on request for one series: **⋯ > Check for new volumes** on the series page ([below](#checking-one-series))
 
 Only one scan per library runs at a time; different libraries are scanned in parallel.
+
+## Checking one series
+
+Librarians and admins can check a single series for new volumes without scanning the whole library
+(`POST /api/v1/series/{id}/scan`; `GET` on the same path gives the state and `new_volumes`). It reads new and
+changed files like any scan, but only in these folders:
+
+- **Manga and comics:** the series folder, and the folder of the same name in every other folder of the
+  library, with their subfolders; plus the files of each folder that holds one of the series' volumes.
+- **Books:** the author folders of the series, with their subfolders, in every folder of the library.
+
+A library folder itself and a grouping folder (`_oneshots`) are never searched with their subfolders: only the
+files directly in them are looked at, if the series has files there. A new folder elsewhere is found by the next
+library scan. A series that has no volumes yet has no known folder, so the whole library is searched.
+
+Such a check **never removes** books: a missing file may have moved to another place, which only a library scan
+can tell. A file that was moved into the searched folders keeps its ID and reading progress. While another scan
+of the library runs, the check waits for it (and a library scan waits for a running check). It does not change
+the library's **Last scanned** time.
 
 ## Incremental scans
 
