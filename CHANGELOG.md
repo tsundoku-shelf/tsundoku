@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - On touch devices, press and hold on covers, links, buttons and pictures no longer opens the browser's menu. Text fields, text selection and the dictionary's press and hold work as before.
+- The page count is read from the file and is no longer a metadata field: it cannot be edited, locked, picked or searched, and providers do not change it. EPUB, MOBI and AZW3 books now have one too, estimated ("about 350") where the file has no fixed pages. Books already in the library get theirs in the background after the update. A `page_count` sent to the metadata API is rejected. See [Scanning](https://tsundoku-shelf.github.io/tsundoku/scanning/#page-count).
 
 ### Fixed
 

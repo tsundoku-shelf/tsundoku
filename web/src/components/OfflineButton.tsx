@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { Book } from '../api'
 import { useAuth } from '../auth'
-import { marker } from '../offline/download'
+import { isOutdated } from '../offline/shared'
 import { cancelDownload, enqueueDownloads, removeOfflineBook, useOffline } from '../offline/store'
 import { useOnline } from '../offline/useOnline'
 import { engineFor } from '../reader/settings'
@@ -40,8 +40,8 @@ export function OfflineButton({ book, menu = false }: { book: Book; menu?: boole
       </button>
     )
   }
-  // The file changed on the server since the download (size or page count; only known from the full book).
-  const outdated = !!record && book.size_bytes !== undefined && record.marker !== marker(book)
+  // The file changed on the server since the download (its size; only known from the full book).
+  const outdated = !!record && isOutdated(record.marker, book)
   if (record && !outdated) {
     // In the menu the saved state is one item: it removes the copy.
     if (menu) {

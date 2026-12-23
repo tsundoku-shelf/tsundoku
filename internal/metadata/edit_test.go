@@ -194,12 +194,12 @@ func TestEditValidation(t *testing.T) {
 		t.Errorf("missing series: %v", err)
 	}
 	// Valid book edit: ISBN is normalized, the number can be cleared.
-	if err := e.svc.Edit(ctx, book(1), metadata.Patch{ISBN: sp("978-0-306-40615-7"), ReleaseDate: sp("2019-05"), PageCount: ip(200),
+	if err := e.svc.Edit(ctx, book(1), metadata.Patch{ISBN: sp("978-0-306-40615-7"), ReleaseDate: sp("2019-05"),
 		Number: metadata.OptFloat{Set: true, Value: new(float64)}}); err != nil {
 		t.Fatal(err)
 	}
 	v := e.view(book(1))
-	if v.Values.ISBN != "9780306406157" || v.Values.ReleaseDate != "2019-05" || v.Values.PageCount != 200 || v.Values.Number == nil {
+	if v.Values.ISBN != "9780306406157" || v.Values.ReleaseDate != "2019-05" || v.Values.Number == nil {
 		t.Errorf("book: %+v", v.Values)
 	}
 	if err := e.svc.Edit(ctx, book(1), metadata.Patch{Number: metadata.OptFloat{Set: true}}); err != nil {

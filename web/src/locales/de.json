@@ -538,7 +538,9 @@
       "unread": "Ungelesen"
     },
     "pageCount_one": "{{count}} Seite",
-    "pageCount_other": "{{count}} Seiten"
+    "pageCount_other": "{{count}} Seiten",
+    "pageCountEstimate_one": "ca. {{count}} Seite",
+    "pageCountEstimate_other": "ca. {{count}} Seiten"
   },
   "reader": {
     "removeCover": {
@@ -1577,8 +1579,7 @@
         "tags": "Schlagwörter",
         "number": "Bandnummer",
         "release_date": "Erscheinungsdatum",
-        "isbn": "ISBN",
-        "page_count": "Seiten"
+        "isbn": "ISBN"
       },
       "option": {
         "status": {
@@ -2231,6 +2232,7 @@
       "publisher": "Verlag",
       "released": "Erschienen",
       "pages": "Seiten",
+      "pagesEstimate": "ca. {{count}}",
       "format": "Format",
       "size": "Dateigröße",
       "isbn": "ISBN",

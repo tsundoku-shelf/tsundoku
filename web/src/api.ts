@@ -259,7 +259,10 @@ export type Book = {
   title: string
   number: number | null
   format: string
+  /** Read from the file, not editable. */
   page_count: number | null
+  /** page_count is an estimate: the e-book has no fixed pages. */
+  page_count_estimated?: boolean
   size_bytes?: number
   year: number | null
   cover_url: string
