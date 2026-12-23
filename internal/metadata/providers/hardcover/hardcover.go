@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -337,7 +338,7 @@ func (p *Provider) SearchBook(ctx context.Context, q metadata.Query) ([]metadata
 				c.Series, c.SeriesIndex, c.SeriesCount = d.Featured.Series.Name, d.Featured.Position, d.Featured.Series.BooksCount
 			}
 			for _, i := range d.ISBNs {
-				if n := metadata.NormalizeISBN(i); n != "" && len(c.ISBNs) < 5 && !contains(c.ISBNs, n) {
+				if n := metadata.NormalizeISBN(i); n != "" && len(c.ISBNs) < 5 && !slices.Contains(c.ISBNs, n) {
 					c.ISBNs = append(c.ISBNs, n)
 				}
 			}
@@ -687,13 +688,4 @@ func (p *Provider) GetSeries(ctx context.Context, id string) (*metadata.SeriesMe
 		m.Links = []metadata.Link{{Name: "Hardcover", URL: "https://hardcover.app/series/" + s.Slug}}
 	}
 	return m, nil
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

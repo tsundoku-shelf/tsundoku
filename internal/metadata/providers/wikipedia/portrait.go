@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -97,7 +98,7 @@ func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*m
 	var cands []cand
 	for _, e := range es {
 		if !trusted {
-			if !contains(e.items("P31"), humanClass) {
+			if !slices.Contains(e.items("P31"), humanClass) {
 				continue
 			}
 			isCreator := described[e.ID]
@@ -129,15 +130,6 @@ func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*m
 		URL:        p.commons + "/wiki/Special:FilePath/" + url.PathEscape(strings.ReplaceAll(c.file, " ", "_")) + "?width=" + strconv.Itoa(portraitWidth),
 		ExternalID: c.e.ID,
 	}, nil
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // image returns the file name of the picture (P18) of the item: the preferred one, else the first.
