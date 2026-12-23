@@ -117,7 +117,7 @@ func New(d Deps) http.Handler {
 	dup := &dupCoverAPI{svc: d.Convert, conv: conv, libs: libs, db: d.DB}
 	org := &organiseAPI{svc: d.Organise, libs: libs}
 	reqs := &requestsAPI{store: reqStore, db: d.DB, meta: d.Metadata, box: d.Box, dl: d.Downloads,
-		series: &requests.SeriesService{Store: reqStore, Meta: d.Metadata}}
+		series: &requests.SeriesService{Store: reqStore, Meta: d.Metadata, Downloads: d.Downloads}}
 	if d.Dictionaries == nil {
 		d.Dictionaries = dictionary.New(context.Background(), d.DataDir, nil)
 	}

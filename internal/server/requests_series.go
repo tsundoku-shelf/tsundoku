@@ -320,7 +320,7 @@ func (a *requestsAPI) createSeries(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	res, err := a.createWantedSeries(ctx, NewSeries{
+	res, err := a.series.Create(ctx, requests.NewSeries{
 		MediaType: in.MediaType, Refs: in.Refs, LibraryID: in.LibraryID, Lang: in.Lang, Language: in.Language,
 		Total: in.Total, Numbers: in.Numbers, Watch: in.Watch,
 		UserID: u.ID, Staff: isStaff(u), Status: startStatus(u),
@@ -336,7 +336,7 @@ func (a *requestsAPI) createSeries(w http.ResponseWriter, r *http.Request) {
 			return ids, nil
 		},
 	})
-	var read *ProviderReadError
+	var read *requests.ProviderReadError
 	if errors.As(err, &read) {
 		previewError(w, read.Err)
 		return
@@ -359,8 +359,8 @@ func (a *requestsAPI) deleteSeries(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := a.removeSeries(r.Context(), ref.ID)
-	if errors.Is(err, ErrSeriesHasBooks) {
+	err := a.series.Delete(r.Context(), ref.ID)
+	if errors.Is(err, requests.ErrSeriesHasBooks) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}

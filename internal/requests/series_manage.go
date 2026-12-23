@@ -6,15 +6,22 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
 // SeriesService maintains the series that requests are about: their volume list kept by hand.
+// There is to be one per server, as it keeps two calls from creating a series twice.
 type SeriesService struct {
 	Store *Store
 	Meta  *metadata.Service
+	// Downloads is told about new and cancelled requests; may be nil for changing volume lists.
+	Downloads *Service
+
+	// createMu makes finding and creating a series one step.
+	createMu sync.Mutex
 }
 
 const (
