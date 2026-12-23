@@ -65,8 +65,11 @@ type opfPackage struct {
 	} `xml:"guide>reference"`
 }
 
-// ReadEPUB reads the OPF metadata and the cover image of an EPUB.
-func ReadEPUB(p string) (*Meta, error) {
+// ReadEPUB reads the OPF metadata, the cover image and the page count of an EPUB.
+func ReadEPUB(p string) (*Meta, error) { return readEPUB(p, true) }
+
+// readEPUB is ReadEPUB; without full only the page count is read.
+func readEPUB(p string, full bool) (*Meta, error) {
 	rc, err := zip.OpenReader(p)
 	if err != nil {
 		return nil, err
@@ -96,7 +99,13 @@ func ReadEPUB(p string) (*Meta, error) {
 		return nil, fmt.Errorf("invalid OPF: %w", err)
 	}
 
+	if !full {
+		m := &Meta{}
+		countEPUBPages(a, &pkg, opfPath, m)
+		return m, nil
+	}
 	m := metaFromOPF(&pkg)
+	countEPUBPages(a, &pkg, opfPath, m)
 	if cover := opfCoverHref(&pkg); cover != "" {
 		if u, err := url.PathUnescape(cover); err == nil {
 			cover = u

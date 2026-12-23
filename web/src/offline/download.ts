@@ -4,7 +4,7 @@ import { ApiError, type Book } from '../api'
 import { engineFor } from '../reader/settings'
 import { deleteBookEntries, openOfflineCache } from './cache'
 import { idb, type OfflineBook } from './idb'
-import { bookUrl, fileUrl, marksUrl, pagesUrl, pageUrl, progressUrl, settingsUrl, thumbUrl } from './shared'
+import { bookUrl, fileUrl, marker, marksUrl, pagesUrl, pageUrl, progressUrl, settingsUrl, thumbUrl } from './shared'
 
 /** Why a download stopped. `cancelled` is not an error. */
 export type DownloadFailure = 'quota' | 'unsupported' | 'network' | 'cancelled' | 'failed'
@@ -16,9 +16,6 @@ export class DownloadError extends Error {
     this.reason = reason
   }
 }
-
-/** Size and page count of a book's file: when it changes the downloaded copy is outdated. */
-export const marker = (b: Pick<Book, 'size_bytes' | 'page_count'>) => `${b.size_bytes ?? 0}:${b.page_count ?? 0}`
 
 const PAGE_PARALLEL = 3
 

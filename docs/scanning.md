@@ -52,8 +52,8 @@ origins.
 
 | Format | Metadata | Cover |
 |---|---|---|
-| EPUB (`.epub`, `.kepub`) | OPF: title, creators with roles, series (calibre and EPUB 3), description, publisher, date, language, ISBN | cover image from the OPF |
-| MOBI / AZW / AZW3 | EXTH: title, author, description, publisher, date, language, ISBN | embedded cover image |
+| EPUB (`.epub`, `.kepub`) | OPF: title, creators with roles, series (calibre and EPUB 3), description, publisher, date, language, ISBN; page count (see below) | cover image from the OPF |
+| MOBI / AZW / AZW3 | EXTH: title, author, description, publisher, date, language, ISBN; page count estimated from the text length | embedded cover image |
 | PDF | info dictionary: title, author, subject, date; page count | page 1 rendered with MuPDF (`mutool`, included in the Docker image) |
 | CBZ / CBR / CB7 | `ComicInfo.xml`: title, series, number, creators, publisher, date, language, age rating, right-to-left; page count | `FrontCover` page from ComicInfo, else the first image |
 
@@ -62,6 +62,25 @@ Comic archives are opened by content, not extension, so a `.cbr` that is really 
 `10.jpg`).
 
 Thumbnails (400 px wide JPEG) are stored in `$TSUNDOKU_DATA_DIR/covers/`.
+
+### Page count
+
+The page count always comes from the file; it is not metadata and cannot be edited. Comics count their
+images, PDFs their pages. An EPUB is counted like this:
+
+- A fixed-layout book (`rendition:layout` is `pre-paginated`) has one page per item of the reading order.
+- Otherwise the count is estimated from the visible text of the reading order, 1800 characters to a page (CJK
+  characters count three times); a document that is only a picture adds one page.
+- If the book has a list of the printed edition's pages (EPUB 3 `page-list` or NCX `pageList`) with between a
+  third and three times as many entries as the estimate, its length is used.
+
+MOBI and AZW3 are estimated from the length of the uncompressed text (markup included), 2300 bytes to a page.
+The API marks estimates with `page_count_estimated`, and the web app shows them as "about 350". OPDS carries
+the number without that mark.
+
+Books scanned by an earlier version get their count in the background after the server starts, one file at a
+time. A file that cannot be read (or is not mounted) is tried again at the next start. This does not mark the
+book as changed.
 
 ## Duplicate covers
 

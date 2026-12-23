@@ -68,7 +68,6 @@ export const GROUPS: Record<TargetType, Group[]> = {
       id: 'edition',
       fields: [
         { name: 'isbn', kind: 'text', max: 20 },
-        { name: 'page_count', kind: 'int' },
       ],
     },
   ],
@@ -139,7 +138,6 @@ export function validate(type: TargetType, form: Form, t: TFunction, only?: stri
   range('year', 1000, 2200)
   if (type === 'series') range('total_volumes', 0, 10000)
   else {
-    range('page_count', 0, 100000)
     range('number', 0, 100000, false)
   }
   const lang = str('language').trim().toLowerCase()

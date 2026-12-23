@@ -257,7 +257,7 @@ func (a *metadataAPI) entryView(r *http.Request, t metadata.Target) (*entryJSON,
 		e.Values = map[string]any{
 			"title": f.Title, "summary": f.Summary, "publisher": f.Publisher, "release_date": f.ReleaseDate,
 			"year": f.Year, "language": f.Language, "age_rating": f.AgeRating, "authors": people(f.Authors),
-			"isbn": f.ISBN, "page_count": f.PageCount, "number": f.Number,
+			"isbn": f.ISBN, "number": f.Number,
 		}
 	}
 	e.SeriesTitle = v.SeriesTitle

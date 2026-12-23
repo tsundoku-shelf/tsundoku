@@ -109,8 +109,6 @@ func FieldValue(f *Fields, field Field) any {
 		return f.Cover
 	case FieldISBN:
 		return f.ISBN
-	case FieldPageCount:
-		return f.PageCount
 	case FieldNumber:
 		return *f.Number
 	}
@@ -372,4 +370,3 @@ func unionList(dst, cur *Fields, f Field) {
 		dst.Authors = out
 	}
 }
-

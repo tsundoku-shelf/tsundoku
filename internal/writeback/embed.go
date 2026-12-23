@@ -21,8 +21,11 @@ func (w *Writer) bookEmbed(ctx context.Context, b *bookRow) (*media.Embed, error
 		Language:    strings.TrimSpace(b.lang.String),
 		ISBN:        strings.TrimSpace(b.isbn.String),
 		AgeRating:   strings.TrimSpace(b.age.String),
-		PageCount:   int(b.pages.Int64),
 		MangaVolume: b.kind == "manga",
+	}
+	// Only comics say how many pages they have (ComicInfo), and only a count read from the file.
+	if media.Format(b.format).IsComicArchive() && b.pagesSource.String == "file" {
+		e.PageCount = int(b.pages.Int64)
 	}
 	if st := library.SortTitle(e.Title); st != e.Title {
 		e.SortTitle = st
