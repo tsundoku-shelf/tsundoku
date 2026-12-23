@@ -8,9 +8,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
-
-	"golang.org/x/text/unicode/norm"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
@@ -39,21 +36,6 @@ var creatorClasses = set("Q36180", "Q6625963", "Q482980", "Q4853732", "Q28389", 
 // humanClass is "human" (P31).
 const humanClass = "Q5"
 
-// foldName makes names comparable: lower case, no accents or punctuation, one space between words.
-func foldName(s string) string {
-	var sb strings.Builder
-	for _, r := range norm.NFD.String(s) {
-		switch {
-		case unicode.Is(unicode.Mn, r):
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			sb.WriteRune(unicode.ToLower(r))
-		default:
-			sb.WriteRune(' ')
-		}
-	}
-	return strings.Join(strings.Fields(sb.String()), " ")
-}
-
 // FindPortrait implements metadata.PortraitProvider.
 func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*metadata.Portrait, error) {
 	var ids []string
@@ -80,7 +62,7 @@ func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*m
 	described := map[string]bool{} // by name: items whose description says they write or draw
 	if len(ids) == 0 {
 		name := strings.TrimSpace(q.Name)
-		if foldName(name) == "" {
+		if metadata.FoldName(name) == "" {
 			return nil, metadata.ErrNotFound
 		}
 		var res struct {
@@ -95,7 +77,7 @@ func (p *Provider) FindPortrait(ctx context.Context, q metadata.AuthorQuery) (*m
 			return nil, err
 		}
 		for _, h := range res.Search {
-			if reQID.MatchString(h.ID) && foldName(h.Label) == foldName(name) {
+			if reQID.MatchString(h.ID) && metadata.FoldName(h.Label) == metadata.FoldName(name) {
 				ids = append(ids, h.ID)
 				described[h.ID] = reCreator.MatchString(h.Description)
 			}
