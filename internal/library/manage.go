@@ -445,8 +445,15 @@ func (s *LibraryService) Delete(ctx context.Context, id int64) error {
 	if s.Scans.Status(id).Running {
 		return ErrScanRunning
 	}
-	bookIDs, _ := s.ids(ctx, `SELECT id FROM books WHERE library_id = ?`, id)
-	seriesIDs, _ := s.ids(ctx, `SELECT id FROM series WHERE library_id = ?`, id)
+	// All of them or nothing: once the rows are gone, a cover that was missed stays for good.
+	bookIDs, err := s.ids(ctx, `SELECT id FROM books WHERE library_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	seriesIDs, err := s.ids(ctx, `SELECT id FROM series WHERE library_id = ?`, id)
+	if err != nil {
+		return err
+	}
 	res, err := s.DB.ExecContext(ctx, `DELETE FROM libraries WHERE id = ?`, id)
 	if err != nil {
 		return err
