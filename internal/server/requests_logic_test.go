@@ -225,3 +225,42 @@ func TestRequestsSearchInLibrary(t *testing.T) {
 		t.Errorf("with age limit: %s", got)
 	}
 }
+
+// The refresh of a new series is queued even if a later step fails: a retry finds the series and would not queue
+// it anymore.
+func TestCreateSeriesAlwaysQueuesRefresh(t *testing.T) {
+	setup := func(t *testing.T) (*testServer, *client) {
+		ts, _, librarian, _, _ := metadataFixture(t)
+		exec(t, ts, `INSERT INTO libraries (id, name, root_path, kind, mode) VALUES (3, 'Managed', '/lib/managed', 'book', 'managed')`)
+		exec(t, ts, `INSERT INTO user_libraries (user_id, library_id) SELECT id, 3 FROM users WHERE username = 'librarian'`)
+		fake := metadatatest.New("lookup")
+		fake.AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "x", Title: "Saga"},
+			Volumes: []metadata.VolumeMetadata{{Number: 1}}})
+		ts.meta.Registry.Register(fake.Factory())
+		librarian.ts.login("admin", "correct horse battery").mustDo("PUT", "/api/v1/metadata/providers/lookup", `{"enabled":true}`, http.StatusOK)
+		return ts, librarian
+	}
+	const body = `{"media_type":"book","library_id":3,"refs":[{"provider":"lookup","id":"x"}],"numbers":[1],"watch":true}`
+	const queued = `SELECT COUNT(*) FROM metadata_jobs j JOIN series s ON s.id = j.target_id
+		WHERE j.target_type = 'series' AND j.kind = 'refresh' AND s.title = 'Saga'`
+
+	t.Run("a later step fails", func(t *testing.T) {
+		ts, librarian := setup(t)
+		exec(t, ts, `CREATE TRIGGER fail_request BEFORE INSERT ON requests BEGIN SELECT RAISE(ABORT, 'no'); END`)
+		librarian.mustDo("POST", "/api/v1/requests/series", body, http.StatusInternalServerError)
+		if n := countRows(t, ts, queued); n != 1 {
+			t.Errorf("refresh jobs: %d", n)
+		}
+	})
+	t.Run("queueing fails", func(t *testing.T) {
+		ts, librarian := setup(t)
+		exec(t, ts, `CREATE TRIGGER fail_job BEFORE INSERT ON metadata_jobs BEGIN SELECT RAISE(ABORT, 'no'); END`)
+		librarian.mustDo("POST", "/api/v1/requests/series", body, http.StatusInternalServerError)
+		if n := countRows(t, ts, `SELECT COUNT(*) FROM requests`); n != 1 {
+			t.Errorf("requests: %d", n)
+		}
+		if n := countRows(t, ts, `SELECT COUNT(*) FROM series_watch`); n != 1 {
+			t.Errorf("watches: %d", n)
+		}
+	})
+}

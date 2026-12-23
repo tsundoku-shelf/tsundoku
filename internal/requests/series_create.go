@@ -78,7 +78,7 @@ func releasedPreview(p *metadata.SeriesPreview, today time.Time) []float64 {
 
 // Create creates the series unless the library has it and requests the chosen volumes. Bad
 // input is a InvalidError, a failed read of the providers a ProviderReadError.
-func (s *SeriesService) Create(ctx context.Context, in NewSeries) (CreatedSeries, error) {
+func (s *SeriesService) Create(ctx context.Context, in NewSeries) (out CreatedSeries, failed error) {
 	var none CreatedSeries
 	bad := func(field, msg string) error { return &InvalidError{Field: field, Msg: msg} }
 	if !in.MediaType.Valid() {
@@ -143,6 +143,18 @@ func (s *SeriesService) Create(ctx context.Context, in NewSeries) (CreatedSeries
 			}
 		}()
 	}
+	if created {
+		// Deferred: queued even if a later step fails, as a retry finds the series and would not queue it, but not
+		// before the requests and the watch are made, which the lookup must not change under them.
+		defer func() {
+			if err := s.Meta.QueueSeriesRefresh(context.WithoutCancel(ctx), id); err != nil {
+				slog.Error("requests: queueing the refresh of a new series failed", "series", id, "err", err)
+				if failed == nil {
+					out, failed = none, err
+				}
+			}
+		}()
+	}
 
 	v, err := s.Store.SeriesVolumes(ctx, id)
 	if err != nil {
@@ -187,11 +199,6 @@ func (s *SeriesService) Create(ctx context.Context, in NewSeries) (CreatedSeries
 		if err := s.Store.SetWatch(ctx, id, in.UserID, true, s.now()); err != nil {
 			// Not wrapped: a series that vanished meanwhile is a failure here, not "not found".
 			return none, fmt.Errorf("watching series %d: %v", id, err)
-		}
-	}
-	if created {
-		if err := s.Meta.QueueSeriesRefresh(ctx, id); err != nil {
-			return none, err
 		}
 	}
 	return CreatedSeries{ID: id, Created: created, Requested: len(made), Existing: len(existing), Skipped: skipped}, nil
