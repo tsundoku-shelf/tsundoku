@@ -455,6 +455,47 @@ func (a *readerAPI) page(w http.ResponseWriter, r *http.Request) {
 	a.servePage(w, r, n)
 }
 
+// errNoPage says that the book has no page with that number, or that the page cannot be read.
+var errNoPage = errors.New("page not found")
+
+// memPage is a page held in memory.
+type memPage struct{ *bytes.Reader }
+
+func (memPage) Close() error { return nil }
+
+// openPage opens the image of page n (1-based); name is its name in a ZIP, for the content type.
+func (a *readerAPI) openPage(b readerBook, st os.FileInfo, n int) (content io.ReadSeekCloser, name string, err error) {
+	if media.ArchiveKind(b.path, b.format) == media.CBZ {
+		e, err := a.zips.get(b, st)
+		if err != nil {
+			return nil, "", err
+		}
+		defer e.release()
+		if n > len(e.pages) {
+			return nil, "", errNoPage
+		}
+		name = e.pages[n-1]
+		files, err := e.arch.ReadFiles([]string{name}, maxPageBytes)
+		data, have := files[name]
+		if err != nil || !have {
+			return nil, "", errNoPage
+		}
+		return memPage{bytes.NewReader(data)}, name, nil
+	}
+	m, err := a.ensureMeta(b, st)
+	if err != nil {
+		return nil, "", err
+	}
+	if n > len(m.Pages) {
+		return nil, "", errNoPage
+	}
+	f, err := os.Open(filepath.Join(a.bookDir(b.id), pageFile(n)))
+	if err != nil {
+		return nil, "", errNoPage
+	}
+	return f, "", nil
+}
+
 // servePage serves page n (1-based) of the book in the URL; it checks access itself.
 func (a *readerAPI) servePage(w http.ResponseWriter, r *http.Request, n int) {
 	b, st, ok := a.comicBook(w, r)
@@ -468,47 +509,21 @@ func (a *readerAPI) servePage(w http.ResponseWriter, r *http.Request, n int) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	var content io.ReadSeeker
-	var name string // for the content type
-	if media.ArchiveKind(b.path, b.format) == media.CBZ {
-		e, err := a.zips.get(b, st)
-		if err != nil {
-			slog.Error("opening comic", "book", b.id, "err", err)
-			writeError(w, http.StatusUnprocessableEntity, "cannot read the archive")
-			return
-		}
-		defer e.release()
-		if n > len(e.pages) {
-			writeError(w, http.StatusNotFound, "page not found")
-			return
-		}
-		name = e.pages[n-1]
-		files, err := e.arch.ReadFiles([]string{name}, maxPageBytes)
-		data, have := files[name]
-		if err != nil || !have {
-			writeError(w, http.StatusNotFound, "page not found")
-			return
-		}
-		content = bytes.NewReader(data)
-	} else {
-		m, err := a.ensureMeta(b, st)
-		if err != nil {
-			slog.Error("extracting comic", "book", b.id, "err", err)
-			writeError(w, http.StatusUnprocessableEntity, "cannot read the archive")
-			return
-		}
-		if n > len(m.Pages) {
-			writeError(w, http.StatusNotFound, "page not found")
-			return
-		}
-		f, err := os.Open(filepath.Join(a.bookDir(b.id), pageFile(n)))
-		if err != nil {
-			writeError(w, http.StatusNotFound, "page not found")
-			return
-		}
-		defer f.Close()
-		content = f
+	content, name, err := a.openPage(b, st, n)
+	if errors.Is(err, errNoPage) {
+		writeError(w, http.StatusNotFound, "page not found")
+		return
 	}
+	if err != nil {
+		msg := "extracting comic"
+		if media.ArchiveKind(b.path, b.format) == media.CBZ {
+			msg = "opening comic"
+		}
+		slog.Error(msg, "book", b.id, "err", err)
+		writeError(w, http.StatusUnprocessableEntity, "cannot read the archive")
+		return
+	}
+	defer content.Close()
 	head := make([]byte, 512)
 	k, _ := io.ReadFull(content, head)
 	_, _ = content.Seek(0, io.SeekStart)
@@ -548,21 +563,24 @@ func (a *readerAPI) thumb(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "page not found")
 		return
 	}
-	dir := a.bookDir(b.id)
-	tp := filepath.Join(dir, "thumbs", thumbFile(n))
-	data, err := os.ReadFile(tp)
+	data, err := a.pageThumb(b, st, m, n)
 	if err != nil {
-		data, err = a.makeThumb(b, st, m, n)
-		if err != nil {
-			slog.Warn("creating page thumbnail", "book", b.id, "page", n, "err", err)
-			writeError(w, http.StatusNotFound, "page not found")
-			return
-		}
+		slog.Warn("creating page thumbnail", "book", b.id, "page", n, "err", err)
+		writeError(w, http.StatusNotFound, "page not found")
+		return
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("ETag", etag)
 	http.ServeContent(w, r, "", st.ModTime(), bytes.NewReader(data))
+}
+
+// pageThumb returns thumbnail n from the cache, creating it on first use.
+func (a *readerAPI) pageThumb(b readerBook, st os.FileInfo, m *pageMeta, n int) ([]byte, error) {
+	if data, err := os.ReadFile(filepath.Join(a.bookDir(b.id), "thumbs", thumbFile(n))); err == nil {
+		return data, nil
+	}
+	return a.makeThumb(b, st, m, n)
 }
 
 // makeThumb renders thumbnail n and stores it, unless the cache folder was rebuilt meanwhile.
