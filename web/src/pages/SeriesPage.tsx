@@ -20,7 +20,7 @@ import { Shelf } from '../components/shelf/Shelf'
 import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
-import { CheckIcon, DownloadIcon, PencilIcon } from '../components/icons'
+import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
@@ -200,7 +200,7 @@ export default function SeriesPage() {
           {t('library.markAllRead')}
         </button>
       )}
-      {anyProgress && <MenuConfirm label={t('library.markAllUnread')} question={t('library.markAllUnreadAsk')} disabled={markAll.isPending} onConfirm={() => markAll.mutate(false)} />}
+      {anyProgress && <MenuConfirm icon={<CircleIcon />} label={t('library.markAllUnread')} question={t('library.markAllUnreadAsk')} disabled={markAll.isPending} onConfirm={() => markAll.mutate(false)} />}
     </>
   ) : null
   const actions = series && (
@@ -435,6 +435,7 @@ function useShelfStatus({ id, status: vs, onShelf, lang, busy, done, error, onRe
   const mark =
     canMark && vs.marked_complete ? (
       <button type="button" role="menuitem" className="menuitem" disabled={complete.isPending} onClick={() => complete.mutate(false)}>
+        <ResetIcon />
         {t('req.complete.undo')}
       </button>
     ) : canMark && open ? (
