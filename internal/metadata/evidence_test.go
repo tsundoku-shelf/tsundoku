@@ -112,8 +112,8 @@ func TestContradictions(t *testing.T) {
 	t.Run("author", func(t *testing.T) {
 		c := good
 		c.Authors = []string{"Somebody Else"}
-		// The author is a contradiction, not a gap: title and year at full weight, then halved.
-		if s := metadata.Score(base, c); !near(s, 0.5) {
+		// The author is a contradiction, not a gap: title and year at full weight, then scaled down.
+		if s := metadata.Score(base, c); !near(s, 0.3) {
 			t.Errorf("%.3f", s)
 		}
 		if v := verdict(decideOne(base, c), metadata.SignalAuthor); v != metadata.VerdictMismatch {

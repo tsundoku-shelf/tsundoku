@@ -183,6 +183,8 @@ type Query struct {
 	HighestVolume float64  `json:"highest_volume,omitempty"` // highest volume number in the library
 	Publisher     string   `json:"publisher,omitempty"`
 	ISBNs         []string `json:"isbns,omitempty"` // ISBNs of the volumes the library has (series queries)
+	// AuthorAliases are the other spellings and pen names of the Authors, by author name.
+	AuthorAliases map[string][]string `json:"author_aliases,omitempty"`
 	// ExternalID is the provider's own ID of the entry the series is matched with, set only for BannerLister (the
 	// provider then lists the pictures of that entry first).
 	ExternalID string `json:"external_id,omitempty"`
