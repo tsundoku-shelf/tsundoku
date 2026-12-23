@@ -27,7 +27,7 @@ changed files like any scan, but only in these folders:
 
 A library folder itself and a grouping folder (`_oneshots`) are never searched with their subfolders: only the
 files directly in them are looked at, if the series has files there. A new folder elsewhere is found by the next
-library scan.
+library scan. A series that has no volumes yet has no known folder, so the whole library is searched.
 
 Such a check **never removes** books: a missing file may have moved to another place, which only a library scan
 can tell. A file that was moved into the searched folders keeps its ID and reading progress. While another scan
@@ -51,7 +51,8 @@ what it had written stays, so the retry only does the rest.
 - **Moved or renamed files** are recognized by a fingerprint (size plus the first and last 64 KiB)
   and keep their ID, so reading progress survives a rename.
 - **Deleted files** are removed from the database, together with series and authors that no longer
-  have any books.
+  have any books. Series created from the request search stay without books
+  ([requests](requests.md#creating-a-series-from-the-search)).
 - **Unreadable files** (corrupt, DRM-protected) are still listed, with `scan_error` set.
 - **Missing folders:** if the library folder is missing, or empty while the database still has
   books for it, the scan is aborted without changing anything. An unmounted drive therefore does not

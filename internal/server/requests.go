@@ -30,6 +30,7 @@ type requestsAPI struct {
 func (a *requestsAPI) routes(r chi.Router) {
 	a.itemRoutes(r)
 	a.volumeRoutes(r)
+	a.seriesRoutes(r)
 	admin := r.With(requireRole(auth.RoleAdmin))
 	admin.Get("/requests/prowlarr", a.getProwlarr)
 	admin.Put("/requests/prowlarr", a.putProwlarr)

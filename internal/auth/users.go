@@ -41,24 +41,25 @@ func (r Role) AtLeast(min Role) bool { return r.rank() >= min.rank() }
 
 // User is an account as the rest of the server sees it.
 type User struct {
-	ID           int64   `json:"id"`
-	Username     string  `json:"username"`
-	DisplayName  *string `json:"display_name"`
-	Theme        string  `json:"theme"`          // theme id of the web UI
-	ColorMode    string  `json:"color_mode"`     // "system", "light" or "dark"
-	Avatar       string  `json:"avatar"`         // "" initials, "m1".."m11" motif, "upload" own image
-	AvatarVer    int64   `json:"avatar_version"` // changes with every avatar update (cache busting)
-	Role         Role    `json:"role"`
-	Disabled     bool    `json:"disabled"`
-	AutoApprove  bool    `json:"auto_approve_requests"`
-	MaxAgeRating *int    `json:"max_age_rating"`
-	AllowUnrated bool    `json:"allow_unrated"`
-	LibraryIDs   []int64 `json:"library_ids"` // libraries the user may see; ignored for admins
-	CreatedAt    string  `json:"created_at"`
-	LastLoginAt  *string `json:"last_login_at"`
-	MFAEnabled   bool    `json:"mfa_enabled"`  // has a passkey or TOTP
-	HasPassword  bool    `json:"has_password"` // false for accounts created through SSO
-	SSO          bool    `json:"sso"`          // linked to a single sign-on account
+	ID           int64    `json:"id"`
+	Username     string   `json:"username"`
+	DisplayName  *string  `json:"display_name"`
+	Theme        string   `json:"theme"`          // theme id of the web UI
+	ColorMode    string   `json:"color_mode"`     // "system", "light" or "dark"
+	Avatar       string   `json:"avatar"`         // "" initials, "m1".."m11" motif, "upload" own image
+	AvatarVer    int64    `json:"avatar_version"` // changes with every avatar update (cache busting)
+	Role         Role     `json:"role"`
+	Disabled     bool     `json:"disabled"`
+	AutoApprove  bool     `json:"auto_approve_requests"`
+	MaxAgeRating *int     `json:"max_age_rating"`
+	AllowUnrated bool     `json:"allow_unrated"`
+	LibraryIDs   []int64  `json:"library_ids"` // libraries the user may see; ignored for admins
+	CreatedAt    string   `json:"created_at"`
+	LastLoginAt  *string  `json:"last_login_at"`
+	HomeHidden   []string `json:"home_hidden"`  // ids of the home page sections the user has hidden
+	MFAEnabled   bool     `json:"mfa_enabled"`  // has a passkey or TOTP
+	HasPassword  bool     `json:"has_password"` // false for accounts created through SSO
+	SSO          bool     `json:"sso"`          // linked to a single sign-on account
 
 	passwordHash string
 }
@@ -78,13 +79,16 @@ const userSelect = `
 	       allow_unrated, created_at, last_login_at, password_hash, theme, color_mode, avatar, avatar_version,
 	       EXISTS (SELECT 1 FROM totp t WHERE t.user_id = users.id AND t.confirmed = 1)
 	         OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = users.id),
-	       EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = users.id)
+	       EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = users.id),
+	       home_hidden
 	FROM users`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
+	var hidden string
 	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Disabled, &u.AutoApprove,
-		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.ColorMode, &u.Avatar, &u.AvatarVer, &u.MFAEnabled, &u.SSO)
+		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.ColorMode, &u.Avatar, &u.AvatarVer, &u.MFAEnabled, &u.SSO, &hidden)
+	u.HomeHidden = strings.Fields(hidden)
 	u.HasPassword = u.passwordHash != ""
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
@@ -301,6 +305,13 @@ func (s *Store) SetColorMode(ctx context.Context, id int64, mode string) error {
 // SetTheme lets users choose the theme of the web UI. The id is not checked against a list.
 func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE users SET theme = ? WHERE id = ?`, theme, id)
+	return err
+}
+
+// SetHomeHidden stores the hidden sections of the home page. The ids are not checked against a list;
+// they must not contain spaces.
+func (s *Store) SetHomeHidden(ctx context.Context, id int64, sections []string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE users SET home_hidden = ? WHERE id = ?`, strings.Join(sections, " "), id)
 	return err
 }
 

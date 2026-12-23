@@ -225,6 +225,9 @@ func TestRequestsSearch(t *testing.T) {
 		}, nil
 	}
 	fake.SearchSeriesFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		if q.MediaType == metadata.MediaBook {
+			return nil, nil // no series of books here; see requests_series_test.go
+		}
 		return []metadata.Candidate{{ExternalID: "m1", Title: "Berserk", Authors: []string{"Kentaro Miura"}}}, nil
 	}
 	ts.meta.Registry.Register(fake.Factory())

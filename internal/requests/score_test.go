@@ -70,7 +70,6 @@ func TestScoreReleaseOrdering(t *testing.T) {
 		{"cb7 over pdf", manga, torrent("Berserk v03 cb7", 80<<20, 5), torrent("Berserk v03 pdf", 80<<20, 5)},
 		{"pdf over epub", manga, torrent("Berserk v03 pdf", 80<<20, 5), torrent("Berserk v03 epub", 80<<20, 5)},
 		{"exact volume over pack", manga, torrent("Berserk Vol. 03 cbz", 80<<20, 5), torrent("Berserk v01-12 cbz", 2<<30, 5)},
-		{"pack over no volume", manga, torrent("Berserk v01-12 cbz", 2<<30, 5), torrent("Berserk cbz", 80<<20, 5)},
 		{"volume 3.0 notation", manga, torrent("Berserk #03 cbz", 80<<20, 5), torrent("Berserk cbz", 80<<20, 5)},
 		{"fresh usenet", book, Release{Title: "Dune - Frank Herbert DE epub", Protocol: "usenet", Size: 2 << 20, PublishDate: scoreNow.AddDate(0, 0, -3)},
 			Release{Title: "Dune - Frank Herbert DE epub", Protocol: "usenet", Size: 2 << 20, PublishDate: scoreNow.AddDate(-6, 0, 0)}},
@@ -312,8 +311,8 @@ func TestSeriesVolumeMatching(t *testing.T) {
 		{fsn, "Fate Stay night GER 20 - FG 21", noNumber, wVolMissing},
 		{fsn, "Fate Stay night GER 19 FG 20", other, 0},
 		// Ranges, fractions, complete.
-		{fsn, "Fate Stay night 01-21", "", wVolPack},
-		{fsn, "Fate Stay night v01-25", "", wVolPack},
+		{fsn, "Fate Stay night 01-21", "", wVolInPack},
+		{fsn, "Fate Stay night v01-25", "", wVolInPack},
 		{fsn, "Fate Stay night 01-20", other, 0},
 		{fsn, "Fate Stay night Band 1-20", other, 0},
 		{fsn, "Fate Stay night 21.5", other, 0},
@@ -323,8 +322,8 @@ func TestSeriesVolumeMatching(t *testing.T) {
 		{manga("Berserk", "Berserk", 4.5), "Berserk v4.5", "", wVolExact},
 		{manga("Berserk", "Berserk", 4.5), "Berserk 4", other, 0},
 		{manga("Berserk", "Berserk", 4.5), "Berserk v01-12", other, 0},
-		{fsn, "Fate Stay night Complete", noNumber, wVolPack},
-		{fsn, "Fate Stay night Gesamtausgabe", noNumber, wVolPack},
+		{fsn, "Fate Stay night Complete", noNumber, wVolInPack},
+		{fsn, "Fate Stay night Gesamtausgabe", noNumber, wVolInPack},
 		// Digits in the title.
 		{manga("7 Seeds", "7 Seeds", 7), "7 Seeds", noNumber, wVolMissing},
 		{manga("7 Seeds", "7 Seeds", 7), "7 Seeds 7", "", wVolExact},
@@ -371,5 +370,130 @@ func TestSeriesVolumeMatching(t *testing.T) {
 				t.Fatalf("volume points %v, want %v: %+v", points, c.points, sc)
 			}
 		})
+	}
+}
+
+// A pack is a last resort: any single volume of a wanted format ranks above it, but alone it is grabbed.
+func TestPackIsTheLastResort(t *testing.T) {
+	w := Wanted{MediaType: metadata.MediaManga, Title: "Berserk", Series: "Berserk", Volume: vol(3), Prefer: PreferUsenet}
+	pack := torrent("Berserk v01-41 (Digital) CBZ", 4<<30, 5000)
+	for _, single := range []Release{
+		torrent("Berserk v03 (Digital) CBZ", 80<<20, 1),
+		torrent("Berserk v03 (Digital) EPUB", 80<<20, 1),
+		nzb("Berserk v03 (Digital) PDF", 80<<20),
+	} {
+		got := Rank(w, []Release{pack, single}, scoreNow)
+		if got[0].Release.Title != single.Title || !got[0].Recommended || got[0].Score.Pack || !got[1].Score.Pack {
+			t.Errorf("%s: %+v", single.Title, got)
+		}
+	}
+	if got := Rank(w, []Release{pack}, scoreNow); !got[0].Recommended || !got[0].Score.Pack || !got[0].Score.AutoOK() {
+		t.Errorf("pack alone: %+v", got)
+	}
+	// Even a single volume that scores below the pack is taken before it.
+	weak := torrent("Berserk v03 Kentaro Miura Dark Horse Extra Bonus Scans Fixed New EPUB", 80<<20, 1)
+	got := Rank(w, []Release{torrent("Berserk v01-41 [EN] CBZ", 4<<30, 5000), weak}, scoreNow)
+	if got[0].Recommended || !got[1].Recommended || got[1].Release.Title != weak.Title {
+		t.Errorf("weak single: %+v", got)
+	}
+}
+
+func TestCollectedEditions(t *testing.T) {
+	manga := func(title string, n *float64) Wanted {
+		return Wanted{MediaType: metadata.MediaManga, Title: title, Series: title, Volume: n}
+	}
+	comic := Wanted{MediaType: metadata.MediaComic, Title: "Saga", Series: "Saga", Volume: vol(1)}
+	comic2 := Wanted{MediaType: metadata.MediaComic, Title: "Saga", Series: "Saga"}
+	book := func(title, author string) Wanted { return bookWanted(title, "", author, nil) }
+	hp := book("Harry Potter", "J.K. Rowling")
+	song := book("Das Lied von Eis und Feuer", "George R.R. Martin")
+	cases := []struct {
+		w         Wanted
+		release   string
+		collected bool
+	}{
+		{manga("Berserk", vol(3)), "Berserk Omnibus v03 (Digital) cbz", true},
+		{manga("Berserk", vol(3)), "Berserk v03 (Digital) cbz", false},
+		{manga("Berserk", vol(3)), "Berserk Deluxe Edition v03 cbz", false},
+		{manga("Berserk", vol(3)), "Berserk Sammelband 03 [GER] cbz", false},
+		{manga("One Piece", vol(1)), "One Piece 3-in-1 v01 cbz", true},
+		{manga("One Piece", vol(1)), "One.Piece.2in1.Band.01.German.cbz", true},
+		{manga("Naruto", vol(1)), "Naruto Schuber 1 [GER] cbz", true},
+		{manga("Naruto", vol(1)), "Naruto Sammelschuber Band 1 cbz", true},
+		{manga("Naruto", vol(1)), "Naruto Doppelband 01 cbz", true},
+		{manga("Naruto", vol(1)), "Naruto Gesamtband 1 cbz", true},
+		{manga("Naruto", vol(1)), "Naruto Box Set v01 cbz", true},
+		{manga("Naruto", nil), "Naruto Boxed Set cbz", false},
+		// A range shows the ordinary volumes: the name only describes the pack.
+		{manga("Berserk", vol(3)), "Berserk v01-41 Complete Collection cbz", false},
+		{manga("Berserk", vol(3)), "Berserk v01-41 Ultimate Collection cbz", false},
+		{manga("Berserk", vol(3)), "Berserk Band 1-41 Gesamtausgabe [GER] cbz", false},
+		{manga("Berserk", vol(3)), "Berserk v01-10 Box Set cbz", false},
+		{manga("Berserk", vol(3)), "Berserk v01-10 Schuber cbz", false},
+		{manga("Berserk", vol(3)), "Berserk v01-10 Bundle cbz", false},
+		{comic, "Saga v01-10 Complete Collection cbz", false},
+		{manga("Berserk", vol(3)), "Berserk Complete Collection cbz", true},
+		{manga("Berserk", vol(3)), "Berserk Omnibus v01-14 cbz", true},
+		{manga("Berserk", vol(3)), "Berserk 3-in-1 v01-14 cbz", true},
+		{manga("Berserk", vol(3)), "Berserk Doppelband 01-20 cbz", true},
+		{comic, "Saga Compendium 1-3 cbz", true},
+		// The whole series is wanted.
+		{manga("Berserk", nil), "Berserk v01-41 Complete Collection cbz", false},
+		{manga("Berserk", nil), "Berserk Omnibus v01-14 cbz", false},
+		{manga("One Piece", nil), "One Piece 3-in-1 v01-30 cbz", false},
+		{comic2, "Saga Compendium cbz", false},
+		{comic, "Saga Compendium 01 (2019) (Digital) cbz", true},
+		{comic, "Saga - Ultimate Collection v01 cbz", true},
+		{comic, "Saga v01 (2012) (Digital) cbz", false},
+		{song, "George R.R. Martin - Das Lied von Eis und Feuer Gesamtausgabe German epub", true},
+		{song, "George R.R. Martin - Das Lied von Eis und Feuer 1-10 German epub", true},
+		{song, "George R.R. Martin - Das Lied von Eis und Feuer Bd. 1-3 epub", true},
+		{song, "George R.R. Martin - Das Lied von Eis und Feuer Sammelband German epub", false},
+		{hp, "J.K. Rowling - Harry Potter 1-7 epub", true},
+		{hp, "J.K. Rowling - Harry Potter Complete Collection epub", true},
+		{hp, "J.K. Rowling - Harry Potter Bundle epub", true},
+		{hp, "J.K. Rowling - Harry Potter (1997-2007) epub", false},
+		{hp, "J.K. Rowling - Harry Potter 2020-05-12 epub", false},
+		{hp, "J.K. Rowling - Harry Potter 978-3-551-55741-4 epub", false},
+		{book("11-22-63", "Stephen King"), "Stephen King - 11-22-63 epub", false},
+		{book("Catch-22", "Joseph Heller"), "Joseph Heller - Catch-22 1961 epub", false},
+		// Asked for: no penalty.
+		{book("The Sandman Omnibus", "Neil Gaiman"), "Neil Gaiman - The Sandman Omnibus epub", false},
+		{manga("Berserk Gesamtausgabe", nil), "Berserk Gesamtausgabe cbz", false},
+		{book("The Hobbit Box Set 1-4", "Tolkien"), "Tolkien - The Hobbit Box Set 1-4 epub", false},
+	}
+	for _, c := range cases {
+		t.Run(c.release, func(t *testing.T) {
+			sc := ScoreRelease(c.w, nzb(c.release, 20<<20), scoreNow)
+			if sc.Rejected != "" {
+				t.Fatalf("rejected: %+v", sc)
+			}
+			points := 0.0
+			for _, p := range sc.Parts {
+				if p.Name == "collected edition" {
+					points = p.Points
+				}
+			}
+			if c.collected {
+				if points != wCollected || sc.AutoOK() || sc.NotAuto == "" {
+					t.Fatalf("want a collected edition: %+v", sc)
+				}
+			} else if points != 0 || sc.NotAuto == "collected edition" {
+				t.Fatalf("want no collected edition: %+v", sc)
+			}
+		})
+	}
+	// Such a pack of the wanted volume or of the whole series is grabbed.
+	for _, w := range []Wanted{manga("Berserk", vol(3)), manga("Berserk", nil)} {
+		if sc := ScoreRelease(w, nzb("Berserk v01-41 Complete Collection cbz", 4<<30), scoreNow); !sc.AutoOK() || sc.Pack != (w.Volume != nil) {
+			t.Errorf("pack: %+v", sc)
+		}
+	}
+	// An omnibus may be large without counting as too large for an ebook.
+	sc := ScoreRelease(hp, nzb("J.K. Rowling - Harry Potter Compendium epub", 80<<20), scoreNow)
+	for _, p := range sc.Parts {
+		if p.Name == "large for an ebook" {
+			t.Fatalf("%+v", sc)
+		}
 	}
 }

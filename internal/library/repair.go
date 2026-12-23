@@ -140,13 +140,14 @@ func RemoveEmptySeries(ctx context.Context, db execer, dataDir string, libID int
 	return n, nil
 }
 
-// removeSeriesIfUnused deletes a series that has no books and no watch or collection entry.
+// removeSeriesIfUnused deletes a series that has no books, no watch or collection entry and is not wanted.
 func removeSeriesIfUnused(ctx context.Context, db execer, dataDir string, id int64) (bool, error) {
 	res, err := db.ExecContext(ctx, `
 		DELETE FROM series WHERE id = ?
 		  AND NOT EXISTS (SELECT 1 FROM books b WHERE b.series_id = series.id)
 		  AND NOT EXISTS (SELECT 1 FROM series_watch w WHERE w.series_id = series.id)
-		  AND NOT EXISTS (SELECT 1 FROM collection_series c WHERE c.series_id = series.id)`, id)
+		  AND NOT EXISTS (SELECT 1 FROM collection_series c WHERE c.series_id = series.id)
+		  AND NOT `+keptWanted, id)
 	if err != nil {
 		return false, err
 	}

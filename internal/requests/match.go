@@ -586,7 +586,7 @@ func scoreBookText(sc *Score, w Wanted, r Release, notAuto func(string)) string 
 	exact := false
 	if w.Volume != nil {
 		vs = detectBookVolumes(r.Title, w, m.titleNums)
-		exact = vs.containsExact(*w.Volume) && !vs.pack()
+		exact = vs.containsExact(*w.Volume) && len(vs.ranges) == 0
 	}
 	seriesRoute := !m.whole && m.cover < 1 && w.Series != "" && m.seriesFound && exact
 	if m.cover < 0.75 && !seriesRoute {
@@ -640,9 +640,11 @@ func scoreBookText(sc *Score, w Wanted, r Release, notAuto func(string)) string 
 		case exact:
 			sc.add("volume", wVolExact)
 		case vs.containsExact(*w.Volume):
-			sc.add("volume (pack)", wVolPack)
+			sc.Pack = true
+			sc.add("volume (pack)", wVolInPack)
 		case vs.complete && len(vs.ranges) == 0 && len(vs.singles) == 0:
-			sc.add("volume (pack)", wVolPack)
+			sc.Pack = true
+			sc.add("volume (pack)", wVolInPack)
 			notAuto("no volume number") // nobody knows whether it reaches that volume
 		case vs.any() && !(vs.complete && len(vs.singles) == 0 && len(vs.ranges) == 0):
 			return "another volume"
@@ -665,7 +667,7 @@ var reCollection = regexp.MustCompile(`(?i)\b(illustrated|illustriert|collection
 func bigEbook(format string, size int64, title string) bool {
 	switch format {
 	case "epub", "azw3", "mobi":
-		return size > maxEbookSize && !reCollection.MatchString(title)
+		return size > maxEbookSize && !reCollection.MatchString(title) && !collectedName(title)
 	}
 	return false
 }

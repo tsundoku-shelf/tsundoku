@@ -16,7 +16,7 @@ export type LibraryItem = { type: 'series'; series: Series; fit?: SpineFit } | {
 
 /** Narrows a long series to the row width (see fitSpines); other items are returned as they are. */
 export function fitItem(item: LibraryItem, width: number, compact: boolean): LibraryItem {
-  if (item.type !== 'series' || item.series.one_shot || !width) return item
+  if (item.type !== 'series' || item.series.one_shot || item.series.book_count === 0 || !width) return item
   const m = shelfMetrics(compact)
   const fit = fitSpines(spineCount(item.series), width - m.pad, compact)
   return fit ? { ...item, fit } : item
@@ -37,7 +37,7 @@ function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, curren
 /** Upper bound of the item's width in px at the default shelf height, for packing rows. */
 export function itemSize(item: LibraryItem, compact = false) {
   const m = shelfMetrics(compact)
-  if (item.type === 'book' || item.series.one_shot) return m.cover
+  if (item.type === 'book' || item.series.one_shot || item.series.book_count === 0) return m.cover
   const n = item.fit?.shown ?? spineCount(item.series)
   if (item.fit) return item.fit.w
   return Math.max(m.minItem, n * m.spine + (n - 1) * 3)
@@ -74,6 +74,19 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
         width: COVER_WIDTH,
         node: readCover(one, t, `/series/${s.id}?band=${one.id}`, false, traces, isRtl(one, s)),
         tag: { title: s.title, wrap: true, text, progress: one.progress?.percent, toggle },
+      }
+    }
+    if (s.book_count === 0) {
+      // Created through the request search, nothing there yet: there are no spines to show, so its cover stands in.
+      return {
+        key: itemKey(item),
+        width: COVER_WIDTH,
+        node: (
+          <Link to={`/series/${s.id}`} className="cover-link" aria-label={s.title}>
+            <Cover src={s.cover_url} title={s.title} />
+          </Link>
+        ),
+        tag: { title: s.title, wrap: true, text: t('library.noVolumesYet') },
       }
     }
     const n = item.fit?.shown ?? spineCount(s)

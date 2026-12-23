@@ -1,6 +1,7 @@
 package metadata
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -45,8 +46,9 @@ func MergeHits(hits []Hit) []Hit {
 	}
 	members := make([][]int, len(hits))
 	titles := make([]workTitle, len(hits))
+	collected := make([]bool, len(hits))
 	for i, h := range hits {
-		members[i] = []int{i}
+		members[i], collected[i] = []int{i}, IsCollection(h.Title)
 		titles[i] = splitWorkTitle(ParseTitle(h.Title).Title)
 	}
 	// conflict reports whether two groups hold members that must not end up together: different
@@ -58,6 +60,14 @@ func MergeHits(hits []Hit) []Hit {
 					return true
 				}
 				if !authorsCompatible(hits[x].Authors, hits[y].Authors) {
+					return true
+				}
+				// A collected edition is another thing than the work, and a series another than a book;
+				// series of different media types are different ones.
+				if collected[x] != collected[y] {
+					return true
+				}
+				if hits[x].Kind != hits[y].Kind || (hits[x].Kind == KindSeries && hits[x].MediaType != hits[y].MediaType) {
 					return true
 				}
 			}
@@ -111,6 +121,24 @@ func MergeHits(hits []Hit) []Hit {
 		for _, m := range group {
 			if m != best {
 				mergeHit(&h, hits[m])
+			}
+		}
+		// Count, status and the order of the refs follow the score: editions disagree on the count, so
+		// the best hit that states one wins, not the largest.
+		ranked := slices.Clone(group)
+		slices.SortStableFunc(ranked, func(x, y int) int { return cmp.Compare(hits[y].Score, hits[x].Score) })
+		h.Refs = nil
+		for _, m := range ranked {
+			if h.SeriesCount == 0 {
+				h.SeriesCount = hits[m].SeriesCount
+			}
+			if h.Status == "" {
+				h.Status = hits[m].Status
+			}
+			for _, ref := range hits[m].Refs {
+				if !slices.ContainsFunc(h.Refs, func(r EntryRef) bool { return r.Provider == ref.Provider }) {
+					h.Refs = append(h.Refs, ref)
+				}
 			}
 		}
 		slices.SortStableFunc(h.Editions, func(x, y Edition) int {

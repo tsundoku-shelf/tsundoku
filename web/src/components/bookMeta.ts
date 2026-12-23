@@ -14,3 +14,8 @@ export function bookMeta(book: Book, t: TFunction) {
   const authors = book.authors.map((a) => a.display_name || a.name).join(', ')
   return [number && t('book.volume', { n: number }), book.series_title, authors].filter(Boolean).join(' · ')
 }
+
+/** Where a volume's details are: the series card for a volume in a series, else the book's own page. */
+export function bookDetailPath(book: Pick<Book, 'id' | 'series_id'>) {
+  return book.series_id != null ? `/series/${book.series_id}?band=${book.id}` : `/book/${book.id}`
+}

@@ -206,6 +206,34 @@ func TestManagerSeriesScan(t *testing.T) {
 	}
 }
 
+func TestManagerSeriesScanOfWantedSeries(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	e.write("Other/Other v01.cbz", volume(1))
+	e.scan(false)
+	id, created := e.wanted(library.WantedSeries{LibraryID: e.lib.ID, Title: "Saga", Wanted: library.WantedByStaff})
+	if !created {
+		t.Fatal("wanted series was not created")
+	}
+	m := library.NewManager(context.Background(), e.s, 0)
+
+	e.write("Saga/Saga v01.cbz", volume(2))
+	e.write("Saga/Saga v02.cbz", volume(3))
+	if err := m.StartSeries(e.lib.ID, id); err != nil {
+		t.Fatal(err)
+	}
+	m.Wait()
+	st := m.SeriesStatus(id)
+	if st.Running || st.Error != "" || st.NewVolumes != 2 {
+		t.Fatalf("status: %+v", st)
+	}
+	if got := e.seriesID("Saga"); got != id {
+		t.Errorf("folder was not adopted: series %d, wanted %d", got, id)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM series WHERE title = 'Saga'`); n != 1 {
+		t.Errorf("series named Saga: %d", n)
+	}
+}
+
 func TestManagerSeriesScanWaitsForOtherScans(t *testing.T) {
 	e := newEnv(t, library.KindManga)
 	e.write("Saga/Saga v01.cbz", volume(1))

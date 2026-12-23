@@ -39,7 +39,7 @@ export function SeriesHero({ series, books, read, toggle, back, shelf, actions, 
   const percent = total > 0 ? Math.round((read / total) * 100) : 0
   const status = series.status ? t(`metadata.edit.option.status.${series.status}`) : ''
   const chips = [series.year ? String(series.year) : '', series.publisher ?? '', ...(series.genres ?? [])].filter(Boolean)
-  const meta = [series.author && series.author_id ? <AuthorLink key="a" id={series.author_id} name={series.author} display={series.author} /> : series.author, t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
+  const meta = [series.author && series.author_id ? <AuthorLink key="a" id={series.author_id} name={series.author} display={series.author} /> : series.author, series.book_count > 0 && t('library.volumes', { count: series.book_count }), read > 0 && t('library.readCount', { count: read })]
     .filter(Boolean)
     .map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>)
   return (

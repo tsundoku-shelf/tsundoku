@@ -270,6 +270,7 @@ func (o *opdsAPI) library(r *http.Request, v opdsVer) (*opdsFeed, error) {
 		path: fmt.Sprintf("%s/libraries/%d", b, id), up: b + "/libraries", paged: true, page: page}
 	u := currentUser(r)
 	sv, sargs := seriesVisible(u)
+	sv += opdsHasBooks
 	if err := o.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series s WHERE s.library_id = ? AND `+sv,
 		append([]any{id}, sargs...)...).Scan(&f.total); err != nil {
 		return nil, err
@@ -301,6 +302,9 @@ func (o *opdsAPI) library(r *http.Request, v opdsVer) (*opdsFeed, error) {
 	f.navs = append(f.navs, navs...)
 	return f, nil
 }
+
+// opdsHasBooks leaves series without books (wanted through the requests) out of the series lists.
+const opdsHasBooks = ` AND EXISTS (SELECT 1 FROM books hb WHERE hb.series_id = s.id)`
 
 func scanSeriesNavs(rows *sql.Rows, base string) ([]opdsNav, error) {
 	var out []opdsNav
@@ -443,7 +447,7 @@ func (o *opdsAPI) search(r *http.Request, v opdsVer) (*opdsFeed, error) {
 
 	sv, sargs := seriesVisible(u)
 	swhere := ` FROM series s LEFT JOIN authors a ON a.id = s.author_id
-		WHERE (s.title LIKE ? ESCAPE '\' OR s.original_title LIKE ? ESCAPE '\') AND ` + sv
+		WHERE (s.title LIKE ? ESCAPE '\' OR s.original_title LIKE ? ESCAPE '\') AND ` + sv + opdsHasBooks
 	sa := append([]any{like, like}, sargs...)
 	var nSeries int
 	if err := o.db.QueryRowContext(r.Context(), `SELECT COUNT(*)`+swhere, sa...).Scan(&nSeries); err != nil {

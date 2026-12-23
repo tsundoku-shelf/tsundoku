@@ -49,7 +49,7 @@
 .req-hit .chip { height: 28px; }
 
 /* Grouped results: filter row, sections, author and series cards */
-.req-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.req-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
 .req-filter .seg { max-width: 100%; overflow-x: auto; }
 .req-author-chip { cursor: pointer; gap: 6px; }
 .req-groups { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
@@ -73,6 +73,38 @@
 .req-series-head { width: 100%; max-width: 420px; flex: none; }
 .req-editions-btn { min-height: 28px; font-size: 12.5px; }
 .req-editions { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+
+/* A series hit: two more covers peek out behind the first */
+.req-stack { position: relative; isolation: isolate; align-self: start; margin: 0 6px 6px 0; width: 66px; }
+.req-stack .req-hit-cover.thumb { display: block; position: relative; width: 66px; height: 99px; }
+.req-stack::before, .req-stack::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--surface-2); border: var(--ui-line); border-radius: var(--ui-chip-radius); }
+.req-stack::before { translate: 6px 6px; }
+.req-stack::after { translate: 3px 3px; }
+.req-hit-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Collected editions, folded away at the end of the results */
+.req-collected > p { margin: 0 0 12px; }
+
+/* Sheet of a series: head, volumes with checkboxes, options */
+.req-series-title { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+.req-series-title .chip { height: 28px; min-height: 0; cursor: default; }
+.req-vols-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.req-vols-bar .btn { height: 38px; font-size: 13px; }
+.req-vols-count { margin-left: auto; font-size: 13px; color: var(--muted); }
+.req-vols { list-style: none; margin: 0; padding: 0; min-width: 0; }
+/* Rows off screen are not laid out, so hundreds of issues stay quick. */
+.req-vols > li { border-bottom: var(--ui-line); content-visibility: auto; contain-intrinsic-size: auto 45px; }
+.req-vol { display: grid; grid-template-columns: 22px minmax(2ch, max-content) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px; font-size: 14px; cursor: pointer; }
+.req-vol.off { color: var(--muted); cursor: default; }
+.req-vol-no { font-weight: 600; font-variant-numeric: tabular-nums; }
+.req-vol-title { min-width: 0; overflow-wrap: anywhere; }
+.req-vol-date { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.req-series-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px 16px; }
+.req-series-field { display: grid; align-content: start; gap: 6px; min-width: 0; font-size: 13.5px; font-weight: 600; }
+.req-series-total { max-width: 140px; }
+.req-series-watch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.req-series-watch > span { display: grid; gap: 2px; min-width: 0; }
+.req-series-submit { flex: 1; min-width: 0; height: auto; min-height: 44px; padding-block: 8px; white-space: normal; line-height: 1.25; }
 
 /* The list: tabs, then rows with a fixed action column */
 .req-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -259,6 +291,12 @@
   .req-search .seg { flex: 1 1 100%; display: grid; }
   .req-search .seg > button { height: 40px; padding: 0 4px; }
   .req-go { flex: 1 0 100%; height: 48px; }
+  /* Six filters of very different length: each as wide as its label (and scrolling if need be). The sliding
+     indicator of .seg needs equal columns, so the chosen button is filled itself. */
+  .req-filter .seg { grid-auto-columns: auto; }
+  .req-filter .seg::before { display: none; }
+  .req-filter .seg.seg > button { padding: 0 6px; letter-spacing: 0.02em; font-size: 12px; }
+  .req-filter .seg.seg > button[aria-pressed='true'] { background: var(--seg-active-bg); box-shadow: var(--seg-shadow); }
   .req-tabs { align-self: stretch; display: grid; grid-auto-columns: minmax(0, 1fr); }
   .req-tabs.seg > button { height: 40px; padding: 0 4px; font-size: 12px; letter-spacing: 0.02em; }
   /* Small counts so four tabs fit a phone; zeros are not shown at all. */

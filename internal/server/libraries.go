@@ -78,6 +78,8 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/books/continue", a.continueBooks)
 	r.Get("/books/spotlight", a.spotlight)
 	r.Get("/books/new-volumes", a.newVolumes)
+	r.Get("/books/next", a.nextBooks)
+	r.Get("/books/by-author", a.booksByAuthor)
 	r.Get("/books/{id}", a.getBook)
 	r.Get("/books/{id}/cover", a.bookCover)
 }

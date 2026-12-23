@@ -7,7 +7,7 @@ type SeriesData = { series: unknown; books: Book[] }
 
 /** Same keys the reader invalidates on exit: everything that shows progress. */
 export function refresh(qc: QueryClient) {
-  for (const key of ['books', 'series', 'book', 'library', 'spotlight', 'author']) void qc.invalidateQueries({ queryKey: [key] })
+  for (const key of ['books', 'series', 'book', 'library', 'spotlight', 'author', 'reading', 'home']) void qc.invalidateQueries({ queryKey: [key] })
 }
 
 /** The shelf lists of the libraries (not their author lists): queryKey ['library', id, 'all', ...]. */

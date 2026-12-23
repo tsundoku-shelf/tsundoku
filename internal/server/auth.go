@@ -304,13 +304,19 @@ func (a *authAPI) me(w http.ResponseWriter, r *http.Request) {
 // themePattern is the shape of a theme id; the server does not know which themes exist.
 var themePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
+// sectionPattern is the shape of a home page section id; the server does not know which exist.
+var sectionPattern = regexp.MustCompile(`^[a-z][a-z-]{0,31}$`)
+
+const maxHiddenSections = 32
+
 // updateMe changes the fields of the signed-in user's profile that are present in the body.
 func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		DisplayName *string `json:"display_name"`
-		Theme       *string `json:"theme"`
-		ColorMode   *string `json:"color_mode"` // "system", "light" or "dark"
-		Avatar      *string `json:"avatar"`     // "" or a built-in motif; uploads go to POST /auth/me/avatar
+		DisplayName *string   `json:"display_name"`
+		Theme       *string   `json:"theme"`
+		ColorMode   *string   `json:"color_mode"`  // "system", "light" or "dark"
+		Avatar      *string   `json:"avatar"`      // "" or a built-in motif; uploads go to POST /auth/me/avatar
+		HomeHidden  *[]string `json:"home_hidden"` // replaces the hidden home page sections
 	}
 	if !decode(w, r, &in) {
 		return
@@ -331,7 +337,27 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid avatar")
 		return
 	}
+	var hidden []string
+	if in.HomeHidden != nil {
+		valid := len(*in.HomeHidden) <= maxHiddenSections
+		for _, id := range *in.HomeHidden {
+			valid = valid && sectionPattern.MatchString(id)
+			if !slices.Contains(hidden, id) {
+				hidden = append(hidden, id)
+			}
+		}
+		if !valid {
+			writeError(w, http.StatusBadRequest, "invalid home_hidden")
+			return
+		}
+	}
 	u := currentUser(r)
+	if in.HomeHidden != nil {
+		if err := a.store.SetHomeHidden(r.Context(), u.ID, hidden); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
 	if in.Avatar != nil {
 		if err := a.store.SetAvatar(r.Context(), u.ID, *in.Avatar); err != nil {
 			serverError(w, err)

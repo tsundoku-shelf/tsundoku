@@ -312,6 +312,9 @@ func TestOPDSLibraryPagination(t *testing.T) {
 	e := newOPDSEnv(t)
 	for i := 0; i < 120; i++ {
 		e.exec(`INSERT INTO series (library_id, title) VALUES (2, ?)`, fmt.Sprintf("S%03d", i))
+		// Series without books are not listed.
+		e.exec(`INSERT INTO books (library_id, series_id, path, format, title, size_bytes)
+			SELECT 2, id, ?, 'epub', title, 1 FROM series WHERE title = ?`, fmt.Sprintf("/s/%d.epub", i), fmt.Sprintf("S%03d", i))
 	}
 	f := e.atom("admin", "/opds/v1.2/libraries/2")
 	if len(f.Entries) != 51 || f.Entries[0].Title != "Books without series" || f.Entries[1].Title != "S000" {

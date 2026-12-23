@@ -17,12 +17,16 @@ Bibliothek auf dem Handy".
 
 ## Home
 
-1. Greeting with a one-line summary (open books, unread count).
-2. **Continue reading**: cards scrolled sideways with snapping, each with cover, type, title,
-   author, position (chapter or page) and a progress bar.
-3. **New on the shelf**: covers on a shelf board, scrolled sideways, with a link to the library.
-4. **In progress**: one card for running requests (count, current item, percent) that opens the
-   Requests tab.
+One column, in the same order as on larger screens: first the main column, then the side cards.
+A section with nothing to show is left out.
+
+1. Greeting with a one-line summary and the **Customise** button, which opens a bottom sheet.
+2. **Continue reading** and **Up next**: cards below each other, each with cover, title, author and
+   series, plus a progress bar or the volume number.
+3. **New on the shelf** and **More by** an author: one row of covers on a shelf board, as many as fit.
+4. **Almost complete** (librarians and admins): compact cards below each other.
+5. Side cards: **Pulled from the pile**, **On the way**, **Coming soon**, **New in your series** and
+   **Your reading year**.
 
 ## Library
 

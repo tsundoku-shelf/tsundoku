@@ -114,6 +114,12 @@ type hitJSON struct {
 	Sources    []metadata.ProviderRef `json:"sources"`
 	InLibrary  bool                   `json:"in_library"`
 	Requested  bool                   `json:"requested"`
+	Kind       string                 `json:"kind"`    // "series" or "book"
+	Volumes    int                    `json:"volumes"` // of a series; 0 unknown
+	Status     string                 `json:"status"`
+	Collection bool                   `json:"collection"` // omnibus, box set ...
+	SeriesID   *int64                 `json:"series_id"`  // series hits: the series in a library
+	Refs       []metadata.EntryRef    `json:"refs"`       // series hits: for GET and POST /requests/series
 }
 
 // editionJSON is one provider's entry of a hit that was merged from several.
@@ -141,46 +147,66 @@ func (a *requestsAPI) search(w http.ResponseWriter, r *http.Request) {
 		}
 		types = []metadata.MediaType{metadata.MediaType(t)}
 	}
-	results := make([]*metadata.LookupResult, len(types))
-	errs := make([]error, len(types))
+	ctx := metadata.WithLanguage(r.Context(), q.Get("lang"))
+	// One lookup per type, and one for the series of books (manga and comic hits are series already).
+	type lookup struct {
+		mt     metadata.MediaType
+		series bool
+		res    *metadata.LookupResult
+		err    error
+	}
+	var lookups []*lookup
+	for _, mt := range types {
+		if mt == metadata.MediaBook {
+			lookups = append(lookups, &lookup{mt: mt, series: true})
+		}
+		lookups = append(lookups, &lookup{mt: mt})
+	}
 	var wg sync.WaitGroup
-	for i, mt := range types {
+	for _, l := range lookups {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			results[i], errs[i] = a.meta.Lookup(r.Context(), mt, q.Get("q"))
+			if l.series {
+				l.res, l.err = a.meta.LookupSeries(ctx, l.mt, q.Get("q"))
+			} else {
+				l.res, l.err = a.meta.Lookup(ctx, l.mt, q.Get("q"))
+			}
 		}()
 	}
 	wg.Wait()
 	var hits []metadata.Hit
-	providers := 0
 	failed := []string{}
-	for i := range types {
-		if errs[i] != nil {
-			metadataError(w, errs[i])
+	asked := map[[2]string]bool{} // media type and provider name
+	for _, l := range lookups {
+		if l.err != nil {
+			metadataError(w, l.err)
 			return
 		}
-		hits = append(hits, results[i].Hits...)
-		providers += results[i].Providers
-		for _, f := range results[i].Failed {
+		hits = append(hits, l.res.Hits...)
+		for _, name := range l.res.Asked {
+			asked[[2]string{string(l.mt), name}] = true
+		}
+		for _, f := range l.res.Failed {
 			if !slices.Contains(failed, f) {
 				failed = append(failed, f)
 			}
 		}
 	}
+	providers := len(asked)
 	if len(types) > 1 {
-		// The same work may be found as a book and as a manga or comic.
+		// The same work may be found under several types.
 		hits = metadata.MergeHits(hits)
-		slices.SortStableFunc(hits, func(x, y metadata.Hit) int {
-			switch {
-			case x.Score > y.Score:
-				return -1
-			case x.Score < y.Score:
-				return 1
-			}
-			return 0
-		})
 	}
+	slices.SortStableFunc(hits, func(x, y metadata.Hit) int {
+		switch {
+		case x.Score > y.Score:
+			return -1
+		case x.Score < y.Score:
+			return 1
+		}
+		return 0
+	})
 	items, err := a.hitViews(r.Context(), u, hits)
 	if err != nil {
 		serverError(w, err)
@@ -201,8 +227,14 @@ func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadat
 		}
 		out[i] = hitJSON{Key: h.Provider + ":" + h.ExternalID, MediaType: h.MediaType, Provider: h.Provider, ProviderID: h.ExternalID,
 			Title: h.Title, Author: strings.Join(firstN(h.Authors, 3), ", "), Authors: append([]string{}, firstN(h.Authors, 3)...), Year: h.Year, ISBN: isbn, Summary: h.Summary,
-			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, CoverSig: a.coverSig(h.MediaType, h.Provider, h.CoverURL), Sources: h.Sources, Editions: []editionJSON{}}
-		if h.MediaType == metadata.MediaBook {
+			Cover: a.coverURL(h.MediaType, h.Provider, h.CoverURL), CoverURL: h.CoverURL, CoverSig: a.coverSig(h.MediaType, h.Provider, h.CoverURL), Sources: h.Sources, Editions: []editionJSON{},
+			Kind: h.Kind, Collection: h.Collection, Status: h.Status, Refs: []metadata.EntryRef{}}
+		if h.Kind == metadata.KindSeries {
+			// Unique beside a book hit with the same ID.
+			out[i].Key, out[i].Volumes = "series:"+out[i].Key, h.SeriesCount
+			out[i].Refs = append(out[i].Refs, firstRefs(h.Refs, metadata.MaxSeriesRefs)...)
+		}
+		if h.MediaType == metadata.MediaBook && h.Kind != metadata.KindSeries {
 			if p := metadata.ParseTitle(h.Title); p.Volume != nil && p.Title != "" {
 				out[i].Series, out[i].Volume = p.Title, p.Volume
 			}
@@ -225,10 +257,30 @@ func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadat
 	if err != nil {
 		return nil, err
 	}
-	for i := range out {
+	var wants []seriesWant
+	var series []int
+	for i, h := range hits {
 		out[i].InLibrary = lib[i]
+		if h.Kind == metadata.KindSeries {
+			want := seriesWant{mt: h.MediaType, title: h.Title, authors: h.Authors}
+			for _, ref := range h.Refs {
+				want.ids = append(want.ids, [2]string{ref.Provider, ref.ID})
+			}
+			wants, series = append(wants, want), append(series, i)
+		}
+	}
+	found, err := a.findSeries(ctx, u, wants)
+	if err != nil {
+		return nil, err
+	}
+	for j, i := range series {
+		out[i].SeriesID, out[i].InLibrary = found[j], found[j] != nil
 	}
 	return out, nil
+}
+
+func firstRefs(refs []metadata.EntryRef, n int) []metadata.EntryRef {
+	return refs[:min(len(refs), n)]
 }
 
 func firstN(s []string, n int) []string {
@@ -237,6 +289,9 @@ func firstN(s []string, n int) []string {
 	}
 	return s
 }
+
+// hasBooksOrPlain leaves out wanted series that have no book yet: they are not a copy of a book.
+const hasBooksOrPlain = `(s.wanted = 0 OR EXISTS (SELECT 1 FROM books wb WHERE wb.series_id = s.id))`
 
 // inLibrary tells for each hit whether the library the user may see has it already: by ISBN, by the
 // provider's ID, else by normalized title and author. Libraries and age limits apply, so a title of
@@ -293,7 +348,7 @@ func (a *requestsAPI) inLibrary(ctx context.Context, u *auth.User, hits []metada
 		table, col, cond string
 		args             []any
 	}{
-		{"series_provider_ids", "series_id", `SELECT p.provider, p.value FROM series_provider_ids p JOIN series s ON s.id = p.series_id WHERE (` + sv + `) AND (`, sa},
+		{"series_provider_ids", "series_id", `SELECT p.provider, p.value FROM series_provider_ids p JOIN series s ON s.id = p.series_id WHERE (` + sv + `) AND ` + hasBooksOrPlain + ` AND (`, sa},
 		{"book_provider_ids", "book_id", `SELECT p.provider, p.value FROM book_provider_ids p JOIN books b ON b.id = p.book_id WHERE (` + bv + `) AND (`, ba},
 	} {
 		args := append([]any{}, q.args...)
@@ -333,7 +388,7 @@ func (a *requestsAPI) inLibrary(ctx context.Context, u *auth.User, hits []metada
 		{`SELECT l.kind, s.title, COALESCE(group_concat(a.name, '|'), '')
 			FROM series s JOIN libraries l ON l.id = s.library_id
 			LEFT JOIN series_authors sa ON sa.series_id = s.id LEFT JOIN authors a ON a.id = sa.author_id
-			WHERE (` + sv + `) GROUP BY s.id`, sa},
+			WHERE (` + sv + `) AND ` + hasBooksOrPlain + ` GROUP BY s.id`, sa},
 		{`SELECT l.kind, b.title, COALESCE(group_concat(a.name, '|'), '')
 			FROM books b JOIN libraries l ON l.id = b.library_id
 			LEFT JOIN book_authors ba ON ba.book_id = b.id LEFT JOIN authors a ON a.id = ba.author_id

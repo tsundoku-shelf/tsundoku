@@ -20,12 +20,20 @@ If you do not have an account yet, ask the admin of your server.
 
 ## The home page
 
-After signing in you land on **Home**. It greets you and shows how many volumes are on your shelves, then:
+After signing in you land on **Home**. It greets you and shows how many volumes are on your shelves. Below are these sections. A section with nothing to show stays out of the way.
 
-- **Continue reading**: the books you started, with cover, title and a progress bar. Select one to jump back in.
-- **New on the shelf**: the latest additions, with a link **Go to library**.
-- **Pulled from the pile**: a book from your shelves that is still waiting. **Draw another** picks a different one.
-- **New in your series**: volumes that arrived later in a series, with a button to read them right away.
+- **Continue reading**: the books you started, with cover, title and a progress bar. Select one to jump back in. The **Details** button (an i in a circle) on its right opens the book's details instead.
+- **Up next**: the next volume of series whose last volume you finished. The cards work like those of **Continue reading**.
+- **New on the shelf**: the latest additions, with a link **Go to library**. Selecting a cover opens the book's details.
+- **More by** an author: other books of one author. A cover opens the book's details, **View author** opens the author's page.
+- **Almost complete**: series that are only a few volumes short. You see how many you have and which are missing. A card opens the series. Only librarians and admins see this section.
+- **Pulled from the pile**: a book from your shelves that is still waiting. **Draw another** picks a different one. Selecting the book shows its details, or its series. The read button opens the reader.
+- **On the way**: up to four requests that are being searched, downloaded or imported, with a link to all requests.
+- **Coming soon**: announced volumes of your series, with their release date.
+- **New in your series**: volumes that arrived later in a series. Selecting one shows its details, and a button reads it right away.
+- **Your reading year**: the volumes you finished this year, your reading days and one bar per month. It counts volumes finished in the reader or on a Kobo. Marking a whole series as read does not count.
+
+To choose what you see, select **Customise** below the greeting. Switch sections on or off. The choice is saved to your account at once.
 
 If you see "No libraries have been shared with you yet", ask an admin to give you access.
 

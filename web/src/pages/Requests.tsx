@@ -16,11 +16,11 @@ import {
   formatDuration,
   formatSize,
   formatSpeed,
-  isMoving,
   relativeTime,
   repeatBody,
   requestBody,
   requestsKey,
+  requestsRefetchInterval,
   type ClientStatus,
   type DownloadsStatus,
   type Hit,
@@ -36,6 +36,7 @@ import {
   watchedKey,
 } from '../requests'
 import { errorText } from './errors'
+import { SeriesRequestSheet } from './SeriesRequestSheet'
 import { useBackClose } from '../components/useBackClose'
 
 type TypeChoice = 'all' | RequestKind
@@ -185,10 +186,10 @@ function authorsOf(hits: Hit[], q: string): AuthorEntry[] {
 type SeriesEntry = { key: string; name: string; hits: Hit[] }
 
 /** Book hits that are volumes of a series, grouped; a series needs two volumes to get a card. */
-function seriesOf(books: Hit[]): { series: SeriesEntry[]; rest: Hit[] } {
+function seriesOf(books: Hit[], covered: Set<string>): { series: SeriesEntry[]; rest: Hit[] } {
   const map = new Map<string, SeriesEntry>()
   for (const h of books) {
-    if (!h.series) continue
+    if (!h.series || covered.has(fold(h.series))) continue
     const key = fold(h.series)
     const e = map.get(key) ?? { key, name: h.series, hits: [] }
     e.hits.push(h)
@@ -201,12 +202,16 @@ function seriesOf(books: Hit[]): { series: SeriesEntry[]; rest: Hit[] } {
 }
 
 function Results({ search, onClose }: { search: { q: string; type: TypeChoice }; onClose: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language.slice(0, 2)
+  const searchKey = ['requests', 'search', search.q, search.type, lang]
+  // The series whose volumes are being chosen; kept here so a new search answer cannot close the sheet.
+  const [choosing, setChoosing] = useState<Hit | null>(null)
   const [group, setGroup] = useState<GroupChoice>('all')
   const [author, setAuthor] = useState<AuthorEntry | null>(null)
   const q = useQuery({
-    queryKey: ['requests', 'search', search.q, search.type],
-    queryFn: () => api<SearchResult>('GET', `/requests/search?q=${encodeURIComponent(search.q)}&type=${search.type}`),
+    queryKey: searchKey,
+    queryFn: () => api<SearchResult>('GET', `/requests/search?q=${encodeURIComponent(search.q)}&type=${search.type}&lang=${lang}`),
     staleTime: 60_000,
     retry: false,
   })
@@ -214,23 +219,34 @@ function Results({ search, onClose }: { search: { q: string; type: TypeChoice };
   const all = data?.items ?? []
   const hits = author ? all.filter((h) => (h.authors ?? []).some((n) => authorKey(n) === author.key)) : all
   const authors = author ? [] : authorsOf(all, search.q)
-  const { series, rest } = seriesOf(hits.filter((h) => h.media_type === 'book'))
+  // Collected editions stand apart at the end: single volumes are preferred.
+  const single = hits.filter((h) => !h.collection)
+  const collected = hits.filter((h) => h.collection)
+  const bookSeries = single.filter((h) => h.media_type === 'book' && h.kind === 'series')
+  const { series, rest } = seriesOf(
+    single.filter((h) => h.media_type === 'book' && h.kind !== 'series'),
+    new Set(bookSeries.map((h) => fold(h.title))),
+  )
+  const manga = single.filter((h) => h.media_type === 'manga')
+  const comics = single.filter((h) => h.media_type === 'comic')
   const sections: { id: Group; count: number }[] = [
     { id: 'authors', count: authors.length },
-    { id: 'series', count: series.length },
+    { id: 'series', count: bookSeries.length + series.length },
     { id: 'books', count: rest.length },
-    { id: 'manga', count: hits.filter((h) => h.media_type === 'manga').length },
-    { id: 'comics', count: hits.filter((h) => h.media_type === 'comic').length },
+    { id: 'manga', count: manga.length },
+    { id: 'comics', count: comics.length },
   ]
   const present = sections.filter((x) => x.count > 0)
   const options: GroupChoice[] = ['all', ...present.map((x) => x.id)]
   const active = options.includes(group) ? group : 'all'
   const show = (g: Group) => (active === 'all' || active === g) && present.some((x) => x.id === g)
+  const groupOf = (h: Hit): Group => (h.media_type === 'manga' ? 'manga' : h.media_type === 'comic' ? 'comics' : h.kind === 'series' ? 'series' : 'books')
+  const collectedShown = active === 'all' ? collected : collected.filter((h) => groupOf(h) === active)
   const grid = (list: Hit[]) => (
     <ul className="req-hits">
       {list.map((h) => (
         <li key={`${h.media_type}:${h.key}`}>
-          <HitCard hit={h} search={search} />
+          {h.kind === 'series' ? <SeriesHitCard hit={h} onChoose={() => setChoosing(h)} /> : <HitCard hit={h} searchKey={searchKey} />}
         </li>
       ))}
     </ul>
@@ -309,11 +325,14 @@ function Results({ search, onClose }: { search: { q: string; type: TypeChoice };
           {show('series') && (
             <div className="req-group">
               {heading('series')}
-              <div className="req-series-list">
-                {series.map((e) => (
-                  <SeriesCard key={e.key} entry={e} render={grid} />
-                ))}
-              </div>
+              {bookSeries.length > 0 && grid(bookSeries)}
+              {series.length > 0 && (
+                <div className="req-series-list">
+                  {series.map((e) => (
+                    <SeriesCard key={e.key} entry={e} render={grid} />
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {show('books') && (
@@ -325,17 +344,29 @@ function Results({ search, onClose }: { search: { q: string; type: TypeChoice };
           {show('manga') && (
             <div className="req-group">
               {heading('manga')}
-              {grid(hits.filter((h) => h.media_type === 'manga'))}
+              {grid(manga)}
             </div>
           )}
           {show('comics') && (
             <div className="req-group">
               {heading('comics')}
-              {grid(hits.filter((h) => h.media_type === 'comic'))}
+              {grid(comics)}
             </div>
+          )}
+          {collectedShown.length > 0 && (
+            // With nothing but collections they are shown right away.
+            <details key={single.length === 0 ? 'open' : 'closed'} className="req-rel-rejected req-collected" open={single.length === 0 || undefined}>
+              <summary>
+                <Chevron />
+                {t('req.series.collected', { count: collectedShown.length })}
+              </summary>
+              <p className="muted small">{t('req.series.collectedHint')}</p>
+              {grid(collectedShown)}
+            </details>
           )}
         </div>
       )}
+      {choosing && <SeriesRequestSheet hit={choosing} onClose={() => setChoosing(null)} />}
     </section>
   )
 }
@@ -360,7 +391,50 @@ function SeriesCard({ entry, render }: { entry: SeriesEntry; render: (hits: Hit[
   )
 }
 
-function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeChoice } }) {
+/** A series found by the search: a small stack of covers; its volumes are chosen in a sheet. */
+function SeriesHitCard({ hit, onChoose }: { hit: Hit; onChoose: () => void }) {
+  const { t } = useTranslation()
+  const meta = [
+    t(`kinds.${hit.media_type}`),
+    hit.author,
+    hit.year || null,
+    hit.volumes > 0 ? t('req.group.volumes', { count: hit.volumes }) : null,
+    hit.status ? t(`metadata.edit.option.status.${hit.status}`) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <article className="req-hit">
+      <span className="req-stack">
+        <span className="thumb req-hit-cover">
+          <Cover src={hit.cover} title={hit.title} placeholder />
+        </span>
+      </span>
+      <div className="req-hit-body">
+        <h3 className="req-title">{hit.title}</h3>
+        <span className="req-meta">{meta}</span>
+        {hit.sources.length > 0 && <span className="req-meta small">{hit.sources.map((s) => s.name).join(', ')}</span>}
+        <span className="req-hit-act">
+          {hit.series_id ? (
+            <>
+              <span className="chip ok">{t('req.series.exists')}</span>
+              <Link to={`/series/${hit.series_id}`} className="btn">
+                {t('req.series.open')}
+              </Link>
+            </>
+          ) : (
+            <button type="button" className="btn primary" onClick={onChoose}>
+              <Svg d={PATH.list} />
+              {t('req.series.choose')}
+            </button>
+          )}
+        </span>
+      </div>
+    </article>
+  )
+}
+
+function HitCard({ hit, searchKey }: { hit: Hit; searchKey: string[] }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [showEditions, setShowEditions] = useState(false)
@@ -368,7 +442,7 @@ function HitCard({ hit, search }: { hit: Hit; search: { q: string; type: TypeCho
     mutationFn: () => api<{ request: RequestItem; created: boolean }>('POST', '/requests', requestBody(hit)),
     onSuccess: () => {
       // Mark the hit as requested without asking the providers again.
-      qc.setQueryData<SearchResult>(['requests', 'search', search.q, search.type], (old) => old && { ...old, items: old.items.map((x) => (x.key === hit.key && x.media_type === hit.media_type ? { ...x, requested: true } : x)) })
+      qc.setQueryData<SearchResult>(searchKey, (old) => old && { ...old, items: old.items.map((x) => (x.key === hit.key && x.media_type === hit.media_type ? { ...x, requested: true } : x)) })
       qc.invalidateQueries({ queryKey: requestsKey })
     },
   })
@@ -422,8 +496,7 @@ function RequestsList({ staff, admin }: { staff: boolean; admin: boolean }) {
   const q = useQuery({
     queryKey: [...requestsKey, filter],
     queryFn: () => api<RequestList>('GET', `/requests?filter=${filter}`),
-    // Quicker while something is on the move; TanStack Query does not poll in a hidden tab.
-    refetchInterval: (query) => (query.state.data?.items.some((i) => isMoving(i.status)) ? 5_000 : 15_000),
+    refetchInterval: (query) => requestsRefetchInterval(query.state.data),
   })
   const counts = q.data?.counts
   const tabs: RequestFilter[] = staff ? ['open', 'pending', 'done', 'failed'] : ['open', 'done', 'failed']
@@ -940,11 +1013,21 @@ const REASONS: [string, string][] = [
   ['too small', 'small'],
   ['too large', 'large'],
   ['another volume', 'volume'],
+  ['collected edition', 'collection'],
   ['format', 'format'],
   ['unknown protocol', 'protocol'],
 ]
 
 const reasonText = (t: TFunction, why: string) => t(`req.releases.reason.${REASONS.find(([p]) => why.startsWith(p))?.[1] ?? 'other'}`)
+
+/** Marks a disclosure; turns when it opens. */
+function Chevron() {
+  return (
+    <svg className="req-rel-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  )
+}
 
 /** The releases the indexers have for a request, best first; the librarian or admin picks one. */
 function ReleaseSheet({ item, admin, onClose, onDone }: { item: RequestItem; admin: boolean; onClose: () => void; onDone: () => void }) {
@@ -1073,9 +1156,7 @@ function ReleaseSheet({ item, admin, onClose, onDone }: { item: RequestItem; adm
           {bad.length > 0 && (
             <details className="req-rel-rejected">
               <summary>
-                <svg className="req-rel-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
+                <Chevron />
                 {t('req.releases.rejected', { count: bad.length })}
               </summary>
               <ul className="req-rels">

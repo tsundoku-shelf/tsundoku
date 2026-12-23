@@ -88,6 +88,7 @@
     "counts": "{{series}} Serien, {{books}} Bände",
     "summary_one": "{{count}} Band im Regal.",
     "summary_other": "{{count}} Bände im Regal.",
+    "details": "Details",
     "continue": "Weiterlesen",
     "new": "Neu im Regal",
     "toLibrary": "Zur Bibliothek",
@@ -102,6 +103,88 @@
     "newVolumes": {
       "title": "Neu in deinen Serien",
       "volume": "{{series}}, Band {{number}}"
+    },
+    "next": {
+      "title": "Als Nächstes",
+      "volume": "Band {{number}}"
+    },
+    "author": {
+      "title": "Mehr von {{name}}",
+      "link": "Zum Autor"
+    },
+    "almost": {
+      "title": "Fast geschafft",
+      "have_one": "{{have}} von {{count}} Band",
+      "have_other": "{{have}} von {{count}} Bänden",
+      "missing_one": "Es fehlt Band {{list}}",
+      "missing_other": "Es fehlen Band {{list}}"
+    },
+    "requests": {
+      "title": "Unterwegs",
+      "all": "Alle Requests"
+    },
+    "upcoming": {
+      "title": "Erscheint bald",
+      "volume": "Band {{number}}"
+    },
+    "year": {
+      "title": "Dein Lesejahr",
+      "finished_one": "Band dieses Jahr beendet",
+      "finished_other": "Bände dieses Jahr beendet",
+      "streak": "Lesetage in Folge",
+      "best": "Rekord: {{value}}",
+      "days": "Lesetage {{year}}",
+      "month_one": "{{month}}: {{count}} Band",
+      "month_other": "{{month}}: {{count}} Bände",
+      "chart": "Beendete Bände pro Monat, {{year}}"
+    },
+    "customise": {
+      "button": "Anpassen",
+      "title": "Startseite anpassen",
+      "failed": "Das konnte nicht gespeichert werden. Versuch es noch einmal.",
+      "allHidden": "Alle Bereiche sind ausgeblendet. Über „Anpassen“ holst du sie zurück.",
+      "sections": {
+        "continue": {
+          "name": "Weiterlesen",
+          "hint": "Bücher, die du angefangen hast."
+        },
+        "next": {
+          "name": "Als Nächstes",
+          "hint": "Der nächste Band deiner Serien."
+        },
+        "new": {
+          "name": "Neu im Regal",
+          "hint": "Die neuesten Zugänge."
+        },
+        "author": {
+          "name": "Mehr vom Autor",
+          "hint": "Weitere Bücher eines Autors."
+        },
+        "almost": {
+          "name": "Fast geschafft",
+          "hint": "Serien, denen nur wenig fehlt."
+        },
+        "spotlight": {
+          "name": "Vom Stapel gezogen",
+          "hint": "Ein Buch, das noch wartet."
+        },
+        "requests": {
+          "name": "Unterwegs",
+          "hint": "Requests, an denen gerade gearbeitet wird."
+        },
+        "upcoming": {
+          "name": "Erscheint bald",
+          "hint": "Angekündigte Bände."
+        },
+        "newvolumes": {
+          "name": "Neu in deinen Serien",
+          "hint": "Bände, die dazugekommen sind."
+        },
+        "year": {
+          "name": "Dein Lesejahr",
+          "hint": "Beendete Bände und Lesetage."
+        }
+      }
     }
   },
   "searching": {
@@ -557,6 +640,9 @@
     },
     "pageCount_one": "{{count}} Seite",
     "pageCount_other": "{{count}} Seiten",
+    "removeSeries": "Serie entfernen",
+    "removeSeriesAsk": "Serie entfernen? Offene Anfragen dazu werden abgebrochen.",
+    "noVolumesYet": "Noch leer",
     "pageCountEstimate_one": "ca. {{count}} Seite",
     "pageCountEstimate_other": "ca. {{count}} Seiten"
   },
@@ -1221,7 +1307,8 @@
         "noVolume": "Keine Bandnummer im Namen",
         "bigEbook": "Für ein E-Book ungewöhnlich groß",
         "low": "Wertung zu niedrig",
-        "other": "Nicht geeignet"
+        "other": "Nicht geeignet",
+        "collection": "Gesamtausgabe"
       },
       "lang": {
         "de": "Deutsch",
@@ -1338,6 +1425,47 @@
       "noClient": "Schalte in den Download-Einstellungen einen Download-Client für diese Art von Release ein (Torrent oder Usenet).",
       "noClientAsk": "Bitte frag einen Admin, einen Download-Client für diese Art von Release einzuschalten.",
       "unreachableTitle": "Indexer nicht erreichbar"
+    },
+    "series": {
+      "choose": "Bände wählen",
+      "open": "Zur Serie",
+      "exists": "Schon angelegt",
+      "collected_one": "Gesamtausgaben und Sammelbände ({{count}})",
+      "collected_other": "Gesamtausgaben und Sammelbände ({{count}})",
+      "collectedHint": "Einzelne Bände werden bevorzugt.",
+      "loading": "Serie wird geladen …",
+      "failed": "Keine Antwort von: {{names}}.",
+      "volumes": "Bände",
+      "all": "Alle",
+      "none": "Keine",
+      "selected_one": "{{count}} Band ausgewählt",
+      "selected_other": "{{count}} Bände ausgewählt",
+      "pickHint": "Die Serie ist lang, darum ist noch nichts ausgewählt.",
+      "tooMany": "Du kannst höchstens {{max}} Bände auf einmal anfragen. Den Rest fragst du später auf der Serienseite an.",
+      "allCapped": "„Alle“ wählt die ersten {{max}} Bände. Den Rest fragst du später auf der Serienseite an.",
+      "total": "Wie viele Bände hat die Serie?",
+      "noVolumes": "Zu dieser Serie sind noch keine Bände bekannt.",
+      "library": "Bibliothek",
+      "chooseLibrary": "Bibliothek wählen",
+      "noLibraryTitle": "Keine verwaltete Bibliothek",
+      "noLibrary": "Für diese Art von Büchern gibt es keine verwaltete Bibliothek, darum kann die Serie nicht angelegt werden.",
+      "language": "Sprache",
+      "any": "Egal",
+      "create_one": "Serie anlegen und {{count}} Band anfragen",
+      "create_other": "Serie anlegen und {{count}} Bände anfragen",
+      "createOnly": "Nur Serie anlegen",
+      "pending": "Deine Anfrage wartet auf Freigabe.",
+      "createdTitle": "Serie angelegt",
+      "updatedTitle": "Anfrage gesendet",
+      "createdPlain": "Die Serie steht im Regal.",
+      "requested_one": "{{count}} Band angefragt.",
+      "requested_other": "{{count}} Bände angefragt.",
+      "requestedPending_one": "{{count}} Band angefragt; er wartet auf Freigabe.",
+      "requestedPending_other": "{{count}} Bände angefragt; sie warten auf Freigabe.",
+      "existing_one": "{{count}} Band war schon da oder angefragt.",
+      "existing_other": "{{count}} Bände waren schon da oder angefragt.",
+      "skipped": "Ausgelassen: {{numbers}}.",
+      "more": "Weiter suchen"
     }
   },
   "metadata": {

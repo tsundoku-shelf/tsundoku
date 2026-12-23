@@ -77,7 +77,7 @@ func released(date string, today time.Time) bool {
 	if date == "" {
 		return true
 	}
-	end, ok := periodEnd(date)
+	end, ok := PeriodEnd(date)
 	if !ok {
 		return true
 	}
@@ -88,8 +88,8 @@ func released(date string, today time.Time) bool {
 	return end.Before(day)
 }
 
-// periodEnd is the last day of the period a YYYY, YYYY-MM or YYYY-MM-DD date names.
-func periodEnd(date string) (time.Time, bool) {
+// PeriodEnd is the last day of the period a YYYY, YYYY-MM or YYYY-MM-DD date names.
+func PeriodEnd(date string) (time.Time, bool) {
 	switch len(date) {
 	case 10:
 		t, err := time.Parse("2006-01-02", date)

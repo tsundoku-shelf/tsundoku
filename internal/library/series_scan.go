@@ -27,6 +27,9 @@ type scanStart struct {
 //     series is often spread over one folder per title beside each other.
 //
 // A library folder itself and a grouping folder ("_oneshots") are never walked with their subfolders.
+//
+// The exception is a series with no known folder (a wanted series without volumes yet): it may appear
+// anywhere, so every library folder is walked with everything below.
 func (s *Scanner) seriesScope(ctx context.Context, lib Library, roots []string, seriesID int64) ([]scanStart, error) {
 	var folder, key string
 	err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(folder, ''), scan_key FROM series WHERE id = ? AND library_id = ?`,
@@ -94,6 +97,12 @@ func (s *Scanner) seriesScope(ctx context.Context, lib Library, roots []string, 
 	}
 
 	var out []scanStart
+	if len(found) == 0 {
+		for _, root := range roots {
+			out = append(out, scanStart{root: root, dir: root, recursive: true})
+		}
+		return out, nil
+	}
 	for _, st := range found {
 		covered := false
 		for _, o := range found {
