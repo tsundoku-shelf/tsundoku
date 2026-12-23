@@ -103,6 +103,88 @@
     "newVolumes": {
       "title": "Neu in deinen Serien",
       "volume": "{{series}}, Band {{number}}"
+    },
+    "next": {
+      "title": "Als Nächstes",
+      "volume": "Band {{number}}"
+    },
+    "author": {
+      "title": "Mehr von {{name}}",
+      "link": "Zum Autor"
+    },
+    "almost": {
+      "title": "Fast geschafft",
+      "have_one": "{{have}} von {{count}} Band",
+      "have_other": "{{have}} von {{count}} Bänden",
+      "missing_one": "Es fehlt Band {{list}}",
+      "missing_other": "Es fehlen Band {{list}}"
+    },
+    "requests": {
+      "title": "Unterwegs",
+      "all": "Alle Requests"
+    },
+    "upcoming": {
+      "title": "Erscheint bald",
+      "volume": "Band {{number}}"
+    },
+    "year": {
+      "title": "Dein Lesejahr",
+      "finished_one": "Band dieses Jahr beendet",
+      "finished_other": "Bände dieses Jahr beendet",
+      "streak": "Lesetage in Folge",
+      "best": "Rekord: {{value}}",
+      "days": "Lesetage {{year}}",
+      "month_one": "{{month}}: {{count}} Band",
+      "month_other": "{{month}}: {{count}} Bände",
+      "chart": "Beendete Bände pro Monat, {{year}}"
+    },
+    "customise": {
+      "button": "Anpassen",
+      "title": "Startseite anpassen",
+      "failed": "Das konnte nicht gespeichert werden. Versuch es noch einmal.",
+      "allHidden": "Alle Bereiche sind ausgeblendet. Über „Anpassen“ holst du sie zurück.",
+      "sections": {
+        "continue": {
+          "name": "Weiterlesen",
+          "hint": "Bücher, die du angefangen hast."
+        },
+        "next": {
+          "name": "Als Nächstes",
+          "hint": "Der nächste Band deiner Serien."
+        },
+        "new": {
+          "name": "Neu im Regal",
+          "hint": "Die neuesten Zugänge."
+        },
+        "author": {
+          "name": "Mehr vom Autor",
+          "hint": "Weitere Bücher eines Autors."
+        },
+        "almost": {
+          "name": "Fast geschafft",
+          "hint": "Serien, denen nur wenig fehlt."
+        },
+        "spotlight": {
+          "name": "Vom Stapel gezogen",
+          "hint": "Ein Buch, das noch wartet."
+        },
+        "requests": {
+          "name": "Unterwegs",
+          "hint": "Requests, an denen gerade gearbeitet wird."
+        },
+        "upcoming": {
+          "name": "Erscheint bald",
+          "hint": "Angekündigte Bände."
+        },
+        "newvolumes": {
+          "name": "Neu in deinen Serien",
+          "hint": "Bände, die dazugekommen sind."
+        },
+        "year": {
+          "name": "Dein Lesejahr",
+          "hint": "Beendete Bände und Lesetage."
+        }
+      }
     }
   },
   "searching": {

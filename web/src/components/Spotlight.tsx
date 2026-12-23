@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, type Spotlight as SpotlightData } from '../api'
 import { bookDetailPath } from './bookMeta'
+import { AsidePending } from './home/AsidePending'
 import { Cover } from './shelf/Cover'
 
 /** Days since the epoch in the local time zone, so the pick changes once a day. */
@@ -20,12 +21,13 @@ export function Spotlight() {
   const [seed, setSeed] = useState(todaySeed)
   const q = useQuery({
     queryKey: ['spotlight', seed],
-    queryFn: () => api<SpotlightData | undefined>('GET', `/books/spotlight?seed=${seed}`),
+    // 204 comes back as undefined, which a query may not hold (it would fail and be retried).
+    queryFn: () => api<SpotlightData | undefined>('GET', `/books/spotlight?seed=${seed}`).then((d) => d ?? null),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   })
   const pick = q.data
-  if (!pick) return null // 204: nothing to suggest (or still loading)
+  if (!pick) return q.isFetched ? null : <AsidePending /> // 204: nothing to suggest
   const { book, series } = pick
   const authors = book.authors.map((a) => a.display_name || a.name).join(', ')
   const summary = (series?.summary || book.summary || '').trim()

@@ -97,7 +97,7 @@ export function useProgressSaver(bookId: number) {
       window.removeEventListener('pagehide', onPageHide)
       // On exit: send what is left, then refresh everything that shows progress.
       void flush(false).then(() => {
-        for (const key of ['books', 'series', 'library', 'spotlight']) void qc.invalidateQueries({ queryKey: [key] })
+        for (const key of ['books', 'series', 'library', 'spotlight', 'reading', 'home']) void qc.invalidateQueries({ queryKey: [key] })
       })
     }
   }, [flush, qc])

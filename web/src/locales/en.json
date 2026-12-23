@@ -103,6 +103,88 @@
     "newVolumes": {
       "title": "New in your series",
       "volume": "{{series}}, volume {{number}}"
+    },
+    "next": {
+      "title": "Up next",
+      "volume": "Volume {{number}}"
+    },
+    "author": {
+      "title": "More by {{name}}",
+      "link": "View author"
+    },
+    "almost": {
+      "title": "Almost complete",
+      "have_one": "{{have}} of {{count}} volume",
+      "have_other": "{{have}} of {{count}} volumes",
+      "missing_one": "Volume {{list}} is missing",
+      "missing_other": "Volumes {{list}} are missing"
+    },
+    "requests": {
+      "title": "On the way",
+      "all": "All requests"
+    },
+    "upcoming": {
+      "title": "Coming soon",
+      "volume": "Volume {{number}}"
+    },
+    "year": {
+      "title": "Your reading year",
+      "finished_one": "volume finished this year",
+      "finished_other": "volumes finished this year",
+      "streak": "Reading days in a row",
+      "best": "Best: {{value}}",
+      "days": "Reading days {{year}}",
+      "month_one": "{{month}}: {{count}} volume",
+      "month_other": "{{month}}: {{count}} volumes",
+      "chart": "Finished volumes per month, {{year}}"
+    },
+    "customise": {
+      "button": "Customise",
+      "title": "Customise home page",
+      "failed": "This could not be saved. Please try again.",
+      "allHidden": "All sections are hidden. Use “Customise” to bring them back.",
+      "sections": {
+        "continue": {
+          "name": "Continue reading",
+          "hint": "Books you have started."
+        },
+        "next": {
+          "name": "Up next",
+          "hint": "The next volume of your series."
+        },
+        "new": {
+          "name": "New on the shelf",
+          "hint": "The latest additions."
+        },
+        "author": {
+          "name": "More by an author",
+          "hint": "Other books by one author."
+        },
+        "almost": {
+          "name": "Almost complete",
+          "hint": "Series that are only a few volumes short."
+        },
+        "spotlight": {
+          "name": "Pulled from the pile",
+          "hint": "A book that is still waiting."
+        },
+        "requests": {
+          "name": "On the way",
+          "hint": "Requests being worked on."
+        },
+        "upcoming": {
+          "name": "Coming soon",
+          "hint": "Announced volumes."
+        },
+        "newvolumes": {
+          "name": "New in your series",
+          "hint": "Volumes that arrived later."
+        },
+        "year": {
+          "name": "Your reading year",
+          "hint": "Finished volumes and reading days."
+        }
+      }
     }
   },
   "searching": {

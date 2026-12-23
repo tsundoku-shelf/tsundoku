@@ -5,7 +5,7 @@ type SeriesData = { series: unknown; books: Book[] }
 
 /** Same keys the reader invalidates on exit: everything that shows progress. */
 function refresh(qc: QueryClient) {
-  for (const key of ['books', 'series', 'book', 'library', 'spotlight']) void qc.invalidateQueries({ queryKey: [key] })
+  for (const key of ['books', 'series', 'book', 'library', 'spotlight', 'reading', 'home']) void qc.invalidateQueries({ queryKey: [key] })
 }
 
 /** Writes the new progress into the cached book and series so the UI flips at once; returns the undo. */

@@ -51,6 +51,13 @@ export const InfoIcon = ({ size = 16 }: { size?: number }) => (
     <path d="M12 11v5M12 7.6v.1" />
   </Icon>
 )
+export const SlidersIcon = () => (
+  <Icon size={16}>
+    <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+    <circle cx="16" cy="7" r="2.5" />
+    <circle cx="8" cy="17" r="2.5" />
+  </Icon>
+)
 export const SearchIcon = () => (
   <Icon size={18}>
     <circle cx="11" cy="11" r="6.5" />

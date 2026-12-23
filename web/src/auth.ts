@@ -83,3 +83,32 @@ export function useSetColorMode() {
     onSuccess: ({ user }) => patch(() => user),
   })
 }
+
+/** Changes which sections of the home page are hidden, with the same optimistic update as the theme. */
+export function useSetHomeHidden() {
+  const qc = useQueryClient()
+  const patch = (fn: (u: User) => User) =>
+    qc.setQueryData<AuthStatus>(['auth'], (s) => (s?.user ? { ...s, user: fn(s.user) } : s))
+  const mutationKey = ['home-hidden']
+  // Quick switching: only the answer to the last change may replace what is shown.
+  const last = () => qc.isMutating({ mutationKey }) === 1
+  return useMutation({
+    mutationKey,
+    // One request after the other, so the server ends up with the latest list.
+    scope: { id: 'home-hidden' },
+    mutationFn: (home_hidden: string[]) => api<{ user: User }>('PATCH', '/auth/me', { home_hidden }),
+    onMutate: async (home_hidden) => {
+      await qc.cancelQueries({ queryKey: ['auth'] })
+      const previous = qc.getQueryData<AuthStatus>(['auth'])?.user?.home_hidden
+      patch((u) => ({ ...u, home_hidden }))
+      return { previous }
+    },
+    onError: (_err, _hidden, ctx) => {
+      if (ctx?.previous) patch((u) => ({ ...u, home_hidden: ctx.previous! }))
+      void qc.invalidateQueries({ queryKey: ['auth'] })
+    },
+    onSuccess: ({ user }) => {
+      if (last()) patch(() => user)
+    },
+  })
+}

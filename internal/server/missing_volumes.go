@@ -1,12 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"database/sql"
 	"fmt"
 	"math"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
@@ -107,14 +109,9 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		}
 		missingTotal += len(plan.Missing)
 		s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.SeriesID)
-		s.Finished, s.Missing, s.Have = v.Finished(), nonNilF(plan.Missing), len(v.Owned)
+		s.Finished, s.Missing, s.Have = v.Finished(), nonNilF(plan.Missing), haveVolumes(v)
 		if total := v.Info.Total; total > 0 {
-			s.Total, s.Have = &total, 0
-			for _, n := range v.Owned {
-				if n == math.Trunc(n) && n >= 1 && n <= float64(total) {
-					s.Have++
-				}
-			}
+			s.Total = &total
 		}
 		s.Titles = map[string]string{}
 		addTitle := func(n float64) {
@@ -135,6 +132,114 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		items = append(items, s)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "missing_total": missingTotal, "unknown": unknown, "request_status": startStatus(u)})
+}
+
+// haveVolumes counts the owned volumes of 1..total; without a total all owned numbers.
+func haveVolumes(v *requests.SeriesVolumes) int {
+	total := v.Info.Total
+	if total <= 0 {
+		return len(v.Owned)
+	}
+	have := 0
+	for _, n := range v.Owned {
+		if n == math.Trunc(n) && n >= 1 && n <= float64(total) {
+			have++
+		}
+	}
+	return have
+}
+
+type upcomingVolumeJSON struct {
+	SeriesID    int64   `json:"series_id"`
+	Title       string  `json:"title"`
+	CoverURL    string  `json:"cover_url"`
+	Number      float64 `json:"number"`
+	Date        string  `json:"date"`
+	VolumeTitle string  `json:"volume_title"`
+}
+
+type almostSeriesJSON struct {
+	SeriesID int64     `json:"series_id"`
+	Title    string    `json:"title"`
+	CoverURL string    `json:"cover_url"`
+	Have     int       `json:"have"`
+	Total    int       `json:"total"`
+	Missing  []float64 `json:"missing"`
+}
+
+// maxHomeVolumes bounds each list of homeVolumes.
+const maxHomeVolumes = 6
+
+// homeVolumes is what the home page says about volumes: the next announced ones, and series that are
+// only a few volumes short of complete. The latter are only for librarians and admins.
+func (a *requestsAPI) homeVolumes(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	cond, args := seriesVisible(u)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT s.id, s.title FROM series s
+		WHERE `+cond+` ORDER BY COALESCE(s.sort_title, s.title) COLLATE NOCASE, s.id`, args...)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer rows.Close()
+	type series struct {
+		id    int64
+		title string
+	}
+	var list []series
+	var ids []int64
+	for rows.Next() {
+		var s series
+		if err := rows.Scan(&s.id, &s.title); err != nil {
+			serverError(w, err)
+			return
+		}
+		list, ids = append(list, s), append(ids, s.id)
+	}
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
+	rows.Close()
+	volumes, err := a.store.SeriesVolumesBulk(r.Context(), ids)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	upcoming, almost := []upcomingVolumeJSON{}, []almostSeriesJSON{}
+	now := time.Now().UTC()
+	for _, s := range list { // in shelf order, which the stable sorts below keep for equal titles
+		v := volumes[s.id]
+		if v == nil || v.MarkedComplete {
+			continue
+		}
+		plan := v.Plan(now)
+		cover := fmt.Sprintf("/api/v1/series/%d/cover", s.id)
+		for _, k := range plan.Announced {
+			if k.Date != "" {
+				upcoming = append(upcoming, upcomingVolumeJSON{s.id, s.title, cover, k.Number, k.Date, v.Info.Titles[k.Number]})
+				break
+			}
+		}
+		total, have, gaps := v.Info.Total, haveVolumes(v), len(plan.Missing)
+		if isStaff(u) && total > 0 && gaps >= 1 && gaps <= 3 && have >= 1 && have*5 >= total*3 { // at least 60 %
+			almost = append(almost, almostSeriesJSON{s.id, s.title, cover, have, total, plan.Missing})
+		}
+	}
+	// By the end of the period a date names, so a bare year comes after the months of that year.
+	slices.SortStableFunc(upcoming, func(x, y upcomingVolumeJSON) int {
+		xe, _ := requests.PeriodEnd(x.Date)
+		ye, _ := requests.PeriodEnd(y.Date)
+		return cmp.Or(xe.Compare(ye), strings.Compare(strings.ToLower(x.Title), strings.ToLower(y.Title)))
+	})
+	slices.SortStableFunc(almost, func(x, y almostSeriesJSON) int {
+		return cmp.Or(cmp.Compare(len(x.Missing), len(y.Missing)),
+			cmp.Compare(y.Have*x.Total, x.Have*y.Total), // the higher share first
+			strings.Compare(strings.ToLower(x.Title), strings.ToLower(y.Title)))
+	})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"upcoming": upcoming[:min(len(upcoming), maxHomeVolumes)], "almost": almost[:min(len(almost), maxHomeVolumes)],
+	})
 }
 
 // openRequests are the requested volumes of the series proper that are not in the library, ascending.
