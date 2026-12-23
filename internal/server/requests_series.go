@@ -170,7 +170,7 @@ func (a *requestsAPI) findSeries(ctx context.Context, u *auth.User, wants []seri
 			continue
 		}
 		for _, e := range byTitle[string(w.mt)+"\x00"+metadata.NormalizeTitle(w.title)] {
-			if e.authors == "" || len(w.authors) == 0 || authorsOverlap(strings.Split(e.authors, "|"), w.authors) {
+			if e.authors == "" || len(w.authors) == 0 || requests.AuthorsOverlap(strings.Split(e.authors, "|"), w.authors) {
 				out[i] = &e.id
 				break
 			}
