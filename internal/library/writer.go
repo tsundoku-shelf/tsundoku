@@ -43,6 +43,7 @@ type writer struct {
 
 	authorIDs map[string]int64 // name -> id
 	seriesIDs map[string]int64 // scan_key -> id
+	names     *seriesIndex     // series of the library by name; loaded on first use, only valid inside tx
 }
 
 // isBusy reports whether err is SQLite telling that another connection holds the lock.
@@ -82,7 +83,8 @@ func (w *writer) runOnce(ctx context.Context, fn func() error) error {
 		return err
 	}
 	w.tx = tx
-	defer func() { w.tx = nil }()
+	w.names = nil
+	defer func() { w.tx, w.names = nil, nil }()
 	if err := fn(); err != nil {
 		tx.Rollback()
 		// IDs handed out inside the rolled back transaction do not exist.
@@ -137,7 +139,9 @@ func (w *writer) authorID(ctx context.Context, name string) (int64, error) {
 // seriesFor finds or creates the series of an item; it returns 0 for books without a series.
 //
 // The series folder decides which series a file belongs to; the series named in the embedded
-// metadata is only used for files that do not sit in a series folder.
+// metadata is only used for files that do not sit in a series folder. A series with the scan key of
+// the file always wins. Before a new one is made, a folder adopts a series of the same name that has
+// no folder, and a file without a series folder joins a series of the same name (see series.go).
 func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	var key, title, folder string
 	year := it.pi.SeriesYear
@@ -158,24 +162,36 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 		return id, nil
 	}
 
-	if it.pi.SeriesDir != "" {
-		// A series made by hand ("manual:<title>") that now has a folder of its own, after organising moved
-		// its books there, becomes the series of that folder instead of a second one.
-		if id, err := w.adoptManualSeries(ctx, key, title, folder); err != nil {
+	var existing int64
+	err := w.tx.QueryRowContext(ctx, `SELECT id FROM series WHERE library_id = ? AND scan_key = ?`, w.lib.ID, key).Scan(&existing)
+	isNew := errors.Is(err, sql.ErrNoRows)
+	if err != nil && !isNew {
+		return 0, err
+	}
+	if isNew {
+		var id int64
+		if it.pi.SeriesDir != "" {
+			id, err = w.adoptSeries(ctx, it, key, title, folder)
+		} else {
+			id, err = w.joinSeries(ctx, it, title)
+		}
+		if err != nil {
 			return 0, err
-		} else if id != 0 {
+		}
+		if id != 0 {
 			w.seriesIDs[key] = id
 			return id, nil
 		}
 	}
 
 	var authorID any
+	var author int64
 	if it.pi.Author != "" {
 		id, err := w.authorID(ctx, it.pi.Author)
 		if err != nil {
 			return 0, err
 		}
-		authorID = id
+		authorID, author = id, id
 	}
 	publisher := it.pi.Publisher
 	if publisher == "" {
@@ -187,7 +203,7 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	}
 
 	var id int64
-	err := w.tx.QueryRowContext(ctx, `
+	err = w.tx.QueryRowContext(ctx, `
 		INSERT INTO series (id, library_id, scan_key, folder, title, sort_title, author_id, year, publisher,
 		                    language, reading_direction)
 		VALUES (`+db.NextSeriesID+`, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -204,39 +220,11 @@ func (w *writer) seriesFor(ctx context.Context, it *item) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if isNew && w.names != nil {
+		w.names.add(&seriesRef{id: id, key: key, folder: folder, title: title, authorID: author, author: it.pi.Author, year: year})
+	}
 	w.seriesIDs[key] = id
 	return id, nil
-}
-
-// adoptManualSeries gives the folder key to a hand-made series of the library with the same title (case,
-// punctuation and spacing aside), unless the folder already has a series. It returns 0 if none was adopted.
-func (w *writer) adoptManualSeries(ctx context.Context, key, title, folder string) (int64, error) {
-	var n int
-	if err := w.tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM series WHERE library_id = ? AND scan_key = ?`, w.lib.ID, key).Scan(&n); err != nil || n > 0 {
-		return 0, err
-	}
-	rows, err := w.tx.QueryContext(ctx, `SELECT id, title FROM series WHERE library_id = ? AND scan_key LIKE 'manual:%' ORDER BY id`, w.lib.ID)
-	if err != nil {
-		return 0, err
-	}
-	var found int64
-	for rows.Next() {
-		var id int64
-		var t string
-		if err := rows.Scan(&id, &t); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		if found == 0 && nameKey(t) == nameKey(title) && nameKey(t) != "" {
-			found = id
-		}
-	}
-	rows.Close()
-	if found == 0 {
-		return 0, nil
-	}
-	_, err = w.tx.ExecContext(ctx, `UPDATE series SET scan_key = ?, folder = ? WHERE id = ?`, key, nullStr(folder), found)
-	return found, err
 }
 
 // seriesIsAuthor reports whether the embedded series is just the name of an author of the book.

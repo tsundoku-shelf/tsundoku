@@ -32,7 +32,7 @@ Jeder Request ist eine Karte mit Cover, Titel, Typ, Autor, Band und dem Zeitpunk
 | --- | --- |
 | **Freigabe nötig** | Ein Bibliothekar oder Admin muss ihn erst freigeben. |
 | **Freigegeben** | Freigegeben, wartet auf die Suche. |
-| **Sucht** | Tsundoku sucht ein passendes Release. Passt noch nichts, sucht es weiter. |
+| **Sucht** | Tsundoku sucht ein passendes Release. Passt noch nichts, sucht es weiter. Ein Request für einen Band nimmt nur Releases mit genau dieser Nummer. |
 | **Lädt** | Der Download läuft. Du siehst Fortschritt und Restzeit. |
 | **Import läuft…** | Der Download ist fertig und wird in die Bibliothek einsortiert. |
 | **Im Regal** | Erledigt. Das Buch ist in deiner Bibliothek. |

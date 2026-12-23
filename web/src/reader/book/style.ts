@@ -200,6 +200,7 @@ body *:not(a) { color: inherit !important; }
 p, li, blockquote, dd, dt, td, th, div, span { line-height: ${lh} !important; }
 p, li, blockquote, dd { text-align: ${s.justify ? 'justify' : 'start'} !important; hyphens: ${s.hyphenation ? 'auto' : 'manual'} !important; -webkit-hyphens: ${s.hyphenation ? 'auto' : 'manual'} !important; }
 a:link, a:visited { color: ${link} !important; }
+a, img, svg { -webkit-touch-callout: none; }
 img, svg, video { max-width: 100% !important; }
 pre { white-space: pre-wrap !important; }
 table { max-width: 100% !important; }

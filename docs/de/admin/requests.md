@@ -74,6 +74,8 @@ Meldet der Client einen Pfad, den Tsundoku nicht lesen kann, scheitert der Reque
 
 Wähle in der Karte **Importieren in** für jede Art (Bücher, Manga, Comics) eine Bibliothek. **Automatisch** funktioniert, wenn es genau eine verwaltete Bibliothek dieser Art gibt. Bibliotheken im Modus **Nur lesen** sind nie Ziele: Ohne verwaltete Bibliothek schlagen Importe fehl.
 
+Ein Request von einer Reihenseite wird in die Bibliothek dieser Reihe importiert und der Reihe hinzugefügt, auch wenn hier eine andere Bibliothek gewählt ist. Das gilt nur für verwaltete Bibliotheken; bei einer Reihe in einer Bibliothek im Modus **Nur lesen** wird die gewählte Bibliothek verwendet.
+
 Der Import wählt die beste Datei (Bücher: EPUB, AZW3, MOBI, PDF; Comics: CBZ, CBR, CB7, PDF, EPUB), benennt sie nach dem [Benennungsschema](conversion.md#benennungsschema) der Bibliothek, legt sie ab, scannt die Bibliothek, plant die Metadatensuche ein und markiert den Request als verfügbar. Torrents werden per Hardlink verknüpft (oder kopiert, wenn die Ordner auf verschiedenen Dateisystemen liegen), Usenet-Downloads werden verschoben. Eine Datei ersetzt nie eine vorhandene; ist der Band schon in der Bibliothek, endet der Request mit "already in library".
 
 ## Wer anfragen darf, wer freigibt

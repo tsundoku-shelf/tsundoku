@@ -87,6 +87,15 @@ func TestBookMatching(t *testing.T) {
 		{"4 is not 4.5", bookWanted("Das Buch", "Die Reihe", "Max Autor", vol(4.5)), nzb("Max Autor - Die Reihe Band 4 - Das Buch epub", 1*MB), false, "another volume"},
 		{"a pack of 1-5 does not stand for 4.5", bookWanted("Das Buch", "Die Reihe", "Max Autor", vol(4.5)), nzb("Max Autor - Die Reihe Band 1-5 - Das Buch epub", 1*MB), false, "another volume"},
 
+		// Bare numbers after the title or series name, and complete sets.
+		{"bare number after the series", bookWanted("Das Buch", "Die Reihe", "Max Autor", vol(2)), nzb("Max Autor - Die Reihe 3 Das Buch epub", 1*MB), false, "another volume"},
+		{"bare number after the title", bookWanted("Das NEINhorn", "Das NEINhorn", "Marc-Uwe Kling", vol(2)), nzb("Das NEINhorn 2 epub Kling", 1*MB), true, ""},
+		{"year after the title", bookWanted("Dune", "Dune", "Frank Herbert", vol(2)), nzb("Frank Herbert - Dune 1965 epub", 1*MB), false, "no volume number"},
+		{"edition after the title", bookWanted("Dune", "Dune", "Frank Herbert", vol(2)), nzb("Frank Herbert - Dune 2. Auflage epub", 1*MB), false, "no volume number"},
+		{"digits of the title", bookWanted("Catch 22", "Catch 22", "Joseph Heller", vol(2)), nzb("Joseph Heller - Catch 22 epub", 1*MB), false, "no volume number"},
+		{"complete without a number", bookWanted("The Mark of Athena", "The Heroes of Olympus", "Rick Riordan", vol(3)),
+			nzb("Rick Riordan - The Mark of Athena complete epub", 3*MB), false, "no volume number"},
+
 		// Author.
 		{"author missing", bookWanted("Das NEINhorn und die Schlangeweile", "", "Marc-Uwe Kling", nil),
 			nzb("Das NEINhorn und die Schlangeweile epub", 2*MB), false, "the author does not match"},
