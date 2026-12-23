@@ -14,7 +14,7 @@ import { Cover } from '../components/shelf/Cover'
 import { useLoadMore } from '../components/useLoadMore'
 import { base, isScraper, reviewKey, useEntry, type Candidate, type ReviewItem } from '../metadata'
 import { BackButton } from './BackButton'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 
 const PAGE = 20
 type Pages = InfiniteData<Paged<ReviewItem>, number>

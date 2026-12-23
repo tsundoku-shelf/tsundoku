@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { errorText } from '../../pages/errors'
+import { errorText } from '../../lib/errors'
 import { Sheet } from '../Sheet'
 import { authorSearchQuery, authorsChanged, clothOf, displayName, duplicatesOfQuery, initials, libraryDuplicatesQuery, mergeAuthors, type AuthorBrief, type AuthorDetail } from './authors'
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
-import { errorText } from '../../pages/errors'
+import { errorText } from '../../lib/errors'
 import { missingVolumesKey, volumesKey } from '../../requests'
 import { volumesEditKey, type VolumesEdit, type VolumesSave } from '../../volumes'
 import { VolumesSheet } from './VolumesSheet'

@@ -10,7 +10,7 @@ import { Sheet } from '../components/Sheet'
 import { Summary } from '../components/Summary'
 import { Cover } from '../components/shelf/Cover'
 import { formatRelease, missingVolumesKey, requestsKey, watchedKey, type CreateSeriesResult, type Hit, type SeriesPreview, type SeriesVolume } from '../requests'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 
 /** Most volumes of one request (the server's limit). */
 const MAX = 200

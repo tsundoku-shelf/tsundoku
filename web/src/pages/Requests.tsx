@@ -35,7 +35,7 @@ import {
   type WatchedSeries,
   watchedKey,
 } from '../requests'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 import { SeriesRequestSheet } from './SeriesRequestSheet'
 import { useBackClose } from '../components/useBackClose'
 

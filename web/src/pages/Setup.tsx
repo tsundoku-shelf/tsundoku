@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../api'
 import { useResetSession } from '../auth'
 import { AuthForm, AuthHead, AuthLayout, CheckIcon, ChevronLeft, ChevronRight, PasswordInput, PasteIcon, StrengthMeter } from './AuthLayout'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 
 const canPaste = () => typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
 

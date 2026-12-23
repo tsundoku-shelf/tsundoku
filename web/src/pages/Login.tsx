@@ -8,7 +8,7 @@ import { isAndroidApp } from '../pwa/install'
 import { appActionUrl } from '../themes/appBar'
 import { autofillSupported, isCancelled, passkeyLogin, passkeysAvailable, passkeySecondFactor } from '../passkeys'
 import { AuthForm, AuthHead, AuthLayout, KeyIcon, PasswordInput } from './AuthLayout'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 
 type Methods = Extract<LoginResult, { mfa_required: true }>['methods']
 

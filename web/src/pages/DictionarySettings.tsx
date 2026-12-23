@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api, dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../api'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatSize } from '../requests'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 import { LoadError } from '../components/LoadError'
 
 const key = ['dictionaries']

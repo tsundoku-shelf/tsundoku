@@ -8,7 +8,7 @@ import { PasswordDialog } from '../components/PasswordDialog'
 import { PencilIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { StatusNote } from '../components/StatusNote'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 import { segStyle } from '../components/seg'
 
 type Draft = {

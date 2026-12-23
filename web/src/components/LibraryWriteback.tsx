@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type Library } from '../api'
-import { errorText } from '../pages/errors'
+import { errorText } from '../lib/errors'
 
 /**
  * Per-library control for writing metadata into the files: the on/off switch (admins) and the

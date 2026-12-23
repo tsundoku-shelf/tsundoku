@@ -5,10 +5,10 @@ import { Link } from 'react-router'
 import { api, ApiError, type FsListing, type Library, type MediaKind, type MetadataProvider } from '../api'
 import { CloseIcon, TickIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
-import { errorText } from './errors'
+import { errorText } from '../lib/errors'
 import { AuthorOrderField, FilesSettings } from './FilesSettings'
 import { filesBody, initialFiles, type FilesDraft, type TokenId } from './naming'
-import { AlertIcon, ChevronIcon, FolderIcon, FolderPlusIcon, KindIcon, ModeIcon, RescanIcon } from './libraryIcons'
+import { AlertIcon, ChevronIcon, FolderIcon, FolderPlusIcon, KindIcon, ModeIcon, RescanIcon } from '../components/libraryIcons'
 
 const KIND_IDS: MediaKind[] = ['book', 'manga', 'comic']
 const FORMATS: Record<MediaKind, string[]> = { book: ['epub', 'kepub', ''], manga: ['cbz', ''], comic: ['cbz', ''] }
