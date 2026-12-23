@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 	"github.com/tsundoku-shelf/tsundoku/internal/nfo"
@@ -75,7 +76,7 @@ func (w *Writer) writeAuthorPortrait(ctx context.Context, s *seriesRow) (Outcome
 	if err != nil {
 		return Unchanged, err
 	}
-	if err := w.exec(ctx, `UPDATE authors SET image_mtime = ? WHERE id = ?`, st.ModTime().UnixNano(), id); err != nil {
+	if err := db.Exec(ctx, w.DB, `UPDATE authors SET image_mtime = ? WHERE id = ?`, st.ModTime().UnixNano(), id); err != nil {
 		return Wrote, err
 	}
 	w.log().Info("writeback: author portrait written", "author", name, "path", dst)

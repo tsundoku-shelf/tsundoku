@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/nfo"
 )
@@ -193,7 +194,7 @@ func (w *Writer) writeSeriesNFO(ctx context.Context, s *seriesRow) (Outcome, err
 	hash := hex.EncodeToString(sum[:])
 	// The hash goes into the database before the file appears, so a scan that sees the new file in
 	// between knows it is ours.
-	if err := w.exec(ctx, `UPDATE series SET nfo_hash = ? WHERE id = ?`, hash, s.id); err != nil {
+	if err := db.Exec(ctx, w.DB, `UPDATE series SET nfo_hash = ? WHERE id = ?`, hash, s.id); err != nil {
 		return Unchanged, err
 	}
 	p := filepath.Join(dir, nfo.SeriesFile)
@@ -204,7 +205,7 @@ func (w *Writer) writeSeriesNFO(ctx context.Context, s *seriesRow) (Outcome, err
 	if err != nil {
 		return Wrote, err
 	}
-	if err := w.exec(ctx, `UPDATE series SET nfo_mtime = ?, nfo_hash = ? WHERE id = ?`, st.ModTime().UnixNano(), hash, s.id); err != nil {
+	if err := db.Exec(ctx, w.DB, `UPDATE series SET nfo_mtime = ?, nfo_hash = ? WHERE id = ?`, st.ModTime().UnixNano(), hash, s.id); err != nil {
 		return Wrote, err
 	}
 	w.log().Info("writeback: series.nfo updated", "series", s.id, "path", p)
@@ -333,7 +334,7 @@ func (w *Writer) writeAuthorNFO(ctx context.Context, s *seriesRow) (Outcome, err
 		return Unchanged, err
 	}
 	if st, err := os.Stat(p); err == nil {
-		_ = w.exec(ctx, `UPDATE authors SET nfo_mtime = ? WHERE id = ?`, st.ModTime().UnixNano(), id)
+		_ = db.Exec(ctx, w.DB, `UPDATE authors SET nfo_mtime = ? WHERE id = ?`, st.ModTime().UnixNano(), id)
 	}
 	w.log().Info("writeback: author.nfo updated", "author", name, "path", p)
 	return Wrote, nil

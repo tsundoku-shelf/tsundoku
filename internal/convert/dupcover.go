@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
@@ -110,7 +111,7 @@ func dupSupported(f media.Format) bool { return f == media.EPUB || f.IsComicArch
 func (s *Service) StartDuplicateCheck(libID int64, all bool) error {
 	return s.dupStart(libID, "check", func(ctx context.Context, r *dupRun) {
 		if all {
-			if err := s.exec(ctx, `UPDATE books SET duplicate_cover = NULL WHERE library_id = ?`, libID); err != nil {
+			if err := db.Exec(ctx, s.DB, `UPDATE books SET duplicate_cover = NULL WHERE library_id = ?`, libID); err != nil {
 				r.update(func(st *DupStatus) { st.Error = err.Error() })
 				return
 			}
@@ -156,7 +157,7 @@ func (s *Service) StartDuplicateCheck(libID int64, all bool) error {
 					val = string(j)
 				}
 				// Only if the file is still the one that was read; a rescan resets the column anyway.
-				if err := s.exec(ctx, `UPDATE books SET duplicate_cover = ? WHERE id = ? AND mtime = ? AND duplicate_cover IS NULL`,
+				if err := db.Exec(ctx, s.DB, `UPDATE books SET duplicate_cover = ? WHERE id = ? AND mtime = ? AND duplicate_cover IS NULL`,
 					val, b.id, b.mtime); err != nil {
 					r.update(func(st *DupStatus) { st.Error = err.Error() })
 					return
@@ -320,7 +321,7 @@ func (s *Service) RemoveDuplicateCover(ctx context.Context, bookID int64, keep i
 		}
 		pr, err := media.PrepareDuplicateCoverRemoval(path, format, finding, k)
 		if errors.Is(err, media.ErrDupChanged) {
-			_ = s.exec(ctx, `UPDATE books SET duplicate_cover = NULL WHERE id = ?`, bookID)
+			_ = db.Exec(ctx, s.DB, `UPDATE books SET duplicate_cover = NULL WHERE id = ?`, bookID)
 		}
 		return pr, "", err
 	})
@@ -413,7 +414,7 @@ func (s *Service) removeCover(ctx context.Context, bookID int64,
 	done := false
 	defer func() {
 		if !done {
-			_ = s.exec(context.WithoutCancel(ctx), `DELETE FROM conversions WHERE id = ?`, jobID)
+			_ = db.Exec(context.WithoutCancel(ctx), s.DB, `DELETE FROM conversions WHERE id = ?`, jobID)
 		}
 	}()
 
@@ -532,7 +533,7 @@ func (s *Service) refreshAfterRewrite(ctx context.Context, bookID int64, path st
 		return
 	}
 	if pages, source := library.PageColumns(m, err); source != nil {
-		_ = s.exec(ctx, `UPDATE books SET page_count = ?, page_count_source = ? WHERE id = ?`, pages, source, bookID)
+		_ = db.Exec(ctx, s.DB, `UPDATE books SET page_count = ?, page_count_source = ? WHERE id = ?`, pages, source, bookID)
 	}
 	var coverURL sql.NullString
 	if err := s.DB.QueryRowContext(ctx, `SELECT cover_url FROM books WHERE id = ?`, bookID).Scan(&coverURL); err != nil || coverURL.Valid {
@@ -551,7 +552,7 @@ func (s *Service) refreshAfterRewrite(ctx context.Context, bookID int64, path st
 	if err := media.WriteFileAtomic(library.BookCoverPath(s.DataDir, bookID), thumb); err != nil {
 		return
 	}
-	_ = s.exec(ctx, `UPDATE books SET has_cover = 1, cover_color = ?, updated_at = datetime('now') WHERE id = ?`, media.DominantColor(thumb), bookID)
+	_ = db.Exec(ctx, s.DB, `UPDATE books SET has_cover = 1, cover_color = ?, updated_at = datetime('now') WHERE id = ?`, media.DominantColor(thumb), bookID)
 }
 
 // StartRemoveSame removes, in the background, the duplicate covers of a managed library that are

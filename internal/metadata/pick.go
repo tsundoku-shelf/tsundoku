@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"slices"
 	"strings"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 // This file is the field-by-field take-over of provider values: the proposal of one provider record,
@@ -237,7 +239,7 @@ func (s *Service) Apply(ctx context.Context, t Target, req ApplyRequest) error {
 		}
 	}
 	changed := false
-	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
+	if err := db.InTx(ctx, s.DB, func(tx *sql.Tx) (err error) {
 		changed, err = s.apply(ctx, tx, t, &req, p, cover)
 		return err
 	}); err != nil {

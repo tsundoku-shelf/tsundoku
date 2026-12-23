@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
@@ -127,7 +128,7 @@ func (s *Service) run(ctx context.Context, j *Job) error {
 	if !st.Mode().IsRegular() {
 		return errors.New("the file is not a regular file (symbolic links are not converted)")
 	}
-	_ = s.exec(ctx, `UPDATE conversions SET source_path = ?, source_format = ?, target_format = ?, library_id = ? WHERE id = ?`,
+	_ = db.Exec(ctx, s.DB, `UPDATE conversions SET source_path = ?, source_format = ?, target_format = ?, library_id = ? WHERE id = ?`,
 		path, srcFmt, l.target, libID, j.ID)
 
 	tmpRoot := filepath.Join(root, tmpDirName)
@@ -280,7 +281,7 @@ func (s *Service) swapLocked(ctx context.Context, t *task, out, dest, backup str
 	// Committed. The original is safe in the backup (or not wanted); remove it from the library.
 	if rmErr := os.Remove(t.src); rmErr != nil {
 		s.log().Warn("convert: removing the original failed", "path", t.src, "err", rmErr)
-		_ = s.exec(context.WithoutCancel(ctx), `UPDATE conversions SET error = ? WHERE id = ?`,
+		_ = db.Exec(context.WithoutCancel(ctx), s.DB, `UPDATE conversions SET error = ? WHERE id = ?`,
 			"converted, but the original could not be removed: "+rmErr.Error(), t.job.ID)
 	}
 	syncDir(filepath.Dir(t.src))
