@@ -71,7 +71,7 @@ decoder of its own.
 
 The **word hint annotations** give single Wiktionary senses a difficulty level and a short hint
 ([tsundoku-dictionaries](https://github.com/tsundoku-shelf/tsundoku-dictionaries), licence **CC BY-SA 4.0**). They were
-precomputed once with a language model (Claude Haiku) from Wiktionary glosses and are shipped as data; nothing is sent
+precomputed once with language models (Claude Haiku and Claude Sonnet) from Wiktionary glosses and are shipped as data; nothing is sent
 anywhere at run time.
 
 | Language | Default annotation file |
