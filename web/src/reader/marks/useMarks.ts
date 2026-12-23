@@ -3,7 +3,7 @@
 // the server's, with the queued changes and those of this visit applied on top (merge.ts).
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../../api'
+import { api } from '../../api/client'
 import { sqlTime, storeCachedMarks } from '../../offline/cache'
 import { flushMarks, opTime, queuedMarks, writeMark } from '../../offline/marksQueue'
 import type { Mark, NewMark, QueuedMark } from './mark'

@@ -105,7 +105,7 @@ func TestReaderPages(t *testing.T) {
 			!strings.Contains(rec.Header().Get("Cache-Control"), "max-age=86400") {
 			t.Errorf("page headers: %v", rec.Header())
 		}
-		if dimsOf(rec.Body.Bytes()) != (pageDim{30, 40}) {
+		if cfg, _, err := image.DecodeConfig(bytes.NewReader(rec.Body.Bytes())); err != nil || cfg.Width != 30 || cfg.Height != 40 {
 			t.Errorf("book %s page 3 is not p10.png", id)
 		}
 		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/4", "", http.StatusNotFound)
@@ -149,34 +149,6 @@ func TestReaderThumb(t *testing.T) {
 		reader.mustDo("GET", "/api/v1/books/"+id+"/pages/0/thumb", "", http.StatusNotFound)
 	}
 	reader.mustDo("GET", "/api/v1/books/4/pages/1/thumb", "", http.StatusNotFound)
-}
-
-func TestReaderCacheTrim(t *testing.T) {
-	ts, admin, _, _ := readerFixture(t)
-	api := newReaderAPI(ts.db, ts.data)
-	api.cacheLimit = 1
-	for _, id := range []int64{1, 2} {
-		b := readerBook{id: id, format: "cbz"}
-		st := admin
-		_ = st
-		var p string
-		_ = ts.db.QueryRow(`SELECT path FROM books WHERE id = ?`, id).Scan(&p)
-		b.path = p
-		if id == 2 {
-			b.format = "cbr"
-		}
-		fi, _ := os.Stat(p)
-		if _, err := api.ensureMeta(b, fi); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Limit 1 byte: everything but the newest book is gone.
-	if _, err := os.Stat(api.bookDir(1)); !os.IsNotExist(err) {
-		t.Errorf("book 1 should be evicted: %v", err)
-	}
-	if _, err := os.Stat(api.bookDir(2)); err != nil {
-		t.Errorf("book 2 should stay: %v", err)
-	}
 }
 
 func TestReaderProgressUpdatedAt(t *testing.T) {

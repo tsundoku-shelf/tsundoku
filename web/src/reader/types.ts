@@ -1,4 +1,5 @@
-import type { Book, Conversion } from '../api'
+import type { Book } from '../api/books'
+import type { Conversion } from '../api/conversions'
 import type { MarksApi } from './marks/useMarks'
 import type { ReaderSettingsApi } from './useReaderSettings'
 

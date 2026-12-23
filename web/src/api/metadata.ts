@@ -1,8 +1,48 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { api } from './api'
-import i18n from './i18n'
-import { relativeTimeByUnit } from './lib/relativeTime'
+import { api } from './client'
+import type { MediaKind } from './libraries'
+import i18n from '../i18n'
+import { relativeTimeByUnit } from '../lib/relativeTime'
+
+/** One input of a provider's credentials form. With several fields the credentials are sent as a JSON object keyed by name. */
+export type CredentialField = { name: string; label: string; secret: boolean }
+
+/** A choice of a provider (a store, a language), rendered as a select. An empty value means "default". */
+export type SettingField = { name: string; default: string; options: { value: string; label: string }[] }
+
+/** GET/PUT /metadata/settings (admin): options of the metadata service as a whole. */
+export type MetadataSettings = { prefer_plot_summaries: boolean }
+
+/** An entry of GET /metadata/providers (admin). The key itself is never sent, only whether one is stored. */
+export type MetadataProvider = {
+  id: string
+  name: string
+  description: string
+  key_url: string
+  paid: boolean
+  default_enabled: boolean
+  media_types: MediaKind[]
+  enabled: boolean
+  requires_credentials: boolean
+  credentials_set: boolean
+  /** The inputs of the credentials form; one API key unless the provider needs more (Metron: username and password). */
+  credential_fields: CredentialField[]
+  /** Reads web pages instead of an API: off by default, may break, may be against the site's terms. */
+  scraper: boolean
+  /** Options the provider declares; the chosen values are in settings. */
+  setting_fields: SettingField[]
+  settings: Record<string, unknown>
+  /** Position per media type, 0 = asked first. */
+  priority: Partial<Record<MediaKind, number>>
+}
+
+/** GET /metadata/jobs */
+export type MetadataJobs = {
+  queue: { queued: number; delayed: number; running: number; failed: number; writeback: number }
+  idle: boolean
+  refresh_interval_hours: number
+}
 
 /** What a series or a volume is, as far as the metadata API is concerned. */
 export type TargetType = 'series' | 'book'

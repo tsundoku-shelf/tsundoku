@@ -1,5 +1,5 @@
 import { keepPreviousData } from '@tanstack/react-query'
-import { api, type Paged } from '../api'
+import { api, type Paged } from '../api/client'
 import type { LibraryItem } from './shelf/entries'
 import { DEFAULT_SORT, type LibraryOrder, type LibrarySortField } from './useLibrarySort'
 

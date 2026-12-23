@@ -2,20 +2,15 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"log/slog"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
-	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 )
@@ -28,9 +23,6 @@ func (a *requestsAPI) seriesRoutes(r chi.Router) {
 	r.Post("/requests/series", a.createSeries)
 	r.With(requireRole(auth.RoleLibrarian)).Delete("/series/{id}", a.deleteSeries)
 }
-
-// seriesCreateMu makes finding and creating a series one step, so two calls do not create it twice.
-var seriesCreateMu sync.Mutex
 
 type previewVolumeJSON struct {
 	Number   float64 `json:"number"`
@@ -69,13 +61,11 @@ type seriesPreviewJSON struct {
 
 // previewVolumes lists the volumes of a preview the way the volume plan of a series sees them.
 func previewVolumes(p *metadata.SeriesPreview, today time.Time) []previewVolumeJSON {
-	info := requests.VolumeInfo{Total: p.Total, Finished: p.Status == metadata.StatusEnded, Checked: true}
 	listed := map[float64]metadata.PreviewVolume{}
 	for _, v := range p.Volumes {
 		listed[v.Number] = v
-		info.Known = append(info.Known, requests.KnownVolume{Number: v.Number, Date: v.Date})
 	}
-	plan := requests.PlanVolumes(info, nil, nil, today)
+	plan := requests.PlanPreview(p, today)
 	out := []previewVolumeJSON{}
 	add := func(n float64, released, extra bool) {
 		v := listed[n]
@@ -180,7 +170,7 @@ func (a *requestsAPI) findSeries(ctx context.Context, u *auth.User, wants []seri
 			continue
 		}
 		for _, e := range byTitle[string(w.mt)+"\x00"+metadata.NormalizeTitle(w.title)] {
-			if e.authors == "" || len(w.authors) == 0 || authorsOverlap(strings.Split(e.authors, "|"), w.authors) {
+			if e.authors == "" || len(w.authors) == 0 || requests.AuthorsOverlap(strings.Split(e.authors, "|"), w.authors) {
 				out[i] = &e.id
 				break
 			}
@@ -314,8 +304,6 @@ func previewError(w http.ResponseWriter, err error) {
 	metadataError(w, err)
 }
 
-var errNoVolumeChosen = errors.New("no volume chosen")
-
 func (a *requestsAPI) createSeries(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	ctx := r.Context()
@@ -332,197 +320,37 @@ func (a *requestsAPI) createSeries(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	bad := func(field, msg string) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": field})
-	}
-	if !in.MediaType.Valid() {
-		bad("media_type", "unknown media type")
-		return
-	}
-	staff := isStaff(u)
-	numbers := slices.Clone(in.Numbers)
-	slices.Sort(numbers)
-	numbers = slices.Compact(numbers)
-	switch {
-	case len(numbers) > maxMissingPerCall:
-		bad("numbers", "too many volumes at once")
-		return
-	case len(numbers) == 0 && !staff:
-		bad("numbers", "choose at least one volume")
-		return
-	case in.Total != nil && (*in.Total < 1 || *in.Total > metadata.MaxPreviewTotal):
-		bad("total", "the number of volumes must be between 1 and 1000")
-		return
-	}
-	language := metadata.LanguageCode(in.Language)
-	if language == "" && strings.TrimSpace(in.Language) != "" {
-		bad("language", "unknown language")
-		return
-	}
-	libs, err := a.visibleTargets(ctx, u, in.MediaType)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	if in.LibraryID == nil || !slices.ContainsFunc(libs, func(l importLibraryJSON) bool { return l.ID == *in.LibraryID }) {
-		bad("library_id", "choose a managed library of this type")
-		return
-	}
-	lang := language
-	if lang == "" {
-		lang = metadata.LanguageCode(in.Lang)
-	}
-	p, err := a.meta.ReadSeries(ctx, in.MediaType, in.Refs, lang)
-	if err != nil {
-		previewError(w, err)
-		return
-	}
-	// The total typed in only stands in where the providers know nothing about the volumes.
-	if p.Total == 0 && len(p.Volumes) == 0 && in.Total != nil {
-		p.Total = *in.Total
-	}
-	released := []float64{}
-	for _, v := range previewVolumes(p, time.Now().UTC()) {
-		if v.Released {
-			released = append(released, v.Number)
-		}
-	}
-
-	id, created, err := a.findOrCreateSeries(ctx, p, *in.LibraryID, language, staff, func(created bool) error {
-		if created && !staff && !slices.ContainsFunc(numbers, func(n float64) bool { return slices.Contains(released, n) }) {
-			return errNoVolumeChosen
-		}
-		return nil
-	})
-	if errors.Is(err, errNoVolumeChosen) {
-		bad("numbers", "none of these volumes can be requested")
-		return
-	}
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	if created && !staff {
-		// A new series is kept like a librarian's one until its requests are filed, so that a scan in
-		// between does not take it away.
-		defer func() {
-			if _, err := a.db.ExecContext(context.WithoutCancel(ctx), `UPDATE series SET wanted = ? WHERE id = ?`,
-				library.WantedByReader, id); err != nil {
-				slog.Error("requests: marking a series of a reader failed", "series", id, "err", err)
+	res, err := a.series.Create(ctx, requests.NewSeries{
+		MediaType: in.MediaType, Refs: in.Refs, LibraryID: in.LibraryID, Lang: in.Lang, Language: in.Language,
+		Total: in.Total, Numbers: in.Numbers, Watch: in.Watch,
+		UserID: u.ID, Staff: isStaff(u), Status: startStatus(u),
+		Libraries: func(ctx context.Context) ([]int64, error) {
+			libs, err := a.visibleTargets(ctx, u, in.MediaType)
+			if err != nil {
+				return nil, err
 			}
-		}()
-	}
-
-	v, err := a.store.SeriesVolumes(ctx, id)
-	if err != nil {
-		requestsError(w, err)
+			ids := make([]int64, len(libs))
+			for i, l := range libs {
+				ids[i] = l.ID
+			}
+			return ids, nil
+		},
+	})
+	var read *requests.ProviderReadError
+	if errors.As(err, &read) {
+		previewError(w, read.Err)
 		return
-	}
-	// What the series itself knows (hand-kept volumes included) counts too.
-	plan := requests.PlanVolumes(v.Info, nil, nil, time.Now().UTC())
-	allowed := append(released, plan.Missing...)
-	for _, k := range plan.Extras {
-		if slices.Contains(plan.Released, k.Number) {
-			allowed = append(allowed, k.Number)
-		}
-	}
-	var want []float64
-	skipped := []float64{}
-	for _, n := range numbers {
-		if slices.Contains(allowed, n) && !slices.Contains(v.Owned, n) && !v.Info.Hidden[n] {
-			want = append(want, n)
-		} else {
-			skipped = append(skipped, n)
-		}
-	}
-	ref, err := a.store.Series(ctx, id)
-	if err != nil {
-		requestsError(w, err)
-		return
-	}
-	if language != "" {
-		ref.Language = language
-	}
-	status := startStatus(u)
-	var by *int64
-	if status == requests.StatusApproved {
-		by = &u.ID
-	}
-	made, existing, err := a.store.RequestVolumes(ctx, ref, want, u.ID, status, by)
-	if len(made) > 0 && status == requests.StatusApproved {
-		a.dl.Kick()
 	}
 	if err != nil {
 		requestsError(w, err)
 		return
-	}
-	if in.Watch && staff && !v.MarkedComplete {
-		if err := a.store.SetWatch(ctx, id, u.ID, true, time.Now().UTC()); err != nil {
-			serverError(w, err)
-			return
-		}
 	}
 	code := http.StatusOK
-	if created {
+	if res.Created {
 		code = http.StatusCreated
-		if err := a.meta.QueueSeriesRefresh(ctx, id); err != nil {
-			serverError(w, err)
-			return
-		}
 	}
-	writeJSON(w, code, map[string]any{"series_id": id, "library_id": *in.LibraryID, "created": created,
-		"requested": len(made), "existing": len(existing), "skipped": skipped})
-}
-
-// findOrCreateSeries returns the series of the library that p describes, creating it if there is none.
-// An existing one without books is marked as wanted (by a librarian if staff). check runs before the
-// transaction is committed and can call it off.
-func (a *requestsAPI) findOrCreateSeries(ctx context.Context, p *metadata.SeriesPreview, libraryID int64, language string, staff bool,
-	check func(created bool) error) (int64, bool, error) {
-	seriesCreateMu.Lock()
-	defer seriesCreateMu.Unlock()
-	tx, err := a.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, false, err
-	}
-	defer tx.Rollback()
-	// Write first: the transaction takes the write lock at once and cannot fail with SQLITE_BUSY later.
-	if _, err := tx.ExecContext(ctx, `UPDATE libraries SET id = id WHERE id = ?`, libraryID); err != nil {
-		return 0, false, err
-	}
-	want := library.WantedSeries{LibraryID: libraryID, Title: p.Title, Year: p.Year, Status: p.Status, Total: p.Total,
-		Language: language, Wanted: library.WantedByStaff, ProviderIDs: p.ProviderIDs()}
-	if len(p.Authors) > 0 {
-		want.Author = p.Authors[0]
-	}
-	id, created, err := library.CreateWantedSeries(ctx, tx, want)
-	if err != nil {
-		return 0, false, err
-	}
-	if err := check(created); err != nil {
-		return 0, false, err
-	}
-	if created {
-		err = a.meta.StoreSeries(ctx, tx, id, p, language)
-	} else {
-		err = keepSeries(ctx, tx, id, staff)
-	}
-	if err != nil {
-		return 0, false, err
-	}
-	return id, created, tx.Commit()
-}
-
-// keepSeries marks an existing series without books as wanted, so the next scan does not remove it, and
-// lets a librarian take over one a reader created.
-func keepSeries(ctx context.Context, tx *sql.Tx, id int64, staff bool) error {
-	wanted := library.WantedByReader
-	if staff {
-		wanted = library.WantedByStaff
-	}
-	_, err := tx.ExecContext(ctx, `UPDATE series SET wanted = ? WHERE id = ? AND (wanted = 0 OR wanted > ?)
-		AND NOT EXISTS (SELECT 1 FROM books b WHERE b.series_id = series.id)`, wanted, id, wanted)
-	return err
+	writeJSON(w, code, map[string]any{"series_id": res.ID, "library_id": *in.LibraryID, "created": res.Created,
+		"requested": res.Requested, "existing": res.Existing, "skipped": res.Skipped})
 }
 
 // deleteSeries removes a series without books (librarians and admins): its requests are cancelled.
@@ -531,46 +359,13 @@ func (a *requestsAPI) deleteSeries(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx := r.Context()
-	hasBooks := func() (bool, error) {
-		var b bool
-		err := a.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM books WHERE series_id = ?)`, ref.ID).Scan(&b)
-		return b, err
-	}
-	const conflict = "only a series without books can be removed"
-	if b, err := hasBooks(); err != nil {
-		serverError(w, err)
-		return
-	} else if b {
-		writeError(w, http.StatusConflict, conflict)
+	err := a.series.Delete(r.Context(), ref.ID)
+	if errors.Is(err, requests.ErrSeriesHasBooks) {
+		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
-	open, err := a.store.ActiveOfSeries(ctx, ref.ID)
 	if err != nil {
-		serverError(w, err)
-		return
-	}
-	for _, req := range open {
-		a.dl.ForgetDownload(ctx, req)
-		if _, err := a.store.Transition(ctx, req.ID, requests.Active, requests.StatusCancelled, nil, ""); err != nil &&
-			!errors.Is(err, requests.ErrConflict) {
-			requestsError(w, err)
-			return
-		}
-	}
-	res, err := a.db.ExecContext(ctx, `DELETE FROM series WHERE id = ? AND NOT EXISTS (SELECT 1 FROM books b WHERE b.series_id = series.id)`, ref.ID)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		writeError(w, http.StatusConflict, conflict)
-		return
-	}
-	os.Remove(library.SeriesCoverPath(a.meta.DataDir, ref.ID))
-	os.Remove(library.SeriesBannerPath(a.meta.DataDir, ref.ID))
-	if _, err := a.db.ExecContext(ctx, library.OrphanAuthorsSQL); err != nil {
-		serverError(w, err)
+		requestsError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { TestResult } from '../requests'
+import type { TestResult } from '../api/requests'
 import { errorText } from '../lib/errors'
 
 /** The outcome of a connection test, shown next to the button that ran it. */

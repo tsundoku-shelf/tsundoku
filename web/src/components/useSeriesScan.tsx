@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError, type SeriesScanStatus } from '../api'
+import { api, ApiError } from '../api/client'
+import type { SeriesScanStatus } from '../api/libraries'
 import { errorText } from '../lib/errors'
-import { missingVolumesKey, volumesKey } from '../requests'
+import { missingVolumesKey, volumesKey } from '../api/requests'
 import { Spinner } from './busy'
 import { StatusNote } from './StatusNote'
 

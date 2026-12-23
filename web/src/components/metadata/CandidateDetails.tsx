@@ -1,6 +1,6 @@
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { providerName, useCandidateDetails, withDetails, type Candidate, type CandidateVolume, type MatchReason, type TargetType } from '../../metadata'
+import { providerName, useCandidateDetails, withDetails, type Candidate, type CandidateVolume, type MatchReason, type TargetType } from '../../api/metadata'
 import { ExternalIcon, InfoIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'

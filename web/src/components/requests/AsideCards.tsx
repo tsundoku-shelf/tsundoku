@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { api } from '../../api'
+import { api } from '../../api/client'
 import { errorText } from '../../lib/errors'
-import { downloadsStatusKey, formatRelease, formatSpeed, watchedKey, type ClientStatus, type DownloadsStatus, type WatchedSeries } from '../../requests'
+import { downloadsStatusKey, formatRelease, formatSpeed, watchedKey, type ClientStatus, type DownloadsStatus, type WatchedSeries } from '../../api/requests'
 import { ClientLogo } from '../ClientLogo'
 
 /** The download clients and what they are doing now; refreshed every few seconds while the page is visible. */

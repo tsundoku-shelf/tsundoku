@@ -4,13 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
-	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -325,136 +319,29 @@ func (a *libraryAPI) getLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, l)
 }
 
-// maxKeepDays caps originals_keep_days (ten years).
-const maxKeepDays = 3650
-
-// validateKeepDays checks originals_keep_days: -1 (keep for ever), 0 (delete at once) or a number of days.
-func validateKeepDays(n int) string {
-	if n < -1 || n > maxKeepDays {
-		return fmt.Sprintf("originals_keep_days must be -1 (keep for ever), 0 (delete at once) or up to %d days", maxKeepDays)
-	}
-	return ""
+func (a *libraryAPI) libraryService() *library.LibraryService {
+	return &library.LibraryService{DB: a.db, DataDir: a.dataDir, Scans: a.scans}
 }
 
-// validateTargetFormat checks the conversion target against the kind of the library ("" is fine).
-func validateTargetFormat(kind, format string) string {
+// writeLibraryError answers an error of the library service.
+func writeLibraryError(w http.ResponseWriter, err error) {
+	var bad *library.SettingError
 	switch {
-	case format == "":
-		return ""
-	case kind == "book" && (format == "epub" || format == "kepub"):
-		return ""
-	case kind != "book" && format == "cbz":
-		return ""
-	case kind == "book":
-		return "target_format must be epub or kepub for book libraries"
-	}
-	return "target_format must be cbz for manga and comic libraries"
-}
-
-// nullIfEmpty stores "" as NULL.
-func nullIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-// normalizeNaming validates the naming templates of a request (nil: not sent) and returns them in
-// canonical form; "" means standard. It answers 400 and returns false if one is invalid.
-func normalizeNaming(w http.ResponseWriter, in ...*string) ([2]string, bool) {
-	var out [2]string
-	fields := [2]string{"naming_template", "naming_template_noseries"}
-	for i, p := range in {
-		if p == nil {
-			continue
+	case errors.As(err, &bad):
+		status := http.StatusBadRequest
+		if bad.Conflict {
+			status = http.StatusConflict
 		}
-		norm := library.NormalizeTemplate
-		if i == 1 {
-			norm = library.NormalizeNoSeriesTemplate
-		}
-		n, err := norm(*p)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, fields[i]+": "+err.Error())
-			return out, false
-		}
-		out[i] = n
+		writeError(w, status, bad.Msg)
+	case errors.Is(err, library.ErrLibraryNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, library.ErrScanRunning):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, library.ErrOverlapCheck):
+		writeError(w, http.StatusInternalServerError, err.Error())
+	default:
+		serverError(w, err)
 	}
-	return out, true
-}
-
-// validAuthorOrder checks the naming_author of a request (nil: not sent). It answers 400 and returns
-// false if the value is unknown.
-func validAuthorOrder(w http.ResponseWriter, in *string) bool {
-	if in != nil && *in != library.AuthorNatural && *in != library.AuthorSorted {
-		writeError(w, http.StatusBadRequest, "naming_author must be natural or sorted")
-		return false
-	}
-	return true
-}
-
-// checkPaths validates the folders of a library and returns them cleaned. self is the library being
-// changed (0 when it is created); its own current folders do not count as overlapping. On failure it
-// returns the HTTP status and message to answer with.
-func (a *libraryAPI) checkPaths(ctx context.Context, in []string, self int64) ([]string, int, string) {
-	if len(in) == 0 {
-		return nil, http.StatusBadRequest, "at least one folder is required"
-	}
-	paths := make([]string, 0, len(in))
-	for _, p := range in {
-		if !filepath.IsAbs(p) || hasParentElement(p) {
-			return nil, http.StatusBadRequest, "folders must be absolute paths"
-		}
-		p = filepath.Clean(p)
-		if st, err := os.Stat(p); err != nil || !st.IsDir() {
-			return nil, http.StatusBadRequest, fmt.Sprintf("%s is not a folder the server can read", p)
-		}
-		if _, err := os.ReadDir(p); err != nil {
-			return nil, http.StatusBadRequest, fmt.Sprintf("%s is not a folder the server can read", p)
-		}
-		for _, q := range paths {
-			if pathsOverlap(p, q) {
-				return nil, http.StatusBadRequest, fmt.Sprintf("folders %s and %s overlap", q, p)
-			}
-		}
-		paths = append(paths, p)
-	}
-	// Nested libraries would list the same files twice.
-	rows, err := a.db.QueryContext(ctx, `
-		SELECT id, name, path FROM (
-			SELECT l.id, l.name, p.path FROM library_paths p JOIN libraries l ON l.id = p.library_id
-			UNION
-			SELECT id, name, root_path FROM libraries)`)
-	if err != nil {
-		return nil, http.StatusInternalServerError, "internal error"
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var name, other string
-		if rows.Scan(&id, &name, &other) != nil || id == self {
-			continue
-		}
-		for _, p := range paths {
-			if pathsOverlap(p, other) {
-				return nil, http.StatusConflict, fmt.Sprintf("folder overlaps with library %q", name)
-			}
-		}
-	}
-	return paths, 0, ""
-}
-
-// setPaths replaces the folders of a library; libraries.root_path follows the first one.
-func setPaths(ctx context.Context, tx *sql.Tx, id int64, paths []string) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM library_paths WHERE library_id = ?`, id); err != nil {
-		return err
-	}
-	for i, p := range paths {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO library_paths (library_id, path, position) VALUES (?, ?, ?)`, id, p, i); err != nil {
-			return err
-		}
-	}
-	_, err := tx.ExecContext(ctx, `UPDATE libraries SET root_path = ? WHERE id = ?`, paths[0], id)
-	return err
 }
 
 func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
@@ -475,80 +362,16 @@ func (a *libraryAPI) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	in.Name = strings.TrimSpace(in.Name)
-	in.TargetFormat = strings.ToLower(strings.TrimSpace(in.TargetFormat))
-	if in.Mode == "" {
-		in.Mode = "readonly"
-	}
 	if len(in.Paths) == 0 && in.RootPath != "" {
 		in.Paths = []string{in.RootPath}
 	}
-	switch {
-	case in.Name == "":
-		writeError(w, http.StatusBadRequest, "name is required")
-		return
-	case in.Kind != "book" && in.Kind != "manga" && in.Kind != "comic":
-		writeError(w, http.StatusBadRequest, "kind must be book, manga or comic")
-		return
-	case in.Mode != "readonly" && in.Mode != "managed":
-		writeError(w, http.StatusBadRequest, "mode must be readonly or managed")
-		return
-	}
-	if msg := validateTargetFormat(in.Kind, in.TargetFormat); msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
-	}
-	keepDays := 30
-	if in.KeepDays != nil {
-		if msg := validateKeepDays(*in.KeepDays); msg != "" {
-			writeError(w, http.StatusBadRequest, msg)
-			return
-		}
-		keepDays = *in.KeepDays
-	}
-	naming, ok := normalizeNaming(w, in.Naming, in.NamingNoSer)
-	if !ok {
-		return
-	}
-	if !validAuthorOrder(w, in.NamingAuthor) {
-		return
-	}
-	authorOrder := library.AuthorNatural
-	if in.NamingAuthor != nil {
-		authorOrder = *in.NamingAuthor
-	}
-	paths, status, msg := a.checkPaths(r.Context(), in.Paths, 0)
-	if status != 0 {
-		writeError(w, status, msg)
-		return
-	}
-
-	var target any
-	if in.TargetFormat != "" {
-		target = in.TargetFormat
-	}
-	tx, err := a.db.BeginTx(r.Context(), nil)
+	id, err := a.libraryService().Create(r.Context(), library.NewLibrary{
+		Name: in.Name, Paths: in.Paths, Kind: in.Kind, Mode: in.Mode, TargetFormat: in.TargetFormat,
+		Writeback: in.Writeback, ConvertPDF: in.ConvertPDF, KeepDays: in.KeepDays,
+		Naming: in.Naming, NamingNoSeries: in.NamingNoSer, NamingAuthor: in.NamingAuthor,
+	})
 	if err != nil {
-		serverError(w, err)
-		return
-	}
-	defer tx.Rollback()
-	writeback := in.Writeback == nil || *in.Writeback
-	var id int64
-	err = tx.QueryRowContext(r.Context(),
-		`INSERT INTO libraries (name, root_path, kind, mode, target_format, writeback, convert_pdf, originals_keep_days,
-		                        naming_template, naming_template_noseries, naming_author)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		in.Name, paths[0], in.Kind, in.Mode, target, writeback, in.ConvertPDF != nil && *in.ConvertPDF, keepDays,
-		nullIfEmpty(naming[0]), nullIfEmpty(naming[1]), authorOrder).Scan(&id)
-	if err == nil {
-		err = setPaths(r.Context(), tx, id, paths)
-	}
-	if err == nil {
-		err = tx.Commit()
-	}
-	if err != nil {
-		serverError(w, err)
+		writeLibraryError(w, err)
 		return
 	}
 	if err := a.scans.Start(id, false); err != nil {
@@ -586,127 +409,13 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	naming, ok := normalizeNaming(w, in.Naming, in.NamingNoSer)
-	if !ok {
-		return
-	}
-	if !validAuthorOrder(w, in.NamingAuthor) {
-		return
-	}
-	if in.KeepDays != nil {
-		if msg := validateKeepDays(*in.KeepDays); msg != "" {
-			writeError(w, http.StatusBadRequest, msg)
-			return
-		}
-	}
-	ctx := r.Context()
-	var kind, mode string
-	var target sql.NullString
-	err := a.db.QueryRowContext(ctx, `SELECT kind, mode, target_format FROM libraries WHERE id = ?`, id).Scan(&kind, &mode, &target)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "library not found")
-		return
-	}
+	pathsChanged, err := a.libraryService().Update(r.Context(), id, library.LibraryChange{
+		Name: in.Name, Kind: in.Kind, Mode: in.Mode, Paths: in.Paths, TargetFormat: in.TargetFormat,
+		Writeback: in.Writeback, ConvertPDF: in.ConvertPDF, KeepDays: in.KeepDays,
+		Naming: in.Naming, NamingNoSeries: in.NamingNoSer, NamingAuthor: in.NamingAuthor,
+	})
 	if err != nil {
-		serverError(w, err)
-		return
-	}
-	if in.Kind != nil && *in.Kind != kind {
-		writeError(w, http.StatusBadRequest, "kind cannot be changed")
-		return
-	}
-	var name string
-	if in.Name != nil {
-		if name = strings.TrimSpace(*in.Name); name == "" {
-			writeError(w, http.StatusBadRequest, "name is required")
-			return
-		}
-	}
-	if in.Mode != nil {
-		if *in.Mode != "readonly" && *in.Mode != "managed" {
-			writeError(w, http.StatusBadRequest, "mode must be readonly or managed")
-			return
-		}
-		mode = *in.Mode
-	}
-	var format string
-	if in.TargetFormat != nil {
-		format = strings.ToLower(strings.TrimSpace(*in.TargetFormat))
-		if msg := validateTargetFormat(kind, format); msg != "" {
-			writeError(w, http.StatusBadRequest, msg)
-			return
-		}
-	}
-	var paths []string
-	pathsChanged := false
-	if in.Paths != nil {
-		var status int
-		var msg string
-		if paths, status, msg = a.checkPaths(ctx, *in.Paths, id); status != 0 {
-			writeError(w, status, msg)
-			return
-		}
-		old, err := library.Roots(ctx, a.db, id)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		if pathsChanged = !slices.Equal(old, paths); pathsChanged && a.scans.Status(id).Running {
-			writeError(w, http.StatusConflict, library.ErrScanRunning.Error())
-			return
-		}
-	}
-
-	tx, err := a.db.BeginTx(ctx, nil)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	defer tx.Rollback()
-	exec := func(q string, args ...any) {
-		if err == nil {
-			_, err = tx.ExecContext(ctx, q, args...)
-		}
-	}
-	if in.Name != nil {
-		exec(`UPDATE libraries SET name = ? WHERE id = ?`, name, id)
-	}
-	if in.Mode != nil {
-		exec(`UPDATE libraries SET mode = ? WHERE id = ?`, mode, id)
-	}
-	if in.TargetFormat != nil {
-		var t any
-		if format != "" {
-			t = format
-		}
-		exec(`UPDATE libraries SET target_format = ? WHERE id = ?`, t, id)
-	}
-	if in.Writeback != nil {
-		exec(`UPDATE libraries SET writeback = ? WHERE id = ?`, *in.Writeback, id)
-	}
-	if in.ConvertPDF != nil {
-		exec(`UPDATE libraries SET convert_pdf = ? WHERE id = ?`, *in.ConvertPDF, id)
-	}
-	if in.KeepDays != nil {
-		exec(`UPDATE libraries SET originals_keep_days = ? WHERE id = ?`, *in.KeepDays, id)
-	}
-	if in.Naming != nil {
-		exec(`UPDATE libraries SET naming_template = ? WHERE id = ?`, nullIfEmpty(naming[0]), id)
-	}
-	if in.NamingNoSer != nil {
-		exec(`UPDATE libraries SET naming_template_noseries = ? WHERE id = ?`, nullIfEmpty(naming[1]), id)
-	}
-	if in.NamingAuthor != nil {
-		exec(`UPDATE libraries SET naming_author = ? WHERE id = ?`, *in.NamingAuthor, id)
-	}
-	if pathsChanged && err == nil {
-		err = setPaths(ctx, tx, id, paths)
-	}
-	if err == nil {
-		err = tx.Commit()
-	}
-	if err != nil {
-		serverError(w, err)
+		writeLibraryError(w, err)
 		return
 	}
 	if pathsChanged {
@@ -723,58 +432,14 @@ func (a *libraryAPI) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, l)
 }
 
-func pathsOverlap(a, b string) bool {
-	a, b = filepath.Clean(a)+string(filepath.Separator), filepath.Clean(b)+string(filepath.Separator)
-	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
-}
-
 func (a *libraryAPI) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	if a.scans.Status(id).Running {
-		writeError(w, http.StatusConflict, library.ErrScanRunning.Error())
+	if err := a.libraryService().Delete(r.Context(), id); err != nil {
+		writeLibraryError(w, err)
 		return
 	}
-	bookIDs, _ := a.ids(r, `SELECT id FROM books WHERE library_id = ?`, id)
-	seriesIDs, _ := a.ids(r, `SELECT id FROM series WHERE library_id = ?`, id)
-	res, err := a.db.ExecContext(r.Context(), `DELETE FROM libraries WHERE id = ?`, id)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	_, _ = a.db.ExecContext(r.Context(), `DELETE FROM library_sort WHERE scope = ?`, strconv.FormatInt(id, 10))
-	if n, _ := res.RowsAffected(); n == 0 {
-		writeError(w, http.StatusNotFound, "library not found")
-		return
-	}
-	// Only Tsundoku's own data goes; the files in the library folder are never touched here.
-	for _, b := range bookIDs {
-		os.Remove(library.BookCoverPath(a.dataDir, b))
-		os.Remove(library.BookOriginalCoverPath(a.dataDir, b))
-	}
-	for _, s := range seriesIDs {
-		os.Remove(library.SeriesCoverPath(a.dataDir, s))
-		os.Remove(library.SeriesBannerPath(a.dataDir, s))
-	}
-	_, _ = a.db.ExecContext(r.Context(), library.OrphanAuthorsSQL)
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (a *libraryAPI) ids(r *http.Request, q string, args ...any) ([]int64, error) {
-	rows, err := a.db.QueryContext(r.Context(), q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return out, err
-		}
-		out = append(out, id)
-	}
-	return out, rows.Err()
 }

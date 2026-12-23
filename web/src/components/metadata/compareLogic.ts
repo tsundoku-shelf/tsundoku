@@ -1,4 +1,4 @@
-import type { Person } from '../../metadata'
+import type { Person } from '../../api/metadata'
 
 /** Pure helpers of the compare sheet and the field search. */
 

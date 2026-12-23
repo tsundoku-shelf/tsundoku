@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { MetadataEntry, Person, TargetType } from '../../metadata'
+import type { MetadataEntry, Person, TargetType } from '../../api/metadata'
 
 export type FormValue = string | string[] | Person[]
 export type Form = Record<string, FormValue>

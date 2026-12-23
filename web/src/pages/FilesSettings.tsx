@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type AuthorOrder, type MediaKind, type NamingPreview, type TemplateError } from '../api'
+import { api } from '../api/client'
+import type { AuthorOrder, MediaKind, NamingPreview, TemplateError } from '../api/libraries'
 import { Select } from '../components/Select'
 import { segStyle } from '../components/seg'
 import { insertion, toCanonical, toLocal, tokensFor, type FilesDraft, type TokenId } from './naming'

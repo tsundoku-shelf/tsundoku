@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isEmptyValue, itemLabel } from './compareLogic'
 import { defs } from './form'
-import type { TargetType } from '../../metadata'
+import type { TargetType } from '../../api/metadata'
 import './compare.css'
 
 /** A text of which the first lines show; the toggle appears for texts that are likely to be longer. */

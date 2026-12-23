@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Series } from '../../api'
+import type { Series } from '../../api/books'
 import { Cover } from './Cover'
 import { FAN_MAX, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia, type SpineFit } from './spines'
 import { inkOn, isRtl, stateOf, validColor } from './traces'

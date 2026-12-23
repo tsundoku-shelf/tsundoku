@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { markRead, markSeriesRead, type Book, type Series } from '../api'
+import { markRead, markSeriesRead, type Book, type Series } from '../api/books'
 import type { AuthorPageData } from './authors/authors'
 import type { LibraryItem } from './shelf/entries'
 

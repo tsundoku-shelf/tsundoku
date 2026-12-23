@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Hit } from '../../requests.ts'
+import type { Hit } from '../../api/requests.ts'
 import { authorKey, authorsOf, firstLast, fold, seriesOf } from './grouping.ts'
 
 const hit = (key: string, over: Partial<Hit> = {}): Hit => ({

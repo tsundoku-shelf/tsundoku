@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { formatRelease } from '../../requests'
+import { formatRelease } from '../../api/requests'
 import { Cover } from '../shelf/Cover'
 import { AsidePending } from './AsidePending'
 import { useHomeVolumes } from './queries'

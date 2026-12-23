@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { User } from '../api'
+import type { User } from '../api/account'
 import { DownloadsCard, WatchedCard } from '../components/requests/AsideCards'
 import { Svg } from '../components/requests/icons'
 import { PATH } from '../components/requests/paths'

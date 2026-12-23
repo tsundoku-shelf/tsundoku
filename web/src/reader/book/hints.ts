@@ -5,7 +5,7 @@
 // derives its CFIs from (element indices, text node splits, offsets), so a saved position could land
 // elsewhere with hints on or off. The overlay leaves the document untouched: positions, search,
 // selection and the double-click lookup work exactly as without hints.
-import { dictionaryHints, dictionaryUsable, type DictionaryStatus } from '../../api'
+import { dictionaryHints, dictionaryUsable, type DictionaryStatus } from '../../api/dictionary'
 import type { Overlayer } from './foliate'
 
 /** Tokens per request; the server takes up to 20000, but a smaller request answers (and draws) sooner. */

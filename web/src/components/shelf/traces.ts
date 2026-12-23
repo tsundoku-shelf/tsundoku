@@ -1,4 +1,4 @@
-import type { Book, Series } from '../../api'
+import type { Book, Series } from '../../api/books'
 
 /** Where a volume stands for the reader: untouched, being read (a ribbon), finished (dog-ear, worn edges). */
 export type ReadState = 'unread' | 'started' | 'read'

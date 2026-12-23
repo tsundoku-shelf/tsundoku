@@ -29,7 +29,7 @@ func (a *requestsAPI) volumeRoutes(r chi.Router) {
 }
 
 // maxMissingPerCall bounds how many requests one call creates.
-const maxMissingPerCall = 200
+const maxMissingPerCall = requests.MaxVolumesPerCall
 
 // visibleSeries loads the series of the path if the user may see it (libraries and age limit), else answers 404.
 func (a *requestsAPI) visibleSeries(w http.ResponseWriter, r *http.Request) (*requests.SeriesRef, bool) {

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { api } from '../api'
+import { api } from '../api/client'
 
 export const SORT_FIELDS = ['title', 'author', 'added', 'read', 'year'] as const
 export type LibrarySortField = (typeof SORT_FIELDS)[number]

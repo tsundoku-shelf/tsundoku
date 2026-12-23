@@ -1,4 +1,4 @@
-import type { User } from '../api'
+import type { User } from '../api/account'
 
 /**
  * The built-in avatar collection: eleven small line drawings (own work, same licence as the app).

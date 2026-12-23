@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isReleaseDate, type VolumeEditRow, type VolumeSaveRow, type VolumesEdit, type VolumesSave, type VolumeValues } from '../../volumes'
+import { isReleaseDate, type VolumeEditRow, type VolumeSaveRow, type VolumesEdit, type VolumesSave, type VolumeValues } from '../../api/volumes'
 import { ActionMenu } from '../ActionMenu'
 import { PencilIcon, PlusIcon, ResetIcon } from '../icons'
 import { Sheet } from '../Sheet'

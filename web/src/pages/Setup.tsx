@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError } from '../api'
+import { api, ApiError } from '../api/client'
 import { useResetSession } from '../auth'
 import { AuthForm, AuthHead, AuthLayout, CheckIcon, ChevronLeft, ChevronRight, PasswordInput, PasteIcon, StrengthMeter } from './AuthLayout'
 import { errorText } from '../lib/errors'

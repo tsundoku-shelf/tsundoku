@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
-import { api } from '../api'
+import { api } from '../api/client'
 import { updateCachedProgress } from '../offline/cache'
 import { queueProgress } from '../offline/progressQueue'
 

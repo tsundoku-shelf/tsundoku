@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { ApiError } from '../api'
+import { ApiError } from '../api/client'
 
 /** Turns an API error into a message for the user. */
 export function errorText(t: TFunction, err: unknown): string {

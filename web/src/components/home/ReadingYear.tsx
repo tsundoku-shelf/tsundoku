@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../api'
+import { api } from '../../api/client'
 import { AsidePending } from './AsidePending'
 import { monthBars } from './logic'
 

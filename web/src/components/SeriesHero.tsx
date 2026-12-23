@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { Summary } from './Summary'
 import { useTranslation } from 'react-i18next'
-import type { Book, Series } from '../api'
+import type { Book, Series } from '../api/books'
 import { AuthorLink } from './authors/AuthorLink'
 import { HeadCard, HeadProgress } from './HeadCard'
 import type { ReadToggleProps } from './quickRead'

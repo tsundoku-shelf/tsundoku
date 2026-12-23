@@ -1,6 +1,6 @@
 // Who the downloads on this device belong to. After signing out, or when another user signs in on
 // the same device, the downloads and the unsent positions are deleted (shared devices).
-import type { User } from '../api'
+import type { User } from '../api/account'
 import { wipeOffline } from './store'
 
 const KEY = 'tsundoku.lastUser'

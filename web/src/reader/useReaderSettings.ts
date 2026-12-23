@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, type Book } from '../api'
+import { api } from '../api/client'
+import type { Book } from '../api/books'
 import { merge, sanitize, scopeKey, type Overrides, type ReaderType, type Scope, type SettingsMap, type SettingsResponse } from './settings'
 
 const SAVE_DELAY = 600

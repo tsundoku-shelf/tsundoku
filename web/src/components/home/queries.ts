@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api } from '../../api'
+import { api } from '../../api/client'
 
 export type HomeVolumes = {
   upcoming: { series_id: number; title: string; cover_url: string; number: number; date: string; volume_title?: string }[]

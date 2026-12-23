@@ -1,6 +1,6 @@
 import { Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import { ApiError } from './api'
+import { ApiError } from './api/client'
 import { ServerDown } from './components/ServerDown'
 import { Splash } from './components/Splash'
 import { atLeast, useAuth } from './auth'

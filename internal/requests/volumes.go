@@ -488,6 +488,56 @@ func (s *Store) ManualVolumes(ctx context.Context, seriesID int64) ([]ManualVolu
 	return out, rows.Err()
 }
 
+// ownedNumbers are the volume numbers of the books of a series.
+func (s *Store) ownedNumbers(ctx context.Context, seriesID int64) (map[float64]bool, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT number FROM books WHERE series_id = ? AND number IS NOT NULL`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[float64]bool{}
+	for rows.Next() {
+		var n float64
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out[n] = true
+	}
+	return out, rows.Err()
+}
+
+// bookInSeries reports whether the book is part of the series; false if it cannot be read.
+func (s *Store) bookInSeries(ctx context.Context, bookID, seriesID int64) bool {
+	var seriesOf sql.NullInt64
+	err := s.DB.QueryRowContext(ctx, `SELECT series_id FROM books WHERE id = ?`, bookID).Scan(&seriesOf)
+	return err == nil && seriesOf.Valid && seriesOf.Int64 == seriesID
+}
+
+// saveManualVolumes deletes the hand-kept rows of the dropped numbers and stores the others, all in one
+// transaction.
+func (s *Store) saveManualVolumes(ctx context.Context, seriesID int64, drop []float64, upsert []ManualVolume) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, n := range drop {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM series_manual_volumes WHERE series_id = ? AND number = ?`, seriesID, n); err != nil {
+			return err
+		}
+	}
+	for _, m := range upsert {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO series_manual_volumes (series_id, number, title, author, release_date, hidden, added)
+			VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (series_id, number) DO UPDATE SET title = excluded.title, author = excluded.author, release_date = excluded.release_date,
+				hidden = excluded.hidden, added = excluded.added, updated_at = datetime('now')`,
+			seriesID, m.Number, m.Title, m.Author, m.Date, m.Hidden, m.Added); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // applyManual lays the hand-kept volume list (series_manual_volumes) over what the providers and the lookups
 // said: hidden numbers disappear, a title or date entered by hand wins, a volume added by hand is known
 // even beyond the total. Hand values always win, so a metadata run (which replaces series_known_volumes)
