@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Librarians can delete a second cover on page 2 directly in the reader (CBZ and EPUB in managed libraries), with undo. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#deleting-a-second-cover).
 - Bookmarks and notes in the reader, for books, comics and PDFs. Set a bookmark with the ribbon in the top bar or `B`, write a note on a page with `N`, or note a word, sentence or paragraph of a book from the dictionary card; the passage stays highlighted. Lists in the contents panel (in comics in their own panel) jump to the place, and removing can be undone. They are private to each user, sync between devices and work offline. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#bookmarks-and-notes).
+- Create a whole series from the request search: series hits (manga, comics and real book series) open a list of their volumes, and the chosen ones are requested. The series is on the shelf at once and fills up. Librarians can remove a series without books again. See [Requests](https://tsundoku-shelf.github.io/tsundoku/user/requests/#add-a-whole-series).
 - Official Android app (a Trusted Web Activity): enter the address of your server on first start and Tsundoku opens fullscreen in Chrome, with passkeys and offline reading as in the browser. Get it from Google Play (soon) or as an APK from [tsundoku-android releases](https://github.com/tsundoku-shelf/tsundoku-android/releases). See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/).
 - The server serves `/.well-known/assetlinks.json` so Chrome can verify the app. Forks and self-built apps can be added with `TSUNDOKU_ANDROID_CERT_FINGERPRINTS` and `TSUNDOKU_ANDROID_PACKAGE`. See [Android app](https://tsundoku-shelf.github.io/tsundoku/admin/android-app/).
 - Inside the Android app, the install hints are hidden.
@@ -17,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Requests prefer single volumes: collected editions (omnibus, box set, "Gesamtausgabe") are listed last in the search and are not grabbed automatically for a single volume, and packs of several volumes only when the volume is not available alone.
 - On touch devices, press and hold on covers, links, buttons and pictures no longer opens the browser's menu. Text fields, text selection and the dictionary's press and hold work as before.
 
 ### Fixed

@@ -57,11 +57,16 @@ func mergeKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []
 	if err := tx.QueryRowContext(ctx, `SELECT title FROM series WHERE id = ?`, seriesID).Scan(&ownTitle); err != nil {
 		return nil, err
 	}
+	return mergeVolumeLists(ownTitle, lists, lang), nil
+}
+
+// mergeVolumeLists is mergeKnownVolumes for a series with the title ownTitle, stored or not.
+func mergeVolumeLists(ownTitle string, lists []providerVolumes, lang string) []knownVolume {
 	lang = LanguageCode(lang)
 	seen := map[float64]knownVolume{}
 	var order []float64
 	for _, l := range lists {
-		for _, v := range filterVolumes(l.list, lang) {
+		for _, v := range filterVolumes(l.list, lang, ownTitle, l.series) {
 			if v.Number <= 0 {
 				continue
 			}
@@ -115,7 +120,7 @@ func mergeKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []
 	for _, n := range order {
 		out = append(out, seen[n])
 	}
-	return out, nil
+	return out
 }
 
 var (

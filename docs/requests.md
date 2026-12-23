@@ -138,16 +138,23 @@ right (no live data yet).
 
 ### Search
 
-`GET /api/v1/requests/search?q=&type=` asks every enabled metadata provider of the type at once
-(book providers for books, series search of the manga and comic providers), merges equal hits (same
+`GET /api/v1/requests/search?q=&type=&lang=` asks every enabled metadata provider of the type at once
+(book search and, for real book series, the series search of providers that have one of their own; series
+search of the manga and comic providers), merges equal hits (same
 ISBN, or same title and author) and ranks them. Without `type` (or `all`) all three types are asked.
 Each hit carries title, author, year, ISBN, summary, cover, the providers that found it (`sources`),
-`in_library` and `requested`. The answer also has `providers` (how many were asked; 0 means none is
+`in_library` and `requested`. It also has `kind` (`series` or `book`; manga and comic hits are series),
+`volumes` and `status` of a series (0 and empty: unknown), `collection` (omnibus, box set, "Gesamtausgabe" and
+the like: ranked down unless searched for by name, never merged with the single work), `series_id` (the series
+in a library the user may see) and `refs` (series: `{provider, id}`, one per provider, best first, at most 5;
+see [creating a series](#creating-a-series-from-the-search)). A series hit's `key` starts with `series:`; a
+series and a book are never merged. The answer also has `providers` (how many were asked; 0 means none is
 enabled) and `failed` (names of providers that did not answer).
 
 - `in_library`: an ISBN or provider ID of a book or series the user may see, else the same normalized
   title (and author, if both sides have one) in a library of the same kind. Libraries and age limits
-  apply as everywhere, so a title in a library the user cannot see is not given away.
+  apply as everywhere, so a title in a library the user cannot see is not given away. A series hit counts
+  only series (then `series_id` is set), a book hit ignores wanted series that have no book yet.
 - `requested`: an active request for the same item exists (anyone's).
 - Covers go through `GET /requests/cover?type=&provider=&url=&sig=`. The address is signed by the server (HMAC with a key derived from `secret.key`), so only covers it handed out can be fetched (403 otherwise); it fetches through the provider's
   rate limited client (public hosts only), because the page may only load images from its own origin.
@@ -222,7 +229,8 @@ For every `approved` request, and every `searching` one whose `next_search_at` h
 Prowlarr (`Prowlarr.Search`, with the categories of the media type). Queries, at most three per run:
 books the clean title (no edition words, no subtitle) with the author's surname, the clean title alone,
 then series and volume number (`Das NEINhorn 2`); manga and comics `title volume` (if a volume is set)
-then `title`. Hits are merged by GUID. The worker stops at the first query that has a release it would grab;
+then `title`. Hits are merged by GUID. The worker stops at the first query that has a release it would grab
+(a pack that only holds the wanted volume does not stop it; the pack is taken when no query gives the volume alone);
 the manual list (`GET /requests/{id}/releases`) runs all of them.
 With `?q=` (trimmed, at most 200 characters; staff only like the rest of the endpoint) the manual list asks
 Prowlarr with exactly that query (same categories) and only once, and scores the results against the request
@@ -260,7 +268,8 @@ Boys`). A number the request's title carries (`Fate-stay night 21`, `Band 21`) s
    part counters (`[01/25]`, `1 of 5`), numbers before `Auflage` or `Edition`, and digits inside a word
    (`1200px`, `2nd`, `x264`).
 
-Another number is rejected. A range stands for a whole number, not for a fraction like 4.5. Without a
+Another number is rejected. A range stands for a whole number, not for a fraction like 4.5; such a pack
+scores below every single volume and is only grabbed when there is none (`pack` in the score). Without a
 number the release is not grabbed automatically ("no volume number"), unless the request has its own
 volume title (not the series name or a placeholder such as "Band 21") and the release has it whole.
 "Complete" or "Gesamtausgabe" without numbers is never automatic.
@@ -286,6 +295,13 @@ still listed and can be picked by hand; hard rejections (`rejected`) stay hidden
   stand for them. "Complete" without a number is not automatic ("no volume number"). No number: automatic only when the request has its own volume title
   (different from the series name) and the release has it whole; otherwise "no volume number" (not automatic). A release that names the series
   and the exact volume number, but not the volume title, is accepted.
+- **Collected editions** (all media types): omnibus, box set, Schuber, Gesamtausgabe, Gesamtband,
+  Doppelband, compendium, "3-in-1", complete or ultimate collection, bundle; for a book without a volume
+  also a range such as `1-7`. -20 and not automatic, unless the wanted title or series name says so itself.
+  Sammelband, Deluxe and "edition" do not count. Manga and comics without a wanted volume get no penalty
+  (the whole series is asked for). With one, box set, Schuber, Gesamtausgabe, complete or ultimate
+  collection and bundle do not count when an explicit range holds the volume (an ordinary pack); omnibus,
+  Gesamtband, Doppelband, compendium and "3-in-1" renumber the volumes and always count.
 - **Size**: EPUB, AZW3 and MOBI over 40 MB: -40 and not automatic, unless the name says illustrated,
   collection, omnibus, complete and the like.
 - **Minimum**: the list recommends releases from `MinScore` (50) up, the worker grabs only from
@@ -307,8 +323,9 @@ best three candidates that were not taken are logged with their reasons.
 | format, books | EPUB 30, AZW3 22, MOBI 14, PDF 6 |
 | format, manga and comics | CBZ 30, CBR 22, CB7 14, PDF 8, EPUB 4 |
 | language: match or multi / untagged English / untagged other / other language | +20 / +5 / -5 / -60 |
-| volume (manga, comics): exact / inside a range or "complete" / none named | +25 / +10 / -10; another volume is rejected; none named or "complete" alone is not automatic (see above) |
-| no volume wanted: a pack / a single volume | +10 / -10 |
+| volume (manga, comics, books with a volume): exact / inside a range or "complete" (pack) / none named | +25 / -10 / -10 (books with their own volume title: -5); another volume is rejected; none named or "complete" alone is not automatic (see above) |
+| manga and comics, no volume wanted: a pack / a single volume | +10 / -10 |
+| collected edition that was not asked for | -20, not automatic |
 | torrent seeders | up to 5 (log scale); 0 seeders is rejected |
 | usenet age | 5 (30 days), 4 (a year), 3, 2 |
 | preferred protocol (setting, default usenet; "none" turns it off) | +3.5 |
@@ -322,8 +339,8 @@ still wins. It is set on the Downloads settings page (Usenet / Torrent / Either,
 
 Languages are read from tags (German, Deutsch, GER, DE, English, EN and more; two and three letter codes
 count only in capitals). The wanted language is the request's, else its series'. Audiobooks are rejected.
-The best release the worker would grab (see the matching rules above) is *recommended*; the worker grabs
-it. A release in the wrong language can never reach the minimum.
+The best release the worker would grab (see the matching rules above; a single volume before any pack) is
+*recommended*; the worker grabs it. A release in the wrong language can never reach the minimum.
 
 ### Retries
 
@@ -566,3 +583,31 @@ shows "Series marked as complete" with **Undo**.
 Titles and dates of missing, announced and extra volumes come from the providers of the series and, where those are not
 in the language of the series, from an extra lookup per volume (see metadata.md). Extras stand as slots like missing
 volumes, in a collapsed `<details>` section.
+
+## Creating a series from the search
+
+A series hit can be created in a library before it has a single book, and its volumes requested.
+
+- **Preview** `GET /requests/series?type=&ref=<provider>:<id>&ref=...&lang=` (1 to 5 refs, the `refs` of a hit)
+  reads the entries in parallel and merges them (each value from the first entry that has it). It answers
+  `title`, `authors`, `author`, `year`, `summary`, `cover`, `status`, `total` (null: unknown), `sources`,
+  `failed`, `volumes` (`number`, `title`, `author`, `date`, `released`, `extra`; the numbers 1 to the total and
+  the listed ones, without box sets and collections), `series_id`, `libraries` (managed, visible), `library_id`
+  (the import target, else the only one, else null), `language` (most common one of that library's books, else
+  `lang`), `request_status` and `can_watch`. 404 if no entry exists, 502 if none could be read for the time being.
+- **Create** `POST /requests/series` with `media_type`, `refs`, `library_id`, `lang`, `language` (wanted language
+  of series and releases, empty: no matter), `total` (1 to 1000; only used when the providers know no volumes),
+  `numbers` (at most 200) and `watch`. The server reads the providers again. A series the library already has (by
+  provider ID, else same name without another author) is used and keeps its data. Released volumes and extras are
+  requested as usual; other numbers, and volumes in the library, come back in `skipped`. Staff may send no numbers
+  (only create the series); `watch` is ignored for readers. 201 (created) or 200: `series_id`, `library_id`,
+  `created`, `requested`, `existing`, `skipped`; 400 names the `field` (`library_id`, `refs`, `numbers`, `total`,
+  `language`, `media_type`).
+- A new series gets the entries as confirmed matches, the provider IDs and the volume list, and a metadata job
+  fetches cover, banner and the rest. A language chosen (or left open) here is not changed by providers.
+- **Without books** (`series.wanted`, migration `0044`): a series created by a librarian or admin (1) is kept
+  until removed by hand; one created by a reader (2) only while it has an active or failed request, and until a
+  request is approved only staff and its requesters see it. Once it has books, the next scan makes it an ordinary
+  series; a new folder of its name adopts it. OPDS lists leave series without books out.
+- **Remove** `DELETE /series/{id}` (librarian, admin): only without books (else 409); its active requests are
+  cancelled.

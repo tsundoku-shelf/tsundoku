@@ -1151,7 +1151,7 @@ var reJunkVolume = regexp.MustCompile(`(?i)` + strings.Join([]string{
 func seriesVolumes(sm *SeriesMetadata, lang string) (int, []CandidateVolume) {
 	var vols []CandidateVolume
 	highest := 0.0
-	for _, v := range CleanVolumes(sm.Volumes, lang) {
+	for _, v := range CleanVolumes(sm.Volumes, lang, sm.Title) {
 		cv := CandidateVolume{Number: v.Number, Title: strings.TrimSpace(v.Title)}
 		if len(v.ReleaseDate) >= 4 {
 			cv.Year, _ = strconv.Atoi(v.ReleaseDate[:4])
@@ -1180,21 +1180,23 @@ func seriesVolumes(sm *SeriesMetadata, lang string) (int, []CandidateVolume) {
 // for the known volumes of a series: box sets, collections and audio editions are left out, volumes in
 // another language than lang (ISO 639-1, may be "") too as long as others remain, and there is one
 // entry per number: the one in the preferred language, else the first. Entries without a number are
-// kept (when they have a title). The order of first appearance is kept.
-func CleanVolumes(in []VolumeMetadata, lang string) []VolumeMetadata {
-	return dedupeVolumes(filterVolumes(in, lang), lang)
+// kept (when they have a title). The order of first appearance is kept. series are the titles of the
+// series: if one of them is itself a collected edition ("... Omnibus"), such volume titles stay.
+func CleanVolumes(in []VolumeMetadata, lang string, series ...string) []VolumeMetadata {
+	return dedupeVolumes(filterVolumes(in, lang, series...), lang)
 }
 
 // filterVolumes drops junk (box sets, collections, audio editions) and, as long as others remain, the
 // volumes in another language than lang.
-func filterVolumes(in []VolumeMetadata, lang string) []VolumeMetadata {
+func filterVolumes(in []VolumeMetadata, lang string, series ...string) []VolumeMetadata {
+	collected := slices.ContainsFunc(series, IsCollection)
 	var out []VolumeMetadata
 	for _, v := range in {
 		title := strings.TrimSpace(v.Title)
 		if v.Number <= 0 && title == "" {
 			continue
 		}
-		if reJunkVolume.MatchString(title) {
+		if reJunkVolume.MatchString(title) || (!collected && IsCollection(title)) {
 			continue
 		}
 		out = append(out, v)

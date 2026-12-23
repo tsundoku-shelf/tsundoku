@@ -187,6 +187,16 @@ export default function SeriesPage() {
   }
   const back = <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} />
   const hasBooks = !!books && books.length > 0
+  // A series without volumes exists only because someone asked for it; staff can take it away again.
+  const removable = canEdit && !!books && books.length === 0
+  const remove = useMutation({
+    mutationFn: () => api('DELETE', `/series/${id}`),
+    onSuccess: () => {
+      for (const queryKey of [['library'], ['libraries'], requestsKey, watchedKey]) void qc.invalidateQueries({ queryKey })
+      navigate(series ? `/library/${series.library_id}` : '/library', { replace: true })
+      qc.removeQueries({ queryKey: ['series', id] })
+    },
+  })
   // Rare actions in the "⋯" menu: offline, mark all read or unread, mark the series as complete.
   const readAllItem = hasBooks ? (
     allRead ? (
@@ -202,7 +212,7 @@ export default function SeriesPage() {
     <>
       {(hasBooks || shelfStatus.mark || canEdit) && (
         <ActionMenu label={t('actions.moreActions')}>
-          {books && <SeriesOffline books={books} menu />}
+          {hasBooks && <SeriesOffline books={books} menu />}
           {readAllItem}
           {shelfStatus.mark}
           {canEdit && (
@@ -211,6 +221,7 @@ export default function SeriesPage() {
               {t('volumes.open')}
             </button>
           )}
+          {removable && <MenuConfirm label={t('library.removeSeries')} question={t('library.removeSeriesAsk')} disabled={remove.isPending} onConfirm={() => remove.mutate()} />}
         </ActionMenu>
       )}
       {canEdit && (
@@ -288,6 +299,11 @@ export default function SeriesPage() {
             </motion.div>
           )}
         </AnimatePresence>
+      )}
+      {remove.isError && (
+        <p className="error" role="alert">
+          {errorText(t, remove.error)}
+        </p>
       )}
       {q.isError &&
         (q.error instanceof ApiError && q.error.status === 404 ? <LoadError kind="notFound" message={t('library.notFound')} /> : <LoadError onRetry={() => void q.refetch()} />)}
