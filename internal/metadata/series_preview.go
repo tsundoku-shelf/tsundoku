@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 )
 
 // MaxSeriesRefs is how many provider entries one series is read from at most.
@@ -114,7 +116,7 @@ func (s *Service) ReadSeries(ctx context.Context, mt MediaType, refs []EntryRef,
 			if IsTemporary(err) || errors.Is(err, context.DeadlineExceeded) || authRejected(a, err) {
 				temporary = &SearchError{Provider: a.Info.Name, Err: err}
 			} else {
-				s.log().Warn("metadata: fetch failed", "provider", a.Info.ID, "id", refs[i].ID, "err", err)
+				s.log().Warn("metadata: fetch failed", "provider", a.Info.ID, "id", logsafe.String(refs[i].ID), "err", logsafe.String(err.Error()))
 			}
 			continue
 		}
