@@ -4,7 +4,11 @@ import type { Book, Series } from '../../api'
 export type ReadState = 'unread' | 'started' | 'read'
 
 export function readState(book: Pick<Book, 'progress'>): ReadState {
-  const p = book.progress?.percent ?? 0
+  return stateOf(book.progress?.percent ?? 0)
+}
+
+/** readState of a bare percentage (0..1), as in Series.volume_progress. */
+export function stateOf(p: number): ReadState {
   return p >= 0.999 ? 'read' : p > 0 ? 'started' : 'unread'
 }
 

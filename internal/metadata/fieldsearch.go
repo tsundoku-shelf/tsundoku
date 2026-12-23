@@ -122,6 +122,10 @@ func (s *Service) SearchField(ctx context.Context, t Target, field Field, q, pro
 	if err != nil {
 		return nil, err
 	}
+	if field == FieldAuthors {
+		// Whoever looks for the right author must not lose the right hits to the library's wrong one.
+		query.score.Authors, query.score.AuthorAliases = nil, nil
+	}
 	view, err := s.View(ctx, t)
 	if err != nil {
 		return nil, err
@@ -164,7 +168,7 @@ func (s *Service) SearchField(ctx context.Context, t Target, field Field, q, pro
 
 // fieldHits searches one provider and fetches its best hits. An error is returned only if the provider
 // gave no hit with a record at all.
-func (s *Service) fieldHits(ctx context.Context, a Active, t Target, info *targetInfo, query Query, field Field) ([]fieldHit, error) {
+func (s *Service) fieldHits(ctx context.Context, a Active, t Target, info *targetInfo, query manualQuery, field Field) ([]fieldHit, error) {
 	found, err := s.searchProvider(ctx, a, t, query)
 	if err != nil {
 		return nil, err

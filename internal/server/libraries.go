@@ -857,6 +857,9 @@ type seriesJSON struct {
 	// VolumeTitles are the titles of all volumes ("" where a volume has none),
 	// for the colour spines.
 	VolumeTitles []string `json:"volume_titles,omitempty"`
+	// VolumeProgress is the current user's progress (0..1, 1 when completed) in all volumes, in the order of
+	// VolumeCovers; absent when the user has none in the series.
+	VolumeProgress []float64 `json:"volume_progress,omitempty"`
 	// Banner is the version (Unix time) of the series picture, 0 if the series has none. The picture is
 	// GET /series/{id}/banner?v=<banner>.
 	Banner int64 `json:"banner"`
@@ -903,10 +906,13 @@ func scanSeries(row interface{ Scan(...any) error }) (seriesJSON, error) {
 	return s, err
 }
 
-// volumeCover is the cover URL, colour and title of one volume of a series.
-type volumeCover struct{ url, color, title string }
+// volumeCover is the cover URL, colour, title and the current user's progress of one volume of a series.
+type volumeCover struct {
+	url, color, title string
+	percent           float64
+}
 
-// volumeCovers returns cover, colour and title of every volume of the given series, in volume order, in one query (the
+// volumeCovers returns cover, colour, title and progress of every volume of the given series, in volume order, in one query (the
 // cost follows the page size, not the library size).
 func (a *libraryAPI) volumeCovers(r *http.Request, ids []int64) (map[int64][]volumeCover, error) {
 	if len(ids) == 0 {
@@ -929,10 +935,13 @@ func (a *libraryAPI) libraryVolumeCovers(r *http.Request, libraryID int64) (map[
 func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []any) (map[int64][]volumeCover, error) {
 	out := map[int64][]volumeCover{}
 	bv, bargs := bookVisible(currentUser(r))
-	args := append(append([]any{}, condArgs...), bargs...)
+	// The user of the join comes first: it stands before the WHERE clause.
+	args := append(append([]any{currentUser(r).ID}, condArgs...), bargs...)
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, ''), b.title, `+unixUpdated+`
-		FROM books b WHERE `+cond+` AND `+bv+`
+		SELECT b.series_id, b.id, b.has_cover, COALESCE(b.cover_color, ''), b.title, `+unixUpdated+`,
+		       CASE WHEN rp.completed = 1 THEN 1 ELSE COALESCE(rp.percent, 0) END
+		FROM books b LEFT JOIN read_progress rp ON rp.book_id = b.id AND rp.user_id = ?
+		WHERE `+cond+` AND `+bv+`
 		ORDER BY b.series_id, b.number IS NULL, b.number, b.title COLLATE NOCASE, b.id`, args...)
 	if err != nil {
 		return nil, err
@@ -942,14 +951,15 @@ func (a *libraryAPI) volumeCoversWhere(r *http.Request, cond string, condArgs []
 		var sid, bid, version int64
 		var has bool
 		var color, title string
-		if err := rows.Scan(&sid, &bid, &has, &color, &title, &version); err != nil {
+		var percent float64
+		if err := rows.Scan(&sid, &bid, &has, &color, &title, &version, &percent); err != nil {
 			return nil, err
 		}
 		u := ""
 		if has {
 			u = bookCoverURL(bid, version)
 		}
-		out[sid] = append(out[sid], volumeCover{u, color, title})
+		out[sid] = append(out[sid], volumeCover{u, color, title, percent})
 	}
 	return out, rows.Err()
 }
@@ -960,6 +970,11 @@ func (s *seriesJSON) setVolumeCovers(list []volumeCover) {
 		s.VolumeColors = append(s.VolumeColors, c.color)
 		// The volume's own title, also where it equals the series title (the first book of many book series).
 		s.VolumeTitles = append(s.VolumeTitles, strings.TrimSpace(c.title))
+	}
+	if slices.ContainsFunc(list, func(c volumeCover) bool { return c.percent > 0 }) {
+		for _, c := range list {
+			s.VolumeProgress = append(s.VolumeProgress, c.percent)
+		}
 	}
 }
 
@@ -1240,12 +1255,18 @@ func (a *libraryAPI) putSeriesRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	// What the write below is about to change, for the client's undo (PUT /progress/restore).
+	previous, err := seriesStates(r.Context(), tx, u, id, *in.Read)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	var res sql.Result
 	if *in.Read {
 		res, err = tx.ExecContext(r.Context(), `INSERT INTO read_progress (user_id, book_id, locator, percent, completed, updated_at)
 			SELECT ?, b.id, '', 1, 1, datetime('now') FROM books b WHERE b.series_id = ? AND `+bv+`
 			ON CONFLICT (user_id, book_id) DO UPDATE SET percent = 1, completed = 1, updated_at = excluded.updated_at
-			WHERE read_progress.completed = 0`, append([]any{u.ID, id}, bargs...)...)
+			WHERE read_progress.completed = 0 OR read_progress.percent < 1`, append([]any{u.ID, id}, bargs...)...)
 	} else {
 		res, err = tx.ExecContext(r.Context(), `UPDATE read_progress SET locator = '', percent = 0, completed = 0,
 			updated_at = datetime('now') WHERE user_id = ? AND (percent <> 0 OR completed <> 0)
@@ -1261,7 +1282,34 @@ func (a *libraryAPI) putSeriesRead(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int64{"changed": n})
+	writeJSON(w, http.StatusOK, map[string]any{"changed": n, "previous": previous})
+}
+
+// seriesStates returns the state of the volumes of a series that marking it read (or unread) will change. The
+// conditions mirror the writes of putSeriesRead; a volume without a row has locator "" and percent 0.
+func seriesStates(ctx context.Context, tx *sql.Tx, u *auth.User, seriesID int64, read bool) ([]progressState, error) {
+	bv, bargs := bookVisible(u)
+	cond := `(rp.percent <> 0 OR rp.completed <> 0)`
+	if read {
+		cond = `(COALESCE(rp.completed, 0) = 0 OR rp.percent < 1)`
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT b.id, COALESCE(rp.locator, ''), COALESCE(rp.percent, 0), COALESCE(rp.completed, 0)
+		FROM books b LEFT JOIN read_progress rp ON rp.book_id = b.id AND rp.user_id = ?
+		WHERE b.series_id = ? AND `+bv+` AND `+cond+` ORDER BY b.id`, append([]any{u.ID, seriesID}, bargs...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []progressState{}
+	for rows.Next() {
+		var p progressState
+		if err := rows.Scan(&p.BookID, &p.Locator, &p.Percent, &p.Completed); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // queryBooks runs bookSelect with extra joins/conditions and returns the books with authors.

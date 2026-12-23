@@ -474,7 +474,24 @@
       "none": "No duplicates found."
     }
   },
+  "quickRead": {
+    "markBook": "Mark “{{title}}” as read",
+    "markBookUnread": "Mark “{{title}}” as unread",
+    "markSeries": "Mark all volumes of “{{title}}” as read",
+    "markSeriesUnread": "Mark all volumes of “{{title}}” as unread",
+    "partly": "{{label}} ({{read}} of {{total}} read)",
+    "done": "“{{title}}” marked as read",
+    "doneUnread": "“{{title}}” marked as unread",
+    "doneSeries_one": "{{count}} volume of “{{title}}” marked as read",
+    "doneSeries_other": "{{count}} volumes of “{{title}}” marked as read",
+    "doneSeriesUnread_one": "{{count}} volume of “{{title}}” marked as unread",
+    "doneSeriesUnread_other": "{{count}} volumes of “{{title}}” marked as unread",
+    "undo": "Undo",
+    "failed": "Could not save that. Please try again.",
+    "undoFailed": "Could not undo that. Please try again."
+  },
   "library": {
+    "openSeriesReading": "{{label}}, reading volume {{n}}",
     "view": {
       "label": "View",
       "shelf": "Shelf",

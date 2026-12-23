@@ -3,11 +3,12 @@ import { Link, type To } from 'react-router'
 import { PencilIcon } from '../icons'
 import type { Book, Series } from '../../api'
 import { formatRelease, type RequestStatus } from '../../requests'
+import { toggleProps, type QuickTarget, type QuickToggle } from '../quickRead'
 import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
 import { fitSpines, shelfMetrics, spineCount, type SpineFit } from './spines'
-import { isRtl, readState } from './traces'
+import { isRtl, readState, stateOf } from './traces'
 import { shortVolumeTitle, volumeDisplayTitle } from './volumeTitle'
 
 /** Item of a library shelf: a series bundle or a standalone volume. */
@@ -51,18 +52,28 @@ export function volumeNumber(n: number | null) {
   return n === null ? undefined : String(Number.isInteger(n) ? n : Math.round(n * 10) / 10)
 }
 
-/** `traces` shows the reading state on standalone covers; leave it off where the list carries no progress (search). */
-export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: number) => void, traces = true): ShelfEntry {
+/** The toggle of a single volume or book, under its cover. */
+function bookToggle(book: Book, t: TFunction, title: string, onToggle?: QuickToggle) {
+  if (!onToggle) return undefined
+  const target: QuickTarget = { kind: 'book', id: book.id, seriesId: book.series_id, title }
+  return toggleProps(t, target, readState(book) === 'read', onToggle)
+}
+
+/** `traces` shows the reading state on standalone covers; leave it off where the list carries no progress (search).
+ * With `onToggle` the tag marks the item (a bundle: the whole series) read or unread. */
+export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: number) => void, traces = true, onToggle?: QuickToggle): ShelfEntry {
   if (item.type === 'series') {
     const s = item.series
     const one = s.one_shot
     if (one) {
       // A one-shot stands like a standalone volume: its whole cover, which leads to the volume on the series page.
+      const toggle = bookToggle(one, t, s.title, onToggle)
+      const text = one.authors?.[0]?.display_name || one.authors?.[0]?.name || s.author || (toggle ? one.format.toUpperCase() : '')
       return {
         key: itemKey(item),
         width: COVER_WIDTH,
         node: readCover(one, t, `/series/${s.id}?band=${one.id}`, false, traces, isRtl(one, s)),
-        tag: { title: s.title, wrap: true, text: one.authors?.[0]?.display_name || one.authors?.[0]?.name || s.author || '', progress: one.progress?.percent },
+        tag: { title: s.title, wrap: true, text, progress: one.progress?.percent, toggle },
       }
     }
     if (s.book_count === 0) {
@@ -79,11 +90,15 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
       }
     }
     const n = item.fit?.shown ?? spineCount(s)
+    // volume_progress is absent while nothing has been read.
+    const done = s.volume_progress?.filter((p) => stateOf(p) === 'read').length ?? 0
+    const total = s.volume_progress?.length ?? s.book_count
+    const toggle = onToggle && toggleProps(t, { kind: 'series', id: s.id, title: s.title }, total > 0 && done === total, onToggle, { read: done, total })
     return {
       key: itemKey(item),
       width: item.fit ? `${item.fit.w}px` : `max(var(--min-item), calc(${n} * var(--sw) + ${n - 1} * var(--spine-gap)))`,
       node: <SeriesBundle series={s} fit={item.fit} onOpen={() => open(s.id)} />,
-      tag: { title: s.title, wrap: n <= 2, text: t('library.volumes', { count: s.book_count }) },
+      tag: { title: s.title, wrap: n <= 2, text: t('library.volumes', { count: s.book_count }), toggle },
     }
   }
   const b = item.book
@@ -91,7 +106,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
     key: itemKey(item),
     width: COVER_WIDTH,
     node: readCover(b, t, undefined, false, traces),
-    tag: { title: b.title, wrap: true, text: b.authors?.[0]?.display_name || b.authors?.[0]?.name || b.format.toUpperCase(), progress: b.progress?.percent },
+    tag: { title: b.title, wrap: true, text: b.authors?.[0]?.display_name || b.authors?.[0]?.name || b.format.toUpperCase(), progress: b.progress?.percent, toggle: bookToggle(b, t, b.title, onToggle) },
   }
 }
 
@@ -99,7 +114,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
  * button that opens the metadata editor. With `seriesTitle` (the series page) the title of the volume, shortened by the
  * series name, stands under the number; where the book's own title is empty or generic ("Band 3"), `knownTitle` (the
  * title providers know for that number) stands there instead. */
-export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true, seriesTitle?: string | null, knownTitle?: string | null): ShelfEntry {
+export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => void, detailTo?: To, selected = false, rtl = isRtl(book), traces = true, seriesTitle?: string | null, knownTitle?: string | null, onToggle?: QuickToggle): ShelfEntry {
   const own = seriesTitle === undefined ? null : shortVolumeTitle(book.title, seriesTitle, book.number)
   const volTitle = seriesTitle === undefined ? null : volumeDisplayTitle(book.title, seriesTitle, knownTitle, book.number)
   return {
@@ -116,7 +131,7 @@ export function volumeEntry(book: Book, t: TFunction, onEdit?: (book: Book) => v
     ) : (
       readCover(book, t, detailTo, selected, traces, rtl)
     ),
-    tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent, volTitle: volTitle ?? undefined, volTitleFull: volTitle ? (own ? book.title : knownTitle ?? undefined) : undefined },
+    tag: { text: volumeNumber(book.number) ?? '–', read: (book.progress?.percent ?? 0) >= 0.999, progress: book.progress?.percent, volTitle: volTitle ?? undefined, volTitleFull: volTitle ? (own ? book.title : knownTitle ?? undefined) : undefined, toggle: bookToggle(book, t, book.title, onToggle) },
   }
 }
 

@@ -6,6 +6,7 @@ import { recallScroll } from '../components/shelf/scrollMemory'
 import type { User } from '../api'
 import { AccountMenu } from '../components/AccountMenu'
 import { Logo } from '../components/Logo'
+import { ReadToast } from '../components/ReadToast'
 import { healScrollLock } from '../components/scrollLock'
 
 export default function Layout({ user }: { user: User }) {
@@ -55,6 +56,7 @@ export default function Layout({ user }: { user: User }) {
           <Outlet />
         </main>
       </motion.div>
+      <ReadToast />
       {/* On a phone the main navigation sits at the bottom, within thumb reach (docs/phone-layout.md). */}
       <nav className="tabbar" aria-label={t('nav.main')}>
         <NavLink to="/" end>

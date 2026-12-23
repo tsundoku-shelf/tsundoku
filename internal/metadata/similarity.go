@@ -3,6 +3,8 @@ package metadata
 import (
 	"slices"
 	"strings"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 )
 
 // jaroWinkler is the Jaro-Winkler similarity of two strings (0..1), computed on runes.
@@ -140,28 +142,92 @@ func normalizePerson(name string) string {
 	return strings.Join(w, " ")
 }
 
-// authorOverlap is the share of wanted authors that appear among have (0..1). Names are compared
-// ignoring order and diacritics, with some tolerance for typos.
-func authorOverlap(want, have []string) float64 {
+// placeholderAuthors are names that stand for "nobody in particular".
+var placeholderAuthors = map[string]bool{
+	"unknown": true, "unknown author": true, "unbekannt": true, "unbekannter autor": true,
+	"anonymous": true, "anonym": true, "various": true, "various authors": true, "diverse": true,
+	"div.": true, "verschiedene": true, "n/a": true,
+}
+
+// namedAuthors is names without blanks and placeholders.
+func namedAuthors(names []string) []string {
+	var out []string
+	for _, n := range names {
+		if key := strings.ToLower(strings.Join(strings.Fields(n), " ")); key != "" && !placeholderAuthors[key] {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// samePerson compares two author names like the library does (order, accents, spelling variants,
+// initials).
+func samePerson(a, b string) bool {
+	if library.CompareAuthorNames(a, b) != library.MatchNone {
+		return true
+	}
+	na := normalizePerson(a)
+	return na != "" && na == normalizePerson(b)
+}
+
+// authorOverlap is the share of wanted authors that appear among have (0..1), under their name or one
+// of their aliases (which may be nil). Placeholder names count on neither side.
+func authorOverlap(want, have []string, aliases map[string][]string) float64 {
+	want, have = namedAuthors(want), namedAuthors(have)
 	if len(want) == 0 || len(have) == 0 {
 		return 0
 	}
-	hn := make([]string, len(have))
-	for i, h := range have {
-		hn[i] = normalizePerson(h)
-	}
 	found := 0
 	for _, w := range want {
-		wn := normalizePerson(w)
-		if wn == "" {
-			continue
-		}
-		for _, h := range hn {
-			if jaroWinkler(wn, h) >= 0.92 {
-				found++
-				break
-			}
+		if slices.ContainsFunc(append([]string{w}, aliases[w]...), func(n string) bool {
+			return slices.ContainsFunc(have, func(h string) bool { return samePerson(n, h) })
+		}) {
+			found++
 		}
 	}
 	return float64(found) / float64(len(want))
+}
+
+// authorsUnjudgeable reports whether two author lists without a name in common cannot be called
+// different: one side names nobody, the scripts differ, or one side only has a single word (usually
+// the surname) of a name on the other side.
+func authorsUnjudgeable(want, have []string, aliases map[string][]string) bool {
+	want, have = namedAuthors(want), namedAuthors(have)
+	if len(want) == 0 || len(have) == 0 || hasNonLatin(want) != hasNonLatin(have) {
+		return true
+	}
+	all := slices.Clone(want)
+	for _, w := range want {
+		all = append(all, namedAuthors(aliases[w])...)
+	}
+	return oneWordOf(all, have) || oneWordOf(have, all)
+}
+
+// oneWordOf reports whether a single-word name of a is one of the words of a name of b.
+func oneWordOf(a, b []string) bool {
+	for _, n := range a {
+		w := normalizePerson(n)
+		if w == "" || strings.Contains(w, " ") {
+			continue
+		}
+		for _, m := range b {
+			if slices.Contains(strings.Fields(normalizePerson(m)), w) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// typedAuthors are the authors whose name (at least two words) stands completely in the text.
+func typedAuthors(text string, authors []string) []string {
+	words := strings.Fields(fold(text))
+	var out []string
+	for _, a := range namedAuthors(authors) {
+		name := strings.Fields(fold(a))
+		if len(name) >= 2 && !slices.ContainsFunc(name, func(w string) bool { return !slices.Contains(words, w) }) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
