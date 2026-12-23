@@ -2575,5 +2575,14 @@
       "date": "A release date must look like 2019, 2019-05 or 2019-05-17.",
       "count": "The volume count must be a whole number."
     }
+  },
+  "seriesScan": {
+    "check": "Check for new volumes",
+    "running": "Checking the folder…",
+    "waiting": "Waiting for the running library scan…",
+    "found_one": "{{count}} new volume found",
+    "found_other": "{{count}} new volumes found",
+    "none": "No new volumes found",
+    "failed": "Check failed: {{error}}"
   }
 }

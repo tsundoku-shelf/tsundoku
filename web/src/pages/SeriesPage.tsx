@@ -9,6 +9,7 @@ import { ActionMenu, MenuConfirm } from '../components/ActionMenu'
 import { useMarkSeriesRead } from '../components/readState'
 import { BookDetail } from '../components/BookDetail'
 import { SeriesOffline } from '../components/SeriesOffline'
+import { useSeriesScan } from '../components/useSeriesScan'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { VolumesDialog } from '../components/volumes/VolumesDialog'
 import { SeriesBanner, SeriesHero } from '../components/SeriesHero'
@@ -22,6 +23,7 @@ import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spine
 import { CheckIcon, DownloadIcon, PencilIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
+import { RescanIcon } from './libraryIcons'
 import { errorText } from './errors'
 import { LoadError } from '../components/LoadError'
 import { SeriesList, type ShelfItem } from './SeriesList'
@@ -91,6 +93,7 @@ export default function SeriesPage() {
     refetchInterval: moving ? 5_000 : false,
   })
   const [view, setView] = useSeriesView()
+  const scan = useSeriesScan(id)
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
   const compact = useMedia(COMPACT_QUERY)
@@ -211,6 +214,12 @@ export default function SeriesPage() {
               {t('volumes.open')}
             </button>
           )}
+          {canEdit && (
+            <button type="button" role="menuitem" className="menuitem" disabled={scan.running} onClick={scan.start}>
+              <RescanIcon />
+              {t('seriesScan.check')}
+            </button>
+          )}
         </ActionMenu>
       )}
       {canEdit && (
@@ -284,7 +293,7 @@ export default function SeriesPage() {
             </motion.section>
           ) : (
             <motion.div key="series" className="series-top" {...fade}>
-              <SeriesHero series={series} books={books} read={read} back={back} shelf={shelfStatus.shelf} actions={actions} />
+              <SeriesHero series={series} books={books} read={read} back={back} shelf={shelfStatus.shelf} actions={actions} note={scan.note} />
             </motion.div>
           )}
         </AnimatePresence>

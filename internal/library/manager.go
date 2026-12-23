@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -21,8 +22,16 @@ type Status struct {
 	Error      string    `json:"error,omitempty"`
 }
 
+// SeriesStatus is the state of the scan of one series.
+type SeriesStatus struct {
+	Status
+	// NewVolumes is the number of books in the series after the scan that were not in it when it was asked for.
+	NewVolumes int `json:"new_volumes"`
+}
+
 // Manager runs scans in the background: on request, at startup and periodically.
-// At most one scan per library runs at a time; scans of different libraries run in parallel.
+// Scans of one library, of the whole library or of one of its series, never overlap; scans of different
+// libraries run in parallel.
 type Manager struct {
 	Scanner  *Scanner
 	Interval time.Duration // periodic rescan of all libraries; 0 disables it
@@ -39,6 +48,8 @@ type Manager struct {
 
 	mu     sync.Mutex
 	status map[int64]*Status
+	series map[int64]*SeriesStatus
+	locks  map[int64]chan struct{} // per library, held during a scan
 	wg     sync.WaitGroup
 	ctx    context.Context
 }
@@ -55,7 +66,8 @@ func (m *Manager) retryDelay() time.Duration {
 
 // NewManager creates a Manager. Scans started through it are cancelled when ctx ends.
 func NewManager(ctx context.Context, s *Scanner, interval time.Duration) *Manager {
-	return &Manager{Scanner: s, Interval: interval, status: map[int64]*Status{}, ctx: ctx}
+	return &Manager{Scanner: s, Interval: interval, status: map[int64]*Status{},
+		series: map[int64]*SeriesStatus{}, locks: map[int64]chan struct{}{}, ctx: ctx}
 }
 
 // Start begins a scan of the library in the background.
@@ -73,16 +85,16 @@ func (m *Manager) Start(libID int64, force bool) error {
 	m.status[libID] = st
 	m.mu.Unlock()
 
+	lock, locked := m.tryLock(libID)
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		log := m.Scanner.log().With("library", libID)
-		log.Info("scan started", "roots", lib.Roots, "force", force)
 		var res Result
-		var err error
-		var carried []int64 // books added by attempts that failed later on; their batches are committed
-		for attempt := 1; ; attempt++ {
-			res, err = m.Scanner.Scan(m.ctx, lib, Options{
+		err := m.waitLock(lock, locked) // a series scan may be running
+		if err == nil {
+			log.Info("scan started", "roots", lib.Roots, "force", force)
+			res, err = m.scanWithRetries(log, lib, Options{
 				Force: force,
 				Progress: func(p Progress) {
 					m.mu.Lock()
@@ -90,56 +102,209 @@ func (m *Manager) Start(libID int64, force bool) error {
 					m.mu.Unlock()
 				},
 			})
-			if err == nil {
-				res.AddedIDs = append(carried, res.AddedIDs...)
-				res.Added += len(carried)
-				break
-			}
-			carried = append(carried, res.AddedIDs...)
-			// A scan that ends half-done is not left that way: try again (the scan is incremental, what
-			// was written stays). Not for a missing folder or a shutdown, which a retry does not fix.
-			if attempt >= scanAttempts || m.ctx.Err() != nil || errors.Is(err, ErrLibraryUnavailable) {
-				break
-			}
-			delay := m.retryDelay() * time.Duration(attempt)
-			log.Warn("scan failed, trying again", "err", err, "attempt", attempt, "in", delay)
-			select {
-			case <-m.ctx.Done():
-			case <-time.After(delay):
-			}
-			m.mu.Lock()
-			st.Progress = Progress{Phase: "walking"}
-			m.mu.Unlock()
+			<-lock
 		}
 		m.mu.Lock()
-		st.Running = false
-		st.FinishedAt = time.Now()
-		if err != nil {
-			st.Error = err.Error()
-		} else {
-			st.Result = &res
-		}
+		st.finish(res, err)
 		m.mu.Unlock()
-		if err != nil {
-			log.Error("scan failed", "err", err)
-		} else {
-			log.Info("scan finished", "added", res.Added, "updated", res.Updated, "moved", res.Moved,
-				"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "took", res.Duration)
-			// Authors the scan created in another word order than an existing one are merged (cheap if there are none).
-			if n, err := UnifyAuthorOrder(m.ctx, m.Scanner.DB, m.Scanner.DataDir); err != nil && m.ctx.Err() == nil {
-				log.Warn("unifying author names failed", "err", err)
-			} else if n > 0 {
-				log.Info("authors unified", "merged", n)
-			}
-			if m.OnAdded != nil && !res.Initial && len(res.AddedIDs) > 0 {
-				m.OnAdded(m.ctx, libID, res.AddedIDs)
-			}
-			if m.AfterScan != nil {
-				m.AfterScan(m.ctx, libID)
-			}
-		}
+		m.afterScan(log, libID, res, err)
 	}()
 	return nil
+}
+
+// StartSeries begins a scan of the folders of one series in the background (see Options.SeriesID). While
+// another scan of the library runs it waits for it. ErrScanRunning means this series is being scanned already.
+func (m *Manager) StartSeries(libID, seriesID int64) error {
+	lib, err := m.loadLibrary(libID)
+	if err != nil {
+		return err
+	}
+	var found int
+	if err := m.Scanner.DB.QueryRowContext(m.ctx, `SELECT COUNT(*) FROM series WHERE id = ? AND library_id = ?`,
+		seriesID, libID).Scan(&found); err != nil {
+		return err
+	}
+	if found == 0 {
+		return ErrSeriesNotFound
+	}
+	before, err := m.seriesBooks(seriesID)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	if st := m.series[seriesID]; st != nil && st.Running {
+		m.mu.Unlock()
+		return ErrScanRunning
+	}
+	lock, locked := m.lockOf(libID), false
+	select {
+	case lock <- struct{}{}:
+		locked = true
+	default:
+	}
+	st := &SeriesStatus{Status: Status{Running: true, StartedAt: time.Now(), Progress: Progress{Phase: "walking"}}}
+	if !locked {
+		st.Progress.Phase = "waiting"
+	}
+	m.series[seriesID] = st
+	m.mu.Unlock()
+
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		log := m.Scanner.log().With("library", libID, "series", seriesID)
+		progress := func(p Progress) {
+			m.mu.Lock()
+			st.Progress = p
+			m.mu.Unlock()
+		}
+		var res Result
+		added := 0
+		err := m.waitLock(lock, locked)
+		if err == nil {
+			progress(Progress{Phase: "walking"})
+			log.Info("series scan started")
+			res, err = m.scanWithRetries(log, lib, Options{SeriesID: seriesID, Progress: progress})
+			after, aerr := m.seriesBooks(seriesID)
+			<-lock
+			for id := range after {
+				if !before[id] {
+					added++
+				}
+			}
+			if err == nil {
+				err = aerr
+			}
+		}
+		m.mu.Lock()
+		st.NewVolumes = added
+		st.finish(res, err)
+		m.mu.Unlock()
+		m.afterScan(log, libID, res, err)
+	}()
+	return nil
+}
+
+// SeriesStatus returns a copy of the scan state of a series; the zero value if it was never scanned.
+func (m *Manager) SeriesStatus(seriesID int64) SeriesStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if st := m.series[seriesID]; st != nil {
+		return *st
+	}
+	return SeriesStatus{}
+}
+
+func (m *Manager) seriesBooks(seriesID int64) (map[int64]bool, error) {
+	rows, err := m.Scanner.DB.QueryContext(m.ctx, `SELECT id FROM books WHERE series_id = ?`, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// lockOf returns the scan lock of a library; m.mu must be held.
+func (m *Manager) lockOf(libID int64) chan struct{} {
+	l := m.locks[libID]
+	if l == nil {
+		l = make(chan struct{}, 1)
+		m.locks[libID] = l
+	}
+	return l
+}
+
+// tryLock takes the scan lock of a library if it is free.
+func (m *Manager) tryLock(libID int64) (chan struct{}, bool) {
+	m.mu.Lock()
+	lock := m.lockOf(libID)
+	m.mu.Unlock()
+	select {
+	case lock <- struct{}{}:
+		return lock, true
+	default:
+		return lock, false
+	}
+}
+
+// waitLock takes the scan lock, unless the caller holds it already. It gives up when the manager is shut down.
+func (m *Manager) waitLock(lock chan struct{}, locked bool) error {
+	if locked {
+		return nil
+	}
+	select {
+	case lock <- struct{}{}:
+		return nil
+	case <-m.ctx.Done():
+		return m.ctx.Err()
+	}
+}
+
+// scanWithRetries runs a scan and tries it again when it fails half-done.
+func (m *Manager) scanWithRetries(log *slog.Logger, lib Library, opt Options) (Result, error) {
+	var carried []int64 // books added by attempts that failed later on; their batches are committed
+	for attempt := 1; ; attempt++ {
+		res, err := m.Scanner.Scan(m.ctx, lib, opt)
+		if err == nil {
+			res.AddedIDs = append(carried, res.AddedIDs...)
+			res.Added += len(carried)
+			return res, nil
+		}
+		carried = append(carried, res.AddedIDs...)
+		// A scan that ends half-done is not left that way: try again (the scan is incremental, what
+		// was written stays). Not for a missing folder or a shutdown, which a retry does not fix.
+		if attempt >= scanAttempts || m.ctx.Err() != nil || errors.Is(err, ErrLibraryUnavailable) || errors.Is(err, ErrSeriesNotFound) {
+			return res, err
+		}
+		delay := m.retryDelay() * time.Duration(attempt)
+		log.Warn("scan failed, trying again", "err", err, "attempt", attempt, "in", delay)
+		select {
+		case <-m.ctx.Done():
+		case <-time.After(delay):
+		}
+		opt.Progress(Progress{Phase: "walking"})
+	}
+}
+
+// finish records the end of a scan.
+func (st *Status) finish(res Result, err error) {
+	st.Running = false
+	st.FinishedAt = time.Now()
+	if err != nil {
+		st.Error = err.Error()
+	} else {
+		st.Result = &res
+	}
+}
+
+// afterScan logs the outcome of a scan and, if it succeeded, does the work that follows one.
+func (m *Manager) afterScan(log *slog.Logger, libID int64, res Result, err error) {
+	if err != nil {
+		log.Error("scan failed", "err", err)
+		return
+	}
+	log.Info("scan finished", "added", res.Added, "updated", res.Updated, "moved", res.Moved,
+		"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "took", res.Duration)
+	// Authors the scan created in another word order than an existing one are merged (cheap if there are none).
+	if n, err := UnifyAuthorOrder(m.ctx, m.Scanner.DB, m.Scanner.DataDir); err != nil && m.ctx.Err() == nil {
+		log.Warn("unifying author names failed", "err", err)
+	} else if n > 0 {
+		log.Info("authors unified", "merged", n)
+	}
+	if m.OnAdded != nil && !res.Initial && len(res.AddedIDs) > 0 {
+		m.OnAdded(m.ctx, libID, res.AddedIDs)
+	}
+	if m.AfterScan != nil {
+		m.AfterScan(m.ctx, libID)
+	}
 }
 
 // ScanNow scans a library and returns when the scan, and what AfterScan queued, is done. A scan that

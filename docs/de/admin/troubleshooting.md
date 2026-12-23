@@ -67,7 +67,7 @@ Tsundoku läuft im Container als unprivilegierter Benutzer (`PUID`/`PGID`, Stand
 4. Unterstützt sind EPUB, PDF, MOBI/AZW/AZW3, CBZ, CBR und CB7. Defekte oder DRM-geschützte Dateien erscheinen mit einem Fehler statt mit Cover.
 5. Die Ordnerstruktur bestimmt die Reihe, siehe [Erste Schritte](first-steps.md#so-werden-ordner-zu-reihen). Ungewöhnliche Namen können ein Buch in eine unerwartete Reihe legen; die Regeln stehen in der [Referenz](../../scanning.md#from-folders-to-series) (englisch).
 6. Ordner zweier Bibliotheken dürfen nicht ineinander liegen.
-7. Starte **Scannen** auf der Bibliothekskarte oder **Neu einlesen**, um auch unveränderte Dateien erneut zu lesen. Standardmäßig werden Bibliotheken jede Stunde neu eingelesen (`TSUNDOKU_SCAN_INTERVAL`).
+7. Starte **Scannen** auf der Bibliothekskarte oder **Neu einlesen**, um auch unveränderte Dateien erneut zu lesen. Standardmäßig werden Bibliotheken jede Stunde neu eingelesen (`TSUNDOKU_SCAN_INTERVAL`). Für neue Bände einer einzelnen Serie geht **⋯ > Auf neue Bände prüfen** auf ihrer Seite schneller.
 8. In einer Bibliothek im Modus "Nur lesen" bleibt ein gelöschtes Buch verborgen: Tsundoku merkt sich den Pfad, statt die Datei anzufassen.
 
 ## Metadaten kommen nicht an

@@ -515,8 +515,8 @@ func (w *writer) focusBanners(ctx context.Context) error {
 }
 
 // applySeriesNFOs reads series.nfo and cover images of series folders that changed since the
-// last scan.
-func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
+// last scan. With inScope set, only the folders it accepts are looked at.
+func (w *writer) applySeriesNFOs(ctx context.Context, force bool, inScope func(folder string) bool) error {
 	type row struct {
 		id                   int64
 		key, folder          string
@@ -538,7 +538,9 @@ func (w *writer) applySeriesNFOs(ctx context.Context, force bool) error {
 			rows.Close()
 			return err
 		}
-		list = append(list, r)
+		if inScope == nil || inScope(r.folder) {
+			list = append(list, r)
+		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {

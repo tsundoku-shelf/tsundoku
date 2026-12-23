@@ -31,7 +31,7 @@ export function SeriesBanner({ series }: { series: Series }) {
  * Header of a series page: cover, title, author, summary and chips on top; below, attached to the same card, the
  * toolbar with the reading progress, the state of the shelf (`shelf`) and the actions (`actions`).
  */
-export function SeriesHero({ series, books, read, back, shelf, actions }: { series: Series; books?: Book[]; read: number; back: ReactNode; shelf?: ReactNode; actions: ReactNode }) {
+export function SeriesHero({ series, books, read, back, shelf, actions, note }: { series: Series; books?: Book[]; read: number; back: ReactNode; shelf?: ReactNode; actions: ReactNode; note?: ReactNode }) {
   const { t } = useTranslation()
   const total = books?.length ?? 0
   const percent = total > 0 ? Math.round((read / total) * 100) : 0
@@ -82,6 +82,7 @@ export function SeriesHero({ series, books, read, back, shelf, actions }: { seri
           {total > 0 && shelf && <span className="head-div" aria-hidden="true" />}
           {shelf}
           <div className="head-actions">{actions}</div>
+          <div className="head-note">{note}</div>
         </>
       }
     />

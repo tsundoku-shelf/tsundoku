@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Librarians can check a single series for new volumes from the "⋯" menu on its page, without a scan of the whole library. See [A series](https://tsundoku-shelf.github.io/tsundoku/user/library/#a-series).
 - Librarians can delete a second cover on page 2 directly in the reader (CBZ and EPUB in managed libraries), with undo. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#deleting-a-second-cover).
 - Bookmarks and notes in the reader, for books, comics and PDFs. Set a bookmark with the ribbon in the top bar or `B`, write a note on a page with `N`, or note a word, sentence or paragraph of a book from the dictionary card; the passage stays highlighted. Lists in the contents panel (in comics in their own panel) jump to the place, and removing can be undone. They are private to each user, sync between devices and work offline. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#bookmarks-and-notes).
 - Official Android app (a Trusted Web Activity): enter the address of your server on first start and Tsundoku opens fullscreen in Chrome, with passkeys and offline reading as in the browser. Get it from Google Play (soon) or as an APK from [tsundoku-android releases](https://github.com/tsundoku-shelf/tsundoku-android/releases). See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/).

@@ -2575,5 +2575,14 @@
       "date": "Ein Erscheinungsdatum muss wie 2019, 2019-05 oder 2019-05-17 aussehen.",
       "count": "Die Bandanzahl muss eine ganze Zahl sein."
     }
+  },
+  "seriesScan": {
+    "check": "Auf neue Bände prüfen",
+    "running": "Ordner wird geprüft…",
+    "waiting": "Wartet auf den laufenden Scan der Bibliothek…",
+    "found_one": "{{count}} neuer Band gefunden",
+    "found_other": "{{count}} neue Bände gefunden",
+    "none": "Keine neuen Bände gefunden",
+    "failed": "Prüfung fehlgeschlagen: {{error}}"
   }
 }

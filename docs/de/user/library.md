@@ -41,6 +41,7 @@ Wähle eine Serie, um ihre Seite zu öffnen.
 - Darunter stehen die Bände auf Regalbrettern mit ihrer Bandnummer. Ein Fortschrittsbalken markiert den Band, den du gerade liest, ein Haken die gelesenen. **Ansicht** wechselt zwischen **Regal** und **Liste**.
 - Lange Serien sind in Bereiche wie „Bände 1–20“ unterteilt; **Weitere Bände** zeigt den Rest.
 - Das Menü „⋯“ enthält **Alle als gelesen markieren** und **Alle als ungelesen markieren**. Letzteres fragt vorher nach, denn es verwirft den Lesefortschritt aller Bände.
+- Bibliothekare und Admins finden im Menü „⋯“ **Auf neue Bände prüfen**. Das sucht nur in den Ordnern dieser Serie nach neuen Dateien. Gelöschte Dateien entfernt erst der normale Scan der Bibliothek.
 - Hat die Serie Lücken, zeigt der Kopf, wie viele Bände du hast, und ein Knopf fragt die fehlenden an. Siehe [Requests](requests.md).
 
 ![Eine Serienseite](../../screenshots/series-paper.png)
