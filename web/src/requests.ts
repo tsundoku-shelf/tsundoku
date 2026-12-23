@@ -404,8 +404,6 @@ export type MissingVolumes = {
   missing_total: number
   /** Series whose number of volumes is unknown, so gaps cannot be shown. */
   unknown: number
-  /** The state a request of this user starts in. */
-  request_status: RequestStatus
 }
 
 export const missingVolumesKey = ['missing-volumes'] as const

@@ -17,7 +17,7 @@ Select **Library** to see all your libraries as shelves, one row per library. Th
 - Series stand as bundles of spines, standalone volumes face out. A small tag under an item carries the author, the volume number or the number of volumes; it also marks the item as read (see [Marking as read](#marking-as-read)). A ribbon marks a book you are reading, also a volume inside a series bundle.
 - If you have libraries of more than one kind, the **Media type** switch (**All**, **Books**, **Manga**, **Comics**) narrows the shelves down.
 - The **View** switch changes between **Shelf** and **Authors** (when there are authors), both on this page and inside a single library. On this page the **Authors** view lists the authors of all your libraries, each one once with the numbers added up, and follows the **Media type** switch.
-- The **View** switch also offers **Gaps**: all series with missing volumes, to request from one place (see [Requests](requests.md#all-missing-volumes-at-once)).
+- For librarians and admins, the **View** switch also offers **Gaps**: all series with missing volumes, to request from one place (see [Requests](requests.md#all-missing-volumes-at-once)).
 - The **Authors** view lists authors with a letter index (**Jump to a letter**). Select an author for a page with their portrait, biography and all their works in your libraries.
 
 ## Marking as read

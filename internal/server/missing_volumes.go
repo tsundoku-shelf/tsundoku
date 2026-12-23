@@ -14,7 +14,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 )
 
-// The missing volumes of all series a user may see. See docs/requests.md.
+// The missing volumes of all series a librarian or admin may see. See docs/requests.md.
 
 type missingSeriesJSON struct {
 	SeriesID  int64                 `json:"series_id"`
@@ -134,7 +134,7 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, s)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "missing_total": missingTotal, "unknown": unknown, "request_status": startStatus(u)})
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "missing_total": missingTotal, "unknown": unknown})
 }
 
 // openRequests are the requested volumes of the series proper that are not in the library, ascending.

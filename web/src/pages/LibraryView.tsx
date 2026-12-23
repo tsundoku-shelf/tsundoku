@@ -27,13 +27,14 @@ export default function LibraryView() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const id = Number(useParams().id)
+  // Librarians and admins: refresh the metadata, see the gaps.
   const canRefresh = atLeast(useAuth().data?.user?.role, 'librarian')
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const lib = libs.data?.find((l) => l.id === id)
   const search = useLibrarySearch()
   // The view is in the address, so Back returns from the authors to the shelf.
   const [params, setParams] = useSearchParams()
-  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? !!lib?.has_authors : (lib?.series_count ?? 0) > 0))
+  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? !!lib?.has_authors : canRefresh && (lib?.series_count ?? 0) > 0))
   const view = views.find((v) => v === params.get('view')) ?? 'shelf'
   const setView = (v: (typeof views)[number]) =>
     setParams((p) => {
