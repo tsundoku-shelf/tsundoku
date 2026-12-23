@@ -88,6 +88,7 @@
     "counts": "{{series}} series, {{books}} volumes",
     "summary_one": "{{count}} volume on your shelves.",
     "summary_other": "{{count}} volumes on your shelves.",
+    "details": "Details",
     "continue": "Continue reading",
     "new": "New on the shelf",
     "toLibrary": "Go to library",

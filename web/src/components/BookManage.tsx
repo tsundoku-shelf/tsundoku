@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { api, type Book, type Library } from '../api'
 import { errorText } from '../pages/errors'
 import { formatRelease, volumesKey, type VolumesStatus } from '../requests'
+import { bookDetailPath } from './bookMeta'
 import { ConfirmButton } from './ConfirmButton'
 import { SeriesCombobox, type SeriesChoice } from './SeriesCombobox'
 import { Sheet } from './Sheet'
@@ -243,7 +244,7 @@ function SeriesSheet({ book, onClose }: { book: Book; onClose: () => void }) {
       refresh()
       onClose()
       // The volume opens in its series; a book without one on its own page.
-      navigate(res.series_id !== null ? `/series/${res.series_id}?band=${book.id}` : `/book/${book.id}`, { replace: true })
+      navigate(bookDetailPath({ id: book.id, series_id: res.series_id }), { replace: true })
     },
   })
 

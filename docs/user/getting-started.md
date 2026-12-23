@@ -22,10 +22,10 @@ If you do not have an account yet, ask the admin of your server.
 
 After signing in you land on **Home**. It greets you and shows how many volumes are on your shelves, then:
 
-- **Continue reading**: the books you started, with cover, title and a progress bar. Select one to jump back in.
-- **New on the shelf**: the latest additions, with a link **Go to library**.
-- **Pulled from the pile**: a book from your shelves that is still waiting. **Draw another** picks a different one.
-- **New in your series**: volumes that arrived later in a series, with a button to read them right away.
+- **Continue reading**: the books you started, with cover, title and a progress bar. Select one to jump back in. The **Details** button (an i in a circle) on its right opens the book's details instead.
+- **New on the shelf**: the latest additions, with a link **Go to library**. Selecting a cover opens the book's details.
+- **Pulled from the pile**: a book from your shelves that is still waiting. **Draw another** picks a different one. Selecting the book shows its details, or its series. The read button opens the reader.
+- **New in your series**: volumes that arrived later in a series. Selecting one shows its details, and a button reads it right away.
 
 If you see "No libraries have been shared with you yet", ask an admin to give you access.
 

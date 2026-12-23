@@ -22,10 +22,10 @@ Hast du noch kein Konto, frag den Admin deines Servers.
 
 Nach der Anmeldung landest du auf **Start**. Sie begrüßt dich, zeigt, wie viele Bände in deinem Regal stehen, und darunter:
 
-- **Weiterlesen**: die Bücher, die du angefangen hast, mit Cover, Titel und Fortschrittsbalken. Wähle eins, um dort weiterzumachen.
-- **Neu im Regal**: die neuesten Zugänge, mit dem Link **Zur Bibliothek**.
-- **Vom Stapel gezogen**: ein Buch aus deinem Regal, das noch wartet. **Anderen ziehen** wählt ein anderes.
-- **Neu in deinen Serien**: Bände, die später zu einer Serie dazugekommen sind, mit einem Knopf, um sie gleich zu lesen.
+- **Weiterlesen**: die Bücher, die du angefangen hast, mit Cover, Titel und Fortschrittsbalken. Wähle eins, um dort weiterzumachen. Der Knopf **Details** (ein i im Kreis) rechts öffnet stattdessen die Details zum Buch.
+- **Neu im Regal**: die neuesten Zugänge, mit dem Link **Zur Bibliothek**. Ein Cover öffnet die Details zum Buch.
+- **Vom Stapel gezogen**: ein Buch aus deinem Regal, das noch wartet. **Anderen ziehen** wählt ein anderes. Das Buch selbst zeigt seine Details oder seine Serie. Der Lese-Knopf öffnet den Reader.
+- **Neu in deinen Serien**: Bände, die später zu einer Serie dazugekommen sind. Ein Band zeigt seine Details, und ein Knopf öffnet ihn gleich zum Lesen.
 
 Steht dort „Für dich wurden noch keine Bibliotheken freigegeben“, bitte einen Admin um Zugriff.
 

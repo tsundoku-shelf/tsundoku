@@ -88,6 +88,7 @@
     "counts": "{{series}} Serien, {{books}} Bände",
     "summary_one": "{{count}} Band im Regal.",
     "summary_other": "{{count}} Bände im Regal.",
+    "details": "Details",
     "continue": "Weiterlesen",
     "new": "Neu im Regal",
     "toLibrary": "Zur Bibliothek",

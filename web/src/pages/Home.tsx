@@ -12,6 +12,8 @@ import { useWidth } from '../components/shelf/rows'
 import { ShelfBoard } from '../components/shelf/ShelfBoard'
 import { COMPACT_QUERY, useMedia } from '../components/shelf/spines'
 import { LoadError } from '../components/LoadError'
+import { bookDetailPath } from '../components/bookMeta'
+import { InfoIcon } from '../components/icons'
 
 function greetingKey(hour: number) {
   return hour < 11 ? 'morning' : hour < 18 ? 'day' : 'evening'
@@ -88,7 +90,7 @@ export default function Home({ user }: { user: User }) {
               </h2>
               <ul className="reading-list">
                 {reading.data.map((b) => (
-                  <li key={b.id}>
+                  <li key={b.id} className="reading-item">
                     <Link to={`/read/${b.id}`} className="reading-row">
                       <span className="thumb">
                         <Cover src={b.cover_url} title={b.title} />
@@ -103,6 +105,9 @@ export default function Home({ user }: { user: User }) {
                           <span className="muted small">{percent.format(b.progress?.percent ?? 0)}</span>
                         </span>
                       </span>
+                    </Link>
+                    <Link to={bookDetailPath(b)} className="reading-details" aria-label={t('library.openVolume', { title: b.title })} title={t('home.details')}>
+                      <InfoIcon size={20} />
                     </Link>
                   </li>
                 ))}
@@ -134,7 +139,7 @@ export default function Home({ user }: { user: User }) {
                       >
                         {fresh.map((b) => (
                           <motion.li key={b.id} variants={{ hidden: { opacity: 0, y: 12 }, shown: { opacity: 1, y: 0 } }}>
-                            <Link to={`/read/${b.id}`} className="cover-link" aria-label={t('library.readVolume', { title: b.title })}>
+                            <Link to={bookDetailPath(b)} className="cover-link" aria-label={t('library.openVolume', { title: b.title })}>
                               <Cover src={b.cover_url} title={b.title} />
                             </Link>
                           </motion.li>

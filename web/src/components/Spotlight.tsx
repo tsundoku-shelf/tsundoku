@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, type Spotlight as SpotlightData } from '../api'
+import { bookDetailPath } from './bookMeta'
 import { Cover } from './shelf/Cover'
 
 /** Days since the epoch in the local time zone, so the pick changes once a day. */
@@ -61,7 +62,7 @@ export function Spotlight() {
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
           transition={{ duration: reduce ? 0 : 0.2 }}
         >
-          <Link to={series ? `/series/${series.id}` : `/read/${book.id}`} className="spot">
+          <Link to={series ? `/series/${series.id}` : bookDetailPath(book)} className="spot">
             {body}
           </Link>
           <div className="spot-actions">

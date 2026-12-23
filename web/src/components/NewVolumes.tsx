@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, type Book } from '../api'
+import { bookDetailPath } from './bookMeta'
 import { Cover } from './shelf/Cover'
 
 /** Volumes that arrived later in a series, series the user is reading first. */
@@ -19,7 +20,7 @@ export function NewVolumes() {
         <ul className="newvol-list">
           {q.data.map((b) => (
             <li key={b.id} className="newvol-item">
-              <Link to={`/series/${b.series_id}`} className="newvol-row">
+              <Link to={bookDetailPath(b)} className="newvol-row">
                 <span className="thumb">
                   <Cover src={b.cover_url} title={b.title} />
                 </span>
