@@ -641,7 +641,3 @@ func limitBody(w http.ResponseWriter, r *http.Request) *http.Request {
 	r2.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	return r2
 }
-
-func writeErrorCode(w http.ResponseWriter, status int, code, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg, "code": code})
-}
