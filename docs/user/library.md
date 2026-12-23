@@ -69,6 +69,7 @@ Select a volume to see its details: cover, summary, genres and a row of facts su
 - The main button is **Read**, **Continue reading** or **Read again**, depending on your progress. A line shows how much you have read ("42% read"), or **Unread** or **Finished**.
 - **Mark as read** and **Mark as unread** set the state by hand. Finished means 99.9 % or more; marking a book as unread discards its progress.
 - The arrows to the previous and next volume jump through the series.
+- Librarians and admins can put the book into a series with **Add to series** or **Change series**. The volume picker there lists all volumes of the series that no other book takes, including special and hidden ones.
 - **Save offline** puts the volume on your device. See [Offline reading](offline.md).
 
 ![A volume](../screenshots/book-paper.png)

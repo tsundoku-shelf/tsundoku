@@ -1,6 +1,7 @@
 package requests
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -229,5 +230,146 @@ func TestPreferredProtocol(t *testing.T) {
 	// The right language still wins.
 	if u, tr := score(PreferUsenet, nzb("Dune - Frank Herbert EN epub", scoreNow.AddDate(0, 0, -1))), score(PreferUsenet, torrent(same, 2<<20, 5)); tr <= u {
 		t.Errorf("german torrent %v should beat english usenet %v", tr, u)
+	}
+}
+
+// The real case: volume 21 is asked for, the indexer only has up to 20.
+func TestOnlyTheRequestedVolumeIsGrabbed(t *testing.T) {
+	const size = 62<<20 + 400<<10
+	w := Wanted{MediaType: metadata.MediaManga, Title: "Fate-stay night", Series: "Fate-stay night", Volume: vol(21), Language: "de", Prefer: PreferUsenet}
+	release := func(title string) Release {
+		return Release{Title: title, Protocol: "usenet", Size: size, PublishDate: scoreNow.AddDate(-5, 0, 0)}
+	}
+	wrong := []Release{
+		release("Fate Stay night 20 (GER)(Tokyopop)(FG-Manga)"),
+		release("Fate Stay night 19 (GER)(Tokyopop)(FG-Manga)"),
+		release("Fate stay night - Einzelband 14 (GER)(Tokyopop)(FG-Manga)"),
+	}
+	for _, s := range Rank(w, wrong, scoreNow) {
+		if s.Score.Rejected != "another volume" || s.Recommended {
+			t.Errorf("%s: %+v", s.Release.Title, s)
+		}
+	}
+	right := release("Fate Stay night 21 (GER)(Tokyopop)(FG-Manga)")
+	got := Rank(w, append(wrong, right), scoreNow)
+	if got[0].Release.Title != right.Title || !got[0].Recommended || !got[0].Score.AutoOK() {
+		t.Fatalf("%+v", got[0])
+	}
+}
+
+func TestSeriesVolumeMatching(t *testing.T) {
+	manga := func(title, series string, n float64) Wanted {
+		return Wanted{MediaType: metadata.MediaManga, Title: title, Series: series, Volume: vol(n)}
+	}
+	fsn := manga("Fate-stay night", "Fate-stay night", 21)
+	const other, noNumber = "another volume", "no volume number"
+	cases := []struct {
+		w       Wanted
+		release string
+		why     string  // Rejected or NotAuto; empty if the worker may grab it
+		points  float64 // of the volume part
+	}{
+		// Markers.
+		{fsn, "Fate Stay night v21", "", wVolExact},
+		{fsn, "Fate Stay night Vol.21", "", wVolExact},
+		{fsn, "Fate_Stay_night_Band_21", "", wVolExact},
+		{fsn, "Fate.Stay.night.Einzelband.21", "", wVolExact},
+		{fsn, "Fate Stay night Sammelband 20", other, 0},
+		{fsn, "Fate Stay night Heft 21", "", wVolExact},
+		{fsn, "Fate Stay night Ausgabe 20", other, 0},
+		{fsn, "Fate Stay night Nr. 21", "", wVolExact},
+		{fsn, "Fate Stay night Teil 20", other, 0},
+		{fsn, "Fate Stay night Buch 20", other, 0},
+		{fsn, "Fate Stay night Folge 21", "", wVolExact},
+		{fsn, "Fate Stay night Part 20", other, 0},
+		{fsn, "Fate Stay night #21", "", wVolExact},
+		{fsn, "Fate Stay night 14 Vol. 21", "", wVolExact}, // a marked number wins
+		{fsn, "Fate Stay night 21 Band 20", other, 0},
+		{fsn, "Fate Stay night Band 21 von 25", "", wVolExact},
+		// Bare numbers.
+		{fsn, "Fate Stay night - 21", "", wVolExact},
+		{fsn, "Fate Stay night 021 (Digital)", "", wVolExact},
+		{fsn, "Fate Stay night (GER) 20", other, 0},
+		{fsn, "Fate Stay night (21)", "", wVolExact},
+		{fsn, "Fate Stay night (GER) (20)", other, 0},
+		{fsn, "Fate Stay night 20 (21)", other, 0},
+		{fsn, "Fate Stay night 21 (2015) 2nd 1200px x264 [01/25]", "", wVolExact},
+		// Numbers that are no volume.
+		{fsn, "Fate Stay night (GER)(2019)", noNumber, wVolMissing},
+		{fsn, "Fate Stay night 2019", noNumber, wVolMissing},
+		{fsn, "Fate Stay night GER 21.12.2019", noNumber, wVolMissing},
+		{fsn, "Fate Stay night [01/25]", noNumber, wVolMissing},
+		{fsn, "Fate Stay night (3/21)", noNumber, wVolMissing},
+		{fsn, "Fate Stay night 1 of 21", noNumber, wVolMissing},
+		{fsn, "Fate Stay night 21. Auflage", noNumber, wVolMissing},
+		{fsn, "Fate Stay night GER 21 MB", noNumber, wVolMissing},
+		{fsn, "Fate Stay night Ch. 21", noNumber, wVolMissing},
+		{fsn, "Fate Stay night Chapter 21", noNumber, wVolMissing},
+		{fsn, "Fate Stay night Kapitel 21", noNumber, wVolMissing},
+		{fsn, "Fate Stay night c021", noNumber, wVolMissing},
+		{fsn, "Fate Stay night", noNumber, wVolMissing},
+		// Several numbers, none directly after the title.
+		{fsn, "Fate Stay night GER 20 - FG 21", noNumber, wVolMissing},
+		{fsn, "Fate Stay night GER 19 FG 20", other, 0},
+		// Ranges, fractions, complete.
+		{fsn, "Fate Stay night 01-21", "", wVolPack},
+		{fsn, "Fate Stay night v01-25", "", wVolPack},
+		{fsn, "Fate Stay night 01-20", other, 0},
+		{fsn, "Fate Stay night Band 1-20", other, 0},
+		{fsn, "Fate Stay night 21.5", other, 0},
+		{fsn, "Fate Stay night Vol. 21.1", other, 0},
+		{manga("Berserk", "Berserk", 4.1), "Berserk v4.1", "", wVolExact},
+		{manga("Berserk", "Berserk", 4.5), "Berserk 4.5", "", wVolExact},
+		{manga("Berserk", "Berserk", 4.5), "Berserk v4.5", "", wVolExact},
+		{manga("Berserk", "Berserk", 4.5), "Berserk 4", other, 0},
+		{manga("Berserk", "Berserk", 4.5), "Berserk v01-12", other, 0},
+		{fsn, "Fate Stay night Complete", noNumber, wVolPack},
+		{fsn, "Fate Stay night Gesamtausgabe", noNumber, wVolPack},
+		// Digits in the title.
+		{manga("7 Seeds", "7 Seeds", 7), "7 Seeds", noNumber, wVolMissing},
+		{manga("7 Seeds", "7 Seeds", 7), "7 Seeds 7", "", wVolExact},
+		{manga("7 Seeds", "7 Seeds", 7), "7.Seeds.Vol.7", "", wVolExact},
+		{manga("Area 51", "Area 51", 51), "Area 51", noNumber, wVolMissing},
+		{manga("Area 51", "Area 51", 51), "Area 51 03", other, 0},
+		{manga("20th Century Boys", "20th Century Boys", 2), "20th Century Boys 02", "", wVolExact},
+		{manga("Gantz 2", "Gantz 2", 3), "Gantz 2", noNumber, wVolMissing},
+		{manga("Gantz 2", "Gantz 2", 3), "Gantz 2 03", "", wVolExact},
+		{manga("Pokémon", "Pokémon", 3), "POKEMON - 03", "", wVolExact},
+		// The number is part of the request's title.
+		{manga("Fate-stay night 21", "Fate-stay night", 21), "Fate Stay night 21 (GER)", "", wVolExact},
+		{manga("Fate-stay night 21", "", 21), "Fate Stay night 21 (GER)", "", wVolExact},
+		{manga("Fate-stay night 21", "", 21), "Fate Stay night 021", "", wVolExact},
+		{manga("Fate-stay night Band 21", "Fate-stay night", 21), "Fate Stay night Band 21", "", wVolExact},
+		{manga("Band 21", "Berserk", 21), "Berserk Band 21", "", wVolExact},
+		// The volume's own title may stand in for the number.
+		{manga("Berserk: The Golden Age", "Berserk", 3), "Berserk - The Golden Age", "", wVolMissing},
+		{manga("Berserk: The Golden Age", "Berserk", 3), "Berserk - The Golden Age 04", other, 0},
+		{manga("Berserk: The Golden Age", "Berserk", 3), "Berserk Golden The Age", noNumber, wVolMissing},
+		{manga("Berserk: The Golden Age", "", 3), "Berserk - The Golden Age", noNumber, wVolMissing},
+		{manga("Attack on Titan Vol. 3", "Attack on Titan", 3), "Attack on Titan Vol", noNumber, wVolMissing},
+		// Comics.
+		{Wanted{MediaType: metadata.MediaComic, Title: "Saga", Series: "Saga", Volume: vol(21)}, "Saga 021 (2015) (Digital)", "", wVolExact},
+		{Wanted{MediaType: metadata.MediaComic, Title: "Saga", Series: "Saga", Volume: vol(22)}, "Saga 021 (2015) (Digital)", other, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.w.Title+"/"+c.release, func(t *testing.T) {
+			sc := ScoreRelease(c.w, nzb(c.release+" cbz", 80<<20), scoreNow)
+			why := sc.Rejected
+			if why == "" {
+				why = sc.NotAuto
+			}
+			if why != c.why || sc.AutoOK() != (c.why == "") {
+				t.Fatalf("reason %q, want %q: %+v", why, c.why, sc)
+			}
+			points := 0.0
+			for _, p := range sc.Parts {
+				if strings.HasPrefix(p.Name, "volume") {
+					points = p.Points
+				}
+			}
+			if sc.Rejected == "" && points != c.points {
+				t.Fatalf("volume points %v, want %v: %+v", points, c.points, sc)
+			}
+		})
 	}
 }
