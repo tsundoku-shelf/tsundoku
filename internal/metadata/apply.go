@@ -158,26 +158,10 @@ func loadSeriesFields(ctx context.Context, q db.Queryer, id int64, owners map[Fi
 		f.Cover = localCover
 	}
 
-	rows, err := q.QueryContext(ctx, `SELECT kind, value FROM series_tags WHERE series_id = ? ORDER BY rowid`, id)
-	if err != nil {
+	if f.Genres, f.Tags, err = library.SeriesTags(ctx, q, id); err != nil {
 		return f, err
 	}
-	for rows.Next() {
-		var kind, v string
-		if err := rows.Scan(&kind, &v); err != nil {
-			rows.Close()
-			return f, err
-		}
-		if kind == "genre" {
-			f.Genres = append(f.Genres, v)
-		} else {
-			f.Tags = append(f.Tags, v)
-		}
-	}
-	if err := rows.Close(); err != nil {
-		return f, err
-	}
-	rows, err = q.QueryContext(ctx, `
+	rows, err := q.QueryContext(ctx, `
 		SELECT a.name, sa.role FROM series_authors sa JOIN authors a ON a.id = sa.author_id
 		WHERE sa.series_id = ? ORDER BY sa.rowid`, id)
 	if err != nil {

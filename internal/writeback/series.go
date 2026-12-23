@@ -141,23 +141,7 @@ func (w *Writer) writeSeriesNFO(ctx context.Context, s *seriesRow) (Outcome, err
 	}
 	want.Authors = authors
 
-	rows, err := w.DB.QueryContext(ctx, `SELECT kind, value FROM series_tags WHERE series_id = ? ORDER BY rowid`, s.id)
-	if err != nil {
-		return Unchanged, err
-	}
-	for rows.Next() {
-		var kind, v string
-		if err := rows.Scan(&kind, &v); err != nil {
-			rows.Close()
-			return Unchanged, err
-		}
-		if kind == "genre" {
-			want.Genres = append(want.Genres, v)
-		} else {
-			want.Tags = append(want.Tags, v)
-		}
-	}
-	if err := rows.Close(); err != nil {
+	if want.Genres, want.Tags, err = library.SeriesTags(ctx, w.DB, s.id); err != nil {
 		return Unchanged, err
 	}
 	ids, err := w.seriesIDs(ctx, s.id)
