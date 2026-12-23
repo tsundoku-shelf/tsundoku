@@ -26,18 +26,27 @@ const (
 	FreqURLEN = "https://raw.githubusercontent.com/rspeer/wordfreq/master/wordfreq/data/large_en.msgpack.gz"
 )
 
+// Word hint annotations (level and hint per Wiktionary sense, data licence CC BY-SA 4.0), see
+// annotations.go. Override them with TSUNDOKU_HINTS_URL_<LANG>.
+const (
+	AnnotationsURLDE = "https://github.com/tsundoku-shelf/tsundoku-dictionaries/releases/download/v1/hints-de.jsonl.gz"
+	AnnotationsURLEN = "https://github.com/tsundoku-shelf/tsundoku-dictionaries/releases/download/v1/hints-en.jsonl.gz"
+)
+
 // Language is a supported dictionary language.
 type Language struct {
 	Code string // "de"
 	Name string // English name
 	URL  string // default source
 	Freq string // default wordfreq list
+
+	Annotations string // default word hint annotations
 }
 
 // Languages lists the supported languages in display order.
 var Languages = []Language{
-	{Code: "de", Name: "German", URL: SourceURLDE, Freq: FreqURLDE},
-	{Code: "en", Name: "English", URL: SourceURLEN, Freq: FreqURLEN},
+	{Code: "de", Name: "German", URL: SourceURLDE, Freq: FreqURLDE, Annotations: AnnotationsURLDE},
+	{Code: "en", Name: "English", URL: SourceURLEN, Freq: FreqURLEN, Annotations: AnnotationsURLEN},
 }
 
 // Supported reports whether code is a supported language.

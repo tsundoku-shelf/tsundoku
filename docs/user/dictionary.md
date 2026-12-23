@@ -42,7 +42,7 @@ Word hints put a short explanation in small type above rare words, without you h
 
 1. Open **Display settings** and, if needed, choose **Applies to**, see [Reader settings](reader-settings.md#where-a-setting-applies).
 2. Turn on **Word hints**.
-3. Set the **Hint level** from 1 to 5. A low level only explains very rare words, a high one most uncommon words. The slider reads **Few** to **Many**.
+3. Set the **Hint level** from 1 to 5. The level is about difficulty: level 1 explains only the hardest words, each higher level adds easier ones. For words that have no rating, how rare the word is decides. The slider reads **Few** to **Many**.
 
 The default is off, with level 2. The hints are always in the language of the book, not translated.
 

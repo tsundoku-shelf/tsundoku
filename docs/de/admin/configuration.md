@@ -45,6 +45,7 @@ Nur nötig, wenn du die Wörterbuchdateien selbst bereitstellst, etwa für einen
 |---|---|---|
 | `TSUNDOKU_DICTIONARY_URL_DE`, `TSUNDOKU_DICTIONARY_URL_EN` | kaikki.org-Dumps | Woher das Wörterbuch der Sprache geladen wird: eine `http(s)://`-Adresse oder ein `file://`-Pfad. |
 | `TSUNDOKU_WORDFREQ_URL_DE`, `TSUNDOKU_WORDFREQ_URL_EN` | Wordfreq-Listen auf GitHub | Woher die Worthäufigkeitsliste für die Worthinweise im Reader beim Installieren eines Wörterbuchs geladen wird. Gleiche Formate. |
+| `TSUNDOKU_HINTS_URL_DE`, `TSUNDOKU_HINTS_URL_EN` | Dateien von `tsundoku-dictionaries` auf GitHub | Woher die Annotationen für die Worthinweise (Schwierigkeitsstufe und Kurzerklärung je Bedeutung) beim Installieren eines Wörterbuchs geladen werden. `http(s)://` oder `file://`, eine JSONL-Datei, gzip-komprimiert oder nicht. |
 
 Details in der [Wörterbuch-Referenz](../../dictionary.md) (englisch).
 

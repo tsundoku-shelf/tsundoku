@@ -82,6 +82,18 @@ func TestWordfreqURLs(t *testing.T) {
 	}
 }
 
+func TestHintsURLs(t *testing.T) {
+	t.Setenv("TSUNDOKU_HINTS_URL_DE", "file:///srv/hints-de.jsonl.gz")
+	cfg, err := FromEnv()
+	if err != nil || cfg.HintsURLs["de"] != "file:///srv/hints-de.jsonl.gz" || cfg.HintsURLs["en"] != "" {
+		t.Errorf("%+v, %v", cfg.HintsURLs, err)
+	}
+	t.Setenv("TSUNDOKU_HINTS_URL_EN", "ftp://x")
+	if _, err := FromEnv(); err == nil {
+		t.Error("ftp accepted")
+	}
+}
+
 func TestOIDCSessionHours(t *testing.T) {
 	t.Setenv("TSUNDOKU_OIDC_ISSUER", "https://auth.example.com")
 	t.Setenv("TSUNDOKU_OIDC_CLIENT_ID", "tsundoku")

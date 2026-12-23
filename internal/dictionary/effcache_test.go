@@ -61,14 +61,14 @@ func TestHintConcurrencyLimitRespectsContext(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if _, err := s.hintTokens(ctx, []HintToken{{Word: "regenmantel"}}, 3); err != context.DeadlineExceeded {
+	if _, err := s.hintTokens(ctx, []HintToken{{Word: "regenmantel"}}, nil, 3); err != context.DeadlineExceeded {
 		t.Fatalf("err = %v, want deadline exceeded", err)
 	}
 	if time.Since(start) > 2*time.Second {
 		t.Error("waiting did not stop with the context")
 	}
 	s.releaseHints()
-	if _, err := s.hintTokens(context.Background(), []HintToken{{Word: "regenmantel"}}, 3); err != nil {
+	if _, err := s.hintTokens(context.Background(), []HintToken{{Word: "regenmantel"}}, nil, 3); err != nil {
 		t.Fatalf("after release: %v", err)
 	}
 }

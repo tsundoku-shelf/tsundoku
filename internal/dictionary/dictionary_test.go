@@ -198,12 +198,22 @@ func fixtureService(t *testing.T, url string) *Service {
 	t.Helper()
 	svc := New(t.Context(), t.TempDir(), map[string]string{"de": url})
 	svc.SetFrequencyURLs(map[string]string{"de": freqFixture(t)})
+	svc.SetAnnotationURLs(map[string]string{"de": annFixture(t)})
 	t.Cleanup(svc.Close)
 	return svc
 }
 
 func freqFixture(t *testing.T) string {
 	abs, err := filepath.Abs("testdata/wordfreq_de.msgpack.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "file://" + abs
+}
+
+// annFixture is an annotation file that matches no sense of the fixtures.
+func annFixture(t *testing.T) string {
+	abs, err := filepath.Abs("testdata/hints_none.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}

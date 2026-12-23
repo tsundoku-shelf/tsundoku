@@ -55,6 +55,10 @@ type Config struct {
 	// downloaded from, by language code (TSUNDOKU_WORDFREQ_URL_DE, TSUNDOKU_WORDFREQ_URL_EN). An
 	// http(s) URL or file:// path of a gzipped wordfreq .msgpack.gz file.
 	WordfreqURLs map[string]string
+	// HintsURLs overrides where the word hint annotations (level and hint per word sense) are downloaded
+	// from, by language code (TSUNDOKU_HINTS_URL_DE, TSUNDOKU_HINTS_URL_EN). An http(s) URL or file://
+	// path of a JSONL file, optionally gzipped.
+	HintsURLs map[string]string
 }
 
 // OIDC is a single sign-on provider (Authelia, Authentik, Keycloak, ...).
@@ -200,6 +204,21 @@ func FromEnv() (Config, error) {
 			cfg.WordfreqURLs = map[string]string{}
 		}
 		cfg.WordfreqURLs[l.Code] = v
+	}
+
+	for _, l := range dictionary.Languages {
+		name := "TSUNDOKU_HINTS_URL_" + strings.ToUpper(l.Code)
+		v := strings.TrimSpace(os.Getenv(name))
+		if v == "" {
+			continue
+		}
+		if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") && !strings.HasPrefix(v, "file://") {
+			return cfg, fmt.Errorf("%s: want an http(s) or file:// URL, got %q", name, v)
+		}
+		if cfg.HintsURLs == nil {
+			cfg.HintsURLs = map[string]string{}
+		}
+		cfg.HintsURLs[l.Code] = v
 	}
 
 	iv := getenv("TSUNDOKU_SCAN_INTERVAL", "1h")
