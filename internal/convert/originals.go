@@ -47,11 +47,18 @@ func (s *Service) sweepTemp(ctx context.Context) {
 	var roots []string
 	for rows.Next() {
 		var r string
-		if rows.Scan(&r) == nil {
-			roots = append(roots, r)
+		if err := rows.Scan(&r); err != nil {
+			rows.Close()
+			s.log().Warn("convert: sweeping temporary files", "err", err)
+			return
 		}
+		roots = append(roots, r)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.log().Warn("convert: sweeping temporary files", "err", err)
+		return
+	}
 	for _, r := range roots {
 		_ = os.RemoveAll(filepath.Join(r, tmpDirName))
 	}

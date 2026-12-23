@@ -24,7 +24,8 @@ func SeriesTags(ctx context.Context, q db.Queryer, seriesID int64) (genres, tags
 			tags = append(tags, v)
 		}
 	}
-	if err := rows.Close(); err != nil {
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
 	return genres, tags, nil

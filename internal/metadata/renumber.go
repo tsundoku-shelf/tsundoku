@@ -88,6 +88,9 @@ func planRenumber(ctx context.Context, q db.Queryer, seriesID int64, vols []know
 			volTitles[n] = append(volTitles[n], c)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
@@ -109,6 +112,9 @@ func planRenumber(ctx context.Context, q db.Queryer, seriesID int64, vols []know
 		if NormalizeField(f) == FieldNumber {
 			locked[id] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -134,6 +140,9 @@ func planRenumber(ctx context.Context, q db.Queryer, seriesID int64, vols []know
 			b.variants = nil // stays where it is, but still counts as an occupant of its number
 		}
 		books = append(books, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

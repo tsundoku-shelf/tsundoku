@@ -2,6 +2,7 @@ package requests
 
 import (
 	"context"
+	"database/sql"
 	"math"
 	"regexp"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
@@ -165,27 +167,47 @@ func (s *SeriesService) ApplyVolumes(ctx context.Context, ref *SeriesRef, in Vol
 		}
 	}
 
-	// All input is valid: write. The edits go through the metadata service (manual, locked, written back to
-	// the files like the edit sheet does); the hand-kept rows follow in one transaction.
+	// All input is valid: write, in one transaction so that the list is never half saved. The edits go through
+	// the metadata service (manual, locked, written back to the files like the edit sheet does).
 	series := metadata.Target{Type: metadata.TargetSeries, ID: ref.ID}
-	if in.ResetTotal {
-		if err := s.Meta.Edit(ctx, series, metadata.Patch{Locked: map[string]bool{string(metadata.FieldTotalVolumes): false}}); err != nil {
+	var after []metadata.AfterCommit
+	err = db.InTx(ctx, s.Store.DB, func(tx *sql.Tx) error {
+		after = nil // the function runs again if the database was busy
+		do := func(a metadata.AfterCommit, err error) error {
+			after = append(after, a)
 			return err
 		}
-		if err := s.Meta.Reset(ctx, series, metadata.FieldTotalVolumes); err != nil {
-			return err
+		if in.ResetTotal {
+			unlock := metadata.Patch{Locked: map[string]bool{string(metadata.FieldTotalVolumes): false}}
+			if err := do(s.Meta.EditTx(ctx, tx, series, unlock)); err != nil {
+				return err
+			}
+			if err := do(s.Meta.ResetTx(ctx, tx, series, metadata.FieldTotalVolumes)); err != nil {
+				return err
+			}
+		} else if totalPatch != nil {
+			if err := do(s.Meta.EditTx(ctx, tx, series, *totalPatch)); err != nil {
+				return err
+			}
 		}
-	} else if totalPatch != nil {
-		if err := s.Meta.Edit(ctx, series, *totalPatch); err != nil {
-			return err
+		for _, b := range books {
+			if err := do(s.Meta.EditTx(ctx, tx, metadata.Target{Type: metadata.TargetBook, ID: b.id}, b.patch)); err != nil {
+				return err
+			}
+		}
+		return saveManualVolumes(ctx, tx, ref.ID, dropNumbers, upsert)
+	})
+	if err != nil {
+		return err
+	}
+	// Everything is saved: a failure here must not keep the later books from being queued for write-back.
+	var failed error
+	for _, a := range after {
+		if err := a(); err != nil && failed == nil {
+			failed = err
 		}
 	}
-	for _, b := range books {
-		if err := s.Meta.Edit(ctx, metadata.Target{Type: metadata.TargetBook, ID: b.id}, b.patch); err != nil {
-			return err
-		}
-	}
-	return s.Store.saveManualVolumes(ctx, ref.ID, dropNumbers, upsert)
+	return failed
 }
 
 // bookPatch is what has to change on a book so it shows the values of the row: only fields that differ,

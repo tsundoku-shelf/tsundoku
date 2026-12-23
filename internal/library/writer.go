@@ -417,6 +417,9 @@ func (w *writer) removeOrphans(ctx context.Context) error {
 		gone = append(gone, id)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	for _, id := range gone {
 		os.Remove(SeriesCoverPath(w.s.DataDir, id))
 		os.Remove(SeriesBannerPath(w.s.DataDir, id))

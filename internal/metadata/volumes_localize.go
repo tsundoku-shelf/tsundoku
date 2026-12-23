@@ -171,6 +171,9 @@ func (s *Service) volumesToLocalize(ctx context.Context, seriesID int64, lang st
 		}
 		known[n] = k
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
@@ -196,6 +199,9 @@ func (s *Service) volumesToLocalize(ctx context.Context, seriesID int64, lang st
 		}
 		owned[n] = true
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
@@ -212,6 +218,9 @@ func (s *Service) volumesToLocalize(ctx context.Context, seriesID int64, lang st
 			return nil, err
 		}
 		skip[n] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -232,6 +241,9 @@ func (s *Service) volumesToLocalize(ctx context.Context, seriesID int64, lang st
 		if t, err := time.Parse(lookupTimeFormat, at); err == nil && l == lang && now.Sub(t) < volumeLookupAge {
 			recent[n] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

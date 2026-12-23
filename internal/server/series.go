@@ -235,18 +235,28 @@ func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	if rows, err := a.db.QueryContext(r.Context(), `SELECT kind, value FROM series_tags WHERE series_id = ? ORDER BY value`, id); err == nil {
-		for rows.Next() {
-			var kind, v string
-			if rows.Scan(&kind, &v) == nil {
-				if kind == "genre" {
-					s.Genres = append(s.Genres, v)
-				} else {
-					s.Tags = append(s.Tags, v)
-				}
-			}
+	tags, err := a.db.QueryContext(r.Context(), `SELECT kind, value FROM series_tags WHERE series_id = ? ORDER BY value`, id)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	for tags.Next() {
+		var kind, v string
+		if err := tags.Scan(&kind, &v); err != nil {
+			tags.Close()
+			serverError(w, err)
+			return
 		}
-		rows.Close()
+		if kind == "genre" {
+			s.Genres = append(s.Genres, v)
+		} else {
+			s.Tags = append(s.Tags, v)
+		}
+	}
+	tags.Close()
+	if err := tags.Err(); err != nil {
+		serverError(w, err)
+		return
 	}
 
 	bv, bargs := bookVisible(u)
@@ -269,6 +279,10 @@ func (a *libraryAPI) getSeries(w http.ResponseWriter, r *http.Request) {
 		books = append(books, b)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
 	if err := a.authorsOf(r, books); err != nil {
 		serverError(w, err)
 		return

@@ -368,19 +368,37 @@ func dropSource(ctx context.Context, q db.Queryer, t Target, field Field) error 
 // and removed as asked. Nothing is written if the patch is invalid.
 func (s *Service) Edit(ctx context.Context, t Target, p Patch) error {
 	if err := p.clean(t.Type); err != nil {
-		return err
+		return err // before BEGIN, which takes the write lock
 	}
-	changed := false
+	var after AfterCommit
 	if err := db.InTx(ctx, s.DB, func(tx *sql.Tx) (err error) {
-		changed, err = s.edit(ctx, tx, t, &p)
+		after, err = s.EditTx(ctx, tx, t, p)
 		return err
 	}); err != nil {
 		return err
 	}
-	if changed {
-		s.queueWriteback(ctx, t)
+	return after()
+}
+
+// AfterCommit is what is left of a change once its transaction is committed (files, queued jobs). It must not
+// be called before, and not at all after a rollback.
+type AfterCommit func() error
+
+// EditTx is Edit as part of the caller's transaction, so that several changes are saved together or not at all.
+func (s *Service) EditTx(ctx context.Context, tx *sql.Tx, t Target, p Patch) (AfterCommit, error) {
+	if err := p.clean(t.Type); err != nil {
+		return nil, err
 	}
-	return nil
+	changed, err := s.edit(ctx, tx, t, &p)
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		if changed {
+			s.queueWriteback(ctx, t)
+		}
+		return nil
+	}, nil
 }
 
 // queueWriteback schedules the files for a change that was saved; a failure only costs the write.
@@ -521,26 +539,40 @@ func originOf(st *entryState, f Field, hasValue bool) string {
 // A reset cover is removed (a series falls back to cover.jpg of its folder at the next scan, a
 // volume to the cover of its file when the file is read again).
 func (s *Service) Reset(ctx context.Context, t Target, field Field) error {
+	var after AfterCommit
+	if err := db.InTx(ctx, s.DB, func(tx *sql.Tx) (err error) {
+		after, err = s.ResetTx(ctx, tx, t, field)
+		return err
+	}); err != nil {
+		return err
+	}
+	return after()
+}
+
+// ResetTx is Reset as part of the caller's transaction, see EditTx.
+func (s *Service) ResetTx(ctx context.Context, tx *sql.Tx, t Target, field Field) (AfterCommit, error) {
 	field = NormalizeField(string(field))
 	if !slices.Contains(EditableFields(t.Type), field) {
-		return bad("field", "unknown field %q", field)
+		return nil, bad("field", "unknown field %q", field)
 	}
 	var coverPath, origPath string
-	if err := db.InTx(ctx, s.DB, func(tx *sql.Tx) error { return s.reset(ctx, tx, t, field, &coverPath, &origPath) }); err != nil {
-		return err
+	if err := s.reset(ctx, tx, t, field, &coverPath, &origPath); err != nil {
+		return nil, err
 	}
-	if origPath != "" {
-		_ = os.Remove(origPath)
-	}
-	if coverPath != "" {
-		if err := os.Remove(coverPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			s.log().Warn("metadata: remove cover", "target", t, "err", err)
+	return func() error {
+		if origPath != "" {
+			_ = os.Remove(origPath)
 		}
-	}
-	if err := s.Refresh(ctx, t); err != nil && !errors.Is(err, ErrNoProviders) {
-		return err
-	}
-	return nil
+		if coverPath != "" {
+			if err := os.Remove(coverPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				s.log().Warn("metadata: remove cover", "target", t, "err", err)
+			}
+		}
+		if err := s.Refresh(ctx, t); err != nil && !errors.Is(err, ErrNoProviders) {
+			return err
+		}
+		return nil
+	}, nil
 }
 
 func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, coverPath, origPath *string) error {
@@ -1110,11 +1142,15 @@ func preferredLanguage(ctx context.Context, q db.Queryer, info *targetInfo) stri
 	for rows.Next() {
 		var l string
 		var n int
-		if rows.Scan(&l, &n) == nil {
-			if c := LanguageCode(l); c != "" {
-				counts[c] += n
-			}
+		if rows.Scan(&l, &n) != nil {
+			return ""
 		}
+		if c := LanguageCode(l); c != "" {
+			counts[c] += n
+		}
+	}
+	if rows.Err() != nil {
+		return ""
 	}
 	best, bestN := "", 0
 	for c, n := range counts {

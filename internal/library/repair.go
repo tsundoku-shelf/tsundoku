@@ -85,10 +85,17 @@ func RepairAuthorSeries(ctx context.Context, db execer, dataDir string, libID in
 		if err != nil {
 			return books, removed, err
 		}
+		// Not knowing is not "not wanted": the series would go, and a watch or collection entry with it.
 		if wr.Next() {
-			_ = wr.Scan(&wanted)
+			err = wr.Scan(&wanted)
 		}
 		wr.Close()
+		if err == nil {
+			err = wr.Err()
+		}
+		if err != nil {
+			return books, removed, err
+		}
 		if wanted > 0 {
 			continue
 		}
@@ -127,6 +134,9 @@ func RemoveEmptySeries(ctx context.Context, db execer, dataDir string, libID int
 		ids = append(ids, id)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	n := 0
 	for _, id := range ids {
 		ok, err := removeSeriesIfUnused(ctx, db, dataDir, id)

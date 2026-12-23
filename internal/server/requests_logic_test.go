@@ -13,6 +13,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata/metadatatest"
+	"github.com/tsundoku-shelf/tsundoku/internal/writeback"
 )
 
 func TestVolumesEditAnswers(t *testing.T) {
@@ -49,22 +50,51 @@ func TestVolumesEditAnswers(t *testing.T) {
 	}
 }
 
-// The writes are not one transaction: the total and the book edits stay when the hand-kept rows fail,
-// which themselves are written all or not at all.
-func TestVolumesEditWriteOrder(t *testing.T) {
-	ts, _, librarian, _, _ := volumesFixture(t)
-	exec(t, ts, `INSERT INTO series_manual_volumes (series_id, number, title, author, release_date, hidden, added) VALUES (1, 9, 'Old', '', '', 0, 1)`)
-	exec(t, ts, `CREATE TRIGGER fail_manual BEFORE INSERT ON series_manual_volumes BEGIN SELECT RAISE(ABORT, 'no'); END`)
-	librarian.mustDo("PUT", "/api/v1/series/1/volumes",
-		`{"total":8,"volumes":[{"number":2,"book_id":10,"title":"Edited"},{"number":3,"title":"New"}],"removed":[9]}`, http.StatusInternalServerError)
-	if got := ts.queryString(t, `SELECT total_volumes FROM series WHERE id = 1`); got != "8" {
-		t.Errorf("total: %s", got)
-	}
-	if got := ts.queryString(t, `SELECT title FROM books WHERE id = 10`); got != "Edited" {
-		t.Errorf("book: %s", got)
-	}
-	if got := ts.queryString(t, `SELECT group_concat(number || title) FROM series_manual_volumes`); got != "9.0Old" {
-		t.Errorf("rows: %s", got)
+// All writes of one call are committed together: a failure in the last one (the hand-kept rows) leaves the total
+// and the books as they were and queues nothing.
+func TestVolumesEditAllOrNothing(t *testing.T) {
+	for name, total := range map[string]string{"new total": `"total":8`, "reset total": `"reset_total":true`} {
+		t.Run(name, func(t *testing.T) {
+			ts, _, librarian, _, _ := volumesFixture(t)
+			ts.meta.Writeback = &writeback.Writer{DB: ts.db, DataDir: ts.data}
+			enableFake(t, librarian.ts.login("admin", "correct horse battery")) // a reset queues a refresh
+			exec(t, ts, `UPDATE libraries SET mode = 'managed', writeback = 1 WHERE id = 1`)
+			exec(t, ts, `UPDATE series SET folder = '/lib/manga/Berserk' WHERE id = 1`)
+			exec(t, ts, `INSERT INTO series_manual_volumes (series_id, number, title, author, release_date, hidden, added) VALUES (1, 9, 'Old', '', '', 0, 1)`)
+			exec(t, ts, `CREATE TRIGGER fail_manual BEFORE INSERT ON series_manual_volumes BEGIN SELECT RAISE(ABORT, 'no'); END`)
+			body := `{` + total + `,"volumes":[{"number":2,"book_id":10,"title":"Edited"},{"number":3,"title":"New"}],"removed":[9]}`
+			librarian.mustDo("PUT", "/api/v1/series/1/volumes", body, http.StatusInternalServerError)
+			for q, want := range map[string]string{
+				`SELECT total_volumes FROM series WHERE id = 1`:                   "6",
+				`SELECT title FROM books WHERE id = 10`:                           "Berserk v02",
+				`SELECT group_concat(number || title) FROM series_manual_volumes`: "9.0Old",
+				`SELECT COUNT(*) FROM series_locked_fields`:                       "0",
+				`SELECT COUNT(*) FROM book_locked_fields`:                         "0",
+				`SELECT COUNT(*) FROM metadata_field_sources`:                     "0",
+				`SELECT COUNT(*) FROM metadata_jobs`:                              "0",
+			} {
+				if got := ts.queryString(t, q); got != want {
+					t.Errorf("%s: %s, want %s", q, got, want)
+				}
+			}
+
+			// Without the failure the same call stores everything and queues the files.
+			exec(t, ts, `DROP TRIGGER fail_manual`)
+			librarian.mustDo("PUT", "/api/v1/series/1/volumes", body, http.StatusOK)
+			if got := ts.queryString(t, `SELECT title FROM books WHERE id = 10`); got != "Edited" {
+				t.Errorf("book: %s", got)
+			}
+			if n := countRows(t, ts, `SELECT COUNT(*) FROM metadata_jobs WHERE target_type = 'book' AND target_id = 10 AND kind = 'writeback'`); n != 1 {
+				t.Errorf("write-back of the book: %d", n)
+			}
+			kind := "writeback"
+			if name == "reset total" {
+				kind = "refresh" // the refresh is queued after the write-back of the unlock and takes its place
+			}
+			if got := ts.queryString(t, `SELECT kind FROM metadata_jobs WHERE target_type = 'series' AND target_id = 1`); got != kind {
+				t.Errorf("series job: %s, want %s", got, kind)
+			}
+		})
 	}
 }
 
@@ -194,4 +224,43 @@ func TestRequestsSearchInLibrary(t *testing.T) {
 	if got := found(); got != "a,b,book-id" {
 		t.Errorf("with age limit: %s", got)
 	}
+}
+
+// The refresh of a new series is queued even if a later step fails: a retry finds the series and would not queue
+// it anymore.
+func TestCreateSeriesAlwaysQueuesRefresh(t *testing.T) {
+	setup := func(t *testing.T) (*testServer, *client) {
+		ts, _, librarian, _, _ := metadataFixture(t)
+		exec(t, ts, `INSERT INTO libraries (id, name, root_path, kind, mode) VALUES (3, 'Managed', '/lib/managed', 'book', 'managed')`)
+		exec(t, ts, `INSERT INTO user_libraries (user_id, library_id) SELECT id, 3 FROM users WHERE username = 'librarian'`)
+		fake := metadatatest.New("lookup")
+		fake.AddSeries(metadata.SeriesMetadata{Common: metadata.Common{ExternalID: "x", Title: "Saga"},
+			Volumes: []metadata.VolumeMetadata{{Number: 1}}})
+		ts.meta.Registry.Register(fake.Factory())
+		librarian.ts.login("admin", "correct horse battery").mustDo("PUT", "/api/v1/metadata/providers/lookup", `{"enabled":true}`, http.StatusOK)
+		return ts, librarian
+	}
+	const body = `{"media_type":"book","library_id":3,"refs":[{"provider":"lookup","id":"x"}],"numbers":[1],"watch":true}`
+	const queued = `SELECT COUNT(*) FROM metadata_jobs j JOIN series s ON s.id = j.target_id
+		WHERE j.target_type = 'series' AND j.kind = 'refresh' AND s.title = 'Saga'`
+
+	t.Run("a later step fails", func(t *testing.T) {
+		ts, librarian := setup(t)
+		exec(t, ts, `CREATE TRIGGER fail_request BEFORE INSERT ON requests BEGIN SELECT RAISE(ABORT, 'no'); END`)
+		librarian.mustDo("POST", "/api/v1/requests/series", body, http.StatusInternalServerError)
+		if n := countRows(t, ts, queued); n != 1 {
+			t.Errorf("refresh jobs: %d", n)
+		}
+	})
+	t.Run("queueing fails", func(t *testing.T) {
+		ts, librarian := setup(t)
+		exec(t, ts, `CREATE TRIGGER fail_job BEFORE INSERT ON metadata_jobs BEGIN SELECT RAISE(ABORT, 'no'); END`)
+		librarian.mustDo("POST", "/api/v1/requests/series", body, http.StatusInternalServerError)
+		if n := countRows(t, ts, `SELECT COUNT(*) FROM requests`); n != 1 {
+			t.Errorf("requests: %d", n)
+		}
+		if n := countRows(t, ts, `SELECT COUNT(*) FROM series_watch`); n != 1 {
+			t.Errorf("watches: %d", n)
+		}
+	})
 }

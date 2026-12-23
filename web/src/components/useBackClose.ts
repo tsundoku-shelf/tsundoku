@@ -69,7 +69,8 @@ function expectPop() {
 
 function runDeferred() {
   if (expecting > 0) return
-  for (const entry of deferred.splice(0)) activate(entry)
+  // One at a time: activating may have to wait for another history.go().
+  while (expecting === 0 && deferred.length > 0) activate(deferred.shift()!)
 }
 
 function onPop(e: PopStateEvent) {
@@ -173,6 +174,16 @@ const deferred: Entry[] = []
 function activate(entry: Entry) {
   const depth = stack.length + 1
   const state = history.state as { tsundokuPopupId?: unknown } | null
+  const cur = state?.tsundokuPopupId
+  // Several popups closed in this very tick and we are still on the topmost one's entry: pushing here would
+  // leave the others' entries underneath, and Back from the new popup would land on one and close everything.
+  // Take them back first and register afterwards.
+  if (typeof cur === 'number' && (pending.get(cur) ?? 0) > depth) {
+    deferred.unshift(entry)
+    clearTimeout(flushTimer)
+    flush()
+    return
+  }
   let id = 0
   // Closed and reopened within the same tick (StrictMode, a sheet swapped for another): reuse the entry.
   for (const [pid, pdepth] of pending) {

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
@@ -513,14 +514,8 @@ func (s *Store) bookInSeries(ctx context.Context, bookID, seriesID int64) bool {
 	return err == nil && seriesOf.Valid && seriesOf.Int64 == seriesID
 }
 
-// saveManualVolumes deletes the hand-kept rows of the dropped numbers and stores the others, all in one
-// transaction.
-func (s *Store) saveManualVolumes(ctx context.Context, seriesID int64, drop []float64, upsert []ManualVolume) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+// saveManualVolumes deletes the hand-kept rows of the dropped numbers and stores the others.
+func saveManualVolumes(ctx context.Context, tx db.Execer, seriesID int64, drop []float64, upsert []ManualVolume) error {
 	for _, n := range drop {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM series_manual_volumes WHERE series_id = ? AND number = ?`, seriesID, n); err != nil {
 			return err
@@ -535,7 +530,7 @@ func (s *Store) saveManualVolumes(ctx context.Context, seriesID int64, drop []fl
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 // applyManual lays the hand-kept volume list (series_manual_volumes) over what the providers and the lookups

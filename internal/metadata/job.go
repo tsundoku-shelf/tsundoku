@@ -517,6 +517,9 @@ func (r *jobRun) volumeDetails(ctx context.Context) error {
 				r.volEntries = append(r.volEntries, ve)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		if err := rows.Close(); err != nil {
 			return err
 		}

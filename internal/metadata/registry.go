@@ -166,6 +166,9 @@ func (r *Registry) load(ctx context.Context) error {
 		}
 		cfg[id] = c
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	if err := rows.Close(); err != nil {
 		return err
 	}
@@ -181,6 +184,9 @@ func (r *Registry) load(ctx context.Context) error {
 			return err
 		}
 		prio[MediaType(mt)] = append(prio[MediaType(mt)], p)
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	if err := rows.Close(); err != nil {
 		return err

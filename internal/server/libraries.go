@@ -287,6 +287,10 @@ func (a *libraryAPI) listLibraries(w http.ResponseWriter, r *http.Request) {
 		out = append(out, l)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
 	if err := a.fillPaths(r.Context(), u, out); err != nil {
 		serverError(w, err)
 		return

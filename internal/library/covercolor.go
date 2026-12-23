@@ -31,6 +31,9 @@ func BackfillCoverColors(ctx context.Context, db *sql.DB, dataDir string) (int, 
 			ids = append(ids, id)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return done, err
+		}
 		if len(ids) == 0 {
 			return done, nil
 		}

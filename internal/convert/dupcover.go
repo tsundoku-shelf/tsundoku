@@ -122,7 +122,7 @@ func (s *Service) StartDuplicateCheck(libID int64, all bool) error {
 		var last int64
 		for ctx.Err() == nil {
 			rows, err := s.DB.QueryContext(ctx, `
-				SELECT id, path, mtime FROM books WHERE library_id = ? AND duplicate_cover IS NULL AND id > ?
+				SELECT id, path, mtime FROM books WHERE library_id = ? AND duplicate_cover IS NULL AND mtime IS NOT NULL AND id > ?
 				ORDER BY id LIMIT 50`, libID, last)
 			if err != nil {
 				r.update(func(st *DupStatus) { st.Error = err.Error() })
@@ -136,11 +136,18 @@ func (s *Service) StartDuplicateCheck(libID int64, all bool) error {
 			var batch []row
 			for rows.Next() {
 				var b row
-				if err := rows.Scan(&b.id, &b.path, &b.mtime); err == nil {
-					batch = append(batch, b)
+				if err := rows.Scan(&b.id, &b.path, &b.mtime); err != nil {
+					rows.Close()
+					r.update(func(st *DupStatus) { st.Error = err.Error() })
+					return
 				}
+				batch = append(batch, b)
 			}
 			rows.Close()
+			if err := rows.Err(); err != nil {
+				r.update(func(st *DupStatus) { st.Error = err.Error() })
+				return
+			}
 			if len(batch) == 0 {
 				return
 			}

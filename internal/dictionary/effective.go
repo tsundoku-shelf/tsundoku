@@ -107,7 +107,7 @@ func (s *Store) figurativeOnly(ctx context.Context, w string) bool {
 			}
 		}
 	}
-	return n > 0
+	return rows.Err() == nil && n > 0
 }
 
 // easyZipf returns the effective frequency of a transparent compound or derivation, 0 otherwise.
@@ -173,7 +173,7 @@ func (s *Store) formations(ctx context.Context, w string) []partsOf {
 		var g int64
 		var p, k string
 		if rows.Scan(&g, &p, &k) != nil {
-			return out
+			return nil
 		}
 		if g != last || len(out) == 0 {
 			out = append(out, partsOf{})
@@ -185,6 +185,9 @@ func (s *Store) formations(ctx context.Context, w string) []partsOf {
 		} else {
 			cur.parts = append(cur.parts, p)
 		}
+	}
+	if rows.Err() != nil {
+		return nil
 	}
 	return out
 }

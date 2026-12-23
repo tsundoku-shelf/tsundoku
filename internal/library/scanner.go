@@ -278,7 +278,7 @@ func (r *scanRun) prepare(ctx context.Context, roots []string) error {
 		if len(entries) == 0 {
 			// An empty mount point looks exactly like an unmounted drive. Refuse to delete
 			// everything; an intentionally emptied library can be removed instead.
-			prefix := root + string(filepath.Separator)
+			prefix := withSeparator(root)
 			for p := range r.existing {
 				if strings.HasPrefix(p, prefix) {
 					return fmt.Errorf("%w: %s is empty", ErrLibraryUnavailable, root)
@@ -502,7 +502,15 @@ func (r *scanRun) readAndStore(ctx context.Context, jobs []job, authorNFOs map[s
 		return nil
 	}
 
-	items := r.s.readAll(ctx, r.lib.Kind, jobs, authorNFOs)
+	// If writing fails, the readers still wait to hand over files: stop them, and wait until they are done
+	// so that none reads on after the scan has returned.
+	readCtx, stopReading := context.WithCancel(ctx)
+	items := r.s.readAll(readCtx, r.lib.Kind, jobs, authorNFOs)
+	defer func() {
+		stopReading()
+		for range items {
+		}
+	}()
 	done := 0
 	for it := range items {
 		done++
