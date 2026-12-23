@@ -1450,7 +1450,7 @@
       "goodreads": "Liest goodreads.com aus: Zusammenfassungen, echte Reihen mit ihren Bänden und Genres.",
       "amazon": "Liest den Amazon-Buchshop aus: Cover, Zusammenfassungen, Verlag und Reihe. Amazon zeigt Servern oft ein Captcha; der Anbieter pausiert dann für Stunden.",
       "kobo": "Liest den Kobo-Shop aus: Zusammenfassungen, Kategorien, Reihen und Cover von E-Books. Setzt nie die ISBN, da das E-Book eine eigene hat.",
-      "thalia": "Liest thalia.de aus: deutsche Klappentexte, Cover und Reihen der aktuellen Ausgabe. Setzt nie ISBN oder Datum einer anderen Ausgabe.",
+      "thalia": "Liest thalia.de aus: deutsche Klappentexte, Cover und Reihen der aktuellen Ausgabe von Büchern, Manga und Comics. Setzt nie ISBN oder Datum einer anderen Ausgabe.",
       "buecherserien": "Liest buecherserien.de aus: deutsche Buchreihen in Lesereihenfolge mit den deutschen Bandtiteln und Jahren, dazu Verlag, Seitenzahl, ISBN und Inhaltsangabe je Buch. Kennt keinen Reihenstatus.",
       "wikipedia": "Handlungszusammenfassungen aus Wikipedia-Artikeln (CC BY-SA), dazu Reihen, Autoren und Jahr aus Wikidata. Kein Schlüssel nötig."
     },
