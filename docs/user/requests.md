@@ -16,6 +16,24 @@ A match that is already in a library you can see shows **Already on the shelf**.
 
 If you see "No metadata source is enabled for this type", an admin has to switch some on first.
 
+## Add a whole series
+
+A series you do not have yet can be created straight from the search.
+
+1. Search for its name. Series are marked with **Choose volumes** instead of **Request**: manga and comics in their own groups, book series under **Series**.
+2. Choose **Choose volumes**. Tsundoku shows the known volumes with title and release date. Volumes that are already out are selected; for series with more than 50 volumes you select them yourself. Special volumes are in their own list and never selected for you.
+3. Clear the volumes you do not want. You can request up to 200 at a time and the rest later on the series page. If no source knows the volumes, enter how many there are.
+4. Pick the **Library** and the **Language**. Librarians and admins can also turn on **Fetch new volumes automatically**.
+5. Choose **Create series and request … volumes**.
+
+The series is on the shelf right away, still empty, and fills up as the volumes arrive. If your requests need approval, others see the series only once the first volume is approved. If all requests of such a series are denied or cancelled, it disappears again. Librarians and admins can create a series without requesting anything, and take a series without books off the shelf with **Remove series** in its menu.
+
+Book series only appear if a source that knows series is enabled, for example Goodreads, Hardcover, buecherserien.de or Wikipedia. Ask your admin if you find none.
+
+### Collected editions
+
+Tsundoku prefers single volumes. Omnibuses, box sets and other collected editions are folded away under **Collected editions** at the end of the results. They are not downloaded automatically for a single volume. A download that holds several single volumes is only taken when the volume is not available on its own.
+
 ## Follow your requests
 
 Below the search, your requests are listed in tabs:

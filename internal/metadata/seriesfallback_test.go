@@ -154,6 +154,7 @@ func TestSeriesViaBooksForMangaAndComics(t *testing.T) {
 		}
 		return []metadata.Candidate{{ExternalID: "b1", Title: "One Piece 1", Series: "One Piece", SeriesIndex: fp(1)}}, nil
 	}
+	books.AddBook(metadata.BookMetadata{Common: metadata.Common{ExternalID: "b1", Title: "One Piece 1"}, SeriesName: "One Piece", SeriesIndex: fp(1)})
 	banner := metadatatest.New("kitsu")
 	banner.Caps = metadata.Capabilities{Banner: true}
 	e.enable(books)
@@ -171,7 +172,12 @@ func TestSeriesViaBooksForMangaAndComics(t *testing.T) {
 		}
 		res, err := e.svc.Lookup(context.Background(), mt, "One Piece")
 		if err != nil || len(res.Hits) != 1 || res.Hits[0].Title != "One Piece" || res.Hits[0].ExternalID != "series:One Piece|book:b1" {
-			t.Errorf("%s: %+v %v", mt, res, err)
+			t.Fatalf("%s: %+v %v", mt, res, err)
+		}
+		// The hit can be opened to create the series from it.
+		p, err := e.svc.ReadSeries(context.Background(), mt, res.Hits[0].Refs, "de")
+		if err != nil || p.Title != "One Piece" {
+			t.Errorf("%s preview: %+v %v", mt, p, err)
 		}
 	}
 }

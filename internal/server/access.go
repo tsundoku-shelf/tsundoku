@@ -32,8 +32,18 @@ const bookAge = `COALESCE(b.age_min, (SELECT asr.age_min FROM series asr WHERE a
 
 // seriesVisible returns a condition on a series aliased "s".
 func seriesVisible(u *auth.User) (string, []any) {
-	return and(libraryVisible(u, "s.library_id"))(ageVisible(u, seriesAge))
+	cond, args := and(libraryVisible(u, "s.library_id"))(ageVisible(u, seriesAge))
+	if u.Role.AtLeast(auth.RoleLibrarian) {
+		return cond, args
+	}
+	return and(cond, args)(wantedVisible, []any{u.ID})
 }
+
+// wantedVisible hides a series a reader wished for (wanted = 2) from other readers while it has no books
+// and nobody has approved any of it.
+const wantedVisible = `s.wanted <> 2 OR EXISTS (SELECT 1 FROM books wb WHERE wb.series_id = s.id)
+	OR EXISTS (SELECT 1 FROM requests wr WHERE wr.series_id = s.id
+		AND (wr.user_id = ? OR wr.status NOT IN ('pending', 'denied', 'cancelled')))`
 
 // bookVisible returns a condition on a book aliased "b".
 func bookVisible(u *auth.User) (string, []any) {

@@ -96,6 +96,11 @@ func TestBookMatching(t *testing.T) {
 		{"complete without a number", bookWanted("The Mark of Athena", "The Heroes of Olympus", "Rick Riordan", vol(3)),
 			nzb("Rick Riordan - The Mark of Athena complete epub", 3*MB), false, "no volume number"},
 
+		// Packs are grabbed if nothing else is there, omnibus editions are not.
+		{"pack with the volume", bookWanted("Das Buch", "Die Reihe", "Max Autor", vol(2)), nzb("Max Autor - Die Reihe Band 1-5 - Das Buch epub", 1*MB), true, ""},
+		{"omnibus of the volume", bookWanted("Das Buch", "Die Reihe", "Max Autor", vol(1)), nzb("Max Autor - Die Reihe Omnibus Band 1 - Das Buch epub", 1*MB), false, "collected edition"},
+		{"range for a single book", bookWanted("Harry Potter", "", "J.K. Rowling", nil), nzb("J.K. Rowling - Harry Potter 1-7 epub", 9*MB), false, "collected edition"},
+
 		// Author.
 		{"author missing", bookWanted("Das NEINhorn und die Schlangeweile", "", "Marc-Uwe Kling", nil),
 			nzb("Das NEINhorn und die Schlangeweile epub", 2*MB), false, "the author does not match"},

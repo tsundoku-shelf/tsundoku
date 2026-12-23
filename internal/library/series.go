@@ -169,6 +169,14 @@ func (w *writer) adoptSeries(ctx context.Context, it *item, key, title, folder s
 		manual := func(r *seriesRef) bool { return r.folder == "" && strings.HasPrefix(r.key, "manual:") }
 		if i := slices.IndexFunc(named, manual); i >= 0 {
 			found = named[i].id // a person named it: no author or year check
+			// Several of that name (wanted series of different authors): the one that fits.
+			id, err := w.onlyMatch(ctx, named, it, title, manual)
+			if err != nil {
+				return 0, err
+			}
+			if id != 0 {
+				found = id
+			}
 		} else {
 			found, err = w.onlyMatch(ctx, named, it, title, func(r *seriesRef) bool { return r.folder == "" })
 			if err != nil {

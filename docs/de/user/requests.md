@@ -16,6 +16,24 @@ Ein Treffer, der schon in einer Bibliothek steht, die du sehen darfst, zeigt **S
 
 Steht dort „Für diesen Typ ist keine Metadaten-Quelle aktiv“, muss ein Admin zuerst welche einschalten.
 
+## Eine ganze Serie anlegen
+
+Eine Serie, die du noch nicht hast, legst du direkt aus der Suche an.
+
+1. Suche nach ihrem Namen. Serien erkennst du am Knopf **Bände wählen** statt **Anfragen**: Manga und Comics stehen in ihren eigenen Gruppen, Buchreihen unter **Serien**.
+2. Wähle **Bände wählen**. Tsundoku zeigt die bekannten Bände mit Titel und Erscheinungsdatum. Schon erschienene Bände sind ausgewählt; bei Serien mit mehr als 50 Bänden wählst du selbst. Sonderbände stehen in einer eigenen Liste und sind nie vorausgewählt.
+3. Nimm die Bände heraus, die du nicht möchtest. Auf einmal gehen bis zu 200, den Rest fragst du später auf der Serienseite an. Kennt keine Quelle die Bände, trägst du ein, wie viele es gibt.
+4. Wähle **Bibliothek** und **Sprache**. Bibliothekare und Admins können außerdem **Neue Bände automatisch laden** einschalten.
+5. Wähle **Serie anlegen und … Bände anfragen**.
+
+Die Serie steht sofort im Regal, zunächst leer, und füllt sich mit den eintreffenden Bänden. Brauchen deine Requests eine Freigabe, sehen andere die Serie erst, wenn der erste Band freigegeben ist. Werden alle Requests einer solchen Serie abgelehnt oder abgebrochen, verschwindet sie wieder. Bibliothekare und Admins können eine Serie auch anlegen, ohne etwas anzufragen, und eine Serie ohne Bücher im Menü mit **Serie entfernen** wieder aus dem Regal nehmen.
+
+Buchreihen erscheinen nur, wenn eine Quelle eingeschaltet ist, die Reihen kennt, zum Beispiel Goodreads, Hardcover, buecherserien.de oder Wikipedia. Findest du keine, frag deinen Admin.
+
+### Gesamtausgaben und Sammelbände
+
+Tsundoku bevorzugt einzelne Bände. Gesamtausgaben, Schuber und Sammelbände stehen eingeklappt unter **Gesamtausgaben und Sammelbände** am Ende der Treffer. Für einen einzelnen Band werden sie nicht automatisch geladen. Ein Download, der mehrere Einzelbände enthält, wird nur genommen, wenn es den Band nicht allein gibt.
+
 ## Deine Requests verfolgen
 
 Unter der Suche stehen deine Requests in Reitern:

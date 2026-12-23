@@ -23,6 +23,24 @@ type Hit struct {
 	// Editions lists every candidate that was merged into the hit (one per provider and external
 	// ID), oldest first. The hit itself is the one with the best score.
 	Editions []Edition `json:"editions"`
+	// Kind is KindSeries or KindBook. Manga and comic hits are always series.
+	Kind string `json:"kind"`
+	// Collection marks a collected edition (see IsCollection).
+	Collection bool `json:"collection"`
+	// Refs are the entries the hit stands for, one per provider, best first.
+	Refs []EntryRef `json:"refs"`
+}
+
+// Kinds of a hit.
+const (
+	KindSeries = "series"
+	KindBook   = "book"
+)
+
+// EntryRef names one entry at one provider.
+type EntryRef struct {
+	Provider string `json:"provider"`
+	ID       string `json:"id"`
 }
 
 // Edition is one provider's entry for a work, kept when entries are merged into a Hit.
@@ -41,7 +59,9 @@ type LookupResult struct {
 	Hits []Hit
 	// Providers is how many providers were asked, Failed the names of those that did not answer.
 	Providers int
-	Failed    []string
+	// Asked are the names of those providers, Failed of those that did not answer.
+	Asked  []string
+	Failed []string
 }
 
 const maxLookupHits = 24
@@ -50,6 +70,22 @@ const maxLookupHits = 24
 // (single books for books, series for manga and comics). q is a title, an author with a title, or
 // an ISBN.
 func (s *Service) Lookup(ctx context.Context, mt MediaType, q string) (*LookupResult, error) {
+	return s.lookup(ctx, mt, q, mt != MediaBook)
+}
+
+// LookupSeries searches for series of the media type at the providers that have a series search of their
+// own (for books a series pieced together from a book search is no real series).
+func (s *Service) LookupSeries(ctx context.Context, mt MediaType, q string) (*LookupResult, error) {
+	return s.lookup(ctx, mt, q, true)
+}
+
+// searchesSeries says whether series hits of a provider count. A book series pieced together from a book
+// search is no real series; for manga and comics it is, every volume there belongs to one.
+func searchesSeries(c Capabilities, mt MediaType) bool {
+	return c.SeriesSearch && (mt != MediaBook || !c.SeriesViaBooks)
+}
+
+func (s *Service) lookup(ctx context.Context, mt MediaType, q string, series bool) (*LookupResult, error) {
 	q = strings.TrimSpace(q)
 	if !mt.Valid() {
 		return nil, bad("type", "unknown media type")
@@ -68,7 +104,7 @@ func (s *Service) Lookup(ctx context.Context, mt MediaType, q string) (*LookupRe
 	var asked []Active
 	for _, a := range active {
 		c := a.Info.Capabilities
-		if (mt == MediaBook && c.BookSearch) || (mt != MediaBook && c.SeriesSearch) {
+		if (series && searchesSeries(c, mt)) || (!series && c.BookSearch) {
 			asked = append(asked, a)
 		}
 	}
@@ -86,10 +122,10 @@ func (s *Service) Lookup(ctx context.Context, mt MediaType, q string) (*LookupRe
 			defer cancel()
 			var found []Candidate
 			var err error
-			if mt == MediaBook {
-				found, err = a.Provider.SearchBook(cctx, query)
-			} else {
+			if series {
 				found, err = a.Provider.SearchSeries(cctx, query)
+			} else {
+				found, err = a.Provider.SearchBook(cctx, query)
 			}
 			if errors.Is(err, ErrUnsupported) || errors.Is(err, ErrNotFound) {
 				err = nil
@@ -103,23 +139,34 @@ func (s *Service) Lookup(ctx context.Context, mt MediaType, q string) (*LookupRe
 	wg.Wait()
 
 	res := &LookupResult{Providers: len(asked)}
+	kind := KindBook
+	if series {
+		kind = KindSeries
+	}
+	wantsCollection := IsCollection(q)
 	var hits []Hit
 	for i, a := range asked {
+		res.Asked = append(res.Asked, a.Info.Name)
 		if answers[i].err != nil {
 			res.Failed = append(res.Failed, a.Info.Name)
 			continue
 		}
 		ref := ProviderRef{ID: a.Info.ID, Name: a.Info.Name, Scraper: a.Info.Scraper}
 		for _, c := range answers[i].found {
-			if strings.TrimSpace(c.Title) == "" || c.ExternalID == "" {
+			if strings.TrimSpace(c.Title) == "" || c.ExternalID == "" || (series && c.FromBook) {
 				continue
 			}
 			c.Provider = a.Info.ID
 			c.Score = Score(query, c)
+			collection := IsCollection(c.Title)
+			if collection && !wantsCollection {
+				c.Score *= 0.6
+			}
 			if r := []rune(c.Summary); len(r) > 600 {
 				c.Summary = strings.TrimSpace(string(r[:600])) + "…"
 			}
-			hits = append(hits, Hit{Candidate: c, MediaType: mt, Sources: []ProviderRef{ref}, Editions: []Edition{editionOf(c, ref)}})
+			hits = append(hits, Hit{Candidate: c, MediaType: mt, Sources: []ProviderRef{ref}, Editions: []Edition{editionOf(c, ref)},
+				Kind: kind, Collection: collection, Refs: []EntryRef{{Provider: a.Info.ID, ID: c.ExternalID}}})
 		}
 	}
 	hits = MergeHits(hits)

@@ -252,11 +252,52 @@ export type Hit = {
   sources: { id: string; name: string }[]
   in_library: boolean
   requested: boolean
+  /** Manga and comic hits are always series. */
+  kind: 'series' | 'book'
+  /** Number of volumes the provider states; 0: unknown. */
+  volumes: number
+  status: '' | 'ongoing' | 'ended' | 'hiatus' | 'cancelled'
+  /** Omnibus, box set and the like. */
+  collection: boolean
+  /** Series hits: the matching series in a library the user may see. */
+  series_id: number | null
+  /** Series hits: one per provider, best first; else empty. */
+  refs: { provider: string; id: string }[]
 }
 
 export type SearchResult = { items: Hit[]; providers: number; failed: string[] }
 
 export const requestsKey = ['requests', 'list'] as const
+
+/** GET /requests/series: what the providers know about a series found by the search. */
+export type SeriesPreview = {
+  media_type: RequestKind
+  title: string
+  authors: string[]
+  author: string
+  year: number
+  summary: string
+  cover: string
+  status: Hit['status']
+  total: number | null
+  sources: { id: string; name: string }[]
+  failed: string[]
+  /** Ascending; without box sets and collections. */
+  volumes: SeriesVolume[]
+  /** Already in a visible library. */
+  series_id: number | null
+  /** Managed libraries of the type the user may see. */
+  libraries: { id: number; name: string }[]
+  library_id: number | null
+  language: string
+  request_status: 'approved' | 'pending'
+  can_watch: boolean
+}
+
+export type SeriesVolume = { number: number; title: string; author: string; date: string; released: boolean; extra: boolean }
+
+/** POST /requests/series */
+export type CreateSeriesResult = { series_id: number; library_id: number; created: boolean; requested: number; existing: number; skipped: number[] }
 
 /** The body of POST /requests for a title that was found. */
 export const requestBody = (h: Hit) => ({

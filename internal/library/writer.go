@@ -392,11 +392,17 @@ func (w *writer) store(ctx context.Context, it item) (int64, error) {
 	return it.bookID, nil
 }
 
-// removeOrphans deletes series without books in this library and authors nobody references.
+// removeOrphans deletes series without books in this library and authors nobody references. Wanted series
+// (see wanted.go) stay; one that has books now is a series like every other from here on.
 func (w *writer) removeOrphans(ctx context.Context) error {
+	if _, err := w.tx.ExecContext(ctx, `UPDATE series SET wanted = 0 WHERE library_id = ? AND wanted <> 0
+		AND EXISTS (SELECT 1 FROM books b WHERE b.series_id = series.id)`, w.lib.ID); err != nil {
+		return err
+	}
 	rows, err := w.tx.QueryContext(ctx, `
 		DELETE FROM series WHERE library_id = ?
 		  AND NOT EXISTS (SELECT 1 FROM books b WHERE b.series_id = series.id)
+		  AND NOT `+keptWanted+`
 		RETURNING id`, w.lib.ID)
 	if err != nil {
 		return err

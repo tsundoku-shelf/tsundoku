@@ -20,7 +20,7 @@ import { Shelf } from '../components/shelf/Shelf'
 import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
-import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon } from '../components/icons'
+import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon, TrashIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, missingVolumesKey, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
@@ -192,6 +192,16 @@ export default function SeriesPage() {
   }
   const back = <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} history={fromGaps} />
   const hasBooks = !!books && books.length > 0
+  // A series without volumes exists only because someone asked for it; staff can take it away again.
+  const removable = canEdit && !!books && books.length === 0
+  const remove = useMutation({
+    mutationFn: () => api('DELETE', `/series/${id}`),
+    onSuccess: () => {
+      for (const queryKey of [['library'], ['libraries'], requestsKey, watchedKey, missingVolumesKey]) void qc.invalidateQueries({ queryKey })
+      navigate(series ? `/library/${series.library_id}` : '/library', { replace: true })
+      qc.removeQueries({ queryKey: ['series', id] })
+    },
+  })
   // Rare actions in the "⋯" menu: offline, mark all read or unread, mark the series as complete.
   // Both directions are there for a partly read series: read while something is left, unread once anything is started.
   const anyProgress = !!books?.some((b) => (b.progress?.percent ?? 0) > 0)
@@ -210,7 +220,7 @@ export default function SeriesPage() {
     <>
       {(hasBooks || shelfStatus.mark || canEdit) && (
         <ActionMenu label={t('actions.moreActions')}>
-          {books && <SeriesOffline books={books} menu />}
+          {hasBooks && <SeriesOffline books={books} menu />}
           {readAllItem}
           {shelfStatus.mark}
           {canEdit && (
@@ -219,6 +229,7 @@ export default function SeriesPage() {
               {t('volumes.open')}
             </button>
           )}
+          {removable && <MenuConfirm icon={<TrashIcon />} label={t('library.removeSeries')} question={t('library.removeSeriesAsk')} disabled={remove.isPending} onConfirm={() => remove.mutate()} />}
         </ActionMenu>
       )}
       {canEdit && (
@@ -296,6 +307,11 @@ export default function SeriesPage() {
             </motion.div>
           )}
         </AnimatePresence>
+      )}
+      {remove.isError && (
+        <p className="error" role="alert">
+          {errorText(t, remove.error)}
+        </p>
       )}
       {q.isError &&
         (q.error instanceof ApiError && q.error.status === 404 ? <LoadError kind="notFound" message={t('library.notFound')} /> : <LoadError onRetry={() => void q.refetch()} />)}

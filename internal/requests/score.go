@@ -49,10 +49,13 @@ const (
 	wLangMissing = -5.0 // wanted a language, the release names none
 	wLangWrong   = -60.0
 	wVolExact    = 25.0
-	wVolPack     = 10.0 // a range or "complete" holds the volume, but also a lot more
-	wVolMissing  = -10.0
-	wVolSingle   = -10.0 // wanted everything, got one volume
-	wSeedersMax  = 5.0
+	wVolPack     = 10.0 // no volume wanted, and the release is a pack
+	// wVolInPack is the wanted volume inside a range or "complete": a last resort. The difference to
+	// wVolExact (35) beats the largest format gap (26), so a single volume ranks above a pack.
+	wVolInPack  = -10.0
+	wVolMissing = -10.0
+	wVolSingle  = -10.0 // wanted everything, got one volume
+	wSeedersMax = 5.0
 	// wPrefer is the bonus of the preferred protocol. Availability (seeders of a torrent, age of a
 	// usenet post) is worth 0.75 to 5 points for both protocols, usenet 2 to 5. With 3.5 points the
 	// preferred protocol wins at equal format and language (worst case 2+3.5 against 5), but never
@@ -65,8 +68,9 @@ const (
 	wContinues  = -10.0 // the title is followed by more title words
 	wBefore     = -8.0  // a content word right before the title
 	wBigEbook   = -40.0
-	wVolUnknown = -5.0 // no volume number, but the release has the title of the volume
-	wSeriesHit  = 0.8  // share of the title score for a release that names the series and the exact volume
+	wCollected  = -20.0 // an omnibus, box set or the like that was not asked for
+	wVolUnknown = -5.0  // no volume number, but the release has the title of the volume
+	wSeriesHit  = 0.8   // share of the title score for a release that names the series and the exact volume
 )
 
 // Format points per media type, from the best to the worst.
@@ -88,6 +92,7 @@ type Score struct {
 	Rejected string  `json:"rejected,omitempty"` // why the release is out of the question
 	// NotAuto is why the worker does not grab the release by itself, although it is not out of the question.
 	NotAuto  string `json:"not_auto,omitempty"`
+	Pack     bool   `json:"pack"`     // the wanted volume is only inside a range or "complete"
 	Format   string `json:"format"`   // "epub", "cbz" ... or ""
 	Language string `json:"language"` // "de", "en" ... or "" if the release names none; "multi"
 	Parts    []Part `json:"parts"`
@@ -134,6 +139,8 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 	}
 	// pack: the release holds several volumes and may be large.
 	pack := detectVolumes(r.Title).pack()
+	// inRange: an explicit range of a manga or comic release holds the wanted volume.
+	inRange := false
 	if w.MediaType == metadata.MediaBook {
 		if why := scoreBookText(&sc, w, r, notAuto); why != "" {
 			return reject(why)
@@ -193,9 +200,12 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 			case len(vs.ranges) == 0 && slices.Contains(vs.singles, *w.Volume):
 				sc.add("volume", wVolExact)
 			case vs.containsExact(*w.Volume):
-				sc.add("volume (pack)", wVolPack)
+				inRange = len(vs.ranges) > 0
+				sc.Pack = true
+				sc.add("volume (pack)", wVolInPack)
 			case vs.complete && len(vs.ranges) == 0 && len(vs.singles) == 0:
-				sc.add("volume (pack)", wVolPack)
+				sc.Pack = true
+				sc.add("volume (pack)", wVolInPack)
 				notAuto("no volume number") // nobody knows whether it reaches that volume
 			case len(vs.singles) > 0 || len(vs.ranges) > 0:
 				return reject("another volume")
@@ -214,6 +224,13 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 				sc.add("single volume", wVolSingle)
 			}
 		}
+	}
+
+	// Collected editions: omnibus volume 1 is not volume 1. They can still be picked by hand.
+	if !collectedName(w.Title) && !collectedName(w.Series) &&
+		collectedRelease(w, r.Title, inRange) {
+		sc.add("collected edition", wCollected)
+		notAuto("collected edition")
 	}
 
 	// Format.
@@ -335,14 +352,29 @@ func Rank(w Wanted, rs []Release, now time.Time) []Scored {
 			out[j], out[j-1] = out[j-1], out[j]
 		}
 	}
-	// The recommended release is the best one the worker would grab by itself.
-	for i := range out {
-		if out[i].Score.AutoOK() {
-			out[i].Recommended = true
-			break
-		}
+	// The recommended release is the one the worker would grab by itself.
+	if i := bestAuto(out, nil); i >= 0 {
+		out[i].Recommended = true
 	}
 	return out
+}
+
+// bestAuto is the index of the release the worker grabs from a ranked list: the best one it may grab,
+// a single volume before any pack. Releases skip returns true for do not count. -1 if there is none.
+func bestAuto(ranked []Scored, skip func(Release) bool) int {
+	pack := -1
+	for i := range ranked {
+		if !ranked[i].Score.AutoOK() || skip != nil && skip(ranked[i].Release) {
+			continue
+		}
+		if !ranked[i].Score.Pack {
+			return i
+		}
+		if pack < 0 {
+			pack = i
+		}
+	}
+	return pack
 }
 
 func better(a, b Scored) bool {
@@ -408,7 +440,8 @@ func init() {
 		german deutsch ger deu english eng en de fr french francais spanish es italian it japanese jp jpn multi
 		complete collection series batch repack proper true web hq lq oebps kindle kobo calibre ocr
 		edition ausgabe hardcover paperback taschenbuch gebundene neuausgabe sonderausgabe roman illustrated nzb
-		by from the a of and der die das und `) {
+		by from the a of and der die das und
+		omnibus compendium kompendium schuber sammelschuber gesamtband doppelband gesamtausgabe boxset bundle `) {
 		noise[w] = true
 	}
 }
@@ -575,6 +608,42 @@ func findRanges(t string) (out [][2]float64) {
 		}
 	}
 	return out
+}
+
+// Collected editions, looked for in the folded words of a name. Those of reRenumbered hold several
+// volumes in one and count them anew; those of rePackName may also just describe a pack of the ordinary
+// volumes. "Sammelband" is neither: German manga releases use it for ordinary volumes.
+var (
+	reRenumbered = regexp.MustCompile(`\b(omnibus|gesamtband|doppelband|[ck]ompendium|[2-9] ?in ?1)\b`)
+	rePackName   = regexp.MustCompile(`\b(box ?set|boxed set|(sammel)?schuber|gesamtausgabe|(complete|ultimate) collection|bundle)\b`)
+)
+
+func collectedName(s string) bool {
+	t := strings.Join(fold(s), " ")
+	return reRenumbered.MatchString(t) || rePackName.MatchString(t)
+}
+
+// collectedRelease tells whether a release is a collected edition as far as the request cares. Manga and
+// comics without a wanted volume ask for the whole series, which any of them is good for; with one, a
+// name for a pack is fine if an explicit range (inRange) shows the ordinary volumes.
+func collectedRelease(w Wanted, title string, inRange bool) bool {
+	if w.MediaType == metadata.MediaBook {
+		return collectedName(title) || w.Volume == nil && holdsRange(title, w)
+	}
+	if w.Volume == nil || !collectedName(title) {
+		return false
+	}
+	return !inRange || reRenumbered.MatchString(strings.Join(fold(title), " "))
+}
+
+// reNumberChain is an ISBN or the like, whose parts are no volume range.
+var reNumberChain = regexp.MustCompile(`\d+(?:-\d+){2,}`)
+
+// holdsRange tells whether a release name has a range of two or more volumes ("1-7") besides what the
+// wanted title and series name spell out.
+func holdsRange(title string, w Wanted) bool {
+	t := reNumberChain.ReplaceAllString(withoutNames(title, w), " | ")
+	return slices.ContainsFunc(findRanges(t), func(r [2]float64) bool { return r[1]-r[0] >= 1 })
 }
 
 func (v volumes) any() bool  { return len(v.singles) > 0 || len(v.ranges) > 0 || v.complete }
