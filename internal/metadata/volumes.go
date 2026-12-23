@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 // providerVolumes is the volume list one provider delivered for a series.
@@ -24,7 +26,7 @@ type providerVolumes struct {
 // of the series replaces one that is not. Numbers of zero or below are not volumes. Titles are cleaned
 // by CleanVolumeTitle; a volume without a meaningful one gets none. Providers that list no volumes
 // (AniList, MangaUpdates) only set series.total_volumes.
-func saveKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []providerVolumes, lang string) error {
+func saveKnownVolumes(ctx context.Context, tx db.Queryer, seriesID int64, lists []providerVolumes, lang string) error {
 	known, err := mergeKnownVolumes(ctx, tx, seriesID, lists, lang)
 	if err != nil {
 		return err
@@ -52,7 +54,7 @@ type knownVolume struct {
 
 // mergeKnownVolumes merges the volume lists of the providers into one entry per number (see
 // saveKnownVolumes for the rules), in the order the numbers first appeared.
-func mergeKnownVolumes(ctx context.Context, tx queryer, seriesID int64, lists []providerVolumes, lang string) ([]knownVolume, error) {
+func mergeKnownVolumes(ctx context.Context, tx db.Queryer, seriesID int64, lists []providerVolumes, lang string) ([]knownVolume, error) {
 	var ownTitle string
 	if err := tx.QueryRowContext(ctx, `SELECT title FROM series WHERE id = ?`, seriesID).Scan(&ownTitle); err != nil {
 		return nil, err

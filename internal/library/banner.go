@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
@@ -30,11 +31,8 @@ var (
 	ErrBannerCover = errors.New("the volume has no cover to make a picture from")
 )
 
-type bannerDB interface {
-	ExecContext(ctx context.Context, q string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, q string, args ...any) *sql.Row
-}
+// bannerDB is db.Queryer; an alias, because the parameters named db hide the package inside the functions.
+type bannerDB = db.Queryer
 
 // bannerVersion is the cache buster of a new picture; it differs from the one before even within a second.
 func bannerVersion() int64 { return time.Now().UnixMilli() }

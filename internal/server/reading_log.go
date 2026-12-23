@@ -9,15 +9,13 @@ import (
 	"slices"
 	"time"
 	_ "time/tzdata" // the container has no time zone database
+
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 )
 
 // The reading log: the hours in which a user read and the books they finished (see
 // migrations/0045_reading_log.sql). Times are given as they are stored in the database, UTC
 // "2006-01-02 15:04:05". Bulk marking of a series is not reading and records nothing.
-
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
 
 // storedProgress is what a read_progress row said before a write.
 type storedProgress struct {
@@ -39,7 +37,7 @@ func progressBefore(ctx context.Context, tx *sql.Tx, userID, bookID int64) (*sto
 
 // recordProgress logs an applied write of a reader or device. Merely opening a book is not reading:
 // the hour counts only if the position moved. A book that becomes completed is a finish.
-func recordProgress(ctx context.Context, ex execer, userID, bookID int64, prev *storedProgress, percent float64, completed bool, at string) error {
+func recordProgress(ctx context.Context, ex db.Execer, userID, bookID int64, prev *storedProgress, percent float64, completed bool, at string) error {
 	moved := prev == nil && percent > 0 || prev != nil && math.Abs(percent-prev.percent) > 1e-9
 	if moved {
 		if _, err := ex.ExecContext(ctx, `INSERT OR IGNORE INTO reading_hours (user_id, hour) VALUES (?, substr(?, 1, 13))`,
@@ -56,7 +54,7 @@ func recordProgress(ctx context.Context, ex execer, userID, bookID int64, prev *
 // restoredProgress logs a state that PUT /progress/restore wrote. Back to not completed takes back the
 // finish that marking it read made. Back to completed after reading brings back the finish that marking it
 // unread removed, unless the book still has one. Never an hour: undoing is not reading.
-func restoredProgress(ctx context.Context, ex execer, userID int64, p progressState, at string) error {
+func restoredProgress(ctx context.Context, ex db.Execer, userID int64, p progressState, at string) error {
 	if !p.Completed {
 		return undoFinish(ctx, ex, userID, p.BookID)
 	}
@@ -71,7 +69,7 @@ func restoredProgress(ctx context.Context, ex execer, userID int64, p progressSt
 
 // recordFinish adds a finish, unless the book was finished in the 7 days before: paging back from
 // the last page and forward again is one finish.
-func recordFinish(ctx context.Context, ex execer, userID, bookID int64, at string) error {
+func recordFinish(ctx context.Context, ex db.Execer, userID, bookID int64, at string) error {
 	_, err := ex.ExecContext(ctx, `INSERT INTO reading_finishes (user_id, book_id, finished_at)
 		SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM reading_finishes
 			WHERE user_id = ? AND book_id = ? AND finished_at > datetime(?, '-7 days'))`,
@@ -80,7 +78,7 @@ func recordFinish(ctx context.Context, ex execer, userID, bookID int64, at strin
 }
 
 // undoFinish removes a finish of the last 24 hours: marking as unread then corrects a slip.
-func undoFinish(ctx context.Context, ex execer, userID, bookID int64) error {
+func undoFinish(ctx context.Context, ex db.Execer, userID, bookID int64) error {
 	_, err := ex.ExecContext(ctx, `DELETE FROM reading_finishes
 		WHERE user_id = ? AND book_id = ? AND finished_at > datetime('now', '-24 hours')`, userID, bookID)
 	return err

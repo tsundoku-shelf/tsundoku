@@ -9,16 +9,10 @@ import (
 	"os"
 	"strings"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
-
-// queryer is what *sql.DB and *sql.Tx have in common.
-type queryer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
 
 // localCover is the value of Fields.Cover for a cover that did not come from a provider.
 const localCover = "local"
@@ -81,7 +75,7 @@ func (st *entryState) kept() map[Field]bool {
 }
 
 // loadState reads the current values, who wrote them, and the locked fields.
-func loadState(ctx context.Context, q queryer, t Target) (entryState, error) {
+func loadState(ctx context.Context, q db.Queryer, t Target) (entryState, error) {
 	st := entryState{Owners: map[Field]string{}, Kinds: map[Field]string{}, RowProviders: map[Field]string{}, Locked: map[Field]bool{}}
 	rows, err := q.QueryContext(ctx, `SELECT field, provider, kind FROM metadata_field_sources WHERE target_type = ? AND target_id = ?`,
 		string(t.Type), t.ID)
@@ -131,7 +125,7 @@ func loadState(ctx context.Context, q queryer, t Target) (entryState, error) {
 	return st, err
 }
 
-func loadSeriesFields(ctx context.Context, q queryer, id int64, owners map[Field]string) (Fields, error) {
+func loadSeriesFields(ctx context.Context, q db.Queryer, id int64, owners map[Field]string) (Fields, error) {
 	var f Fields
 	var sortT, orig, alt, summary, publisher, lang, age, status, authorName, coverURL sql.NullString
 	var year, total, coverMtime sql.NullInt64
@@ -206,7 +200,7 @@ func loadSeriesFields(ctx context.Context, q queryer, id int64, owners map[Field
 	return f, nil
 }
 
-func loadBookFields(ctx context.Context, q queryer, id int64, owners map[Field]string) (Fields, error) {
+func loadBookFields(ctx context.Context, q db.Queryer, id int64, owners map[Field]string) (Fields, error) {
 	var f Fields
 	var summary, release, publisher, lang, isbn, age, coverURL sql.NullString
 	var year sql.NullInt64
@@ -260,7 +254,7 @@ type entry struct {
 }
 
 // merge computes what would change for the entry.
-func (e *entry) merge(ctx context.Context, q queryer) (entryState, MergeResult, error) {
+func (e *entry) merge(ctx context.Context, q db.Queryer) (entryState, MergeResult, error) {
 	st, err := loadState(ctx, q, e.Target)
 	if err != nil {
 		return st, MergeResult{}, err
@@ -275,7 +269,7 @@ type coverImages struct{ Thumb, Orig []byte }
 
 // write stores the merged values. thumb is the cover image if the cover is among the changes; it is
 // a JPEG thumbnail ready to be saved. The caller commits.
-func (s *Service) write(ctx context.Context, tx queryer, e *entry, res MergeResult, thumb map[string]coverImages) error {
+func (s *Service) write(ctx context.Context, tx db.Queryer, e *entry, res MergeResult, thumb map[string]coverImages) error {
 	t := e.Target
 	var sets []string
 	var args []any
@@ -392,7 +386,7 @@ func fieldString(f *Fields, field Field) string {
 	return ""
 }
 
-func replaceTags(ctx context.Context, tx queryer, seriesID int64, kind string, values []string) error {
+func replaceTags(ctx context.Context, tx db.Queryer, seriesID int64, kind string, values []string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM series_tags WHERE series_id = ? AND kind = ?`, seriesID, kind); err != nil {
 		return err
 	}
@@ -405,7 +399,7 @@ func replaceTags(ctx context.Context, tx queryer, seriesID int64, kind string, v
 	return nil
 }
 
-func (s *Service) replaceAuthors(ctx context.Context, tx queryer, t Target, people []Person) error {
+func (s *Service) replaceAuthors(ctx context.Context, tx db.Queryer, t Target, people []Person) error {
 	table, col := "book_authors", "book_id"
 	if t.Type == TargetSeries {
 		table, col = "series_authors", "series_id"
@@ -442,7 +436,7 @@ type MatchState struct {
 }
 
 // loadMatches returns the matches of an entry by provider.
-func loadMatches(ctx context.Context, q queryer, t Target) (map[string]MatchState, error) {
+func loadMatches(ctx context.Context, q db.Queryer, t Target) (map[string]MatchState, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT provider, external_id, score, status, candidates, matched_at FROM metadata_matches
 		WHERE target_type = ? AND target_id = ?`, string(t.Type), t.ID)
@@ -489,7 +483,7 @@ func storableCandidates(in []Candidate) []Candidate {
 }
 
 // saveMatch stores the match of an entry with a provider.
-func saveMatch(ctx context.Context, q queryer, t Target, libID int64, m MatchState) error {
+func saveMatch(ctx context.Context, q db.Queryer, t Target, libID int64, m MatchState) error {
 	var cands any
 	if len(m.Candidates) > 0 && m.Status != MatchNone {
 		b, err := json.Marshal(storableCandidates(m.Candidates))
@@ -521,7 +515,7 @@ func providerIDTable(t TargetType) (table, col string) {
 	return "series_provider_ids", "series_id"
 }
 
-func loadProviderIDs(ctx context.Context, q queryer, t Target) (map[string]string, error) {
+func loadProviderIDs(ctx context.Context, q db.Queryer, t Target) (map[string]string, error) {
 	table, col := providerIDTable(t.Type)
 	rows, err := q.QueryContext(ctx, `SELECT provider, value FROM `+table+` WHERE `+col+` = ?`, t.ID)
 	if err != nil {
@@ -540,7 +534,7 @@ func loadProviderIDs(ctx context.Context, q queryer, t Target) (map[string]strin
 }
 
 // setProviderID stores an ID; with onlyIfMissing an existing value (e.g. from series.nfo) stays.
-func setProviderID(ctx context.Context, q queryer, t Target, provider, value string, onlyIfMissing bool) error {
+func setProviderID(ctx context.Context, q db.Queryer, t Target, provider, value string, onlyIfMissing bool) error {
 	table, col := providerIDTable(t.Type)
 	verb := "INSERT OR REPLACE"
 	if onlyIfMissing {

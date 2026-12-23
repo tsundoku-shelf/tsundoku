@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/db"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
@@ -23,7 +24,7 @@ type targetInfo struct {
 }
 
 // loadInfo builds the search query for a series or book from the database.
-func loadInfo(ctx context.Context, q queryer, t Target) (*targetInfo, error) {
+func loadInfo(ctx context.Context, q db.Queryer, t Target) (*targetInfo, error) {
 	info := &targetInfo{Target: t}
 	var kind string
 	var title string
@@ -169,7 +170,7 @@ const maxQueryISBNs = 60
 // localFacts adds what the library knows about the volumes of a series to the query: how many there
 // are, the highest number, their ISBNs (series queries only: a book is not found by the ISBN of its
 // neighbours), and the publisher where the entry has none of its own.
-func localFacts(ctx context.Context, q queryer, seriesID int64, qu *Query, isbns bool) error {
+func localFacts(ctx context.Context, q db.Queryer, seriesID int64, qu *Query, isbns bool) error {
 	var count int
 	var highest sql.NullFloat64
 	if err := q.QueryRowContext(ctx, `SELECT COUNT(*), MAX(number) FROM books WHERE series_id = ?`, seriesID).Scan(&count, &highest); err != nil {

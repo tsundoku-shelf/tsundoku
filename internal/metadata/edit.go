@@ -349,7 +349,7 @@ func tableOf(t TargetType) string {
 	return "series"
 }
 
-func markSource(ctx context.Context, q queryer, t Target, field Field, provider, kind string) error {
+func markSource(ctx context.Context, q db.Queryer, t Target, field Field, provider, kind string) error {
 	_, err := q.ExecContext(ctx, `
 		INSERT INTO metadata_field_sources (target_type, target_id, field, provider, kind) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (target_type, target_id, field) DO UPDATE SET provider = excluded.provider, kind = excluded.kind`,
@@ -357,7 +357,7 @@ func markSource(ctx context.Context, q queryer, t Target, field Field, provider,
 	return err
 }
 
-func dropSource(ctx context.Context, q queryer, t Target, field Field) error {
+func dropSource(ctx context.Context, q db.Queryer, t Target, field Field) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM metadata_field_sources WHERE target_type = ? AND target_id = ? AND field = ?`,
 		string(t.Type), t.ID, string(field))
 	return err
@@ -592,7 +592,7 @@ func (s *Service) reset(ctx context.Context, tx *sql.Tx, t Target, field Field, 
 	return nil
 }
 
-func (s *Service) resetTitle(ctx context.Context, tx queryer, t Target) error {
+func (s *Service) resetTitle(ctx context.Context, tx db.Queryer, t Target) error {
 	var title string
 	if t.Type == TargetSeries {
 		var folder sql.NullString
@@ -1093,7 +1093,7 @@ const maxCandidateVolumes = 500
 
 // preferredLanguage is the language (ISO 639-1) a series or book is in: its own language, else for a
 // series the most common language of its books; "" if unknown.
-func preferredLanguage(ctx context.Context, q queryer, info *targetInfo) string {
+func preferredLanguage(ctx context.Context, q db.Queryer, info *targetInfo) string {
 	if c := LanguageCode(info.Query.Language); c != "" {
 		return c
 	}
