@@ -808,3 +808,30 @@ func TestRequestOfASeriesVolumeUsesTheVolumeAuthor(t *testing.T) {
 		t.Errorf("stored author %q", got.Author)
 	}
 }
+
+func TestWorkerWaitsForTheRequestedVolume(t *testing.T) {
+	f := newFixture(t, true)
+	f.addSAB()
+	release := func(guid, title string) map[string]any {
+		m := rel(guid, title, "usenet", 62<<20, 0)
+		m["downloadUrl"] = "http://prowlarr/" + guid
+		return m
+	}
+	f.prow.releases = []map[string]any{release("n20", "Fate Stay night 20 (GER)(Tokyopop)(FG-Manga) cbz")}
+	v := 21.0
+	r := f.request(StatusApproved, metadata.MediaManga, "Fate-stay night", "", &v, "de")
+
+	f.svc.SearchDue(ctx(t))
+	r = f.get(r.ID)
+	if r.Status != StatusSearching || r.StatusDetail != DetailNoRelease || r.ReleaseTitle != "" || len(f.sab.added) != 0 {
+		t.Fatalf("volume 20 only: %+v %v", r, f.sab.added)
+	}
+
+	want := "Fate Stay night 21 (GER)(Tokyopop)(FG-Manga) cbz"
+	f.prow.releases = append(f.prow.releases, release("n21", want))
+	*f.clock = f.clock.Add(RetryDelay(1))
+	f.svc.SearchDue(ctx(t))
+	if r = f.get(r.ID); r.Status != StatusDownloading || r.ReleaseTitle != want {
+		t.Fatalf("volume 21 appeared: %+v", r)
+	}
+}

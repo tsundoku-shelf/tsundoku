@@ -302,7 +302,14 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 	if err := s.stillImporting(ctx, r.ID); err != nil {
 		return nil, err
 	}
-	lib, err := s.Store.ImportTarget(ctx, r.MediaType)
+	var si *seriesInfo // the series the request was made from, if it still exists
+	if r.SeriesID != nil {
+		var err error
+		if si, err = s.Store.series(ctx, *r.SeriesID); err != nil {
+			return nil, transient("%v", err)
+		}
+	}
+	lib, err := s.Store.importLibrary(ctx, r.MediaType, si)
 	if err != nil {
 		return nil, transient("reading the libraries failed: %v", err)
 	}
@@ -326,6 +333,24 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 	if err != nil {
 		return nil, fail("the library folder %s is not usable: %v", lib.Root, err)
 	}
+	// New files go next to the series: into its folder, in whichever folder of the library that is.
+	var folder string
+	if si != nil && si.LibraryID == lib.ID && si.Folder != "" {
+		paths, err := s.Store.libraryPaths(ctx, lib.ID)
+		if err != nil {
+			return nil, transient("reading the libraries failed: %v", err)
+		}
+		for _, p := range append([]string{root}, paths...) {
+			abs, err := filepath.Abs(p)
+			if err != nil {
+				continue
+			}
+			if rel, err := filepath.Rel(abs, si.Folder); err == nil && !strings.HasPrefix(rel, "..") && rel != "." {
+				root, folder = abs, filepath.ToSlash(rel)
+				break
+			}
+		}
+	}
 	if st, err := os.Stat(root); err != nil || !st.IsDir() {
 		return nil, transient("the library folder %s is not available", root)
 	}
@@ -344,22 +369,10 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 	if r.MediaType == metadata.MediaBook {
 		vol.Author = firstAuthor(r.Author)
 	}
-	var folder string
-	if r.SeriesID != nil {
-		si, err := s.Store.series(ctx, *r.SeriesID)
-		if err != nil {
-			return nil, transient("%v", err)
-		}
-		if si != nil {
-			vol.Series = si.Title
-			if r.MediaType != metadata.MediaBook {
-				vol.Title = si.Title
-			}
-			if si.LibraryID == lib.ID && si.Folder != "" {
-				if rel, err := filepath.Rel(root, si.Folder); err == nil && !strings.HasPrefix(rel, "..") && rel != "." {
-					folder = filepath.ToSlash(rel)
-				}
-			}
+	if si != nil {
+		vol.Series = si.Title
+		if r.MediaType != metadata.MediaBook {
+			vol.Title = si.Title
 		}
 	}
 
@@ -376,6 +389,7 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		return nil, err
 	}
 	var placed, skipped []string // absolute paths in the library
+	numbers := map[string]*float64{}
 	for _, c := range picked {
 		v := vol
 		v.Number = c.number
@@ -391,11 +405,13 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		}
 		if old := library.FindExisting(kind, root, pl, v); old != "" {
 			skipped = append(skipped, old)
+			numbers[old] = c.number
 			continue
 		}
 		dest := filepath.Join(root, filepath.FromSlash(pl.Path("."+string(c.format))))
 		if _, err := os.Lstat(dest); err == nil {
 			skipped = append(skipped, dest)
+			numbers[dest] = c.number
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
@@ -405,17 +421,14 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 			return nil, err
 		}
 		placed = append(placed, dest)
+		numbers[dest] = c.number
 	}
 
-	type row struct {
-		id     int64
-		series sql.NullInt64
-	}
 	all := append(slices.Clone(placed), skipped...)
-	lookup := func() (map[string]row, error) {
-		out := map[string]row{}
+	lookup := func() (map[string]bookRow, error) {
+		out := map[string]bookRow{}
 		for _, p := range all {
-			var x row
+			var x bookRow
 			err := s.Store.DB.QueryRowContext(ctx, `SELECT id, series_id FROM books WHERE path = ? AND library_id = ?`, p, lib.ID).Scan(&x.id, &x.series)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue
@@ -446,8 +459,21 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		}
 	}
 
+	if si != nil && si.LibraryID == lib.ID {
+		if err := s.keepInSeries(ctx, r, lib.ID, placed, skipped, numbers, rows); err != nil {
+			return nil, err
+		}
+	}
+
 	// Link the request to what is in the library now.
 	var seriesID, bookID *int64
+	for _, x := range rows {
+		if r.SeriesID != nil && x.series.Valid && x.series.Int64 == *r.SeriesID {
+			v := x.series.Int64
+			seriesID = &v
+			break
+		}
+	}
 	var placedBooks []placedBook
 	for _, p := range all {
 		x, ok := rows[p]
@@ -477,6 +503,58 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		res.detail = DetailImportedInto + lib.Name
 	}
 	return res, nil
+}
+
+// bookRow is what the importer reads of a book in the library.
+type bookRow struct {
+	id     int64
+	series sql.NullInt64
+}
+
+// keepInSeries puts the books of an import into the series the request was made from, if the scan put
+// them into another one or none: every placed book, and a book that was there already only if nobody
+// chose its series and it has none or sits in a series of the same name (a retry of a half-finished
+// import). It updates rows.
+func (s *Service) keepInSeries(ctx context.Context, r *Request, libID int64, placed, skipped []string, numbers map[string]*float64, rows map[string]bookRow) error {
+	want := *r.SeriesID
+	si, err := s.Store.series(ctx, want) // the scan may have removed it
+	if err != nil {
+		return transient("%v", err)
+	}
+	if si == nil || si.LibraryID != libID {
+		return nil
+	}
+	for _, p := range append(slices.Clone(placed), skipped...) {
+		x, ok := rows[p]
+		if !ok || (x.series.Valid && x.series.Int64 == want) {
+			continue
+		}
+		var pinned bool
+		var title string
+		var stored sql.NullFloat64
+		if err := s.Store.DB.QueryRowContext(ctx, `
+			SELECT b.series_manual, COALESCE(s.title, ''), b.number FROM books b LEFT JOIN series s ON s.id = b.series_id
+			WHERE b.id = ?`, x.id).Scan(&pinned, &title, &stored); err != nil {
+			return transient("%v", err)
+		}
+		if !slices.Contains(placed, p) && (pinned || (x.series.Valid && !library.SameName(title, si.Title))) {
+			continue
+		}
+		if s.Books == nil {
+			slog.Warn("requests: an imported book is not in the series of the request and cannot be moved", "request", r.ID, "book", x.id, "series", want)
+			continue
+		}
+		number := numbers[p]
+		if number == nil && stored.Valid {
+			number = &stored.Float64
+		}
+		if _, err := s.Books.SetSeries(ctx, x.id, library.SeriesChange{SeriesID: &want, Number: number}); err != nil {
+			return transient("putting the book into the series %s failed: %v", si.Title, err)
+		}
+		x.series = sql.NullInt64{Int64: want, Valid: true}
+		rows[p] = x
+	}
+	return nil
 }
 
 // pinMetadata hands the provider and ID of the request to the metadata job as its starting point and

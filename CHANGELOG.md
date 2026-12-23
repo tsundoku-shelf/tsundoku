@@ -17,11 +17,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android app: change the server or check for updates from the account settings, and use a different server from the sign-in page.
 - Dictionaries that a new version builds differently (for example for better word hints) are reinstalled automatically in the background after an update, one at a time. The old dictionary stays usable meanwhile. Admins can turn this off with "Update automatically" under Dictionaries.
 
+### Changed
+
+- On touch devices, press and hold on covers, links, buttons and pictures no longer opens the browser's menu. Text fields, text selection and the dictionary's press and hold work as before.
+
 ### Fixed
 
 - Books read in the Scroll view are now marked as finished at the end: progress counts up to the end of the visible part, as with pages, and the position after a chapter change is saved correctly.
+- Requests for a volume no longer download another one: numbers without "Vol." or "Band" (`Title 20`, `Einzelband 14`) are recognised, and a release that shows no number is not grabbed automatically unless it carries the volume's own title. The release list says when nothing fits yet.
 - Word hints in the reader came slowly or not at all on busy or slower servers (requests ran into the 60 s limit). The server now caches the difficulty of compound and derived words, runs at most two hint requests per dictionary at a time, and stops computing hints for a section once the reader has left it.
 - Android app no longer closes right after opening when reporting bar colours.
+- A volume requested from a series page no longer ends up in a second series of the same name. It is imported into the library (and library folder) of that series and put into it, and scans no longer create a second series when a series without a folder gets one, or the other way round.
 
 ## [0.2.0] - 2026-12-16
 

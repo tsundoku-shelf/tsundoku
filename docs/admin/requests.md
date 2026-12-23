@@ -74,6 +74,8 @@ If the client reports a path Tsundoku cannot read, the request fails with "The d
 
 In the **Import into** card choose one library for each kind (books, manga, comics). **Automatic** works if there is exactly one managed library of that kind. Libraries in mode **Read only** are never targets: without a managed library, imports fail.
 
+A request made from a series page is imported into the library of that series and added to that series, even if another library is chosen here. This applies to managed libraries only; for a series in a **Read only** library the chosen library is used.
+
 The importer picks the best file (books: EPUB, AZW3, MOBI, PDF; comics: CBZ, CBR, CB7, PDF, EPUB), names it by the library's [naming scheme](conversion.md#naming-scheme), places it, scans the library, queues the metadata lookup and marks the request as available. Torrents are hard-linked (or copied if the folders are on different file systems), usenet downloads are moved. A file never replaces an existing one; if the volume is already in the library, the request ends as "already in library".
 
 ## Who may request, who approves

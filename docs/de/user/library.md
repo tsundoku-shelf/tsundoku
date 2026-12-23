@@ -69,6 +69,7 @@ Wähle einen Band, um seine Angaben zu sehen: Cover, Beschreibung, Genres und ei
 - Der Hauptknopf heißt je nach Fortschritt **Lesen**, **Weiterlesen** oder **Nochmal lesen**. Eine Zeile zeigt, wie viel du gelesen hast („42 % gelesen“), oder **Ungelesen** beziehungsweise **Gelesen**.
 - **Als gelesen markieren** und **Als ungelesen markieren** setzen den Zustand von Hand. Gelesen heißt 99,9 % oder mehr; ein Buch als ungelesen zu markieren verwirft seinen Fortschritt.
 - Die Pfeile zum vorherigen und nächsten Band springen durch die Serie.
+- Bibliothekare und Admins ordnen das Buch mit **Zu Serie hinzufügen** oder **Serie ändern** einer Serie zu. Die Bandauswahl dort zeigt alle Bände der Serie, die noch kein anderes Buch belegt, auch Sonderbände und ausgeblendete.
 - **Offline speichern** legt den Band auf dein Gerät. Siehe [Offline lesen](offline.md).
 
 ![Ein Band](../../screenshots/book-paper.png)

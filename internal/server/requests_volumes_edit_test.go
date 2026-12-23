@@ -38,7 +38,12 @@ type volEdit struct {
 		Value    int    `json:"value"`
 		Provider string `json:"provider"`
 	} `json:"provider_total"`
-	Rows []volEditRow `json:"rows"`
+	Rows     []volEditRow `json:"rows"`
+	Unlisted []struct {
+		Number      float64 `json:"number"`
+		Title       string  `json:"title"`
+		ReleaseDate string  `json:"release_date"`
+	} `json:"unlisted"`
 }
 
 func (v volEdit) row(n float64) *volEditRow {
@@ -61,6 +66,35 @@ func TestVolumesEditPermissions(t *testing.T) {
 	limited.mustDo("GET", "/api/v1/series/2/volumes-edit", "", http.StatusNotFound)
 	limited.mustDo("PUT", "/api/v1/series/2/volumes", `{"volumes":[]}`, http.StatusNotFound)
 	librarian.mustDo("GET", "/api/v1/series/99/volumes-edit", "", http.StatusNotFound)
+}
+
+func TestVolumesEditUnlisted(t *testing.T) {
+	ts, _, librarian, _, _ := volumesFixture(t)
+	v := decodeJSON[volEdit](t, librarian.mustDo("GET", "/api/v1/series/1/volumes-edit", "", http.StatusOK))
+	if v.Unlisted == nil || len(v.Unlisted) != 0 {
+		t.Fatalf("unlisted: %+v", v.Unlisted)
+	}
+	// Undated volumes the plan does not count have no row, but are listed apart.
+	if _, err := ts.db.Exec(`INSERT INTO series_known_volumes (series_id, number, release_date, provider, title)
+		VALUES (1, 2.5, '', 'fake', 'Zwischenband'), (1, 0, '', 'fake', '')`); err != nil {
+		t.Fatal(err)
+	}
+	v = decodeJSON[volEdit](t, librarian.mustDo("GET", "/api/v1/series/1/volumes-edit", "", http.StatusOK))
+	if fmt.Sprint(v.Unlisted) != "[{0  } {2.5 Zwischenband }]" || v.row(0) != nil || v.row(2.5) != nil {
+		t.Fatalf("unlisted: %+v, rows: %+v", v.Unlisted, v.Rows)
+	}
+	// A series marked as complete still lists its missing and hidden volumes.
+	if _, err := ts.db.Exec(`UPDATE series SET marked_complete = 1 WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	librarian.mustDo("PUT", "/api/v1/series/1/volumes", `{"volumes":[{"number":5,"hidden":true}]}`, http.StatusOK)
+	v = decodeJSON[volEdit](t, librarian.mustDo("GET", "/api/v1/series/1/volumes-edit", "", http.StatusOK))
+	if r := v.row(3); r == nil || r.Status != "missing" {
+		t.Fatalf("row 3: %+v", r)
+	}
+	if r := v.row(5); r == nil || !r.Hidden {
+		t.Fatalf("row 5: %+v", r)
+	}
 }
 
 func TestVolumesEditRoundTrip(t *testing.T) {
