@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { PageCorner, type OpenNotes } from '../marks/MarkParts'
 import type { PageMarks } from '../marks/match'
+import { scrolledFraction } from '../scrolled'
+import { ScrollProgress } from '../ScrollProgress'
 import type { PageInfo } from '../types'
 import { pageUrl } from './preload'
 
@@ -61,17 +63,34 @@ export function Webtoon({ bookId, pages, initialPage, onPage, onTap, jump, marks
     return () => io.disconnect()
   }, [pages])
 
+  const watch = useCallback((cb: (fraction: number) => void) => {
+    const el = box.current!
+    const update = () => cb(scrolledFraction(el.scrollTop, el.clientHeight, el.scrollHeight))
+    el.addEventListener('scroll', update, { passive: true })
+    // The box resizes with the screen, the column as images arrive.
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    ro.observe(el.firstElementChild!)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+  }, [])
+
   return (
-    <div ref={box} className="webtoon" tabIndex={0} onClick={onTap}>
-      <div className="webtoon-col">
-        {pages.map((p) => (
-          <div key={p.n} data-n={p.n} className="webtoon-page" style={p.width > 0 && p.height > 0 ? { aspectRatio: `${p.width} / ${p.height}` } : undefined}>
-            <img src={pageUrl(bookId, p.n)} alt="" loading="lazy" decoding="async" draggable={false} />
-            {/* No ribbon: the pages are one long strip without an upper edge. */}
-            {marks.get(p.n)?.notes.length ? <PageCorner side="right" bookmarked={false} notes={marks.get(p.n)!.notes} onNotes={onNotes} /> : null}
-          </div>
-        ))}
+    <>
+      <div ref={box} className="webtoon" tabIndex={0} onClick={onTap}>
+        <div className="webtoon-col">
+          {pages.map((p) => (
+            <div key={p.n} data-n={p.n} className="webtoon-page" style={p.width > 0 && p.height > 0 ? { aspectRatio: `${p.width} / ${p.height}` } : undefined}>
+              <img src={pageUrl(bookId, p.n)} alt="" loading="lazy" decoding="async" draggable={false} />
+              {/* No ribbon: the pages are one long strip without an upper edge. */}
+              {marks.get(p.n)?.notes.length ? <PageCorner side="right" bookmarked={false} notes={marks.get(p.n)!.notes} onNotes={onNotes} /> : null}
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+      <ScrollProgress fraction={0} watch={watch} onTap={onTap} />
+    </>
   )
 }

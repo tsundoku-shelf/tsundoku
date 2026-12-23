@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useTranslation } from 'react-i18next'
 import { atLeast, useAuth } from '../../auth'
 import { Chrome } from '../Chrome'
+import { toggleFullscreen } from '../fullscreen'
 import { IconList, IconSearch, IconSliders } from '../icons'
 import { MarkButtons, PageCorner } from '../marks/MarkParts'
 import { MarksLayer } from '../marks/MarksLayer'
@@ -18,6 +19,7 @@ import { PageTurner, type TurnerHandle } from '../turn/PageTurner'
 import type { EngineProps } from '../types'
 import { useSize } from '../useSize'
 import { RemoveCover } from '../RemoveCover'
+import { ScrollProgress } from '../ScrollProgress'
 import { BookSettingsPanel } from './BookSettingsPanel'
 import { BookController, LONG_PRESS_MS, type Geometry, type WordHit } from './controller'
 import { DictionaryCard } from './DictionaryCard'
@@ -317,6 +319,10 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
     const el = e.target as HTMLElement
     if (el.closest?.('input, textarea, select, [role="dialog"], button')) return
     if (e.key === 'm' || e.key === 'M') return toggleChrome()
+    if (e.key === 'f' || e.key === 'F') {
+      if (!e.repeat) toggleFullscreen()
+      return
+    }
     const next = () => turn(1)
     const prev = () => turn(-1)
     switch (e.key) {
@@ -403,6 +409,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   } as CSSProperties
 
   const fraction = scrub ?? Math.round(info.fraction * 1000)
+  const strip = !paged && s.statusLine !== 'off'
   const ticks = ctl.ticks()
   const pageText = (m: Pick<Mark, 'percent'>) => {
     const n = ctl.pageAt(m.percent)
@@ -427,7 +434,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
 
   return (
     <div ref={root} className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-tuck={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
-      <div ref={box} className="rd-stage bk-stage" onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
+      <div ref={box} className="rd-stage bk-stage" data-strip={strip} onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
         <div ref={park} className="bk-park" aria-hidden="true" />
         {!started && <div className="bk-opening" aria-busy="true" />}
         {geo &&
@@ -481,7 +488,8 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
               <PageCorner side="right" bookmarked={false} notes={onSpread.notes.map((m) => m.mark.id)} onNotes={openNotes} />
             </>
           ))}
-        {started && !paged && s.statusLine !== 'off' && <div className="bk-status">{s.statusLine === 'time' ? t('reader.book.timeLeftShort', { time: fmtMinutes(t, info.minutesBook) }) : pct.format(info.fraction)}</div>}
+        {/* Also before the first position is shown (under .bk-opening): the text must not be laid out twice. */}
+        {strip && <ScrollProgress fraction={info.fraction} watch={ctl.onScrollFraction} text={s.statusLine === 'time' ? t('reader.book.timeLeftShort', { time: fmtMinutes(t, info.minutesBook) }) : undefined} rtl={rtl} onTap={toggleChrome} />}
       </div>
 
       {phone ? (

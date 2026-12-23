@@ -293,12 +293,24 @@ never loaded.
 - **Page numbers and times are estimates**: foliate lays out one section at a time, so the number of
   pages of the whole book is extrapolated from the sections laid out so far (bytes per page), and the
   reading speed is learned from the time between page turns (stored in `localStorage`).
-- Position is saved as the CFI of the start of the visible range plus the progress at the end of the page.
+- Position is saved as the CFI of the start of the visible range plus the progress at the end of the page (in the
+  Scroll view: at the end of the visible part; the end of a section counts fully).
 - Saving the position (all readers): debounced while reading, at once when the page is hidden or the
   reader is left. A position that cannot be sent (offline, server unreachable) is kept on the device and
   sent later with the time it was read at; the server keeps the newer of two readings. See
   [offline.md](offline.md#reading-progress-sync).
 - Not done yet: footnote popups, fixed layout EPUB (shows a message and the download link).
+
+## Frontend notes: scrolled progress and full screen
+
+- **Progress strip** (`ScrollProgress.tsx`): scrolled books and webtoons end 24 px above the foot of the stage and
+  the strip takes that room. It writes to the DOM from a subscription, so nothing re-renders per scroll event. Books
+  subscribe to `BookController.onScrollFraction`, fed by the paginator's `scroll` events (the same number as the
+  debounced relocation); webtoons measure the bottom edge of the view against the column height.
+- **Full screen** (`fullscreen.ts`): the Fullscreen API on the document element (prefixed fallback for older iPadOS).
+  The choice is kept in `localStorage` and changed only by the button or `F`. Opening a reader requests it again, once
+  more on the first tap or key if the browser refuses; closing the reader leaves it. While active, the viewport meta
+  has `viewport-fit=cover`.
 
 ## Frontend notes: bookmarks and notes
 
