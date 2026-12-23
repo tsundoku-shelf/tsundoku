@@ -1,0 +1,228 @@
+/* The notice of old-browser.js for browsers too old to run the app. It looks like the login page
+   (src/pages/auth.css, src/themes/*.css), written out for engines of the Chrome 40 era: no custom
+   properties, grid or flex gap. Every selector starts with #old-browser, so the app's CSS, which such
+   an engine applies only in part, cannot break it. Classes ob-dark and ob-tusche pick the look. */
+
+#old-browser, #old-browser * { -webkit-box-sizing: border-box; box-sizing: border-box; }
+#old-browser {
+  position: absolute; top: 0; left: 0; z-index: 1000; width: 100%; min-height: 100%; overflow: hidden;
+  display: flex; flex-direction: column; margin: 0; padding: 0;
+  font-family: 'Inter Variable', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 15px; line-height: 1.5;
+  font-weight: 400; letter-spacing: 0; text-transform: none; text-align: left; color: #22211f; background: #ffffff;
+}
+#old-browser div, #old-browser h1, #old-browser p, #old-browser ol, #old-browser li, #old-browser span, #old-browser a { margin: 0; padding: 0; }
+
+/* Scene: logo and shelf */
+#old-browser .ob-scene { position: relative; flex: none; height: 262px; padding: 22px 22px 0; background: #e9e0cd; }
+#old-browser .ob-logo { height: 34px; line-height: 34px; white-space: nowrap; }
+#old-browser .ob-word {
+  display: inline-block; vertical-align: baseline; margin-right: 6px; color: #22211f;
+  font-family: 'Newsreader Variable', Newsreader, 'Noto Serif', Georgia, serif; font-size: 28px; font-weight: 600; letter-spacing: -0.01em;
+}
+#old-browser .ob-kanji {
+  display: inline-block; vertical-align: baseline; line-height: 1.4; color: #2d4a8a;
+  font-family: 'Zen Kaku Gothic New', 'Noto Sans CJK JP', sans-serif; font-size: 15px; font-weight: 700;
+}
+#old-browser .ob-shelf { width: 320px; margin: 18px auto 0; }
+#old-browser .ob-row { position: relative; height: 128px; }
+#old-browser .ob-board {
+  position: relative; height: 14px; margin-top: -1px; border-radius: 2px; background: #dcc8a6;
+  background-image: linear-gradient(to bottom, #e8d9bf 0%, #dcc8a6 55%, #c9b08a 100%);
+  box-shadow: 0 10px 16px -6px rgba(90, 65, 30, 0.35);
+}
+
+/* Books. The wrapper (.ob-b) is placed and animated, the spine (.ob-sp) inside is drawn and tips. */
+#old-browser .ob-b { position: absolute; bottom: 0; }
+#old-browser .ob-sp { position: relative; width: 100%; height: 100%; border-radius: 2px; box-shadow: inset -4px 0 6px rgba(0, 0, 0, 0.18), 0 2px 4px rgba(0, 0, 0, 0.15); }
+#old-browser .ob-sp:before, #old-browser .ob-sp:after { content: ''; position: absolute; left: 3px; right: 4px; height: 2px; }
+#old-browser .ob-sp:before { top: 11px; background: rgba(255, 255, 255, 0.32); box-shadow: 0 5px 0 rgba(255, 255, 255, 0.18); }
+#old-browser .ob-sp:after { bottom: 12px; background: rgba(255, 255, 255, 0.26); }
+#old-browser .ob-pile .ob-sp:before { left: 10px; right: auto; top: 3px; bottom: 3px; width: 2px; height: auto; box-shadow: 5px 0 0 rgba(255, 255, 255, 0.18); }
+#old-browser .ob-pile .ob-sp:after { left: auto; right: 12px; top: 3px; bottom: 3px; width: 2px; height: auto; }
+#old-browser .ob-b1 { left: 10px; width: 19px; height: 111px; }
+#old-browser .ob-b2 { left: 30px; width: 16px; height: 98px; }
+#old-browser .ob-b3 { left: 47px; width: 22px; height: 117px; }
+#old-browser .ob-b4 { left: 70px; width: 18px; height: 104px; }
+#old-browser .ob-b5 { left: 89px; width: 21px; height: 112px; }
+#old-browser .ob-b6 { left: 111px; width: 18px; height: 102px; }
+/* Its top corner rests on the sixth book: the distance is height * sin(12deg). */
+#old-browser .ob-lean { left: 148.6px; width: 16px; height: 95px; }
+#old-browser .ob-lean .ob-sp { -webkit-transform: rotate(-12deg); transform: rotate(-12deg); -webkit-transform-origin: 0 100%; transform-origin: 0 100%; }
+#old-browser .ob-p1 { right: 14px; bottom: 47px; width: 98px; height: 15px; }
+#old-browser .ob-p2 { right: 11px; bottom: 29px; width: 111px; height: 18px; }
+#old-browser .ob-p3 { right: 16px; bottom: 16px; width: 92px; height: 13px; }
+#old-browser .ob-p4 { right: 12px; bottom: 0; width: 107px; height: 16px; }
+#old-browser .ob-c1 { background: #7a2e2a; }
+#old-browser .ob-c2 { background: #2d4a8a; }
+#old-browser .ob-c3 { background: #3d6b4f; }
+#old-browser .ob-c4 { background: #b98d33; }
+#old-browser .ob-c5 { background: #4a3f7a; }
+#old-browser .ob-c6 { background: #1f5866; }
+#old-browser .ob-c7 { background: #8e6a2e; }
+#old-browser .ob-c8 { background: #2b2a27; }
+
+/* Sheet */
+#old-browser .ob-main {
+  position: relative; z-index: 1; flex: 1 0 auto; margin-top: -26px; padding: 14px 22px 32px;
+  background: #ffffff; border-radius: 26px 26px 0 0; box-shadow: 0 -8px 24px rgba(34, 33, 31, 0.08);
+}
+#old-browser .ob-grip { width: 40px; height: 4px; margin: 0 auto 28px; border-radius: 4px; background: #e2dccf; }
+#old-browser .ob-column { max-width: 480px; margin: 0 auto; }
+#old-browser .ob-title {
+  margin: 0 0 10px; color: #22211f; font-family: 'Newsreader Variable', Newsreader, 'Noto Serif', Georgia, serif;
+  font-size: 31px; font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; text-transform: none; word-wrap: break-word;
+}
+#old-browser .ob-sub { margin: 0; color: #5f5b53; font-size: 15px; }
+#old-browser a.ob-btn {
+  display: block; width: 100%; margin: 22px 0 26px; padding: 11px 16px 10px; text-align: center; text-decoration: none;
+  color: #ffffff; background: #2d4a8a; border: 0; border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(34, 33, 31, 0.12), 0 6px 16px rgba(45, 74, 138, 0.22);
+}
+#old-browser a.ob-btn:active { -webkit-transform: translate(0, 1px); transform: translate(0, 1px); }
+#old-browser a.ob-btn:focus { outline: 3px solid #2d4a8a; outline-offset: 2px; }
+#old-browser .ob-label { display: block; font-size: 16px; font-weight: 600; line-height: 1.4; }
+#old-browser .ob-meta { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.4; letter-spacing: 0; text-transform: none; }
+#old-browser .ob-steps { list-style: none; }
+#old-browser .ob-step { position: relative; min-height: 32px; margin: 0 0 14px; padding: 5px 0 0 46px; list-style: none; line-height: 1.45; }
+#old-browser .ob-step:before {
+  content: attr(data-step); position: absolute; top: 0; left: 0; width: 32px; height: 32px; border-radius: 50%; text-align: center;
+  font-size: 14px; font-weight: 700; line-height: 32px; color: #2d4a8a; background: #dde2ec;
+}
+#old-browser .ob-address {
+  margin-top: 10px; padding: 12px 14px; font-size: 16px; line-height: 22px; word-break: break-all;
+  color: #22211f; background: #ffffff; border: 1px solid #d6cfc0; border-radius: 10px;
+  -webkit-user-select: text; -ms-user-select: text; user-select: text; cursor: text;
+}
+/* papier, dark */
+#old-browser.ob-dark { color: #ece7dc; background: #24221e; }
+#old-browser.ob-dark .ob-scene { background: #2a2621; }
+#old-browser.ob-dark .ob-word, #old-browser.ob-dark .ob-title { color: #ece7dc; }
+#old-browser.ob-dark .ob-kanji { color: #8ea8e8; }
+#old-browser.ob-dark .ob-board { background: #574229; background-image: linear-gradient(to bottom, #6b5338 0%, #574229 55%, #45331f 100%); box-shadow: 0 12px 18px -8px rgba(0, 0, 0, 0.7); }
+#old-browser.ob-dark .ob-sp { box-shadow: inset -4px 0 6px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.35); }
+#old-browser.ob-dark .ob-main { background: #24221e; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4); }
+#old-browser.ob-dark .ob-grip { background: #3a3630; }
+#old-browser.ob-dark .ob-sub { color: #aaa396; }
+#old-browser.ob-dark a.ob-btn { color: #111a30; background: #8ea8e8; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(142, 168, 232, 0.18); }
+#old-browser.ob-dark a.ob-btn:focus { outline-color: #8ea8e8; }
+#old-browser.ob-dark .ob-step:before { color: #8ea8e8; background: #35373e; }
+#old-browser.ob-dark .ob-address { color: #ece7dc; background: #1f1d1a; border-color: #45403a; }
+
+/* tusche, light */
+#old-browser.ob-tusche { color: #111111; background: #ffffff; font-family: 'Space Grotesk Variable', 'Space Grotesk', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+#old-browser.ob-tusche .ob-scene { background-color: #ffffff; background-image: radial-gradient(#c9c3b4 1.6px, transparent 1.8px); background-size: 9px 9px; border: 3px solid #111111; padding-top: 19px; padding-left: 19px; padding-right: 19px; }
+#old-browser.ob-tusche .ob-word { color: #111111; font-family: 'Space Grotesk Variable', 'Space Grotesk', Roboto, Arial, sans-serif; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+#old-browser.ob-tusche .ob-kanji { padding: 1px 5px; color: #111111; background: #ff6a2b; border: 2px solid #111111; }
+#old-browser.ob-tusche .ob-board { height: 12px; border-radius: 0; background: #111111; box-shadow: 0 6px 0 rgba(17, 17, 17, 0.18); }
+#old-browser.ob-tusche .ob-sp { border: 3px solid #111111; border-radius: 0; box-shadow: 3px 3px 0 #111111; }
+#old-browser.ob-tusche .ob-sp:before { left: 3px; right: 3px; top: 9px; height: 12px; box-shadow: none; }
+#old-browser.ob-tusche .ob-sp:after { display: none; }
+#old-browser.ob-tusche .ob-pile .ob-sp:before { left: 14px; right: auto; top: 2px; bottom: 2px; width: 12px; height: auto; }
+#old-browser.ob-tusche .ob-c1 { color: #f4f1ea; background: #111111; }
+#old-browser.ob-tusche .ob-c1:before { background: #f4f1ea; }
+#old-browser.ob-tusche .ob-c2 { color: #111111; background: #ffffff; }
+#old-browser.ob-tusche .ob-c2:before { background: #111111; }
+#old-browser.ob-tusche .ob-c3 { color: #111111; background: #ff6a2b; }
+#old-browser.ob-tusche .ob-c3:before { background: #111111; }
+#old-browser.ob-tusche .ob-c4 { color: #111111; background: #d9d4c7; }
+#old-browser.ob-tusche .ob-c4:before { background: #111111; }
+#old-browser.ob-tusche .ob-c5 { color: #f4f1ea; background: #111111; }
+#old-browser.ob-tusche .ob-c5:before { background: #f4f1ea; }
+#old-browser.ob-tusche .ob-c6 { color: #111111; background: #ffffff; }
+#old-browser.ob-tusche .ob-c6:before { background: #111111; }
+#old-browser.ob-tusche .ob-c7 { color: #111111; background: #ff6a2b; }
+#old-browser.ob-tusche .ob-c7:before { background: #111111; }
+#old-browser.ob-tusche .ob-c8 { color: #111111; background: #d9d4c7; }
+#old-browser.ob-tusche .ob-c8:before { background: #111111; }
+#old-browser.ob-tusche .ob-main { padding-top: 39px; background: #ffffff; border-top: 3px solid #111111; border-radius: 0; box-shadow: none; }
+#old-browser.ob-tusche .ob-grip { display: none; }
+#old-browser.ob-tusche .ob-title { color: #111111; font-family: 'Space Grotesk Variable', 'Space Grotesk', Roboto, Arial, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+#old-browser.ob-tusche a.ob-btn { color: #111111; background: #ff6a2b; border: 2px solid #111111; border-radius: 0; box-shadow: 4px 4px 0 #111111; }
+#old-browser.ob-tusche a.ob-btn:active { -webkit-transform: translate(3px, 3px); transform: translate(3px, 3px); box-shadow: 1px 1px 0 #111111; }
+#old-browser.ob-tusche a.ob-btn:focus { outline-color: #111111; }
+#old-browser.ob-tusche .ob-label { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+#old-browser.ob-tusche .ob-step:before { color: #111111; background: #ff6a2b; }
+#old-browser.ob-tusche .ob-address { color: #111111; background: #ffffff; border: 2px solid #111111; border-radius: 0; }
+#old-browser.ob-tusche .ob-lean { left: 158.6px; }
+#old-browser.ob-tusche .ob-sub { color: #111111; }
+#old-browser.ob-tusche .ob-b1 { left: 10px; }
+#old-browser.ob-tusche .ob-b2 { left: 32px; }
+#old-browser.ob-tusche .ob-b3 { left: 51px; }
+#old-browser.ob-tusche .ob-b4 { left: 76px; }
+#old-browser.ob-tusche .ob-b5 { left: 97px; }
+#old-browser.ob-tusche .ob-b6 { left: 121px; }
+
+/* tusche, dark: ink turns into chalk */
+#old-browser.ob-tusche.ob-dark { color: #f4f1ea; background: #1c1c1c; font-family: 'Space Grotesk Variable', 'Space Grotesk', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+#old-browser.ob-tusche.ob-dark .ob-scene { background-color: #1c1c1c; background-image: radial-gradient(#333333 1.6px, transparent 1.8px); background-size: 9px 9px; border: 3px solid #f4f1ea; padding-top: 19px; padding-left: 19px; padding-right: 19px; }
+#old-browser.ob-tusche.ob-dark .ob-word { color: #f4f1ea; font-family: 'Space Grotesk Variable', 'Space Grotesk', Roboto, Arial, sans-serif; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+#old-browser.ob-tusche.ob-dark .ob-kanji { padding: 1px 5px; color: #111111; background: #ff6a2b; border: 2px solid #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-board { height: 12px; border-radius: 0; background: #f4f1ea; box-shadow: 0 6px 0 rgba(244, 241, 234, 0.15); }
+#old-browser.ob-tusche.ob-dark .ob-sp { border: 3px solid #f4f1ea; border-radius: 0; box-shadow: 3px 3px 0 #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-sp:before { left: 3px; right: 3px; top: 9px; height: 12px; box-shadow: none; }
+#old-browser.ob-tusche.ob-dark .ob-sp:after { display: none; }
+#old-browser.ob-tusche.ob-dark .ob-pile .ob-sp:before { left: 14px; right: auto; top: 2px; bottom: 2px; width: 12px; height: auto; }
+#old-browser.ob-tusche.ob-dark .ob-c1 { color: #111111; background: #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-c1:before { background: #111111; }
+#old-browser.ob-tusche.ob-dark .ob-c2 { color: #f4f1ea; background: #1c1c1c; }
+#old-browser.ob-tusche.ob-dark .ob-c2:before { background: #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-c3 { color: #111111; background: #ff6a2b; }
+#old-browser.ob-tusche.ob-dark .ob-c3:before { background: #111111; }
+#old-browser.ob-tusche.ob-dark .ob-c4 { color: #f4f1ea; background: #2a2a2a; }
+#old-browser.ob-tusche.ob-dark .ob-c4:before { background: #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-c5 { color: #111111; background: #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-c5:before { background: #111111; }
+#old-browser.ob-tusche.ob-dark .ob-c6 { color: #f4f1ea; background: #1c1c1c; }
+#old-browser.ob-tusche.ob-dark .ob-c6:before { background: #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-c7 { color: #111111; background: #ff6a2b; }
+#old-browser.ob-tusche.ob-dark .ob-c7:before { background: #111111; }
+#old-browser.ob-tusche.ob-dark .ob-c8 { color: #f4f1ea; background: #2a2a2a; }
+#old-browser.ob-tusche.ob-dark .ob-c8:before { background: #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-main { padding-top: 39px; background: #1c1c1c; border-top: 3px solid #f4f1ea; border-radius: 0; box-shadow: none; }
+#old-browser.ob-tusche.ob-dark .ob-grip { display: none; }
+#old-browser.ob-tusche.ob-dark .ob-title { color: #f4f1ea; font-family: 'Space Grotesk Variable', 'Space Grotesk', Roboto, Arial, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+#old-browser.ob-tusche.ob-dark a.ob-btn { color: #111111; background: #ff6a2b; border: 2px solid #f4f1ea; border-radius: 0; box-shadow: 4px 4px 0 #f4f1ea; }
+#old-browser.ob-tusche.ob-dark a.ob-btn:active { -webkit-transform: translate(3px, 3px); transform: translate(3px, 3px); box-shadow: 1px 1px 0 #f4f1ea; }
+#old-browser.ob-tusche.ob-dark a.ob-btn:focus { outline-color: #f4f1ea; }
+#old-browser.ob-tusche.ob-dark .ob-label { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+#old-browser.ob-tusche.ob-dark .ob-step:before { color: #111111; background: #ff6a2b; }
+#old-browser.ob-tusche.ob-dark .ob-address { color: #f4f1ea; background: #1c1c1c; border: 2px solid #f4f1ea; border-radius: 0; }
+#old-browser.ob-tusche.ob-dark .ob-sub { color: #c9c4b8; }
+#old-browser.ob-tusche.ob-dark .ob-address { background: #111111; }
+
+/* The books settle in as on the login page. Without animation everything is already in place.
+   The -webkit- forms are what engines before Chrome 43 understand. */
+#old-browser .ob-b { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; -webkit-animation: obPlace 720ms cubic-bezier(.25, .75, .3, 1) backwards; animation: obPlace 720ms cubic-bezier(.25, .75, .3, 1) backwards; }
+#old-browser .ob-pile { -webkit-animation-name: obStack; animation-name: obStack; -webkit-animation-duration: 560ms; animation-duration: 560ms; }
+#old-browser .ob-lean .ob-sp { -webkit-animation: obTip 620ms cubic-bezier(.55, 0, .9, .45) 1640ms backwards; animation: obTip 620ms cubic-bezier(.55, 0, .9, .45) 1640ms backwards; }
+#old-browser .ob-b1 { -webkit-animation-delay: 150ms; animation-delay: 150ms; }
+#old-browser .ob-b2 { -webkit-animation-delay: 270ms; animation-delay: 270ms; }
+#old-browser .ob-b3 { -webkit-animation-delay: 390ms; animation-delay: 390ms; }
+#old-browser .ob-b4 { -webkit-animation-delay: 510ms; animation-delay: 510ms; }
+#old-browser .ob-b5 { -webkit-animation-delay: 630ms; animation-delay: 630ms; }
+#old-browser .ob-b6 { -webkit-animation-delay: 750ms; animation-delay: 750ms; }
+#old-browser .ob-lean { -webkit-animation-delay: 990ms; animation-delay: 990ms; }
+#old-browser .ob-p4 { -webkit-animation-delay: 1300ms; animation-delay: 1300ms; }
+#old-browser .ob-p3 { -webkit-animation-delay: 1460ms; animation-delay: 1460ms; }
+#old-browser .ob-p2 { -webkit-animation-delay: 1620ms; animation-delay: 1620ms; }
+#old-browser .ob-p1 { -webkit-animation-delay: 1780ms; animation-delay: 1780ms; }
+@-webkit-keyframes obPlace { 0% { opacity: 0; -webkit-transform: translate(14px, -30px) rotate(5deg); } 40% { opacity: 1; } 78% { -webkit-transform: translate(0, -2px) rotate(-.4deg); } 100% { opacity: 1; -webkit-transform: translate(0, 0) rotate(0deg); } }
+@-webkit-keyframes obStack { 0% { opacity: 0; -webkit-transform: translate(-18px, -36px) rotate(-4deg); } 50% { opacity: 1; } 100% { opacity: 1; -webkit-transform: translate(0, 0) rotate(0deg); } }
+@-webkit-keyframes obTip { 0% { -webkit-transform: rotate(0deg); } 90% { -webkit-transform: rotate(-12deg); } 95% { -webkit-transform: rotate(-11.4deg); } 100% { -webkit-transform: rotate(-12deg); } }
+@keyframes obPlace { 0% { opacity: 0; transform: translate(14px, -30px) rotate(5deg); } 40% { opacity: 1; } 78% { transform: translate(0, -2px) rotate(-.4deg); } 100% { opacity: 1; transform: translate(0, 0) rotate(0deg); } }
+@keyframes obStack { 0% { opacity: 0; transform: translate(-18px, -36px) rotate(-4deg); } 50% { opacity: 1; } 100% { opacity: 1; transform: translate(0, 0) rotate(0deg); } }
+@keyframes obTip { 0% { transform: rotate(0deg); } 90% { transform: rotate(-12deg); } 95% { transform: rotate(-11.4deg); } 100% { transform: rotate(-12deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #old-browser .ob-b, #old-browser .ob-lean .ob-sp { -webkit-animation: none; animation: none; }
+}
+
+/* Narrow phones: a slightly shorter shelf. Last, so that it wins over the looks. */
+@media (max-width: 359px) {
+  #old-browser .ob-scene, #old-browser .ob-main { padding-left: 16px; padding-right: 16px; }
+  #old-browser.ob-tusche .ob-scene { padding-left: 13px; padding-right: 13px; }
+  #old-browser .ob-shelf { width: 300px; margin-left: -6px; }
+  #old-browser.ob-tusche .ob-p1 { right: 8px; }
+  #old-browser.ob-tusche .ob-p2 { right: 5px; }
+  #old-browser.ob-tusche .ob-p3 { right: 10px; }
+  #old-browser.ob-tusche .ob-p4 { right: 6px; }
+}
