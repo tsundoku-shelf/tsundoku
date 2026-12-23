@@ -22,7 +22,7 @@ import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
 import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon, TrashIcon } from '../components/icons'
-import { formatRelease, isActiveVolume, missingVolumesKey, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
+import { formatRelease, isMoving, missingVolumesKey, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { RescanIcon } from '../components/libraryIcons'
 import { errorText } from '../lib/errors'
@@ -86,10 +86,10 @@ export default function SeriesPage() {
   const volumes = useQuery({
     queryKey: volumesKey(id),
     queryFn: () => api<VolumesStatus>('GET', `/series/${id}/volumes-status`),
-    refetchInterval: (query) => (query.state.data?.requested.some((r) => isActiveVolume(r.status)) ? 5_000 : false),
+    refetchInterval: (query) => (query.state.data?.requested.some((r) => isMoving(r.status)) ? 5_000 : false),
   })
   const vs = volumes.data
-  const moving = vs?.requested.some((r) => isActiveVolume(r.status)) ?? false
+  const moving = vs?.requested.some((r) => isMoving(r.status)) ?? false
   const q = useQuery({
     queryKey: ['series', id],
     queryFn: () => api<{ series: Series; books: Book[] }>('GET', `/series/${id}`),

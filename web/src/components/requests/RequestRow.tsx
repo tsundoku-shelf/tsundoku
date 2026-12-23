@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../../api'
-import { formatDuration, formatSpeed, relativeTime, repeatBody, requestsKey, type RequestItem, type RequestStatus } from '../../requests'
+import { relativeTimeByUnit } from '../../lib/relativeTime'
+import { formatDuration, formatSpeed, repeatBody, requestsKey, type RequestItem, type RequestStatus } from '../../requests'
 import { Cover } from '../shelf/Cover'
 import { Svg } from './icons'
 import { PATH } from './paths'
@@ -59,7 +60,7 @@ export function RequestRow({ item: r, staff, admin }: { item: RequestItem; staff
     r.author || null,
     r.series && r.volume != null ? t('req.seriesVolume', { series: r.series, n: r.volume }) : r.volume != null ? t('req.volume', { n: r.volume }) : null,
     by,
-    relativeTime(r.created_at, i18n.language),
+    relativeTimeByUnit(r.created_at, i18n.language),
   ]
     .filter(Boolean)
     .join(' · ')

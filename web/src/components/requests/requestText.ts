@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../../api'
 import { errorText } from '../../lib/errors'
-import { relativeTime, type RequestItem } from '../../requests'
+import { relativeTimeByUnit } from '../../lib/relativeTime'
+import type { RequestItem } from '../../requests'
 
 /** The text under the status chip for what the worker wrote as status detail (English, stable text of the server). */
 export function detailText(t: TFunction, r: RequestItem, lang: string): string {
@@ -28,7 +29,7 @@ export function detailText(t: TFunction, r: RequestItem, lang: string): string {
   if (!text) {
     text = d || (r.status === 'pending' && r.requested_by && !r.mine ? t('req.detail.pendingFor', { name: r.requested_by }) : t(`req.detail.${r.status}`))
   }
-  if (r.status === 'searching' && r.next_search_at) text += ' ' + t('req.detail.next', { when: relativeTime(r.next_search_at, lang) })
+  if (r.status === 'searching' && r.next_search_at) text += ' ' + t('req.detail.next', { when: relativeTimeByUnit(r.next_search_at, lang) })
   return text
 }
 

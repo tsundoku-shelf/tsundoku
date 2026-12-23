@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ApiError, api } from '../../api'
 import { errorText } from '../../lib/errors'
-import { formatSize, relativeTime, type Release, type ReleaseList, type RequestItem } from '../../requests'
+import { relativeTimeByUnit } from '../../lib/relativeTime'
+import { formatSize, type Release, type ReleaseList, type RequestItem } from '../../requests'
 import { Notice, type NoticeIcon } from '../Notice'
 import { Searching } from '../Searching'
 import { Sheet } from '../Sheet'
@@ -220,7 +221,7 @@ function ReleaseRow({ release: r, lang, busy, onGrab }: { release: Release; lang
     t(`req.releases.${r.protocol}`),
     r.protocol === 'torrent' && r.seeders != null ? t('req.releases.seeders', { count: r.seeders }) : '',
     r.indexer,
-    r.publish_date ? relativeTime(r.publish_date, lang) : '',
+    r.publish_date ? relativeTimeByUnit(r.publish_date, lang) : '',
   ].filter(Boolean)
   const score = r.breakdown.map((p) => `${p.name} ${p.points > 0 ? '+' : ''}${p.points}`).join(', ')
   return (

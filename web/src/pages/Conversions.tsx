@@ -12,6 +12,7 @@ import { TickIcon } from '../components/icons'
 import { useLoadMore } from '../components/useLoadMore'
 import { BackButton } from './BackButton'
 import { errorText } from '../lib/errors'
+import { parseTime, relativeTimeOrDate } from '../lib/relativeTime'
 import { AlertIcon, RescanIcon, ShieldOkIcon } from '../components/libraryIcons'
 import './libraries.css'
 import './conversion.css'
@@ -21,21 +22,6 @@ import { useBackClose } from '../components/useBackClose'
 type Filter = 'all' | 'active' | 'failed' | 'done' | 'restored'
 const FILTERS: Filter[] = ['all', 'active', 'failed', 'done', 'restored']
 const fmt = (f: string) => (f === 'kepub' ? 'KEPUB' : f.toUpperCase())
-
-/** SQLite-style timestamps ("2026-01-02 03:04:05") are UTC without a zone. */
-const parseTime = (s: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T') + 'Z')
-function relative(date: Date, at: number, lang: string): string {
-  const secs = (date.getTime() - at) / 1000
-  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
-  const mins = Math.round(secs / 60)
-  if (Math.abs(secs) < 45) return rtf.format(0, 'second')
-  if (Math.abs(mins) < 60) return rtf.format(mins, 'minute')
-  const hours = Math.round(secs / 3600)
-  if (Math.abs(hours) < 24) return rtf.format(hours, 'hour')
-  const days = Math.round(secs / 86400)
-  if (Math.abs(days) < 8) return rtf.format(days, 'day')
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(date)
-}
 
 const PAGE = 50
 /** The server filters by one or more statuses; "all" sends none. */
@@ -195,7 +181,7 @@ export default function Conversions() {
 
 function Row({ job: j, at, lang, library, open, onToggle, onRetry, onRestore, busy }: { job: Conversion; at: number; lang: string; library: string; open: boolean; onToggle: () => void; onRetry: () => void; onRestore: () => void; busy: boolean }) {
   const { t } = useTranslation()
-  const when = (s: string | null) => (s ? relative(parseTime(s), at, lang) : '')
+  const when = (s: string | null) => (s ? relativeTimeOrDate(parseTime(s), at, lang) : '')
   /** Under 45 s the relative time reads "now", which does not fit after "since" or "queued": use a phrase of its own. */
   const recent = (s: string | null) => !!s && Math.abs(parseTime(s).getTime() - at) < 45000
   const until = j.backup_until ? new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(parseTime(j.backup_until)) : ''
