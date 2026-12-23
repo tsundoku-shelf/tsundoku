@@ -73,7 +73,7 @@ func (s *Service) ReadSeries(ctx context.Context, mt MediaType, refs []EntryRef,
 		if err != nil {
 			return nil, err
 		}
-		if c := a.Info.Capabilities; !c.SeriesSearch || c.SeriesViaBooks {
+		if !searchesSeries(a.Info.Capabilities, mt) {
 			return nil, bad("refs", "%s has no series", a.Info.Name)
 		}
 		asked[i] = a

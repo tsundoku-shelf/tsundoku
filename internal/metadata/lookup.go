@@ -79,6 +79,12 @@ func (s *Service) LookupSeries(ctx context.Context, mt MediaType, q string) (*Lo
 	return s.lookup(ctx, mt, q, true)
 }
 
+// searchesSeries says whether series hits of a provider count. A book series pieced together from a book
+// search is no real series; for manga and comics it is, every volume there belongs to one.
+func searchesSeries(c Capabilities, mt MediaType) bool {
+	return c.SeriesSearch && (mt != MediaBook || !c.SeriesViaBooks)
+}
+
 func (s *Service) lookup(ctx context.Context, mt MediaType, q string, series bool) (*LookupResult, error) {
 	q = strings.TrimSpace(q)
 	if !mt.Valid() {
@@ -98,7 +104,7 @@ func (s *Service) lookup(ctx context.Context, mt MediaType, q string, series boo
 	var asked []Active
 	for _, a := range active {
 		c := a.Info.Capabilities
-		if (series && c.SeriesSearch && !c.SeriesViaBooks) || (!series && c.BookSearch) {
+		if (series && searchesSeries(c, mt)) || (!series && c.BookSearch) {
 			asked = append(asked, a)
 		}
 	}

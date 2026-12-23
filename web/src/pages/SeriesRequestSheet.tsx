@@ -9,7 +9,7 @@ import { Select } from '../components/Select'
 import { Sheet } from '../components/Sheet'
 import { Summary } from '../components/Summary'
 import { Cover } from '../components/shelf/Cover'
-import { formatRelease, requestsKey, watchedKey, type CreateSeriesResult, type Hit, type SeriesPreview, type SeriesVolume } from '../requests'
+import { formatRelease, missingVolumesKey, requestsKey, watchedKey, type CreateSeriesResult, type Hit, type SeriesPreview, type SeriesVolume } from '../requests'
 import { errorText } from './errors'
 
 /** Most volumes of one request (the server's limit). */
@@ -71,7 +71,7 @@ export function SeriesRequestSheet({ hit, onClose }: { hit: Hit; onClose: () => 
   const create = useMutation({
     mutationFn: (body: object) => api<CreateSeriesResult>('POST', '/requests/series', body),
     onSuccess: () => {
-      for (const queryKey of [requestsKey, ['requests', 'search'], watchedKey, ['library'], ['libraries'], ['series']]) void qc.invalidateQueries({ queryKey })
+      for (const queryKey of [requestsKey, ['requests', 'search'], watchedKey, missingVolumesKey, ['library'], ['libraries'], ['series']]) void qc.invalidateQueries({ queryKey })
     },
   })
 

@@ -141,3 +141,43 @@ func TestStandaloneFromBookNeedsHighScore(t *testing.T) {
 		t.Errorf("an exact standalone book needs review: %+v", d)
 	}
 }
+
+// A provider that only searches books is wrapped for manga and comics too; one that searches series
+// itself, or no books at all, stays as it is.
+func TestSeriesViaBooksForMangaAndComics(t *testing.T) {
+	e := newEnv(t)
+	books := metadatatest.New("thalia")
+	books.Caps = metadata.Capabilities{BookSearch: true}
+	books.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
+		if q.MediaType != metadata.MediaManga && q.MediaType != metadata.MediaComic {
+			t.Errorf("query: %+v", q)
+		}
+		return []metadata.Candidate{{ExternalID: "b1", Title: "One Piece 1", Series: "One Piece", SeriesIndex: fp(1)}}, nil
+	}
+	books.AddBook(metadata.BookMetadata{Common: metadata.Common{ExternalID: "b1", Title: "One Piece 1"}, SeriesName: "One Piece", SeriesIndex: fp(1)})
+	banner := metadatatest.New("kitsu")
+	banner.Caps = metadata.Capabilities{Banner: true}
+	e.enable(books)
+	e.enable(banner)
+	for _, mt := range []metadata.MediaType{metadata.MediaManga, metadata.MediaComic} {
+		active, err := e.svc.Registry.Active(context.Background(), mt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range active {
+			c := a.Info.Capabilities
+			if wrapped := a.Info.ID == "thalia"; c.SeriesViaBooks != wrapped || c.SeriesSearch != wrapped {
+				t.Errorf("%s %s: %+v", mt, a.Info.ID, c)
+			}
+		}
+		res, err := e.svc.Lookup(context.Background(), mt, "One Piece")
+		if err != nil || len(res.Hits) != 1 || res.Hits[0].Title != "One Piece" || res.Hits[0].ExternalID != "series:One Piece|book:b1" {
+			t.Fatalf("%s: %+v %v", mt, res, err)
+		}
+		// The hit can be opened to create the series from it.
+		p, err := e.svc.ReadSeries(context.Background(), mt, res.Hits[0].Refs, "de")
+		if err != nil || p.Title != "One Piece" {
+			t.Errorf("%s preview: %+v %v", mt, p, err)
+		}
+	}
+}

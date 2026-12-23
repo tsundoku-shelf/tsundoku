@@ -17,6 +17,7 @@ Wähle **Bibliothek**, um alle deine Bibliotheken als Regale zu sehen, eine Reih
 - Serien stehen als Bündel von Buchrücken im Regal, einzelne Bände stehen mit dem Cover nach vorn. Ein kleines Etikett unter einem Eintrag trägt den Autor, die Bandnummer oder die Zahl der Bände; damit markierst du den Eintrag auch als gelesen (siehe [Als gelesen markieren](#als-gelesen-markieren)). Ein Lesezeichenband zeigt ein Buch, das du gerade liest, auch einen Band in einem Serienbündel.
 - Hast du Bibliotheken mehrerer Arten, grenzt der Schalter **Medientyp** (**Alle**, **Bücher**, **Manga**, **Comics**) die Regale ein.
 - Der Schalter **Ansicht** wechselt zwischen **Regal** und **Autoren** (wenn es Autoren gibt), sowohl auf dieser Seite als auch in einer einzelnen Bibliothek. Auf dieser Seite listet die Ansicht **Autoren** die Autoren aller deiner Bibliotheken, jeden einmal mit zusammengezählten Zahlen, und folgt dem Schalter **Medientyp**.
+- Bibliothekaren und Admins bietet der Schalter **Ansicht** auch **Lücken**: alle Serien mit fehlenden Bänden, zum Anfragen an einer Stelle (siehe [Requests](requests.md#alle-fehlenden-bände-auf-einmal)).
 - Die Ansicht **Autoren** listet die Autoren mit einem Buchstabenregister (**Zu einem Buchstaben springen**). Wähle einen Autor für eine Seite mit Porträt, Biografie und allen seinen Werken in deinen Bibliotheken.
 
 ## Als gelesen markieren
