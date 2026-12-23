@@ -922,6 +922,100 @@
     "external_id": "carlsen"
    },
    "expect": "auto"
+  },
+  {
+   "name": "similar-author-name",
+   "note": "Same title, an author whose name only looks alike",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "The Orphan",
+    "authors": [
+     "Christopher Paolini"
+    ],
+    "year": 1999
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "similar-author-name-hit",
+     "title": "The Orphan",
+     "authors": [
+      "Christopher Golden"
+     ],
+     "year": 1999
+    }
+   ],
+   "label": {
+    "status": "rejected"
+   },
+   "expect": "none"
+  },
+  {
+   "name": "initials-full-name",
+   "note": "Initials against the full name",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "The Silmarillion",
+    "authors": [
+     "J.R.R. Tolkien"
+    ],
+    "year": 1999
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "initials-full-name-hit",
+     "title": "The Silmarillion",
+     "authors": [
+      "John Ronald Reuel Tolkien"
+     ],
+     "year": 1999
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "initials-full-name-hit"
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "author-pen-name",
+   "note": "A pen name the library keeps as alias",
+   "target": "series",
+   "provider": "fake",
+   "query": {
+    "media_type": "book",
+    "title": "Thinner",
+    "authors": [
+     "Stephen King"
+    ],
+    "author_aliases": {
+     "Stephen King": [
+      "Richard Bachman"
+     ]
+    },
+    "year": 1999
+   },
+   "candidates": [
+    {
+     "provider": "fake",
+     "external_id": "author-pen-name-hit",
+     "title": "Thinner",
+     "authors": [
+      "Richard Bachman"
+     ],
+     "year": 1999
+    }
+   ],
+   "label": {
+    "status": "confirmed",
+    "external_id": "author-pen-name-hit"
+   },
+   "expect": "auto"
   }
  ]
 }

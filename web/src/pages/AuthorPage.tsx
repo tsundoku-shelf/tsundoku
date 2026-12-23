@@ -11,6 +11,7 @@ import { PortraitSheet } from '../components/authors/PortraitSheet'
 import { authorQuery, lifeYears, shownName, type AuthorDetail, type AuthorPageData } from '../components/authors/authors'
 import { Monogram } from '../components/authors/Monogram'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { useQuickRead } from '../components/quickRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { BackButton } from './BackButton'
 import { LoadError } from '../components/LoadError'
@@ -159,7 +160,8 @@ export default function AuthorPage() {
   const id = Number(useParams().id)
   const q = useQuery(authorQuery(id))
   const data: AuthorPageData | undefined = q.data
-  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
+  const toggleRead = useQuickRead()
+  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`), true, toggleRead), [t, navigate, toggleRead])
 
   const sections = useMemo<ShelfSection<LibraryItem>[]>(() => {
     if (!data) return []

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -397,4 +398,131 @@ func TestMarkSeriesRead(t *testing.T) {
 	if n := changed(admin, "2", `{"read":true}`, 200); n != 0 {
 		t.Errorf("empty series changed: %d", n)
 	}
+}
+
+func TestSeriesReadPreviousAndRestore(t *testing.T) {
+	ts, admin, reader, dir := readerFixture(t)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := ts.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO libraries (id, name, root_path, kind) VALUES (3, 'hidden', '/lib/h', 'comic')`)
+	exec(`INSERT INTO books (id, series_id, library_id, path, format, title, number, size_bytes) VALUES
+		(10, 1, 1, ?, 'cbz', 'Vol 2', 2, 1), (11, 1, 3, ?, 'cbz', 'Vol 3 hidden', 3, 1), (12, 1, 1, ?, 'cbz', 'Vol 4', 4, 1)`,
+		dir+"/x.cbz", dir+"/y.cbz", dir+"/z.cbz")
+	exec(`UPDATE books SET number = 1 WHERE id = 1`)
+	reader.mustDo("PUT", "/api/v1/books/10/progress", `{"locator":"2","percent":0.3}`, http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/books/12/read", `{"read":true}`, 200)
+	// Another user's progress: the admin, on the same volumes.
+	admin.mustDo("PUT", "/api/v1/books/10/progress", `{"locator":"9","percent":0.9}`, http.StatusNoContent)
+
+	progress := func() []float64 {
+		t.Helper()
+		var out struct {
+			Items []struct {
+				Series *struct {
+					ID             int64     `json:"id"`
+					VolumeProgress []float64 `json:"volume_progress"`
+				} `json:"series"`
+			} `json:"items"`
+		}
+		json.Unmarshal(reader.mustDo("GET", "/api/v1/libraries/1/items", "", 200).Body.Bytes(), &out)
+		for _, it := range out.Items {
+			if it.Series != nil && it.Series.ID == 1 {
+				return it.Series.VolumeProgress
+			}
+		}
+		t.Fatal("series missing")
+		return nil
+	}
+	if got := progress(); !slices.Equal(got, []float64{0, 0.3, 1}) {
+		t.Errorf("volume_progress: %v", got)
+	}
+
+	mark := func(read string) []progressState {
+		t.Helper()
+		var out struct {
+			Previous []progressState `json:"previous"`
+		}
+		body := reader.mustDo("PUT", "/api/v1/series/1/read", `{"read":`+read+`}`, 200).Body
+		if !strings.Contains(body.String(), `"previous":[`) {
+			t.Errorf("previous must be an array: %s", body.String())
+		}
+		json.Unmarshal(body.Bytes(), &out)
+		return out.Previous
+	}
+	prev := mark("true")
+	want := []progressState{{BookID: 1}, {BookID: 10, Locator: "2", Percent: 0.3}}
+	if !slices.Equal(prev, want) {
+		t.Errorf("previous on read: %+v", prev)
+	}
+	if again := mark("true"); len(again) != 0 {
+		t.Errorf("previous without changes: %+v", again)
+	}
+	if got := progress(); !slices.Equal(got, []float64{1, 1, 1}) {
+		t.Errorf("volume_progress after read: %v", got)
+	}
+
+	exec(`UPDATE read_progress SET updated_at = '2000-01-01 00:00:00'`)
+	items, _ := json.Marshal(map[string]any{"items": append(prev,
+		progressState{BookID: 11, Locator: "1", Percent: 0.5}, progressState{BookID: 999, Percent: 1})})
+	reader.mustDo("PUT", "/api/v1/progress/restore", string(items), http.StatusNoContent)
+	if got := progress(); !slices.Equal(got, []float64{0, 0.3, 1}) {
+		t.Errorf("volume_progress after restore: %v", got)
+	}
+	var p bookProgressJSON
+	json.Unmarshal(reader.mustDo("GET", "/api/v1/books/10/progress", "", 200).Body.Bytes(), &p)
+	if p.Locator != "2" || p.Percent != 0.3 || p.Completed || p.UpdatedAt == "2000-01-01 00:00:00" {
+		t.Errorf("restored: %+v", p)
+	}
+	var n int
+	ts.db.QueryRow(`SELECT COUNT(*) FROM read_progress WHERE book_id IN (11, 999)`).Scan(&n)
+	if n != 0 {
+		t.Errorf("invisible or unknown books got %d rows", n)
+	}
+	json.Unmarshal(admin.mustDo("GET", "/api/v1/books/10/progress", "", 200).Body.Bytes(), &p)
+	if p.Locator != "9" || p.Percent != 0.9 || p.UpdatedAt != "2000-01-01 00:00:00" {
+		t.Errorf("other user's progress touched: %+v", p)
+	}
+
+	// Unread: previous holds only the rows with progress; restoring brings them back.
+	prev = mark("false")
+	if len(prev) != 2 || prev[0].BookID != 10 || prev[0].Locator != "2" || prev[1].BookID != 12 || !prev[1].Completed {
+		t.Errorf("previous on unread: %+v", prev)
+	}
+	items, _ = json.Marshal(map[string]any{"items": prev})
+	reader.mustDo("PUT", "/api/v1/progress/restore", string(items), http.StatusNoContent)
+	if got := progress(); !slices.Equal(got, []float64{0, 0.3, 1}) {
+		t.Errorf("volume_progress after second restore: %v", got)
+	}
+	// A state without progress creates no row.
+	reader.mustDo("DELETE", "/api/v1/books/1/progress", "", http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/progress/restore", `{"items":[{"book_id":1,"locator":"","percent":0,"completed":false}]}`, http.StatusNoContent)
+	ts.db.QueryRow(`SELECT COUNT(*) FROM read_progress WHERE book_id = 1`).Scan(&n)
+	if n != 0 {
+		t.Errorf("zero state created a row")
+	}
+
+	// Finished on an e-reader at 95 %: marking it read still lifts the percentage, alone and as part of the series.
+	for _, path := range []string{"/api/v1/books/10/read", "/api/v1/series/1/read"} {
+		reader.mustDo("PUT", "/api/v1/books/10/progress", `{"locator":"9","percent":0.95,"completed":true}`, http.StatusNoContent)
+		reader.mustDo("PUT", path, `{"read":true}`, 200)
+		json.Unmarshal(reader.mustDo("GET", "/api/v1/books/10/progress", "", 200).Body.Bytes(), &p)
+		if p.Percent != 1 || !p.Completed {
+			t.Errorf("%s on a completed book below 100 %%: %+v", path, p)
+		}
+	}
+
+	for _, bad := range []string{
+		`{}`, `{"items":[]}`, `{"items":[{"book_id":1,"percent":1.5}]}`,
+		`{"items":[{"book_id":1,"percent":1,"locator":"` + strings.Repeat("x", maxLocatorBytes+1) + `"}]}`,
+		`{"items":[` + strings.Repeat(`{"book_id":1},`, maxRestoreItems) + `{"book_id":1}]}`,
+	} {
+		reader.mustDo("PUT", "/api/v1/progress/restore", bad, http.StatusBadRequest)
+	}
+	// Several hundred items with locators are well within the body limit.
+	many := strings.Repeat(`{"book_id":1,"percent":0.5,"completed":false,"locator":"`+strings.Repeat("x", 200)+`"},`, 600)
+	reader.mustDo("PUT", "/api/v1/progress/restore", `{"items":[`+strings.TrimSuffix(many, ",")+`]}`, http.StatusNoContent)
 }

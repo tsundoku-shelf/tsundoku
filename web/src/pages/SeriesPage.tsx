@@ -7,6 +7,7 @@ import { api, ApiError, type Book, type Series } from '../api'
 import { atLeast, useAuth } from '../auth'
 import { ActionMenu, MenuConfirm } from '../components/ActionMenu'
 import { useMarkSeriesRead } from '../components/readState'
+import { toggleProps, useQuickRead } from '../components/quickRead'
 import { BookDetail } from '../components/BookDetail'
 import { SeriesOffline } from '../components/SeriesOffline'
 import { EditSheet } from '../components/metadata/EditSheet'
@@ -19,7 +20,7 @@ import { Shelf } from '../components/shelf/Shelf'
 import { segStyle } from '../components/seg'
 import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
-import { CheckIcon, DownloadIcon, PencilIcon } from '../components/icons'
+import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon } from '../components/icons'
 import { formatRelease, isActiveVolume, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../requests'
 import { BackButton } from './BackButton'
 import { errorText } from './errors'
@@ -165,6 +166,7 @@ export default function SeriesPage() {
   const next = useMemo(() => (books ? nextToRead(books) : null), [books])
   const read = books?.filter((b) => (b.progress?.percent ?? 0) >= 0.999).length ?? 0
   const markAll = useMarkSeriesRead(id)
+  const toggleRead = useQuickRead()
   const allRead = !!books && books.length > 0 && read === books.length
   const shelfStatus = useShelfStatus({
     id,
@@ -188,15 +190,18 @@ export default function SeriesPage() {
   const back = <BackButton to={series ? `/library/${series.library_id}` : '/library'} label={t('library.title')} />
   const hasBooks = !!books && books.length > 0
   // Rare actions in the "⋯" menu: offline, mark all read or unread, mark the series as complete.
+  // Both directions are there for a partly read series: read while something is left, unread once anything is started.
+  const anyProgress = !!books?.some((b) => (b.progress?.percent ?? 0) > 0)
   const readAllItem = hasBooks ? (
-    allRead ? (
-      <MenuConfirm label={t('library.markAllUnread')} question={t('library.markAllUnreadAsk')} disabled={markAll.isPending} onConfirm={() => markAll.mutate(false)} />
-    ) : (
-      <button type="button" role="menuitem" className="menuitem" disabled={markAll.isPending} onClick={() => markAll.mutate(true)}>
-        <CheckIcon />
-        {t('library.markAllRead')}
-      </button>
-    )
+    <>
+      {!allRead && (
+        <button type="button" role="menuitem" className="menuitem" disabled={markAll.isPending} onClick={() => markAll.mutate(true)}>
+          <CheckIcon />
+          {t('library.markAllRead')}
+        </button>
+      )}
+      {anyProgress && <MenuConfirm icon={<CircleIcon />} label={t('library.markAllUnread')} question={t('library.markAllUnreadAsk')} disabled={markAll.isPending} onConfirm={() => markAll.mutate(false)} />}
+    </>
   ) : null
   const actions = series && (
     <>
@@ -284,7 +289,7 @@ export default function SeriesPage() {
             </motion.section>
           ) : (
             <motion.div key="series" className="series-top" {...fade}>
-              <SeriesHero series={series} books={books} read={read} back={back} shelf={shelfStatus.shelf} actions={actions} />
+              <SeriesHero series={series} books={books} read={read} toggle={books && books.length > 0 ? toggleProps(t, { kind: 'series', id, title: series.title }, allRead, toggleRead, { read, total: books.length }) : undefined} back={back} shelf={shelfStatus.shelf} actions={actions} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -304,7 +309,7 @@ export default function SeriesPage() {
       )}
       <div ref={box} className="shelves series-shelves">
         {view === 'list' ? (
-          <SeriesList items={items} band={band} titleOf={listTitle} volumeTo={volumeTo} lang={lang} onEdit={canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined} onRequest={(n) => request.mutate([n])} />
+          <SeriesList items={items} band={band} titleOf={listTitle} volumeTo={volumeTo} lang={lang} onEdit={canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined} onRequest={(n) => request.mutate([n])} onToggle={toggleRead} />
         ) : (
           rows.map((row, i) => {
             const range = rangeLabel(row)
@@ -317,7 +322,7 @@ export default function SeriesPage() {
                   gap={gap}
                   entries={row.map((it) =>
                     it.type === 'book'
-                      ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band, isRtl(it.book, series), true, series?.title ?? it.book.series_title ?? null, knownTitle(it.book))
+                      ? volumeEntry(it.book, t, canEdit ? (v) => setEditing({ type: 'book', id: v.id, title: v.title }) : undefined, volumeTo(it.book), it.book.id === band, isRtl(it.book, series), true, series?.title ?? it.book.series_title ?? null, knownTitle(it.book), toggleRead)
                       : slotEntry(it.slot, t, lang, (n) => request.mutate([n])),
                   )}
                 />
@@ -430,6 +435,7 @@ function useShelfStatus({ id, status: vs, onShelf, lang, busy, done, error, onRe
   const mark =
     canMark && vs.marked_complete ? (
       <button type="button" role="menuitem" className="menuitem" disabled={complete.isPending} onClick={() => complete.mutate(false)}>
+        <ResetIcon />
         {t('req.complete.undo')}
       </button>
     ) : canMark && open ? (

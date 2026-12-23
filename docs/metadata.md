@@ -539,8 +539,7 @@ against the candidate's title and alternative titles. Then:
   one, library volume count within 20 % of the candidate's `series_count` (at least 2), equal publisher
   (normalized: case, punctuation and Verlag/GmbH/AG/Inc/Ltd/LLC/S.A. dropped, equality or containment) or
   an equal ISBN publisher prefix, equal language, equal volume number, and agreement of another provider.
-- **Contradictions weigh more than gaps:** known authors with no overlap x0.5 (names in another script
-  are not compared); a novel, light novel or audiobook format in a manga/comic library, or a manga in a
+- **Contradictions weigh more than gaps:** known authors with no overlap x0.3 (see Author names below); a novel, light novel or audiobook format in a manga/comic library, or a manga in a
   book library x0.6; a candidate of another series x0.5, and its
   volume number does not count (its series name, from `Series` or the title before "#N"/"Vol. N", is
   below 0.6 similar to the query's series title; with matching authors it counts as a translated series
@@ -549,6 +548,17 @@ against the candidate's title and alternative titles. Then:
   than two ahead (a running series may have grown); language mismatch x0.85, unknown candidate language
   x0.95 (see below). A standalone book standing in for a series x0.95. A poor title (< 0.5) is never
   rescued by the rest.
+- **Author names** are compared as the library compares them (`library.CompareAuthorNames`): word
+  order, case, accents and punctuation are ignored, initials match full given names ("J. K. Rowling" =
+  "Joanne K. Rowling") and spelling variants match; names that merely look alike ("Joe Hill" / "Joe
+  Hall") do not. Nothing is judged (no reason, no penalty) when the names cannot be compared: one side
+  only has placeholders (Unknown, Anonymous, Various, Diverse, n/a, ...), the scripts differ, or one
+  side is a single word of a name on the other ("Uderzo" / "Albert Uderzo"). The library's author
+  aliases (other spellings and pen names) count like the name itself.
+- **Manual search** (Identify and field search): typed text is sent to the provider without the
+  library's authors, so that a wrongly filed author does not hide results, but the hits are still scored
+  against those authors and their aliases. An author typed into the text (all words of a name of two or
+  more) is the wanted one. A field search for authors scores without the library's authors.
 - **Local facts in the query:** volume count and highest volume number of the series, publisher (series,
   else most common of its books), the ISBNs of the series' books (an equal ISBN of any volume is certain),
   alternative titles.

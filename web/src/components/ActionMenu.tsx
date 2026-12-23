@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import './actionmenu.css'
+import { CloseIcon } from './icons'
 import { useBackClose } from './useBackClose'
 
 const OpenContext = createContext(false)
@@ -130,7 +131,7 @@ export function ActionMenu({ label, children }: { label: string; children: React
 }
 
 /** A destructive menu item that asks again in place (question with confirm and cancel), like ConfirmButton. */
-export function MenuConfirm({ label, question, onConfirm, disabled }: { label: string; question: string; onConfirm: () => void; disabled?: boolean }) {
+export function MenuConfirm({ icon, label, question, onConfirm, disabled }: { icon: ReactNode; label: string; question: string; onConfirm: () => void; disabled?: boolean }) {
   const { t } = useTranslation()
   const open = useContext(OpenContext)
   const [asking, setAsking] = useState(false)
@@ -143,6 +144,7 @@ export function MenuConfirm({ label, question, onConfirm, disabled }: { label: s
   if (!asking) {
     return (
       <button type="button" role="menuitem" className="menuitem bad" data-keep disabled={disabled} onClick={() => setAsking(true)}>
+        {icon}
         {label}
       </button>
     )
@@ -151,9 +153,11 @@ export function MenuConfirm({ label, question, onConfirm, disabled }: { label: s
     <div className="menu-confirm" role="group" aria-label={question}>
       <span className="menu-confirm-q">{question}</span>
       <button type="button" role="menuitem" className="menuitem bad strong" disabled={disabled} onClick={onConfirm} autoFocus>
+        {icon}
         {label}
       </button>
       <button type="button" role="menuitem" className="menuitem" data-keep onClick={() => setAsking(false)}>
+        <CloseIcon />
         {t('actions.cancel')}
       </button>
     </div>
