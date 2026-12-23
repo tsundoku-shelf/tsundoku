@@ -5,12 +5,19 @@ import { chipsOf, flatten, full, ids, toggleRow } from './categoryTree'
 import type { CategoryNode } from '../requests'
 import './categorypicker.css'
 import { useBackClose } from './useBackClose'
+import { naturalHeight, POPUP_MARGIN, popupLeft, popupPlacement, usePopupPosition, type PopupPlacement } from '../lib/usePopupPosition'
 
-const MARGIN = 8
-const GAP = 6
 const MAX_HEIGHT = 340
 
-type Pos = { left: number; top?: number; bottom?: number; width: number; maxHeight: number; above: boolean }
+type Pos = PopupPlacement & { left: number; width: number }
+
+/** As wide as the field but at least 240px, kept inside the viewport. */
+function position(r: DOMRect, p: HTMLElement): Pos {
+  const vw = document.documentElement.clientWidth
+  const placement = popupPlacement(r, naturalHeight(p), window.innerHeight, { minHeight: 120, maxHeight: MAX_HEIGHT })
+  const width = Math.min(Math.max(r.width, 240), vw - 2 * POPUP_MARGIN)
+  return { ...placement, left: popupLeft(r.left, width, vw), width }
+}
 
 /**
  * A multi-select for Newznab categories: the selection shows as removable chips in the field, the
@@ -39,45 +46,10 @@ export function CategoryPicker({ label, value, onChange, tree, placeholder }: { 
 
   useBackClose(open, () => close())
 
-  const place = useCallback(() => {
-    const f = field.current
-    const p = panel.current
-    if (!f || !p) return
-    const r = f.getBoundingClientRect()
-    const vw = document.documentElement.clientWidth
-    const vh = window.innerHeight
-    const natural = Math.min(MAX_HEIGHT, p.scrollHeight + (p.offsetHeight - p.clientHeight))
-    const below = vh - r.bottom - GAP - MARGIN
-    const above = r.top - GAP - MARGIN
-    const up = natural > below && above > below
-    const width = Math.min(Math.max(r.width, 240), vw - 2 * MARGIN)
-    const left = Math.min(Math.max(r.left, MARGIN), Math.max(MARGIN, vw - MARGIN - width))
-    setPos({ left, width, maxHeight: Math.max(120, Math.min(MAX_HEIGHT, up ? above : below)), above: up, ...(up ? { bottom: vh - r.top + GAP } : { top: r.bottom + GAP }) })
-  }, [])
-
+  const place = usePopupPosition(open, field, panel, position, setPos, close)
   useLayoutEffect(() => {
     if (open) place()
   }, [open, place, value, chips.length])
-
-  useEffect(() => {
-    if (!open) return
-    const onScroll = (e: Event) => {
-      if (panel.current && e.target instanceof Node && panel.current.contains(e.target)) return
-      place()
-    }
-    const onDown = (e: PointerEvent) => {
-      const n = e.target as Node
-      if (!panel.current?.contains(n) && !field.current?.contains(n)) close()
-    }
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', place)
-    document.addEventListener('pointerdown', onDown)
-    return () => {
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', place)
-      document.removeEventListener('pointerdown', onDown)
-    }
-  }, [open, place, close])
 
   useEffect(() => {
     if (open && pos) document.getElementById(optId(active))?.scrollIntoView({ block: 'nearest' })
