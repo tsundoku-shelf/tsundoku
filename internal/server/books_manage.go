@@ -33,13 +33,12 @@ func (a *bookManageAPI) routes(r chi.Router) {
 
 // canSeeBook answers 404 and returns false if the book does not exist for the user.
 func (a *bookManageAPI) canSeeBook(w http.ResponseWriter, r *http.Request, id int64) bool {
-	cond, args := bookVisible(currentUser(r))
-	var n int
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM books b WHERE b.id = ? AND `+cond, append([]any{id}, args...)...).Scan(&n); err != nil {
+	found, err := canSeeBook(r.Context(), a.db, currentUser(r), id)
+	if err != nil {
 		serverError(w, err)
 		return false
 	}
-	if n == 0 {
+	if !found {
 		writeError(w, http.StatusNotFound, "book not found")
 		return false
 	}
@@ -62,13 +61,12 @@ func (a *bookManageAPI) seriesPicker(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var n int
-	lv, largs := libraryVisible(currentUser(r), "id")
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM libraries WHERE id = ? AND `+lv, append([]any{id}, largs...)...).Scan(&n); err != nil {
+	found, err := canSeeLibrary(r.Context(), a.db, currentUser(r), id)
+	if err != nil {
 		serverError(w, err)
 		return
 	}
-	if n == 0 {
+	if !found {
 		writeError(w, http.StatusNotFound, "library not found")
 		return
 	}
@@ -140,13 +138,12 @@ func (a *bookManageAPI) putSeries(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.SeriesID != nil {
 		// A series the user may not see does not exist for them.
-		sv, sargs := seriesVisible(currentUser(r))
-		var n int
-		if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series s WHERE s.id = ? AND `+sv, append([]any{*in.SeriesID}, sargs...)...).Scan(&n); err != nil {
+		found, err := canSeeSeries(r.Context(), a.db, currentUser(r), *in.SeriesID)
+		if err != nil {
 			serverError(w, err)
 			return
 		}
-		if n == 0 {
+		if !found {
 			writeError(w, http.StatusNotFound, "series not found")
 			return
 		}

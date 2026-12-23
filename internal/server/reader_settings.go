@@ -109,22 +109,16 @@ func (a *readerAPI) checkScope(w http.ResponseWriter, r *http.Request, scope str
 		writeError(w, http.StatusBadRequest, "scope must be type:<books|manga|comics>, series:<id> or book:<id>")
 		return false
 	}
-	u := currentUser(r)
-	var q string
-	var args []any
+	canSee := canSeeBook
 	if kind == "series" {
-		cond, a := seriesVisible(u)
-		q, args = `SELECT COUNT(*) FROM series s WHERE s.id = ? AND `+cond, a
-	} else {
-		cond, a := bookVisible(u)
-		q, args = `SELECT COUNT(*) FROM books b WHERE b.id = ? AND `+cond, a
+		canSee = canSeeSeries
 	}
-	var n int
-	if err := a.db.QueryRowContext(r.Context(), q, append([]any{id}, args...)...).Scan(&n); err != nil {
+	found, err := canSee(r.Context(), a.db, currentUser(r), id)
+	if err != nil {
 		serverError(w, err)
 		return false
 	}
-	if n == 0 {
+	if !found {
 		writeError(w, http.StatusNotFound, kind+" not found")
 		return false
 	}

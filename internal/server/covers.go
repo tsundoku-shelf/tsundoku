@@ -12,10 +12,7 @@ func (a *libraryAPI) bookCover(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	bv, bargs := bookVisible(currentUser(r))
-	var n int
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM books b WHERE b.id = ? AND `+bv,
-		append([]any{id}, bargs...)...).Scan(&n); err != nil || n == 0 {
+	if found, err := canSeeBook(r.Context(), a.db, currentUser(r), id); err != nil || !found {
 		http.NotFound(w, r)
 		return
 	}
@@ -30,10 +27,7 @@ func (a *libraryAPI) seriesCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	sv, sargs := seriesVisible(u)
-	var n int
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM series s WHERE s.id = ? AND `+sv,
-		append([]any{id}, sargs...)...).Scan(&n); err != nil || n == 0 {
+	if found, err := canSeeSeries(r.Context(), a.db, u, id); err != nil || !found {
 		http.NotFound(w, r)
 		return
 	}

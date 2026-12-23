@@ -63,16 +63,13 @@ func (a *authAPI) createAppPassword(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "only Kobo devices can be limited to libraries")
 			return
 		}
-		cond, args := libraryVisible(u, "id")
 		for _, id := range in.Libraries {
-			var ok bool
-			err := a.store.DB.QueryRowContext(r.Context(),
-				`SELECT EXISTS (SELECT 1 FROM libraries WHERE id = ? AND `+cond+`)`, append([]any{id}, args...)...).Scan(&ok)
+			found, err := canSeeLibrary(r.Context(), a.store.DB, u, id)
 			if err != nil {
 				serverError(w, err)
 				return
 			}
-			if !ok {
+			if !found {
 				writeError(w, http.StatusBadRequest, "unknown library")
 				return
 			}

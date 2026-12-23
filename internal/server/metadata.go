@@ -295,23 +295,16 @@ func (a *metadataAPI) jobs(w http.ResponseWriter, r *http.Request) {
 
 // canSeeTarget answers 404 and returns false if the series or book does not exist for the user.
 func (a *metadataAPI) canSeeTarget(w http.ResponseWriter, r *http.Request, t metadata.Target) bool {
-	var cond, table string
-	var args []any
+	canSee := canSeeBook
 	if t.Type == metadata.TargetSeries {
-		cond, args = seriesVisible(currentUser(r))
-		table = "series s"
-	} else {
-		cond, args = bookVisible(currentUser(r))
-		table = "books b"
+		canSee = canSeeSeries
 	}
-	alias := table[len(table)-1:]
-	var n int
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM `+table+` WHERE `+alias+`.id = ? AND `+cond,
-		append([]any{t.ID}, args...)...).Scan(&n); err != nil {
+	found, err := canSee(r.Context(), a.db, currentUser(r), t.ID)
+	if err != nil {
 		serverError(w, err)
 		return false
 	}
-	if n == 0 {
+	if !found {
 		writeError(w, http.StatusNotFound, string(t.Type)+" not found")
 		return false
 	}

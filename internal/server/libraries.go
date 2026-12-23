@@ -262,15 +262,12 @@ func (a *libraryAPI) queryLibrary(r *http.Request, id int64) (libraryJSON, error
 
 // canSeeLibrary answers 404 and returns false if the library does not exist for u.
 func (a *libraryAPI) canSeeLibrary(w http.ResponseWriter, r *http.Request, id int64) bool {
-	lv, args := libraryVisible(currentUser(r), "id")
-	var n int
-	err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM libraries WHERE id = ? AND `+lv,
-		append([]any{id}, args...)...).Scan(&n)
+	found, err := canSeeLibrary(r.Context(), a.db, currentUser(r), id)
 	if err != nil {
 		serverError(w, err)
 		return false
 	}
-	if n == 0 {
+	if !found {
 		writeError(w, http.StatusNotFound, "library not found")
 		return false
 	}

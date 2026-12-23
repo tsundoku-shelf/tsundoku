@@ -1,8 +1,6 @@
 package server
 
 import (
-	"database/sql"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -44,15 +42,13 @@ func (a *requestsAPI) visibleSeries(w http.ResponseWriter, r *http.Request) (*re
 }
 
 func (a *requestsAPI) seriesRef(w http.ResponseWriter, r *http.Request, id int64) (*requests.SeriesRef, bool) {
-	cond, args := seriesVisible(currentUser(r))
-	var one int
-	err := a.db.QueryRowContext(r.Context(), `SELECT 1 FROM series s WHERE s.id = ? AND (`+cond+`)`, append([]any{id}, args...)...).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "series not found")
-		return nil, false
-	}
+	found, err := canSeeSeries(r.Context(), a.db, currentUser(r), id)
 	if err != nil {
 		serverError(w, err)
+		return nil, false
+	}
+	if !found {
+		writeError(w, http.StatusNotFound, "series not found")
 		return nil, false
 	}
 	ref, err := a.store.Series(r.Context(), id)
@@ -355,15 +351,13 @@ func (a *requestsAPI) watchedList(w http.ResponseWriter, r *http.Request) {
 	out := []watchedJSON{}
 	now := time.Now().UTC()
 	for _, ws := range list {
-		cond, args := seriesVisible(currentUser(r))
-		var one int
-		err := a.db.QueryRowContext(r.Context(), `SELECT 1 FROM series s WHERE s.id = ? AND (`+cond+`)`, append([]any{ws.SeriesID}, args...)...).Scan(&one)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
+		found, err := canSeeSeries(r.Context(), a.db, currentUser(r), ws.SeriesID)
 		if err != nil {
 			serverError(w, err)
 			return
+		}
+		if !found {
+			continue
 		}
 		v, err := a.store.SeriesVolumes(r.Context(), ws.SeriesID)
 		if err != nil {

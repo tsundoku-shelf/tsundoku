@@ -298,16 +298,13 @@ func (a *libraryAPI) putSeriesRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	sv, sargs := seriesVisible(u)
-	var one int
-	err := a.db.QueryRowContext(r.Context(), `SELECT 1 FROM series s WHERE s.id = ? AND `+sv,
-		append([]any{id}, sargs...)...).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "series not found")
-		return
-	}
+	found, err := canSeeSeries(r.Context(), a.db, u, id)
 	if err != nil {
 		serverError(w, err)
+		return
+	}
+	if !found {
+		writeError(w, http.StatusNotFound, "series not found")
 		return
 	}
 	bv, bargs := bookVisible(u)

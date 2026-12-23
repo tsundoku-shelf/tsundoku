@@ -58,15 +58,12 @@ func conversionError(w http.ResponseWriter, err error) {
 
 // canSeeBook answers 404 and returns false if the book does not exist for the user.
 func (a *conversionsAPI) canSeeBook(w http.ResponseWriter, r *http.Request, id int64) bool {
-	cond, args := bookVisible(currentUser(r))
-	var n int
-	err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM books b WHERE b.id = ? AND (`+cond+`)`,
-		append([]any{id}, args...)...).Scan(&n)
+	found, err := canSeeBook(r.Context(), a.db, currentUser(r), id)
 	if err != nil {
 		serverError(w, err)
 		return false
 	}
-	if n == 0 {
+	if !found {
 		writeError(w, http.StatusNotFound, "book not found")
 		return false
 	}
