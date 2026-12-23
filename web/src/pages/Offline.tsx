@@ -11,7 +11,7 @@ import { readCachedProgress } from '../offline/cache'
 import { queuedProgress, flushProgress } from '../offline/progressQueue'
 import { cancelDownload, enqueueDownloads, removeAllOffline, removeOfflineBook, storageEstimate, useOffline } from '../offline/store'
 import { useOnline } from '../offline/useOnline'
-import { formatSize } from '../requests'
+import { formatSize } from '../api/requests'
 import { BackButton } from './BackButton'
 import '../components/offline.css'
 

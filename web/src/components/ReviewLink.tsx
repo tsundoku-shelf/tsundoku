@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { usePendingCount } from '../metadata'
+import { usePendingCount } from '../api/metadata'
 
 /** Link to the review queue of a library with the number of matches waiting for a decision. */
 export function ReviewLink({ libraryId, always = false }: { libraryId: number; always?: boolean }) {

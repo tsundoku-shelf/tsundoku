@@ -1,4 +1,4 @@
-import type { Hit } from '../../requests.ts'
+import type { Hit } from '../../api/requests.ts'
 
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 

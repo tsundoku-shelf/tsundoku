@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, dictionaryUsable, type DictionaryList, type DictionaryStatus } from '../api'
 import { ConfirmButton } from '../components/ConfirmButton'
-import { formatSize } from '../requests'
+import { formatSize } from '../api/requests'
 import { errorText } from '../lib/errors'
 import { LoadError } from '../components/LoadError'
 

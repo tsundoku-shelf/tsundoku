@@ -9,7 +9,7 @@ import { Select } from '../Select'
 import { Sheet } from '../Sheet'
 import { Summary } from '../Summary'
 import { Cover } from '../shelf/Cover'
-import { formatRelease, missingVolumesKey, requestsKey, watchedKey, type CreateSeriesResult, type Hit, type SeriesPreview, type SeriesVolume } from '../../requests'
+import { formatRelease, missingVolumesKey, requestsKey, watchedKey, type CreateSeriesResult, type Hit, type SeriesPreview, type SeriesVolume } from '../../api/requests'
 import { errorText } from '../../lib/errors'
 
 /** Most volumes of one request (the server's limit). */

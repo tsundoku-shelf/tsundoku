@@ -1,4 +1,4 @@
-import type { CategoryNode } from '../requests'
+import type { CategoryNode } from '../api/requests'
 
 export type Row = { node: CategoryNode; parent: CategoryNode | null }
 

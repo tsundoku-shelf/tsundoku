@@ -12,7 +12,7 @@ import { EditSheet } from '../components/metadata/EditSheet'
 import { CloseIcon, PencilIcon, SearchIcon } from '../components/icons'
 import { Cover } from '../components/shelf/Cover'
 import { useLoadMore } from '../components/useLoadMore'
-import { base, isScraper, reviewKey, useEntry, type Candidate, type ReviewItem } from '../metadata'
+import { base, isScraper, reviewKey, useEntry, type Candidate, type ReviewItem } from '../api/metadata'
 import { BackButton } from './BackButton'
 import { errorText } from '../lib/errors'
 

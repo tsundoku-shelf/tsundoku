@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '../../api'
-import { isMoving, missingVolumesKey, type MissingVolumes, type RequestKind } from '../../requests'
+import { isMoving, missingVolumesKey, type MissingVolumes, type RequestKind } from '../../api/requests'
 
 /** The missing volumes of one library or of all; asked again every 15 s while a requested volume is on the move. */
 export const missingVolumesQuery = (scope: { library?: number; kind?: RequestKind }) =>

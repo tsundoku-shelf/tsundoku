@@ -6,7 +6,7 @@ import { api, ApiError, type LoginResult } from '../api'
 import { useResetSession } from '../auth'
 import { isAndroidApp } from '../pwa/install'
 import { appActionUrl } from '../themes/appBar'
-import { autofillSupported, isCancelled, passkeyLogin, passkeysAvailable, passkeySecondFactor } from '../passkeys'
+import { autofillSupported, isCancelled, passkeyLogin, passkeysAvailable, passkeySecondFactor } from '../api/passkeys'
 import { AuthForm, AuthHead, AuthLayout, KeyIcon, PasswordInput } from './AuthLayout'
 import { errorText } from '../lib/errors'
 

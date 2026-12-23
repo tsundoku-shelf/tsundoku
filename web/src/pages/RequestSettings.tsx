@@ -27,7 +27,7 @@ import {
   type ProwlarrSettings,
   type RequestSettings as RequestSettingsData,
   type TestResult,
-} from '../requests'
+} from '../api/requests'
 import { errorText } from '../lib/errors'
 import { LoadError } from '../components/LoadError'
 

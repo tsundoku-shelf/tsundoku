@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api'
 import { useFocusTrap } from '../../lib/useFocusTrap'
-import { base, entryChanges, entryKey, useTargetJob, type Candidate, type MetadataEntry, type TargetType } from '../../metadata'
+import { base, entryChanges, entryKey, useTargetJob, type Candidate, type MetadataEntry, type TargetType } from '../../api/metadata'
 import { useBackClose } from '../useBackClose'
 
 /** What the edit sheet remembers about a chosen match. */

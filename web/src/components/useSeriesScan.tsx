@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type SeriesScanStatus } from '../api'
 import { errorText } from '../lib/errors'
-import { missingVolumesKey, volumesKey } from '../requests'
+import { missingVolumesKey, volumesKey } from '../api/requests'
 import { Spinner } from './busy'
 import { StatusNote } from './StatusNote'
 

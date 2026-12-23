@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { api } from './api'
-import i18n from './i18n'
-import { relativeTimeByUnit } from './lib/relativeTime'
+import { api } from '../api'
+import i18n from '../i18n'
+import { relativeTimeByUnit } from '../lib/relativeTime'
 
 /** What a series or a volume is, as far as the metadata API is concerned. */
 export type TargetType = 'series' | 'book'

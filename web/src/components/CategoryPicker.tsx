@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { chipsOf, flatten, full, ids, toggleRow } from './categoryTree'
-import type { CategoryNode } from '../requests'
+import type { CategoryNode } from '../api/requests'
 import './categorypicker.css'
 import { useBackClose } from './useBackClose'
 import { naturalHeight, POPUP_MARGIN, popupLeft, popupPlacement, usePopupPosition, type PopupPlacement } from '../lib/usePopupPosition'

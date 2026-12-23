@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { coverSrc } from '../../metadata'
+import { coverSrc } from '../../api/metadata'
 import { tiltOf, type ReadState } from './traces'
 
 /** Reading traces of a volume standing frontal: see shelf.css (.tr-*). */

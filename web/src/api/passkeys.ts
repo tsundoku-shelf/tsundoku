@@ -6,7 +6,7 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
-import { api, type LoginResult } from './api'
+import { api, type LoginResult } from '../api'
 
 /** Passkeys need a secure context: HTTPS, or http://localhost. */
 export function passkeysAvailable() {

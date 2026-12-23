@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
 import { errorText } from '../../lib/errors'
-import { missingVolumesKey, volumesKey } from '../../requests'
-import { volumesEditKey, type VolumesEdit, type VolumesSave } from '../../volumes'
+import { missingVolumesKey, volumesKey } from '../../api/requests'
+import { volumesEditKey, type VolumesEdit, type VolumesSave } from '../../api/volumes'
 import { VolumesSheet } from './VolumesSheet'
 
 /** Loads the volume list of a series for the editor and saves it. Librarians and admins only. */

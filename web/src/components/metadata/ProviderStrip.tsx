@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { providerName, relativeTime, type ProviderMatch } from '../../metadata'
+import { providerName, relativeTime, type ProviderMatch } from '../../api/metadata'
 import { Spinner } from '../busy'
 import { LinkIcon, RefreshIcon, SearchIcon } from '../icons'
 
