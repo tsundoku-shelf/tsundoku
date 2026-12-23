@@ -19,10 +19,10 @@ import (
 
 func (a *requestsAPI) volumeRoutes(r chi.Router) {
 	r.Get("/series/{id}/volumes-status", a.volumesStatus)
-	r.Get("/missing-volumes", a.missingVolumes)
 	r.Get("/home/volumes", a.homeVolumes)
 	r.Post("/series/{id}/request-missing", a.requestMissing)
 	staff := r.With(requireRole(auth.RoleLibrarian))
+	staff.Get("/missing-volumes", a.missingVolumes)
 	staff.Put("/series/{id}/watch", a.watch)
 	staff.Put("/series/{id}/complete", a.markComplete)
 	staff.Get("/requests/watched", a.watchedList)

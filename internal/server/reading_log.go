@@ -53,6 +53,22 @@ func recordProgress(ctx context.Context, ex execer, userID, bookID int64, prev *
 	return nil
 }
 
+// restoredProgress logs a state that PUT /progress/restore wrote. Back to not completed takes back the
+// finish that marking it read made. Back to completed after reading brings back the finish that marking it
+// unread removed, unless the book still has one. Never an hour: undoing is not reading.
+func restoredProgress(ctx context.Context, ex execer, userID int64, p progressState, at string) error {
+	if !p.Completed {
+		return undoFinish(ctx, ex, userID, p.BookID)
+	}
+	if p.Locator == "" { // only ever ticked as read
+		return nil
+	}
+	_, err := ex.ExecContext(ctx, `INSERT INTO reading_finishes (user_id, book_id, finished_at)
+		SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM reading_finishes WHERE user_id = ? AND book_id = ?)`,
+		userID, p.BookID, at, userID, p.BookID)
+	return err
+}
+
 // recordFinish adds a finish, unless the book was finished in the 7 days before: paging back from
 // the last page and forward again is one finish.
 func recordFinish(ctx context.Context, ex execer, userID, bookID int64, at string) error {

@@ -204,3 +204,60 @@ func TestHomeHiddenPreference(t *testing.T) {
 		t.Fatalf("cleared: %s", got)
 	}
 }
+
+func TestRestoreReadingLog(t *testing.T) {
+	ts, _, reader, _ := readerFixture(t)
+	check := func(step, want string) {
+		t.Helper()
+		if got := ts.queryString(t, logCounts); got != want {
+			t.Fatalf("%s: hours/finishes %s, want %s", step, got, want)
+		}
+	}
+	read := func(v string) {
+		t.Helper()
+		reader.mustDo("PUT", "/api/v1/books/1/read", `{"read":`+v+`}`, http.StatusOK)
+	}
+	restore := func(items string) {
+		t.Helper()
+		reader.mustDo("PUT", "/api/v1/progress/restore", `{"items":[`+items+`]}`, http.StatusNoContent)
+	}
+	const (
+		started = `{"book_id":1,"locator":"4","percent":0.4,"completed":false}`
+		done    = `{"book_id":1,"locator":"9","percent":1,"completed":true}`
+		none    = `{"book_id":1,"locator":"","percent":0,"completed":false}`
+		ticked  = `{"book_id":1,"locator":"","percent":1,"completed":true}`
+		hidden  = `{"book_id":4,"locator":"9","percent":1,"completed":true}`
+	)
+
+	// Mark read, then undo: the finish goes.
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"4","percent":0.4}`, http.StatusNoContent)
+	read("true")
+	check("marked", "1/1")
+	restore(started)
+	check("mark undone", "1/0")
+
+	// Finish, mark unread, then undo: the finish comes back, once.
+	reader.mustDo("PUT", "/api/v1/books/1/progress", `{"locator":"9","percent":1}`, http.StatusNoContent)
+	read("false")
+	check("unread", "1/0")
+	restore(done)
+	check("unread undone", "1/1")
+	restore(done)
+	check("restored twice", "1/1")
+
+	// Without a row before, or only ticked as read, nothing is added.
+	restore(none)
+	check("back to nothing", "1/0")
+	restore(ticked)
+	check("ticked", "1/0")
+
+	// A finish older than a day stays, and no second one is added.
+	exec(t, ts, `INSERT INTO reading_finishes (user_id, book_id, finished_at) SELECT user_id, 1, '2020-01-01 00:00:00' FROM reading_hours LIMIT 1`)
+	restore(started)
+	restore(done)
+	check("old finish", "1/1")
+
+	// A book the user may not see is not written and not logged.
+	restore(hidden)
+	check("hidden", "1/1")
+}

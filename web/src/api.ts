@@ -244,6 +244,8 @@ export type Series = {
   volume_colors?: string[]
   /** Titles of every volume ("" for none); shown on colour spines. Series lists only. */
   volume_titles?: string[]
+  /** The user's progress (0..1, 1 when completed) in every volume, in the same order; absent when all are 0. Series lists only. */
+  volume_progress?: number[]
   /** Version of the series picture (a wide image, banner.* / fanart.* or AniList), 0 or absent: none. Fetch it from /series/{id}/banner?v=<banner>. */
   banner?: number
   /** Where the picture comes from: "upload", "file", a provider ID, "generated" or "". */
@@ -397,9 +399,24 @@ export function markRead(bookId: number, read: boolean) {
   return api<{ percent: number; completed: boolean; locator: string; updated_at: string } | null>('PUT', `/books/${bookId}/read`, { read })
 }
 
-/** PUT /series/{id}/read: the same for every volume of the series the user can see; `changed` is how many volumes were touched. */
+/** The stored progress of one book; a book without any has locator "" and percent 0. */
+export type ProgressState = { book_id: number; locator: string; percent: number; completed: boolean }
+
+/** PUT /series/{id}/read: the same for every volume of the series the user can see; `changed` is how many volumes were touched,
+ * `previous` their state before. */
 export function markSeriesRead(seriesId: number, read: boolean) {
-  return api<{ changed: number }>('PUT', `/series/${seriesId}/read`, { read })
+  return api<{ changed: number; previous: ProgressState[] }>('PUT', `/series/${seriesId}/read`, { read })
+}
+
+/** GET /books/{id}/progress, as a state that can be restored. */
+export async function getProgressState(bookId: number): Promise<ProgressState> {
+  const p = await api<{ percent: number; completed: boolean; locator: string } | null>('GET', `/books/${bookId}/progress`)
+  return { book_id: bookId, locator: p?.locator ?? '', percent: p?.percent ?? 0, completed: p?.completed ?? false }
+}
+
+/** PUT /progress/restore: puts earlier states back (the undo of marking read or unread). */
+export function restoreProgress(items: ProgressState[]) {
+  return api('PUT', '/progress/restore', { items })
 }
 
 /** GET /dictionaries: one offline dictionary per language. */

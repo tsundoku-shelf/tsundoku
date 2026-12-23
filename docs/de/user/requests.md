@@ -69,7 +69,7 @@ Danach gehen die Bände denselben Weg wie jeder andere Request. Die Meldung „2
 
 ### Alle fehlenden Bände auf einmal
 
-Stelle in der **Bibliothek** (oder in einer einzelnen Bibliothek) den Schalter **Ansicht** auf **Lücken**. Du siehst jede Serie, bei der Bände fehlen oder angefragt, aber noch nicht im Regal sind, mit den fehlenden Nummern, zum Beispiel „3, 5–7, 12“.
+Für Bibliothekare und Admins: Stelle in der **Bibliothek** (oder in einer einzelnen Bibliothek) den Schalter **Ansicht** auf **Lücken**. Du siehst jede Serie, bei der Bände fehlen oder angefragt, aber noch nicht im Regal sind, mit den fehlenden Nummern, zum Beispiel „3, 5–7, 12“.
 
 - Sortiere nach **Titel**, **Die meisten fehlen** oder **Fast vollständig**. Der Schalter **Medientyp** gilt auch hier.
 - **Fehlende anfragen (n)** fragt alle fehlenden Bände dieser Serie an. Der Pfeil daneben öffnet die Bandliste: Dort fragst du Bände einzeln an oder siehst, wie weit ein Request ist.

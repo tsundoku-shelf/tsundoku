@@ -10,6 +10,7 @@ import { segStyle } from '../components/seg'
 import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { useQuickRead } from '../components/quickRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { MissingView } from '../components/missing/MissingView'
 import { missingVolumesQuery } from '../components/missing/query'
@@ -26,13 +27,14 @@ export default function LibraryView() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const id = Number(useParams().id)
+  // Librarians and admins: refresh the metadata, see the gaps.
   const canRefresh = atLeast(useAuth().data?.user?.role, 'librarian')
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const lib = libs.data?.find((l) => l.id === id)
   const search = useLibrarySearch()
   // The view is in the address, so Back returns from the authors to the shelf.
   const [params, setParams] = useSearchParams()
-  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? !!lib?.has_authors : (lib?.series_count ?? 0) > 0))
+  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? !!lib?.has_authors : canRefresh && (lib?.series_count ?? 0) > 0))
   const view = views.find((v) => v === params.get('view')) ?? 'shelf'
   const setView = (v: (typeof views)[number]) =>
     setParams((p) => {
@@ -46,7 +48,8 @@ export default function LibraryView() {
   const sort = useLibrarySort(id)
   // Wait for the saved order, so the shelves are not loaded twice.
   const q = useQuery({ ...libraryItemsQuery(id, sort.sort, sort.order), enabled: sort.ready })
-  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`)), [t, navigate])
+  const toggleRead = useQuickRead()
+  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`), true, toggleRead), [t, navigate, toggleRead])
   const retry = q.refetch
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
     () => [

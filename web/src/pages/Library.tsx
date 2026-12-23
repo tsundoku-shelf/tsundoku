@@ -2,9 +2,10 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { useAuth } from '../auth'
+import { atLeast, useAuth } from '../auth'
 import { api, type Library as Lib } from '../api'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
+import { useQuickRead } from '../components/quickRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { AuthorsView } from '../components/authors/AuthorsView'
 import { allAuthorsQuery } from '../components/authors/authors'
@@ -26,7 +27,8 @@ let lastFilter: 'all' | Lib['kind'] = 'all'
 /** The whole library as shelves: one row per library, filtered by kind. */
 export default function Library() {
   const { t } = useTranslation()
-  const admin = useAuth().data?.user?.role === 'admin'
+  const role = useAuth().data?.user?.role
+  const admin = role === 'admin'
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Lib[]>('GET', '/libraries') })
   const [filter, setFilterState] = useState(lastFilter)
   const setFilter = (k: 'all' | Lib['kind']) => setFilterState((lastFilter = k))
@@ -36,8 +38,9 @@ export default function Library() {
   // The view is in the address, so Back returns from the authors to the shelves.
   const [params, setParams] = useSearchParams()
   const hasAuthors = shown.some((l) => l.has_authors)
-  const hasSeries = shown.some((l) => l.series_count > 0)
-  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? hasAuthors : hasSeries))
+  // The gaps are for librarians and admins.
+  const hasGaps = atLeast(role, 'librarian') && shown.some((l) => l.series_count > 0)
+  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? hasAuthors : hasGaps))
   const view = views.find((v) => v === params.get('view')) ?? 'shelf'
   const setView = (v: (typeof views)[number]) =>
     setParams((p) => {
@@ -48,7 +51,8 @@ export default function Library() {
   const authors = useQuery({ ...allAuthorsQuery(filter === 'all' ? undefined : filter), enabled: view === 'authors' })
   const missing = useQuery({ ...missingVolumesQuery({ kind: filter === 'all' ? undefined : filter }), enabled: view === 'missing' })
   const navigate = useNavigate()
-  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`)), [t, navigate])
+  const toggleRead = useQuickRead()
+  const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`), true, toggleRead), [t, navigate, toggleRead])
   // One request pair per library, all of it: the shelves are virtualised, so every entry is there at once.
   const sort = useLibrarySort('all')
   const lists = useQueries({

@@ -14,6 +14,7 @@
   color: inherit; background: none; border: 0; border-radius: var(--account-menu-item-radius); box-shadow: none; cursor: pointer;
 }
 .menuitem svg { flex: none; color: var(--muted); }
+.menu-panel .menuitem > svg { width: 16px; height: 16px; }
 .menuitem:hover:not(:disabled, [aria-disabled='true']) { background: var(--menu-hover-bg); }
 .menuitem:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .menuitem:disabled, .menuitem[aria-disabled='true'] { opacity: 0.55; cursor: default; }

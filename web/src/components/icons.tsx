@@ -40,6 +40,12 @@ export const CheckIcon = () => (
     <path d="M7.5 12.5l3 3 6-6.5" />
   </Icon>
 )
+/** The empty counterpart of CheckIcon: not read. */
+export const CircleIcon = () => (
+  <Icon size={16}>
+    <circle cx="12" cy="12" r="9" />
+  </Icon>
+)
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6L6 18" />

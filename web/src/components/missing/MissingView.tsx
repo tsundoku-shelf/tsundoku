@@ -93,7 +93,6 @@ export function MissingView({ data, failed, onRetry, restoreKey }: { data?: Miss
   if (!data) return failed ? <LoadError onRetry={onRetry} /> : <div className="shelf-skeleton" aria-busy />
 
   const gaps = data.items.filter((s) => s.missing.length > 0).length
-  const pending = data.request_status === 'pending'
   return (
     <div className="mv">
       {items.length === 0 ? (
@@ -113,7 +112,7 @@ export function MissingView({ data, failed, onRetry, restoreKey }: { data?: Miss
           </div>
           <ul className="mv-list" ref={list}>
             {items.map((s) => (
-              <SeriesRow key={s.series_id} series={s} pending={pending} />
+              <SeriesRow key={s.series_id} series={s} />
             ))}
           </ul>
         </>
@@ -123,7 +122,7 @@ export function MissingView({ data, failed, onRetry, restoreKey }: { data?: Miss
   )
 }
 
-function SeriesRow({ series: s, pending }: { series: MissingSeries; pending: boolean }) {
+function SeriesRow({ series: s }: { series: MissingSeries }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const qc = useQueryClient()
@@ -192,7 +191,7 @@ function SeriesRow({ series: s, pending }: { series: MissingSeries; pending: boo
       </div>
       <p className="mv-status" role="status">
         {request.isError && <span className="error">{errorText(t, request.error)}</span>}
-        {done > 0 && <span className="ok">{t(pending ? 'req.vol.requestedDonePending' : 'req.vol.requestedDone', { count: done })}</span>}
+        {done > 0 && <span className="ok">{t('req.vol.requestedDone', { count: done })}</span>}
       </p>
       <div id={panel} hidden={!open}>
         {open && (
