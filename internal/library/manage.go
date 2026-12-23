@@ -204,15 +204,14 @@ func CleanFolder(p string) (string, bool) {
 	}
 	clean := filepath.Clean(p)
 	root := filepath.VolumeName(clean)
-	// A UNC share root is its volume name alone, and Rel finds no way to it from "share\".
-	if clean != root {
+	if clean != root { // a UNC share root is its volume name alone
 		root += string(filepath.Separator)
 	}
 	// Always true here. It pins the path below the root of its volume in a form code scanning understands.
-	if _, err := filepath.Rel(root, clean); err == nil {
-		return clean, true
+	if !strings.HasPrefix(clean, root) {
+		return "", false
 	}
-	return "", false
+	return clean, true
 }
 
 func pathsOverlap(a, b string) bool {
