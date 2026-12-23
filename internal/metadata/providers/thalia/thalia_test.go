@@ -368,7 +368,7 @@ func TestSearchBoxSets(t *testing.T) {
 	for _, name := range []string{
 		"One Piece Sammelschuber 2", "One Piece Schuber 3", "Batman Omnibus 1", "Attack on Titan Box 2", "Naruto Boxset 1",
 		"Naruto Box-Set 1", "One Piece Band 1–12", "Attack on Titan, Bände 26-30", "Attack on Titan Vol. 16-18",
-		"Saga Band 1 - 3", "Harry Potter Box (Harry Potter 1)",
+		"Saga Band 1 - 3", "Harry Potter Boxset (Harry Potter 1)",
 	} {
 		for _, media := range []metadata.MediaType{metadata.MediaBook, metadata.MediaManga} {
 			if c := searchOne(t, media, name, catManga, "Band 1"); c.Series != "" || c.SeriesIndex != nil {
@@ -376,8 +376,8 @@ func TestSearchBoxSets(t *testing.T) {
 			}
 		}
 	}
-	// Not a box set: a composer, and a number after the dash of a subtitle.
-	for _, name := range []string{"Schubert 1", "Saga Vol. 1 - 100 Tage"} {
+	// Not a box set: a composer, a number after the dash of a subtitle, a title that ends in "Box".
+	for _, name := range []string{"Schubert 1", "Saga Vol. 1 - 100 Tage", "Bird Box (Malorie 1)"} {
 		if c := searchOne(t, metadata.MediaComic, name, catComic, "Band 1"); c.Series == "" || c.SeriesIndex == nil {
 			t.Errorf("%s: %+v", name, c)
 		}
