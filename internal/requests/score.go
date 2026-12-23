@@ -1,6 +1,7 @@
 package requests
 
 import (
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -35,8 +36,8 @@ const MinScore = 50
 // below it, or one that has a NotAuto reason, can still be picked by hand.
 const AutoMinScore = 55
 
-// A book release with one of these formats and more than this is no single ebook (unless it says it holds
-// a collection or an illustrated edition).
+// A book release with an ebook format, or none named, and more than this is no single ebook (unless it says
+// it holds a collection or an illustrated edition).
 const maxEbookSize = 40 * mib
 
 // The weights. A perfect release reaches about 150 points; rejected releases have none.
@@ -172,8 +173,8 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 			return reject("the title does not match")
 		}
 		sc.add("title", wTitle*tc)
+		ac, _, authorHits := matchAuthor(words, authorW)
 		if len(authorW) > 0 {
-			ac := cover(authorW)
 			// A short title alone ("Dune") fits too many books; without the author it is not enough.
 			if ac == 0 && len(titleW) <= 2 && w.MediaType == metadata.MediaBook {
 				return reject("the author does not match")
@@ -184,6 +185,7 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 		for _, x := range append(append([]string{}, titleW...), authorW...) {
 			known[x] = true
 		}
+		maps.Copy(known, authorHits)
 		extra := 0.0
 		for _, x := range words {
 			if !known[x] && !noiseWord(x) {
@@ -296,7 +298,7 @@ func ScoreRelease(w Wanted, r Release, now time.Time) Score {
 	if r.Size > 0 {
 		sc.add("size", wSize)
 	}
-	if w.MediaType == metadata.MediaBook && bigEbook(sc.Format, r.Size, r.Title) {
+	if w.MediaType == metadata.MediaBook && bigEbook(sc.Format, r.Size, r.Title, pack) {
 		sc.add("large for an ebook", wBigEbook)
 		notAuto("too large for an ebook")
 	}

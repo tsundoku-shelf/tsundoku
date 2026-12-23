@@ -1,6 +1,7 @@
 package requests
 
 import (
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
@@ -162,6 +164,112 @@ func nameMatch(rel, want string) bool {
 	return rel == want || (len([]rune(want)) >= 4 && len([]rune(rel)) >= 4 && lev1(rel, want))
 }
 
+// The shortest folded forms that may stand for each other: a single word of a name, and a whole name
+// written together. And the most release words a name written apart may be spread over.
+const (
+	minFoldedWord = 4
+	minJoinedName = 6
+	maxNameRun    = 4
+)
+
+// joinName writes words together and folds the result again, for what meets at the seams.
+func joinName(folded []string) string { return library.FoldNameWord(strings.Join(folded, "")) }
+
+// rotations are the joined forms of the folded words, started at each of them ("natsu hyuuga" is also
+// "hyuuga natsu").
+func rotations(folded []string) []string {
+	out := make([]string, len(folded))
+	for i := range folded {
+		out[i] = joinName(slices.Concat(folded[i:], folded[:i]))
+	}
+	return out
+}
+
+// matchAuthor looks for the words of an author name in the words of a release name. cover is the share of
+// the name words found, surname whether the last one is among them, and hits are the release words that
+// belong to the name. A word also counts in another spelling ("Otomo", "Ootomo"), and the whole name counts
+// if a few adjacent words written together give it, in either order ("Natsu Hyuuga" for "Hyuganatsu").
+func matchAuthor(release, author []string) (cover float64, surname bool, hits map[string]bool) {
+	hits = map[string]bool{}
+	if len(author) == 0 {
+		return 0, false, hits
+	}
+	rel := make([]string, len(release))
+	for i, x := range release {
+		rel[i] = library.FoldNameWord(x)
+	}
+	want := make([]string, len(author))
+	found := 0
+	for ai, a := range author {
+		want[ai] = library.FoldNameWord(a)
+		long := utf8.RuneCountInString(want[ai]) >= minFoldedWord
+		hit := false
+		for i, x := range release {
+			if nameMatch(x, a) || long && rel[i] == want[ai] {
+				hit = true
+				hits[x] = true
+			}
+		}
+		if hit {
+			found++
+			if ai == len(author)-1 {
+				surname = true
+			}
+		}
+	}
+	cover = float64(found) / float64(len(author))
+
+	names := rotations(want)
+	for i := range rel {
+		for j := i + 1; j <= len(rel) && j-i <= maxNameRun; j++ {
+			for _, joined := range rotations(rel[i:j]) {
+				if utf8.RuneCountInString(joined) >= minJoinedName && slices.Contains(names, joined) {
+					cover, surname = 1, true
+					for _, x := range release[i:j] {
+						hits[x] = true
+					}
+					break
+				}
+			}
+		}
+	}
+	return cover, surname, hits
+}
+
+// withoutAuthor is a search query without the words of the wanted author, in whatever spelling they are
+// typed; words of the wanted title or series stay. "" if there is nothing else to ask: the query names no
+// author word, or nothing but the author.
+func withoutAuthor(q string, w Wanted) string {
+	var tokens []string
+	fields := strings.Fields(q)
+	for _, f := range fields {
+		tokens = append(tokens, fold(f)...)
+	}
+	_, _, hits := matchAuthor(tokens, fold(firstAuthor(w.Author)))
+	wanted := map[string]bool{}
+	for _, x := range append(fold(w.Title), fold(w.Series)...) {
+		wanted[x] = true
+	}
+	var kept []string
+	removed, content := false, false
+	for _, f := range fields {
+		ts := fold(f)
+		if len(ts) == 0 {
+			continue // a lone dash or the like
+		}
+		if !slices.ContainsFunc(ts, func(x string) bool { return !hits[x] || wanted[x] }) {
+			removed = true
+			continue
+		}
+		kept = append(kept, f)
+		content = content || slices.ContainsFunc(ts, func(x string) bool { return wanted[x] && !stopWords[x] || !noiseWord(x) })
+	}
+	if !removed || !content {
+		return ""
+	}
+	return strings.Join(kept, " ")
+}
+
 func matchBook(w Wanted, releaseTitle string) bookMatch {
 	var m bookMatch
 	tt := fold(wantedTitle(w.Title))
@@ -206,23 +314,9 @@ func matchBook(w Wanted, releaseTitle string) bookMatch {
 	m.hasAuthor = len(authorT) > 0
 	m.surname = !m.hasAuthor
 	if m.hasAuthor {
-		found := 0
-		for ai, a := range authorT {
-			hit := false
-			for _, x := range rt {
-				if nameMatch(x, a) {
-					hit = true
-					known[x] = true
-				}
-			}
-			if hit {
-				found++
-				if ai == len(authorT)-1 {
-					m.surname = true
-				}
-			}
-		}
-		m.authorCover = float64(found) / float64(len(authorT))
+		cover, surname, hits := matchAuthor(rt, authorT)
+		m.authorCover, m.surname = cover, surname
+		maps.Copy(known, hits)
 	}
 
 	// Series name as a run.
@@ -295,10 +389,11 @@ func matchBook(w Wanted, releaseTitle string) bookMatch {
 var (
 	reBookVol = regexp.MustCompile(`(?i)(?:\bband|\bbd\.?|\bbook|\bbuch|\bteil|\bfolge|\bpart|\bnr\.?|\bvol(?:ume)?s?\.?|\btome|#)[\s._]*0*(\d{1,3}(?:\.\d)?)\b`)
 	// A number with a leading zero between separators ("Cryptos.02.-.Canvas", "Olympus 03 - ..."), a number
-	// at the start followed by a dash or dot ("02 - Title.epub"), and a number before a dash that follows text.
+	// at the start followed by a dash or dot ("02 - Title.epub"), and a number before a dash (or several,
+	// "Title 1 -- Author") that follows text.
 	reBarePad   = regexp.MustCompile(`(?:^|[\s._\[(])(0\d(?:\.\d)?)(?:$|[\s._\])-])`)
 	reBareStart = regexp.MustCompile(`^\s*0*(\d{1,3}(?:\.\d)?)\s*[-–.]\s*\pL`)
-	reBareDash  = regexp.MustCompile(`[\s._]0*(\d{1,2}(?:\.\d)?)[\s._]*-[\s._]*\pL`)
+	reBareDash  = regexp.MustCompile(`[\s._]0*(\d{1,2}(?:\.\d)?)[\s._]*-+[\s._]*\pL`)
 )
 
 // detectBookVolumes reads the volume numbers of a book release name. Numbers that are part of the wanted
@@ -663,11 +758,17 @@ func scoreBookText(sc *Score, w Wanted, r Release, notAuto func(string)) string 
 
 var reCollection = regexp.MustCompile(`(?i)\b(illustrated|illustriert|collection|omnibus|complete|box ?set|gesamtausgabe|sammlung|bundle|anthology|trilogy|trilogie)\b`)
 
-// bigEbook tells whether a release of an ebook format is too large for one book.
-func bigEbook(format string, size int64, title string) bool {
+// bigEbook tells whether a release of an ebook format is too large for one book. So is one that names no
+// format at all, unless it is a pack of several volumes.
+func bigEbook(format string, size int64, title string, pack bool) bool {
 	switch format {
+	case "":
+		if pack {
+			return false
+		}
 	case "epub", "azw3", "mobi":
-		return size > maxEbookSize && !reCollection.MatchString(title) && !collectedName(title)
+	default:
+		return false
 	}
-	return false
+	return size > maxEbookSize && !reCollection.MatchString(title) && !collectedName(title)
 }

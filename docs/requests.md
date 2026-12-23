@@ -233,8 +233,10 @@ then `title`. Hits are merged by GUID. The worker stops at the first query that 
 (a pack that only holds the wanted volume does not stop it; the pack is taken when no query gives the volume alone);
 the manual list (`GET /requests/{id}/releases`) runs all of them.
 With `?q=` (trimmed, at most 200 characters; staff only like the rest of the endpoint) the manual list asks
-Prowlarr with exactly that query (same categories) and only once, and scores the results against the request
-as usual. The response carries `query`, the first generated query, which the release sheet prefills in its
+Prowlarr with exactly that query (same categories) and scores the results against the request as usual. If
+none of them is acceptable (all rejected, or none found) and the query names words of the first author besides
+others, Prowlarr is asked a second time without the author words (in any spelling the matching rules accept;
+words of the title or series stay), and both answers are merged. The response carries `query`, the first generated query, which the release sheet prefills in its
 search field. Grabbing from a custom search uses the normal manual grab. The sheet lists rejected releases in
 a collapsed "Rejected" group; they can be picked, too.
 
@@ -286,11 +288,13 @@ still listed and can be picked by hand; hard rejections (`rejected`) stay hidden
   short title ("Children of Dune"), or only part of the words: not automatic. Below 75 % of the content words
   the release is rejected.
 - **Author**: the surname must be in the release (one letter off is fine for names of four letters or more,
-  so Mark/Marc; word order and hyphens do not matter). Without it: not automatic. A short title with no
-  author word at all is rejected.
+  so Mark/Marc; word order and hyphens do not matter). Spelling variants of four letters or more count
+  (Otomo/Ootomo, Yuki/Yuuki), and so does the whole name written together or apart, in either order, within
+  four adjacent words (Hyuganatsu/Natsu Hyuuga; six letters or more, no typos). Without it: not automatic.
+  A short title with no author word at all is rejected.
 - **Volume** (books with a volume): markers `Band`, `Bd.`, `Book`, `Buch`, `Vol`, `Teil`, `Folge`, `Part`,
   `Nr.`, `#`, a number with a leading zero (`Cryptos.02.-.Canvas`, `03 - Title`) or a number before a
-  dash, and a bare number directly after the title or series name (`Das NEINhorn 2`; not a year, not before
+  dash (or several: `Title 1 -- Author`), and a bare number directly after the title or series name (`Das NEINhorn 2`; not a year, not before
   `Auflage` or `Edition`). Another number: rejected. Fractions (4.5) need exact numbers; a range does not
   stand for them. "Complete" without a number is not automatic ("no volume number"). No number: automatic only when the request has its own volume title
   (different from the series name) and the release has it whole; otherwise "no volume number" (not automatic). A release that names the series
@@ -302,8 +306,9 @@ still listed and can be picked by hand; hard rejections (`rejected`) stay hidden
   (the whole series is asked for). With one, box set, Schuber, Gesamtausgabe, complete or ultimate
   collection and bundle do not count when an explicit range holds the volume (an ordinary pack); omnibus,
   Gesamtband, Doppelband, compendium and "3-in-1" renumber the volumes and always count.
-- **Size**: EPUB, AZW3 and MOBI over 40 MB: -40 and not automatic, unless the name says illustrated,
-  collection, omnibus, complete and the like.
+- **Size**: EPUB, AZW3, MOBI and releases naming no format over 40 MB: -40 and not automatic, unless the
+  name says illustrated, collection, omnibus, complete and the like; without a format, a pack of several
+  volumes is exempt too. PDF is exempt.
 - **Minimum**: the list recommends releases from `MinScore` (50) up, the worker grabs only from
   `AutoMinScore` (55) up and only releases without a `not_auto` reason.
 - **One release, one request**: the worker skips a release that another request holds (downloading,
