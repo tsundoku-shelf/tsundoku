@@ -146,7 +146,7 @@ func underRoot(roots []string, p string) (root, rel string, ok bool) {
 // inStarts reports whether a folder is one of those a series scan walks.
 func inStarts(starts []scanStart, folder string) bool {
 	return slices.ContainsFunc(starts, func(st scanStart) bool {
-		return folder == st.dir || (st.recursive && strings.HasPrefix(folder, st.dir+string(filepath.Separator)))
+		return folder == st.dir || (st.recursive && strings.HasPrefix(folder, withSeparator(st.dir)))
 	})
 }
 

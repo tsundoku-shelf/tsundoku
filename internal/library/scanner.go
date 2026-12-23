@@ -278,7 +278,7 @@ func (r *scanRun) prepare(ctx context.Context, roots []string) error {
 		if len(entries) == 0 {
 			// An empty mount point looks exactly like an unmounted drive. Refuse to delete
 			// everything; an intentionally emptied library can be removed instead.
-			prefix := root + string(filepath.Separator)
+			prefix := withSeparator(root)
 			for p := range r.existing {
 				if strings.HasPrefix(p, prefix) {
 					return fmt.Errorf("%w: %s is empty", ErrLibraryUnavailable, root)

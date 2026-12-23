@@ -228,8 +228,17 @@ func CleanFolder(p string) (string, bool) {
 }
 
 func pathsOverlap(a, b string) bool {
-	a, b = filepath.Clean(a)+string(filepath.Separator), filepath.Clean(b)+string(filepath.Separator)
+	a, b = withSeparator(filepath.Clean(a)), withSeparator(filepath.Clean(b))
 	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
+}
+
+// withSeparator ends a folder with a separator, to be used as a prefix of what lies below it. The root of
+// a file system ("/", "C:\") has one already, and a second one would match nothing.
+func withSeparator(dir string) string {
+	if strings.HasSuffix(dir, string(filepath.Separator)) {
+		return dir
+	}
+	return dir + string(filepath.Separator)
 }
 
 // setPaths replaces the folders of a library; libraries.root_path follows the first one.
