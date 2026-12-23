@@ -14,10 +14,19 @@ Wähle **Bibliothek**, um alle deine Bibliotheken als Regale zu sehen, eine Reih
 
 ![Das Regal](../../screenshots/shelf-paper.png)
 
-- Serien stehen als Bündel von Buchrücken im Regal, einzelne Bände stehen mit dem Cover nach vorn. Ein kleines Etikett unter einem Eintrag zeigt, ob er neu, angefangen oder gelesen ist.
+- Serien stehen als Bündel von Buchrücken im Regal, einzelne Bände stehen mit dem Cover nach vorn. Ein kleines Etikett unter einem Eintrag trägt den Autor, die Bandnummer oder die Zahl der Bände; damit markierst du den Eintrag auch als gelesen (siehe [Als gelesen markieren](#als-gelesen-markieren)). Ein Lesezeichenband zeigt ein Buch, das du gerade liest, auch einen Band in einem Serienbündel.
 - Hast du Bibliotheken mehrerer Arten, grenzt der Schalter **Medientyp** (**Alle**, **Bücher**, **Manga**, **Comics**) die Regale ein.
 - Der Schalter **Ansicht** wechselt zwischen **Regal** und **Autoren** (wenn es Autoren gibt), sowohl auf dieser Seite als auch in einer einzelnen Bibliothek. Auf dieser Seite listet die Ansicht **Autoren** die Autoren aller deiner Bibliotheken, jeden einmal mit zusammengezählten Zahlen, und folgt dem Schalter **Medientyp**.
 - Die Ansicht **Autoren** listet die Autoren mit einem Buchstabenregister (**Zu einem Buchstaben springen**). Wähle einen Autor für eine Seite mit Porträt, Biografie und allen seinen Werken in deinen Bibliotheken.
+
+## Als gelesen markieren
+
+Tippe auf das Etikett unter einem Eintrag, um ihn als gelesen zu markieren; tippe noch einmal, um ihn als ungelesen zu markieren. Der Ring vor dem Text ist leer, solange der Eintrag ungelesen oder nur teilweise gelesen ist, und zeigt einen Haken, sobald er gelesen ist.
+
+- Unter einem Einzelband oder One-Shot markiert das Etikett dieses Buch, unter einem Serienbündel **alle** Bände der Serie (eine teilweise gelesene Serie wird gelesen), auf einer Serienseite diesen Band.
+- Die Serienseite hat den Schalter außerdem neben „x von y gelesen“ für die ganze Serie, und in der Listenansicht steht er in jeder Zeile.
+- Nach jedem Tippen erscheint für ein paar Sekunden eine Meldung mit **Rückgängig**. Damit stellst du den vorherigen Zustand wieder her, samt der Stellen, an denen du aufgehört hast. Ohne das verwirft „ungelesen“ deinen Fortschritt. Solange der Mauszeiger darauf steht, bleibt die Meldung stehen.
+- Suchtreffer haben keinen Schalter.
 
 ## Sortieren
 
@@ -38,9 +47,9 @@ Einträge ohne Wert (ohne Autor, nie gelesen, ohne Jahr) stehen immer am Ende. D
 Wähle eine Serie, um ihre Seite zu öffnen.
 
 - Der Kopf zeigt Cover, Titel, Autoren und wie viele Bände du gelesen hast, dazu einen Hauptknopf: **Mit dem Lesen beginnen**, **Weiterlesen** oder **Nochmal lesen**.
-- Darunter stehen die Bände auf Regalbrettern mit ihrer Bandnummer. Ein Fortschrittsbalken markiert den Band, den du gerade liest, ein Haken die gelesenen. **Ansicht** wechselt zwischen **Regal** und **Liste**.
+- Darunter stehen die Bände auf Regalbrettern mit ihrer Bandnummer. Ein Fortschrittsbalken markiert den Band, den du gerade liest, ein Haken im Etikett die gelesenen. **Ansicht** wechselt zwischen **Regal** und **Liste**.
 - Lange Serien sind in Bereiche wie „Bände 1–20“ unterteilt; **Weitere Bände** zeigt den Rest.
-- Das Menü „⋯“ enthält **Alle als gelesen markieren** und **Alle als ungelesen markieren**. Letzteres fragt vorher nach, denn es verwirft den Lesefortschritt aller Bände.
+- Das Menü „⋯“ enthält **Alle als gelesen markieren** (solange etwas ungelesen ist) und **Alle als ungelesen markieren** (sobald etwas angefangen ist); eine teilweise gelesene Serie bietet also beides. Letzteres fragt vorher nach, denn es verwirft den Lesefortschritt aller Bände.
 - Hat die Serie Lücken, zeigt der Kopf, wie viele Bände du hast, und ein Knopf fragt die fehlenden an. Siehe [Requests](requests.md).
 
 ![Eine Serienseite](../../screenshots/series-paper.png)

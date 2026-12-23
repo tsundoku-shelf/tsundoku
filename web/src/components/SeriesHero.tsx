@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { Book, Series } from '../api'
 import { AuthorLink } from './authors/AuthorLink'
 import { HeadCard, HeadProgress } from './HeadCard'
+import type { ReadToggleProps } from './quickRead'
+import { ReadRing } from './ReadRing'
 import { Cover } from './shelf/Cover'
 
 /**
@@ -31,7 +33,7 @@ export function SeriesBanner({ series }: { series: Series }) {
  * Header of a series page: cover, title, author, summary and chips on top; below, attached to the same card, the
  * toolbar with the reading progress, the state of the shelf (`shelf`) and the actions (`actions`).
  */
-export function SeriesHero({ series, books, read, back, shelf, actions }: { series: Series; books?: Book[]; read: number; back: ReactNode; shelf?: ReactNode; actions: ReactNode }) {
+export function SeriesHero({ series, books, read, toggle, back, shelf, actions }: { series: Series; books?: Book[]; read: number; /** Marks the whole series read or unread, next to the progress. */ toggle?: ReadToggleProps; back: ReactNode; shelf?: ReactNode; actions: ReactNode }) {
   const { t } = useTranslation()
   const total = books?.length ?? 0
   const percent = total > 0 ? Math.round((read / total) * 100) : 0
@@ -78,7 +80,16 @@ export function SeriesHero({ series, books, read, back, shelf, actions }: { seri
       }
       bar={
         <>
-          {total > 0 && <HeadProgress text={t('library.heroRead', { read, total })} value={`${percent} %`} percent={percent} label={t('library.heroRead', { read, total })} />}
+          {total > 0 && (
+            <div className="head-read">
+              {toggle && (
+                <button type="button" className="btn icon head-toggle" aria-pressed={toggle.read} aria-label={toggle.label} title={toggle.hint ?? toggle.label} onClick={toggle.onToggle}>
+                  <ReadRing read={toggle.read} />
+                </button>
+              )}
+              <HeadProgress text={t('library.heroRead', { read, total })} value={`${percent} %`} percent={percent} label={t('library.heroRead', { read, total })} />
+            </div>
+          )}
           {total > 0 && shelf && <span className="head-div" aria-hidden="true" />}
           {shelf}
           <div className="head-actions">{actions}</div>
