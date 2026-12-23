@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/db"
@@ -64,4 +65,42 @@ func TestRowsEndingEarlyAreAnError(t *testing.T) {
 			t.Errorf("err %v, wrote %v", err, f.wrote)
 		}
 	})
+}
+
+// unreadableWatch answers the question whether a series is watched with something that is not a number.
+type unreadableWatch struct{ *sql.DB }
+
+func (u unreadableWatch) QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+	if strings.Contains(q, "series_watch") {
+		return u.DB.QueryContext(ctx, `SELECT 'x'`)
+	}
+	return u.DB.QueryContext(ctx, q, args...)
+}
+
+func TestRepairLeavesASeriesThatMayBeWatched(t *testing.T) {
+	conn, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	for _, q := range []string{
+		`INSERT INTO libraries (id, name, root_path, kind) VALUES (1, 'Books', '/books', 'book')`,
+		`INSERT INTO series (id, library_id, title, sort_title, scan_key) VALUES (1, 1, 'Angie Thomas', 'angie thomas', 'k')`,
+		`INSERT INTO books (id, library_id, series_id, title, path, format, size_bytes)
+		 VALUES (1, 1, 1, 'T', '/books/t.epub', 'epub', 1)`,
+		`INSERT INTO authors (id, name) VALUES (1, 'Angie Thomas')`,
+		`INSERT INTO book_authors (book_id, author_id) VALUES (1, 1)`,
+	} {
+		if _, err := conn.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	books, removed, err := RepairAuthorSeries(context.Background(), unreadableWatch{conn}, "", 1)
+	if err == nil || books != 0 || removed != 0 {
+		t.Errorf("books %d, removed %d, err %v", books, removed, err)
+	}
+	var n int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM books WHERE series_id = 1`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("books of the series: %d, %v", n, err)
+	}
 }
