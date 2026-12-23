@@ -8,6 +8,8 @@ import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../c
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { AuthorsView } from '../components/authors/AuthorsView'
 import { allAuthorsQuery } from '../components/authors/authors'
+import { MissingView } from '../components/missing/MissingView'
+import { missingVolumesQuery } from '../components/missing/query'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { segStyle } from '../components/seg'
 import { LibrarySort } from '../components/LibrarySort'
@@ -34,15 +36,17 @@ export default function Library() {
   // The view is in the address, so Back returns from the authors to the shelves.
   const [params, setParams] = useSearchParams()
   const hasAuthors = shown.some((l) => l.has_authors)
-  const view = params.get('view') === 'authors' && hasAuthors ? 'authors' : 'shelf'
-  const views = ['shelf', 'authors'] as const
+  const hasSeries = shown.some((l) => l.series_count > 0)
+  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? hasAuthors : hasSeries))
+  const view = views.find((v) => v === params.get('view')) ?? 'shelf'
   const setView = (v: (typeof views)[number]) =>
     setParams((p) => {
-      if (v === 'authors') p.set('view', 'authors')
-      else p.delete('view')
+      if (v === 'shelf') p.delete('view')
+      else p.set('view', v)
       return p
     })
   const authors = useQuery({ ...allAuthorsQuery(filter === 'all' ? undefined : filter), enabled: view === 'authors' })
+  const missing = useQuery({ ...missingVolumesQuery({ kind: filter === 'all' ? undefined : filter }), enabled: view === 'missing' })
   const navigate = useNavigate()
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`)), [t, navigate])
   // One request pair per library, all of it: the shelves are virtualised, so every entry is there at once.
@@ -83,9 +87,9 @@ export default function Library() {
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={t('search.placeholder')} />
         {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={sort.set} />}
-        {(kinds.length > 1 || hasAuthors) && (
+        {(kinds.length > 1 || views.length > 1) && (
           <div className="page-actions">
-            {hasAuthors && (
+            {views.length > 1 && (
               <div className="seg" style={segStyle(views.length, views.indexOf(view))} role="group" aria-label={t('library.view.label')}>
                 {views.map((v) => (
                   <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
@@ -125,6 +129,10 @@ export default function Library() {
       ) : view === 'authors' ? (
         <Fade id="authors">
           <AuthorsView authors={authors.data} failed={authors.isError} restoreKey={`/library?view=authors&kind=${filter}`} />
+        </Fade>
+      ) : view === 'missing' ? (
+        <Fade id="missing">
+          <MissingView data={missing.data} failed={missing.isError} onRetry={() => void missing.refetch()} restoreKey={`/library?view=missing&kind=${filter}`} />
         </Fade>
       ) : (
         <Fade id="shelves">
