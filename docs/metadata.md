@@ -338,6 +338,10 @@ the product page (`ld+json` Book plus the details table). Only books and e-books
   title and first author are searched and the candidates carry no ISBN.
 - Blocked pages (no schema.org Book, no result markers, HTTP 403) pause the provider for an hour and
   are not cached.
+- Thalia blocks some networks altogether (seen from a US data centre on 2026-12-23: HTTP 403 "Zugriff geblockt"
+  for every page), so the provider may not work on a hosted server. The manga and comic rules follow titles
+  seen in search engines and have not been checked against live result pages.
+- Series pages (`/reihe/...`) exist but are not read.
 
 ## Bücherserien.de
 

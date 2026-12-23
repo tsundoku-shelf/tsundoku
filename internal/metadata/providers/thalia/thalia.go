@@ -11,7 +11,7 @@
 // ("A1074644331:9783551559227") and GetBook may then fill ISBN, date, publisher and pages as well.
 //
 // Series come from the title ("Harry Potter und der Stein der Weisen (Harry Potter 1)") and the "Band 1"
-// badge of the search results; the shop has no page for a series. Volumes of manga and comics are titled
+// badge of the search results; the shop's series pages (/reihe/...) are not read. Volumes of manga and comics are titled
 // "One Piece 107" or "Attack on Titan Bd. 5", so for them (the category says Comic or Manga, or the
 // library is one of those) the number at the end of the title, else the badge, gives the series and the
 // position. A product page does not say which kind it is, so GetBook only reads "(Series N)".
