@@ -7,6 +7,7 @@
 // next spread, plus a spare for the back of a curling sheet. Turning a page only re-points the
 // slot that fell out of the window (usually just a scroll inside an already loaded iframe).
 // Slot s shows virtual spread index i when i % 3 === s; the page turner is given the same indices.
+import { visibleSpan } from '../scrolled'
 import { COVER_ID } from './open'
 import { HintRun, type HintConfig } from './hints'
 import { passageAt, startsWithin, textRects, visiblePoint, type Extent } from '../marks/passage'
@@ -167,6 +168,7 @@ export class BookController {
   private destroyed = false
   private syncTimer = 0
   private listeners = new Set<() => void>()
+  private fractionListeners = new Set<(fraction: number) => void>()
   private _version = 0
   private _info: Info = EMPTY_INFO
   private bpmCache = new Map<number, number>()
@@ -234,6 +236,40 @@ export class BookController {
   get info() {
     return this._info
   }
+  /** Scroll mode: the position on every scroll event; `info` only follows when the scrolling rests. */
+  onScrollFraction = (fn: (fraction: number) => void) => {
+    this.fractionListeners.add(fn)
+    return () => void this.fractionListeners.delete(fn)
+  }
+  /** Whether the paginator shows section `index`: while another one loads it has the new index but not yet its layout. */
+  private shows(s: Slot, index: number) {
+    const c = this.contentsOf(s)[0]
+    return !!c && c.index === index && s.overlay?.doc === c.doc
+  }
+
+  /**
+   * Progress of the book at the end of what is visible, when section `index` of the current slot starts at `fraction`.
+   * A paged relocation brings the share of one page; a scrolled one does not, so the paginator is asked.
+   */
+  private endFraction(index: number, fraction: number, pageSize = 0) {
+    const s = this.cur
+    if (this.geo?.mode === 'scroll' && this.shows(s, index)) {
+      const view = s.el.viewSize
+      if (view > 0) [fraction, pageSize] = visibleSpan(fraction * view, s.el.size, view)
+    }
+    return Math.min(1, this.sectionProgress.getProgress(index, fraction, pageSize).fraction)
+  }
+
+  /** The same number `compute` gets from a relocation, read from the paginator itself. */
+  private onScroll(s: Slot) {
+    if (!this.fractionListeners.size || s !== this.cur || this.geo?.mode !== 'scroll') return
+    const c = this.contentsOf(s)[0]
+    if (!c || !this.shows(s, c.index)) return
+    const view = s.el.viewSize
+    if (!(view > 0)) return
+    const fraction = this.endFraction(c.index, s.el.start / view)
+    this.fractionListeners.forEach((f) => f(fraction))
+  }
 
   // ---- setup ----
   private get sections(): Section[] {
@@ -267,6 +303,7 @@ export class BookController {
   private wire(s: Slot) {
     const el = s.el
     this.wireChapterEdge(el)
+    el.addEventListener('scroll', () => this.onScroll(s))
     el.addEventListener('relocate', (e) => this.onRelocate(s, (e as CustomEvent<RelocateDetail>).detail))
     el.addEventListener('load', (e) => this.onLoad(s, (e as CustomEvent<{ doc: Document; index: number }>).detail))
     el.addEventListener('create-overlayer', (e) => {
@@ -1006,7 +1043,7 @@ export class BookController {
 
   private compute(d: RelocateDetail): Info {
     const { sizeTotal } = this.sectionProgress
-    const end = this.sectionProgress.getProgress(d.index, d.fraction ?? 0, d.size ?? 0).fraction
+    const end = this.endFraction(d.index, d.fraction ?? 0, d.size ?? 0)
     const start = this.startFraction(d)
     const cols = this.geo?.mode === 'pages' ? this.geo.cols : 1
     const bpp = this.bytesPerPage()
@@ -1025,7 +1062,7 @@ export class BookController {
       ready: true,
       chapter: item?.label?.trim() || null,
       chapterId: item?.id ?? null,
-      fraction: Math.min(1, end),
+      fraction: end,
       page,
       pageEnd: totalPages ? Math.min(totalPages, page + cols - 1) : 0,
       totalPages,

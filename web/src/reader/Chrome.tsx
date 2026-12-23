@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { IconBack, IconClose, IconSliders } from './icons'
+import { canFullscreen, toggleFullscreen, useFullscreen } from './fullscreen'
+import { IconBack, IconClose, IconFullscreen, IconFullscreenExit, IconSliders } from './icons'
 import { useBackClose } from '../components/useBackClose'
+import { useTranslation } from 'react-i18next'
 
 const EASE = [0.2, 0.8, 0.2, 1] as const
 
@@ -37,6 +39,9 @@ export type ChromeProps = {
  * theme (CSS in reader.css), colours from the paper the engine paints (data-dark on .reader).
  */
 export function Chrome(p: ChromeProps) {
+  const { t } = useTranslation()
+  const full = useFullscreen()
+  const fullLabel = t(full ? 'reader.fullscreenExit' : 'reader.fullscreen')
   useBackClose(!!(p.visible && p.settingsOpen && p.panel), p.onSettings)
   return (
     <>
@@ -51,6 +56,12 @@ export function Chrome(p: ChromeProps) {
           {p.subtitle && <span className="rd-title-sub">{p.subtitle}</span>}
         </div>
         {p.actions}
+        {canFullscreen() && (
+          // No aria-pressed: the label already says what the button does.
+          <button type="button" className="btn icon rd-ib" aria-label={fullLabel} title={fullLabel} data-on={full} onClick={toggleFullscreen}>
+            {full ? <IconFullscreenExit /> : <IconFullscreen />}
+          </button>
+        )}
         {!p.hideSettings && (
           <button
             type="button"

@@ -22,10 +22,20 @@ A fixed-layout EPUB cannot be read in the browser yet. The reader then offers **
 
 While you read, the bars are hidden. Tap or click the **middle** of the page, or press `M`, to show or hide them. On a phone the bars also hide when you turn a page.
 
-- **Top bar**: back (**Close the reader**), the title with the chapter or page, and **Display settings**. The ribbon sets a **bookmark**, the pencil adds a **note**. In books and PDFs the bar also has **Contents** and **Search in book**, in comics on a wide screen **Bookmarks and notes**.
+- **Top bar**: back (**Close the reader**), the title with the chapter or page, and **Display settings**. The ribbon sets a **bookmark**, the pencil adds a **note**. The corner brackets switch to [full screen](#full-screen). In books and PDFs the bar also has **Contents** and **Search in book**, in comics on a wide screen **Bookmarks and notes**.
 - **Bottom bar, books**: the progress track with chapter ticks. Drag it to jump through the book. You also see the page, the percentage and the time left in the chapter and in the book (estimates that get better as you read).
 - **Bottom bar, comics and manga**: the reading direction, a strip of page thumbnails and the progress track.
 - **On a phone** the bottom bar has a toolbar: **Contents**, **Search** and **Display** for books, **Bookmarks**, **Pages** and **View** for comics. Dragging the track shows a bubble with the page and chapter, or a thumbnail of the page you would land on.
+
+## Full screen
+
+The button with the corner brackets in the top bar, or `F`, hides the browser and system bars around the reader. The choice is remembered: the next book you open goes full screen too. Leave it with the button, with `Esc`, or on Android by swiping from the edge or with the back button. Leaving with `Esc` or a system gesture does not change what is remembered.
+
+There is no such button on an iPhone, because Safari does not allow full screen there. Add Tsundoku to the home screen to at least lose the browser bars.
+
+## Scrolled reading
+
+In books with the **Scroll** view and in webtoons (vertical), a slim bar below the text or pages fills as you scroll. It never covers the content. In books it shows the percentage or the time left, as set in **Status line**; **Off** hides it. See [Reader settings](reader-settings.md#books).
 
 ## Turning pages
 
@@ -50,6 +60,7 @@ For right-to-left reading (manga) the sides swap: tap the left side for the next
 | `B` | Set or remove a bookmark |
 | `N` | Add a note to the page |
 | `M` | Show or hide the bars |
+| `F` | Full screen on or off |
 | `Esc` | Close the open panel or sheet, then hide the bars |
 
 Keys do not turn pages while you type in a field or while a page is zoomed in. In a webtoon (vertical) the page scrolls with the usual keys instead.

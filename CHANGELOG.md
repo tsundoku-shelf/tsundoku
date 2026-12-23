@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Full screen in the reader, with a button in the top bar or `F`. The choice is remembered for the next book. Not on iPhones, where Safari does not allow it. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#full-screen).
+- A slim progress bar below scrolled books and webtoons that fills while scrolling and no longer covers the text. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#scrolled-reading).
 - Librarians can delete a second cover on page 2 directly in the reader (CBZ and EPUB in managed libraries), with undo. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#deleting-a-second-cover).
 - Bookmarks and notes in the reader, for books, comics and PDFs. Set a bookmark with the ribbon in the top bar or `B`, write a note on a page with `N`, or note a word, sentence or paragraph of a book from the dictionary card; the passage stays highlighted. Lists in the contents panel (in comics in their own panel) jump to the place, and removing can be undone. They are private to each user, sync between devices and work offline. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#bookmarks-and-notes).
 - Official Android app (a Trusted Web Activity): enter the address of your server on first start and Tsundoku opens fullscreen in Chrome, with passkeys and offline reading as in the browser. Get it from Google Play (soon) or as an APK from [tsundoku-android releases](https://github.com/tsundoku-shelf/tsundoku-android/releases). See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/).
@@ -17,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Books read in the Scroll view are now marked as finished at the end: progress counts up to the end of the visible part, as with pages, and the position after a chapter change is saved correctly.
 - Word hints in the reader came slowly or not at all on busy or slower servers (requests ran into the 60 s limit). The server now caches the difficulty of compound and derived words, runs at most two hint requests per dictionary at a time, and stops computing hints for a section once the reader has left it.
 - Android app no longer closes right after opening when reporting bar colours.
 
