@@ -317,28 +317,84 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		return nil, fail("%s%s. Choose a managed library in Settings, Downloads.", DetailNoImportLibrary, r.MediaType)
 	}
 	kind := kindOf(r.MediaType)
+	src, err := s.checkDownload(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	root, folder, err := s.destination(ctx, lib, si)
+	if err != nil {
+		return nil, err
+	}
+
+	cands, err := findCandidates(src, r.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	picked, err := pick(r, kind, cands)
+	if err != nil {
+		return nil, err
+	}
+
+	vol := volumeFor(r, si, kind)
+	namer, err := library.NewNamer(kind, lib.Naming, lib.NamingNoSerie, lib.AuthorOrder)
+	if err != nil {
+		return nil, fail("the naming template of the library %s is not valid: %v", lib.Name, err)
+	}
+	move := r.ReleaseProtocol == string(Usenet)
+	// Last look before the first change to the library.
+	if err := s.stillImporting(ctx, r.ID); err != nil {
+		return nil, err
+	}
+	placed, skipped, numbers, err := placeFiles(picked, namer, kind, vol, root, folder, move)
+	if err != nil {
+		return nil, err
+	}
+
+	all := append(slices.Clone(placed), skipped...)
+	rows, err := s.scanPlaced(ctx, lib.ID, all)
+	if err != nil {
+		return nil, err
+	}
+
+	if si != nil && si.LibraryID == lib.ID {
+		if err := s.keepInSeries(ctx, r, lib.ID, placed, skipped, numbers, rows); err != nil {
+			return nil, err
+		}
+	}
+
+	return linkImport(r, lib.Name, placed, all, rows)
+}
+
+// checkDownload returns the path of the finished download after checking that it may be imported from.
+func (s *Service) checkDownload(ctx context.Context, r *Request) (string, error) {
 	rec := s.clientRecord(ctx, r)
 	dlRoot, err := downloadRoot(rec)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	src, err := checkSource(r.DownloadPath)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if err := s.confine(ctx, src, dlRoot); err != nil {
-		return nil, err
+		return "", err
 	}
+	return src, nil
+}
+
+// destination returns the folder of the library the files go into, and the folder of the series below it
+// ("" if the naming template decides).
+func (s *Service) destination(ctx context.Context, lib *LibraryRef, si *seriesInfo) (string, string, error) {
 	root, err := filepath.Abs(lib.Root)
 	if err != nil {
-		return nil, fail("the library folder %s is not usable: %v", lib.Root, err)
+		return "", "", fail("the library folder %s is not usable: %v", lib.Root, err)
 	}
 	// New files go next to the series: into its folder, in whichever folder of the library that is.
 	var folder string
 	if si != nil && si.LibraryID == lib.ID && si.Folder != "" {
 		paths, err := library.Roots(ctx, s.Store.DB, lib.ID)
 		if err != nil {
-			return nil, transient("reading the libraries failed: %v", err)
+			return "", "", transient("reading the libraries failed: %v", err)
 		}
 		for _, p := range append([]string{root}, paths...) {
 			abs, err := filepath.Abs(p)
@@ -352,19 +408,13 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		}
 	}
 	if st, err := os.Stat(root); err != nil || !st.IsDir() {
-		return nil, transient("the library folder %s is not available", root)
+		return "", "", transient("the library folder %s is not available", root)
 	}
+	return root, folder, nil
+}
 
-	cands, err := findCandidates(src, r.MediaType)
-	if err != nil {
-		return nil, err
-	}
-	picked, err := pick(r, kind, cands)
-	if err != nil {
-		return nil, err
-	}
-
-	// Names.
+// volumeFor is what the request says about the file names of its volumes.
+func volumeFor(r *Request, si *seriesInfo, kind library.Kind) library.Volume {
 	vol := library.Volume{Title: r.Title, Year: r.Year}
 	if r.MediaType == metadata.MediaBook {
 		vol.Author = firstAuthor(r.Author)
@@ -379,17 +429,14 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 	if kind != library.KindBook && vol.Series == "" {
 		vol.Series = vol.Title // manga and comics of an unknown series are volumes of a series named like them
 	}
-	namer, err := library.NewNamer(kind, lib.Naming, lib.NamingNoSerie, lib.AuthorOrder)
-	if err != nil {
-		return nil, fail("the naming template of the library %s is not valid: %v", lib.Name, err)
-	}
-	move := r.ReleaseProtocol == string(Usenet)
-	// Last look before the first change to the library.
-	if err := s.stillImporting(ctx, r.ID); err != nil {
-		return nil, err
-	}
-	var placed, skipped []string // absolute paths in the library
-	numbers := map[string]*float64{}
+	return vol
+}
+
+// placeFiles puts the picked files into the library. placed are the absolute paths of the new files, skipped
+// those of files that were there already; numbers holds the volume number of each. On an error, what was
+// placed before stays.
+func placeFiles(picked []candidate, namer library.Namer, kind library.Kind, vol library.Volume, root, folder string, move bool) (placed, skipped []string, numbers map[string]*float64, err error) {
+	numbers = map[string]*float64{}
 	for _, c := range picked {
 		v := vol
 		v.Number = c.number
@@ -401,7 +448,7 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 			pl.Name = library.SafeName(strings.TrimSuffix(c.name(), filepath.Ext(c.name())))
 		}
 		if pl.Name == "" {
-			return nil, fail("the title of the request gives no usable file name")
+			return nil, nil, nil, fail("the title of the request gives no usable file name")
 		}
 		if old := library.FindExisting(kind, root, pl, v); old != "" {
 			skipped = append(skipped, old)
@@ -415,21 +462,24 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			return nil, writeError(root, err)
+			return nil, nil, nil, writeError(root, err)
 		}
 		if err := place(c, dest, move); err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		placed = append(placed, dest)
 		numbers[dest] = c.number
 	}
+	return placed, skipped, numbers, nil
+}
 
-	all := append(slices.Clone(placed), skipped...)
+// scanPlaced returns the books at the paths, scanning the library first if not all of them are listed.
+func (s *Service) scanPlaced(ctx context.Context, libID int64, all []string) (map[string]bookRow, error) {
 	lookup := func() (map[string]bookRow, error) {
 		out := map[string]bookRow{}
 		for _, p := range all {
 			var x bookRow
-			err := s.Store.DB.QueryRowContext(ctx, `SELECT id, series_id FROM books WHERE path = ? AND library_id = ?`, p, lib.ID).Scan(&x.id, &x.series)
+			err := s.Store.DB.QueryRowContext(ctx, `SELECT id, series_id FROM books WHERE path = ? AND library_id = ?`, p, libID).Scan(&x.id, &x.series)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue
 			}
@@ -448,7 +498,7 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		if s.Scans == nil {
 			return nil, transient("scanning the library is not available")
 		}
-		if err := s.Scans.ScanNow(ctx, lib.ID); err != nil {
+		if err := s.Scans.ScanNow(ctx, libID); err != nil {
 			if ctx.Err() != nil {
 				return nil, err
 			}
@@ -458,13 +508,12 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 			return nil, err
 		}
 	}
+	return rows, nil
+}
 
-	if si != nil && si.LibraryID == lib.ID {
-		if err := s.keepInSeries(ctx, r, lib.ID, placed, skipped, numbers, rows); err != nil {
-			return nil, err
-		}
-	}
-
+// linkImport works out what the request is linked to and what the import added. all are the placed and the
+// skipped paths.
+func linkImport(r *Request, libName string, placed, all []string, rows map[string]bookRow) (*importResult, error) {
 	// Link the request to what is in the library now.
 	var seriesID, bookID *int64
 	for _, x := range rows {
@@ -500,7 +549,7 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 	if len(placed) == 0 {
 		res.detail = DetailAlreadyInLib
 	} else {
-		res.detail = DetailImportedInto + lib.Name
+		res.detail = DetailImportedInto + libName
 	}
 	return res, nil
 }
