@@ -21,6 +21,7 @@ func (a *requestsAPI) volumeRoutes(r chi.Router) {
 	r.Get("/series/{id}/volumes-status", a.volumesStatus)
 	r.Post("/series/{id}/request-missing", a.requestMissing)
 	staff := r.With(requireRole(auth.RoleLibrarian))
+	staff.Get("/missing-volumes", a.missingVolumes)
 	staff.Put("/series/{id}/watch", a.watch)
 	staff.Put("/series/{id}/complete", a.markComplete)
 	staff.Get("/requests/watched", a.watchedList)
@@ -153,18 +154,23 @@ func (a *requestsAPI) volumesStatus(w http.ResponseWriter, r *http.Request) {
 		out.Extras = append(out.Extras, announcedJSON{Number: k.Number, Date: k.Date, Title: v.Info.Titles[k.Number]})
 	}
 	for _, q := range v.Requested {
-		item := requestedVolumeJSON{Number: *q.Volume, RequestID: q.ID, Status: q.Status, Mine: q.UserID == u.ID}
-		if q.Status == requests.StatusDownloading || q.Status == requests.StatusImporting {
-			p := q.DownloadProgress
-			if q.Status == requests.StatusImporting {
-				p = 1
-			}
-			item.Progress = &p
-		}
-		out.Requested = append(out.Requested, item)
+		out.Requested = append(out.Requested, requestedVolume(q, u))
 	}
 	slices.SortFunc(out.Requested, func(x, y requestedVolumeJSON) int { return cmpFloat(x.Number, y.Number) })
 	writeJSON(w, http.StatusOK, out)
+}
+
+// requestedVolume is how an active request for a volume is shown to u.
+func requestedVolume(q *requests.Request, u *auth.User) requestedVolumeJSON {
+	item := requestedVolumeJSON{Number: *q.Volume, RequestID: q.ID, Status: q.Status, Mine: q.UserID == u.ID}
+	if q.Status == requests.StatusDownloading || q.Status == requests.StatusImporting {
+		p := q.DownloadProgress
+		if q.Status == requests.StatusImporting {
+			p = 1
+		}
+		item.Progress = &p
+	}
+	return item
 }
 
 func cmpFloat(a, b float64) int {

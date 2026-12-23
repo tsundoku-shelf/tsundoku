@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
 import { errorText } from '../../pages/errors'
-import { volumesKey } from '../../requests'
+import { missingVolumesKey, volumesKey } from '../../requests'
 import { volumesEditKey, type VolumesEdit, type VolumesSave } from '../../volumes'
 import { VolumesSheet } from './VolumesSheet'
 
@@ -20,6 +20,7 @@ export function VolumesDialog({ seriesId, title, author, onClose }: { seriesId: 
       void qc.invalidateQueries({ queryKey: ['library'] })
       void qc.invalidateQueries({ queryKey: ['libraries'] })
       void qc.invalidateQueries({ queryKey: volumesKey(seriesId) })
+      void qc.invalidateQueries({ queryKey: missingVolumesKey })
       onClose()
     },
   })

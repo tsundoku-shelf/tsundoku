@@ -1,0 +1,60 @@
+/* Missing volumes of all series (MissingView). Looks come from the theme tokens and the shared .card, .btn and .chip.
+   Nothing flies in; long lists are skipped by the browser while they are off screen. */
+
+.mv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.mv-sum { margin: 0; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.mv-sort.sel { width: auto; min-width: 200px; max-width: 100%; }
+.mv-list, .mv-volumes { margin: 0; padding: 0; list-style: none; }
+.mv-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.mv-item.card { gap: 0; padding: 14px 16px; content-visibility: auto; contain-intrinsic-size: auto 150px; }
+.mv-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 300px; align-items: center; gap: 10px 16px; }
+.mv-cover { display: block; align-self: start; width: 56px; height: 84px; }
+.mv-cover .cover { width: 100%; height: 100%; }
+.mv-cover .cover-fallback { font-size: 8px; padding: 3px; }
+.mv-text { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.mv-title { margin: 0; font-family: var(--vol-title-font); font-size: 17px; font-weight: var(--vol-title-weight); line-height: 1.3; text-transform: var(--vol-title-caps); letter-spacing: var(--vol-title-track); }
+.mv-title a { color: inherit; text-decoration: none; }
+.mv-title a:hover { text-decoration: underline; }
+.mv-title a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.mv-author { font-size: 13.5px; color: var(--muted); }
+.mv-have, .mv-numbers { font-size: 13.5px; }
+.mv-numbers { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mv-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.mv-toggle svg { transition: rotate 0.2s ease; }
+.mv-toggle[aria-expanded='true'] svg { rotate: 180deg; }
+.mv-status { margin: 0; font-size: 13px; text-align: right; }
+.mv-status:not(:empty) { margin-top: 8px; }
+.mv-volumes { margin-top: 10px; }
+.mv-volume { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 52px; padding: 4px 0; border-top: var(--ui-line); }
+.mv-volume-no { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mv-volume-title { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.mv-state.chip { justify-self: end; height: auto; min-height: 26px; white-space: normal; }
+.mv-more { margin-top: 8px; }
+.mv-unknown { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .mv-toggle svg { transition: none; } }
+
+/* The head with the view switch and the media types: the two controls wrap instead of running off a narrow window. */
+@media (min-width: 721px) {
+  .page-head:has(> .lib-search) > .page-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+}
+
+@media (max-width: 720px) {
+  /* One library: a three-part view switch takes its own row, so it does not squeeze the title. */
+  .lib-head-actions > .seg:has(> :nth-child(3)) { order: 3; flex: 1 0 100%; }
+  .mv-sort.sel { width: 100%; height: 44px; }
+  .mv-item.card { padding: 12px; }
+  .mv-row { grid-template-columns: 48px minmax(0, 1fr); gap: 10px 12px; }
+  .mv-cover { width: 48px; height: 72px; }
+  .mv-title a { display: flex; align-items: center; min-height: 44px; }
+  .mv-author a { padding-block: 8px; }
+  .mv-actions { grid-column: 1 / -1; }
+  .mv-all.btn { flex: 1; min-width: 0; height: auto; min-height: 44px; padding-block: 6px; white-space: normal; line-height: 1.2; }
+  .mv-toggle.btn { width: 44px; height: 44px; margin-left: auto; }
+  .mv-status { text-align: left; }
+  .mv-volume { grid-template-columns: minmax(0, 1fr) auto; }
+  .mv-volume-title { grid-column: 1; grid-row: 2; }
+  .mv-volume-title:empty { display: none; }
+  .mv-volume > .btn, .mv-volume > .chip { grid-column: 2; grid-row: 1 / span 2; }
+  .mv-one.btn, .mv-more.btn { height: 44px; }
+}
