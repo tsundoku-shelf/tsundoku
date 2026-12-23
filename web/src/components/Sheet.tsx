@@ -2,11 +2,10 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { useFocusTrap } from '../lib/useFocusTrap'
 import { CloseIcon } from './icons'
 import { lockScroll } from './scrollLock'
 import { useBackClose } from './useBackClose'
-
-const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
 /**
  * A panel that slides in from the right on wide screens and fills the screen from the bottom on a
@@ -44,6 +43,7 @@ export function Sheet({
 function Panel({ title, subtitle, headerExtra, onClose, children, footer, stacked, className }: { title: string; subtitle?: string; headerExtra?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; stacked: boolean; className: string }) {
   const { t } = useTranslation()
   const root = useRef<HTMLDivElement>(null)
+  const trapTab = useFocusTrap(root)
   const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches
 
   useEffect(() => {
@@ -62,18 +62,7 @@ function Panel({ title, subtitle, headerExtra, onClose, children, footer, stacke
       onClose()
       return
     }
-    if (e.key !== 'Tab' || !root.current) return
-    const items = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null)
-    if (items.length === 0) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === root.current)) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first.focus()
-    }
+    trapTab(e)
   }
 
   return (
