@@ -252,7 +252,10 @@ func (a *requestsAPI) hitViews(ctx context.Context, u *auth.User, hits []metadat
 		n := &requests.NewRequest{MediaType: h.MediaType, Title: out[i].Title, Author: out[i].Author, ISBN: isbn, Provider: h.Provider, ProviderID: h.ExternalID}
 		out[i].Requested = slices.ContainsFunc(open[h.MediaType], func(r *requests.Request) bool { return r.Same(n) })
 	}
-	lib, err := a.inLibrary(ctx, u, hits)
+	var seeSeries, seeBooks sqlCond
+	seeSeries.cond, seeSeries.args = seriesVisible(u)
+	seeBooks.cond, seeBooks.args = bookVisible(u)
+	lib, err := a.inLibrary(ctx, hits, seeSeries, seeBooks)
 	if err != nil {
 		return nil, err
 	}
@@ -289,19 +292,25 @@ func firstN(s []string, n int) []string {
 	return s
 }
 
+// sqlCond is an SQL condition with its arguments.
+type sqlCond struct {
+	cond string
+	args []any
+}
+
 // hasBooksOrPlain leaves out wanted series that have no book yet: they are not a copy of a book.
 const hasBooksOrPlain = `(s.wanted = 0 OR EXISTS (SELECT 1 FROM books wb WHERE wb.series_id = s.id))`
 
 // inLibrary tells for each hit whether the library the user may see has it already: by ISBN, by the
-// provider's ID, else by normalized title and author. Libraries and age limits apply, so a title of
-// a library the user cannot see is not given away.
-func (a *requestsAPI) inLibrary(ctx context.Context, u *auth.User, hits []metadata.Hit) ([]bool, error) {
+// provider's ID, else by normalized title and author. series and books limit the search to what the user
+// may see (on a series "s" and a book "b"), so a title of a library the user cannot see is not given away.
+func (a *requestsAPI) inLibrary(ctx context.Context, hits []metadata.Hit, series, books sqlCond) ([]bool, error) {
 	res := make([]bool, len(hits))
 	if len(hits) == 0 {
 		return res, nil
 	}
-	sv, sa := seriesVisible(u)
-	bv, ba := bookVisible(u)
+	sv, sa := series.cond, series.args
+	bv, ba := books.cond, books.args
 
 	// ISBN and provider IDs.
 	isbns := map[string]bool{}
