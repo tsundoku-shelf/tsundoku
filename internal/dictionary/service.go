@@ -360,9 +360,6 @@ func (s *Service) updateReason(lang string) string {
 	return ""
 }
 
-// NeedsUpdate reports whether the installed dictionary of lang has to be reinstalled.
-func (s *Service) NeedsUpdate(lang string) bool { return s.updateReason(lang) != "" }
-
 func (s *Service) settingsPath() string { return filepath.Join(s.dir, "settings.json") }
 
 // AutoUpdate reports whether outdated dictionaries are reinstalled automatically (the default).

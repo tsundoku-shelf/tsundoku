@@ -99,7 +99,6 @@ type comicEdit struct {
 	root *xnode
 	ed   *editor
 	add  map[string]string // new elements by name
-	del  []*xnode
 }
 
 func (c *comicEdit) node(name string) *xnode {

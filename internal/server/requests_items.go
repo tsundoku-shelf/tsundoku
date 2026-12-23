@@ -345,11 +345,11 @@ func (a *requestsAPI) inLibrary(ctx context.Context, u *auth.User, hits []metada
 		}
 	}
 	for _, q := range []struct {
-		table, col, cond string
-		args             []any
+		cond string
+		args []any
 	}{
-		{"series_provider_ids", "series_id", `SELECT p.provider, p.value FROM series_provider_ids p JOIN series s ON s.id = p.series_id WHERE (` + sv + `) AND ` + hasBooksOrPlain + ` AND (`, sa},
-		{"book_provider_ids", "book_id", `SELECT p.provider, p.value FROM book_provider_ids p JOIN books b ON b.id = p.book_id WHERE (` + bv + `) AND (`, ba},
+		{`SELECT p.provider, p.value FROM series_provider_ids p JOIN series s ON s.id = p.series_id WHERE (` + sv + `) AND ` + hasBooksOrPlain + ` AND (`, sa},
+		{`SELECT p.provider, p.value FROM book_provider_ids p JOIN books b ON b.id = p.book_id WHERE (` + bv + `) AND (`, ba},
 	} {
 		args := append([]any{}, q.args...)
 		var or []string

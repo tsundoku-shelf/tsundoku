@@ -91,9 +91,6 @@ func (p *Plan) Filter(kind string) []Item {
 	return out
 }
 
-// Actionable is the number of books that will be moved or converted.
-func (p *Plan) Actionable() int { return p.Counts.Rename + p.Counts.Convert }
-
 type libInfo struct {
 	ID          int64
 	Name        string
