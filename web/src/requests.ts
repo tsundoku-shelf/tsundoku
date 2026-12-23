@@ -376,3 +376,34 @@ export function formatRelease(date: string, lang: string, now = new Date()): str
   const d = new Date(Date.UTC(year, month, Number(m[3])))
   return new Intl.DateTimeFormat(lang, year === now.getFullYear() ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d)
 }
+
+// ---------- All missing volumes at once ----------
+
+/** A series of GET /missing-volumes: it has at least one missing or requested (not yet arrived) volume. */
+export type MissingSeries = {
+  series_id: number
+  library_id: number
+  title: string
+  author: string
+  author_id: number | null
+  media_type: RequestKind
+  cover_url: string
+  /** Volumes of the series according to the metadata; null if unknown. */
+  total: number | null
+  have: number
+  finished: boolean
+  missing: number[]
+  titles: Record<string, string>
+  requested: VolumesStatus['requested']
+  next: { number: number; date: string; title?: string } | null
+}
+
+export type MissingVolumes = {
+  /** Sorted by title. */
+  items: MissingSeries[]
+  missing_total: number
+  /** Series whose number of volumes is unknown, so gaps cannot be shown. */
+  unknown: number
+}
+
+export const missingVolumesKey = ['missing-volumes'] as const

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type SeriesScanStatus } from '../api'
 import { errorText } from '../pages/errors'
-import { volumesKey } from '../requests'
+import { missingVolumesKey, volumesKey } from '../requests'
 import { Spinner } from './busy'
 import { StatusNote } from './StatusNote'
 
@@ -41,7 +41,7 @@ export function useSeriesScan(id: number) {
     if (!over || refreshed.current === post.submittedAt) return
     refreshed.current = post.submittedAt
     // Everything that lists books, as after changing them by hand.
-    for (const key of [['series'], ['book'], ['books'], ['library'], ['libraries'], ['spotlight'], volumesKey(id)]) {
+    for (const key of [['series'], ['book'], ['books'], ['library'], ['libraries'], ['spotlight'], volumesKey(id), missingVolumesKey]) {
       void qc.invalidateQueries({ queryKey: key })
     }
   }, [over, post.submittedAt, id, qc])

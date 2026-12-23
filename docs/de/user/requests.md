@@ -67,6 +67,14 @@ Auf einer Serienseite zeigt der Kopf, wie viele Bände du hast, zum Beispiel „
 
 Danach gehen die Bände denselben Weg wie jeder andere Request. Die Meldung „2 Bände angefragt; sie warten auf Freigabe.“ sagt dir, wenn noch eine Freigabe nötig ist.
 
+### Alle fehlenden Bände auf einmal
+
+Für Bibliothekare und Admins: Stelle in der **Bibliothek** (oder in einer einzelnen Bibliothek) den Schalter **Ansicht** auf **Lücken**. Du siehst jede Serie, bei der Bände fehlen oder angefragt, aber noch nicht im Regal sind, mit den fehlenden Nummern, zum Beispiel „3, 5–7, 12“.
+
+- Sortiere nach **Titel**, **Die meisten fehlen** oder **Fast vollständig**. Der Schalter **Medientyp** gilt auch hier.
+- **Fehlende anfragen (n)** fragt alle fehlenden Bände dieser Serie an. Der Pfeil daneben öffnet die Bandliste: Dort fragst du Bände einzeln an oder siehst, wie weit ein Request ist.
+- Es gelten dieselben Regeln wie auf der Serienseite: Sonderbände, angekündigte Bände und als vollständig markierte Serien stehen nicht dabei. Bei Serien mit unbekannter Bandzahl lassen sich keine Lücken zeigen; eine Zeile unter der Liste nennt ihre Zahl.
+
 ## Weiter
 
 Weiter mit [Dein Konto](account.md). Die technischen Einzelheiten stehen in der [Requests-Referenz](../../requests.md) (auf Englisch).
