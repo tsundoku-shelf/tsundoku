@@ -315,23 +315,36 @@ Provider `thalia` (book, manga, comic; web page provider; off by default; one re
 the product page (`ld+json` Book plus the details table). Only books and e-books are taken
 (category starts with `Buch` or `eBook`); audio books, toys, calendars are skipped.
 
-- **Manga and comics.** Volumes are titled "One Piece 107", "Attack on Titan 5", "One Piece - Mangas Bd. 71",
-  comics often just "Batman" with a "Band N" badge. When the category path mentions Comic or Manga, or the
-  library is a manga or comic library, the number at the end of the title ("N", "Bd. N", "Band N", "Vol. N";
-  a bare number up to three digits) gives series and position, and the filler " - Mangas" is dropped. Without a
-  number in the title the badge gives the position and the title is the series. A number in the title wins over
-  the badge. In book libraries a bare number of a prose book ("Fahrenheit 451") is no series. The product
-  page does not say which kind it is, so `GetBook` reads only "(Series N)".
-- **Format and language** of a hit come from the category: `Manga`, `Comic` or `E-Book`; German for
-  `Buch (dtsch)`, English for `Buch (engl)`, else unknown.
+- **Manga and comics.** Volumes are titled "One Piece 113", "Attack on Titan 5", "One Piece - Mangas Bd. 71",
+  comics often just "Absolute Batman" with a "Band N" badge. A result can carry several badges ("Band 1",
+  "- 18%"); each is read on its own. When the category names Comic or Manga, or the library is a manga or comic
+  library, the number at the end of the title ("N", "Bd. N", "Band N", "Vol. N"; a bare number up to three
+  digits) gives series and position, and the filler " - Mangas" is dropped. A marked number in the middle counts
+  too when ":" or " - " follows ("Absolute Batman Vol. 1: The Zoo"). Without a number in the title the badge
+  gives the position and the title is the series. A number in the title wins over the badge.
+- **Manga filed as novels.** Many manga are in a category without "Manga" (for example under "Romane &
+  Erzählungen/.../Asien"). So in **every** library a number at the end of the title that equals the badge is a
+  volume. "Fahrenheit 451" without such a badge is no series in a book library.
+- **Box sets** (Sammelschuber, Schuber, Omnibus, "Box 1", box set, ranges such as "Band 1–12" or "Vol. 16-18") never get a
+  series or position, whatever the badge says. The general matching may still read a number out of such a title.
+- **Series on the product page.** Without "(Series N)" in the title, `GetBook` takes the series from the
+  series link ("Aus der Reihe ..."). The number in the title is the position if the text before it is that
+  series name. If it only starts with it, it is a spin-off and its own series ("Attack on Titan - No Regrets 2"
+  is volume 2 of "Attack on Titan - No Regrets", not of "Attack on Titan").
+- **Format and language** of a hit come from the category: `Manga` (a part "Manga"), `Comic` ("Cartoons &
+  Comics", and "Comics & Mangas", the shelf of both kinds among the English books) or `E-Book`; German for
+  `Buch (dtsch)`, English, French, Spanish or Italian for the part "Englische Bücher", "Französische Bücher",
+  "Spanische Bücher" or "Italienische Bücher", else unknown.
 - **Search term.** A volume without a title of its own ("Band 3", or just the series title) is searched as
   "Series 3", for books with the first author, for manga and comics without.
 - **Default order**: after the specialised sources, directly before Wikipedia.
 
 - **Never the edition.** Thalia shows the *current* edition, which is usually not the library's. So
   `GetBook` fills summary (blurb, filtered), cover (the 2000 px image), authors, translator,
-  illustrator, original title, language and **series** (the "(Harry Potter 1)" title suffix, the
-  suffix is removed from the title) but **not** ISBN, release date, publisher or page count.
+  illustrator, original title, language and **series** (the "(Harry Potter 1)" title suffix, which is
+  removed from the title, else the series link) but **not** ISBN, release date, publisher or page count.
+- **Cover of search results.** The results link a 200 px thumbnail; the candidate gets the address of the
+  full image (`/-/BF2000-2000/`).
 - **Exception: ISBN match.** When the book is searched by ISBN, the first hit's product page must show
   that ISBN; then the candidate has it (score 1) and the ID is `A1074644331:<isbn>`. `GetBook` with such an
   ID fills ISBN, date, publisher and pages too (if the page still shows that ISBN). Without a match the
@@ -339,9 +352,13 @@ the product page (`ld+json` Book plus the details table). Only books and e-books
 - Blocked pages (no schema.org Book, no result markers, HTTP 403) pause the provider for an hour and
   are not cached.
 - Thalia blocks some networks altogether (seen from a US data centre on 2026-12-23: HTTP 403 "Zugriff geblockt"
-  for every page), so the provider may not work on a hosted server. The manga and comic rules follow titles
-  seen in search engines and have not been checked against live result pages.
-- Series pages (`/reihe/...`) exist but are not read.
+  for every page), so the provider may not work on a hosted server.
+- The structure of result and product pages, including the manga and comic cases, was read in a desktop
+  browser on 2026-12-23.
+- Series pages (`/reihe/...`) are deliberately not read: they carry no dates or ISBNs and mix spin-offs into
+  the numbering.
+- Thalia's `robots.txt` disallows `/suche` for automated clients, and the provider's search uses that page.
+  The admin decides whether to switch the provider on (it is off by default).
 
 ## Bücherserien.de
 
@@ -383,7 +400,7 @@ website. Off by default; can break when the site changes and may be against the 
 - They are **off by default** and nobody should switch them on without knowing the terms of the site.
   Reading pages automatically is against the conditions of use of all of these sites.
 - They **break when the site changes** its pages. The parsers follow the structure of the pages as
-  seen in a desktop browser on 2026-12-02 (Goodreads series and Thalia: 2026-12-04; Bücherserien.de: 2026-12-09; the tests use trimmed fixtures of exactly that structure).
+  seen in a desktop browser on 2026-12-02 (Goodreads series: 2026-12-04; Thalia: 2026-12-04 and 2026-12-23; Bücherserien.de: 2026-12-09; the tests use trimmed fixtures of exactly that structure).
 - They are **slow on purpose**: Goodreads, Thalia and Kobo about one request per 3 seconds, Bücherserien.de one per 2 seconds, Amazon one per
   5 seconds. Responses are cached for 30 days like everywhere else.
 - They send a **desktop browser User-Agent** (only these providers; API providers keep the Tsundoku

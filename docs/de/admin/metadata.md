@@ -19,7 +19,7 @@ Die meisten Anbieter brauchen nichts. Diese brauchen ein Konto oder einen Schlü
 
 Die Seite zeigt je Anbieter, ob ein Schlüssel nötig ist (**Schlüssel nötig**, **Schlüssel gespeichert**, **Kein Schlüssel nötig**). Ein Anbieter, der Zugangsdaten braucht, lässt sich erst einschalten, wenn sie eingetragen sind.
 
-Webseiten-Anbieter (Goodreads, Thalia, Bücherserien.de, Amazon, Kobo) lesen die Webseiten der Shops aus. Sie sind mit **Webseite** gekennzeichnet, standardmäßig aus, können kaputtgehen, wenn sich die Seite ändert, und verstoßen womöglich gegen die Bedingungen der Seite. Amazon zeigt Servern oft ein Captcha, dann pausiert der Anbieter für Stunden.
+Webseiten-Anbieter (Goodreads, Thalia, Bücherserien.de, Amazon, Kobo) lesen die Webseiten der Shops aus. Sie sind mit **Webseite** gekennzeichnet, standardmäßig aus, können kaputtgehen, wenn sich die Seite ändert, und verstoßen womöglich gegen die Bedingungen der Seite. Amazon zeigt Servern oft ein Captcha, dann pausiert der Anbieter für Stunden. Die `robots.txt` von Thalia untersagt automatisierten Clients die Suchseite (`/suche`), die die Thalia-Suche verwendet; entscheide selbst, ob du den Anbieter einschaltest.
 
 Die übrigen Anbieter (Open Library, Apple Books, Deutsche Nationalbibliothek, Wikipedia, AniList, MangaDex, MangaUpdates, Kitsu) sind von Anfang an an. Bedingungen und Eigenheiten jedes Anbieters stehen in der [Metadaten-Referenz](../../metadata.md#providers) (englisch).
 
