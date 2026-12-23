@@ -64,7 +64,7 @@ Librarians and admins can choose which values to take from a provider instead of
 
 ## A volume
 
-Select a volume to see its details: cover, summary, genres and a row of facts such as authors, publisher, release date, page count, format, file size, ISBN, language and age rating.
+Select a volume to see its details: cover, summary, genres and a row of facts such as authors, publisher, release date, page count, format, file size, ISBN, language and age rating. The page count is read from the file and cannot be edited; for e-books whose text has no fixed pages it is an estimate, shown as "about 350".
 
 - The main button is **Read**, **Continue reading** or **Read again**, depending on your progress. A line shows how much you have read ("42% read"), or **Unread** or **Finished**.
 - **Mark as read** and **Mark as unread** set the state by hand. Finished means 99.9 % or more; marking a book as unread discards its progress.

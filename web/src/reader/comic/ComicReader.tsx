@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
 import { Chrome } from '../Chrome'
+import { toggleFullscreen } from '../fullscreen'
 import { IconArrow, IconBookmark, IconList } from '../icons'
 import { MarkButtons } from '../marks/MarkParts'
 import { MarksLayer } from '../marks/MarksLayer'
@@ -214,6 +215,10 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, hol
       const el = e.target as HTMLElement
       if (el.closest('input, textarea, select, [role="dialog"], button')) return
       if (e.key === 'm' || e.key === 'M') return toggleChrome()
+      if (e.key === 'f' || e.key === 'F') {
+        if (!e.repeat) toggleFullscreen()
+        return
+      }
       if (/^[bn]$/i.test(e.key)) {
         e.preventDefault()
         if (e.key.toLowerCase() === 'n') actions.current.newNote()

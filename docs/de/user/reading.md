@@ -22,10 +22,20 @@ Ein EPUB mit festem Seitenlayout lässt sich im Browser noch nicht lesen. Der Re
 
 Beim Lesen sind die Leisten ausgeblendet. Tippe oder klicke in die **Mitte** der Seite oder drücke `M`, um sie ein- oder auszublenden. Auf dem Handy blenden sich die Leisten außerdem beim Umblättern aus.
 
-- **Obere Leiste**: Zurück (**Leser schließen**), Titel mit Kapitel oder Seite und **Ansicht anpassen**. Das Bändchen setzt ein **Lesezeichen**, der Stift fügt eine **Notiz** hinzu. In Büchern und PDFs gibt es dort auch **Inhalt** und **Im Buch suchen**, in Comics auf einem breiten Bildschirm **Lesezeichen und Notizen**.
+- **Obere Leiste**: Zurück (**Leser schließen**), Titel mit Kapitel oder Seite und **Ansicht anpassen**. Das Bändchen setzt ein **Lesezeichen**, der Stift fügt eine **Notiz** hinzu. Die Eckklammern schalten auf [Vollbild](#vollbild). In Büchern und PDFs gibt es dort auch **Inhalt** und **Im Buch suchen**, in Comics auf einem breiten Bildschirm **Lesezeichen und Notizen**.
 - **Untere Leiste, Bücher**: die Fortschrittsleiste mit Kapitelmarken. Ziehe daran, um durch das Buch zu springen. Du siehst auch Seite, Prozent und die Restzeit im Kapitel und im Buch (Schätzungen, die beim Lesen besser werden).
 - **Untere Leiste, Comics und Manga**: die Leserichtung, ein Streifen mit Seitenvorschauen und die Fortschrittsleiste.
 - **Auf dem Handy** hat die untere Leiste eine Werkzeugleiste: **Inhalt**, **Suche** und **Darstellung** bei Büchern, **Lesezeichen**, **Seiten** und **Ansicht** bei Comics. Ziehst du an der Leiste, erscheint eine Blase mit Seite und Kapitel oder eine Vorschau der Seite, auf der du landen würdest.
+
+## Vollbild
+
+Der Knopf mit den Eckklammern in der oberen Leiste oder die Taste `F` blendet die Leisten von Browser und System um den Leser aus. Die Wahl wird gemerkt: Auch das nächste Buch öffnet sich im Vollbild. Du verlässt es mit dem Knopf, mit `Esc` oder auf Android durch Wischen vom Rand bzw. mit der Zurück-Taste. Verlässt du es mit `Esc` oder einer Systemgeste, bleibt die gemerkte Wahl bestehen.
+
+Auf dem iPhone gibt es den Knopf nicht, weil Safari dort kein Vollbild erlaubt. Füge Tsundoku zum Home-Bildschirm hinzu, um wenigstens die Browserleisten loszuwerden.
+
+## Scrollend lesen
+
+In Büchern mit der Ansicht **Scrollen** und in Webtoons (vertikal) füllt sich unter dem Text oder den Seiten beim Scrollen ein schmaler Balken. Er verdeckt nie den Inhalt. In Büchern zeigt er die Prozentzahl oder die Restzeit, wie unter **Statuszeile** eingestellt; **Aus** blendet ihn aus. Siehe [Leser-Einstellungen](reader-settings.md#bücher).
 
 ## Seiten wechseln
 
@@ -50,6 +60,7 @@ Beim Lesen von rechts nach links (Manga) tauschen die Seiten ihre Bedeutung: Tip
 | `B` | Lesezeichen setzen oder entfernen |
 | `N` | Notiz zur Seite hinzufügen |
 | `M` | Leisten ein- oder ausblenden |
+| `F` | Vollbild ein- oder ausschalten |
 | `Esc` | Geöffnetes Feld oder Blatt schließen, danach die Leisten ausblenden |
 
 Die Tasten blättern nicht, solange du in ein Feld tippst oder eine Seite vergrößert ist. Bei einem Webtoon (vertikal) scrollt die Seite stattdessen mit den üblichen Tasten.

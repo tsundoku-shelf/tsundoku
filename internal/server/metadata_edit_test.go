@@ -141,11 +141,25 @@ func TestMetadataEditSeriesAndBook(t *testing.T) {
 
 	// Books.
 	b := decodeEntry(t, admin.mustDo("PATCH", "/api/v1/books/1/metadata",
-		`{"title":"Berserk 1","number":1,"isbn":"978-0-306-40615-7","release_date":"1991-09","page_count":224}`, http.StatusOK))
-	if b.Values["isbn"] == "" || b.Values["number"] != float64(1) || b.Origins["number"] != "manual" || b.Origins["page_count"] != "manual" {
+		`{"title":"Berserk 1","number":1,"isbn":"978-0-306-40615-7","release_date":"1991-09"}`, http.StatusOK))
+	if b.Values["isbn"] == "" || b.Values["number"] != float64(1) || b.Origins["number"] != "manual" || b.Values["page_count"] != nil {
 		t.Errorf("%+v", b)
 	}
+	// The page count comes from the file: it can neither be edited, locked nor searched.
+	before := ts.queryString(t, `SELECT COALESCE(page_count, 'none') FROM books WHERE id = 1`)
+	admin.mustDo("PATCH", "/api/v1/books/1/metadata", `{"page_count":224}`, http.StatusBadRequest)
+	admin.mustDo("PATCH", "/api/v1/books/1/metadata", `{"locked":{"page_count":true}}`, http.StatusBadRequest)
+	if got := ts.queryString(t, `SELECT COALESCE(page_count, 'none') FROM books WHERE id = 1`); got != before {
+		t.Errorf("page count changed from %s to %s", before, got)
+	}
 	admin.mustDo("PATCH", "/api/v1/books/1/metadata", `{"number":null}`, http.StatusOK)
+	// The book JSON says when the count is an estimate.
+	if _, err := ts.db.Exec(`UPDATE books SET page_count = 350, page_count_source = 'estimate' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if body := reader.mustDo("GET", "/api/v1/books/1", "", http.StatusOK).Body.String(); !strings.Contains(body, `"page_count":350,"page_count_estimated":true`) {
+		t.Errorf("%s", body)
+	}
 	if got := ts.queryString(t, `SELECT COALESCE(number, 'none') FROM books WHERE id = 1`); got != "none" {
 		t.Errorf("number %q", got)
 	}

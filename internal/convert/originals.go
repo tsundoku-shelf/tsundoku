@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/media"
 )
 
@@ -194,10 +195,7 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 		return nil, err
 	}
 	format := media.DetectFormat(j.SourcePath)
-	var pages any
-	if m, _ := media.Read(j.SourcePath, format); m != nil && m.PageCount > 0 {
-		pages = m.PageCount
-	}
+	pages, pagesSource := library.PageColumns(media.Read(j.SourcePath, format))
 	hash, _ := hashOf(j.SourcePath, st.Size())
 
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -210,9 +208,9 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?,
+		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?, page_count_source = ?,
 		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, duplicate_cover = NULL, updated_at = datetime('now')
-		WHERE id = ?`, j.SourcePath, string(format), st.Size(), nullStr(hash), st.ModTime().UnixNano(), pages, *j.BookID); err != nil {
+		WHERE id = ?`, j.SourcePath, string(format), st.Size(), nullStr(hash), st.ModTime().UnixNano(), pages, pagesSource, *j.BookID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE conversions SET status = 'restored', backup_path = '', error = '' WHERE id = ?`, id); err != nil {

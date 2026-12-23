@@ -148,11 +148,11 @@ func (s *Service) run(ctx context.Context, j *Job) error {
 	if err != nil {
 		return err
 	}
-	pages, err := validateOutput(out, l.target, t.expectPages)
+	meta, err := validateOutput(out, l.target, t.expectPages)
 	if err != nil {
 		return fmt.Errorf("the converted file failed validation, the original is untouched: %w", err)
 	}
-	return s.swap(ctx, t, out, pages)
+	return s.swap(ctx, t, out, meta)
 }
 
 // convertFile produces the converted file in the task's temp folder and returns its path.
@@ -182,7 +182,7 @@ func destPath(src, target string) string {
 
 // swap replaces the original with the converted file, keeps the original as the library asks, and
 // updates the book row in place.
-func (s *Service) swap(ctx context.Context, t *task, out string, pages int) error {
+func (s *Service) swap(ctx context.Context, t *task, out string, meta *media.Meta) error {
 	dest := destPath(t.src, t.lib.target)
 	if dest == t.src {
 		return errors.New("the converted file would replace itself")
@@ -206,7 +206,7 @@ func (s *Service) swap(ctx context.Context, t *task, out string, pages int) erro
 		}
 	}
 
-	if err := s.swapLocked(ctx, t, out, dest, backup, outInfo, hash, pages); err != nil {
+	if err := s.swapLocked(ctx, t, out, dest, backup, outInfo, hash, meta); err != nil {
 		if backup != "" {
 			os.Remove(backup)
 		}
@@ -222,7 +222,7 @@ func (s *Service) swap(ctx context.Context, t *task, out string, pages int) erro
 }
 
 // swapLocked is the part of the swap that excludes scans of the library.
-func (s *Service) swapLocked(ctx context.Context, t *task, out, dest, backup string, outInfo os.FileInfo, hash string, pages int) error {
+func (s *Service) swapLocked(ctx context.Context, t *task, out, dest, backup string, outInfo os.FileInfo, hash string, meta *media.Meta) error {
 	mu := s.gate.For(t.lib.id)
 	mu.Lock()
 	defer mu.Unlock()
@@ -258,14 +258,11 @@ func (s *Service) swapLocked(ctx context.Context, t *task, out, dest, backup str
 	syncDir(filepath.Dir(dest))
 
 	format := string(media.DetectFormat(dest))
-	var pageArg any
-	if pages > 0 {
-		pageArg = pages
-	}
+	pages, pagesSource := library.PageColumns(meta, nil)
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?,
+		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?, page_count_source = ?,
 		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, duplicate_cover = NULL, updated_at = datetime('now')
-		WHERE id = ?`, dest, format, outInfo.Size(), nullStr(hash), outInfo.ModTime().UnixNano(), pageArg, t.bookID); err != nil {
+		WHERE id = ?`, dest, format, outInfo.Size(), nullStr(hash), outInfo.ModTime().UnixNano(), pages, pagesSource, t.bookID); err != nil {
 		undo()
 		return err
 	}

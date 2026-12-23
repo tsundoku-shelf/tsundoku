@@ -27,7 +27,6 @@ const (
 	FieldAuthors       Field = "authors"
 	FieldCover         Field = "cover"
 	FieldISBN          Field = "isbn"
-	FieldPageCount     Field = "page_count"
 	FieldNumber        Field = "number" // volume number / series index
 )
 
@@ -37,7 +36,7 @@ var (
 		FieldPublisher, FieldYear, FieldLanguage, FieldGenres, FieldTags, FieldAgeRating, FieldStatus,
 		FieldTotalVolumes, FieldAuthors, FieldCover}
 	BookFields = []Field{FieldTitle, FieldSummary, FieldPublisher, FieldReleaseDate, FieldYear, FieldLanguage,
-		FieldAgeRating, FieldAuthors, FieldCover, FieldISBN, FieldPageCount, FieldNumber}
+		FieldAgeRating, FieldAuthors, FieldCover, FieldISBN, FieldNumber}
 )
 
 var fieldAliases = map[string]Field{
@@ -46,7 +45,7 @@ var fieldAliases = map[string]Field{
 	"releasedate": FieldReleaseDate, "release-date": FieldReleaseDate, "genre": FieldGenres,
 	"tag": FieldTags, "agerating": FieldAgeRating, "age-rating": FieldAgeRating,
 	"totalvolumes": FieldTotalVolumes, "total-volumes": FieldTotalVolumes, "author": FieldAuthors,
-	"creators": FieldAuthors, "poster": FieldCover, "pagecount": FieldPageCount, "pages": FieldPageCount,
+	"creators": FieldAuthors, "poster": FieldCover,
 	"index": FieldNumber,
 }
 
@@ -84,7 +83,6 @@ type Fields struct {
 	Authors       []Person
 	Cover         string // URL when it comes from a provider; the merge only decides, it does not download
 	ISBN          string
-	PageCount     int
 	Number        *float64
 }
 
@@ -125,8 +123,6 @@ func (f *Fields) IsEmpty(field Field) bool {
 		return f.Cover == ""
 	case FieldISBN:
 		return f.ISBN == ""
-	case FieldPageCount:
-		return f.PageCount == 0
 	case FieldNumber:
 		return f.Number == nil
 	}
@@ -170,8 +166,6 @@ func (f *Fields) Equal(o *Fields, field Field) bool {
 		return f.Cover == o.Cover
 	case FieldISBN:
 		return f.ISBN == o.ISBN
-	case FieldPageCount:
-		return f.PageCount == o.PageCount
 	case FieldNumber:
 		return (f.Number == nil && o.Number == nil) || (f.Number != nil && o.Number != nil && *f.Number == *o.Number)
 	}
@@ -215,8 +209,6 @@ func (f *Fields) set(field Field, src *Fields) {
 		f.Cover = src.Cover
 	case FieldISBN:
 		f.ISBN = src.ISBN
-	case FieldPageCount:
-		f.PageCount = src.PageCount
 	case FieldNumber:
 		if src.Number != nil {
 			n := *src.Number
@@ -239,7 +231,6 @@ func (m *SeriesMetadata) Fields() Fields {
 func (m *BookMetadata) Fields() Fields {
 	f := m.Common.fields()
 	f.ISBN = NormalizeISBN(m.ISBN)
-	f.PageCount = m.PageCount
 	if m.SeriesIndex != nil {
 		n := *m.SeriesIndex
 		f.Number = &n
