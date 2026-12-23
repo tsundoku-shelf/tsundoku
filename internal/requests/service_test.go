@@ -624,6 +624,36 @@ func TestWorkerFallsBackToTheNextQuery(t *testing.T) {
 	}
 }
 
+// A pack does not end the search: a later query may find the volume alone.
+func TestWorkerTakesAPackOnlyAsALastResort(t *testing.T) {
+	pack := rel("p", "Berserk v01-41 (Digital) CBZ", "torrent", 4<<30, 50)
+	single := rel("s", "Berserk v03 (Digital) CBZ", "torrent", 80<<20, 5)
+	pack["magnetUrl"], single["magnetUrl"] = magnet(hashA), magnet(strings.Repeat("b", 40))
+	for _, c := range []struct {
+		name    string
+		byTitle []map[string]any // answer of the second query
+		want    string
+	}{
+		{"single in the second query", []map[string]any{pack, single}, "Berserk v03 (Digital) CBZ"},
+		{"only the pack", []map[string]any{pack}, "Berserk v01-41 (Digital) CBZ"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, true)
+			f.addQB(1, PathMapping{})
+			f.prow.byQuery = map[string][]map[string]any{"Berserk 3": {pack}, "Berserk": c.byTitle}
+			v := 3.0
+			r := f.request(StatusApproved, metadata.MediaManga, "Berserk", "", &v, "")
+			f.svc.SearchDue(t.Context())
+			if got := f.get(r.ID); got.Status != StatusDownloading || got.ReleaseTitle != c.want {
+				t.Fatalf("%s %q", got.Status, got.ReleaseTitle)
+			}
+			if f.prow.searches() != 2 {
+				t.Fatalf("queries %q", f.prow.queries)
+			}
+		})
+	}
+}
+
 func TestWorkerDoesNotGrabAReleaseAnotherRequestHas(t *testing.T) {
 	f := newFixture(t, true)
 	f.addQB(1, PathMapping{})

@@ -279,7 +279,8 @@ func (s *Service) AutoQuery(ctx context.Context, r *Request) string {
 }
 
 // search is Releases; with stop it asks the next query only while stop finds no release in the ranked
-// results of the ones asked so far (the worker stops at the first query that has a release to grab).
+// results of the ones asked so far (the worker stops at the first query that has a release to grab; a
+// pack is not enough to stop).
 func (s *Service) search(ctx context.Context, r *Request, custom string, stop func([]Scored) bool) ([]Scored, error) {
 	p, cfg, err := s.prowlarr(ctx)
 	if err != nil {
@@ -373,14 +374,16 @@ func (s *Service) searchOne(ctx context.Context, r *Request) {
 		return t
 	}
 	pick := func(ranked []Scored) *Scored {
-		for i := range ranked {
-			if ranked[i].Score.AutoOK() && !isTaken(ranked[i].Release) {
-				return &ranked[i]
-			}
+		if i := bestAuto(ranked, isTaken); i >= 0 {
+			return &ranked[i]
 		}
 		return nil
 	}
-	ranked, err := s.search(ctx, r, "", func(rs []Scored) bool { return pick(rs) != nil })
+	// A pack is a last resort: the next queries may still find the volume alone.
+	ranked, err := s.search(ctx, r, "", func(rs []Scored) bool {
+		best := pick(rs)
+		return best != nil && !best.Score.Pack
+	})
 	var rel *Scored
 	if err == nil {
 		rel = pick(ranked)
