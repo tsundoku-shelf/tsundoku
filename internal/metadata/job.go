@@ -257,78 +257,150 @@ type searchedHits struct {
 // the network.
 func (s *Service) process(ctx context.Context, job *Job) error {
 	t := job.Target
-	info, err := loadInfo(ctx, s.DB, t)
+	r := &jobRun{s: s, t: t, isSeries: t.Type == TargetSeries}
+	active, matches, err := r.load(ctx)
 	if err != nil {
 		return err
-	}
-	isSeries := t.Type == TargetSeries
-	all, err := s.Registry.Active(ctx, info.Media)
-	if err != nil {
-		return err
-	}
-	var active []Active
-	for _, a := range all {
-		if (isSeries && a.Info.Capabilities.SeriesSearch) || (!isSeries && a.Info.Capabilities.BookSearch) {
-			active = append(active, a)
-		}
 	}
 	if len(active) == 0 {
-		return nil // nothing to ask; the entry stays "not processed" until a provider is enabled
+		return nil
 	}
-	matches, err := loadMatches(ctx, s.DB, t)
-	if err != nil {
+	if err := r.matchEntries(ctx, job.Kind, active, matches); err != nil {
 		return err
 	}
-	pins, err := loadProviderIDs(ctx, s.DB, t)
+	if err := r.fetchRecords(ctx); err != nil {
+		return err
+	}
+	if err := r.volumeDetails(ctx); err != nil {
+		return err
+	}
+	if err := r.fetchPictures(ctx); err != nil {
+		return err
+	}
+	changed, renumbered, err := r.save(ctx)
 	if err != nil {
 		return err
 	}
 
-	var use []accepted
-	var newMatches []MatchState
+	if r.bannerData != nil {
+		s.refreshFocus(ctx, t.ID)
+	}
+	if _, ok := s.idWritten.LoadAndDelete(t); ok && len(r.fetched) > 0 {
+		changed = true
+	}
+	s.logRenumbered(t.ID, renumbered)
+	job.Renumbered = renumbered
+	job.Changed = changed || len(renumbered) > 0
+	return nil
+}
+
+// jobRun is the state the phases of one process share.
+type jobRun struct {
+	s        *Service
+	t        Target
+	isSeries bool
+	info     *targetInfo
+	all      []Active          // the providers for the media type
+	pins     map[string]string // the provider IDs stored for the target
+
+	use        []accepted
+	newMatches []MatchState
+
+	ent         entry
+	vols        []providerVolumes
+	extIDs      map[string]string
+	fetched     []accepted
+	banner      bannerSource
+	knownTitles []string // titles the providers gave the series, for the banner lookup
+
+	volEntries []entry
+	renumber   []Renumbering // books whose number the volume titles correct (see renumber.go)
+
+	entries    []entry // ent and volEntries
+	thumbs     []map[string]coverImages
+	bannerData []byte
+}
+
+// load reads the target and returns the providers that can be asked about it, with the matches stored so far.
+func (r *jobRun) load(ctx context.Context) (active []Active, matches map[string]MatchState, err error) {
+	r.info, err = loadInfo(ctx, r.s.DB, r.t)
+	if err != nil {
+		return nil, nil, err
+	}
+	r.all, err = r.s.Registry.Active(ctx, r.info.Media)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, a := range r.all {
+		if (r.isSeries && a.Info.Capabilities.SeriesSearch) || (!r.isSeries && a.Info.Capabilities.BookSearch) {
+			active = append(active, a)
+		}
+	}
+	if len(active) == 0 {
+		return nil, nil, nil // nothing to ask; the entry stays "not processed" until a provider is enabled
+	}
+	matches, err = loadMatches(ctx, r.s.DB, r.t)
+	if err != nil {
+		return nil, nil, err
+	}
+	r.pins, err = loadProviderIDs(ctx, r.s.DB, r.t)
+	if err != nil {
+		return nil, nil, err
+	}
+	return active, matches, nil
+}
+
+// matchEntries picks the provider entries the target is matched with, searching where needed.
+func (r *jobRun) matchEntries(ctx context.Context, kind JobKind, active []Active, matches map[string]MatchState) error {
 	var searched []searchedHits
 	for _, a := range active {
 		id := a.Info.ID
 		st, have := matches[id]
-		pin := pins[id]
+		pin := r.pins[id]
 		switch {
 		case pin != "" && !(st.ExternalID == pin && (st.Status == MatchAuto || st.Status == MatchConfirmed)):
 			// An ID from series.nfo or an earlier confirmation: no search needed.
-			newMatches = append(newMatches, MatchState{Provider: id, ExternalID: pin, Score: 1, Status: MatchConfirmed})
-			use = append(use, accepted{a, pin})
+			r.newMatches = append(r.newMatches, MatchState{Provider: id, ExternalID: pin, Score: 1, Status: MatchConfirmed})
+			r.use = append(r.use, accepted{a, pin})
 		case st.Status == MatchRejected:
 		case st.Status == MatchAuto || st.Status == MatchConfirmed:
-			use = append(use, accepted{a, st.ExternalID})
-		case have && job.Kind == JobMatch:
+			r.use = append(r.use, accepted{a, st.ExternalID})
+		case have && kind == JobMatch:
 			// Searched before without a result; only a refresh looks again.
 		default:
 			var found []Candidate
 			var err error
-			if isSeries {
-				found, err = a.Provider.SearchSeries(ctx, info.Query)
+			if r.isSeries {
+				found, err = a.Provider.SearchSeries(ctx, r.info.Query)
 			} else {
-				found, err = a.Provider.SearchBook(ctx, info.Query)
+				found, err = a.Provider.SearchBook(ctx, r.info.Query)
 			}
 			if errors.Is(err, ErrUnsupported) {
 				continue
 			}
 			if err != nil {
-				s.suspendFor(a, err)
+				r.s.suspendFor(a, err)
 				if ctx.Err() != nil || IsTemporary(err) || authRejected(a, err) {
 					return fmt.Errorf("%s: search: %w", id, err)
 				}
-				s.log().Warn("metadata: search failed", "provider", id, "target", t, "err", err)
+				r.s.log().Warn("metadata: search failed", "provider", id, "target", r.t, "err", err)
 				continue
 			}
 			for i := range found {
 				found[i].Provider = id
 			}
 			// Decided below, once every provider has answered (they confirm each other's hits).
-			searched = append(searched, searchedHits{provider: id, found: found, use: len(use), match: len(newMatches)})
-			use = append(use, accepted{a, ""})
-			newMatches = append(newMatches, MatchState{Provider: id})
+			searched = append(searched, searchedHits{provider: id, found: found, use: len(r.use), match: len(r.newMatches)})
+			r.use = append(r.use, accepted{a, ""})
+			r.newMatches = append(r.newMatches, MatchState{Provider: id})
 		}
 	}
+	r.decide(searched)
+	return nil
+}
+
+// decide judges the search hits and drops the providers without an accepted entry.
+func (r *jobRun) decide(searched []searchedHits) {
 	for _, sh := range searched {
 		var others []Candidate // what the other providers found
 		for _, o := range searched {
@@ -336,7 +408,7 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 				others = append(others, o.found...)
 			}
 		}
-		d := DecideWith(info.Query, sh.found, others, s.thresholds())
+		d := DecideWith(r.info.Query, sh.found, others, r.s.thresholds())
 		m := MatchState{Provider: sh.provider, Status: d.Status}
 		if d.Best != nil {
 			m.Score = d.Best.Score
@@ -344,32 +416,30 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		switch d.Status {
 		case MatchAuto:
 			m.ExternalID = d.Best.ExternalID
-			use[sh.use].externalID = m.ExternalID
+			r.use[sh.use].externalID = m.ExternalID
 			m.Candidates = d.Candidates
 		case MatchPending:
 			m.Candidates = d.Candidates
 		}
-		newMatches[sh.match] = m
+		r.newMatches[sh.match] = m
 	}
-	use = slices.DeleteFunc(use, func(a accepted) bool { return a.externalID == "" })
+	r.use = slices.DeleteFunc(r.use, func(a accepted) bool { return a.externalID == "" })
+}
 
-	// Fetch metadata of the matched entries.
-	settings, err := s.Settings(ctx)
+// fetchRecords fetches the metadata of the matched entries.
+func (r *jobRun) fetchRecords(ctx context.Context) error {
+	settings, err := r.s.Settings(ctx)
 	if err != nil {
 		return err
 	}
-	ent := entry{Target: t, Fields: BookFields, PreferPlot: settings.PreferPlotSummaries}
-	if isSeries {
-		ent.Fields = SeriesFields
+	r.ent = entry{Target: r.t, Fields: BookFields, PreferPlot: settings.PreferPlotSummaries}
+	if r.isSeries {
+		r.ent.Fields = SeriesFields
 	}
-	var vols []providerVolumes
-	extIDs := map[string]string{}
-	var fetched []accepted
-	var banner bannerSource
-	var knownTitles []string // titles the providers gave the series, for the banner lookup below
-	for _, a := range use {
-		rec, err := s.fetchRecord(ctx, a.Active, info, a.externalID)
-		if err := s.fetchError(ctx, a, t, err); errors.Is(err, errSkip) {
+	r.extIDs = map[string]string{}
+	for _, a := range r.use {
+		rec, err := r.s.fetchRecord(ctx, a.Active, r.info, a.externalID)
+		if err := r.s.fetchError(ctx, a, r.t, err); errors.Is(err, errSkip) {
 			continue
 		} else if err != nil {
 			return err
@@ -379,41 +449,43 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 		}
 		f, common := rec.Fields, rec.Common
 		if md := rec.Series; md != nil {
-			knownTitles = append(append(knownTitles, md.Title, md.OriginalTitle), md.AltTitles...)
-			if banner.url == "" && md.BannerURL != "" {
-				banner = bannerSource{provider: a.Info.ID, url: md.BannerURL}
+			r.knownTitles = append(append(r.knownTitles, md.Title, md.OriginalTitle), md.AltTitles...)
+			if r.banner.url == "" && md.BannerURL != "" {
+				r.banner = bannerSource{provider: a.Info.ID, url: md.BannerURL}
 			}
 			if len(md.Volumes) > 0 {
-				vols = append(vols, providerVolumes{provider: a.Info.ID, series: md.Title, list: md.Volumes})
+				r.vols = append(r.vols, providerVolumes{provider: a.Info.ID, series: md.Title, list: md.Volumes})
 			}
 		}
 		for k, v := range common.ExternalIDs {
-			if k = strings.ToLower(strings.TrimSpace(k)); k != "" && v != "" && extIDs[k] == "" {
-				extIDs[k] = v
+			if k = strings.ToLower(strings.TrimSpace(k)); k != "" && v != "" && r.extIDs[k] == "" {
+				r.extIDs[k] = v
 			}
 		}
-		ent.Sources = append(ent.Sources, Source{Provider: a.Info.ID, Fields: f})
-		fetched = append(fetched, a)
+		r.ent.Sources = append(r.ent.Sources, Source{Provider: a.Info.ID, Fields: f})
+		r.fetched = append(r.fetched, a)
 	}
+	return nil
+}
 
-	// Per-volume details from the series metadata (ISBN, release date, page count, cover).
-	var volEntries []entry
-	var renumber []Renumbering // books whose number the volume titles correct (see renumber.go)
-	if isSeries && len(vols) > 0 && len(fetched) > 0 {
-		known, err := mergeKnownVolumes(ctx, s.DB, t.ID, vols, info.Query.Language)
+// volumeDetails prepares the per-volume details from the series metadata (ISBN, release date, page
+// count, cover).
+func (r *jobRun) volumeDetails(ctx context.Context) error {
+	if r.isSeries && len(r.vols) > 0 && len(r.fetched) > 0 {
+		known, err := mergeKnownVolumes(ctx, r.s.DB, r.t.ID, r.vols, r.info.Query.Language)
 		if err != nil {
 			return err
 		}
-		if renumber, err = planRenumber(ctx, s.DB, t.ID, known); err != nil {
+		if r.renumber, err = planRenumber(ctx, r.s.DB, r.t.ID, known); err != nil {
 			return err
 		}
 	}
 	newNumber := map[int64]float64{}
-	for _, r := range renumber {
-		newNumber[r.BookID] = r.To
+	for _, c := range r.renumber {
+		newNumber[c.BookID] = c.To
 	}
-	if isSeries && len(vols) > 0 {
-		rows, err := s.DB.QueryContext(ctx, `SELECT id, number FROM books WHERE series_id = ? AND number IS NOT NULL`, t.ID)
+	if r.isSeries && len(r.vols) > 0 {
+		rows, err := r.s.DB.QueryContext(ctx, `SELECT id, number FROM books WHERE series_id = ? AND number IS NOT NULL`, r.t.ID)
 		if err != nil {
 			return err
 		}
@@ -427,8 +499,8 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 			if to, ok := newNumber[id]; ok {
 				n = to // the volume details are those of the number the book is about to get
 			}
-			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldCover}, PreferPlot: settings.PreferPlotSummaries}
-			for _, v := range vols {
+			ve := entry{Target: Target{TargetBook, id}, Fields: []Field{FieldISBN, FieldReleaseDate, FieldYear, FieldCover}, PreferPlot: r.ent.PreferPlot}
+			for _, v := range r.vols {
 				for _, vm := range v.list {
 					if vm.Number != n {
 						continue
@@ -442,123 +514,120 @@ func (s *Service) process(ctx context.Context, job *Job) error {
 				}
 			}
 			if len(ve.Sources) > 0 {
-				volEntries = append(volEntries, ve)
+				r.volEntries = append(r.volEntries, ve)
 			}
 		}
 		if err := rows.Close(); err != nil {
 			return err
 		}
 	}
+	return nil
+}
 
-	// Covers are downloaded before the transaction starts.
-	entries := append([]entry{ent}, volEntries...)
-	thumbs := make([]map[string]coverImages, len(entries))
-	for i := range entries {
-		e := &entries[i]
+// fetchPictures downloads the covers and the series picture, before the transaction starts.
+func (r *jobRun) fetchPictures(ctx context.Context) error {
+	r.entries = append([]entry{r.ent}, r.volEntries...)
+	r.thumbs = make([]map[string]coverImages, len(r.entries))
+	for i := range r.entries {
+		e := &r.entries[i]
 		if len(e.Sources) == 0 {
 			continue
 		}
-		th, err := s.fetchCover(ctx, e)
+		th, err := r.s.fetchCover(ctx, e)
 		if err != nil {
 			return err
 		}
-		thumbs[i] = th
+		r.thumbs[i] = th
 	}
 
-	if isSeries && banner.url == "" {
-		banner, err = s.findBanner(ctx, all, info, knownTitles)
+	if r.isSeries && r.banner.url == "" {
+		var err error
+		r.banner, err = r.s.findBanner(ctx, r.all, r.info, r.knownTitles)
 		if err != nil {
 			return err
 		}
 	}
-	var bannerData []byte
-	if isSeries && banner.url != "" {
-		if bannerData, err = s.fetchBanner(ctx, t, banner); err != nil {
+	if r.isSeries && r.banner.url != "" {
+		var err error
+		if r.bannerData, err = r.s.fetchBanner(ctx, r.t, r.banner); err != nil {
 			return err
 		}
 	}
+	return nil
+}
 
-	tx, err := s.DB.BeginTx(ctx, nil)
+// save writes the result in one transaction. changed says that something that goes into the files changed.
+func (r *jobRun) save(ctx context.Context) (changed bool, renumbered []Renumbering, err error) {
+	tx, err := r.s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return false, nil, err
 	}
 	defer tx.Rollback()
 	table := "series"
-	if !isSeries {
+	if !r.isSeries {
 		table = "books"
 	}
 	// The first statement of a transaction is a write: it takes the write lock at once. A transaction
 	// that reads first and upgrades later fails with SQLITE_BUSY when another writer got in between,
 	// and busy_timeout does not apply to that.
-	if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET metadata_refreshed_at = datetime('now') WHERE id = ?`, t.ID); err != nil {
-		return err
+	if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET metadata_refreshed_at = datetime('now') WHERE id = ?`, r.t.ID); err != nil {
+		return false, nil, err
 	}
-	for _, m := range newMatches {
-		if err := saveMatch(ctx, tx, t, info.LibraryID, m); err != nil {
-			return err
+	for _, m := range r.newMatches {
+		if err := saveMatch(ctx, tx, r.t, r.info.LibraryID, m); err != nil {
+			return false, nil, err
 		}
 	}
-	changed := false // something that goes into the files
-	var renumbered []Renumbering
-	for i := range entries {
-		e := &entries[i]
+	for i := range r.entries {
+		e := &r.entries[i]
 		if len(e.Sources) == 0 {
 			continue
 		}
 		_, res, err := e.merge(ctx, tx)
 		if err != nil {
-			return err
+			return false, nil, err
 		}
-		if err := s.write(ctx, tx, e, res, thumbs[i]); err != nil {
-			return err
+		if err := r.s.write(ctx, tx, e, res, r.thumbs[i]); err != nil {
+			return false, nil, err
 		}
 		changed = changed || len(res.Changed) > 0
 	}
-	for _, a := range fetched {
-		changed = changed || pins[a.Info.ID] != a.externalID
-		if err := setProviderID(ctx, tx, t, a.Info.ID, a.externalID, false); err != nil {
-			return err
+	for _, a := range r.fetched {
+		changed = changed || r.pins[a.Info.ID] != a.externalID
+		if err := setProviderID(ctx, tx, r.t, a.Info.ID, a.externalID, false); err != nil {
+			return false, nil, err
 		}
 	}
-	for k, v := range extIDs {
-		if slices.ContainsFunc(fetched, func(a accepted) bool { return a.Info.ID == k }) {
+	for k, v := range r.extIDs {
+		if slices.ContainsFunc(r.fetched, func(a accepted) bool { return a.Info.ID == k }) {
 			continue
 		}
-		changed = changed || pins[k] == ""
-		if err := setProviderID(ctx, tx, t, k, v, true); err != nil {
-			return err
+		changed = changed || r.pins[k] == ""
+		if err := setProviderID(ctx, tx, r.t, k, v, true); err != nil {
+			return false, nil, err
 		}
 	}
-	if isSeries && len(fetched) > 0 {
-		if err := saveKnownVolumes(ctx, tx, t.ID, vols, info.Query.Language); err != nil {
-			return err
+	if r.isSeries && len(r.fetched) > 0 {
+		if err := saveKnownVolumes(ctx, tx, r.t.ID, r.vols, r.info.Query.Language); err != nil {
+			return false, nil, err
 		}
-		if renumbered, err = applyRenumbering(ctx, tx, t.ID, renumber); err != nil {
-			return err
+		if renumbered, err = applyRenumbering(ctx, tx, r.t.ID, r.renumber); err != nil {
+			return false, nil, err
 		}
 	}
-	if bannerData != nil {
-		if err := media.WriteFileAtomic(library.SeriesBannerPath(s.DataDir, t.ID), bannerData); err != nil {
-			return fmt.Errorf("write series picture: %w", err)
+	if r.bannerData != nil {
+		if err := media.WriteFileAtomic(library.SeriesBannerPath(r.s.DataDir, r.t.ID), r.bannerData); err != nil {
+			return false, nil, fmt.Errorf("write series picture: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE series SET banner_source = ?, banner_url = ?, banner_mtime = NULL,
-			banner_version = ? WHERE id = ?`, banner.provider, banner.url, time.Now().Unix(), t.ID); err != nil {
-			return err
+			banner_version = ? WHERE id = ?`, r.banner.provider, r.banner.url, time.Now().Unix(), r.t.ID); err != nil {
+			return false, nil, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return err
+		return false, nil, err
 	}
-	if bannerData != nil {
-		s.refreshFocus(ctx, t.ID)
-	}
-	if _, ok := s.idWritten.LoadAndDelete(t); ok && len(fetched) > 0 {
-		changed = true
-	}
-	s.logRenumbered(t.ID, renumbered)
-	job.Renumbered = renumbered
-	job.Changed = changed || len(renumbered) > 0
-	return nil
+	return changed, renumbered, nil
 }
 
 // fetchError classifies an error of GetSeries/GetBook: nil means "carry on without this provider".
