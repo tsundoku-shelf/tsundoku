@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"io"
 	"net/http"
 	"os"
 	"time"
@@ -105,42 +104,8 @@ func (a *libraryAPI) uploadAuthorPortrait(w http.ResponseWriter, r *http.Request
 	if !a.canEditAuthor(w, r, id) {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, portraitMaxBytes+(64<<10))
-	mr, err := r.MultipartReader()
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "expected a multipart upload")
-		return
-	}
-	var data []byte
-	for {
-		part, err := mr.NextPart()
-		if err != nil {
-			if tooLarge(err) {
-				writeError(w, http.StatusRequestEntityTooLarge, "the image is larger than 8 MB")
-				return
-			}
-			break
-		}
-		if part.FormName() != "file" {
-			continue
-		}
-		data, err = io.ReadAll(io.LimitReader(part, portraitMaxBytes+1))
-		if err != nil {
-			if tooLarge(err) {
-				writeError(w, http.StatusRequestEntityTooLarge, "the image is larger than 8 MB")
-				return
-			}
-			writeError(w, http.StatusBadRequest, "invalid upload")
-			return
-		}
-		break
-	}
-	if data == nil {
-		writeError(w, http.StatusBadRequest, `the upload needs a "file" part`)
-		return
-	}
-	if len(data) > portraitMaxBytes {
-		writeError(w, http.StatusRequestEntityTooLarge, "the image is larger than 8 MB")
+	data, ok := readImageUpload(w, r, portraitMaxBytes)
+	if !ok {
 		return
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
