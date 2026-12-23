@@ -127,6 +127,9 @@ func RemoveEmptySeries(ctx context.Context, db execer, dataDir string, libID int
 		ids = append(ids, id)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	n := 0
 	for _, id := range ids {
 		ok, err := removeSeriesIfUnused(ctx, db, dataDir, id)

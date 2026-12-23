@@ -211,7 +211,8 @@ func generateBanners(ctx context.Context, db bannerDB, dataDir string, libraryID
 		}
 		ids = append(ids, id)
 	}
-	if err := rows.Close(); err != nil {
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return 0, err
 	}
 	done := 0
@@ -405,7 +406,8 @@ func refreshBannerFocus(ctx context.Context, db bannerDB, dataDir string, series
 		}
 		list = append(list, t)
 	}
-	if err := rows.Close(); err != nil {
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return 0, err
 	}
 	done := 0

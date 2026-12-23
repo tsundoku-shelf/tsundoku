@@ -390,11 +390,17 @@ func (m *Manager) scanAll() {
 	var ids []int64
 	for rows.Next() {
 		var id int64
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
+		if err := rows.Scan(&id); err != nil {
+			m.Scanner.log().Error("list libraries", "err", err)
+			continue
 		}
+		ids = append(ids, id)
 	}
 	rows.Close()
+	// Scans do not depend on each other, so those listed before an error still start.
+	if err := rows.Err(); err != nil {
+		m.Scanner.log().Error("list libraries", "err", err)
+	}
 	for _, id := range ids {
 		if err := m.Start(id, false); err != nil && !errors.Is(err, ErrScanRunning) {
 			m.Scanner.log().Error("start scan", "library", id, "err", err)
