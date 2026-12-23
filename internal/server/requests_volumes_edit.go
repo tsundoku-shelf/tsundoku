@@ -132,6 +132,9 @@ func (a *requestsAPI) volumesEditView(r *http.Request, ref *requests.SeriesRef) 
 		}
 		listed[n] = p
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
@@ -231,6 +234,9 @@ func (a *requestsAPI) ownedVolumes(r *http.Request, seriesID int64) (map[float64
 			out[n], byID[b.ID] = b, b
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
@@ -248,6 +254,9 @@ func (a *requestsAPI) ownedVolumes(r *http.Request, seriesID int64) (map[float64
 		if b := byID[id]; b != nil {
 			b.Edited = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

@@ -328,11 +328,18 @@ func (s *Service) QueuePortraitWriteback(ctx context.Context, authorID int64) {
 	var ids []int64
 	for rows.Next() {
 		var id int64
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			s.log().Warn("metadata: portrait write-back", "author", authorID, "err", err)
+			return
 		}
+		ids = append(ids, id)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.log().Warn("metadata: portrait write-back", "author", authorID, "err", err)
+		return
+	}
 	for _, id := range ids {
 		if err := s.QueueWriteback(ctx, Target{Type: TargetSeries, ID: id}); err != nil {
 			s.log().Warn("metadata: queue portrait write-back", "series", id, "err", err)
@@ -369,11 +376,18 @@ func (s *Service) QueueAuthorWriteback(ctx context.Context, authorID int64) {
 		}
 		for rows.Next() {
 			var id int64
-			if rows.Scan(&id) == nil {
-				targets = append(targets, Target{Type: q.typ, ID: id})
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				s.log().Warn("metadata: author write-back", "author", authorID, "err", err)
+				return
 			}
+			targets = append(targets, Target{Type: q.typ, ID: id})
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			s.log().Warn("metadata: author write-back", "author", authorID, "err", err)
+			return
+		}
 	}
 	for _, t := range targets {
 		if err := s.QueueWriteback(ctx, t); err != nil {

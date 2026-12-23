@@ -1142,11 +1142,15 @@ func preferredLanguage(ctx context.Context, q db.Queryer, info *targetInfo) stri
 	for rows.Next() {
 		var l string
 		var n int
-		if rows.Scan(&l, &n) == nil {
-			if c := LanguageCode(l); c != "" {
-				counts[c] += n
-			}
+		if rows.Scan(&l, &n) != nil {
+			return ""
 		}
+		if c := LanguageCode(l); c != "" {
+			counts[c] += n
+		}
+	}
+	if rows.Err() != nil {
+		return ""
 	}
 	best, bestN := "", 0
 	for c, n := range counts {

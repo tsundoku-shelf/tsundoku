@@ -54,6 +54,9 @@ func (w *Writer) bookEmbed(ctx context.Context, b *bookRow) (*media.Embed, error
 		}
 		e.Authors = append(e.Authors, p)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
@@ -72,6 +75,9 @@ func (w *Writer) bookEmbed(ctx context.Context, b *bookRow) (*media.Embed, error
 			e.IDs = map[string]string{}
 		}
 		e.IDs[k] = v
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

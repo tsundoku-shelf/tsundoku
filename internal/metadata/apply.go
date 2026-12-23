@@ -95,6 +95,9 @@ func loadState(ctx context.Context, q db.Queryer, t Target) (entryState, error) 
 			st.RowProviders[Field(f)] = p
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return st, err
+	}
 	if err := rows.Close(); err != nil {
 		return st, err
 	}
@@ -113,6 +116,9 @@ func loadState(ctx context.Context, q db.Queryer, t Target) (entryState, error) 
 			return st, err
 		}
 		st.Locked[NormalizeField(f)] = true
+	}
+	if err := rows.Err(); err != nil {
+		return st, err
 	}
 	if err := rows.Close(); err != nil {
 		return st, err
@@ -174,6 +180,9 @@ func loadSeriesFields(ctx context.Context, q db.Queryer, id int64, owners map[Fi
 			return f, err
 		}
 		f.Authors = append(f.Authors, p)
+	}
+	if err := rows.Err(); err != nil {
+		return f, err
 	}
 	if err := rows.Close(); err != nil {
 		return f, err

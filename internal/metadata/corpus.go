@@ -83,6 +83,9 @@ func (s *Service) ExportCorpus(ctx context.Context, limit int) (*Corpus, error) 
 		r.ext, r.cands = ext.String, cands.String
 		list = append(list, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}

@@ -334,6 +334,10 @@ func (k *koboAPI) librarySync(w http.ResponseWriter, r *http.Request) {
 		removed = append(removed, g)
 	}
 	rem.Close()
+	if err := rem.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
 	if len(removed) > budget {
 		removed, more = removed[:budget], true
 	}

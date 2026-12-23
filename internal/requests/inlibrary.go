@@ -60,6 +60,9 @@ func (s *Store) InLibrary(ctx context.Context, hits []metadata.Hit, series, book
 			found[s] = true
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		for i, h := range hits {
 			for _, s := range h.ISBNs {
 				if found[metadata.NormalizeISBN(s)] && metadata.NormalizeISBN(s) != "" {
@@ -95,6 +98,9 @@ func (s *Store) InLibrary(ctx context.Context, hits []metadata.Hit, series, book
 			found[[2]string{p, v}] = true
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		for i, h := range hits {
 			if found[[2]string{h.Provider, h.ExternalID}] {
 				res[i] = true
@@ -131,6 +137,9 @@ func (s *Store) InLibrary(ctx context.Context, hits []metadata.Hit, series, book
 			entries = append(entries, e)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
 	byTitle := map[string][]string{} // kind + normalized title -> author lists
 	for _, e := range entries {

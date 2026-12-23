@@ -316,6 +316,9 @@ func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
 		busy[id] = true
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	p := &Plan{LibraryID: l.ID, made: s.now(), lib: l}
 	owner := map[string]int64{}  // absolute path (lower case) -> book that is there now

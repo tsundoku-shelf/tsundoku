@@ -84,6 +84,10 @@ func (a *libraryAPI) listDirs(w http.ResponseWriter, r *http.Request) {
 		known = append(known, lp)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		serverError(w, err)
+		return
+	}
 
 	var dirs []dirEntryJSON
 	for _, e := range entries {
