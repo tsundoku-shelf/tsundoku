@@ -144,9 +144,9 @@ func validateNaming(template, noSeries, author *string) ([2]string, error) {
 	return out, nil
 }
 
-// checkPaths validates the folders of a library and returns them cleaned. self is the library being
-// changed (0 when it is created); its own current folders do not count as overlapping.
-func (s *LibraryService) checkPaths(ctx context.Context, in []string, self int64) ([]string, error) {
+// checkPaths validates the folders of a library on their own and returns them cleaned. It reads the file
+// system, so it runs before the write transaction; checkOverlap compares with the other libraries.
+func checkPaths(in []string) ([]string, error) {
 	if len(in) == 0 {
 		return nil, badSetting("at least one folder is required")
 	}
@@ -169,29 +169,42 @@ func (s *LibraryService) checkPaths(ctx context.Context, in []string, self int64
 		}
 		paths = append(paths, p)
 	}
+	return paths, nil
+}
+
+// checkOverlap refuses folders that overlap with another library. self is the library being changed
+// (0 when it is created); its own current folders do not count. It must run in the transaction that
+// stores the folders, after the write lock is taken, or two requests could both pass.
+func checkOverlap(ctx context.Context, tx *sql.Tx, paths []string, self int64) error {
 	// Nested libraries would list the same files twice.
-	rows, err := s.DB.QueryContext(ctx, `
+	rows, err := tx.QueryContext(ctx, `
 		SELECT id, name, path FROM (
 			SELECT l.id, l.name, p.path FROM library_paths p JOIN libraries l ON l.id = p.library_id
 			UNION
 			SELECT id, name, root_path FROM libraries)`)
 	if err != nil {
-		return nil, ErrOverlapCheck
+		return ErrOverlapCheck
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
 		var name, other string
-		if rows.Scan(&id, &name, &other) != nil || id == self {
+		if rows.Scan(&id, &name, &other) != nil {
+			return ErrOverlapCheck
+		}
+		if id == self {
 			continue
 		}
 		for _, p := range paths {
 			if pathsOverlap(p, other) {
-				return nil, &SettingError{Msg: fmt.Sprintf("folder overlaps with library %q", name), Conflict: true}
+				return &SettingError{Msg: fmt.Sprintf("folder overlaps with library %q", name), Conflict: true}
 			}
 		}
 	}
-	return paths, nil
+	if rows.Err() != nil {
+		return ErrOverlapCheck
+	}
+	return nil
 }
 
 // CleanFolder cleans a folder of the host that an admin typed or picked, and reports whether it is
@@ -268,7 +281,7 @@ func (s *LibraryService) Create(ctx context.Context, in NewLibrary) (int64, erro
 	if in.NamingAuthor != nil {
 		authorOrder = *in.NamingAuthor
 	}
-	paths, err := s.checkPaths(ctx, in.Paths, 0)
+	paths, err := checkPaths(in.Paths)
 	if err != nil {
 		return 0, err
 	}
@@ -282,6 +295,13 @@ func (s *LibraryService) Create(ctx context.Context, in NewLibrary) (int64, erro
 		return 0, err
 	}
 	defer tx.Rollback()
+	// Write first: the transaction takes the write lock at once, so the overlap check holds until the commit.
+	if _, err := tx.ExecContext(ctx, `UPDATE libraries SET id = id WHERE 0`); err != nil {
+		return 0, err
+	}
+	if err := checkOverlap(ctx, tx, paths, 0); err != nil {
+		return 0, err
+	}
 	writeback := in.Writeback == nil || *in.Writeback
 	var id int64
 	err = tx.QueryRowContext(ctx,
@@ -346,15 +366,8 @@ func (s *LibraryService) Update(ctx context.Context, id int64, in LibraryChange)
 	}
 	var paths []string
 	if in.Paths != nil {
-		if paths, err = s.checkPaths(ctx, *in.Paths, id); err != nil {
+		if paths, err = checkPaths(*in.Paths); err != nil {
 			return false, err
-		}
-		old, err := Roots(ctx, s.DB, id)
-		if err != nil {
-			return false, err
-		}
-		if pathsChanged = !slices.Equal(old, paths); pathsChanged && s.Scans.Status(id).Running {
-			return false, ErrScanRunning
 		}
 	}
 
@@ -363,6 +376,22 @@ func (s *LibraryService) Update(ctx context.Context, id int64, in LibraryChange)
 		return false, err
 	}
 	defer tx.Rollback()
+	// Write first: the transaction takes the write lock at once, so the overlap check holds until the commit.
+	if _, err := tx.ExecContext(ctx, `UPDATE libraries SET id = id WHERE id = ?`, id); err != nil {
+		return false, err
+	}
+	if in.Paths != nil {
+		if err := checkOverlap(ctx, tx, paths, id); err != nil {
+			return false, err
+		}
+		old, err := Roots(ctx, tx, id)
+		if err != nil {
+			return false, err
+		}
+		if pathsChanged = !slices.Equal(old, paths); pathsChanged && s.Scans.Status(id).Running {
+			return false, ErrScanRunning
+		}
+	}
 	exec := func(q string, args ...any) {
 		if err == nil {
 			_, err = tx.ExecContext(ctx, q, args...)
