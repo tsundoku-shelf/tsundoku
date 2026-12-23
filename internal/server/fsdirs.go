@@ -46,11 +46,11 @@ func (a *libraryAPI) listDirs(w http.ResponseWriter, r *http.Request) {
 	if p == "" {
 		p = "/"
 	}
-	if !filepath.IsAbs(p) || library.HasParentElement(p) {
+	p, ok := library.CleanFolder(p)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "path must be absolute")
 		return
 	}
-	p = filepath.Clean(p)
 	if st, err := os.Stat(p); err != nil || !st.IsDir() {
 		writeError(w, http.StatusNotFound, "not a folder")
 		return

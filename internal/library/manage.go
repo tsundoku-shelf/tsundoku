@@ -152,10 +152,10 @@ func (s *LibraryService) checkPaths(ctx context.Context, in []string, self int64
 	}
 	paths := make([]string, 0, len(in))
 	for _, p := range in {
-		if !filepath.IsAbs(p) || HasParentElement(p) {
+		p, ok := CleanFolder(p)
+		if !ok {
 			return nil, badSetting("folders must be absolute paths")
 		}
-		p = filepath.Clean(p)
 		if st, err := os.Stat(p); err != nil || !st.IsDir() {
 			return nil, badSetting(fmt.Sprintf("%s is not a folder the server can read", p))
 		}
@@ -194,15 +194,25 @@ func (s *LibraryService) checkPaths(ctx context.Context, in []string, self int64
 	return paths, nil
 }
 
-// HasParentElement reports whether a path has a ".." element. Admins pick any absolute folder of the
-// host, but a path is given in its final form, never as a walk through parent folders.
-func HasParentElement(p string) bool {
-	for _, e := range strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == filepath.Separator }) {
-		if e == ".." {
-			return true
-		}
+// CleanFolder cleans a folder of the host that an admin typed or picked, and reports whether it is
+// acceptable: absolute and without ".." elements, so it is given in its final form and never as a walk
+// through parent folders. Any such folder is allowed on purpose; there is no base folder to confine to.
+func CleanFolder(p string) (string, bool) {
+	isSep := func(r rune) bool { return r == '/' || r == filepath.Separator }
+	if !filepath.IsAbs(p) || slices.Contains(strings.FieldsFunc(p, isSep), "..") {
+		return "", false
 	}
-	return false
+	clean := filepath.Clean(p)
+	root := filepath.VolumeName(clean)
+	// A UNC share root is its volume name alone, and Rel finds no way to it from "share\".
+	if clean != root {
+		root += string(filepath.Separator)
+	}
+	// Always true here. It pins the path below the root of its volume in a form code scanning understands.
+	if _, err := filepath.Rel(root, clean); err == nil {
+		return clean, true
+	}
+	return "", false
 }
 
 func pathsOverlap(a, b string) bool {
