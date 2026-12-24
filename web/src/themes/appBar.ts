@@ -1,5 +1,7 @@
-// The Android app (a Trusted Web Activity) cannot read the page's theme-color; Chrome colours the system
-// bars only from the launch intent. So the page tells the app its bar colours and the app restarts the view.
+// The system bars of the Android app. From version 2.0.0 the app has its own web view and reads the page's
+// theme-color itself; nothing is sent to it. App versions 1.x (a Trusted Web Activity) cannot read it, Chrome
+// colours their bars only from the launch intent: the page tells the app its colours and the app restarts
+// the view. The legacy app takes the same link and applies the colours live.
 
 /** Converts `#abc`, `#aabbcc` or `rgb(...)`/`rgba(...)` to six hex digits without '#', or null. */
 export function toHex6(color: string): string | null {

@@ -4,7 +4,7 @@
 import './papier.css'
 import './tusche.css'
 import { isAndroidApp } from '../pwa/install'
-import { isLegacyAndroidApp } from '../pwa/userAgent'
+import { isAndroidViewApp, isLegacyAndroidApp } from '../pwa/userAgent'
 import { barIntentUrl, barKey, barVariants, toHex6 } from './appBar'
 
 export const themes = [
@@ -60,7 +60,9 @@ export function cachedColorMode(): ColorMode {
   return DEFAULT_COLOR_MODE
 }
 
-/** Keeps the browser bar colour in step with the header of the current theme and mode. */
+/** Keeps the browser bar colour (in the Android app: the system bars) in step with the header of the
+ * current theme and mode. Written as `#rrggbb` where possible: the built CSS may shorten a colour to
+ * `#rgb`, which not every reader of the meta tag understands. */
 function syncThemeColor() {
   const color = getComputedStyle(document.documentElement).getPropertyValue('--header-bg').trim()
   if (!color) return
@@ -70,7 +72,8 @@ function syncThemeColor() {
     meta.name = 'theme-color'
     document.head.appendChild(meta)
   }
-  meta.content = color
+  const hex = toHex6(color)
+  meta.content = hex ? `#${hex}` : color
 }
 
 const BAR_KEY = 'tsundoku.appBar'
@@ -117,11 +120,11 @@ function sendAppBar() {
   window.location.href = barIntentUrl(light, dark, window.location.href)
 }
 
-/** Inside the Android app: tells it the bar colours when they differ from the last ones sent. Coalesced within the
+/** Inside the Android app 1.x or the legacy app: tells it the bar colours when they differ from the last ones sent. Coalesced within the
  * same task, so theme and mode applied together count once without a delay. Not called for the live
  * system dark-mode change. */
 function syncAppBar() {
-  if (typeof window === 'undefined' || !isAndroidApp()) return
+  if (typeof window === 'undefined' || !isAndroidApp() || isAndroidViewApp(navigator.userAgent)) return
   if (barQueued) return
   barQueued = true
   queueMicrotask(() => {

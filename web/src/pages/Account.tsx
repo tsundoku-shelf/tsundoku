@@ -10,7 +10,7 @@ import { AvatarPicker } from '../components/AvatarPicker'
 import { DevicesIcon, LaptopIcon, LogoutIcon, PasswordIcon, PencilIcon, PhoneIcon, ShieldIcon, TickIcon, UserIcon } from '../components/icons'
 import { LanguagePicker } from '../components/LanguagePicker'
 import { isAndroidApp } from '../pwa/install'
-import { isLegacyAndroidApp } from '../pwa/userAgent'
+import { isAndroidViewApp, isLegacyAndroidApp } from '../pwa/userAgent'
 import { appActionUrl } from '../themes/appBar'
 import { ThemePicker } from '../components/ThemePicker'
 import { PasswordInput, StrengthMeter } from './AuthLayout'
@@ -319,7 +319,7 @@ const isPhone = (ua: string) => /Mobi|Android|iPhone|iPad/.test(ua)
 
 /** A short "Browser on OS" label from a user agent string. */
 function describeAgent(ua: string): string {
-  const browser = isLegacyAndroidApp(ua) ? 'Tsundoku Legacy' : /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : ''
+  const browser = isLegacyAndroidApp(ua) ? 'Tsundoku Legacy' : isAndroidViewApp(ua) ? 'Tsundoku' : /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : ''
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''
   if (browser && os) return `${browser} · ${os}`
   return browser || os || ua.slice(0, 60)

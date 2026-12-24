@@ -32,6 +32,11 @@ Passkeys need a secure context: **HTTPS**, or `http://localhost`. Set `TSUNDOKU_
 (e.g. `https://books.example.com`) so passkeys are always bound to that address; otherwise the host
 of each request is used. Passkeys created under one host name do not work under another.
 
+The [Android app](admin/android-app.md) runs ceremonies in its own web view, where the origin in the client
+data is the app, not the web page: `android:apk-key-hash:` followed by the unpadded base64url SHA-256 digest of
+the signing certificate. Besides the web origin, the server accepts exactly the origins of the certificates it
+lists in `/.well-known/assetlinks.json` (the official app and `TSUNDOKU_ANDROID_CERT_FINGERPRINTS`).
+
 ### Lost second factor
 
 An admin can reset a user's second factors (*Users → Edit → Reset two-step sign-in*), or on the

@@ -1,5 +1,9 @@
-// The legacy Android app (Android 5 to 7) shows the web app in its own browser engine (GeckoView). It has
-// no `android-app://` referrer; it marks itself at the end of the user agent instead.
+// The Android apps that show the web app in their own view have no `android-app://` referrer; they mark
+// themselves at the end of the user agent instead: the app from version 2.0.0 (Android System WebView) and
+// the legacy app for Android 5 to 7 (GeckoView). App versions 1.x are a Trusted Web Activity, see install.ts.
+
+/** Whether the user agent is the one of the Android app with its own web view: it ends with `TsundokuAndroid/<version>`. */
+export const isAndroidViewApp = (ua: string) => /\sTsundokuAndroid\/\S+$/.test(ua)
 
 /** Whether the user agent is the one of the legacy Android app: it ends with `TsundokuLegacy/<version>`. */
 export const isLegacyAndroidApp = (ua: string) => /\sTsundokuLegacy\//.test(ua)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -51,7 +52,7 @@ func TestAssetLinksConfigured(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	for _, s := range got {
-		if s.Relation[0] != "delegate_permission/common.handle_all_urls" || s.Target.Namespace != "android_app" ||
+		if !slices.Equal(s.Relation, []string{"delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"}) || s.Target.Namespace != "android_app" ||
 			len(s.Target.Fingerprints) != 1 || s.Target.Fingerprints[0] != fp {
 			t.Errorf("%+v", s)
 		}
