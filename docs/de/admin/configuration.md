@@ -12,7 +12,7 @@ Alles andere (Bibliotheken, Benutzer, Metadaten-Anbieter, Download-Clients) stel
 | `TSUNDOKU_DATA_DIR` | `./data` (`/data` im Image) | Datenbank, `secret.key`, Cover und Caches. Siehe [was in `/data` liegt](installation.md#was-in-data-liegt). |
 | `TSUNDOKU_PUBLIC_URL` | keiner | Die Adresse, die die Leute öffnen, zum Beispiel `https://books.example.com` (eine `http`- oder `https`-URL mit Host). Passkeys sind an ihren Hostnamen gebunden; sie legt außerdem die Weiterleitungsadresse für Single Sign-on und die Adressen für Kobo-Geräte fest. |
 | `TSUNDOKU_TRUSTED_PROXIES` | keiner | Adressen oder Netzwerke (CIDR) von Reverse-Proxys, durch Komma getrennt, deren `X-Forwarded-For` geglaubt wird, zum Beispiel `172.16.0.0/12`. Siehe [Reverse-Proxy und HTTPS](reverse-proxy.md). |
-| `TSUNDOKU_ANDROID_CERT_FINGERPRINTS` | keiner | SHA-256-Fingerprints (`AA:BB:...`, 32 Bytes) der Signaturzertifikate einer selbst gebauten oder geforkten [Android-App](android-app.md), durch Komma getrennt. Sie werden zu den offiziellen in `/.well-known/assetlinks.json` hinzugefügt. |
+| `TSUNDOKU_ANDROID_CERT_FINGERPRINTS` | keiner | SHA-256-Fingerprints (`AA:BB:...`, 32 Bytes) der Signaturzertifikate einer selbst gebauten oder geforkten [Android-App](android-app.md), durch Komma getrennt. Sie werden zu den offiziellen in `/.well-known/assetlinks.json` hinzugefügt, und Passkey-Anmeldungen von damit signierten Apps werden angenommen. |
 | `TSUNDOKU_ANDROID_PACKAGE` | keiner | Paketname einer geforkten [Android-App](android-app.md), zum Beispiel `com.example.tsundoku`. Sie bekommt in `/.well-known/assetlinks.json` einen eigenen Eintrag neben der offiziellen App. |
 
 ## Scannen und Metadaten

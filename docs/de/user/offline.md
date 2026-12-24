@@ -8,7 +8,7 @@ Zum Installieren muss die Adresse des Servers mit `https://` beginnen. Frag dein
 
 | Wo | Wie |
 | --- | --- |
-| Android (Chrome, Edge, Samsung Internet) | Die Seite bietet stattdessen die [Android-App](android-app.md) an: Wähle im Kontomenü **Android-App**. Die App speichert Bücher auch für das Offline-Lesen. |
+| Android (Chrome, Edge, Samsung Internet) | Die Seite bietet stattdessen die [Android-App](android-app.md) an: Wähle im Kontomenü **Android-App**. Die App braucht kein Chrome und behält die offline gespeicherten Bücher in der App selbst. Nach einem Update von App 1.x meldest du dich einmal neu an und speicherst sie erneut. |
 | iPhone und iPad (Safari) | Safari hat keinen Installieren-Dialog. Wähle **App installieren** im Kontomenü oder **So geht’s** auf der Karte der Startseite und folge den Schritten: auf „Teilen“ tippen, dann „Zum Home-Bildschirm“, dann „Hinzufügen“. |
 | Computer (Chrome, Edge) | Nutze das Installationssymbol in der Adressleiste oder **App installieren** im Kontomenü. |
 
