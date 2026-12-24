@@ -2,7 +2,7 @@
 // which has to be captured early because it fires once, soon after the page loaded: this module is
 // imported first in main.tsx. Safari on iOS has no such event; the app shows the steps instead.
 import { useSyncExternalStore } from 'react'
-import { isLegacyAndroidApp } from './userAgent'
+import { isAndroidViewApp, isLegacyAndroidApp } from './userAgent'
 
 /** The non-standard event Chromium fires when the app is installable. */
 type InstallPromptEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
@@ -18,10 +18,11 @@ export type InstallState = {
   isAndroid: boolean
 }
 
-// Inside the Android app (a Trusted Web Activity) the first navigation has an `android-app://` referrer.
-// It is only set then, so it is remembered for the rest of the session. The legacy app is told by its user agent.
+// The Android app and the legacy app are told by their user agent. App versions 1.x are a Trusted Web
+// Activity: there only the first navigation has an `android-app://` referrer, so it is remembered for the
+// rest of the session.
 export const isAndroidApp = () => {
-  if (isLegacyAndroidApp(navigator.userAgent)) return true
+  if (isAndroidViewApp(navigator.userAgent) || isLegacyAndroidApp(navigator.userAgent)) return true
   try {
     if (document.referrer.startsWith('android-app://')) sessionStorage.setItem('tsundoku.twa', '1')
     return sessionStorage.getItem('tsundoku.twa') === '1'

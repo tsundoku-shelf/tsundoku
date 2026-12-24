@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isLegacyAndroidApp, isOldAndroid } from './userAgent.ts'
+import { isAndroidViewApp, isLegacyAndroidApp, isOldAndroid } from './userAgent.ts'
 
 test('isLegacyAndroidApp recognises only the legacy app user agent', () => {
   const firefox = 'Mozilla/5.0 (Android 7.1; Mobile; rv:144.0) Gecko/144.0 Firefox/144.0'
   assert.equal(isLegacyAndroidApp(`${firefox} TsundokuLegacy/1.0.0`), true)
   assert.equal(isLegacyAndroidApp(firefox), false)
   assert.equal(isLegacyAndroidApp('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'), false)
+})
+
+test('isAndroidViewApp recognises only the web view app user agent', () => {
+  const webView = 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36'
+  assert.equal(isAndroidViewApp(`${webView} TsundokuAndroid/2.0.0`), true)
+  assert.equal(isAndroidViewApp(webView), false)
+  assert.equal(isAndroidViewApp(`${webView} TsundokuLegacy/1.0.0`), false)
+  assert.equal(isLegacyAndroidApp(`${webView} TsundokuAndroid/2.0.0`), false)
 })
 
 test('isOldAndroid is true only below Android 8', () => {
