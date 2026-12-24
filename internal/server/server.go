@@ -81,6 +81,7 @@ func New(d Deps) http.Handler {
 		d.Setup = &auth.SetupToken{}
 	}
 	authn := &authAPI{store: store, guard: d.Guard, setup: d.Setup, ceremonies: &auth.Ceremonies{}, publicURL: d.PublicURL, dataDir: d.DataDir}
+	authn.androidOrigins = androidOrigins(androidFingerprints(d.AndroidCertFingerprints))
 	authn.passwordLogin = d.OIDC == nil || d.OIDC.PasswordLogin
 	var sso *ssoAPI
 	if d.OIDC != nil {

@@ -50,7 +50,8 @@ func (a *authAPI) mfaUserRoutes(r chi.Router) {
 // ---- WebAuthn relying party ----
 
 // relyingParty returns the WebAuthn configuration for the address the browser uses. Passkeys are
-// bound to the host name (RP ID); WebAuthn needs HTTPS, except on localhost.
+// bound to the host name (RP ID); WebAuthn needs HTTPS, except on localhost. Besides the web origin,
+// the origins of the Android apps listed in assetlinks.json are accepted.
 func (a *authAPI) relyingParty(r *http.Request) (*webauthn.WebAuthn, error) {
 	u := a.publicURL
 	if u == nil {
@@ -68,6 +69,8 @@ func (a *authAPI) relyingParty(r *http.Request) (*webauthn.WebAuthn, error) {
 		RPID:          u.Hostname(),
 		RPDisplayName: "Tsundoku",
 		RPOrigins:     []string{origin},
+		// The Android app's web view reports the app, not the page, as the origin.
+		RPOpaqueOrigins: a.androidOrigins,
 		Timeouts: webauthn.TimeoutsConfig{
 			Login:        webauthn.TimeoutConfig{Enforce: true, Timeout: auth.CeremonyTTL},
 			Registration: webauthn.TimeoutConfig{Enforce: true, Timeout: auth.CeremonyTTL},

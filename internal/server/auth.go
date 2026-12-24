@@ -36,6 +36,8 @@ type authAPI struct {
 	publicURL  *url.URL
 	dataDir    string   // avatars live in <dataDir>/avatars
 	rps        sync.Map // origin -> *webauthn.WebAuthn
+	// androidOrigins are the app origins passkey ceremonies accept besides the web origin.
+	androidOrigins []string
 	// passwordLogin is false when single sign-on replaces password sign-in.
 	passwordLogin bool
 	ssoName       string // label of the single sign-on button; empty without SSO
