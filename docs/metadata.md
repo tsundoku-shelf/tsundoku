@@ -3,7 +3,7 @@
 Tsundoku can fill in summaries, genres, authors, covers and more from online **metadata providers**.
 This page describes the machinery all providers share. Providers themselves (Open Library, Deutsche
 Nationalbibliothek, Google Books, Hardcover, ISBNdb, Wikipedia, AniList, MangaDex, MangaUpdates, ComicVine, Metron,
-and the web page providers Goodreads, Thalia, Bücherserien.de, Amazon and Kobo) are all there, see the tables below. Metadata is written to the **database**; in *managed* libraries it is also written back into the files, see "Writing metadata to files".
+and the web page providers Goodreads, Bücherserien.de, Amazon and Kobo) are all there, see the tables below. Metadata is written to the **database**; in *managed* libraries it is also written back into the files, see "Writing metadata to files".
 
 Everything that needs the network runs in background jobs. Requests to the HTTP API never wait for a
 provider, so the web UI stays fast however large the library is.
@@ -85,11 +85,10 @@ by ISBN, per-volume covers. Admins configure each provider:
 | Bücherserien.de | `buecherserien` | none; off by default | **native**: the best source for **German book series**: series in reading order with German volume titles and years, see "Bücherserien.de" | reads web pages, see "Web page providers"; 1 request per 2 seconds |
 | Amazon | `amazon` | none; off by default | "Book 1 of 7 : X" and "(X 1)" in titles | reads web pages, see "Web page providers" |
 | Kobo | `kobo` | none; off by default | "Book 1 - X" | reads web pages, see "Web page providers" |
-| Thalia | `thalia` | none; off by default | "(X 1)" at the end of the title and the "Band 1" badge; also a manga and comic provider | reads web pages, see "Web page providers" and "Thalia" |
 
 | Wikipedia | `wikipedia` | none; **on by default**, last in the default order | series items of Wikidata with their parts as volumes; see "Wikipedia" | Wikipedia text CC BY-SA 4.0 (attribution kept), Wikidata CC0; about 1 request/s |
 
-Wikipedia is also a manga and comic provider (same row semantics, see "Wikipedia"), and so is Thalia (see "Thalia").
+Wikipedia is also a manga and comic provider (same row semantics, see "Wikipedia").
 
 ### Manga providers
 
@@ -100,7 +99,6 @@ Wikipedia is also a manga and comic provider (same row semantics, see "Wikipedia
 | MangaDex | `mangadex` | none | search, localized summary, tags, status, content rating, links; **a cover for every volume** | free API; descriptive User-Agent (sent), credit MangaDex, no advertising around the content; about 5 requests/s allowed, 2 used |
 | MangaUpdates | `mangaupdates` | none | search, titles, summary, genres, voted categories, authors and artists, publishers, year, status text ("12 Volumes (Complete)") | public API; about 1 request/s |
 | ComicVine | `comicvine` | free API key (see Comic providers) | manga published in Western editions (for example English volumes): series search, issues as volumes with number, date and cover; last in the default order | see Comic providers |
-| Thalia | `thalia` | none; off by default | German editions of volumes; series through the book search (see "Thalia") | reads web pages, see "Web page providers" |
 
 Manga are handled as **volumes**, not chapters. AniList and MangaUpdates only describe the series
 (`total_volumes` comes from AniList's volume count and from MangaUpdates' status text); MangaDex adds
@@ -133,7 +131,6 @@ parse failures or "credentials rejected".
 |---|---|---|---|---|
 | ComicVine | `comicvine` | free API key from comicvine.gamespot.com/api | volume (= series) search, issues with number, title, date and cover, issue details with credits | non-commercial use only, attribute ComicVine; 200 requests per resource and hour |
 | Metron | `metron` | free account (user name and password) | series search, issues with number, date and cover, issue details with credits, ISBN, UPC, page count and age rating | data CC-BY-SA, credit Metron and share alike; 30 requests/min and 10,000/day, so 0.4 requests/s |
-| Thalia | `thalia` | none; off by default | German editions of volumes; series through the book search (see "Thalia"); after Metron and ComicVine in the default order | reads web pages, see "Web page providers" |
 
 ComicVine also serves manga libraries (translated Western editions). ComicVine's *volume* is a Tsundoku series and its *issue* a book. Both providers are off until
 credentials are stored. ComicVine answers HTTP 420 when the hourly quota is used up: the client treats
@@ -232,7 +229,7 @@ delivers plots; every other provider delivers blurbs.
     „...“ – DIE ZEIT, "..." — Kirkus), as paragraph or at the end of a paragraph;
   - ISBN and price lines;
   - shop phrases glued to the text: "(Detailreiche und prachtvoll veredelte) Neugestaltung aller sieben
-    Bände", "Ein generationenübergreifender Fantasy-Klassiker" (Thalia).
+    Bände", "Ein generationenübergreifender Fantasy-Klassiker".
 
   It is conservative: it only cuts whole sentences or paragraphs that match a pattern, treats
   abbreviations ("Nr.", "Dr.", initials) as no sentence end, and **returns the original text when
@@ -308,58 +305,6 @@ the book-search fallback is no longer used for Goodreads.
   `?page=N`, at most 5. Pages without the components are "blocked" errors (see below).
 - Still off by default (a web page provider).
 
-## Thalia
-
-Provider `thalia` (book, manga, comic; web page provider; off by default; one request per 3 seconds). Search
-`/suche?sq=` (result items `li[data-productpage]` with `dl-product` attributes, the "Band N" badge) and
-the product page (`ld+json` Book plus the details table). Only books and e-books are taken
-(category starts with `Buch` or `eBook`); audio books, toys, calendars are skipped.
-
-- **Manga and comics.** Volumes are titled "One Piece 113", "Attack on Titan 5", "One Piece - Mangas Bd. 71",
-  comics often just "Absolute Batman" with a "Band N" badge. A result can carry several badges ("Band 1",
-  "- 18%"); each is read on its own. When the category names Comic or Manga, or the library is a manga or comic
-  library, the number at the end of the title ("N", "Bd. N", "Band N", "Vol. N"; a bare number up to three
-  digits) gives series and position, and the filler " - Mangas" is dropped. A marked number in the middle counts
-  too when ":" or " - " follows ("Absolute Batman Vol. 1: The Zoo"). Without a number in the title the badge
-  gives the position and the title is the series. A number in the title wins over the badge.
-- **Manga filed as novels.** Many manga are in a category without "Manga" (for example under "Romane &
-  Erzählungen/.../Asien"). So in **every** library a number at the end of the title that equals the badge is a
-  volume. "Fahrenheit 451" without such a badge is no series in a book library.
-- **Box sets** (Sammelschuber, Schuber, Omnibus, "Box 1", box set, ranges such as "Band 1–12" or "Vol. 16-18") never get a
-  series or position, whatever the badge says. The general matching may still read a number out of such a title.
-- **Series on the product page.** Without "(Series N)" in the title, `GetBook` takes the series from the
-  series link ("Aus der Reihe ..."). The number in the title is the position if the text before it is that
-  series name. If it only starts with it, it is a spin-off and its own series ("Attack on Titan - No Regrets 2"
-  is volume 2 of "Attack on Titan - No Regrets", not of "Attack on Titan").
-- **Format and language** of a hit come from the category: `Manga` (a part "Manga"), `Comic` ("Cartoons &
-  Comics", and "Comics & Mangas", the shelf of both kinds among the English books) or `E-Book`; German for
-  `Buch (dtsch)`, English, French, Spanish or Italian for the part "Englische Bücher", "Französische Bücher",
-  "Spanische Bücher" or "Italienische Bücher", else unknown.
-- **Search term.** A volume without a title of its own ("Band 3", or just the series title) is searched as
-  "Series 3", for books with the first author, for manga and comics without.
-- **Default order**: after the specialised sources, directly before Wikipedia.
-
-- **Never the edition.** Thalia shows the *current* edition, which is usually not the library's. So
-  `GetBook` fills summary (blurb, filtered), cover (the 2000 px image), authors, translator,
-  illustrator, original title, language and **series** (the "(Harry Potter 1)" title suffix, which is
-  removed from the title, else the series link) but **not** ISBN, release date, publisher or page count.
-- **Cover of search results.** The results link a 200 px thumbnail; the candidate gets the address of the
-  full image (`/-/BF2000-2000/`).
-- **Exception: ISBN match.** When the book is searched by ISBN, the first hit's product page must show
-  that ISBN; then the candidate has it (score 1) and the ID is `A1074644331:<isbn>`. `GetBook` with such an
-  ID fills ISBN, date, publisher and pages too (if the page still shows that ISBN). Without a match the
-  title and first author are searched and the candidates carry no ISBN.
-- Blocked pages (no schema.org Book, no result markers, HTTP 403) pause the provider for an hour and
-  are not cached.
-- Thalia blocks some networks altogether (seen from a US data centre on 2026-12-23: HTTP 403 "Zugriff geblockt"
-  for every page), so the provider may not work on a hosted server.
-- The structure of result and product pages, including the manga and comic cases, was read in a desktop
-  browser on 2026-12-23.
-- Series pages (`/reihe/...`) are deliberately not read: they carry no dates or ISBNs and mix spin-offs into
-  the numbering.
-- Thalia's `robots.txt` disallows `/suche` for automated clients, and the provider's search uses that page.
-  The admin decides whether to switch the provider on (it is off by default).
-
 ## Bücherserien.de
 
 Provider `buecherserien` (book; web page provider; off by default; one request per 2 seconds; the normal
@@ -392,7 +337,7 @@ series names or long titles.
 
 ## Web page providers
 
-Goodreads, Thalia, Bücherserien.de, Amazon and Kobo have no usable API. Like Calibre's metadata sources, these providers read
+Goodreads, Bücherserien.de, Amazon and Kobo have no usable API. Like Calibre's metadata sources, these providers read
 the sites' **web pages**. The admin page marks them with a "Web page" badge and the note "Reads the
 website. Off by default; can break when the site changes and may be against the site's terms."
 (`Info.Scraper`, `scraper` in the API). Please read that note seriously:
@@ -400,8 +345,8 @@ website. Off by default; can break when the site changes and may be against the 
 - They are **off by default** and nobody should switch them on without knowing the terms of the site.
   Reading pages automatically is against the conditions of use of all of these sites.
 - They **break when the site changes** its pages. The parsers follow the structure of the pages as
-  seen in a desktop browser on 2026-12-02 (Goodreads series: 2026-12-04; Thalia: 2026-12-04 and 2026-12-23; Bücherserien.de: 2026-12-09; the tests use trimmed fixtures of exactly that structure).
-- They are **slow on purpose**: Goodreads, Thalia and Kobo about one request per 3 seconds, Bücherserien.de one per 2 seconds, Amazon one per
+  seen in a desktop browser on 2026-12-02 (Goodreads series: 2026-12-04; Bücherserien.de: 2026-12-09; the tests use trimmed fixtures of exactly that structure).
+- They are **slow on purpose**: Goodreads and Kobo about one request per 3 seconds, Bücherserien.de one per 2 seconds, Amazon one per
   5 seconds. Responses are cached for 30 days like everywhere else.
 - They send a **desktop browser User-Agent** (only these providers; API providers keep the Tsundoku
   one), because the sites serve little but a bot check to unknown clients.
@@ -590,7 +535,7 @@ searched language) and the publisher.
 
 Which providers know the language of a hit: Google Books (`volumeInfo.language`), Open Library (the
 `language` list, if it has one entry), DNB (MARC 041/008), ISBNdb (`language`), Bücherserien.de (German),
-Metron (US publisher list, English), Thalia (from the category, see "Thalia"). ComicVine has no language field and lists editions of every
+Metron (US publisher list, English). ComicVine has no language field and lists editions of every
 country, so it is derived (`metadata.DetectLanguage`): first an explicit phrase in the description
 ("German language edition of ..."), then the publisher (`metadata.PublisherLanguage`: a list of known
 publishers; company forms such as GmbH or Ediciones are weak hints; ambiguous names such as "Panini" or
@@ -632,12 +577,11 @@ To measure a change of the scoring on real decisions, export the decided matches
 ## Series through book search
 
 In book libraries Hardcover, Goodreads, Bücherserien.de and Wikipedia have a native series search. For every other book provider (Open Library,
-DNB, Google Books, ISBNdb, Amazon, Kobo, Thalia and others) the registry wraps the provider
+DNB, Google Books, ISBNdb, Amazon, Kobo and others) the registry wraps the provider
 (`internal/metadata/seriesfallback.go`), so the series search of the matcher, the identify dialog and
 the review queue work with all of them. The capability list then says `series_search: true` and
-`series_via_books: true`; the identify dialog shows a short note for such a provider. Thalia is wrapped
-for manga and comic libraries too, so it also appears in the request search there; all other manga and comic
-providers search series themselves (or, like Kitsu, search neither). Native series
+`series_via_books: true`; the identify dialog shows a short note for such a provider. The built-in manga and comic
+providers all search series themselves (or, like Kitsu, search neither). Native series
 search is unchanged and used where it exists.
 
 - **Search.** One book search with the series title (and authors, year, language), nothing more.
@@ -1010,8 +954,8 @@ stored in `series_known_volumes` (new column `language`; migration `0035_volume_
 Volumes that are not in the library and whose title is not in the series' language (the provider gave another
 language, or none and is not DNB/Buecherserien, or there is no title) are looked up one by one after the job
 (`Service.LocalizeVolumes`, in the background, one run at a time): a book search with the series title, volume number,
-language and authors on the enabled book providers (for German DNB, Buecherserien, Thalia, Google Books, Open Library first). Thalia is
-asked with the media type of the library; the other providers that serve books are asked for a book.
+language and authors on the enabled book providers (for German DNB, Buecherserien, Google Books, Open Library first). Providers that serve books are asked for a book, also for a manga
+or comic series.
 A candidate counts if its `SeriesIndex` equals the number (so 0.5 works for extras), its language (or, without one, its
 ISBN group, 978-3 for German) is the series' language, it belongs to the series and is no box set or audio edition.
 Title (cleaned), date, ISBN and cover are stored in `series_volume_lookups` with the provider. At most 30 volumes per

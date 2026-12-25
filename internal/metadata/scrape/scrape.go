@@ -144,18 +144,6 @@ func Class(classes string) Pred {
 // AttrIs matches an attribute value exactly.
 func AttrIs(key, val string) Pred { return func(n *html.Node) bool { return Attr(n, key) == val } }
 
-// AttrHas matches an element that has the attribute, whatever its value.
-func AttrHas(key string) Pred {
-	return func(n *html.Node) bool {
-		for _, a := range n.Attr {
-			if a.Key == key {
-				return true
-			}
-		}
-		return false
-	}
-}
-
 // AttrContains matches an attribute value that contains the string (like [href*="/dp/"]).
 func AttrContains(key, sub string) Pred {
 	return func(n *html.Node) bool { return strings.Contains(Attr(n, key), sub) }

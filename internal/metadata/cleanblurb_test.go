@@ -16,7 +16,7 @@ func TestCleanBlurb(t *testing.T) {
 	}{
 		{"dnb harry potter", "de", hpDNB,
 			"Bis zu seinem elften Geburtstag glaubt Harry Potter, er sei ein ganz normaler Junge. Doch dann kommt ein Brief aus Hogwarts."},
-		{"thalia harry potter, glued heading and marketing", "de",
+		{"shop harry potter, glued heading and marketing", "de",
 			"Detailreiche und prachtvoll veredelte Neugestaltung aller sieben Bände Bis zu seinem elften Geburtstag glaubt Harry Potter, er sei ein ganz normaler Junge. Ein generationenübergreifender Fantasy-Klassiker. Millionen von Leser*innen weltweit haben Harrys Abenteuer verschlungen. Doch dann kommt ein Brief aus Hogwarts.",
 			"Bis zu seinem elften Geburtstag glaubt Harry Potter, er sei ein ganz normaler Junge. Doch dann kommt ein Brief aus Hogwarts."},
 		{"german bestseller and series", "de",

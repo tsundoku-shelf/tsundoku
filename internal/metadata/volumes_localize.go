@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"math"
 	"slices"
@@ -32,13 +33,8 @@ var languageProviders = map[string][]string{
 
 // lookupOrder puts the providers that are best for a language first.
 var lookupOrder = map[string][]string{
-	"de": {"dnb", "buecherserien", "thalia", "googlebooks", "openlibrary"},
+	"de": {"dnb", "buecherserien", "googlebooks", "openlibrary"},
 }
-
-// searchAsLibrary are providers whose volume search depends on the kind of library (Thalia reads the
-// volume number off manga and comic titles). The others that serve books are asked for a book, also for a
-// manga or comic series.
-var searchAsLibrary = []string{"thalia"}
 
 // needsLocalization tells whether a known volume still has to be looked up in the language lang: it has
 // no title, or the provider gave it in another language, or did not say and is not a provider of that
@@ -303,8 +299,9 @@ func (s *Service) lookupVolume(ctx context.Context, provs []Active, info *target
 	q.SeriesTitle, q.Language, q.ISBN, q.AltTitles = q.Title, lang, "", nil
 	q.VolumeNumber = &n
 	for _, a := range provs {
+		// Providers that know books are asked for a book, also for a manga or comic series.
 		q.MediaType = info.Media
-		if a.Info.Supports(MediaBook) && !(slices.Contains(searchAsLibrary, a.Info.ID) && a.Info.Supports(info.Media)) {
+		if a.Info.Supports(MediaBook) {
 			q.MediaType = MediaBook
 		}
 		cands, err := a.Provider.SearchBook(ctx, q)
@@ -356,10 +353,26 @@ func firstOf(s []string) string {
 	return s[0]
 }
 
+// storeLookup stores the result for one volume. A lookup that finds nothing does not replace what a
+// provider that is no longer built in had found: nothing could find it again, so only the date moves.
 func (s *Service) storeLookup(ctx context.Context, seriesID int64, n float64, lang string, r volumeLookup) error {
+	checked := s.now().UTC().Format(lookupTimeFormat)
+	if r.provider == "" {
+		var old string
+		err := s.DB.QueryRowContext(ctx, `SELECT provider FROM series_volume_lookups WHERE series_id = ? AND number = ? AND language = ?`,
+			seriesID, n, lang).Scan(&old)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if _, known := s.Registry.Info(old); old != "" && !known {
+			_, err = s.DB.ExecContext(ctx, `UPDATE series_volume_lookups SET checked_at = ? WHERE series_id = ? AND number = ?`,
+				checked, seriesID, n)
+			return err
+		}
+	}
 	_, err := s.DB.ExecContext(ctx, `INSERT OR REPLACE INTO series_volume_lookups
 		(series_id, number, language, title, release_date, isbn, cover_url, provider, author, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		seriesID, n, lang, r.title, r.date, r.isbn, r.cover, r.provider, r.author, s.now().UTC().Format(lookupTimeFormat))
+		seriesID, n, lang, r.title, r.date, r.isbn, r.cover, r.provider, r.author, checked)
 	return err
 }
 

@@ -9,15 +9,15 @@ await i18next.init({ lng: 'de', interpolation: { escapeValue: false }, resources
 const t = i18next.t
 
 test('a blocked provider says when it is asked again, in whole minutes', () => {
-  assert.equal(providerText(t, 'provider_blocked', 'Thalia', 3599),
-    'Thalia weist automatische Anfragen ab. Tsundoku versucht es frühestens in 60 Minuten wieder. Nimm solange einen anderen Anbieter.')
-  assert.match(providerText(t, 'provider_busy', 'Thalia', 30)!, /in 1 Minute wieder\./)
-  assert.equal(providerText(t, 'provider_blocked', 'Thalia'), 'Thalia weist automatische Anfragen ab. Nimm solange einen anderen Anbieter.')
+  assert.equal(providerText(t, 'provider_blocked', 'Goodreads', 3599),
+    'Goodreads weist automatische Anfragen ab. Tsundoku versucht es frühestens in 60 Minuten wieder. Nimm solange einen anderen Anbieter.')
+  assert.match(providerText(t, 'provider_busy', 'Goodreads', 30)!, /in 1 Minute wieder\./)
+  assert.equal(providerText(t, 'provider_blocked', 'Goodreads'), 'Goodreads weist automatische Anfragen ab. Nimm solange einen anderen Anbieter.')
 })
 
 test('other codes are not provider errors', () => {
-  assert.equal(providerText(t, 'timeout', 'Thalia'), null)
-  assert.equal(providerText(t, undefined, 'Thalia'), null)
+  assert.equal(providerText(t, 'timeout', 'Goodreads'), null)
+  assert.equal(providerText(t, undefined, 'Goodreads'), null)
 })
 
 test('only unreachable and failed providers are worth a retry', () => {
@@ -26,8 +26,8 @@ test('only unreachable and failed providers are worth a retry', () => {
 })
 
 test('the summary groups providers by reason', () => {
-  assert.equal(failureSummary(t, 'de', [{ name: 'X' }, { name: 'Thalia', code: 'provider_blocked' }]),
-    'Thalia weist automatische Anfragen ab. Keine Antwort von: X.')
-  assert.equal(failureSummary(t, 'de', [{ name: 'Thalia', code: 'provider_blocked' }, { name: 'Kobo', code: 'provider_blocked' }]),
-    'Thalia und Kobo weisen automatische Anfragen ab.')
+  assert.equal(failureSummary(t, 'de', [{ name: 'X' }, { name: 'Goodreads', code: 'provider_blocked' }]),
+    'Goodreads weist automatische Anfragen ab. Keine Antwort von: X.')
+  assert.equal(failureSummary(t, 'de', [{ name: 'Goodreads', code: 'provider_blocked' }, { name: 'Kobo', code: 'provider_blocked' }]),
+    'Goodreads und Kobo weisen automatische Anfragen ab.')
 })

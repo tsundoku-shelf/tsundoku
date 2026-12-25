@@ -379,7 +379,7 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 		}
 	}
 	// Web page providers are marked, off, and declare their select options.
-	for id, field := range map[string]string{"goodreads": "", "amazon": "domain", "kobo": "store", "thalia": "", "buecherserien": ""} {
+	for id, field := range map[string]string{"goodreads": "", "amazon": "domain", "kobo": "store", "buecherserien": ""} {
 		p, ok := list[byID[id]], false
 		if _, ok = byID[id]; !ok || !p.Scraper || p.Enabled || p.RequiresCredentials {
 			t.Errorf("%s: %+v", id, p)
@@ -450,8 +450,8 @@ func TestMetadataBuiltInProviders(t *testing.T) {
 		t.Errorf("comicvine first for manga: %v", o)
 	}
 	admin.mustDo("PUT", "/api/v1/metadata/priority/manga", `{"providers":["mangadex","anilist"]}`, http.StatusOK)
-	if o, last := mangaPrio(), len(mangaPrio())-1; o["mangadex"] != 0 || o["anilist"] != 1 || o["comicvine"] != last-2 || o["thalia"] != last-1 || o["wikipedia"] != last {
-		t.Errorf("a saved manga order without comicvine lists it after the others, in registration order (Thalia and Wikipedia are registered last): %v", o)
+	if o, last := mangaPrio(), len(mangaPrio())-1; o["mangadex"] != 0 || o["anilist"] != 1 || o["comicvine"] != last-1 || o["wikipedia"] != last {
+		t.Errorf("a saved manga order without comicvine lists it after the others, in registration order (Wikipedia is registered last): %v", o)
 	}
 	// A keyed provider cannot be switched on without its key; with one it can.
 	admin.mustDo("PUT", "/api/v1/metadata/providers/hardcover", `{"enabled":true}`, http.StatusBadRequest)

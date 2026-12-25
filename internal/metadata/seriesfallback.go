@@ -7,10 +7,9 @@ import (
 )
 
 // Series search through book search. Many providers that know books (Open Library, DNB, Google Books,
-// ISBNdb, Amazon, Kobo, Thalia and others) have no series endpoint. For them the registry hands out a
-// provider wrapped in seriesViaBooks, for every media type they serve (only Thalia serves manga and
-// comics this way; all other manga and comic providers search series themselves or no books at all),
-// which advertises SeriesSearch and
+// ISBNdb, Amazon, Kobo and others) have no series endpoint. For them the registry hands out a
+// provider wrapped in seriesViaBooks, for every media type they serve (the built-in manga and comic
+// providers all search series themselves or no books at all), which advertises SeriesSearch and
 // SeriesViaBooks and answers series requests from the book search:
 //
 //   - SearchSeries runs ONE book search with the series title (and authors). Results that carry
