@@ -233,6 +233,9 @@
       "devices": "Devices",
       "app": "Android app"
     },
+    "sectionShort": {
+      "app": "App"
+    },
     "app": {
       "title": "Android app",
       "hint": "The app switches to its own screen briefly.",

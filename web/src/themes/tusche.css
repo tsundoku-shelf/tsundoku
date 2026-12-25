@@ -413,6 +413,11 @@
   --account-drop-radius: 0;
   --account-pick-on-shadow: 4px 4px 0 var(--accent);
   --account-pick-on-shift: -2px -2px;
+  /* Ink ribbon, but orange on the two ink spines (1 and 5), where ink would not show. */
+  --account-ribbon: var(--ink);
+  --account-ribbon-1: var(--accent);
+  --account-ribbon-5: var(--accent);
+  --account-book-on-shadow: 4px 4px 0 rgb(0 0 0 / 0.35);
 
   /* Gaps on a series shelf (requests, stage 5): missing, requested (being fetched), announced */
   --slot-miss-bg: var(--surface);

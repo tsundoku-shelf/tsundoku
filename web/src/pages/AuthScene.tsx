@@ -150,19 +150,15 @@ function buildMini(k: number): Item[] {
     book(24, 140, 1, -12), { kind: 'gap' },
   ]
 }
-const mini = { desk: buildMini(0.72), phone: buildMini(0.48) }
+const mini = buildMini(0.72)
 
-/** The small shelf in the hero of the account page. CSS shows the matching size. */
+/** The small decorative shelf in the hero of the account page (hidden on phones). */
 export const MiniShelf = memo(function MiniShelf() {
   return (
-    <>
-      {(['desk', 'phone'] as const).map((v) => (
-        <div key={v} className={`au-mini au-mini-${v}`}>
-          <Row items={mini[v]} added={false} />
-          <div className="au-board" />
-        </div>
-      ))}
-    </>
+    <div className="au-mini" aria-hidden="true">
+      <Row items={mini} added={false} />
+      <div className="au-board" />
+    </div>
   )
 })
 
