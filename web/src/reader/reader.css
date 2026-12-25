@@ -56,6 +56,22 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 
 .rd-stage { position: absolute; inset: max(var(--rd-inset), env(safe-area-inset-top)) max(var(--rd-inset), env(safe-area-inset-right)) max(var(--rd-inset), env(safe-area-inset-bottom)) max(var(--rd-inset), env(safe-area-inset-left)); }
 
+/* Fullscreen on a phone (data-full, see useFullBleed): pages run to the screen edges, behind a camera cutout too.
+   At the sides the safe areas stay free; what needs one above or below keeps clear of it itself. */
+.rd-safe-probe { position: fixed; top: 0; left: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.reader[data-full] .rd-stage { inset: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.reader.bk[data-full] .rd-stage { inset: 0; }
+.reader[data-full] .webtoon { bottom: calc(24px + env(safe-area-inset-bottom)); }
+.reader[data-full] .rd-sp { bottom: env(safe-area-inset-bottom); }
+/* Ribbon and note marker: --rd-cut is how far the cutout reaches into their page. The ribbon is that much longer, and
+   the marker sits below it (without a ribbon: below the cutout). */
+.reader[data-full] :is(.turn-spread, .bk-spread > .bk-corner, .bk-back > .bk-corner) .mk-corner { flex-direction: column; align-items: flex-end; --mk-h: calc(var(--rd-cut, 0px) + 40px); }
+.reader[data-full] :is(.turn-spread, .bk-spread > .bk-corner, .bk-back > .bk-corner) .mk-corner[data-side='left'] { align-items: flex-start; }
+.reader[data-full] .mk-corner[data-ribbon='false'] .mk-slit { height: 0; transition: width 0s linear 0.24s, height 0s linear 0.24s; }
+.reader[data-full] .mk-corner[data-ribbon='false'] .mk-pin { margin-top: var(--rd-cut, 0px); transition: margin-top 0s linear 0.24s; }
+/* A picture centred in its box does not reach the cutout. */
+.reader[data-full] .mk-fit { --rd-cut: 0px; }
+
 /* ---- status screens ---- */
 .rd-status {
   position: absolute;

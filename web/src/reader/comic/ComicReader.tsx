@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { Chrome } from '../Chrome'
-import { toggleFullscreen } from '../fullscreen'
+import { toggleFullscreen, useFullBleed } from '../fullscreen'
 import { IconArrow, IconBookmark, IconList } from '../icons'
 import { MarkButtons } from '../marks/MarkParts'
 import { MarksLayer } from '../marks/MarksLayer'
@@ -107,6 +107,9 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, hol
   // Spreads (whole double-page artworks) always slide.
   const nearArt = narrow && [index - 1, index, index + 1].some((i) => spreads[i] && isArt(spreads[i]))
   const mode = nearArt ? 'slide' : s.pageTurn
+  // Fullscreen on a phone: how far the cutout reaches into the page.
+  const safe = useFullBleed()
+  const cut = safe ? Math.max(0, safe.top - (dim.top ?? (h - dim.pageH) / 2)) : 0
 
   const here = vertical ? { first: page, last: page } : spreads[index]
   const pct = Math.round((here.last / total) * 100)
@@ -330,7 +333,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, hol
   )
 
   return (
-    <div ref={root} className="reader" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction} data-tuck={chrome && !narrow}>
+    <div ref={root} className="reader" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction} data-tuck={chrome && !narrow} data-full={safe ? true : undefined} style={safe ? ({ '--rd-cut': `${cut}px` } as CSSProperties) : undefined}>
       <div ref={box} className="rd-stage">
         {vertical ? (
           <Webtoon bookId={book.id} pages={pages} initialPage={page} onPage={onScrollPage} onTap={sheet !== 'none' ? closeSheet : toggleChrome} jump={jump} marks={pageMarks} onNotes={openNotes} />
