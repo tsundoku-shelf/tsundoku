@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../api/client'
+import { PasskeyError, passkeyErrorText } from './passkeyErrors'
 import { providerText } from './providerErrors'
 
-/** Turns an API error into a message for the user. */
+/** Turns an API or passkey error into a message for the user. */
 export function errorText(t: TFunction, err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 429) {
@@ -16,5 +17,6 @@ export function errorText(t: TFunction, err: unknown): string {
     if (err.status >= 500) return t('errors.server')
     return err.message
   }
+  if (err instanceof PasskeyError) return passkeyErrorText(t, err)
   return t('errors.network')
 }

@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A failed passkey no longer says "The server cannot be reached": Tsundoku now says what went wrong on the device, with the technical name of the error.
 - Release search: an author spelled differently in the release name (other word order, long vowels, written together, such as "Natsu Hyuuga" for "Hyuganatsu") no longer rejects the release. A manual search that finds nothing suitable with the author is repeated without the author. Large releases (over 40 MB) that name no format are never grabbed automatically for a book.
 - Books read in the Scroll view are now marked as finished at the end: progress counts up to the end of the visible part, as with pages, and the position after a chapter change is saved correctly.
 - Requests for a volume no longer download another one: numbers without "Vol." or "Band" (`Title 20`, `Einzelband 14`) are recognised, and a release that shows no number is not grabbed automatically unless it carries the volume's own title. The release list says when nothing fits yet.
