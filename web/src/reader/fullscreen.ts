@@ -1,6 +1,6 @@
 // Fullscreen for the readers. The whole document goes fullscreen, not .reader, so that sheets, toasts and
 // portals stay visible.
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 
 const KEY = 'tsundoku.reader.fullscreen'
 
@@ -64,6 +64,53 @@ function subscribe(fn: () => void) {
 }
 
 export const useFullscreen = () => useSyncExternalStore(subscribe, isFullscreen)
+
+/** What a camera cutout or a system area covers at each edge, in CSS px. */
+export type SafeArea = { top: number; right: number; bottom: number; left: number }
+
+/** Screens whose shorter side is below this are phones. */
+const PHONE_SIDE = 600
+
+let probe: HTMLElement | null = null
+/** An element padded by the safe areas (reader.css), so that they can be read in px. */
+function safeProbe() {
+  if (!probe) {
+    probe = document.createElement('div')
+    probe.className = 'rd-safe-probe'
+    document.body.append(probe)
+  }
+  return probe
+}
+
+/** "" unless a phone is in fullscreen. */
+function readFullBleed() {
+  if (!isFullscreen() || Math.min(window.innerWidth, window.innerHeight) >= PHONE_SIDE) return ''
+  const s = getComputedStyle(safeProbe())
+  return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map((v) => parseFloat(v) || 0).join()
+}
+
+function subscribeFullBleed(fn: () => void) {
+  const off = subscribe(fn)
+  window.addEventListener('resize', fn)
+  // The safe areas can follow a moment after the screen: the probe's border box changes with them.
+  const ro = new ResizeObserver(fn)
+  ro.observe(safeProbe(), { box: 'border-box' })
+  return () => {
+    off()
+    window.removeEventListener('resize', fn)
+    ro.disconnect()
+  }
+}
+
+/** Fullscreen on a phone: the reader uses the whole screen, cutout included, and keeps its text out of these areas. Else null. */
+export function useFullBleed(): SafeArea | null {
+  const key = useSyncExternalStore(subscribeFullBleed, readFullBleed)
+  return useMemo(() => {
+    if (!key) return null
+    const [top, right, bottom, left] = key.split(',').map(Number)
+    return { top, right, bottom, left }
+  }, [key])
+}
 
 /** One more try with the first tap or key, for when the browser wants a fresh one. */
 function arm() {

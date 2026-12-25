@@ -11,7 +11,7 @@ import { ComicSpread, PageMark } from '../comic/ComicSpread'
 import { buildSpreads, pageDimensions, phoneDimensions, spreadIndexOf, isArt } from '../comic/layout'
 import { PagesGrid, PagesHeader, PhoneBar, ViewHeader, ViewSettings } from '../comic/PhoneUI'
 import { Chrome } from '../Chrome'
-import { toggleFullscreen } from '../fullscreen'
+import { toggleFullscreen, useFullBleed } from '../fullscreen'
 import { IconArrow, IconList, IconSearch, IconText } from '../icons'
 import { MarkButtons } from '../marks/MarkParts'
 import { MarksLayer } from '../marks/MarksLayer'
@@ -169,6 +169,9 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, lib
   const spreads = useMemo(() => buildSpreads(layout, double, s.coverAlone, undefined, rtl), [layout, double, s.coverAlone, rtl])
   const index = spreadIndexOf(spreads, page)
   const dim = narrow ? phoneDimensions(w, h, ratio) : pageDimensions(w, h, ratio, double ? 2 : 1, s.fit, s.pageNumbers)
+  // Fullscreen on a phone: how far the cutout reaches into the page.
+  const safe = useFullBleed()
+  const cut = safe ? Math.max(0, safe.top - (dim.top ?? (h - dim.pageH) / 2)) : 0
   // Spreads (whole double-page artworks) always slide.
   const nearArt = narrow && [index - 1, index, index + 1].some((i) => spreads[i] && isArt(spreads[i]))
   const mode = nearArt ? 'slide' : s.pageTurn
@@ -503,7 +506,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, lib
 
   return (
     <PdfContext value={ctx}>
-      <div ref={root} className="reader pdf" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction} data-select={select} data-tuck={(chrome || select) && !narrow}>
+      <div ref={root} className="reader pdf" data-dark={bg !== 'paper'} data-bg={bg} data-dir={s.direction} data-select={select} data-tuck={(chrome || select) && !narrow} data-full={safe ? true : undefined} style={safe ? ({ '--rd-cut': `${cut}px` } as CSSProperties) : undefined}>
         <div ref={box} className="rd-stage">
           {narrow ? (
             <ZoomLayer enabled={sheet === 'none' && !select && !noting} boxW={dim.pageW} boxH={dim.pageH} resetKey={index} reduced={reduce} onTap={delayedToggle} onCancelTap={cancelTap} onZoomed={setZoomed} onScale={onScale}>

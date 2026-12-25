@@ -29,7 +29,7 @@ Beim Lesen sind die Leisten ausgeblendet. Tippe oder klicke in die **Mitte** der
 
 ## Vollbild
 
-Der Knopf mit den Eckklammern in der oberen Leiste oder die Taste `F` blendet die Leisten von Browser und System um den Leser aus. Die Wahl wird gemerkt: Auch das nächste Buch öffnet sich im Vollbild. Du verlässt es mit dem Knopf, mit `Esc` oder auf Android durch Wischen vom Rand bzw. mit der Zurück-Taste. Verlässt du es mit `Esc` oder einer Systemgeste, bleibt die gemerkte Wahl bestehen.
+Der Knopf mit den Eckklammern in der oberen Leiste oder die Taste `F` blendet die Leisten von Browser und System um den Leser aus. Die Wahl wird gemerkt: Auch das nächste Buch öffnet sich im Vollbild. Du verlässt es mit dem Knopf, mit `Esc` oder auf Android durch Wischen vom Rand bzw. mit der Zurück-Taste. Verlässt du es mit `Esc` oder einer Systemgeste, bleibt die gemerkte Wahl bestehen. Auf dem Handy nutzen die Seiten dann den ganzen Bildschirm, auch den Bereich neben einer Kamera-Aussparung, während Text und Knöpfe davon frei bleiben.
 
 Auf dem iPhone gibt es den Knopf nicht, weil Safari dort kein Vollbild erlaubt. Füge Tsundoku zum Home-Bildschirm hinzu, um wenigstens die Browserleisten loszuwerden.
 

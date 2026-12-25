@@ -29,7 +29,7 @@ While you read, the bars are hidden. Tap or click the **middle** of the page, or
 
 ## Full screen
 
-The button with the corner brackets in the top bar, or `F`, hides the browser and system bars around the reader. The choice is remembered: the next book you open goes full screen too. Leave it with the button, with `Esc`, or on Android by swiping from the edge or with the back button. Leaving with `Esc` or a system gesture does not change what is remembered.
+The button with the corner brackets in the top bar, or `F`, hides the browser and system bars around the reader. The choice is remembered: the next book you open goes full screen too. Leave it with the button, with `Esc`, or on Android by swiping from the edge or with the back button. Leaving with `Esc` or a system gesture does not change what is remembered. On a phone, the pages then use the whole screen, including the area beside a camera cutout, while text and buttons stay clear of it.
 
 There is no such button on an iPhone, because Safari does not allow full screen there. Add Tsundoku to the home screen to at least lose the browser bars.
 

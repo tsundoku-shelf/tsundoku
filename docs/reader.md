@@ -314,6 +314,13 @@ never loaded.
   The choice is kept in `localStorage` and changed only by the button or `F`. Opening a reader requests it again, once
   more on the first tap or key if the browser refuses; closing the reader leaves it. While active, the viewport meta
   has `viewport-fit=cover`.
+- **Full screen on phones** (`useFullBleed`: full screen and a shorter screen side below 600 px): the reader gets
+  `data-full`. The stage of a book covers the whole screen; comics and PDF pages keep only the side safe areas free.
+  Book text starts `max(28px, safe top + 12px)` below the top and ends `safe bottom + 40px` above the foot (two columns
+  keep the larger side inset on both sides; the scrolled view insets its box by the safe areas). Foliate has one margin
+  for top and bottom, so the paginator element gets the smaller one and is moved for the difference. Ribbon and note
+  marker reach below the cutout. Safe areas are read from a probe element padded with `env()`. Desktop, tablet and
+  windowed layouts are unchanged.
 
 ## Frontend notes: bookmarks and notes
 

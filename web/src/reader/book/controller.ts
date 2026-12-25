@@ -22,9 +22,10 @@ export type Geometry = {
   cols: 1 | 2
   pageW: number
   pageH: number
-  /** Side margin of a page and the margin above and below the text. */
+  /** Side margin of a page, and the margins above and below the text. */
   padX: number
-  padY: number
+  padTop: number
+  padBottom: number
   /** Room kept free beside the text at the left and right edge of the spread (page-edge stacks, book edge). */
   inL: number
   inR: number
@@ -721,11 +722,14 @@ export class BookController {
       // is made wider by exactly that and centred over the spread.
       const W = Ct / (1 - share) + 2
       wrap.style.cssText = `position:absolute;left:${wrap.style.left || '0px'};top:0;width:${C}px;height:${g.pageH}px;overflow:hidden;`
-      el.style.cssText = `position:absolute;top:0;width:${W}px;height:${g.pageH}px;left:${g.inL - (W - Ct) / 2}px;`
+      // Foliate's margin is the same above and below: it gets the smaller one, the element is moved for the rest.
+      const margin = Math.min(g.padTop, g.padBottom)
+      const textH = g.pageH - g.padTop - g.padBottom
+      el.style.cssText = `position:absolute;top:${g.padTop - margin}px;width:${W}px;height:${textH + 2 * margin}px;left:${g.inL - (W - Ct) / 2}px;`
       el.removeAttribute('flow')
       el.setAttribute('gap', `${(share * 100).toFixed(4)}%`)
-      el.setAttribute('margin', `${g.padY}px`)
-      el.setAttribute('max-block-size', `${g.pageH - 2 * g.padY}px`)
+      el.setAttribute('margin', `${margin}px`)
+      el.setAttribute('max-block-size', `${textH}px`)
       el.setAttribute('max-column-count', String(g.cols))
       el.setAttribute('max-inline-size', `${g.pageW}px`)
     } else {
@@ -733,7 +737,7 @@ export class BookController {
       el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;'
       el.setAttribute('flow', 'scrolled')
       el.setAttribute('gap', '3%')
-      el.setAttribute('margin', `${g.padY}px`)
+      el.setAttribute('margin', `${g.padTop}px`)
       el.setAttribute('max-column-count', '1')
       el.setAttribute('max-inline-size', `${g.measure}px`)
     }
@@ -1312,7 +1316,7 @@ export class BookController {
     // A jump puts the line exactly on the upper edge, where foliate no longer counts it as visible: ask the screen.
     const at = this.screenRect(range)
     const box = s.wrap.getBoundingClientRect()
-    return !!at && at.top > box.top + this.geo.padY - 8 && at.top < box.bottom - this.geo.padY
+    return !!at && at.top > box.top + this.geo.padTop - 8 && at.top < box.bottom - this.geo.padBottom
   }
 
   /** The page of a two-page spread a place is on. */

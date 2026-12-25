@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useTranslation } from 'react-i18next'
 import { atLeast, useAuth } from '../../auth'
 import { Chrome } from '../Chrome'
-import { toggleFullscreen } from '../fullscreen'
+import { toggleFullscreen, useFullBleed } from '../fullscreen'
 import { IconList, IconSearch, IconSliders } from '../icons'
 import { MarkButtons, PageCorner } from '../marks/MarkParts'
 import { MarksLayer } from '../marks/MarksLayer'
@@ -179,6 +179,9 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   useSyncExternalStore(ctl.subscribe, ctl.version)
 
   // ---- layout ----
+  // Fullscreen on a phone: the stage is the whole screen, the text stays out of the safe areas.
+  const safe = useFullBleed()
+  const full = safe !== null
   const paged = s.view === 'pages'
   // The phone layout: a narrow portrait screen. This is the only place that decides it.
   // Judged by the whole screen, not the stage: a half sheet shrinks the stage below its width, which
@@ -189,16 +192,23 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   // foliate switches to one column in a portrait box; do not ask for two there.
   if (cols === 2 && Math.min(Math.floor(w / 2), MAX_PAGE) * 2 <= h + 4) cols = 1
   const canColumns = !phone
-  const pageW = Math.floor(Math.min(w / cols, cols === 2 ? MAX_PAGE : MAX_PAGE + 40))
+  const pageW = Math.floor(Math.min(w / cols, full ? Infinity : cols === 2 ? MAX_PAGE : MAX_PAGE + 40))
   const padX = phone ? PHONE_MARGINS[s.margins] : Math.round(MARGINS[s.margins] * Math.min(1, pageW / 640))
   // The margin is measured from the inner edge of the page-edge stacks (widest 14px) and, on the phone, of the book edge (6px).
   const edges = s.gutter && paged
-  const inL = edges ? (phone ? 6 : 14) : 0
-  const inR = edges ? 14 : 0
+  const edgeL = edges ? (phone ? 6 : 14) : 0
+  // Two columns keep the same room on both sides, so that the gap between them stays in the middle.
+  const safeL = safe ? (cols === 2 ? Math.max(safe.left, safe.right) : safe.left) : 0
+  const safeR = safe ? (cols === 2 ? safeL : safe.right) : 0
+  const inL = edgeL + safeL
+  const inR = (edges ? 14 : 0) + safeR
   const padY = paged ? Math.min(80, Math.max(36, Math.round(h * 0.1))) : 24
+  // On the whole screen the text starts just below the cutout and ends just above the page number.
+  const padTop = safe && paged ? Math.max(28, Math.round(safe.top) + 12) : padY
+  const padBottom = safe && paged ? Math.round(safe.bottom) + 40 : padY
   const geo: Geometry | null = useMemo(
-    () => (w > 0 && h > 0 ? { mode: paged ? 'pages' : 'scroll', cols, pageW, pageH: h, padX, padY, inL, inR, measure: Math.min(MEASURE[s.margins], Math.max(200, w - 2 * 16)) } : null),
-    [w, h, paged, cols, pageW, padX, padY, inL, inR, s.margins],
+    () => (w > 0 && h > 0 ? { mode: paged ? 'pages' : 'scroll', cols, pageW, pageH: h, padX, padTop, padBottom, inL, inR, measure: Math.min(MEASURE[s.margins], Math.max(200, w - safeL - safeR - 2 * 16)) } : null),
+    [w, h, paged, cols, pageW, padX, padTop, padBottom, inL, inR, safeL, safeR, s.margins],
   )
 
   useLayoutEffect(() => {
@@ -392,8 +402,8 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
     [s.statusLine, pct, t],
   )
   const look: LookProps = useMemo(
-    () => ({ phone, spine: Math.max(0, inL + padX - 2), inL, inR, cols, rtl, gutter: s.gutter, ink, dark: paper.dark, status: s.statusLine, statusText, padY, onNotes: openNotes }),
-    [phone, padX, padY, inL, inR, cols, rtl, s.gutter, ink, paper.dark, s.statusLine, statusText, openNotes],
+    () => ({ phone, spine: Math.max(0, edgeL + padX - 2), inL, inR, cols, rtl, gutter: s.gutter, ink, dark: paper.dark, status: s.statusLine, statusText, padY: padTop, onNotes: openNotes }),
+    [phone, padX, padTop, edgeL, inL, inR, cols, rtl, s.gutter, ink, paper.dark, s.statusLine, statusText, openNotes],
   )
   const pageLabel =
     info.totalPages > 0 ? (info.pageEnd > info.page ? t('reader.book.pageTwo', { a: info.page, b: info.pageEnd, total: info.totalPages }) : t('reader.book.pageOne', { n: info.page, total: info.totalPages })) : ''
@@ -405,6 +415,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   const style = {
     '--rd-page': paper.bg,
     '--rd-ink': paper.fg,
+    ...(safe ? { '--rd-cut': `${safe.top}px` } : null),
     ...(desk ? { '--stage': desk, backgroundImage: 'none' } : mismatch ? autoDesk(ink, dark) : null),
   } as CSSProperties
 
@@ -433,7 +444,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   }
 
   return (
-    <div ref={root} className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-tuck={chrome} data-view={s.view} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
+    <div ref={root} className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-tuck={chrome} data-view={s.view} data-full={full || undefined} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
       <div ref={box} className="rd-stage bk-stage" data-strip={strip} onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
         <div ref={park} className="bk-park" aria-hidden="true" />
         {!started && <div className="bk-opening" aria-busy="true" />}

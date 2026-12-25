@@ -18,6 +18,16 @@
 /* The strip under scrolled text is the foot of the page: its colours come from paper and ink, not from the app theme. */
 .reader.bk .rd-stage .rd-sp { --sp-fg: color-mix(in srgb, var(--rd-ink) 55%, var(--rd-page)); --sp-track: color-mix(in srgb, var(--rd-ink) 16%, var(--rd-page)); --sp-fill: color-mix(in srgb, var(--accent) 60%, var(--rd-ink)); background: var(--rd-page); }
 
+/* Fullscreen on a phone: paper over the whole screen, text and marks clear of the safe areas. */
+.reader.bk[data-full][data-view='scroll'] .rd-stage { background: var(--rd-page); }
+.reader.bk[data-full] .bk-scroll { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.reader.bk[data-full] .bk-stage[data-strip='true'] .bk-scroll { bottom: calc(24px + env(safe-area-inset-bottom)); }
+.reader.bk[data-full] .rd-stage .rd-sp { padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+.reader.bk[data-full] .bk-stage > .mk-corner { top: env(safe-area-inset-top); right: calc(env(safe-area-inset-right) + 14px); }
+/* In the side margin, beside the text. */
+.reader.bk[data-full] :is(.bk-spread, .bk-back) > .bk-corner .mk-corner[data-side='right'] { --mk-edge: calc(env(safe-area-inset-right) + 6px); }
+.reader.bk[data-full] :is(.bk-spread, .bk-back) > .bk-corner .mk-corner[data-side='left'] { --mk-edge: calc(env(safe-area-inset-left) + 6px); }
+
 /* ---- the closed book: only the cover, edge to edge. In two columns it lies where the right-hand page would be. ---- */
 .bk-spread[data-cover] { background: transparent; }
 .bk-spread[data-cover] .bk-host { visibility: hidden; }
@@ -69,6 +79,8 @@
 .bk-back { position: absolute; inset: 0; overflow: hidden; background: var(--rd-page); }
 .bk[data-dark='true'] .curl-spine.left { background: linear-gradient(90deg, rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.08) 45%, transparent); }
 .bk[data-dark='true'] .curl-spine.right { background: linear-gradient(270deg, rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.08) 45%, transparent); }
+.reader.bk[data-full] .bk-num { bottom: calc(20px + env(safe-area-inset-bottom)); }
+.reader.bk[data-full] .bk-cover { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 
 /* ---- bottom bar ---- */
 .reader.bk .rd-bottom { align-items: stretch; }
