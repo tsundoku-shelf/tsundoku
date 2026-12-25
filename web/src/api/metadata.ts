@@ -251,7 +251,9 @@ export function providerName(id: string) {
     openlibrary: 'Open Library', dnb: 'DNB', googlebooks: 'Google Books', hardcover: 'Hardcover', isbndb: 'ISBNdb',
     goodreads: 'Goodreads', amazon: 'Amazon', kobo: 'Kobo', anilist: 'AniList', mangadex: 'MangaDex',
     mangaupdates: 'MangaUpdates', kitsu: 'Kitsu', comicvine: 'ComicVine', metron: 'Metron',
-    thalia: 'Thalia', buecherserien: 'Bücherserien.de', applebooks: 'Apple Books', wikipedia: 'Wikipedia',
+    buecherserien: 'Bücherserien.de', applebooks: 'Apple Books', wikipedia: 'Wikipedia',
+    // Removed provider; libraries still carry its values and matches.
+    thalia: 'Thalia',
   }
   return names[id] ?? id.charAt(0).toUpperCase() + id.slice(1)
 }
@@ -287,7 +289,7 @@ export function withDetails(c: Candidate, d: Candidate | undefined): Candidate {
 }
 
 /** Providers that read web pages (slow, rate limited); mirrors `Scraper` in the provider infos. For lists that do not carry the flag. */
-const scrapers = new Set(['amazon', 'buecherserien', 'goodreads', 'kobo', 'thalia'])
+const scrapers = new Set(['amazon', 'buecherserien', 'goodreads', 'kobo'])
 export const isScraper = (id: string) => scrapers.has(id)
 
 /** A picture a provider offers for the series (GET /series/{id}/banner/candidates). */
@@ -365,7 +367,7 @@ export type FieldSearchResult = {
   current?: { value?: unknown; origin?: string }
   groups: FieldGroup[]
   asked: number
-  failed?: { provider: string; provider_name: string; error: string }[]
+  failed?: { provider: string; provider_name: string; error: string; code?: string; retry_after?: number }[]
 }
 
 /** Fields the field search (the magnifier of the edit form) can ask for. */

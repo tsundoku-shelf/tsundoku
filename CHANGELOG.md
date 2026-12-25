@@ -21,7 +21,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Gaps**, a third view of the library next to Shelf and Authors: all missing volumes of all series in one place, with requests per series or per volume, for librarians and admins. See [Requests](https://tsundoku-shelf.github.io/tsundoku/user/requests/#all-missing-volumes-at-once).
 - Inside the Android app, the install hints are hidden.
 - The home page has six new sections: Up next, More by an author, Almost complete, On the way, Coming soon and Your reading year. With **Customise** you choose which sections you see. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#the-home-page).
-- The Thalia provider now also serves manga and comic libraries (German volume titles, series through its book search, also in the lookup of missing volumes and in requests). It is still off by default. See [Metadata](https://tsundoku-shelf.github.io/tsundoku/metadata/#thalia).
 - Separate app for older devices (Android 5 to 7) with its own browser engine, recognised by the web app like the normal Android app. On those devices Tsundoku offers this app instead of the normal one, and browsers too old to run Tsundoku show a notice with the download instead of a blank page. See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/#older-devices-android-5-to-7).
 - Android app: change the server or check for updates from the account settings, and use a different server from the sign-in page.
 - Dictionaries that a new version builds differently (for example for better word hints) are reinstalled automatically in the background after an update, one at a time. The old dictionary stays usable meanwhile. Admins can turn this off with "Update automatically" under Dictionaries.
@@ -34,6 +33,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The home page leads to the details of a book: a button on the **Continue reading** cards, the covers under **New on the shelf**, and the volumes under **New in your series**. The rest of a **Continue reading** card and the read buttons still open the reader. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#the-home-page).
 - The page count is read from the file and is no longer a metadata field: it cannot be edited, locked, picked or searched, and providers do not change it. EPUB, MOBI and AZW3 books now have one too, estimated ("about 350") where the file has no fixed pages. Books already in the library get theirs in the background after the update. A `page_count` sent to the metadata API is rejected. See [Scanning](https://tsundoku-shelf.github.io/tsundoku/scanning/#page-count).
 
+### Removed
+
+- The Thalia metadata provider, because thalia.de refuses requests from servers. Metadata already taken over stays; German data still comes from DNB and Bücherserien.de.
+
 ### Fixed
 
 - Release search: an author spelled differently in the release name (other word order, long vowels, written together, such as "Natsu Hyuuga" for "Hyuganatsu") no longer rejects the release. A manual search that finds nothing suitable with the author is repeated without the author. Large releases (over 40 MB) that name no format are never grabbed automatically for a book.
@@ -41,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Requests for a volume no longer download another one: numbers without "Vol." or "Band" (`Title 20`, `Einzelband 14`) are recognised, and a release that shows no number is not grabbed automatically unless it carries the volume's own title. The release list says when nothing fits yet.
 - Identifying: a hit by the wrong author is now rated much lower, also in the manual Identify search and the field search with your own search text. Author names that only look alike no longer count as the same person, while initials, full names and pen names known as aliases do.
 - Word hints in the reader came slowly or not at all on busy or slower servers (requests ran into the 60 s limit). The server now caches the difficulty of compound and derived words, runs at most two hint requests per dictionary at a time, and stops computing hints for a section once the reader has left it.
+- When a metadata provider refuses or does not answer a manual search (Identify, cover, field and series picture search), Tsundoku now says which provider and why, and when it tries again, instead of "Nothing found" next to "Something went wrong on the server". A paused provider is no longer reported as not enabled, and the server log tells a block (HTTP 403, captcha) apart from a rate limit.
 - **Mark as read** had no effect on a book an e-reader had reported as finished below 100 %.
 - Android app no longer closes right after opening when reporting bar colours.
 - When a book series turns and fans out on hover, the covers of volumes with a shorter spine are no longer cropped and stretched.

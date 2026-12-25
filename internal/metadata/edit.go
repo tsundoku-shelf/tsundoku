@@ -883,6 +883,13 @@ func (s *Service) activeProvider(ctx context.Context, info *targetInfo, id strin
 	}
 	i := slices.IndexFunc(active, func(a Active) bool { return a.Info.ID == id })
 	if i < 0 {
+		paused, err := s.Registry.Paused(ctx, id)
+		if err != nil {
+			return Active{}, err
+		}
+		if paused != nil {
+			return Active{}, &SearchError{Provider: pi.Name, Err: paused}
+		}
 		return Active{}, bad("provider", "%s is not enabled", pi.Name)
 	}
 	return active[i], nil

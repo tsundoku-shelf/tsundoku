@@ -14,6 +14,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata/scrape"
 	"github.com/tsundoku-shelf/tsundoku/internal/version"
 )
 
@@ -465,5 +466,54 @@ func TestClientClassifyPausesAfterForbidden(t *testing.T) {
 	}
 	if _, err := c.Do(t.Context(), metadata.Request{URL: srv.URL}); !errors.As(err, &rl) || rl.RetryAfter != time.Hour {
 		t.Errorf("%v", err)
+	}
+}
+
+// A block (403 with a pause from Classify, or a refused page) is told apart from a rate limit, also
+// by the requests that are held back during the cooldown.
+func TestClientBlockedFlag(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		status  int
+		check   bool
+		blocked bool
+		code    string
+	}{
+		{name: "403", status: http.StatusForbidden, blocked: true, code: metadata.FailureBlocked},
+		{name: "captcha page", status: http.StatusOK, check: true, blocked: true, code: metadata.FailureBlocked},
+		{name: "429", status: http.StatusTooManyRequests, code: metadata.FailureBusy},
+		{name: "503", status: http.StatusServiceUnavailable, code: metadata.FailureBusy},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tc.status == http.StatusTooManyRequests {
+					w.Header().Set("Retry-After", "3600")
+				}
+				w.WriteHeader(tc.status)
+			}))
+			defer srv.Close()
+			c := testClient(newClock())
+			if tc.check {
+				c.Check = func(*metadata.Response) error { return scrape.Blocked("Site", "captcha", time.Hour) }
+			} else if tc.status != http.StatusTooManyRequests {
+				c.Classify = func(int, []byte, time.Time) time.Duration { return time.Hour }
+			}
+			for _, call := range []string{"first", "during the cooldown"} {
+				_, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+				var rl *metadata.RateLimitedError
+				if !errors.As(err, &rl) || rl.Blocked != tc.blocked || !metadata.IsTemporary(err) {
+					t.Fatalf("%s: err = %v", call, err)
+				}
+				if code, retry := metadata.FailureCode(err); code != tc.code || retry != time.Hour {
+					t.Errorf("%s: code %s, retry %s", call, code, retry)
+				}
+			}
+			if tc.name == "403" {
+				_, err := c.Do(t.Context(), metadata.Request{URL: srv.URL})
+				if !strings.Contains(err.Error(), "refused our request (HTTP 403), paused for") {
+					t.Errorf("error text: %v", err)
+				}
+			}
+		})
 	}
 }

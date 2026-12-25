@@ -146,7 +146,7 @@ func TestStandaloneFromBookNeedsHighScore(t *testing.T) {
 // itself, or no books at all, stays as it is.
 func TestSeriesViaBooksForMangaAndComics(t *testing.T) {
 	e := newEnv(t)
-	books := metadatatest.New("thalia")
+	books := metadatatest.New("bookshop")
 	books.Caps = metadata.Capabilities{BookSearch: true}
 	books.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
 		if q.MediaType != metadata.MediaManga && q.MediaType != metadata.MediaComic {
@@ -166,7 +166,7 @@ func TestSeriesViaBooksForMangaAndComics(t *testing.T) {
 		}
 		for _, a := range active {
 			c := a.Info.Capabilities
-			if wrapped := a.Info.ID == "thalia"; c.SeriesViaBooks != wrapped || c.SeriesSearch != wrapped {
+			if wrapped := a.Info.ID == "bookshop"; c.SeriesViaBooks != wrapped || c.SeriesSearch != wrapped {
 				t.Errorf("%s %s: %+v", mt, a.Info.ID, c)
 			}
 		}

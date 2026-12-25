@@ -2,7 +2,6 @@ package metadata_test
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
@@ -114,33 +113,42 @@ func TestLocalizeSkipsManualVolumesAndRunKeepsThem(t *testing.T) {
 	}
 }
 
-// Thalia is asked with the media type of the library (it reads volume numbers off manga titles); other
-// providers that serve books are still asked for a book.
-func TestLocalizeMangaVolumesWithThalia(t *testing.T) {
+// A provider that serves books is asked for a book, also for a manga series.
+func TestLocalizeMangaVolumesAsksForBooks(t *testing.T) {
 	e := newEnv(t)
 	e.series(1, "One Piece", 1) // library 1 is a manga library
-	exec(t, e.db, `UPDATE series SET language = 'de', total_volumes = 2 WHERE id = 1`)
-	asked := map[string]metadata.MediaType{}
+	exec(t, e.db, `UPDATE series SET language = 'de', total_volumes = 1 WHERE id = 1`)
+	var asked metadata.MediaType
 	wiki := metadatatest.New("wikipedia")
 	wiki.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
-		asked["wikipedia"] = q.MediaType
+		asked = q.MediaType
 		return nil, nil
 	}
-	shop := metadatatest.New("thalia")
-	shop.SearchBookFn = func(_ context.Context, q metadata.Query) ([]metadata.Candidate, error) {
-		asked["thalia"] = q.MediaType
-		n := *q.VolumeNumber
-		return []metadata.Candidate{{ExternalID: "t", Title: fmt.Sprintf("One Piece %g", n), Format: "Manga", Language: "de", Series: "One Piece", SeriesIndex: &n}}, nil
-	}
 	e.enable(wiki)
-	e.enable(shop)
 	if err := e.svc.LocalizeVolumes(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if asked["thalia"] != metadata.MediaManga || asked["wikipedia"] == metadata.MediaManga {
-		t.Errorf("asked %v", asked)
+	if asked != metadata.MediaBook {
+		t.Errorf("asked for %q", asked)
 	}
-	if got := e.str(`SELECT group_concat(number || '=' || provider || ':' || title, ',') FROM (SELECT * FROM series_volume_lookups ORDER BY number)`); got != "1.0=thalia:,2.0=thalia:" {
-		t.Errorf("lookups: %q", got)
+}
+
+// A title found by a provider that is no longer built in stays when the volume is looked up again and
+// nothing is found.
+func TestLocalizeVolumesKeepsRemovedProvidersTitle(t *testing.T) {
+	e := newEnv(t)
+	e.series(1, "One Piece", 1)
+	exec(t, e.db, `UPDATE series SET language = 'de', total_volumes = 1 WHERE id = 1`)
+	exec(t, e.db, `INSERT INTO series_volume_lookups (series_id, number, language, title, provider, checked_at)
+		VALUES (1, 1, 'de', 'Romance Dawn', 'thalia', '2000-01-01 00:00:00')`)
+	wiki := metadatatest.New("wikipedia")
+	e.enable(wiki)
+	for range 2 { // the second run is within the lookup age and asks nothing
+		if err := e.svc.LocalizeVolumes(context.Background(), 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := e.str(`SELECT provider || ':' || title FROM series_volume_lookups`); got != "thalia:Romance Dawn" || wiki.Calls("SearchBook") != 1 {
+		t.Errorf("lookup %q after %d searches", got, wiki.Calls("SearchBook"))
 	}
 }

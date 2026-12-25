@@ -47,7 +47,7 @@ func (e *BlockedError) Error() string {
 
 // Unwrap makes the job runner and the client treat it like a long Retry-After.
 func (e *BlockedError) Unwrap() error {
-	return &metadata.RateLimitedError{URL: e.Site, RetryAfter: e.Pause}
+	return &metadata.RateLimitedError{URL: e.Site, RetryAfter: e.Pause, Blocked: true}
 }
 
 // Blocked returns a BlockedError.
@@ -143,18 +143,6 @@ func Class(classes string) Pred {
 
 // AttrIs matches an attribute value exactly.
 func AttrIs(key, val string) Pred { return func(n *html.Node) bool { return Attr(n, key) == val } }
-
-// AttrHas matches an element that has the attribute, whatever its value.
-func AttrHas(key string) Pred {
-	return func(n *html.Node) bool {
-		for _, a := range n.Attr {
-			if a.Key == key {
-				return true
-			}
-		}
-		return false
-	}
-}
 
 // AttrContains matches an attribute value that contains the string (like [href*="/dp/"]).
 func AttrContains(key, sub string) Pred {

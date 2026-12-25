@@ -80,7 +80,7 @@ type Registry struct {
 	prio      map[MediaType][]string
 	live      map[string]*liveProvider
 	cache     *Cache
-	suspended map[string]time.Time
+	suspended map[string]suspension
 }
 
 type storedConfig struct {
@@ -405,7 +405,7 @@ func (r *Registry) Active(ctx context.Context, mt MediaType) ([]Active, error) {
 	var out []Active
 	for _, id := range r.priority(mt) {
 		c := r.config(id)
-		if !c.enabled || r.now().Before(r.suspended[id]) {
+		if !c.enabled || r.now().Before(r.suspended[id].until) {
 			continue
 		}
 		lp := r.liveProvider(id)
@@ -428,16 +428,39 @@ func (r *Registry) now() time.Time {
 	return time.Now()
 }
 
-// Suspend takes a provider out of Active for a while, e.g. after it rejected the credentials, so
-// that a whole library of jobs does not run into the same error one by one. Changing the provider's
-// configuration lifts the suspension.
-func (r *Registry) Suspend(id string, d time.Duration) {
+// suspension is why and how long a provider is left out of Active.
+type suspension struct {
+	until   time.Time
+	blocked bool
+	status  int
+}
+
+// Suspend takes a provider out of Active for cause.RetryAfter, e.g. after it rejected the
+// credentials, so that a whole library of jobs does not run into the same error one by one. Changing
+// the provider's configuration lifts the suspension.
+func (r *Registry) Suspend(id string, cause RateLimitedError) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.suspended == nil {
-		r.suspended = map[string]time.Time{}
+		r.suspended = map[string]suspension{}
 	}
-	r.suspended[id] = r.now().Add(d)
+	r.suspended[id] = suspension{until: r.now().Add(cause.RetryAfter), blocked: cause.Blocked, status: cause.Status}
+}
+
+// Paused returns why an enabled provider is suspended, with the time that is left, or nil if it is
+// not.
+func (r *Registry) Paused(ctx context.Context, id string) (*RateLimitedError, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.load(ctx); err != nil {
+		return nil, err
+	}
+	sp := r.suspended[id]
+	left := sp.until.Sub(r.now())
+	if !r.config(id).enabled || left <= 0 {
+		return nil, nil
+	}
+	return &RateLimitedError{URL: id, RetryAfter: left, Blocked: sp.blocked, Status: sp.status}, nil
 }
 
 // ProviderFor returns the started provider with the given ID, e.g. to pass it to the image fetcher (which

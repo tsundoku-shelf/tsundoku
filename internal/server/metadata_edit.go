@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -18,6 +19,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/logsafe"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 )
 
@@ -429,6 +431,10 @@ func (a *metadataAPI) search(typ metadata.TargetType) http.HandlerFunc {
 		ctx := metadata.WithLanguage(r.Context(), q.Get("lang"))
 		found, err := a.svc.Search(ctx, t, q.Get("provider"), q.Get("q"))
 		if err != nil {
+			var se *metadata.SearchError
+			if errors.As(err, &se) {
+				slog.Warn("metadata: manual search failed", "provider", logsafe.String(se.Provider), "err", logsafe.String(se.Err.Error()))
+			}
 			metadataError(w, err)
 			return
 		}

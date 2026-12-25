@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import { base as apiBase, entryKey, providerName, type MetadataEntry, type SeriesBanner } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
+import { StatusNote } from '../StatusNote'
 import { ChangeMenu } from './ChangeMenu'
 import { BannerPicker } from './BannerPicker'
 
@@ -61,7 +62,7 @@ export function BannerSection({ id, title, banner }: { id: number; title: string
         )}
       </div>
       <p className="muted small pic-hint">{t('metadata.edit.banner.hint')}{banner.writeback ? ` ${t('metadata.edit.banner.hintWriteback')}` : ''}</p>
-      {remove.error && <p className="error small">{remove.error instanceof ApiError && remove.error.status === 400 ? remove.error.message : errorText(t, remove.error)}</p>}
+      {remove.error && <StatusNote kind="error">{remove.error instanceof ApiError && remove.error.status === 400 ? remove.error.message : errorText(t, remove.error)}</StatusNote>}
       {search && <BannerPicker id={id} title={title} banner={banner} onClose={() => setSearch(false)} onChosen={(e) => { setSearch(false); done(e) }} />}
     </div>
   )

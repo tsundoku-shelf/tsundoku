@@ -15,11 +15,10 @@ Most providers need nothing. These need an account or key:
 | ISBNdb | books | a **paid** key | <https://isbndb.com/isbn-database> |
 | ComicVine | comics, manga in Western editions | a free API key (non-commercial use) | <https://comicvine.gamespot.com/api/> |
 | Metron | comics | a free account: user name and password | <https://metron.cloud/accounts/signup/> |
-| Thalia | books, manga, comics | nothing; a web page provider, off by default | <https://www.thalia.de> |
 
 The page shows for each provider whether a key is needed (**Key needed**, **Key stored**, **No key needed**). A provider that needs credentials cannot be switched on before they are set.
 
-Web-page providers (Goodreads, Thalia, Bücherserien.de, Amazon, Kobo) read the shops' websites. They are marked **Web page**, off by default, can break when a site changes and may be against a site's terms. Amazon often shows a captcha to servers, which pauses the provider for hours. Thalia's `robots.txt` disallows its search page (`/suche`) for automated clients, and the Thalia search uses it; decide for yourself before you switch it on.
+Web-page providers (Goodreads, Bücherserien.de, Amazon, Kobo) read the shops' websites. They are marked **Web page**, off by default, can break when a site changes and may be against a site's terms. Amazon often shows a captcha to servers, which pauses the provider for hours.
 
 The remaining providers (Open Library, Apple Books, Deutsche Nationalbibliothek, Wikipedia, AniList, MangaDex, MangaUpdates, Kitsu) are on from the start. Each provider's terms and quirks are listed in the [metadata reference](../metadata.md#providers).
 

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -69,6 +70,9 @@ type FieldFailure struct {
 	Provider     string `json:"provider"`
 	ProviderName string `json:"provider_name"`
 	Error        string `json:"error"`
+	// Code is one of the Failure constants; RetryAfter the pause in seconds, if known.
+	Code       string `json:"code"`
+	RetryAfter int    `json:"retry_after,omitempty"`
 }
 
 // FieldSearchResult is the answer of SearchField.
@@ -156,7 +160,10 @@ func (s *Service) SearchField(ctx context.Context, t Target, field Field, q, pro
 			if errors.As(errs[i], &se) {
 				msg = se.Err.Error()
 			}
-			res.Failed = append(res.Failed, FieldFailure{Provider: a.Info.ID, ProviderName: a.Info.Name, Error: msg})
+			code, retry := FailureCode(errs[i])
+			s.log().Warn("metadata: field search failed", "provider", a.Info.ID, "err", errs[i])
+			res.Failed = append(res.Failed, FieldFailure{Provider: a.Info.ID, ProviderName: a.Info.Name, Error: msg,
+				Code: code, RetryAfter: int(math.Ceil(retry.Seconds()))})
 		}
 		all = append(all, hits[i]...)
 	}

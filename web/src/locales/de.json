@@ -353,7 +353,20 @@
     "invalidCode": "Der Code ist ungültig. Prüfe, ob die Uhrzeit deines Geräts stimmt.",
     "invalidPasskey": "Dieser Passkey konnte nicht geprüft werden.",
     "passkeyRegister": "Der Passkey konnte nicht erstellt werden.",
-    "reauthRequired": "Melde dich für diese Änderung bitte zuerst ab und wieder an."
+    "reauthRequired": "Melde dich für diese Änderung bitte zuerst ab und wieder an.",
+    "provider": {
+      "blocked_one": "{{names}} weist automatische Anfragen ab.",
+      "blocked_other": "{{names}} weisen automatische Anfragen ab.",
+      "busy_one": "{{names}} nimmt gerade keine weiteren Anfragen an.",
+      "busy_other": "{{names}} nehmen gerade keine weiteren Anfragen an.",
+      "unreachable_one": "{{names}} ist gerade nicht erreichbar.",
+      "unreachable_other": "{{names}} sind gerade nicht erreichbar.",
+      "failed_one": "{{names}} hat unerwartet geantwortet.",
+      "failed_other": "{{names}} haben unerwartet geantwortet.",
+      "retryIn_one": "Tsundoku versucht es frühestens in {{minutes}} Minute wieder.",
+      "retryIn_other": "Tsundoku versucht es frühestens in {{minutes}} Minuten wieder.",
+      "hint": "Nimm solange einen anderen Anbieter."
+    }
   },
   "mfa": {
     "title": "Bestätige, dass du es bist",
@@ -1581,7 +1594,6 @@
       "goodreads": "Liest goodreads.com aus: Zusammenfassungen, echte Reihen mit ihren Bänden und Genres.",
       "amazon": "Liest den Amazon-Buchshop aus: Cover, Zusammenfassungen, Verlag und Reihe. Amazon zeigt Servern oft ein Captcha; der Anbieter pausiert dann für Stunden.",
       "kobo": "Liest den Kobo-Shop aus: Zusammenfassungen, Kategorien, Reihen und Cover von E-Books. Setzt nie die ISBN, da das E-Book eine eigene hat.",
-      "thalia": "Liest thalia.de aus: deutsche Klappentexte, Cover und Reihen der aktuellen Ausgabe von Büchern, Manga und Comics. Setzt nie ISBN oder Datum einer anderen Ausgabe.",
       "buecherserien": "Liest buecherserien.de aus: deutsche Buchreihen in Lesereihenfolge mit den deutschen Bandtiteln und Jahren, dazu Verlag, Seitenzahl, ISBN und Inhaltsangabe je Buch. Kennt keinen Reihenstatus.",
       "wikipedia": "Handlungszusammenfassungen aus Wikipedia-Artikeln (CC BY-SA), dazu Reihen, Autoren und Jahr aus Wikidata. Kein Schlüssel nötig."
     },

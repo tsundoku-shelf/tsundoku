@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -153,11 +154,15 @@ func metadataError(w http.ResponseWriter, err error) {
 		writeInvalid(w, inv)
 	case errors.As(err, &se):
 		// The provider's answer, not ours: 503 if it is only busy, 502 if it failed.
+		status, msg := http.StatusBadGateway, "the provider failed: "
 		if se.Temporary() {
-			writeError(w, http.StatusServiceUnavailable, "the provider is busy or unreachable, try again later: "+se.Error())
-		} else {
-			writeError(w, http.StatusBadGateway, "the provider failed: "+se.Error())
+			status, msg = http.StatusServiceUnavailable, "the provider is busy or unreachable, try again later: "
 		}
+		code, retry := metadata.FailureCode(se.Err)
+		if retry > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+		}
+		writeJSON(w, status, map[string]string{"error": msg + se.Error(), "code": code, "provider": se.Provider})
 	case errors.Is(err, metadata.ErrUnknownProvider):
 		writeError(w, http.StatusNotFound, "unknown provider")
 	case errors.Is(err, metadata.ErrTargetGone), errors.Is(err, metadata.ErrNotFound), errors.Is(err, sql.ErrNoRows):
@@ -449,8 +454,16 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN series s ON m.target_type = 'series' AND s.id = m.target_id
 		LEFT JOIN books b ON m.target_type = 'book' AND b.id = m.target_id
 		WHERE m.library_id = ? AND m.status = 'pending' AND `
+	// Suggestions of a provider that is no longer built in cannot be confirmed, so they are not listed.
+	// The unary plus keeps the query on the index for library and target.
+	var known []any
+	for _, info := range a.svc.Registry.Infos() {
+		known = append(known, info.ID)
+	}
+	isKnown := `+m.provider IN (` + strings.TrimSuffix(strings.Repeat("?, ", len(known)), ", ") + `) AND `
 	cond := `((m.target_type = 'series' AND ` + sv + `) OR (m.target_type = 'book' AND ` + bv + `))`
-	args := append(append([]any{id}, sargs...), bargs...)
+	cond = isKnown + cond
+	args := append(append(append([]any{id}, known...), sargs...), bargs...)
 
 	// First the page of distinct entries, then their pending rows.
 	limit, offset := paging(r)
@@ -502,9 +515,10 @@ func (a *metadataAPI) review(w http.ResponseWriter, r *http.Request) {
 			pargs = append(pargs, it.TargetType, it.TargetID)
 		}
 		prows, err := a.db.QueryContext(r.Context(), `
-			SELECT target_type, target_id, provider, score, candidates FROM metadata_matches
-			WHERE library_id = ? AND status = 'pending' AND (target_type, target_id) IN (VALUES `+strings.Join(ph, ", ")+`)
-			ORDER BY target_type, target_id, provider`, pargs...)
+			SELECT m.target_type, m.target_id, m.provider, m.score, m.candidates FROM metadata_matches m
+			WHERE m.library_id = ? AND m.status = 'pending' AND (m.target_type, m.target_id) IN (VALUES `+strings.Join(ph, ", ")+`)
+			AND `+strings.TrimSuffix(isKnown, " AND ")+`
+			ORDER BY m.target_type, m.target_id, m.provider`, append(pargs, known...)...)
 		if err != nil {
 			serverError(w, err)
 			return

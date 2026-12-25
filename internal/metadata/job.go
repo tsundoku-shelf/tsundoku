@@ -219,9 +219,11 @@ func (s *Service) suspendFor(a Active, err error) {
 	var rl *RateLimitedError
 	switch {
 	case errors.As(err, &rl):
-		s.Registry.Suspend(a.Info.ID, rl.RetryAfter)
+		s.Registry.Suspend(a.Info.ID, *rl)
 	case authRejected(a, err):
-		s.Registry.Suspend(a.Info.ID, authSuspension)
+		var he *HTTPError
+		errors.As(err, &he)
+		s.Registry.Suspend(a.Info.ID, RateLimitedError{RetryAfter: authSuspension, Blocked: true, Status: he.Status})
 	}
 }
 

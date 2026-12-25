@@ -23,4 +23,5 @@
 .status-note.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); }
 .status-note.error { color: var(--danger); background: color-mix(in srgb, var(--danger) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); }
 .status-note.busy { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, var(--surface)); border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); }
+.status-note .btn { display: flex; width: fit-content; margin-top: 8px; }
 .status-note > .spinner { width: 13px; height: 13px; margin-top: 3px; box-sizing: border-box; }

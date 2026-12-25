@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type { BannerOffer, MetadataEntry, SeriesBanner } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
+import { providerText } from '../../lib/providerErrors'
 import { Spinner } from '../busy'
 import { ImageIcon, SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
 import { useOnce } from '../useOnce'
+import { StatusNote } from '../StatusNote'
 import { BannerMake } from './BannerMake'
 
 /**
@@ -61,6 +63,9 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
         : err.message && err.message !== `HTTP ${failStatus}` ? `HTTP ${failStatus}: ${err.message}` : `HTTP ${failStatus}`
       : err.message
 
+  // What the provider did, if the server says so; it replaces the general text.
+  const providerFailure = err instanceof ApiError ? providerText(t, err.code, String(err.data?.provider ?? ''), err.retryAfter) : null
+
   return (
     <Sheet open title={t('metadata.edit.banner.pick.title')} subtitle={title} onClose={onClose} stacked className="banner-picker" footer={fills ? undefined : <div className="banner-pick-foot"><p className="muted small">{t('metadata.edit.banner.pick.footer')}</p><BannerMake id={id} banner={banner} onDone={onChosen} variant="compact" /></div>}>
       <p className="muted small">{t(banner.can_generate ? 'metadata.edit.banner.pick.introCover' : 'metadata.edit.banner.pick.introBook')}</p>
@@ -87,7 +92,7 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
             <div className="banner-state" role="alert">
               <span className="banner-state-icon"><ImageIcon /></span>
               <h3>{t(`metadata.edit.banner.pick.${failKind.title}`)}</h3>
-              <p className="muted small">{failStatus === 400 && offers.error instanceof ApiError ? offers.error.message : t(`metadata.edit.banner.pick.${failKind.text}`)}</p>
+              <p className="muted small">{failStatus === 400 && offers.error instanceof ApiError ? offers.error.message : providerFailure ?? t(`metadata.edit.banner.pick.${failKind.text}`)}</p>
               {detail && failStatus !== 400 && <p className="banner-state-detail muted">{detail}</p>}
               <button type="button" className="btn" onClick={() => void offers.refetch()}>{t('loadError.retry')}</button>
             </div>
@@ -105,7 +110,7 @@ export function BannerPicker({ id, title, banner, onClose, onChosen }: { id: num
           </div>
         )}
       </div>
-      {chooseFailure && <p className="error small" role="alert">{chooseFailure instanceof ApiError && chooseFailure.status === 400 ? chooseFailure.message : errorText(t, chooseFailure)}</p>}
+      {chooseFailure && <StatusNote kind="error">{chooseFailure instanceof ApiError && chooseFailure.status === 400 ? chooseFailure.message : errorText(t, chooseFailure)}</StatusNote>}
       {!searching && items.length > 0 && (
         <ul className="banner-grid">
           {items.map((o) => {

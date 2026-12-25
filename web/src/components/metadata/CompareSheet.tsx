@@ -9,6 +9,7 @@ import { InfoIcon, LockIcon } from '../icons'
 import { segStyle } from '../seg'
 import { Sheet } from '../Sheet'
 import { Cover } from '../shelf/Cover'
+import { StatusNote } from '../StatusNote'
 import { addedItems, defaultChecked, defaultMode, isEmptyValue, LIST_FIELDS, sameValue, type ListMode } from './compareLogic'
 import { Origin } from './FieldRow'
 import { FieldValue, ItemChips } from './FieldValue'
@@ -94,7 +95,7 @@ export function CompareSheet({
     const error = entryQ.error ?? proposalQ.error
     return shell(
       error ? (
-        <div className="cmp-state"><p className="error" role="alert">{errorText(t, error)}</p><button type="button" className="btn" onClick={onClose}>{t('metadata.compare.back')}</button></div>
+        <div className="cmp-state"><StatusNote kind="error">{errorText(t, error)}</StatusNote><button type="button" className="btn" onClick={onClose}>{t('metadata.compare.back')}</button></div>
       ) : (
         <p className="muted cmp-state" aria-busy><Spinner /> {t('metadata.compare.loading')}</p>
       ),
@@ -205,7 +206,7 @@ export function CompareSheet({
           </div>
         )}
       </div>
-      {apply.error && <p className="error cmp-error" role="alert">{errorText(t, apply.error)}</p>}
+      {apply.error && <StatusNote kind="error">{errorText(t, apply.error)}</StatusNote>}
     </>
   )
   const footer = (

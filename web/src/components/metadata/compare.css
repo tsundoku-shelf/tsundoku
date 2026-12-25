@@ -23,7 +23,6 @@
 .cmp-bar .spacer { flex: 1; }
 .cmp-bar .btn { height: 36px; padding: 0 12px; font-size: 13px; }
 .cmp-hint { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
-.cmp-error { margin-top: 12px; }
 
 /* Table */
 .cmp-table { display: grid; grid-template-columns: 44px 150px minmax(0, 1fr) 28px minmax(0, 1fr); border: var(--card-border); border-radius: var(--card-radius); background: var(--surface); overflow: hidden; }
