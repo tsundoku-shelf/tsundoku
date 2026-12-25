@@ -6,8 +6,11 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
+import { ceremony } from '../lib/passkeyErrors'
 import { api } from './client'
 import type { LoginResult } from './account'
+
+export { isCancelled } from '../lib/passkeyErrors'
 
 /** Passkeys need a secure context: HTTPS, or http://localhost. */
 export function passkeysAvailable() {
@@ -17,7 +20,7 @@ export function passkeysAvailable() {
 /** Sign in with a passkey alone. With autofill, the browser offers passkeys in the username field. */
 export async function passkeyLogin(remember: boolean, autofill = false) {
   const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('POST', '/auth/passkey/begin', { remember })
-  const credential = await startAuthentication({ optionsJSON, useBrowserAutofill: autofill })
+  const credential = await ceremony('get', () => startAuthentication({ optionsJSON, useBrowserAutofill: autofill }))
   return api<LoginResult>('POST', '/auth/passkey/finish', credential)
 }
 
@@ -28,7 +31,7 @@ export async function autofillSupported() {
 /** Confirm a password sign-in with a passkey as second factor. */
 export async function passkeySecondFactor() {
   const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('POST', '/auth/login/mfa/passkey/begin')
-  const credential = await startAuthentication({ optionsJSON })
+  const credential = await ceremony('get', () => startAuthentication({ optionsJSON }))
   return api<LoginResult>('POST', '/auth/login/mfa/passkey/finish', credential)
 }
 
@@ -38,11 +41,6 @@ export async function registerPasskey(name: string, currentPassword: string) {
     name,
     current_password: currentPassword,
   })
-  const credential = await startRegistration({ optionsJSON })
+  const credential = await ceremony('create', () => startRegistration({ optionsJSON }))
   return api<{ recovery_codes: string[] | null }>('POST', '/auth/passkeys/finish', credential)
-}
-
-/** A cancelled or timed-out browser dialog is not an error worth showing. */
-export function isCancelled(err: unknown) {
-  return err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'AbortError')
 }

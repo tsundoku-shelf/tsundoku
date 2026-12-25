@@ -356,6 +356,10 @@
     "invalidCode": "Der Code ist ungültig. Prüfe, ob die Uhrzeit deines Geräts stimmt.",
     "invalidPasskey": "Dieser Passkey konnte nicht geprüft werden.",
     "passkeyRegister": "Der Passkey konnte nicht erstellt werden.",
+    "passkeyExists": "Auf diesem Gerät oder in seinem Passwortmanager gibt es schon einen Passkey für dein Konto. Du kannst dich damit anmelden.",
+    "passkeyAddress": "Das Gerät erlaubt für diese Adresse keine Passkeys.",
+    "passkeyUnsupported": "Dieses Gerät unterstützt diese Art von Passkey nicht.",
+    "passkeyLogin": "Die Anmeldung mit dem Passkey hat nicht geklappt.",
     "reauthRequired": "Melde dich für diese Änderung bitte zuerst ab und wieder an.",
     "provider": {
       "blocked_one": "{{names}} weist automatische Anfragen ab.",

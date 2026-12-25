@@ -356,6 +356,10 @@
     "invalidCode": "The code is not valid. Check that your device's clock is right.",
     "invalidPasskey": "This passkey could not be verified.",
     "passkeyRegister": "The passkey could not be created.",
+    "passkeyExists": "This device or its password manager already has a passkey for your account. You can sign in with it.",
+    "passkeyAddress": "The device did not accept this address for passkeys.",
+    "passkeyUnsupported": "This device does not support this kind of passkey.",
+    "passkeyLogin": "Signing in with the passkey did not work.",
     "reauthRequired": "For this change, please sign out and sign in again first.",
     "provider": {
       "blocked_one": "{{names}} refuses automated requests.",
