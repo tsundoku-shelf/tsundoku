@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { applyProposal, base, identifyPrefill, type FieldGroup, type FieldSearchResult, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
+import { failureSummary } from '../../lib/providerErrors'
 import { Spinner } from '../busy'
 import { SearchIcon } from '../icons'
 import { Select } from '../Select'
 import { Sheet } from '../Sheet'
+import { StatusNote } from '../StatusNote'
 import { isEmptyValue } from './compareLogic'
 import { Origin } from './FieldRow'
 import { ClampText, FieldValue } from './FieldValue'
@@ -46,7 +48,7 @@ export function FieldSearchSheet({
   onClose: () => void
   onTaken: (entry: MetadataEntry, field: string, providerName: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const label = t(`metadata.edit.field.${field}`)
   const [text, setText] = useState(() => identifyPrefill(title, seriesTitle, number))
   const [provider, setProvider] = useState(ALL)
@@ -80,6 +82,8 @@ export function FieldSearchSheet({
   const current = entry.values[field]
   const origin = data?.current?.origin ?? entry.origins[field]
   const failed = data?.failed ?? []
+  const allFailed = !!data && data.asked > 0 && failed.length === data.asked
+  const failedText = failureSummary(t, i18n.language, failed.map((f) => ({ name: f.provider_name, code: f.code })))
   const kindLabel = (k?: string) => (k === 'plot' ? t('metadata.fieldSearch.plot') : k === 'blurb' ? t('metadata.fieldSearch.blurb') : '')
   const kind = defs(type).find((d) => d.name === field)?.kind
   const area = kind === 'area'
@@ -107,12 +111,14 @@ export function FieldSearchSheet({
         </div>
         <p role="status" className="small">
           {search.isFetching && <span className="muted"><Spinner /> {t('metadata.fieldSearch.searching')}</span>}
-          {search.error && <span className="error">{errorText(t, search.error)}</span>}
-          {take.error && <span className="error">{errorText(t, take.error)}</span>}
         </p>
+        {!search.isFetching && search.error && <StatusNote kind="error">{errorText(t, search.error)}</StatusNote>}
+        {take.error && <StatusNote kind="error">{errorText(t, take.error)}</StatusNote>}
         {data && !search.isFetching && (
           <>
-            {data.groups.length === 0 ? (
+            {allFailed ? (
+              <StatusNote kind="error">{failedText}</StatusNote>
+            ) : data.groups.length === 0 ? (
               <p className="muted">{t('metadata.fieldSearch.none')}</p>
             ) : (
               <h3 className="fs-h">
@@ -148,7 +154,7 @@ export function FieldSearchSheet({
                 </div>
               )
             })}
-            {failed.length > 0 && <p className="muted small">{t('metadata.identify.someFailed', { names: failed.map((f) => f.provider_name).join(', ') })}</p>}
+            {failed.length > 0 && !allFailed && <StatusNote kind="busy">{failedText}</StatusNote>}
           </>
         )}
       </div>

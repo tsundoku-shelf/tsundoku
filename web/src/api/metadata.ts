@@ -365,7 +365,7 @@ export type FieldSearchResult = {
   current?: { value?: unknown; origin?: string }
   groups: FieldGroup[]
   asked: number
-  failed?: { provider: string; provider_name: string; error: string }[]
+  failed?: { provider: string; provider_name: string; error: string; code?: string; retry_after?: number }[]
 }
 
 /** Fields the field search (the magnifier of the edit form) can ask for. */

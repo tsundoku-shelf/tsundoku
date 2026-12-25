@@ -7,6 +7,7 @@ import { errorText } from '../../lib/errors'
 import { ImageIcon, UploadIcon } from '../icons'
 import { Spinner } from '../busy'
 import { Select } from '../Select'
+import { StatusNote } from '../StatusNote'
 import { volumeLabel } from './volumeLabel'
 
 /**
@@ -77,7 +78,7 @@ export function BannerMake({ id, banner, onDone, variant = 'cards' }: { id: numb
       )}
     </div>
   )
-  const error = failure && <p className="error small" role="alert">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</p>
+  const error = failure && <StatusNote kind="error">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</StatusNote>
 
   if (compact) {
     return (

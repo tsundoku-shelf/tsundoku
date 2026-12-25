@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import { base, bustCover, entryKey, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
+import { failureSummary } from '../../lib/providerErrors'
 import { Spinner } from '../busy'
 import { useOnce } from '../useOnce'
 import { Sheet } from '../Sheet'
+import { StatusNote } from '../StatusNote'
 
 /** Covers per provider; the search lists the best hits first. */
 const PER_PROVIDER = 6
@@ -28,7 +30,7 @@ export function CoverPicker({ type, id, title, providers, onClose, onPicked }: {
   onClose: () => void
   onPicked?: (entry: MetadataEntry) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const once = useOnce()
   const [sizes, setSizes] = useState<Record<string, [number, number]>>({})
@@ -74,17 +76,18 @@ export function CoverPicker({ type, id, title, providers, onClose, onPicked }: {
     },
   })
   const choose = (c: Candidate) => { if (!pick.isPending) once(() => pick.mutateAsync(c).catch(() => undefined)) }
-  const failed = results.flatMap((r, i) => (r.error ? [providers[i].name] : []))
+  const failed = results.flatMap((r, i) => (r.error ? [{ name: providers[i].name, code: r.error instanceof ApiError ? r.error.code : undefined }] : []))
+  const allFailed = failed.length > 0 && failed.length === results.length
 
   return (
     <Sheet open title={t('metadata.covers.title')} subtitle={title} onClose={onClose} stacked className="cover-picker">
       <p className="muted small">{t('metadata.covers.intro')}</p>
       <p role="status" className="small">
         {loading > 0 && <span className="muted"><Spinner /> {t('metadata.covers.searching', { count: loading })}</span>}
-        {loading === 0 && shown.length === 0 && <span className="muted">{t('metadata.covers.none')}</span>}
-        {loading === 0 && failed.length > 0 && <span className="muted"> {t('metadata.identify.someFailed', { names: failed.join(', ') })}</span>}
-        {pick.error && <span className="error">{pick.error instanceof ApiError && pick.error.status === 400 ? pick.error.message : errorText(t, pick.error)}</span>}
+        {loading === 0 && shown.length === 0 && !allFailed && <span className="muted">{t('metadata.covers.none')}</span>}
       </p>
+      {loading === 0 && failed.length > 0 && <StatusNote kind={allFailed ? 'error' : 'busy'}>{failureSummary(t, i18n.language, failed)}</StatusNote>}
+      {pick.error && <StatusNote kind="error">{pick.error instanceof ApiError && pick.error.status === 400 ? pick.error.message : errorText(t, pick.error)}</StatusNote>}
       <ul className="cover-grid">
         {shown.map((x) => {
           const sz = sizes[x.key]

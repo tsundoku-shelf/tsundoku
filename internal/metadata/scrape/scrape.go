@@ -47,7 +47,7 @@ func (e *BlockedError) Error() string {
 
 // Unwrap makes the job runner and the client treat it like a long Retry-After.
 func (e *BlockedError) Unwrap() error {
-	return &metadata.RateLimitedError{URL: e.Site, RetryAfter: e.Pause}
+	return &metadata.RateLimitedError{URL: e.Site, RetryAfter: e.Pause, Blocked: true}
 }
 
 // Blocked returns a BlockedError.

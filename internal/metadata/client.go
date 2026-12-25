@@ -52,9 +52,21 @@ const rateLimitPause = 10 * time.Minute
 type RateLimitedError struct {
 	URL        string
 	RetryAfter time.Duration
+	// Blocked says the provider refused us (HTTP 403, a captcha or another page that is not what we
+	// asked for), as opposed to a rate limit, a used up quota or an outage.
+	Blocked bool
+	// Status is the HTTP status that led to the pause, 0 if there is none (a refused 2xx page).
+	Status int
 }
 
 func (e *RateLimitedError) Error() string {
+	if e.Blocked {
+		status := ""
+		if e.Status != 0 {
+			status = fmt.Sprintf(" (HTTP %d)", e.Status)
+		}
+		return fmt.Sprintf("%s: refused our request%s, paused for %s", e.URL, status, e.RetryAfter.Round(time.Second))
+	}
 	return fmt.Sprintf("%s: rate limited, retry after %s", e.URL, e.RetryAfter.Round(time.Second))
 }
 
@@ -75,6 +87,33 @@ func IsTemporary(err error) bool {
 		return false
 	}
 	return true // network errors, timeouts, truncated bodies
+}
+
+// Codes of a failed provider request, for the web UI (see FailureCode).
+const (
+	FailureBlocked     = "provider_blocked"     // the provider refuses our requests
+	FailureBusy        = "provider_busy"        // rate limit or quota
+	FailureUnreachable = "provider_unreachable" // network, timeout, 5xx
+	FailureFailed      = "provider_failed"      // anything else
+)
+
+// FailureCode classifies the error of a provider request. retryAfter is how long the provider is
+// left alone, 0 if unknown.
+func FailureCode(err error) (code string, retryAfter time.Duration) {
+	var rl *RateLimitedError
+	var he *HTTPError
+	switch {
+	case errors.As(err, &rl):
+		if rl.Blocked {
+			return FailureBlocked, rl.RetryAfter
+		}
+		return FailureBusy, rl.RetryAfter
+	case errors.As(err, &he) && (he.Status == http.StatusTooManyRequests || he.Status == StatusEnhanceYourCalm):
+		return FailureBusy, 0
+	case IsTemporary(err):
+		return FailureUnreachable, 0
+	}
+	return FailureFailed, 0
 }
 
 // IsAuthError reports whether the provider rejected our credentials (401, 403). Retrying will not
@@ -149,6 +188,9 @@ type Client struct {
 
 	mu           sync.Mutex
 	blockedUntil time.Time
+	// Why requests are held back until blockedUntil (see RateLimitedError).
+	blocked       bool
+	blockedStatus int
 }
 
 func (c *Client) now() time.Time {
@@ -218,7 +260,7 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 				// A check that asks for a long pause (a captcha page) holds back all requests too.
 				var rl *RateLimitedError
 				if errors.As(err, &rl) && rl.RetryAfter > 0 {
-					c.blockFor(rl.RetryAfter)
+					c.blockFor(rl.RetryAfter, rl.Blocked, rl.Status)
 				}
 				return nil, err
 			}
@@ -249,11 +291,15 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 		delay := c.backoff(attempt)
 		if retryAfter > 0 {
 			delay = retryAfter
-			if delay > cmpOr(c.MaxWait, 30*time.Second) {
-				c.blockFor(delay)
-				return nil, &RateLimitedError{URL: safeURL(req), RetryAfter: delay}
+			// A status that is not worth retrying only gets here with a pause from Classify: a block.
+			blocked, status := false, 0
+			if isHTTP {
+				blocked, status = !he.Temporary(), he.Status
 			}
-			c.blockFor(delay)
+			c.blockFor(delay, blocked, status)
+			if delay > cmpOr(c.MaxWait, 30*time.Second) {
+				return nil, &RateLimitedError{URL: safeURL(req), RetryAfter: delay, Blocked: blocked, Status: status}
+			}
 		}
 		if err := c.sleep(ctx, delay); err != nil {
 			return nil, err
@@ -269,12 +315,13 @@ func (c *Client) wait(ctx context.Context, req Request) error {
 	for {
 		c.mu.Lock()
 		d := c.blockedUntil.Sub(c.now())
+		blocked, status := c.blocked, c.blockedStatus
 		c.mu.Unlock()
 		if d <= 0 {
 			break
 		}
 		if d > cmpOr(c.MaxWait, 30*time.Second) {
-			return &RateLimitedError{URL: safeURL(req), RetryAfter: d}
+			return &RateLimitedError{URL: safeURL(req), RetryAfter: d, Blocked: blocked, Status: status}
 		}
 		if err := c.sleep(ctx, d); err != nil {
 			return err
@@ -286,11 +333,12 @@ func (c *Client) wait(ctx context.Context, req Request) error {
 	return nil
 }
 
-// blockFor makes every request of this provider wait until d has passed.
-func (c *Client) blockFor(d time.Duration) {
+// blockFor makes every request of this provider wait until d has passed. blocked and status say why,
+// see RateLimitedError; the reason of the longest pause wins.
+func (c *Client) blockFor(d time.Duration, blocked bool, status int) {
 	c.mu.Lock()
 	if t := c.now().Add(d); t.After(c.blockedUntil) {
-		c.blockedUntil = t
+		c.blockedUntil, c.blocked, c.blockedStatus = t, blocked, status
 	}
 	c.mu.Unlock()
 }

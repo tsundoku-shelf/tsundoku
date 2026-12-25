@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import { base, byRank, candidateDetailsQuery, identifyPrefill, entryKey, reviewKey, bustCover, type Candidate, type MetadataEntry, type SearchProviderRef, type TargetType } from '../../api/metadata'
 import { errorText } from '../../lib/errors'
+import { canRetry, failureSummary } from '../../lib/providerErrors'
 import { Spinner } from '../busy'
 import { useOnce } from '../useOnce'
 import { SearchIcon } from '../icons'
 import { Sheet } from '../Sheet'
+import { StatusNote } from '../StatusNote'
 import { CandidateRow } from './CandidateDetails'
 import { CompareSheet } from './CompareSheet'
 
@@ -137,7 +139,14 @@ export function IdentifyDialog({
   }
   const picking = cover.isPending
   const pick = (fn: () => Promise<unknown>) => { if (!picking) once(() => fn().catch(() => undefined)) }
-  const failure = cover.error ?? (active.length === 1 ? results[0]?.error : null)
+  // Every asked provider failed: there is no answer, so "nothing found" would be wrong.
+  const allFailed = errors.length > 0 && errors.length === active.length
+  const failures = errors.map((e) => ({ name: e.p.name, code: e.error instanceof ApiError ? e.error.code : undefined }))
+  const retryable = results.filter((r) => r.error instanceof ApiError && canRetry(r.error.code))
+  // With one provider its own message says more than the summary (the wait, what to do).
+  const failureText = errors.length === 0 ? '' : active.length === 1
+    ? (errors[0].error instanceof ApiError && errors[0].error.status === 400 ? errors[0].error.message : errorText(t, errors[0].error))
+    : failureSummary(t, i18n.language, failures)
 
   return (
     <Sheet open title={t('metadata.identify.title')} subtitle={seriesTitle && !title.toLowerCase().includes(seriesTitle.toLowerCase()) ? `${seriesTitle} · ${title}` : title} onClose={onClose} stacked className="identify">
@@ -182,10 +191,17 @@ export function IdentifyDialog({
       )}
       <p role="status" className="small">
         {fetching && <span className="muted">{pending && merged.length === 0 ? t('metadata.identify.searching') : t('metadata.identify.searchingMore')}</span>}
-        {items && items.length === 0 && !fetching && <span className="muted">{t('metadata.identify.none')}</span>}
-        {!fetching && provider === ALL && errors.length > 0 && <span className="muted">{t('metadata.identify.someFailed', { names: errors.map((e) => e.p.name).join(', ') })} </span>}
-        {failure && <span className="error">{failure instanceof ApiError && failure.status === 400 ? failure.message : errorText(t, failure)}</span>}
+        {items && items.length === 0 && !fetching && !allFailed && <span className="muted">{t('metadata.identify.none')}</span>}
       </p>
+      {!fetching && failureText && (
+        <StatusNote kind={allFailed ? 'error' : 'busy'}>
+          {failureText}
+          {retryable.length > 0 && (
+            <button type="button" className="btn small" onClick={() => void Promise.all(retryable.map((r) => r.refetch()))}>{t('loadError.retry')}</button>
+          )}
+        </StatusNote>
+      )}
+      {cover.error && <StatusNote kind="error">{cover.error instanceof ApiError && cover.error.status === 400 ? cover.error.message : errorText(t, cover.error)}</StatusNote>}
       {items && items.length > 0 && (
         <ul className="candidates">
           {items.map((c, i) => (

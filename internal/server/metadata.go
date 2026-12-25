@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -153,11 +154,15 @@ func metadataError(w http.ResponseWriter, err error) {
 		writeInvalid(w, inv)
 	case errors.As(err, &se):
 		// The provider's answer, not ours: 503 if it is only busy, 502 if it failed.
+		status, msg := http.StatusBadGateway, "the provider failed: "
 		if se.Temporary() {
-			writeError(w, http.StatusServiceUnavailable, "the provider is busy or unreachable, try again later: "+se.Error())
-		} else {
-			writeError(w, http.StatusBadGateway, "the provider failed: "+se.Error())
+			status, msg = http.StatusServiceUnavailable, "the provider is busy or unreachable, try again later: "
 		}
+		code, retry := metadata.FailureCode(se.Err)
+		if retry > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+		}
+		writeJSON(w, status, map[string]string{"error": msg + se.Error(), "code": code, "provider": se.Provider})
 	case errors.Is(err, metadata.ErrUnknownProvider):
 		writeError(w, http.StatusNotFound, "unknown provider")
 	case errors.Is(err, metadata.ErrTargetGone), errors.Is(err, metadata.ErrNotFound), errors.Is(err, sql.ErrNoRows):

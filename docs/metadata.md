@@ -869,6 +869,8 @@ All providers use one HTTP client wrapper:
   provider that was told to wait long by `Client.Classify`, see "For provider authors"). Requests
   made while such a long pause is on fail at once instead of sleeping. Other temporary errors (5xx, network) are retried with exponential backoff and
   jitter (1 s, 2 s, 4 s, ... up to 30 s, 3 retries). 4xx errors are not retried.
+- **Blocks**: a pause after HTTP 403, a captcha or another refused page is remembered as a block, not
+  a rate limit; the log says "refused our request" and the web interface names it as such.
 - **Timeouts**: 30 seconds per request, responses over 16 MiB are refused.
 - **User-Agent**: `Tsundoku/<version> (+https://github.com/tsundoku-shelf/tsundoku)`.
 - **Cache**: responses are stored in `metadata_cache` for 24 hours by default (`cache_ttl_hours`
@@ -942,10 +944,26 @@ Admin and librarian (only for libraries they may see; others answer 404):
 | `GET /api/v1/series/{id}/metadata`, `GET /api/v1/books/{id}/metadata` | `values`, `origins` (`file`, `nfo`, `manual` or provider ID, only for fields with a value), `locked`, `fields`, `roles`, `search_providers`, `cover_url` |
 | `PATCH` the same | edit fields (`title`, `sort_title`, `original_title`, `alt_titles`, `summary`, `publisher`, `year`, `language`, `status`, `total_volumes`, `age_rating`, `reading_direction`, `genres`, `tags`, `authors` [`{name, role}`] for series; `title`, `number` (null clears), `isbn`, `release_date`, ... for books) and `"locked": {"field": true\|false}`; 400 with `error` and `field` if invalid; answers like GET |
 | `POST .../metadata/reset/{field}` | drop the value (see above), queue a refresh; answers like GET |
-| `GET .../metadata/search?provider=&q=` | live search; `{"items": [candidates with score, cover_url, cover_proxy, year, authors, summary]}`; 503 if the provider is busy, 502 if it failed |
+| `GET .../metadata/search?provider=&q=` | live search; `{"items": [candidates with score, cover_url, cover_proxy, year, authors, summary]}`; 503 if the provider is paused, busy or unreachable, 502 if it failed, see [Provider errors](#provider-errors) |
 | `GET .../metadata/candidate-cover?provider=&url=` | the image of a candidate through the provider's client |
 | `PUT /api/v1/series/{id}/cover`, `PUT /api/v1/books/{id}/cover` | image as body (`image/*`) or multipart field `file`, or JSON `{"provider", "url"}` |
 | `GET /api/v1/metadata/jobs` | queue counts: `queued`, `delayed`, `running`, `failed` |
+
+### Provider errors
+
+A request that fails because of a provider answers with `error` (text), `provider` (its name) and a
+`code`; `Retry-After` (seconds) is set when the length of the pause is known. A provider that is
+enabled but paused answers the same way instead of "not enabled".
+
+| `code` | Status | Meaning |
+|---|---|---|
+| `provider_blocked` | 503 | it refuses our requests (HTTP 403, captcha or another unexpected page, rejected credentials) and is paused |
+| `provider_busy` | 503 | rate limit or quota |
+| `provider_unreachable` | 503 | network error, timeout or 5xx |
+| `provider_failed` | 502 | any other error |
+
+The field search answers 200 and lists the providers that did not answer in `failed`, each with
+`code` and `retry_after` (seconds).
 
 ## For provider authors
 

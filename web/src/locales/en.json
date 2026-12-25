@@ -353,7 +353,20 @@
     "invalidCode": "The code is not valid. Check that your device's clock is right.",
     "invalidPasskey": "This passkey could not be verified.",
     "passkeyRegister": "The passkey could not be created.",
-    "reauthRequired": "For this change, please sign out and sign in again first."
+    "reauthRequired": "For this change, please sign out and sign in again first.",
+    "provider": {
+      "blocked_one": "{{names}} refuses automated requests.",
+      "blocked_other": "{{names}} refuse automated requests.",
+      "busy_one": "{{names}} is not taking any more requests at the moment.",
+      "busy_other": "{{names}} are not taking any more requests at the moment.",
+      "unreachable_one": "{{names}} cannot be reached right now.",
+      "unreachable_other": "{{names}} cannot be reached right now.",
+      "failed_one": "{{names}} sent an unexpected answer.",
+      "failed_other": "{{names}} sent unexpected answers.",
+      "retryIn_one": "Tsundoku will try again in {{minutes}} minute at the earliest.",
+      "retryIn_other": "Tsundoku will try again in {{minutes}} minutes at the earliest.",
+      "hint": "Use another provider in the meantime."
+    }
   },
   "mfa": {
     "title": "Confirm it's you",
