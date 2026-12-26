@@ -11,11 +11,11 @@ require (
 	github.com/nwaples/rardecode/v2 v2.4.6
 	github.com/pgaskin/kepubify/v4 v4.0.4
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
-	golang.org/x/crypto v0.60.0
-	golang.org/x/image v0.48.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.62.0
+	golang.org/x/image v0.49.0
+	golang.org/x/net v0.65.0
 	golang.org/x/oauth2 v0.38.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
 	modernc.org/sqlite v1.64.0
 )
@@ -49,7 +49,7 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	go4.org v0.0.0-20260112195520-a5071408f32f // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect

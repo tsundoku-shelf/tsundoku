@@ -27,7 +27,7 @@ body:
     attributes:
       label: Tsundoku version
       description: Shown in the first log line ("starting tsundoku"), or the image tag.
-      placeholder: 0.2.0
+      placeholder: 0.3.0
     validations:
       required: true
   - type: dropdown

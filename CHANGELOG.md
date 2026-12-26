@@ -5,6 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+Bookmarks and notes, whole series from the request search, a view of all missing volumes, a richer home page and an official Android app.
+
+### Upgrading
+
+- **Database migrations 0041 to 0045** run on start. There are no down migrations: take a backup of the data folder before you update if you may want to go back to 0.2.0.
+- **Authors listed twice are merged on the first start** when their names differ only in word order, case or punctuation ("King, Stephen" and "Stephen King"). No files are written for this, but the merge itself has no undo.
+- **Author names in manga and comic libraries:** the **Author names** setting of a library now applies to every kind of library. In managed libraries it also decides how author folders and file names are written.
+- **Installed dictionaries are downloaded and built again** in the background, one at a time, for the better word hints. The old one stays usable meanwhile. "Update automatically" under Dictionaries turns this off for later updates.
+- **Page counts** are read from the files in the background after the update. Scripts that send `page_count` to the metadata API get an error now.
+- **Thalia** is gone from the metadata providers; nothing to do.
+- **Android app:** if your reverse proxy answers `/.well-known/` itself, pass `/.well-known/assetlinks.json` on to Tsundoku. See [Android app](https://tsundoku-shelf.github.io/tsundoku/admin/android-app/).
+
 ### Added
 
 - Better word hints: for many words each meaning now has its own difficulty level and short explanation, and the sentence can pick the meaning. They were made once with language models (Claude Haiku and Claude Sonnet) from Wiktionary and are downloaded with the dictionary; nothing is sent anywhere while you read. Installed dictionaries are reinstalled for this. Admins can change the source with `TSUNDOKU_HINTS_URL_DE` and `TSUNDOKU_HINTS_URL_EN`. See [Dictionary](https://tsundoku-shelf.github.io/tsundoku/dictionary/#word-hints).
@@ -16,10 +30,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mark books and series as read or unread in one tap: the small tag under a book, a volume or a series bundle is now a button (ring or check mark), as are the state in the list view of a series and a new button next to its progress. A message offers **Undo**, which also brings back reading positions. API: `PUT /api/v1/progress/restore`, `previous` in the answer of `PUT /api/v1/series/{id}/read`, and `volume_progress` in series lists. See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#marking-as-read).
 - Volumes you are reading show their ribbon inside a series bundle too, on the spine and on the fanned cover.
 - Official Android app: enter the address of your server on first start and Tsundoku opens fullscreen in the app's own web view (Android System WebView 111 or newer, no Chrome needed), with offline reading as in the browser. The system bars follow the theme at once. When updating from app 1.x, sign in again once and save offline books again. Get it from Google Play (soon) or as an APK from [tsundoku-android releases](https://github.com/tsundoku-shelf/tsundoku-android/releases). See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/).
-- Passkeys work in the Android app: the server accepts sign-ins from the official app and from the apps listed in `TSUNDOKU_ANDROID_CERT_FINGERPRINTS`.
+- The server accepts passkey sign-ins from the official Android app and from the apps listed in `TSUNDOKU_ANDROID_CERT_FINGERPRINTS`. Known problem: in app version 2.0.0 passkeys can still fail on the device; sign in with your password there until an app update fixes it.
 - The server serves `/.well-known/assetlinks.json` so the Android app may use its passkeys (and Chrome shows app versions 1.x fullscreen). Forks and self-built apps can be added with `TSUNDOKU_ANDROID_CERT_FINGERPRINTS` and `TSUNDOKU_ANDROID_PACKAGE`. See [Android app](https://tsundoku-shelf.github.io/tsundoku/admin/android-app/).
 - **Gaps**, a third view of the library next to Shelf and Authors: all missing volumes of all series in one place, with requests per series or per volume, for librarians and admins. See [Requests](https://tsundoku-shelf.github.io/tsundoku/user/requests/#all-missing-volumes-at-once).
-- Inside the Android app, the install hints are hidden.
+- On Android phones, the install hint offers the Android app instead of the web app and can open it with your server filled in. Inside the app, the hints are hidden.
+- Author spellings that differ only in word order, case or punctuation are merged into one author automatically, and each library has a setting for how names are shown (**Author names**: *First Last* or *Last, First*). See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#authors).
+- Similar spellings ("Marc-Uwe Kling" and "Mark-Uwe Kling"), missing middle names and small typos are suggested as possible duplicate authors.
 - The home page has six new sections: Up next, More by an author, Almost complete, On the way, Coming soon and Your reading year. With **Customise** you choose which sections you see. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#the-home-page).
 - Separate app for older devices (Android 5 to 7) with its own browser engine, recognised by the web app like the normal Android app. On those devices Tsundoku offers this app instead of the normal one, and browsers too old to run Tsundoku show a notice with the download instead of a blank page. See [Android app](https://tsundoku-shelf.github.io/tsundoku/user/android-app/#older-devices-android-5-to-7).
 - Android app: change the server or check for updates from the account settings, and use a different server from the sign-in page.
@@ -28,6 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Changing the series of a book offers every free volume of the series: missing, special, requested, announced and hidden ones, each labelled.
+- On phones, all display settings of the book reader are in one sheet to scroll through; the "All settings" button is gone.
 - On phones, the sections of **My account** are now books on the shelf at the top of the page, replacing the buttons below it.
 - Requests prefer single volumes: collected editions (omnibus, box set, "Gesamtausgabe") are listed last in the search and are not grabbed automatically for a single volume, and packs of several volumes only when the volume is not available alone.
 - On touch devices, press and hold on covers, links, buttons and pictures no longer opens the browser's menu. Text fields, text selection and the dictionary's press and hold work as before.
@@ -40,6 +58,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Creating users, changing roles, resetting a password or second factor and creating app passwords failed with "current password is wrong", because the web app never asked for it. It does now.
+- The reader stayed empty until a manual reload when the server had been updated while the page was open. The page now reloads by itself once.
+- The Scroll view of books was white in dark mode, and scrolling stopped at the end of every chapter. The wheel and swipes now continue into the next or previous chapter.
+- On phones, the lower settings in the half-open reader sheets could not be reached.
+- After merging or renaming an author, moving or deleting a book, Back had to be pressed twice. Back also closed the edit sheet together with the match progress dialog.
+- Two libraries changed at the same time could end up with overlapping folders, a library whose covers could not be listed left them behind when deleted, and a failed save of a volume list could leave it half saved. Lists cut short by a database error are now reported instead of shown incomplete.
 - A failed passkey no longer says "The server cannot be reached": Tsundoku now says what went wrong on the device, with the technical name of the error.
 - Release search: an author spelled differently in the release name (other word order, long vowels, written together, such as "Natsu Hyuuga" for "Hyuganatsu") no longer rejects the release. A manual search that finds nothing suitable with the author is repeated without the author. Large releases (over 40 MB) that name no format are never grabbed automatically for a book.
 - Books read in the Scroll view are now marked as finished at the end: progress counts up to the end of the visible part, as with pages, and the position after a chapter change is saved correctly.
@@ -48,7 +72,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Word hints in the reader came slowly or not at all on busy or slower servers (requests ran into the 60 s limit). The server now caches the difficulty of compound and derived words, runs at most two hint requests per dictionary at a time, and stops computing hints for a section once the reader has left it.
 - When a metadata provider refuses or does not answer a manual search (Identify, cover, field and series picture search), Tsundoku now says which provider and why, and when it tries again, instead of "Nothing found" next to "Something went wrong on the server". A paused provider is no longer reported as not enabled, and the server log tells a block (HTTP 403, captcha) apart from a rate limit.
 - **Mark as read** had no effect on a book an e-reader had reported as finished below 100 %.
-- Android app no longer closes right after opening when reporting bar colours.
 - When a book series turns and fans out on hover, the covers of volumes with a shorter spine are no longer cropped and stretched.
 - A volume requested from a series page no longer ends up in a second series of the same name. It is imported into the library (and library folder) of that series and put into it, and scans no longer create a second series when a series without a folder gets one, or the other way round.
 
@@ -135,6 +158,7 @@ First public release.
 - Interface in English and German.
 - Docker image for linux/amd64 and linux/arm64 with Calibre, 7z and MuPDF included, and a built-in health check. Release builds also ship plain binaries for Linux, macOS (arm64) and Windows.
 
-[Unreleased]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tsundoku-shelf/tsundoku/releases/tag/v0.1.0
