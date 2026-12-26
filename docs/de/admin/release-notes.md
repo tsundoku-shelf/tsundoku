@@ -2,6 +2,47 @@
 
 Was sich in jeder Version für dich ändert und was beim Update zu tun ist. Die vollständige Liste der Änderungen steht im [Changelog](../../../CHANGELOG.md) (englisch). Wie du aktualisierst und zurückgehst, steht unter [Backup und Updates](backup-and-updates.md).
 
+## 0.3.0 (Dezember 2026)
+
+Lesezeichen und Notizen, ganze Serien aus der Request-Suche, eine Ansicht aller fehlenden Bände, eine reichere Startseite und eine offizielle Android-App.
+
+### Vor dem Update
+
+- **Mach ein Backup** des Datenordners. Das Update führt Datenbank-Migrationen aus, und eine ältere Version kann die migrierte Datenbank nicht lesen. Zurück auf 0.2.0 geht nur mit diesem Backup.
+- Doppelt geführte Autoren werden **beim ersten Start zusammengeführt**, wenn sich ihre Namen nur in Wortreihenfolge, Großschreibung oder Satzzeichen unterscheiden, etwa „King, Stephen“ und „Stephen King“. Deine Dateien ändern sich dadurch nicht, aber rückgängig machen lässt sich das Zusammenführen nicht.
+- Neue Pflichteinstellungen gibt es nicht. Kommst du von 0.1.0, lies auch die Hinweise zu 0.2.0 weiter unten.
+
+### Was sich anders verhalten kann
+
+- **Wörterbücher**, die du installiert hast, werden für die besseren Worthinweise im Hintergrund neu geladen und gebaut, eines nach dem anderen. Das alte bleibt so lange benutzbar. Für spätere Updates schaltest du das unter Wörterbücher mit **Automatisch aktualisieren** ab.
+- **Autorennamen:** Jede Bibliothek hat eine Einstellung, wie Namen angezeigt werden (*Vorname Nachname* oder *Nachname, Vorname*), jetzt auch für Manga und Comics. In verwalteten Bibliotheken bestimmt sie auch, wie Autorenordner und Dateinamen geschrieben werden.
+- **Requests** sind vorsichtiger: Ein Release mit einer anderen oder ganz ohne Bandnummer wird nicht mehr automatisch geladen, und einzelne Bände gehen vor Paketen und Sammelausgaben. Passt noch nichts, sagt das die Release-Liste, und du kannst weiter von Hand wählen.
+- **Seitenzahlen** kommen aus den Dateien und lassen sich nicht mehr bearbeiten. Bücher, die schon in der Bibliothek sind, bekommen ihre im Hintergrund.
+- **Thalia** ist kein Metadaten-Anbieter mehr, weil der Shop Anfragen von Servern ablehnt. Schon übernommene Metadaten bleiben.
+- **Reverse Proxy:** Beantwortet deiner `/.well-known/` selbst, leite `/.well-known/assetlinks.json` für die Android-App an Tsundoku weiter. Siehe [Android-App](android-app.md).
+
+### Neu
+
+- **Lesezeichen und Notizen** in Büchern, Comics und PDFs, für jeden Benutzer privat, zwischen Geräten abgeglichen und auch offline nutzbar. Siehe [Lesen](../user/reading.md#lesezeichen-und-notizen).
+- **Ganze Serien anlegen** aus der Request-Suche und die gewünschten Bände auswählen. Siehe [Requests](../user/requests.md#eine-ganze-serie-anlegen).
+- **Lücken**, eine Ansicht aller fehlenden Bände aller Serien, für Bibliothekare und Admins. Siehe [Requests](../user/requests.md#alle-fehlenden-bände-auf-einmal).
+- **Startseite** mit sechs neuen Bereichen, darunter Als Nächstes, Erscheint bald und Dein Lesejahr. Unter **Anpassen** wählst du, welche du siehst.
+- **Android-App**, mit einer eigenen für alte Geräte (Android 5 bis 7). Siehe [Android-App](../user/android-app.md). Bekanntes Problem: Passkeys können in App-Version 2.0.0 noch fehlschlagen; melde dich dort mit deinem Passwort an, bis ein App-Update das behebt.
+- **Gelesen oder ungelesen mit einem Tipp** im Regal, für Bücher und ganze Serien, mit Rückgängig. Siehe [Bibliothek](../user/library.md#als-gelesen-markieren).
+- **Vollbild** im Reader und eine Fortschrittsleiste unter scrollend gelesenen Büchern.
+- **Bessere Worthinweise:** Jede Bedeutung eines Wortes hat ihre eigene Stufe und kurze Erklärung. Siehe [Wörterbuch](../user/dictionary.md).
+- Bibliothekare können **eine einzelne Serie auf neue Bände prüfen** und **ein zweites Cover** direkt im Reader **löschen**.
+
+### Verbessert und behoben
+
+- Benutzer anlegen, Rollen ändern, Passwörter zurücksetzen und App-Passwörter anlegen geht wieder. In 0.2.0 fragte die Web-App nicht nach deinem aktuellen Passwort, deshalb schlug all das fehl.
+- Der Reader bleibt nach einem Server-Update nicht mehr leer.
+- Die Scroll-Ansicht von Büchern ist im Dunkelmodus dunkel und geht ins nächste Kapitel weiter.
+- Worthinweise kommen wieder schnell.
+- Angefragte Bände landen in der Serie, aus der sie angefragt wurden.
+- Beim Identifizieren zählen Treffer mit falschem Autor viel weniger, und Tsundoku sagt, welcher Anbieter warum nicht geantwortet hat.
+- Die vollständige Liste steht im [Changelog](../../../CHANGELOG.md).
+
 ## 0.2.0 (Dezember 2026)
 
 Ein Sicherheits-Release mit neuen Werkzeugen, um Serien und Autoren in Ordnung zu halten.
