@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { api, ApiError } from '../api/client'
@@ -21,12 +21,13 @@ import Security from './Security'
 import './auth.css'
 import './account.css'
 
+// spine: the theme's --spine-N-* colour pair, h: height of the book on phones.
 const SECTIONS = [
-  { id: 'profile', icon: <UserIcon /> },
-  { id: 'password', icon: <PasswordIcon /> },
-  { id: 'security', icon: <ShieldIcon /> },
-  { id: 'devices', icon: <DevicesIcon /> },
-  { id: 'app', icon: <PhoneIcon /> },
+  { id: 'profile', icon: <UserIcon />, spine: 3, h: 146 },
+  { id: 'password', icon: <PasswordIcon />, spine: 1, h: 152 },
+  { id: 'security', icon: <ShieldIcon />, spine: 4, h: 160 },
+  { id: 'devices', icon: <DevicesIcon />, spine: 5, h: 144 },
+  { id: 'app', icon: <PhoneIcon />, spine: 6, h: 134 },
 ] as const
 type Section = (typeof SECTIONS)[number]['id']
 
@@ -60,8 +61,30 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
             </div>
           </div>
         </div>
-        <div className="ac-hshelf" aria-hidden="true">
+        <div className="ac-hshelf">
           <MiniShelf />
+          {/* Phones: the books on this shelf are the section tabs. */}
+          <nav className="ac-books" aria-label={t('account.sections')}>
+            <div className="ac-bookrow">
+              {sections.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`ac-book${section === s.id ? ' on' : ''}`}
+                  aria-current={section === s.id ? 'page' : undefined}
+                  aria-label={s.id === 'app' ? t('account.section.app') : undefined}
+                  style={{ '--h': `${s.h}px`, '--ribbon-bg': `var(--account-ribbon-${s.spine}, var(--account-ribbon))`, background: `var(--spine-${s.spine}-bg)`, color: `var(--spine-${s.spine}-fg)`, animationDelay: `${200 + i * 110}ms` } as CSSProperties}
+                  onClick={() => go(s.id)}
+                >
+                  <span className="ac-book-label">{s.id === 'app' ? t('account.sectionShort.app') : t(`account.section.${s.id}`)}</span>
+                  {s.icon}
+                  <span className="ac-book-ribbon" aria-hidden="true" />
+                </button>
+              ))}
+              <span className="ac-lean" style={{ animationDelay: `${200 + sections.length * 110}ms` }} aria-hidden="true" />
+            </div>
+            <div className="au-board" />
+          </nav>
         </div>
       </section>
 

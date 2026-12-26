@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- On phones, the sections of **My account** are now books on the shelf at the top of the page, replacing the buttons below it.
 - Requests prefer single volumes: collected editions (omnibus, box set, "Gesamtausgabe") are listed last in the search and are not grabbed automatically for a single volume, and packs of several volumes only when the volume is not available alone.
 - On touch devices, press and hold on covers, links, buttons and pictures no longer opens the browser's menu. Text fields, text selection and the dictionary's press and hold work as before.
 - The home page leads to the details of a book: a button on the **Continue reading** cards, the covers under **New on the shelf**, and the volumes under **New in your series**. The rest of a **Continue reading** card and the read buttons still open the reader. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#the-home-page).
