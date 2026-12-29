@@ -33,6 +33,12 @@ The button with the corner brackets in the top bar, or `F`, hides the browser an
 
 There is no such button on an iPhone, because Safari does not allow full screen there. Add Tsundoku to the home screen to at least lose the browser bars.
 
+## Screen stays on
+
+While a book, comic or PDF is open, the screen does not dim or turn off. After 15 minutes without touching anything (no tap, scroll or key) it may turn off as usual; the next touch keeps it on again.
+
+This needs HTTPS and a current browser. On an iPhone or iPad that is iOS 16.4 or newer in Safari, and iOS 18.4 or newer if Tsundoku is installed on the home screen. The battery saver of a device can prevent it.
+
 ## Scrolled reading
 
 In books with the **Scroll** view and in webtoons (vertical), a slim bar below the text or pages fills as you scroll. It never covers the content. In books it shows the percentage or the time left, as set in **Status line**; **Off** hides it. See [Reader settings](reader-settings.md#books).

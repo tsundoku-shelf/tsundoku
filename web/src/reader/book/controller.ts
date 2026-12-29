@@ -7,6 +7,7 @@
 // next spread, plus a spare for the back of a curling sheet. Turning a page only re-points the
 // slot that fell out of the window (usually just a scroll inside an already loaded iframe).
 // Slot s shows virtual spread index i when i % 3 === s; the page turner is given the same indices.
+import { watchInput } from '../keepAwake'
 import { visibleSpan } from '../scrolled'
 import { installTouchMenuGuard } from '../../lib/touchMenu'
 import { COVER_ID } from './open'
@@ -383,6 +384,7 @@ export class BookController {
       this.followLink(index, a.getAttribute('href') ?? '')
     })
     doc.addEventListener('keydown', (e) => this.opts.onKey(e))
+    watchInput(doc)
     this.wireChapterEdge(doc)
     this.wireWords(doc, index)
   }

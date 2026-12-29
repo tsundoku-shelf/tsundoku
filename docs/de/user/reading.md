@@ -33,6 +33,12 @@ Der Knopf mit den Eckklammern in der oberen Leiste oder die Taste `F` blendet di
 
 Auf dem iPhone gibt es den Knopf nicht, weil Safari dort kein Vollbild erlaubt. Füge Tsundoku zum Home-Bildschirm hinzu, um wenigstens die Browserleisten loszuwerden.
 
+## Bildschirm bleibt an
+
+Solange ein Buch, Comic oder PDF geöffnet ist, wird der Bildschirm nicht dunkler und schaltet sich nicht aus. Berührst du 15 Minuten lang nichts (kein Tippen, Scrollen oder Tastendruck), darf er sich wie gewohnt ausschalten; mit der nächsten Berührung bleibt er wieder an.
+
+Dafür braucht es HTTPS und einen aktuellen Browser. Auf iPhone und iPad heißt das iOS 16.4 oder neuer in Safari und iOS 18.4 oder neuer, wenn Tsundoku auf dem Home-Bildschirm installiert ist. Der Energiesparmodus des Geräts kann es verhindern.
+
 ## Scrollend lesen
 
 In Büchern mit der Ansicht **Scrollen** und in Webtoons (vertikal) füllt sich unter dem Text oder den Seiten beim Scrollen ein schmaler Balken. Er verdeckt nie den Inhalt. In Büchern zeigt er die Prozentzahl oder die Restzeit, wie unter **Statuszeile** eingestellt; **Aus** blendet ihn aus. Siehe [Leser-Einstellungen](reader-settings.md#bücher).

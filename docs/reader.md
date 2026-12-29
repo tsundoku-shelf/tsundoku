@@ -322,6 +322,18 @@ never loaded.
   marker reach below the cutout. Safe areas are read from a probe element padded with `env()`. Desktop, tablet and
   windowed layouts are unchanged.
 
+## Frontend notes: keeping the screen on
+
+`keepAwake.ts` (`useKeepAwake`, all readers, in and out of full screen, no setting):
+
+- **Screen Wake Lock API** (`navigator.wakeLock`), only in secure contexts. The lock is taken again when the page becomes
+  visible; one that was refused or taken away is asked for again on the next tap or key.
+- **Idle guard:** after 15 minutes without input the lock is released, and the next input takes it again. Events of the
+  book iframes do not reach the window, so the book controller passes each section document to `watchInput`.
+- **Android app:** if `window.TsundokuApp` exists, the page also posts `{"type":"awake","on":true}` (when the reader opens,
+  becomes visible again or gets input after the idle time) and `{"type":"awake","on":false}` (reader closed, idle time
+  over), as JSON strings, whether or not the Wake Lock API works. App versions that do not know the message ignore it.
+
 ## Frontend notes: bookmarks and notes
 
 `web/src/reader/marks/` is shared by the three engines; the data comes from `useMarks.ts` (see [Marks](#marks)).

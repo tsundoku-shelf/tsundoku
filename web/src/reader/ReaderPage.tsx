@@ -15,6 +15,7 @@ import { flushMarks } from '../offline/marksQueue'
 import { flushProgress } from '../offline/progressQueue'
 import { redownload } from '../offline/store'
 import { useReaderFullscreen } from './fullscreen'
+import { useKeepAwake } from './keepAwake'
 import { useMarks } from './marks/useMarks'
 import { CoverRemoved } from './RemoveCover'
 import './reader.css'
@@ -74,6 +75,7 @@ export default function ReaderPage() {
   })
 
   useReaderFullscreen()
+  useKeepAwake()
 
   // Full-bleed: no page scroll or pull-to-refresh behind the reader.
   useEffect(() => {
