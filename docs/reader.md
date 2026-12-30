@@ -120,8 +120,8 @@ Drawn on the design canvas, page "Reader": `HandyBuch` (Paper) and `HandyBuchTus
   chapter and `Page 34 / 212`, the progress track with chapter ticks, then a toolbar with
   Contents, Search and Display (icon + label, 52 px). Dragging the progress track shows a bubble
   with page and chapter. Both bars respect the safe areas (notch, home indicator).
-- **Bottom sheet for display settings.** Opens at half height (~440 px) so the text above
-  reflows live as settings change; drag the handle (or the header) between half, full and
+- **Bottom sheet for display settings.** Opens at half height (~440 px) and lies over the page:
+  the page keeps its size, and its visible upper part changes live with the settings; drag the handle (or the header) between half, full and
   closed with velocity-based snapping, or tap the handle to expand, or scroll the half-height sheet down and it grows to full height.
   - Header: title and the scope switch ("All books / Only this one").
   - Half height: size (A− / value / A+) and line spacing side by side (both 44 px), paper
