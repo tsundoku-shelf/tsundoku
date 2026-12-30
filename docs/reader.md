@@ -127,8 +127,9 @@ Drawn on the design canvas, page "Reader": `HandyBuch` (Paper) and `HandyBuchTus
   - Half height: size (A− / value / A+) and line spacing side by side (both 44 px), paper
     swatches and fonts as horizontally scrolling rows.
   - Full height adds groups with headings and generous spacing: *Page* (margins, view),
-    *Page turning* (page change and status line as 2 × 2 tiles, with a short note on what
-    "Automatic" does) and *Text* (switches with a one-line explanation).
+    *Page turning* (page change as one row of four tiles that scrolls sideways when the labels
+    need more room, the status line as a switch, with a short note on what "Automatic" does) and
+    *Text* (switches with a one-line explanation).
   - Rows never shrink to fit; the sheet content scrolls instead.
 - **Contents** opens as a full-height sheet with tabs for contents, bookmarks and notes; drag
   down to close.

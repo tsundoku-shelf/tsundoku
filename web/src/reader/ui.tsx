@@ -46,7 +46,7 @@ export function Switch({ label, checked, onChange, hint, disabled }: { label: st
 export function Tiles<T extends string>({ label, value, options, onChange, hint }: { label: string; value: T; options: { value: T; label: string; icon: string }[]; onChange: (v: T) => void; hint?: string }) {
   return (
     <Section label={label}>
-      <div className="tiles rd-tiles" style={{ gridTemplateColumns: `repeat(${options.length > 3 ? 2 : options.length}, minmax(0, 1fr))` }}>
+      <div className={options.length > 3 ? 'tiles rd-tiles rd-tiles-row' : 'tiles rd-tiles'} style={options.length > 3 ? undefined : { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((o) => (
           <button key={o.value} type="button" className="tile" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
