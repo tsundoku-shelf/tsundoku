@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - On a phone, the display settings of the book reader now slide over the page. Before, opening them squeezed the text into the space above and laid it out again.
+- The page turning choices in the display settings of the reader stand in one row on a phone. If the labels need more room, the row scrolls sideways.
 
 ## [0.3.0] - 2026-12-26
 

@@ -259,6 +259,10 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .reader .seg.seg.scope-seg > button { height: auto; min-height: 36px; min-width: 0; padding: 4px 10px; justify-content: center; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; line-height: 1.2; font-size: 12.5px; letter-spacing: 0; }
 .reader .rd-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
 .rd-tiles .tile { align-content: start; padding: 10px; gap: 6px; font-size: 11.5px; line-height: 1.2; letter-spacing: 0; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+/* Four or more tiles: always one row of equal tiles; when the labels need more room the row scrolls sideways. The padding keeps the focus ring visible inside the scroll box. */
+.rd-tiles.rd-tiles-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); margin: -5px; padding: 5px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.rd-tiles-row::-webkit-scrollbar { display: none; }
+.rd-tiles-row .tile { padding-inline: 5px; white-space: nowrap; }
 .rd-fonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .reader .rd-font { display: grid; align-content: center; justify-items: center; min-height: 68px; padding: 8px 10px; box-sizing: border-box; min-width: 0; text-align: center; border: 0; border-radius: var(--ui-seg-item-radius); background: var(--surface-2); color: var(--fg); box-shadow: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
 .reader .rd-font:hover { background: color-mix(in srgb, var(--fg) 12%, var(--surface-2)); }
