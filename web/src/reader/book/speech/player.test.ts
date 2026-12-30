@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { SpeakOptions, SpeechBackend } from './backend.ts'
+import { Player, START_TIMEOUT, type TextSource } from './player.ts'
+
+function setup(book: string[][], lazy = false) {
+  const spoken: { text: string; o: SpeakOptions; cancelled: boolean }[] = []
+  const seen: string[] = []
+  let timers: { ms: number; fn: () => void }[] = []
+  let rate = 1
+  const backend: SpeechBackend = {
+    available: () => true,
+    voices: () => [],
+    onVoicesChanged: () => () => {},
+    speak(text, o) {
+      const u = { text, o, cancelled: false }
+      spoken.push(u)
+      return () => void (u.cancelled = true)
+    },
+  }
+  const list = (s: number) => book[s].map((text) => ({ text, lang: 'de' }))
+  const source: TextSource = {
+    sentences: (s) => (lazy ? Promise.resolve(list(s)) : list(s)),
+    adjacent: (s, dir) => (book[s + dir] ? s + dir : null),
+  }
+  const player = new Player(backend, source, {
+    rate: () => rate,
+    voice: () => 'v',
+    onSentence: (p) => seen.push(`${p.section}.${p.sentence}`),
+    onWord: (p, char) => seen.push(`word ${p.section}.${p.sentence} ${char}`),
+    onChange: () => {},
+    setTimeout: (fn, ms) => {
+      const t = { ms, fn }
+      timers.push(t)
+      return t
+    },
+    clearTimeout: (t) => (timers = timers.filter((x) => x !== t)),
+  })
+  return {
+    player,
+    spoken,
+    seen,
+    last: () => spoken[spoken.length - 1],
+    timers: () => timers,
+    setRate: (r: number) => (rate = r),
+  }
+}
+
+test('speaks at once, runs on through the sections, skips empty ones and stops at the end', () => {
+  const t = setup([['a', 'b'], [], ['c']])
+  t.player.start({ section: 0, sentence: 0 })
+  assert.equal(t.last().text, 'a')
+  t.last().o.onEnd()
+  t.last().o.onBoundary(3)
+  t.last().o.onEnd()
+  t.last().o.onEnd()
+  assert.deepEqual(t.spoken.map((s) => s.text), ['a', 'b', 'c'])
+  assert.deepEqual(t.seen, ['0.0', '0.1', 'word 0.1 3', '2.0'])
+  assert.equal(t.player.state, 'idle')
+})
+
+test('pause cancels, resume speaks the sentence again, and stale events do nothing', () => {
+  const t = setup([['a', 'b', 'c']])
+  t.player.start({ section: 0, sentence: 1 })
+  const old = t.last()
+  t.player.pause()
+  assert.ok(old.cancelled)
+  old.o.onEnd()
+  old.o.onError('interrupted')
+  old.o.onBoundary(0)
+  assert.equal(t.player.state, 'paused')
+  assert.equal(t.spoken.length, 1)
+  t.player.resume()
+  assert.equal(t.last().text, 'b')
+  old.o.onEnd()
+  assert.equal(t.spoken.length, 2)
+})
+
+test('a new speed restarts the sentence', () => {
+  const t = setup([['a']])
+  t.player.start({ section: 0, sentence: 0 })
+  t.setRate(1.5)
+  t.player.restart()
+  assert.equal(t.spoken.length, 2)
+  assert.ok(t.spoken[0].cancelled)
+  assert.equal(t.last().o.rate, 1.5)
+})
+
+test('skips over section borders; while paused it only shows the place', () => {
+  const t = setup([['a', 'b'], [], ['c']])
+  t.player.start({ section: 0, sentence: 0 })
+  t.player.skip(-1)
+  assert.equal(t.last().text, 'a')
+  t.player.skip(1)
+  t.player.skip(1)
+  assert.equal(t.last().text, 'c')
+  t.player.skip(-1)
+  assert.equal(t.last().text, 'b')
+  t.player.pause()
+  const count = t.spoken.length
+  t.player.skip(1)
+  assert.equal(t.spoken.length, count)
+  assert.deepEqual(t.player.pos, { section: 2, sentence: 0 })
+  assert.equal(t.seen.at(-1), '2.0')
+})
+
+test('a voice that never starts is an error, one that started is not', () => {
+  const t = setup([['a']])
+  t.player.start({ section: 0, sentence: 0 })
+  assert.equal(t.timers()[0].ms, START_TIMEOUT)
+  t.last().o.onStart()
+  assert.equal(t.timers().length, 0)
+  t.player.restart()
+  t.timers()[0].fn()
+  assert.equal(t.player.state, 'error')
+  assert.equal(t.player.error, 'stopped')
+  assert.ok(t.last().cancelled)
+  t.player.resume()
+  assert.equal(t.player.state, 'playing')
+  t.last().o.onError('language-unavailable')
+  assert.equal(t.player.error, 'noVoice')
+})
+
+test('a section that has to be loaded is not spoken after stop', async () => {
+  const t = setup([['a']], true)
+  t.player.start({ section: 0, sentence: 0 })
+  t.player.stop()
+  await Promise.resolve()
+  assert.equal(t.spoken.length, 0)
+  t.player.start({ section: 0, sentence: 0 })
+  await Promise.resolve()
+  assert.equal(t.last().text, 'a')
+})

@@ -947,6 +947,20 @@
         "wine": "Weinrot",
         "chalk": "Kreide",
         "custom": "Eigene Farbe"
+      },
+      "speech": {
+        "title": "Vorlesen",
+        "previous": "Vorheriger Satz",
+        "next": "Nächster Satz",
+        "play": "Abspielen",
+        "pause": "Pause",
+        "rate": "Tempo",
+        "voice": "Stimme",
+        "deviceVoice": "Gerätestimme",
+        "online": "Online: {{name}}",
+        "close": "Vorlesen beenden",
+        "noVoice": "Keine Stimme für diese Sprache.",
+        "stopped": "Die Stimme hat aufgehört."
       }
     },
     "pdf": {

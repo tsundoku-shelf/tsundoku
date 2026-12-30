@@ -12,6 +12,8 @@ import { visibleSpan } from '../scrolled'
 import { installTouchMenuGuard } from '../../lib/touchMenu'
 import { COVER_ID } from './open'
 import { HintRun, type HintConfig } from './hints'
+import { sentencesOf, type Sentence } from './speech/sentences'
+import type { Pos } from './speech/player'
 import { passageAt, startsWithin, textRects, visiblePoint, type Extent } from '../marks/passage'
 import type { Mark } from '../marks/useMarks'
 import type { Book, Foliate, Overlayer, Paginator, RelocateDetail, Section, SectionProgressApi, TocItem, TocProgressApi } from './foliate'
@@ -137,6 +139,11 @@ export type WordHit = {
   preview: (extent: Extent | null) => void
 }
 
+/** How the reader got somewhere: a page turn, a jump, or (scroll mode) moving through the text. */
+export type Navigation = 'turn' | 'jump' | 'scroll'
+/** Where a spoken place is: on the screen, on the next spread (scroll mode: further down), elsewhere, or not shown at all. */
+export type Place = 'visible' | 'next' | 'elsewhere' | 'unknown'
+
 export type SearchHit = { cfi: string; excerpt: { pre: string; match: string; post: string } }
 export type SearchGroup = { label: string; index: number; hits: SearchHit[] }
 
@@ -188,6 +195,12 @@ export class BookController {
   private located = new Map<string, { index: number; anchor?: (doc: Document) => unknown } | null>()
   /** Space above the text of every page, so that the hint above the first line is not clipped (0 without hints). */
   private topInset = 0
+  /** The sentence being read aloud. */
+  private spoken: Pos | null = null
+  /** Sentences of sections that no paginator shows, parsed for reading aloud. */
+  private spokenCache = new Map<number, Promise<Sentence[]>>()
+  private navListeners = new Set<(how: Navigation) => void>()
+  private jumping = 0
   toc: FlatToc[] = []
   /** Object URL of the cover picture; the closed book is drawn from it instead of from the cover section. */
   coverUrl: string | null = null
@@ -324,6 +337,7 @@ export class BookController {
       s.forgetMarks()
       this.drawMarks(s)
       this.drawHits(s)
+      this.drawSpeech(s)
       this.paintHints(s)
     })
     // `open` registers a stylesheet transform on the book; one registration is enough.
@@ -980,19 +994,26 @@ export class BookController {
     }
   }
 
-  async jump(target: string | { fraction: number }) {
+  /** `byHand` is false for the jumps that follow the voice. */
+  async jump(target: string | { fraction: number }, byHand = true) {
     const r = this.resolve(target)
     if (!r) return
     this.lastSample = null
     const s = this.cur
     s.ready = false
     s.want = null
-    await s.el.goTo({ index: r.index, anchor: (r.anchor as never) ?? 0 })
+    this.jumping++
+    try {
+      await s.el.goTo({ index: r.index, anchor: (r.anchor as never) ?? 0 })
+    } finally {
+      this.jumping--
+    }
     s.loc = { index: r.index, page: s.el.page }
     s.want = { index: r.index, page: s.el.page }
     s.ready = true
     this.afterCurrent(s.detail)
     this.sync(true)
+    if (byHand) this.navigated('jump')
   }
 
   /** The page turner moved to virtual spread `i`. */
@@ -1003,6 +1024,7 @@ export class BookController {
     if (s.detail?.range) void s.el.scrollToAnchor(s.detail.range)
     this.afterCurrent(s.detail, i > from)
     this.sync(false)
+    this.navigated('turn')
   }
 
   /** Scroll mode: step forward or back by a screen. */
@@ -1020,6 +1042,8 @@ export class BookController {
     if (s === this.cur) {
       if (this.started) this.afterCurrent(d)
       if (d.reason === 'anchor') this.syncSoon(true)
+      // A new layout ('anchor') and a running jump are not the reader moving through the text.
+      else if (this.started && this.geo?.mode === 'scroll' && !this.jumping) this.navigated('scroll')
     } else if (s !== this.spareSlot) this.notify()
   }
 
@@ -1360,6 +1384,160 @@ export class BookController {
       }
     }
     return this.jump(ok ? m.locator : { fraction: m.percent })
+  }
+
+  // ---- reading aloud ----
+  // A sentence is addressed by (section, index): every slot has its own copy of a section's document.
+  onNavigate(fn: (how: Navigation) => void) {
+    this.navListeners.add(fn)
+    return () => void this.navListeners.delete(fn)
+  }
+
+  private navigated(how: Navigation) {
+    this.navListeners.forEach((f) => f(how))
+  }
+
+  /** The book's language as a full tag, for documents that do not name their own. */
+  private get language() {
+    const l = this.book.metadata?.language
+    return (Array.isArray(l) ? l[0] : l) || navigator.language
+  }
+
+  nextSection(index: number, dir: 1 | -1) {
+    return this.adjacent(index, dir)
+  }
+
+  /** At once for a section a paginator shows, so that the first sentence can be spoken within the click. */
+  speechSentences(index: number): Sentence[] | Promise<Sentence[]> {
+    const loaded = this.spareList().find((s) => s.overlay?.index === index)?.overlay
+    if (loaded) return sentencesOf(loaded.doc, this.language)
+    let list = this.spokenCache.get(index)
+    if (!list) {
+      list = this.parseSection(index).then((doc) => sentencesOf(doc, this.language))
+      list.catch(() => this.spokenCache.delete(index))
+      this.spokenCache.set(index, list)
+      // Only the sections around the one being read are of use.
+      if (this.spokenCache.size > 3) this.spokenCache.delete(this.spokenCache.keys().next().value!)
+    }
+    return list
+  }
+
+  private async parseSection(index: number) {
+    const section = this.sections[index]
+    const doc = await section.createDocument()
+    if (!doc.querySelector('parsererror')) return doc
+    // Broken XHTML is shown as HTML (see sanitize.ts); read it the same way.
+    const file = await this.book.loadBlob?.(section.id)
+    return file ? new DOMParser().parseFromString(await file.text(), 'text/html') : doc
+  }
+
+  /** Where a character of a sentence is on screen, in the document a slot shows; null if it is not drawn. */
+  private spokenRect(s: Slot, sentence: Sentence, char: number): DOMRect | null {
+    const frame = s.overlay?.doc.defaultView?.frameElement?.getBoundingClientRect()
+    if (!frame) return null
+    const [node, offset] = sentence.point(char)
+    const range = node.ownerDocument.createRange()
+    range.setStart(node, offset)
+    range.setEnd(node, Math.min(node.length, offset + 1))
+    const r = Array.from(range.getClientRects()).find((q) => q.width > 0 && q.height > 0)
+    return r ? new DOMRect(frame.left + r.left, frame.top + r.top, r.width, r.height) : null
+  }
+
+  /** Before (-1), on (0) or after (1) the page a slot shows. `floor` is where something covers the screen from below. */
+  private sideOfPage(s: Slot, r: DOMRect, floor = Infinity): -1 | 0 | 1 {
+    const g = this.geo!
+    const box = s.wrap.getBoundingClientRect()
+    if (g.mode === 'scroll') {
+      if (r.bottom <= box.top + 1) return -1
+      return r.bottom <= Math.min(box.bottom, floor) + 1 ? 0 : 1
+    }
+    // The neighbouring pages begin half a gap or more outside the text area.
+    const x = r.left + r.width / 2
+    if (x < box.left + g.inL - g.padX / 2) return this.rtl ? 1 : -1
+    if (x > box.right - g.inR + g.padX / 2) return this.rtl ? -1 : 1
+    return 0
+  }
+
+  /**
+   * Where reading starts: the first sentence that starts on the visible page, or the one the page is in the middle of.
+   * `visible` is false when the page has no text left and the sentence is further on.
+   */
+  speechStart(): { pos: Pos; visible: boolean } | null {
+    const s = this.cur
+    const index = this.contentsOf(s)[0]?.index
+    if (!this.started || !this.geo || index === undefined || !this.shows(s, index)) return null
+    const list = sentencesOf(s.overlay!.doc, this.language)
+    const side = (i: number, char: number) => {
+      const r = this.spokenRect(s, list[i], char)
+      return r ? this.sideOfPage(s, r) : null
+    }
+    // Binary search for the first sentence that does not end before the page; hidden ones are stepped over.
+    let lo = 0
+    let hi = list.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      let k = mid
+      let end: number | null = null
+      while (k < hi && (end = side(k, list[k].text.length - 1)) === null) k++
+      if (end === -1) lo = k + 1
+      else hi = mid
+    }
+    while (lo < list.length && side(lo, 0) === null) lo++
+    if (lo >= list.length) {
+      const next = this.adjacent(index, 1)
+      return next === null ? null : { pos: { section: next, sentence: 0 }, visible: false }
+    }
+    if (side(lo, 0) === -1 && lo + 1 < list.length && side(lo + 1, 0) === 0) lo++
+    return { pos: { section: index, sentence: lo }, visible: side(lo, 0) !== 1 }
+  }
+
+  speechPlace(pos: Pos, char: number, floor?: number): Place {
+    if (!this.geo) return 'unknown'
+    const look = (s: Slot) => {
+      if (s.overlay?.index !== pos.section) return undefined
+      const sentence = sentencesOf(s.overlay.doc, this.language)[pos.sentence]
+      const r = sentence && this.spokenRect(s, sentence, char)
+      return r ? this.sideOfPage(s, r, floor) : null
+    }
+    const here = look(this.cur)
+    if (here === null) return 'unknown'
+    if (here === 0) return 'visible'
+    if (this.geo.mode === 'scroll') return here === 1 ? 'next' : 'elsewhere'
+    return this.nav.next && look(this.slots[this.slotOf(this.virt + 1)]) === 0 ? 'next' : 'elsewhere'
+  }
+
+  /** Brings a spoken place on screen (without a page turn). */
+  async speechReveal(pos: Pos, char: number) {
+    try {
+      const sentence = (await this.speechSentences(pos.section))[pos.sentence]
+      if (!sentence || this.destroyed) return
+      const range = sentence.range
+      range.setStart(...sentence.point(char))
+      if (this.geo?.mode === 'scroll' && this.shows(this.cur, pos.section) && range.startContainer.ownerDocument === this.cur.overlay?.doc) await this.cur.el.scrollToAnchor(range)
+      else await this.jump(this.joinCfi(pos.section, range), false)
+    } catch (e) {
+      console.warn('cannot show the spoken sentence', e)
+    }
+  }
+
+  /** Highlights the sentence in every slot that shows its section; null takes the highlight away. */
+  showSpeech(pos: Pos | null) {
+    this.spoken = pos
+    if (!this.destroyed) for (const s of this.spareList()) this.drawSpeech(s)
+  }
+
+  private drawSpeech(s: Slot) {
+    const o = s.overlay
+    if (!o) return
+    try {
+      const sentence = this.spoken?.section === o.index ? sentencesOf(o.doc, this.language)[this.spoken.sentence] : undefined
+      if (!sentence) return o.overlayer.remove('speech')
+      const range = sentence.range
+      // Like the notes (see paint): one rectangle per line, also across elements.
+      o.overlayer.add('speech', { getClientRects: () => textRects(range) } as unknown as Range, this.foliate.Overlayer.highlight, { color: '#4f9de8' })
+    } catch {
+      // the section was unloaded
+    }
   }
 
   // ---- search ----

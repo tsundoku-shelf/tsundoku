@@ -305,6 +305,26 @@ never loaded.
   [offline.md](offline.md#reading-progress-sync).
 - Not done yet: footnote popups, fixed layout EPUB (shows a message and the download link).
 
+## Frontend notes: read aloud
+
+`web/src/reader/book/speech/` (text books only):
+
+- **Sentences** (`sentences.ts`): a section's text, block by block, cut with the segmenter and abbreviation rules of
+  `marks/passage.ts`; pieces over 220 characters are cut again, because some browser voices stop after about 15 s. A
+  sentence is addressed by (section, index), since every paginator slot has its own copy of the document.
+- **Voices** (`backend.ts`): a small interface with one implementation, the Web Speech API. Without
+  `speechSynthesis` (for example in an Android WebView) there is no button. A server voice or a bridge in the app would
+  implement the same interface.
+- **Player** (`player.ts`): no DOM, no React. Pause cancels and resume speaks the sentence again (`pause()` is broken
+  on Android); a run number discards events of cancelled utterances; a voice that has not started after 5 s is an error.
+- **Following** (`useSpeech.ts`): the controller tells whether a place is on the spread shown or on the one the next
+  paginator holds (normal page turn) or elsewhere (jump). A sentence running over the page break turns the page at the
+  first word boundary on the next page; voices without boundary events turn with the next sentence. A turn or jump by
+  the reader restarts at the first sentence of the new page.
+- The highlight is drawn into foliate's overlay (key `speech`), so the document and its CFIs stay the same. Speed and
+  voice (per language) are in `localStorage` (`tsundoku.reader.speech`). Every sentence counts as input for
+  `keepAwake.ts`.
+
 ## Frontend notes: scrolled progress and full screen
 
 - **Progress strip** (`ScrollProgress.tsx`): scrolled books and webtoons end 24 px above the foot of the stage and

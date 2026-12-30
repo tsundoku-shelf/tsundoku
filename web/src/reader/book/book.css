@@ -154,6 +154,18 @@
 .bk-sheet-body:has(> .bk-drawer-head) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .bk-sheet .bk-toc button { font-family: var(--font-reader); font-size: 16px; }
 
+/* ---- reading aloud: over the foot of the page, so the text is not laid out anew ---- */
+.bk-speech { position: absolute; z-index: 11; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: var(--surface); color: var(--fg); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); font-family: var(--font); font-size: 13px; transition: bottom 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bk-speech[data-chrome='true'] { bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--bk-lift, 0px)); }
+.bk-speech-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.reader .bk-speech-row .btn { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; }
+.reader .bk-speech select { height: 44px; min-height: 44px; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 4px; border: var(--input-border); border-radius: var(--input-radius); background: var(--input-bg); color: inherit; font: inherit; text-overflow: ellipsis; cursor: pointer; }
+.reader .bk-speech .bk-speech-rate { flex: none; width: 68px; font-variant-numeric: tabular-nums; }
+.reader .bk-speech .bk-speech-voice { flex: 1; width: 0; }
+.bk-speech-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 0 8px; }
+.reader .bk-speech-error .btn { flex: none; min-height: 44px; }
+.reader .bk-toolbar[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
 /* ---- dictionary card ---- */
 .bk-dict-layer { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
 .bk-dict-scrim { position: absolute; inset: 0; pointer-events: auto; background: transparent; }

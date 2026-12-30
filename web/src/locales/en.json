@@ -947,6 +947,20 @@
         "wine": "Wine",
         "chalk": "Chalk",
         "custom": "Custom colour"
+      },
+      "speech": {
+        "title": "Read aloud",
+        "previous": "Previous sentence",
+        "next": "Next sentence",
+        "play": "Play",
+        "pause": "Pause",
+        "rate": "Speed",
+        "voice": "Voice",
+        "deviceVoice": "Device default",
+        "online": "Online: {{name}}",
+        "close": "Stop reading aloud",
+        "noVoice": "No voice for this language.",
+        "stopped": "The voice stopped."
       }
     },
     "pdf": {
