@@ -97,3 +97,30 @@ export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
   </svg>
 )
+
+/** A loudspeaker with sound waves: read aloud. */
+export const IconSpeak = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M4 9v6h4l5 4V5L8 9z" />
+    <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  </svg>
+)
+
+export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M8 5l11 7-11 7z" />
+  </svg>
+)
+
+export const IconPause = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M9 5v14M15 5v14" />
+  </svg>
+)
+
+/** Previous sentence; rotated by half a turn: next sentence. */
+export const IconSkip = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M18 5l-9 7 9 7zM6 5v14" />
+  </svg>
+)

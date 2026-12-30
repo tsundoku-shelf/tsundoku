@@ -43,6 +43,24 @@ This needs HTTPS and a current browser. On an iPhone or iPad that is iOS 16.4 or
 
 In books with the **Scroll** view and in webtoons (vertical), a slim bar below the text or pages fills as you scroll. It never covers the content. In books it shows the percentage or the time left, as set in **Status line**; **Off** hides it. See [Reader settings](reader-settings.md#books).
 
+## Read aloud
+
+Books (EPUB, MOBI, AZW3) can be read to you by a voice of your device. Select **Read aloud** in the top bar, or in the toolbar on a phone, or press `R`. Reading starts at the first sentence of the page, the spoken sentence is highlighted and the pages turn by themselves. It runs on through the following chapters to the end of the book.
+
+A small bar at the bottom has **Previous sentence**, play and pause, **Next sentence**, the speed (0.7× to 2.0×), the voice and a button to stop. `R` pauses and resumes. After a pause the sentence is spoken again from its beginning. If you turn the page or jump somewhere while it reads, it goes on from the new page. Looking up a word, writing a note or opening the contents, search or settings pauses it; press play to continue. The screen stays on meanwhile.
+
+The voices are the ones installed on your device, so they differ from device to device, and so does how natural they sound. Speed and voice are remembered on each device. Only voices for the language of the book are listed. To get better or more voices:
+
+- **Android**: in the system settings, look for **Text-to-speech output**, then install voice data for the language or choose another speech engine.
+- **iPhone and iPad**: **Settings**, **Accessibility**, **Spoken Content**, **Voices**.
+- **Windows**: **Settings**, **Time & language**, **Speech**, then add voices.
+
+Restart the browser if a new voice is missing from the list.
+
+The text stays on your device, unless the voice is listed as **Online**: such a voice needs the internet, and the text it reads is sent to the company that provides it.
+
+The button is missing where the browser cannot speak. That includes the Android app for now.
+
 ## Turning pages
 
 | Action | Result |
@@ -65,9 +83,10 @@ For right-to-left reading (manga) the sides swap: tap the left side for the next
 | `Home` and `End` | First and last page (comics and PDFs) |
 | `B` | Set or remove a bookmark |
 | `N` | Add a note to the page |
+| `R` | Read aloud: start, pause and resume (books) |
 | `M` | Show or hide the bars |
 | `F` | Full screen on or off |
-| `Esc` | Close the open panel or sheet, then hide the bars |
+| `Esc` | Close the open panel or sheet, then hide the bars, then stop reading aloud |
 
 Keys do not turn pages while you type in a field or while a page is zoomed in. In a webtoon (vertical) the page scrolls with the usual keys instead.
 

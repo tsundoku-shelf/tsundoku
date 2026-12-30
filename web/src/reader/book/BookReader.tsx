@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { atLeast, useAuth } from '../../auth'
 import { Chrome } from '../Chrome'
 import { toggleFullscreen, useFullBleed } from '../fullscreen'
-import { IconList, IconSearch, IconSliders } from '../icons'
+import { IconList, IconSearch, IconSliders, IconSpeak } from '../icons'
 import { MarkButtons, PageCorner } from '../marks/MarkParts'
 import { MarksLayer } from '../marks/MarksLayer'
 import type { MarksView } from '../marks/MarksPanel'
@@ -30,6 +30,8 @@ import { Sheet, SettingsHeader } from './PhoneUI'
 import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
 import { useHintSupport } from './useHints'
+import { SpeechBar } from './speech/SpeechBar'
+import { speechAvailable, useSpeech } from './speech/useSpeech'
 import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
 import './book.css'
 
@@ -250,6 +252,10 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
     void ctl.start(initialLocator).then(() => setStarted(true))
   }, [ctl, geo, styled, initialLocator])
 
+  // ---- reading aloud ----
+  const speechBar = useRef<HTMLDivElement>(null)
+  const speech = useSpeech(ctl, { paged, turn: () => turner.current?.turn(1), floor: () => speechBar.current?.getBoundingClientRect().top })
+
   // ---- chrome ----
   const toggleChrome = useCallback(() => {
     setChrome((c) => !c)
@@ -309,6 +315,13 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
     return !!hit
   }
 
+  // What is opened over the page is read or typed in: the voice waits, and does not go on by itself.
+  const covered = !!word || noting || anyOpen
+  const { pause } = speech
+  useEffect(() => {
+    if (covered) pause()
+  }, [covered, pause])
+
   // 'auto' turns out as slide for one column, so the phone needs no special case.
   const mode = s.pageTurn
   const nav = ctl.nav
@@ -322,6 +335,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
       if (word) closeWord()
       else if (anyOpen) closeAll()
       else if (chrome) setChrome(false)
+      else if (speech.open) speech.close()
       else return
       e.preventDefault()
       return
@@ -339,6 +353,11 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
       case 'b':
       case 'B':
         if (!e.repeat) toggleBookmark()
+        break
+      case 'r':
+      case 'R':
+        if (!speechAvailable) return
+        if (!e.repeat) speech.toggle()
         break
       case 'n':
       case 'N':
@@ -459,10 +478,11 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
               index={idx}
               cellKey={(i) => ctl.slotOf(i)}
               onIndexChange={(i) => {
+                const own = speech.turnsTo(i)
                 closeWord()
                 ctl.turned(i)
                 setIdx(i)
-                if (phone) setChrome(false)
+                if (phone && !own) setChrome(false)
               }}
               rtl={rtl}
               mode={mode}
@@ -570,6 +590,8 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
         />
       )}
 
+      <SpeechBar ref={speechBar} speech={speech} chrome={chrome} />
+
       <Chrome
         visible={chrome}
         hideSettings={phone}
@@ -597,6 +619,11 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
             {!phone && <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
               <IconSearch />
             </button>}
+            {!phone && speechAvailable && (
+              <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.speech.title')} title={t('reader.book.speech.title')} aria-pressed={speech.open} onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); if (speech.open) speech.close(); else speech.start() }}>
+                <IconSpeak />
+              </button>
+            )}
             <MarkButtons active={onSpread.bookmarks.length > 0} onBookmark={toggleBookmark} onNote={newNote} noteOpen={noting} />
           </>
         }
@@ -636,7 +663,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
                   ))}
                 </div>
               </div>
-              <div className="bk-toolbar">
+              <div className="bk-toolbar" data-count={speechAvailable ? 4 : 3}>
                 <button type="button" onClick={() => { setDrawer(true); setChrome(false) }}>
                   <IconList />
                   <span>{t('reader.book.toc.title')}</span>
@@ -649,6 +676,12 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
                   <IconSliders />
                   <span>{t('reader.book.display')}</span>
                 </button>
+                {speechAvailable && (
+                  <button type="button" aria-pressed={speech.open} onClick={() => { if (speech.open) speech.close(); else speech.start(); setChrome(false) }}>
+                    <IconSpeak />
+                    <span>{t('reader.book.speech.title')}</span>
+                  </button>
+                )}
               </div>
             </div>
           ) : (

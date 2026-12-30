@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { IDLE_MS, startKeepAwake, watchInput } from './keepAwake.ts'
+import { countInput, IDLE_MS, startKeepAwake, watchInput } from './keepAwake.ts'
 
 class Sentinel extends EventTarget {
   released = false
@@ -210,4 +210,20 @@ test('tells the app without the Wake Lock API, and survives a failing bridge', (
       throw new Error('gone')
     },
   })()
+})
+
+test('reading aloud counts as input', async () => {
+  const s = setup()
+  const stop = startKeepAwake(s.env)
+  await tick()
+  s.advance(IDLE_MS - 1)
+  countInput()
+  s.advance(IDLE_MS - 1)
+  assert.equal(s.held(), 1)
+  s.advance(1)
+  assert.equal(s.held(), 0)
+  countInput()
+  await tick()
+  assert.equal(s.held(), 1)
+  stop()
 })

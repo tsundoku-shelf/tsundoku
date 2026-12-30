@@ -43,6 +43,24 @@ Dafür braucht es HTTPS und einen aktuellen Browser. Auf iPhone und iPad heißt 
 
 In Büchern mit der Ansicht **Scrollen** und in Webtoons (vertikal) füllt sich unter dem Text oder den Seiten beim Scrollen ein schmaler Balken. Er verdeckt nie den Inhalt. In Büchern zeigt er die Prozentzahl oder die Restzeit, wie unter **Statuszeile** eingestellt; **Aus** blendet ihn aus. Siehe [Leser-Einstellungen](reader-settings.md#bücher).
 
+## Vorlesen
+
+Bücher (EPUB, MOBI, AZW3) kann dir eine Stimme deines Geräts vorlesen. Wähle **Vorlesen** in der oberen Leiste oder auf dem Handy in der Werkzeugleiste, oder drücke `R`. Gelesen wird ab dem ersten Satz der Seite, der gesprochene Satz ist hervorgehoben und die Seiten blättern von selbst um. Es geht durch die folgenden Kapitel weiter bis zum Ende des Buchs.
+
+Eine kleine Leiste unten hat **Vorheriger Satz**, Abspielen und Pause, **Nächster Satz**, das Tempo (0,7× bis 2,0×), die Stimme und einen Knopf zum Beenden. `R` pausiert und setzt fort. Nach einer Pause wird der Satz wieder von vorn gesprochen. Blätterst oder springst du währenddessen selbst, geht es auf der neuen Seite weiter. Ein Wort nachschlagen, eine Notiz schreiben oder Inhalt, Suche oder Einstellungen öffnen pausiert das Vorlesen; mit Abspielen geht es weiter. Der Bildschirm bleibt solange an.
+
+Die Stimmen sind die auf deinem Gerät installierten. Sie unterscheiden sich also von Gerät zu Gerät, auch darin, wie natürlich sie klingen. Tempo und Stimme merkt sich jedes Gerät für sich. Aufgelistet werden nur Stimmen für die Sprache des Buchs. Bessere oder weitere Stimmen bekommst du so:
+
+- **Android**: Suche in den Systemeinstellungen nach **Sprachausgabe** (Text-in-Sprache) und installiere Sprachdaten für die Sprache oder wähle eine andere Sprachausgabe.
+- **iPhone und iPad**: **Einstellungen**, **Bedienungshilfen**, **Gesprochene Inhalte**, **Stimmen**.
+- **Windows**: **Einstellungen**, **Zeit und Sprache**, **Spracherkennung**, dann Stimmen hinzufügen.
+
+Fehlt eine neue Stimme in der Liste, starte den Browser neu.
+
+Der Text bleibt auf deinem Gerät, außer die Stimme steht als **Online** in der Liste: Eine solche Stimme braucht das Internet, und der vorgelesene Text geht an ihren Anbieter.
+
+Wo der Browser nicht sprechen kann, fehlt der Knopf. Das gilt vorerst auch für die Android-App.
+
 ## Seiten wechseln
 
 | Aktion | Ergebnis |
@@ -65,9 +83,10 @@ Beim Lesen von rechts nach links (Manga) tauschen die Seiten ihre Bedeutung: Tip
 | `Pos1` und `Ende` | Erste und letzte Seite (Comics und PDFs) |
 | `B` | Lesezeichen setzen oder entfernen |
 | `N` | Notiz zur Seite hinzufügen |
+| `R` | Vorlesen: starten, pausieren und fortsetzen (Bücher) |
 | `M` | Leisten ein- oder ausblenden |
 | `F` | Vollbild ein- oder ausschalten |
-| `Esc` | Geöffnetes Feld oder Blatt schließen, danach die Leisten ausblenden |
+| `Esc` | Geöffnetes Feld oder Blatt schließen, danach die Leisten ausblenden, dann das Vorlesen beenden |
 
 Die Tasten blättern nicht, solange du in ein Feld tippst oder eine Seite vergrößert ist. Bei einem Webtoon (vertikal) scrollt die Seite stattdessen mit den üblichen Tasten.
 

@@ -51,6 +51,11 @@ export function watchInput(doc: EventTarget) {
   listen(doc, (press) => running.forEach((input) => input(press)))
 }
 
+/** Counts as input: something the reader does by itself that shows it is in use (reading aloud). */
+export function countInput() {
+  running.forEach((input) => input(false))
+}
+
 /** Holds the screen on until the returned function is called. */
 export function startKeepAwake(env: KeepAwakeEnv) {
   let stopped = false

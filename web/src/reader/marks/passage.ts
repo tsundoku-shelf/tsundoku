@@ -6,9 +6,9 @@ export type Extent = 'word' | 'sentence' | 'paragraph'
 /** Longest quote (characters); a longer passage is cut. */
 export const MAX_QUOTE = 2000
 
-const BLOCK = 'p, li, blockquote, dd, dt, td, th, figcaption, h1, h2, h3, h4, h5, h6, div, section, article, aside, header, footer, main, ul, ol, dl, table, tr, figure, pre, hr, body'
+export const BLOCK = 'p, li, blockquote, dd, dt, td, th, figcaption, h1, h2, h3, h4, h5, h6, div, section, article, aside, header, footer, main, ul, ol, dl, table, tr, figure, pre, hr, body'
 /** Not part of the running text: code, styles and the readings above characters. */
-const SKIP = 'script, style, template, rt, rp'
+export const SKIP = 'script, style, template, rt, rp'
 
 type Piece = { node: Text; at: number }
 
@@ -53,10 +53,10 @@ export function textAround(node: Text): { text: string; pieces: Piece[] } {
 }
 
 /** An abbreviation or initial at the end: the full stop is not the end of the sentence. */
-const ABBREVIATION = /(?:^|[\s("'„“‚‘«»])(?:Mr|Mrs|Ms|Dr|Prof|St|Hr|Fr|Nr|z\. ?B|d\. ?h|u\. ?a|\p{Lu})\.\s*$/u
+const ABBREVIATION = /(?:^|[\s("'„“‚‘«»])(?:Mr|Mrs|Ms|Dr|Prof|St|Hr|Fr|Nr|z\. ?B|d\. ?h|u\. ?a|z|d|\p{Lu})\.\s*$/u
 
-/** Start and end of the sentence around position `at`, without the spaces around it. */
-export function sentenceSpan(text: string, at: number, lang?: string): [number, number] {
+/** The sentences of `text` as spans, which include the spaces after them. */
+export function* sentenceSpans(text: string, lang?: string): Generator<[number, number]> {
   let seg: Intl.Segmenter
   try {
     seg = new Intl.Segmenter(lang, { granularity: 'sentence' })
@@ -67,10 +67,20 @@ export function sentenceSpan(text: string, at: number, lang?: string): [number, 
   for (const s of seg.segment(text)) {
     const end = s.index + s.segment.length
     if (end < text.length && ABBREVIATION.test(text.slice(start, end))) continue
-    if (at < end) return trimSpan(text, start, end)
+    yield [start, end]
     start = end
   }
-  return trimSpan(text, start, text.length)
+  if (start < text.length) yield [start, text.length]
+}
+
+/** Start and end of the sentence around position `at`, without the spaces around it. */
+export function sentenceSpan(text: string, at: number, lang?: string): [number, number] {
+  let last: [number, number] = [text.length, text.length]
+  for (const [start, end] of sentenceSpans(text, lang)) {
+    last = [start, end]
+    if (at < end) break
+  }
+  return trimSpan(text, ...last)
 }
 
 export function trimSpan(text: string, start: number, end: number): [number, number] {
