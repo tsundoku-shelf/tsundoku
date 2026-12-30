@@ -126,7 +126,6 @@
 }
 
 /* ---- phone layout ---- */
-.bk-stage { transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* Book edge: a light shadow along the spine (Ink: a strip of halftone dots) and a page-edge stack on the right. */
 .bk-spine { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: min(34px, var(--spine, 34px)); display: flex; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.06) 40%, transparent); }
 .bk[data-dark='true'] .bk-spine { background: linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.1) 45%, transparent); }

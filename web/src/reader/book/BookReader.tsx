@@ -32,7 +32,7 @@ import { BackFace, SpreadView, type LookProps } from './SpreadView'
 import { useHintSupport } from './useHints'
 import { SpeechBar } from './speech/SpeechBar'
 import { speechAvailable, useSpeech } from './speech/useSpeech'
-import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, sheetHeights, withInk } from './style'
+import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, withInk } from './style'
 import './book.css'
 
 /** Handlers the controller calls into; the viewer fills them in. */
@@ -157,9 +157,9 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   const turner = useRef<TurnerHandle>(null)
   const root = useRef<HTMLDivElement>(null)
   const { w, h } = useSize(box)
-  // The whole screen. Unlike the stage it does not shrink under an open settings sheet.
+  // The whole screen. The stage can be smaller (safe areas).
   const screen = useSize(root)
-  // Height of the whole screen (the stage shrinks while a settings sheet is open).
+  // Height of the whole screen, for the sheets. They lie over the stage, which keeps its size.
   const viewH = typeof window === 'undefined' ? h : window.innerHeight
   const s = settings.values
   const rtl = ctl.rtl
@@ -186,8 +186,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   const full = safe !== null
   const paged = s.view === 'pages'
   // The phone layout: a narrow portrait screen. This is the only place that decides it.
-  // Judged by the whole screen, not the stage: a half sheet shrinks the stage below its width, which
-  // would flip the layout (and close the sheet) in a loop.
+  // Its height is judged by the whole screen, not the stage.
   const phone = w > 0 && w < 700 && screen.h >= w
   let cols: 1 | 2 = s.columns === 'two' ? 2 : s.columns === 'one' ? 1 : w >= 900 && w > h ? 2 : 1
   if (phone || !paged) cols = 1
@@ -464,7 +463,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
 
   return (
     <div ref={root} className="reader bk" data-phone={phone} data-dark={paper.dark} data-chrome={chrome} data-tuck={chrome} data-view={s.view} data-full={full || undefined} data-dir={rtl ? 'rtl' : 'ltr'} style={style}>
-      <div ref={box} className="rd-stage bk-stage" data-strip={strip} onWheel={onWheel} style={phone && panel ? { bottom: sheetHeights(viewH).half } : undefined}>
+      <div ref={box} className="rd-stage bk-stage" data-strip={strip} onWheel={onWheel}>
         <div ref={park} className="bk-park" aria-hidden="true" />
         {!started && <div className="bk-opening" aria-busy="true" />}
         {geo &&
