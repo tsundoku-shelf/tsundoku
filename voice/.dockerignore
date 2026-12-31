@@ -1,0 +1,4 @@
+**
+!requirements*.txt
+!tsundoku_voice/**
+**/__pycache__
