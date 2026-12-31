@@ -182,7 +182,7 @@ func (s *Service) process(serverCtx, ctx context.Context, id int64) {
 
 		s.setServiceWaiting(false)
 		start := time.Now()
-		audio, cached, err := s.Speech.SpeakBackground(ctx, info, n.voice, n.lang, n.text)
+		audio, err := s.Speech.SpeakBackground(ctx, n.voice, n.lang, n.text)
 		elapsed := time.Since(start)
 		var busy *speech.BusyError
 		switch {
@@ -232,9 +232,6 @@ func (s *Service) process(serverCtx, ctx context.Context, id int64) {
 			return
 		}
 		backoff, refused, skipped = or(s.RetryMin, 5*time.Second), 0, 0
-		if cached {
-			continue
-		}
 		// Be gentle on the machine.
 		rest := min(elapsed/4, or(s.RestMax, 5*time.Second))
 		s.state.Lock()

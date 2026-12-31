@@ -130,8 +130,11 @@ def create_app(cfg: Config, engine: Engine | None = None) -> FastAPI:
             data = json.loads(bytes(body))
             voice_id, text = data["voice"], data["input"]
             fmt, lang = data.get("response_format", "mp3"), data.get("language") or ""
+            careful = data.get("careful", False)
             if not all(isinstance(x, str) for x in (voice_id, text, fmt, lang)):
                 raise TypeError
+            if not isinstance(careful, bool):
+                return error(400, '"careful" is true or false')
         except (ValueError, KeyError, TypeError, AttributeError):
             return error(400, 'want JSON with the strings "voice" and "input"')
         if fmt != "mp3":
@@ -158,7 +161,7 @@ def create_app(cfg: Config, engine: Engine | None = None) -> FastAPI:
         stop = threading.Event()
 
         def generate() -> bytes:
-            samples, rate = engine.synthesize(text, voice.id, lang, stop)
+            samples, rate = engine.synthesize(text, voice.id, lang, stop, careful)
             if engine.name != "fake":
                 samples = even_pauses(samples, rate, text)
             return to_mp3(samples, rate)

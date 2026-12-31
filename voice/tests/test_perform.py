@@ -1,0 +1,171 @@
+import logging
+import threading
+
+import numpy as np
+import pytest
+
+from tsundoku_voice import perform as module
+from tsundoku_voice.engines import Cancelled
+from tsundoku_voice.listen import Recogniser, Word
+from tsundoku_voice.perform import Names, perform
+
+pytest.importorskip("num2words")
+
+RATE = 1000
+TEXT = "Der geheime Satz aus dem Buch."
+QUOTE = '"Der geheime Satz", flüsterte er.'
+
+
+@pytest.fixture(autouse=True)
+def fresh():
+    module._reported.clear()
+
+
+class Ears:
+    """Hears the given texts one after the other."""
+
+    def __init__(self, *texts):
+        self.texts = list(texts)
+        self.calls = 0
+
+    def words(self, samples, rate, lang):
+        text = self.texts[self.calls]
+        self.calls += 1
+        if isinstance(text, Exception):
+            raise text
+        return [Word(w, i * 0.5, i * 0.5 + 0.4) for i, w in enumerate(text.split())]
+
+
+class Voice:
+    def __init__(self):
+        self.made = 0
+
+    def __call__(self):
+        self.made += 1
+        return np.full(3 * RATE, self.made / 10, dtype=np.float32)
+
+
+def run(ears, text=TEXT, careful=True, stop=None, names=None, lang="de"):
+    voice = Voice()
+    clip = perform(voice, RATE, text, lang, careful, stop or threading.Event(), ears, names or Names())
+    return voice.made, round(float(clip[0]), 1)
+
+
+def test_nothing_is_checked_without_need():
+    ears = Ears()
+    assert run(ears, careful=False) == (1, 0.1) and ears.calls == 0
+
+
+def test_a_good_clip_is_enough():
+    assert run(Ears(TEXT)) == (1, 0.1)
+
+
+def test_a_garbled_clip_is_made_again():
+    assert run(Ears("Der geheime Salat aus dem Buch.", TEXT)) == (2, 0.2)
+
+
+def test_the_same_wrong_words_again_end_the_tries():
+    name = "Der geheime Satz aus dem Bach."
+    assert run(Ears(name, name)) == (2, 0.1)
+
+
+def test_the_best_of_three_is_kept():
+    ears = Ears("Der Salat aus Buch.", "Der geheime Satz aus im Buch.", "Der gemeine Satz aus dem Loch.")
+    assert run(ears) == (3, 0.2)
+
+
+def test_live_requests_are_not_tried_again(monkeypatch):
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (clip, []))
+    ears = Ears("Unsinn.")
+    assert run(ears, QUOTE, careful=False) == (1, 0.1) and ears.calls == 1
+
+
+def test_the_quote_is_restyled(monkeypatch):
+    seen = []
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (seen.extend(parts) or clip, []))
+    run(Ears("Der geheime Satz, flüsterte er."), QUOTE)
+    assert seen == [(0.0, 1.4, "whisper", True)]
+
+
+@pytest.mark.parametrize("careful", [True, False])
+def test_a_failing_recogniser_is_passed_over_and_reported_once(careful, caplog):
+    caplog.set_level(logging.DEBUG)
+    for _ in range(2):
+        assert run(Ears(RuntimeError(QUOTE)), QUOTE, careful) == (1, 0.1)
+    assert caplog.text.count("RuntimeError") == 1 and "geheime" not in caplog.text
+
+
+def test_a_failure_in_a_later_try_keeps_the_earlier_clip():
+    assert run(Ears("Unsinn.", OSError())) == (2, 0.1)
+
+
+def test_nothing_of_the_text_is_logged(caplog, monkeypatch):
+    def broken(*args):
+        raise ValueError(QUOTE)
+
+    monkeypatch.setattr(module, "act", broken)
+    caplog.set_level(logging.DEBUG)
+    assert run(Ears("Der geheime Satz, flüsterte er."), QUOTE) == (1, 0.1)
+    assert "ValueError" in caplog.text and "geheime" not in caplog.text
+
+
+def test_stop_ends_between_the_steps():
+    stop = threading.Event()
+
+    class Leaving(Ears):
+        def words(self, *args):
+            stop.set()
+            return super().words(*args)
+
+    with pytest.raises(Cancelled):
+        run(Leaving("Unsinn."), stop=stop)
+
+
+def test_a_recogniser_that_does_not_load_is_not_tried_again_at_once(monkeypatch):
+    tried = []
+
+    def fail(self):
+        tried.append(1)
+        raise OSError("no network")
+
+    monkeypatch.setattr(Recogniser, "_load", fail)
+    ears = Recogniser()
+    for _ in range(2):
+        with pytest.raises(OSError):
+            ears.load()
+    assert len(tried) == 1
+
+
+NAMED = "Dann rannte Xaver los."
+MISHEARD = "Dann rannte Zafer los."
+
+
+def test_a_name_heard_wrong_twice_is_remembered():
+    names = Names()
+    assert run(Ears(MISHEARD, MISHEARD), NAMED, names=names) == (2, 0.1)
+    # The next clip with it needs no second try; another language does.
+    assert run(Ears(MISHEARD), NAMED, names=names) == (1, 0.1)
+    assert run(Ears(MISHEARD, NAMED), NAMED, names=names, lang="en") == (2, 0.2)
+
+
+def test_a_name_is_enough_when_it_is_all_that_stays_wrong():
+    # Different other words around it: only the name is wrong both times, and it no longer counts.
+    ears = Ears("Dann hannte Zafer los.", "Dann rannte Safer los.")
+    assert run(ears, NAMED) == (2, 0.2)
+
+
+def test_lower_case_words_are_never_remembered():
+    names = Names()
+    assert run(Ears("Dann hannte Xaver los.", "Dann hannte Xaver los."), NAMED, names=names) == (2, 0.1)
+    assert not names.known
+    assert run(Ears("Dann hannte Xaver los.", NAMED), NAMED, names=names) == (2, 0.2)
+
+
+def test_names_are_bounded_and_the_least_used_goes():
+    names = Names(2)
+    names.add("de", "Anna")
+    names.add("de", "Bert")
+    assert names.without("de", frozenset({(0, "Anna")})) == frozenset()
+    names.add("de", "Cleo")
+    names.add("de", "dora")
+    assert list(names.known) == [("de", "Anna"), ("de", "Cleo")]

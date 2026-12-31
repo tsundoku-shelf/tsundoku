@@ -34,8 +34,28 @@ dash, 0.9 s without punctuation (a heading).
 
 Pocket reads digits, ALL CAPS, Roman numerals and some abbreviations badly, so these are written out first
 (`spell.py`; de, en, fr, es, it, pt, nl). It splits long text into parts that are spoken independently; the limit is
-raised to 110 tokens. The model name ends in a recipe number (`-r2`), raised when the same text sounds different, so
-that cached audio is not used any more.
+raised to 110 tokens. The model name ends in a recipe number (`-r3`), raised when the same text sounds different, so
+that cached audio is not used any more. With `VOICE_ACTING=off` it also ends in `-plain`.
+
+### Following the text (Pocket, `VOICE_ACTING`)
+
+On by default. Speech recognition ([faster-whisper](https://github.com/SYSTRAN/faster-whisper), model `small`, int8, on
+the CPU) listens to what Pocket made. It is loaded at start, is about 480 MB to download and takes about 0.6 GB of
+memory.
+
+- **Tags of direct speech** (German and English, `acting.py`): a quote with a speech tag right after it, or before it
+  ending in a colon, is whispered ("flüsterte er", "she whispered"), soft ("sagte sie leise", "he said softly") or
+  louder and brighter ("rief sie", "he shouted"). The recogniser finds when the quote is spoken, and only that part is
+  changed with the [WORLD vocoder](https://github.com/JeremyCCHsu/Python-Wrapper-for-World-Vocoder) (`effects.py`). A
+  quote of which too little is recognised stays as it is, as does everything when the passage holds only one of the two
+  quotation marks.
+- **Garbled clips** are generated again when the request says `careful`: up to three times in total, until all words are
+  recognised or the same ones are wrong again. The best one is kept. A capitalised word that is wrong twice in one clip,
+  usually a name, is remembered in memory until the restart and no longer counts in later clips.
+- **Pauses** inside a clip are shortened to at most 0.55 s, and 0.28 s between a quote and its tag.
+
+A request only runs the recogniser if it has such a tag or is careful. If the recogniser cannot be loaded or fails, the
+clip is delivered without check and styles, and only the kind of error is logged.
 
 ## Settings of the voice service
 
@@ -44,6 +64,7 @@ that cached audio is not used any more.
 | `VOICE_ENGINE` | `pocket` (`voxcpm2` in the CUDA image) | see above |
 | `VOICE_API_KEY` | none | if set, `/v1/*` needs `Authorization: Bearer <key>` |
 | `VOICE_POCKET_SIZE` | `small` | `large` uses the `_24l` models: better, slower |
+| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries or shortened pauses |
 | `VOICE_PRELOAD` | none | languages (`de,en`) whose Pocket model is loaded at start |
 | `VOICE_QUEUE` | `8` | requests that may wait; more are answered with 503 |
 | `VOICE_DATA_DIR` | `/data` | models (`hf/`) and narrator clips (`voices/`) |
@@ -54,7 +75,9 @@ that cached audio is not used any more.
 - `GET /health`: `{"status": "ok" | "loading", "engine", "model"}`, without a token.
 - `GET /v1/voices?lang=de`: `{"engine", "model", "voices": [{"id", "name", "langs"}]}`, the default voice first.
 - `POST /v1/audio/speech`, compatible with OpenAI's: `{"voice", "input", "response_format": "mp3", "language"?,
-  "model"?}`, answers `audio/mpeg`. `input` is at most 1000 characters. `model` is ignored.
+  "model"?, "careful"?}`, answers `audio/mpeg`. `input` is at most 1000 characters. `model` is ignored. `careful`
+  (`true` or `false`, default `false`) is for audio nobody waits for: Pocket checks it and generates it again if needed.
+  VoxCPM2 ignores it.
 
 One clip is generated at a time, in the order of arrival. A request whose client disconnects while it waits is not
 generated; Pocket also stops a clip it has begun. VoxCPM2 finishes a clip it has begun. Errors are
@@ -90,7 +113,8 @@ The audio is one file per book to which every passage is appended; its place is 
 crash the file is cut to the last recorded place. One book is generated at a time, one passage at a time. A request of a
 listener cancels the background passage, and the job waits until there was none for 45 seconds. After each passage it
 rests for a quarter of the time that took, at most 5 seconds. While the service does not answer it tries again, at
-least every 5 minutes. A passage the service refuses three times is skipped, 20 in a row end the job.
+least every 5 minutes. A passage the service refuses three times is skipped, 20 in a row end the job. Narrations ask for
+`careful` clips and do not take any from the cache of live reading, which are not checked.
 
 `POST /books/{id}/speech` looks into the narration of the book before it asks the service.
 

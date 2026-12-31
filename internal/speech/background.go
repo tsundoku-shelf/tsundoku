@@ -95,18 +95,15 @@ func (s *Service) WaitQuiet(ctx context.Context) error {
 }
 
 // SpeakBackground is Speak for work nobody waits for. It is refused or cancelled with ErrPreempted while
-// live reading is going on. It reads the cache but does not add to it, so that a whole book does not push
-// out the live audio. cached reports that nothing had to be generated.
-func (s *Service) SpeakBackground(ctx context.Context, info Info, voice, lang, text string) (audio []byte, cached bool, err error) {
-	if audio := s.cache.get(cacheKey(info, voice, lang, text)); audio != nil {
-		return audio, true, nil
-	}
+// live reading is going on. The service is asked to check what it made. The cache is neither read, its live
+// audio is unchecked, nor added to, so that a whole book does not push out the live audio.
+func (s *Service) SpeakBackground(ctx context.Context, voice, lang, text string) ([]byte, error) {
 	run, preempt := context.WithCancelCause(ctx)
 	defer preempt(nil)
 	s.mu.Lock()
 	if wait, _ := s.quietIn(); wait > 0 {
 		s.mu.Unlock()
-		return nil, false, ErrPreempted
+		return nil, ErrPreempted
 	}
 	s.nextBackground++
 	id := s.nextBackground
@@ -120,14 +117,14 @@ func (s *Service) SpeakBackground(ctx context.Context, info Info, voice, lang, t
 
 	timed, cancel := context.WithTimeout(run, speakTimeout)
 	defer cancel()
-	audio, err = s.generate(timed, voice, lang, text)
+	audio, err := s.generate(timed, voice, lang, text, true)
 	switch {
 	case err == nil:
-		return audio, false, nil
+		return audio, nil
 	case ctx.Err() != nil:
-		return nil, false, ctx.Err()
+		return nil, ctx.Err()
 	case context.Cause(run) == ErrPreempted:
-		return nil, false, ErrPreempted
+		return nil, ErrPreempted
 	}
-	return nil, false, err
+	return nil, err
 }

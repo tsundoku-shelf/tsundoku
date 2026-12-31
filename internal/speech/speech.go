@@ -225,7 +225,7 @@ func (s *Service) Speak(ctx context.Context, info Info, voice, lang, text string
 		s.flights[key] = f
 		go func() {
 			defer cancel()
-			f.audio, f.err = s.generate(run, voice, lang, text)
+			f.audio, f.err = s.generate(run, voice, lang, text, false)
 			if f.err == nil {
 				s.cache.put(key, f.audio)
 			}
@@ -261,8 +261,14 @@ func cacheKey(info Info, voice, lang, text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (s *Service) generate(ctx context.Context, voice, lang, text string) ([]byte, error) {
-	body, err := json.Marshal(map[string]string{"voice": voice, "input": text, "language": lang, "response_format": "mp3"})
+// generate asks the service for one clip. careful: nobody waits, so the service may check the result and try
+// again.
+func (s *Service) generate(ctx context.Context, voice, lang, text string, careful bool) ([]byte, error) {
+	request := map[string]any{"voice": voice, "input": text, "language": lang, "response_format": "mp3"}
+	if careful {
+		request["careful"] = true
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}

@@ -449,7 +449,7 @@ func TestListenerFirst(t *testing.T) {
 	if n := f.get(1); n.Status != StatusRunning || n.Waiting != "listener" {
 		t.Errorf("while listening: %+v", n)
 	}
-	if _, _, err := f.s.Speech.SpeakBackground(ctx, info, "anna", "de", "Nein."); !errors.Is(err, speech.ErrPreempted) {
+	if _, err := f.s.Speech.SpeakBackground(ctx, "anna", "de", "Nein."); !errors.Is(err, speech.ErrPreempted) {
 		t.Errorf("background while listening: %v", err)
 	}
 	// Done again once it is quiet.

@@ -18,16 +18,22 @@ Die Tags entsprechen denen von Tsundoku: `latest`, die Version und `edge`.
 
 Gemessen auf 4 Kernen eines Xeon mit 2,1 GHz ohne Grafikkarte:
 
-| Modell | Rechenzeit für eine Stunde Audio | Arbeitsspeicher |
-|---|---|---|
-| Pocket TTS, klein (Standard) | etwa 28 Minuten | etwa 1,4 GB |
-| Pocket TTS, groß (`VOICE_POCKET_SIZE: large`) | etwa 85 Minuten | etwa 3,3 GB |
-| VoxCPM2 | etwa 9 Stunden, ohne Grafikkarte also unbrauchbar | etwa 8 GB Grafikspeicher auf einer Grafikkarte, laut Hersteller |
+| Modell | Rechenzeit für eine Stunde Audio | Beim Vertonen ganzer Bücher | Arbeitsspeicher |
+|---|---|---|---|
+| Pocket TTS, klein (Standard) | etwa 40 Minuten | etwa 100 Minuten | etwa 2 GB |
+| Pocket TTS, groß (`VOICE_POCKET_SIZE: large`) | etwa 2 Stunden | etwa 3 Stunden | etwa 3 bis 4 GB |
+| VoxCPM2 | etwa 9 Stunden, ohne Grafikkarte also unbrauchbar | ebenso | etwa 8 GB Grafikspeicher auf einer Grafikkarte, laut Hersteller |
 
 Das kleine Pocket ist schneller als das Zuhören und liest auf so einer Maschine ohne Pausen. Das große klingt besser,
 ist dort aber langsamer als das Zuhören: Rechne mit Pausen zwischen Abschnitten von wenigen Sätzen. Jede benutzte Sprache braucht ihren
 eigenen Speicher; höchstens zwei sind geladen. Erzeugtes Audio bleibt gespeichert, es erneut zu hören kostet
 nichts. Hören mehrere gleichzeitig, teilen sie sich das eine Modell.
+
+Mit Pocket achtet der Dienst auch auf den Text: Wörtliche Rede mit „flüsterte er“ oder „she shouted“ klingt entsprechend
+(Deutsch und Englisch), lange Pausen werden gekürzt, und beim Vertonen ganzer Bücher werden verstümmelte Abschnitte neu
+erzeugt. Dafür braucht es ein Modell zur Spracherkennung, das etwa 0,6 GB Arbeitsspeicher und zusätzliche Rechenzeit
+kostet. Beides steckt in der Tabelle. Abschalten lässt sich das mit `VOICE_ACTING: "off"`; Einzelheiten stehen in der
+[Referenz](../../speech.md#following-the-text-pocket-voice_acting) (auf Englisch).
 
 ## Mit CPU
 
@@ -93,10 +99,10 @@ volumes:
 
 ## Erster Start
 
-Die Modelle stecken nicht im Image. Der Dienst lädt sie von Hugging Face in sein Volume: beim kleinen Pocket etwa
-220 MB je Sprache, beim großen etwa 700 MB, bei VoxCPM2 etwa 5 GB. Bis das erledigt ist, kann der erste Satz
-fehlschlagen; versuch es erneut. `docker compose logs voice` zeigt, was er gerade tut. Ein Ordner des Hosts statt des
-Volumes muss für Benutzer 1000 beschreibbar sein.
+Die Modelle stecken nicht im Image. Der Dienst lädt sie von Hugging Face in sein Volume: beim kleinen Pocket etwa 220 MB
+je Sprache, beim großen etwa 700 MB, bei VoxCPM2 etwa 5 GB. Pocket lädt außerdem einmalig etwa 480 MB für die
+Spracherkennung. Bis das erledigt ist, kann der erste Satz fehlschlagen; versuch es erneut. `docker compose logs voice`
+zeigt, was er gerade tut. Ein Ordner des Hosts statt des Volumes muss für Benutzer 1000 beschreibbar sein.
 
 Im Reader stehen die Stimmen des Servers nun oben unter **Server** und werden benutzt, solange niemand eine andere
 wählt.
@@ -111,8 +117,8 @@ einem Neustart von selbst weiter. Hört jemand etwas, das erst erzeugt werden mu
 Bücher, die mit einer früheren Version von Tsundoku vertont wurden, klingen neu vertont besser: Lösche die Vertonung auf
 der Seite des Buchs und starte sie neu.
 
-- **Zeit:** siehe die Tabelle oben. Ein Buch von zehn Stunden dauert mit dem kleinen Pocket auf so einer Maschine etwa fünf
-  Stunden, dazu kommen kurze Pausen, die Tsundoku einlegt, um der Maschine Luft zu lassen.
+- **Zeit:** siehe die Tabelle oben. Ein Buch von zehn Stunden dauert mit dem kleinen Pocket auf so einer Maschine etwa
+  17 Stunden, mit dem großen etwa 30, dazu kommen kurze Pausen, die Tsundoku einlegt, um der Maschine Luft zu lassen.
 - **Platz:** etwa 36 MB je Stunde Audio mit Pocket und 43 MB mit VoxCPM2, in `<data>/narrations`. Das Audio bleibt, bis es
   jemand auf der Seite des Buchs löscht, und zählt nicht zu `TSUNDOKU_VOICE_CACHE_MB`.
 - **Last:** Der Sprachdienst nutzt die Prozessorkerne, die er bekommt. Sollen andere Dienste auf der Maschine Vorrang haben,
@@ -141,3 +147,4 @@ Alle Einstellungen des Dienstes und beide Schnittstellen stehen in der [Referenz
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Gibst du das Audio weiter, nenne sie. Die Lizenzen der
   einzelnen Stimmen stehen unter [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices).
 - VoxCPM2 von OpenBMB: Apache-2.0.
+- Spracherkennung, selbst nicht zu hören: Whisper von OpenAI, von Systran für faster-whisper umgewandelt, MIT.

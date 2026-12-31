@@ -91,7 +91,9 @@ class VoxCPM2Engine:
             os.replace(tmp, path)
         return path
 
-    def synthesize(self, text: str, voice: str, lang: str, stop: threading.Event) -> tuple[np.ndarray, int]:
+    def synthesize(
+        self, text: str, voice: str, lang: str, stop: threading.Event, careful: bool = False
+    ) -> tuple[np.ndarray, int]:
         # A sentence that has begun is finished: on a GPU that takes a few seconds at most.
         ref = self._reference(voice)
         if stop.is_set():
