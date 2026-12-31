@@ -26,9 +26,16 @@ sentence (`VOICE_PRELOAD` loads it at start).
 
 VoxCPM2 makes a voice from a description in words, and it sounds different in every call. So each narrator is made
 once: a reference clip is generated from the description with a fixed seed, kept with its transcript in
-`/data/voices/`, and passed as the reference for every sentence.
+`/data/voices/`, and passed as the reference for every clip.
 
-Audio is mono MP3 with 80 kbit/s (Pocket, 24 kHz) or 96 kbit/s (VoxCPM2, 48 kHz).
+Audio is mono MP3 with 80 kbit/s (Pocket, 24 kHz) or 96 kbit/s (VoxCPM2, 48 kHz). The irregular silence around a clip
+is replaced by about 40 ms before it and a pause by how its text ends: 0.6 s after a sentence, 0.2 s after a comma or
+dash, 0.9 s without punctuation (a heading).
+
+Pocket reads digits, ALL CAPS, Roman numerals and some abbreviations badly, so these are written out first
+(`spell.py`; de, en, fr, es, it, pt, nl). It splits long text into parts that are spoken independently; the limit is
+raised to 110 tokens. The model name ends in a recipe number (`-r2`), raised when the same text sounds different, so
+that cached audio is not used any more.
 
 ## Settings of the voice service
 
@@ -49,8 +56,8 @@ Audio is mono MP3 with 80 kbit/s (Pocket, 24 kHz) or 96 kbit/s (VoxCPM2, 48 kHz)
 - `POST /v1/audio/speech`, compatible with OpenAI's: `{"voice", "input", "response_format": "mp3", "language"?,
   "model"?}`, answers `audio/mpeg`. `input` is at most 1000 characters. `model` is ignored.
 
-One sentence is generated at a time, in the order of arrival. A request whose client disconnects while it waits is not
-generated; Pocket also stops a sentence it has begun. VoxCPM2 finishes a sentence it has begun. Errors are
+One clip is generated at a time, in the order of arrival. A request whose client disconnects while it waits is not
+generated; Pocket also stops a clip it has begun. VoxCPM2 finishes a clip it has begun. Errors are
 `{"error": {"message"}}`: 400, 401, 404 (unknown voice), 413 (too long), 500, 503 with `Retry-After`.
 
 ## API of Tsundoku
@@ -63,48 +70,58 @@ Both need a signed-in user.
   be visible to the user. `text` is at most 300 characters and a user has at most 6 requests at a time (429). 503:
   no service configured (`speech_off`) or busy (`Retry-After`), 502: the service failed.
 
-The cache is `<data>/cache/speech`, one file per sentence, named by the SHA-256 of engine, model, voice, language and
+The cache is `<data>/cache/speech`, one file per passage (see [In the reader](#in-the-reader)), named by the SHA-256 of engine, model, voice, language and
 text. Above `TSUNDOKU_VOICE_CACHE_MB` (default 2048) the least recently used files are removed. Identical requests at
 the same time are generated once.
 
 ## Narrations: whole books ahead of time
 
 ```
-browser: splits the book into sentences  --  POST /books/{id}/narration  -->  internal/narration, in the background
+browser: splits the book into passages   --  POST /books/{id}/narration  -->  internal/narration, in the background
                                                                               <data>/narrations/<id>.mp3 + database
 ```
 
-The browser makes the list of sentences, because the reader does the same when it speaks: only then do the texts match
+The browser makes the list of passages, because the reader does the same when it speaks: only then do the texts match
 (`web/src/reader/book/speech/bookText.ts` and `sentences.ts` are used by both). Each text is generated once, however often it
-occurs. A sentence is addressed by its key: the first 32 hex digits of the SHA-256 of its two-letter language, a line feed
+occurs. A passage is addressed by its key: the first 32 hex digits of the SHA-256 of its two-letter language, a line feed
 and the text. The text itself is deleted from the database as soon as its audio is there.
 
-The audio is one file per book to which every sentence is appended; its place is written to the database afterwards. After a
-crash the file is cut to the last recorded place. One book is generated at a time, one sentence at a time. A request of a
-listener cancels the background sentence, and the job waits until there was none for 45 seconds. After each sentence it
+The audio is one file per book to which every passage is appended; its place is written to the database afterwards. After a
+crash the file is cut to the last recorded place. One book is generated at a time, one passage at a time. A request of a
+listener cancels the background passage, and the job waits until there was none for 45 seconds. After each passage it
 rests for a quarter of the time that took, at most 5 seconds. While the service does not answer it tries again, at
-least every 5 minutes. A sentence the service refuses three times is skipped, 20 in a row end the job.
+least every 5 minutes. A passage the service refuses three times is skipped, 20 in a row end the job.
 
 `POST /books/{id}/speech` looks into the narration of the book before it asks the service.
 
 | Request | Who | |
 |---|---|---|
 | `GET /api/v1/books/{id}/narration` | everyone who sees the book | `{"narration": null \| {...}, "can_manage"}`: `status` (`queued`, `running`, `stopped`, `done`, `failed`), `voice`, `voice_name`, `langs`, `total`, `done`, `bytes`, `estimated_bytes`, `eta_seconds`, `waiting` (`listener`, `service`), `error` (`disk`, `service`, `voice`, `failed`), `version`, `updated_at` |
-| `POST /api/v1/books/{id}/narration` | librarians | `{"voice", "lang", "sentences": [{"lang", "text"}]}`: starts, or continues with the same voice; another voice replaces the narration. 409 while one is running |
+| `POST /api/v1/books/{id}/narration` | librarians | `{"voice", "lang", "sentences": [{"lang", "text"}]}` (the passages): starts, or continues with the same voice; another voice replaces the narration. 409 while one is running |
 | `POST /api/v1/books/{id}/narration/stop` | librarians | keeps what was made |
 | `DELETE /api/v1/books/{id}/narration` | librarians | |
-| `GET /api/v1/books/{id}/narration/index` | everyone who sees the book | the place of each sentence in the file: `{"version", "voice", "voice_name", "langs", "bytes", "sentences": [[key, offset, length]]}`, only when done |
+| `GET /api/v1/books/{id}/narration/index` | everyone who sees the book | the place of each passage in the file: `{"version", "voice", "voice_name", "langs", "bytes", "sentences": [[key, offset, length]]}`, only when done |
 | `GET /api/v1/books/{id}/narration/audio` | everyone who sees the book | the MP3 with `Range`; the `ETag` is the version |
+
+A narration made before passages holds single sentences, under an older model name. A saved copy still plays offline,
+sentence by sentence. With a connection the text is generated anew until the book is narrated again (delete it, then
+start again).
 
 How a device saves the audio is described under [offline reading](offline.md#what-is-stored).
 
 ## In the reader
 
+The server's voices do not speak single sentences but passages: several sentences of one block, about 180 characters,
+one long sentence up to 300 (`passageSizes` in `sentences.ts`). This keeps the melody of a reader. Highlighting and
+skipping stay per sentence: `boundaries.ts` finds where each begins by matching the pauses in the decoded audio with the
+sentence lengths.
+
 `web/src/reader/book/speech/server.ts` plays the server's audio with one audio element that is unlocked by the first
-click, and fetches the next three sentences ahead, one after the other. The speed is the element's `playbackRate`, so
-nothing is generated again for it. There are no word boundaries: the spoken place is estimated from the time, in
-proportion to the characters, which is enough to turn the page within a sentence. A jump, a page turn, another voice
-and stopping abort what is being fetched. See also the [frontend notes](reader.md#frontend-notes-read-aloud).
+click, runs on from sentence to sentence, and fetches the next two passages ahead, one after the other. If a passage is
+not available, the sentence alone is asked for. The speed is the element's `playbackRate`, so nothing is generated again
+for it. There are no word boundaries: the spoken place is estimated from the time, in proportion to the characters,
+which is enough to turn the page within a sentence. A jump to another passage and stopping abort what is being fetched.
+See also the [frontend notes](reader.md#frontend-notes-read-aloud).
 
 ## Developing
 

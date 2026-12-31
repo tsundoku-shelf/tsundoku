@@ -311,14 +311,18 @@ never loaded.
 
 - **Sentences** (`sentences.ts`): a section's text, block by block, cut with the segmenter and abbreviation rules of
   `marks/passage.ts`; pieces over 220 characters are cut again, because some browser voices stop after about 15 s. A
-  sentence is addressed by (section, index), since every paginator slot has its own copy of the document.
+  sentence is addressed by (section, index), since every paginator slot has its own copy of the document. Sentences of
+  one block are also grouped into passages, which the server's voices speak in one clip (see
+  [speech](speech.md#in-the-reader)).
+- **Language** (`language.ts`): books often carry the `lang` of a template, so a block's language that differs from the
+  book's is believed only if its function words bear it out.
 - **Voices** (`backend.ts`, `server.ts`): one small interface with two implementations, the Web Speech API and the
   server's [voice service](speech.md); the voice id (`server:…`) says which one speaks. The button shows when either
-  has something for the book. Server audio is played by one audio element and the next three sentences are fetched
-  ahead. Media keys and the lock screen work through `mediaSession.ts`.
+  has something for the book. Server audio is played by one audio element and the next two passages are fetched
+  ahead. Where the device lists no voice for the language, "Device default" stands beside the server voices. Media keys and the lock screen work through `mediaSession.ts`.
 - **Player** (`player.ts`): no DOM, no React. Pause cancels and resume speaks the sentence again (`pause()` is broken
   on Android); a run number discards events of cancelled utterances; a voice that has not started after 5 s (60 s for a
-  server voice) is an error.
+  server voice) is an error. Choosing another voice after an error starts reading.
 - **Following** (`useSpeech.ts`): the controller tells whether a place is on the spread shown or on the one the next
   paginator holds (normal page turn) or elsewhere (jump). A sentence running over the page break turns the page at the
   first word boundary on the next page; voices without boundary events turn with the next sentence. A turn or jump by

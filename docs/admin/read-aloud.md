@@ -25,8 +25,8 @@ Measured on 4 cores of a 2.1 GHz Xeon without a GPU:
 | VoxCPM2 | about 9 hours, so not usable without a GPU | about 8 GB of video memory on a GPU, according to its makers |
 
 Small Pocket is faster than listening, so it reads without pauses on such a machine. Large Pocket sounds better but is
-slower than listening there: expect pauses between sentences. Every language that is in use takes its own memory; at
-most two are loaded. A generated sentence is kept, so hearing it again costs nothing. Several people listening at once
+slower than listening there: expect pauses between passages of a few sentences. Every language that is in use takes its own memory; at
+most two are loaded. Generated audio is kept, so hearing it again costs nothing. Several people listening at once
 share the one model.
 
 ## With a CPU
@@ -104,9 +104,12 @@ one.
 ## Narrating whole books
 
 Librarians and administrators can have a [whole book narrated](../user/reading.md#narrated-books) ahead of time, for
-listening without pauses and offline. Tsundoku generates one book at a time, sentence by sentence, in the background. It
-continues by itself after a restart. While somebody listens to a sentence that has to be generated, the narration
+listening without pauses and offline. Tsundoku generates one book at a time, a few sentences at a time, in the background. It
+continues by itself after a restart. While somebody listens to audio that has to be generated, the narration
 stops and goes on 45 seconds after the last one.
+
+Books narrated with an earlier version of Tsundoku sound better when narrated again: delete the narration on the page
+of the book and start it anew.
 
 - **Time:** see the table above. A book of ten hours takes small Pocket about five hours on such a machine, plus short breaks
   that Tsundoku makes to leave the machine some air.

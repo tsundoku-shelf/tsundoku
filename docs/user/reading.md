@@ -49,11 +49,11 @@ Books (EPUB, MOBI, AZW3) can be read to you by a voice of your device or of your
 
 A small bar at the bottom has **Previous sentence**, play and pause, **Next sentence**, the speed (0.7× to 2.0×), the voice and a button to stop. `R` pauses and resumes. After a pause the sentence is spoken again from its beginning. If you turn the page or jump somewhere while it reads, it goes on from the new page. Looking up a word, writing a note or opening the contents, search or settings pauses it; press play to continue. The screen stays on meanwhile.
 
-Speed and voice are remembered on each device. Only voices for the language of the book are listed.
+Speed and voice are remembered on each device. Only voices for the language of the book are listed. If your device names none for it while the server has voices, **Device default** lets the device pick one itself. A chapter that the book wrongly marks as another language is still read in the book's language.
 
 ### Server voices
 
-If your administrator has set up the [voice service](../admin/read-aloud.md), its voices are listed first, under **Server**, and are used unless you pick another one. They sound more natural. The first sentence can take a few seconds; meanwhile the play button turns. Without a graphics card on the server there may be short pauses later on, too. The text is sent to your own server only. Without a connection, only the voices of your device are offered, and the voice of a [narrated book](#narrated-books) you saved. If a server voice fails, you are asked to retry; Tsundoku never changes to another voice by itself.
+If your administrator has set up the [voice service](../admin/read-aloud.md), its voices are listed first, under **Server**, and are used unless you pick another one. They sound more natural: they read several sentences in one go, while highlighting and skipping still work sentence by sentence. The first sentences can take a few seconds; meanwhile the play button turns. Without a graphics card on the server there may be short pauses later on, too. The text is sent to your own server only. Without a connection, only the voices of your device are offered, and the voice of a [narrated book](#narrated-books) you saved. If a server voice fails, you are asked to retry, or you pick another voice, which starts reading right away. Tsundoku never changes to another voice by itself.
 
 Server voices also work where the browser cannot speak itself. That should include the Android app, which has not been tried on a device yet.
 
@@ -61,12 +61,14 @@ Server voices also work where the browser cannot speak itself. That should inclu
 
 A librarian or administrator can have a whole book read ahead of time by a server voice. It is then ready without pauses, and you can take it with you:
 
-1. On the page of the book, choose **Narrate** and pick a voice. The play button next to it reads you a sentence of the book as a sample. Then start. Before you start you see roughly how long the book is to listen to and how much space it takes on the server. The button then shows the progress; choose it to see the time left or to stop. A stopped narration can be continued later.
-2. Everyone who may read the book can listen to it. You need not wait for the end: choose **Read aloud** while it is still being narrated, and the finished part plays at once. If you go beyond it, the narration waits and the server makes your sentences first.
+1. On the page of the book, choose **Narrate** and pick a voice. The play button next to it reads you a short piece of the book as a sample. Then start. Before you start you see roughly how long the book is to listen to and how much space it takes on the server. The button then shows the progress; choose it to see the time left or to stop. A stopped narration can be continued later.
+2. Everyone who may read the book can listen to it. You need not wait for the end: choose **Read aloud** while it is still being narrated, and the finished part plays at once. If you go beyond it, the narration waits and the server makes your part first.
 3. When it is finished, the button says **Narrated**.
 4. To listen without a connection, [save the book with its audio](offline.md#listen-offline).
 
 Without a graphics card on the server this takes hours. You can close the page meanwhile. Whoever is listening right now goes first, so the narration waits for them. It stays on the server until somebody deletes it.
+
+A book narrated with an earlier version of Tsundoku sounds better when narrated again: delete the narration and start anew. Until then, a saved copy still plays offline; with a connection the server reads the text anew.
 
 If the text of the book is changed afterwards, sentences the narration does not know are read by the server again, or offline by a voice of your device; without one they are skipped. To renew the narration, delete it and start again.
 

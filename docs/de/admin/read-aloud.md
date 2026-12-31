@@ -25,8 +25,8 @@ Gemessen auf 4 Kernen eines Xeon mit 2,1 GHz ohne Grafikkarte:
 | VoxCPM2 | etwa 9 Stunden, ohne Grafikkarte also unbrauchbar | etwa 8 GB Grafikspeicher auf einer Grafikkarte, laut Hersteller |
 
 Das kleine Pocket ist schneller als das Zuhören und liest auf so einer Maschine ohne Pausen. Das große klingt besser,
-ist dort aber langsamer als das Zuhören: Rechne mit Pausen zwischen den Sätzen. Jede benutzte Sprache braucht ihren
-eigenen Speicher; höchstens zwei sind geladen. Ein erzeugter Satz bleibt gespeichert, ihn erneut zu hören kostet
+ist dort aber langsamer als das Zuhören: Rechne mit Pausen zwischen Abschnitten von wenigen Sätzen. Jede benutzte Sprache braucht ihren
+eigenen Speicher; höchstens zwei sind geladen. Erzeugtes Audio bleibt gespeichert, es erneut zu hören kostet
 nichts. Hören mehrere gleichzeitig, teilen sie sich das eine Modell.
 
 ## Mit CPU
@@ -104,9 +104,12 @@ wählt.
 ## Ganze Bücher vertonen
 
 Bibliothekare und Administratoren können ein [ganzes Buch vertonen](../user/reading.md#vertonte-bücher) lassen, um es
-ohne Pausen und offline zu hören. Tsundoku erzeugt im Hintergrund ein Buch nach dem anderen, Satz für Satz, und macht nach
-einem Neustart von selbst weiter. Hört jemand einen Satz, der erst erzeugt werden muss, hält die Vertonung an und geht
+ohne Pausen und offline zu hören. Tsundoku erzeugt im Hintergrund ein Buch nach dem anderen, immer ein paar Sätze auf einmal, und macht nach
+einem Neustart von selbst weiter. Hört jemand etwas, das erst erzeugt werden muss, hält die Vertonung an und geht
 45 Sekunden nach dem letzten weiter.
+
+Bücher, die mit einer früheren Version von Tsundoku vertont wurden, klingen neu vertont besser: Lösche die Vertonung auf
+der Seite des Buchs und starte sie neu.
 
 - **Zeit:** siehe die Tabelle oben. Ein Buch von zehn Stunden dauert mit dem kleinen Pocket auf so einer Maschine etwa fünf
   Stunden, dazu kommen kurze Pausen, die Tsundoku einlegt, um der Maschine Luft zu lassen.
