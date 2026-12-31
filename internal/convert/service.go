@@ -187,6 +187,11 @@ func (s *Service) sleep(ctx context.Context, d time.Duration) {
 
 // claim takes the oldest queued job and marks it running; nil if there is none.
 func (s *Service) claim(ctx context.Context) (*Job, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// Not cancelled halfway: a job already marked running has to reach process, which queues it again.
+	ctx = context.WithoutCancel(ctx)
 	var id int64
 	err := s.DB.QueryRowContext(ctx, `
 		UPDATE conversions SET status = 'running', started_at = ?, finished_at = NULL, error = ''
