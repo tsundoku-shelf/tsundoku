@@ -12,13 +12,13 @@ LABEL org.opencontainers.image.title="Tsundoku voice" \
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    HOME=/home/voice \
+    HOME=/home/tsundoku \
     HF_HOME=/data/hf \
     HF_HUB_DISABLE_TELEMETRY=1 \
     VOICE_DATA_DIR=/data
-RUN groupadd --gid 1000 voice \
- && useradd --uid 1000 --gid 1000 --home-dir /home/voice --create-home --shell /usr/sbin/nologin voice \
- && mkdir /data && chown voice:voice /data
+RUN groupadd --gid 1000 tsundoku \
+ && useradd --uid 1000 --gid 1000 --home-dir /home/tsundoku --create-home --shell /usr/sbin/nologin tsundoku \
+ && mkdir /data && chown tsundoku:tsundoku /data
 WORKDIR /app
 
 FROM base AS cuda
@@ -31,7 +31,7 @@ ENV VOICE_ENGINE=voxcpm2 NUMBA_CACHE_DIR=/tmp/numba
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD ["python", "-m", "tsundoku_voice", "healthcheck"]
-USER voice
+USER tsundoku
 CMD ["python", "-m", "tsundoku_voice"]
 
 FROM base AS cpu
@@ -43,5 +43,5 @@ ENV VOICE_ENGINE=pocket
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD ["python", "-m", "tsundoku_voice", "healthcheck"]
-USER voice
+USER tsundoku
 CMD ["python", "-m", "tsundoku_voice"]
