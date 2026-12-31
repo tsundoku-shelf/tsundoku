@@ -19,9 +19,9 @@ import (
 
 // readerFixture has library 1 (comic, with a CBZ, a CBR and an EPUB-ish file) and library 2 (book,
 // not accessible to the "reader" user).
-func readerFixture(t *testing.T) (ts *testServer, admin, reader *client, dir string) {
+func readerFixture(t *testing.T, opts ...func(*Deps)) (ts *testServer, admin, reader *client, dir string) {
 	t.Helper()
-	ts = newTestServer(t)
+	ts = newTestServerWith(t, opts)
 	admin = ts.admin()
 	dir = t.TempDir()
 	pages := []mediatest.File{

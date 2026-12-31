@@ -27,6 +27,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
 	"github.com/tsundoku-shelf/tsundoku/internal/server"
+	"github.com/tsundoku-shelf/tsundoku/internal/speech"
 	"github.com/tsundoku-shelf/tsundoku/internal/version"
 	"github.com/tsundoku-shelf/tsundoku/internal/writeback"
 	"github.com/tsundoku-shelf/tsundoku/web"
@@ -193,12 +194,20 @@ func run() error {
 	}
 	go purgeSessions(ctx, store)
 
+	// Reading aloud with the optional voice service.
+	var voice *speech.Service
+	if cfg.VoiceURL != "" {
+		voice = speech.New(cfg.VoiceURL, cfg.VoiceKey, cfg.DataDir, int64(cfg.VoiceCacheMB)<<20)
+		slog.Info("voice service configured")
+	}
+
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: server.New(server.Deps{
 			DB: database, Dist: web.Dist(), Scans: scans, Metadata: meta, DataDir: cfg.DataDir,
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
 			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org, Gate: gate, Dictionaries: dicts,
+			Speech:                  voice,
 			DisableKoboStoreProxy:   !cfg.KoboStoreProxy,
 			AndroidCertFingerprints: cfg.AndroidCertFingerprints, AndroidPackage: cfg.AndroidPackage,
 		}),
