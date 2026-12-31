@@ -12,6 +12,7 @@ import { visibleSpan } from '../scrolled'
 import { installTouchMenuGuard } from '../../lib/touchMenu'
 import { COVER_ID } from './open'
 import { HintRun, type HintConfig } from './hints'
+import { adjacentSection, bookLanguage, declareLanguage, parseSection } from './speech/bookText'
 import { sentencesOf, type Sentence } from './speech/sentences'
 import type { Pos } from './speech/player'
 import { passageAt, startsWithin, textRects, visiblePoint, type Extent } from '../marks/passage'
@@ -374,9 +375,8 @@ export class BookController {
   }
 
   private onLoad(_s: Slot, { doc, index }: { doc: Document; index: number }) {
-    const lang = this.book.metadata?.language
     this.placeCover(doc, index)
-    doc.documentElement.lang ||= (Array.isArray(lang) ? lang[0] : lang) ?? ''
+    declareLanguage(doc, this.book)
     if (this.rtl && !doc.documentElement.dir) doc.documentElement.dir = 'rtl'
     // Scroll mode: a click on a noted passage opens the note, unless a second click picks the word.
     let openNote = 0
@@ -913,8 +913,7 @@ export class BookController {
   }
 
   private adjacent(index: number, dir: 1 | -1) {
-    for (let i = index + dir; i >= 0 && i < this.sections.length; i += dir) if (this.sections[i]?.linear !== 'no') return i
-    return null
+    return adjacentSection(this.sections, index, dir)
   }
 
   private step(s: Slot, dir: 1 | -1): Loc | null {
@@ -1399,8 +1398,7 @@ export class BookController {
 
   /** The book's language as a full tag, for documents that do not name their own. */
   private get language() {
-    const l = this.book.metadata?.language
-    return (Array.isArray(l) ? l[0] : l) || navigator.language
+    return bookLanguage(this.book)
   }
 
   nextSection(index: number, dir: 1 | -1) {
@@ -1413,22 +1411,13 @@ export class BookController {
     if (loaded) return sentencesOf(loaded.doc, this.language)
     let list = this.spokenCache.get(index)
     if (!list) {
-      list = this.parseSection(index).then((doc) => sentencesOf(doc, this.language))
+      list = parseSection(this.book, index).then((doc) => sentencesOf(doc, this.language))
       list.catch(() => this.spokenCache.delete(index))
       this.spokenCache.set(index, list)
       // Only the sections around the one being read are of use.
       if (this.spokenCache.size > 3) this.spokenCache.delete(this.spokenCache.keys().next().value!)
     }
     return list
-  }
-
-  private async parseSection(index: number) {
-    const section = this.sections[index]
-    const doc = await section.createDocument()
-    if (!doc.querySelector('parsererror')) return doc
-    // Broken XHTML is shown as HTML (see sanitize.ts); read it the same way.
-    const file = await this.book.loadBlob?.(section.id)
-    return file ? new DOMParser().parseFromString(await file.text(), 'text/html') : doc
   }
 
   /** Where a character of a sentence is on screen, in the document a slot shows; null if it is not drawn. */

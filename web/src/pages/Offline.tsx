@@ -9,7 +9,7 @@ import { Cover } from '../components/shelf/Cover'
 import { volumeNumber } from '../components/shelf/entries'
 import { readCachedProgress } from '../offline/cache'
 import { queuedProgress, flushProgress } from '../offline/progressQueue'
-import { cancelDownload, enqueueDownloads, removeAllOffline, removeOfflineBook, storageEstimate, useOffline } from '../offline/store'
+import { cancelDownload, removeAllOffline, removeOfflineBook, retryDownload, storageEstimate, useOffline } from '../offline/store'
 import { useOnline } from '../offline/useOnline'
 import { formatSize } from '../api/requests'
 import { BackButton } from './BackButton'
@@ -28,7 +28,7 @@ export default function Offline() {
   const [estimate, setEstimate] = useState<{ usage: number; quota: number } | null>(null)
   const [syncing, setSyncing] = useState(false)
   const list = books ?? []
-  const total = list.reduce((n, b) => n + b.bytes, 0)
+  const total = list.reduce((n, b) => n + b.bytes + (b.narration?.bytes ?? 0), 0)
   const running = Object.values(jobs)
 
   // Reading progress of each book: the position stored with it, or a newer one still waiting to be sent.
@@ -122,7 +122,7 @@ export default function Offline() {
               </div>
               <div className="offline-actions">
                 {j.state === 'failed' && (
-                  <button type="button" className="btn" disabled={!online} onClick={() => enqueueDownloads([j.bookId], j.userId)}>
+                  <button type="button" className="btn" disabled={!online} onClick={() => retryDownload(j)}>
                     {t('actions.retry')}
                   </button>
                 )}
@@ -160,7 +160,7 @@ export default function Offline() {
                 </Link>
                 <div className="offline-text">
                   <span className="offline-title">{b.title}</span>
-                  <span className="muted small">{[sub, b.format.toUpperCase(), formatSize(b.bytes, lang)].filter(Boolean).join(' · ')}</span>
+                  <span className="muted small">{[sub, b.format.toUpperCase(), formatSize(b.bytes, lang), b.narration && t('offline.narration.size', { size: formatSize(b.narration.bytes, lang) })].filter(Boolean).join(' · ')}</span>
                   <span className="offline-progress">
                     <span className="bar" aria-hidden="true">
                       <span style={{ width: `${Math.round(p * 100)}%` }} />

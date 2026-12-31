@@ -2672,7 +2672,20 @@
       "text": "Open a book or a series and choose “Save offline”. Saved books can be read without a connection, and your progress is synchronised when you are back online.",
       "action": "Browse the library"
     },
-    "banner": "You are offline. Books saved on this device can still be read."
+    "banner": "You are offline. Books saved on this device can still be read.",
+    "narration": {
+      "withAudio": "Book and narration ({{size}})",
+      "bookOnly": "Book only ({{size}})",
+      "add": "Also save the narration ({{size}})",
+      "addShort": "Add audio",
+      "update": "Update the narration ({{size}})",
+      "updateShort": "New audio",
+      "remove": "Remove the narration from this device",
+      "removeShort": "Remove",
+      "onDevice": "On this device: {{size}}",
+      "noRoom": "There is not enough space on this device for this.",
+      "size": "Narration {{size}}"
+    }
   },
   "serverDown": {
     "title": "Can't reach the server",
@@ -2794,5 +2807,43 @@
     "emptyBody": "None of your series is missing a volume.",
     "unknown_one": "For {{count}} series the number of volumes is unknown, so gaps cannot be shown there.",
     "unknown_other": "For {{count}} series the number of volumes is unknown, so gaps cannot be shown there."
+  },
+  "narration": {
+    "title": "Narration",
+    "button": "Narrate",
+    "running": "Narrating · {{percent}}%",
+    "stoppedAt": "Stopped at {{percent}}%",
+    "stoppedShort": "Stopped · {{percent}}%",
+    "done": "Narrated",
+    "intro": "The server reads the whole book aloud ahead of time. Everyone who may read the book can then listen to it, offline too.",
+    "voice": "Voice",
+    "voiceName": "Voice: {{name}}",
+    "reading": "Reading the book …",
+    "estimate": "About {{time}} of listening, roughly {{size}} on the server.",
+    "slow": "Without a graphics card this can take many hours. People listening right now go first.",
+    "start": "Start",
+    "stop": "Stop",
+    "continue": "Continue",
+    "delete": "Delete from the server",
+    "deleteAsk": "Delete the narration from the server?",
+    "sentences": "{{done}} of {{total}} sentences",
+    "eta": "About {{time}} left",
+    "size": "{{size}} on the server",
+    "sizeSoFar": "{{size}} on the server so far",
+    "doneNote": "Reading aloud with this voice plays the narration.",
+    "noVoice": "There is no voice for this language.",
+    "speechOff": "No voice service is set up.",
+    "speechUnavailable": "The voice service is not answering.",
+    "unreadable": "The text of the book could not be read.",
+    "waiting": {
+      "listener": "Waiting: somebody is listening.",
+      "service": "Waiting for the voice service."
+    },
+    "error": {
+      "disk": "The server has no space left.",
+      "service": "The voice service failed.",
+      "voice": "The voice no longer exists.",
+      "failed": "The narration failed."
+    }
   }
 }

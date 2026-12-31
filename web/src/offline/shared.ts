@@ -12,6 +12,8 @@ export const settingsUrl = (id: number) => `${BASE}/reader/settings?book=${id}`
 export const progressUrl = (id: number) => `${BASE}/books/${id}/progress`
 export const marksUrl = (id: number) => `${BASE}/books/${id}/marks`
 export const fileUrl = (id: number) => `${BASE}/books/${id}/file`
+export const narrationIndexUrl = (id: number) => `${BASE}/books/${id}/narration/index`
+export const narrationAudioUrl = (id: number) => `${BASE}/books/${id}/narration/audio`
 export const pagesUrl = (id: number) => `${BASE}/books/${id}/pages`
 export const pageUrl = (id: number, n: number) => `${BASE}/books/${id}/pages/${n}`
 export const thumbUrl = (id: number, n: number) => `${BASE}/books/${id}/pages/${n}/thumb`
@@ -25,7 +27,8 @@ export const isOutdated = (stored: string, b: { size_bytes?: number }) => b.size
 /**
  * How the service worker treats a URL: `binary` (file, cover, page images) is served cache-first,
  * `json` (book, settings, progress, marks, page list) network-first with the stored copy as fallback.
- * Anything else is not part of a download.
+ * Anything else is not part of a download. The saved narration neither: the reader reads it from the
+ * cache itself.
  */
 export function offlineKind(url: { pathname: string; search: string }): 'binary' | 'json' | null {
   const { pathname, search } = url

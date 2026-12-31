@@ -2672,7 +2672,20 @@
       "text": "Öffne ein Buch oder eine Reihe und wähle „Offline speichern“. Gespeicherte Bücher lassen sich ohne Verbindung lesen, und dein Fortschritt wird abgeglichen, sobald du wieder online bist.",
       "action": "Zur Bibliothek"
     },
-    "banner": "Du bist offline. Auf diesem Gerät gespeicherte Bücher kannst du weiterlesen."
+    "banner": "Du bist offline. Auf diesem Gerät gespeicherte Bücher kannst du weiterlesen.",
+    "narration": {
+      "withAudio": "Buch und Vorlesen ({{size}})",
+      "bookOnly": "Nur Buch ({{size}})",
+      "add": "Vorlesen dazu speichern ({{size}})",
+      "addShort": "Mit Vorlesen",
+      "update": "Vorlesen aktualisieren ({{size}})",
+      "updateShort": "Neues Audio",
+      "remove": "Vorlesen vom Gerät entfernen",
+      "removeShort": "Entfernen",
+      "onDevice": "Auf diesem Gerät: {{size}}",
+      "noRoom": "Dafür reicht der Speicherplatz auf diesem Gerät nicht.",
+      "size": "Vorlesen {{size}}"
+    }
   },
   "serverDown": {
     "title": "Keine Verbindung zum Server",
@@ -2794,5 +2807,43 @@
     "emptyBody": "In deinen Serien fehlt kein Band.",
     "unknown_one": "Bei {{count}} Serie ist die Zahl der Bände unbekannt, darum lassen sich dort keine Lücken zeigen.",
     "unknown_other": "Bei {{count}} Serien ist die Zahl der Bände unbekannt, darum lassen sich dort keine Lücken zeigen."
+  },
+  "narration": {
+    "title": "Vertonung",
+    "button": "Vertonen",
+    "running": "Wird vertont · {{percent}} %",
+    "stoppedAt": "Angehalten bei {{percent}} %",
+    "stoppedShort": "Halt · {{percent}} %",
+    "done": "Vertont",
+    "intro": "Der Server liest das ganze Buch im Voraus vor. Danach kann es jeder hören, der das Buch lesen darf, auch offline.",
+    "voice": "Stimme",
+    "voiceName": "Stimme: {{name}}",
+    "reading": "Buch wird gelesen …",
+    "estimate": "Etwa {{time}} zum Anhören, rund {{size}} auf dem Server.",
+    "slow": "Ohne Grafikkarte kann das viele Stunden dauern. Wer gerade zuhört, kommt zuerst dran.",
+    "start": "Starten",
+    "stop": "Anhalten",
+    "continue": "Fortsetzen",
+    "delete": "Vom Server löschen",
+    "deleteAsk": "Die Vertonung vom Server löschen?",
+    "sentences": "{{done}} von {{total}} Sätzen",
+    "eta": "Noch etwa {{time}}",
+    "size": "{{size}} auf dem Server",
+    "sizeSoFar": "Bisher {{size}} auf dem Server",
+    "doneNote": "Beim Vorlesen im Reader mit dieser Stimme kommt der Ton aus der Vertonung.",
+    "noVoice": "Für diese Sprache gibt es keine Stimme.",
+    "speechOff": "Kein Sprachdienst eingerichtet.",
+    "speechUnavailable": "Der Sprachdienst antwortet nicht.",
+    "unreadable": "Der Text des Buchs ließ sich nicht lesen.",
+    "waiting": {
+      "listener": "Wartet: gerade hört jemand zu.",
+      "service": "Wartet auf den Sprachdienst."
+    },
+    "error": {
+      "disk": "Kein Speicherplatz mehr auf dem Server.",
+      "service": "Der Sprachdienst ist ausgefallen.",
+      "voice": "Die Stimme gibt es nicht mehr.",
+      "failed": "Die Vertonung ist fehlgeschlagen."
+    }
   }
 }

@@ -256,8 +256,8 @@ export function serverSpeech(deps: ServerDeps): ServerSpeech {
             if (!stopped) o.onError('server')
           })
         },
-        () => {
-          if (!stopped) o.onError('server')
+        (e: { missing?: boolean } | undefined) => {
+          if (!stopped) o.onError(e?.missing ? 'missing' : 'server')
         },
       )
       return () => {

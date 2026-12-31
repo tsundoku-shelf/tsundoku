@@ -3,8 +3,9 @@
 import { ApiError } from '../api/client'
 import type { Book } from '../api/books'
 import { engineFor } from '../reader/settings'
-import { deleteBookEntries, openOfflineCache } from './cache'
+import { deleteBookEntries, deleteNarrationEntries, openOfflineCache } from './cache'
 import { idb, type OfflineBook } from './idb'
+import { fetchIndex, saveNarration, type NarrationIndex } from './narration'
 import { bookUrl, fileUrl, marker, marksUrl, pagesUrl, pageUrl, progressUrl, settingsUrl, thumbUrl } from './shared'
 
 /** Why a download stopped. `cancelled` is not an error. */
@@ -27,16 +28,46 @@ async function get(url: string, signal: AbortSignal): Promise<Response> {
   return res
 }
 
+const narrationRecord = (i: NarrationIndex) => ({ version: i.version, voice: i.voice, voiceName: i.voice_name, langs: i.langs, bytes: i.bytes })
+/** For the narration: it asks for ranges and judges the answers itself. */
+const plainFetch = (url: string, init: RequestInit) => fetch(url, init)
+
 /**
- * Downloads a book. `onProgress` gets a fraction between 0 and 1. On any failure (and on cancel)
- * everything stored for the book so far is removed again.
+ * Downloads a book, with `narration` also its finished narration if there is one. `onProgress` gets a
+ * fraction between 0 and 1. On any failure (and on cancel) everything stored for the book so far is
+ * removed again.
  */
-export async function downloadBook(bookId: number, userId: number, signal: AbortSignal, onProgress: (fraction: number) => void): Promise<OfflineBook> {
+export async function downloadBook(bookId: number, userId: number, signal: AbortSignal, onProgress: (fraction: number) => void, narration = false): Promise<OfflineBook> {
   try {
-    return await run(bookId, userId, signal, onProgress)
+    return await run(bookId, userId, signal, onProgress, narration)
   } catch (e) {
     await deleteBookEntries(bookId).catch(() => {})
     await idb.del('books', bookId).catch(() => {})
+    throw classify(e, signal)
+  }
+}
+
+/**
+ * Saves the narration of a book that is on the device, in place of an older one. A failure or a cancel
+ * removes the audio only.
+ */
+export async function downloadNarration(bookId: number, signal: AbortSignal, onProgress: (fraction: number) => void): Promise<void> {
+  const setNarration = (narration: OfflineBook['narration']) => idb.update<OfflineBook>('books', bookId, (b) => b && { ...b, narration })
+  try {
+    const index = await fetchIndex(bookId, plainFetch, signal)
+    if (!index) throw new DownloadError('failed')
+    // Forgotten first, so that nobody reads old places in new audio.
+    await setNarration(undefined)
+    await deleteNarrationEntries(bookId)
+    void navigator.storage?.persist?.().catch(() => {})
+    await saveNarration(bookId, index, { fetch: plainFetch, cache: await openOfflineCache() }, signal, (n) => onProgress(n / index.bytes))
+    await setNarration(narrationRecord(index))
+    // The book may have been removed meanwhile.
+    if (!(await idb.get('books', bookId))) await deleteNarrationEntries(bookId)
+  } catch (e) {
+    // Without a new index the old copy is still whole.
+    const kept = (await idb.get<OfflineBook>('books', bookId).catch(() => undefined))?.narration
+    if (!kept) await deleteNarrationEntries(bookId).catch(() => {})
     throw classify(e, signal)
   }
 }
@@ -49,7 +80,7 @@ function classify(e: unknown, signal: AbortSignal): DownloadError {
   return new DownloadError('failed')
 }
 
-async function run(bookId: number, userId: number, signal: AbortSignal, onProgress: (fraction: number) => void): Promise<OfflineBook> {
+async function run(bookId: number, userId: number, signal: AbortSignal, report: (fraction: number) => void, narration: boolean): Promise<OfflineBook> {
   const cache = await openOfflineCache()
   // Start clean: a repeated download replaces the old copy.
   await deleteBookEntries(bookId)
@@ -66,6 +97,10 @@ async function run(bookId: number, userId: number, signal: AbortSignal, onProgre
   }
 
   const book = JSON.parse(await keep(bookUrl(bookId))) as Book
+  const index = narration ? await fetchIndex(bookId, plainFetch, signal) : null
+  // The progress is shared between book and audio by their bytes.
+  const share = index ? (book.size_bytes ?? 0) / ((book.size_bytes ?? 0) + index.bytes) : 1
+  const onProgress = (fraction: number) => report(fraction * share)
   const engine = engineFor(book.format)
   if (engine === 'unsupported') throw new DownloadError('unsupported')
   await keep(settingsUrl(bookId))
@@ -124,6 +159,8 @@ async function run(bookId: number, userId: number, signal: AbortSignal, onProgre
     bytes += got
   }
 
+  if (index) await saveNarration(bookId, index, { fetch: plainFetch, cache }, signal, (n) => report(share + (1 - share) * (n / index.bytes)))
+
   const record: OfflineBook = {
     bookId,
     userId,
@@ -136,8 +173,9 @@ async function run(bookId: number, userId: number, signal: AbortSignal, onProgre
     bytes,
     downloadedAt: new Date().toISOString(),
     marker: marker(book),
+    ...(index && { narration: narrationRecord(index) }),
   }
   await idb.put('books', record)
-  onProgress(1)
+  report(1)
   return record
 }

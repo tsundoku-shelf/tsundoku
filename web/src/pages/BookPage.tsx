@@ -9,6 +9,7 @@ import { EditSheet } from '../components/metadata/EditSheet'
 import { PencilIcon } from '../components/icons'
 import { BookDetail, ReadButton, ReadToggle } from '../components/BookDetail'
 import { OfflineButton } from '../components/OfflineButton'
+import { NarrationButton } from '../components/NarrationButton'
 import { bookMeta } from '../components/bookMeta'
 import { BackButton } from './BackButton'
 import { LoadError } from '../components/LoadError'
@@ -49,7 +50,8 @@ export default function BookPage() {
               </button>
             )}
             <ReadToggle book={book} />
-            <OfflineButton book={book} />
+            <NarrationButton key={`n${book.id}`} book={book} />
+            <OfflineButton key={`o${book.id}`} book={book} />
             <ReadButton book={book} />
           </div>
         )}

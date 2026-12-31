@@ -81,8 +81,11 @@ export function webSpeech(scope: Scope = globalThis as Scope): SpeechBackend {
   }
 }
 
-/** One backend out of two: the voice id says who speaks. */
-export function combine(device: SpeechBackend, server: SpeechBackend): SpeechBackend {
+/**
+ * One backend out of two: the voice id says who speaks. A sentence the server's voice cannot give
+ * ('missing', see stored.ts) is spoken by one of the device, or skipped if there is none for it.
+ */
+export function combine(device: SpeechBackend, server: SpeechBackend, browserLang = () => globalThis.navigator?.language ?? ''): SpeechBackend {
   const of = (voice?: string) => (voice?.startsWith(SERVER_VOICE) ? server : device)
   return {
     available: () => device.available() || server.available(),
@@ -91,7 +94,21 @@ export function combine(device: SpeechBackend, server: SpeechBackend): SpeechBac
       const off = [server.onVoicesChanged(fn), device.onVoicesChanged(fn)]
       return () => off.forEach((f) => f())
     },
-    speak: (text, o) => of(o.voice).speak(text, o),
+    speak(text, o) {
+      if (of(o.voice) === device) return device.speak(text, o)
+      let cancel = () => {}
+      cancel = server.speak(text, {
+        ...o,
+        onError(code) {
+          if (code !== 'missing') return o.onError(code)
+          const voice = voicesFor(device.voices(), o.lang, browserLang())[0]
+          if (!voice) return o.onEnd()
+          cancel()
+          cancel = device.speak(text, { ...o, voice: voice.id })
+        },
+      })
+      return () => cancel()
+    },
     prepare: (texts, o) => (of(o.voice) === server ? server.prepare?.(texts, o) : server.release?.()),
     release: () => server.release?.(),
     startTimeout: (voice) => of(voice).startTimeout?.(voice),
