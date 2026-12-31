@@ -41,6 +41,16 @@ export async function apiForm<T = void>(method: string, path: string, form: Form
   return request<T>(method, path, undefined, form)
 }
 
+/** Sends JSON and takes a file as the answer (the audio of reading aloud). */
+export async function apiBlob(path: string, body: unknown, signal?: AbortSignal): Promise<Blob> {
+  const res = await fetch(`/api/v1${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized()
+    throw new ApiError(res.status, `HTTP ${res.status}`, undefined, Number(res.headers.get('Retry-After')) || undefined)
+  }
+  return res.blob()
+}
+
 async function request<T>(method: string, path: string, headers: Record<string, string> | undefined, body: BodyInit | undefined, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`/api/v1${path}`, { method, credentials: 'same-origin', headers, body, signal })
   if (!res.ok) {

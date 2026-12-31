@@ -1,5 +1,5 @@
-// Who does the speaking. Only the voices of the browser (Web Speech API) so far; a server voice or a
-// bridge in the Android app would implement the same interface.
+// Who does the speaking: the voices of the browser (Web Speech API) and those of the voice service
+// (server.ts) implement the same interface.
 
 export type Voice = {
   id: string
@@ -8,7 +8,12 @@ export type Voice = {
   /** False: the text is sent to the provider of the voice. */
   local: boolean
   isDefault: boolean
+  /** Set for voices of the server: the languages (two letters) they speak. */
+  server?: readonly string[]
 }
+
+/** Ids of server voices begin like this, so that they cannot collide with those of the device. */
+export const SERVER_VOICE = 'server:'
 
 export type SpeakOptions = {
   lang: string
@@ -19,8 +24,10 @@ export type SpeakOptions = {
   /** A word begins at character `char` of the text. */
   onBoundary: (char: number) => void
   onEnd: () => void
-  /** The error code of the Web Speech API. */
+  /** The error code of the Web Speech API, or 'server'. */
   onError: (code: string) => void
+  /** Something else paused the audio, e.g. a phone call. */
+  onPause?: () => void
 }
 
 export type SpeechBackend = {
@@ -29,6 +36,12 @@ export type SpeechBackend = {
   onVoicesChanged(fn: () => void): () => void
   /** Returns what stops this text again. */
   speak(text: string, options: SpeakOptions): () => void
+  /** Gets the texts to be spoken next ready; what was prepared for others is given up. */
+  prepare?: (texts: string[], options: Pick<SpeakOptions, 'lang' | 'voice'>) => void
+  /** Reading has stopped: nothing is needed any more. */
+  release?: () => void
+  /** How long `speak` may take to start with this voice. */
+  startTimeout?: (voice?: string) => number | undefined
 }
 
 type Scope = { speechSynthesis?: SpeechSynthesis; SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }
@@ -68,15 +81,35 @@ export function webSpeech(scope: Scope = globalThis as Scope): SpeechBackend {
   }
 }
 
+/** One backend out of two: the voice id says who speaks. */
+export function combine(device: SpeechBackend, server: SpeechBackend): SpeechBackend {
+  const of = (voice?: string) => (voice?.startsWith(SERVER_VOICE) ? server : device)
+  return {
+    available: () => device.available() || server.available(),
+    voices: () => [...server.voices(), ...device.voices()],
+    onVoicesChanged(fn) {
+      const off = [server.onVoicesChanged(fn), device.onVoicesChanged(fn)]
+      return () => off.forEach((f) => f())
+    },
+    speak: (text, o) => of(o.voice).speak(text, o),
+    prepare: (texts, o) => (of(o.voice) === server ? server.prepare?.(texts, o) : server.release?.()),
+    release: () => server.release?.(),
+    startTimeout: (voice) => of(voice).startTimeout?.(voice),
+  }
+}
+
 const tag = (lang: string) => lang.replace('_', '-').toLowerCase()
 
 /**
- * The voices for a language (its first two letters), the best first: voices on the device (the text
- * stays there), then the region of the user's browser, then the default one.
+ * The voices for a language (its first two letters), the best first: those of the server in its
+ * order, then voices on the device (the text stays there), then the region of the user's browser,
+ * then the default one.
  */
 export function voicesFor(voices: Voice[], lang: string, browserLang: string): Voice[] {
   const primary = tag(lang).split('-')[0]
   const region = tag(browserLang)
   const rank = (v: Voice) => (tag(v.lang) === region ? 2 : 0) + (v.local ? 4 : 0) + (v.isDefault ? 1 : 0)
-  return voices.filter((v) => tag(v.lang).split('-')[0] === primary).sort((a, b) => rank(b) - rank(a))
+  const server = voices.filter((v) => v.server?.includes(primary))
+  const device = voices.filter((v) => !v.server && tag(v.lang).split('-')[0] === primary).sort((a, b) => rank(b) - rank(a))
+  return [...server, ...device]
 }
