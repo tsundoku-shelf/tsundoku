@@ -101,6 +101,27 @@ Volumes muss für Benutzer 1000 beschreibbar sein.
 Im Reader stehen die Stimmen des Servers nun oben unter **Server** und werden benutzt, solange niemand eine andere
 wählt.
 
+## Ganze Bücher vertonen
+
+Bibliothekare und Administratoren können ein [ganzes Buch vertonen](../user/reading.md#vertonte-bücher) lassen, um es
+ohne Pausen und offline zu hören. Tsundoku erzeugt im Hintergrund ein Buch nach dem anderen, Satz für Satz, und macht nach
+einem Neustart von selbst weiter. Hört jemand einen Satz, der erst erzeugt werden muss, hält die Vertonung an und geht
+45 Sekunden nach dem letzten weiter.
+
+- **Zeit:** siehe die Tabelle oben. Ein Buch von zehn Stunden dauert mit dem kleinen Pocket auf so einer Maschine etwa fünf
+  Stunden, dazu kommen kurze Pausen, die Tsundoku einlegt, um der Maschine Luft zu lassen.
+- **Platz:** etwa 36 MB je Stunde Audio mit Pocket und 43 MB mit VoxCPM2, in `<data>/narrations`. Das Audio bleibt, bis es
+  jemand auf der Seite des Buchs löscht, und zählt nicht zu `TSUNDOKU_VOICE_CACHE_MB`.
+- **Last:** Der Sprachdienst nutzt die Prozessorkerne, die er bekommt. Sollen andere Dienste auf der Maschine Vorrang haben,
+  gib ihm weniger Gewicht oder weniger Kerne:
+
+```yaml
+  voice:
+    # ... wie oben
+    cpu_shares: 256   # ein Viertel des üblichen Gewichts, nur wenn der Prozessor ausgelastet ist
+    # cpus: 2         # oder nie mehr als zwei Kerne; dann wird auch das normale Vorlesen langsamer
+```
+
 ## Einstellungen in Tsundoku
 
 | Variable | Standard | Bedeutung |

@@ -89,6 +89,7 @@ The paths inside the container (`/library`, `/downloads`) are only suggestions f
 | `originals/` | Originals of converted files, kept as long as the library says. |
 | `trash/` | Files deleted from *Managed* libraries. |
 | `cache/` | Rebuildable caches: `kepub/` (Kobo files), `pages/` (comic pages) and `speech/` ([read aloud](read-aloud.md)), each limited to 2 GB. |
+| `narrations/` | The audio of [narrated books](read-aloud.md#narrating-whole-books), one MP3 per book, about 36 MB per hour. Not limited; deleted on the page of the book. |
 
 Keep `tsundoku.db` and `secret.key` together, see [Backup and updates](backup-and-updates.md).
 

@@ -10,10 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Read aloud: EPUB, MOBI and AZW3 books can be read to you, with `R` or the loudspeaker button. The spoken sentence is highlighted and the pages turn by themselves. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#read-aloud).
   - Voices of your device work without any setup. The text stays on the device unless the voice is marked "Online".
   - Optional server voices that sound more natural: a second container, `tsundoku-voice`, with Pocket TTS (CPU) or VoxCPM2 (NVIDIA GPU, tag `-cuda`). Nothing goes to a cloud service. Set `TSUNDOKU_VOICE_URL`. See [Read aloud with server voices](https://tsundoku-shelf.github.io/tsundoku/admin/read-aloud/).
+  - Narrate whole books ahead of time: librarians start it on the page of the book, the server works through it in the background and always lets listeners go first. Narrated books play without pauses and can be saved with their audio to listen offline. The audio is kept in `<data>/narrations` (about 36 MB per hour) until somebody deletes it. Migration 0046. See [Narrated books](https://tsundoku-shelf.github.io/tsundoku/user/reading/#narrated-books).
 - The screen stays on while a book, comic or PDF is open in the reader. After 15 minutes without input it may turn off as usual. Needs HTTPS and a current browser (on iPhones iOS 16.4 in Safari, 18.4 from the home screen). See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#screen-stays-on).
 
 ### Fixed
 
+- **Update offline copy** on the page of a book did nothing; it now replaces the saved copy.
 - On a phone, the display settings of the book reader now slide over the page. Before, opening them squeezed the text into the space above and laid it out again.
 - The page turning choices in the display settings of the reader stand in one row on a phone. If the labels need more room, the row scrolls sideways.
 

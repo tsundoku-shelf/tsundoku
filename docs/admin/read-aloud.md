@@ -101,6 +101,27 @@ to be writable by user 1000.
 In the reader, the server's voices are now listed first, under **Server**, and are used unless a reader picks another
 one.
 
+## Narrating whole books
+
+Librarians and administrators can have a [whole book narrated](../user/reading.md#narrated-books) ahead of time, for
+listening without pauses and offline. Tsundoku generates one book at a time, sentence by sentence, in the background. It
+continues by itself after a restart. While somebody listens to a sentence that has to be generated, the narration
+stops and goes on 45 seconds after the last one.
+
+- **Time:** see the table above. A book of ten hours takes small Pocket about five hours on such a machine, plus short breaks
+  that Tsundoku makes to leave the machine some air.
+- **Space:** about 36 MB per hour of audio with Pocket and 43 MB with VoxCPM2, in `<data>/narrations`. It is kept until
+  somebody deletes it on the page of the book, and does not count towards `TSUNDOKU_VOICE_CACHE_MB`.
+- **Load:** the voice service uses the processor cores it gets. If other services on the machine should go first, give it a
+  lower weight, or fewer cores:
+
+```yaml
+  voice:
+    # ... as above
+    cpu_shares: 256   # a quarter of the usual weight, only when the processor is busy
+    # cpus: 2         # or never more than two cores; live reading gets slower too
+```
+
 ## Settings of Tsundoku
 
 | Variable | Default | Meaning |

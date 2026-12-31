@@ -25,6 +25,12 @@ Downloads run one after another. If the device runs out of space, the download s
 
 You can save EPUB, MOBI, AZW3, PDF, CBZ, CBR and CB7 files. Comic volumes can be large, so check your space.
 
+### Listen offline
+
+If a book is [narrated](reading.md#narrated-books), **Save offline** asks whether you want the book with the narration or only the book, each with its size. An hour of audio takes about 36 MB, a novel often 300 to 400 MB. For a book you have already saved, choose **Also save the narration**.
+
+In the reader, choose **Read aloud** as usual. To get the space back and keep the book, choose **Narrated** on the page of the book, then **Remove** next to the size on this device.
+
 ## On this device
 
 Open the account menu and choose **On this device**. There you find:
@@ -38,6 +44,7 @@ Open the account menu and choose **On this device**. There you find:
 | Works without a connection | Needs a connection |
 | --- | --- |
 | Reading saved books, with contents, search in the book and page turning | Browsing the library, search and requests |
+| Listening to narrated books you saved with their audio | Starting a narration, and all other server voices |
 | Your reading progress, kept on the device | Changing reader settings: they are not saved while offline |
 | **On this device**, to open and remove saved books | Opening books you did not save |
 

@@ -67,6 +67,37 @@ The cache is `<data>/cache/speech`, one file per sentence, named by the SHA-256 
 text. Above `TSUNDOKU_VOICE_CACHE_MB` (default 2048) the least recently used files are removed. Identical requests at
 the same time are generated once.
 
+## Narrations: whole books ahead of time
+
+```
+browser: splits the book into sentences  --  POST /books/{id}/narration  -->  internal/narration, in the background
+                                                                              <data>/narrations/<id>.mp3 + database
+```
+
+The browser makes the list of sentences, because the reader does the same when it speaks: only then do the texts match
+(`web/src/reader/book/speech/bookText.ts` and `sentences.ts` are used by both). Each text is generated once, however often it
+occurs. A sentence is addressed by its key: the first 32 hex digits of the SHA-256 of its two-letter language, a line feed
+and the text. The text itself is deleted from the database as soon as its audio is there.
+
+The audio is one file per book to which every sentence is appended; its place is written to the database afterwards. After a
+crash the file is cut to the last recorded place. One book is generated at a time, one sentence at a time. A request of a
+listener cancels the background sentence, and the job waits until there was none for 45 seconds. After each sentence it
+rests for a quarter of the time that took, at most 5 seconds. While the service does not answer it tries again, at
+least every 5 minutes. A sentence the service refuses three times is skipped, 20 in a row end the job.
+
+`POST /books/{id}/speech` looks into the narration of the book before it asks the service.
+
+| Request | Who | |
+|---|---|---|
+| `GET /api/v1/books/{id}/narration` | everyone who sees the book | `{"narration": null \| {...}, "can_manage"}`: `status` (`queued`, `running`, `stopped`, `done`, `failed`), `voice`, `voice_name`, `langs`, `total`, `done`, `bytes`, `estimated_bytes`, `eta_seconds`, `waiting` (`listener`, `service`), `error` (`disk`, `service`, `voice`, `failed`), `version`, `updated_at` |
+| `POST /api/v1/books/{id}/narration` | librarians | `{"voice", "lang", "sentences": [{"lang", "text"}]}`: starts, or continues with the same voice; another voice replaces the narration. 409 while one is running |
+| `POST /api/v1/books/{id}/narration/stop` | librarians | keeps what was made |
+| `DELETE /api/v1/books/{id}/narration` | librarians | |
+| `GET /api/v1/books/{id}/narration/index` | everyone who sees the book | the place of each sentence in the file: `{"version", "voice", "voice_name", "langs", "bytes", "sentences": [[key, offset, length]]}`, only when done |
+| `GET /api/v1/books/{id}/narration/audio` | everyone who sees the book | the MP3 with `Range`; the `ETag` is the version |
+
+How a device saves the audio is described under [offline reading](offline.md#what-is-stored).
+
 ## In the reader
 
 `web/src/reader/book/speech/server.ts` plays the server's audio with one audio element that is unlocked by the first
