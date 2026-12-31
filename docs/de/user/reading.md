@@ -53,9 +53,22 @@ Tempo und Stimme merkt sich jedes Gerät für sich. Aufgelistet werden nur Stimm
 
 ### Server-Stimmen
 
-Hat dein Administrator den [Sprachdienst](../admin/read-aloud.md) eingerichtet, stehen dessen Stimmen oben unter **Server** und werden benutzt, solange du keine andere wählst. Sie klingen natürlicher. Der erste Satz kann ein paar Sekunden dauern; solange dreht sich der Abspielknopf. Ohne Grafikkarte im Server kann es auch später kurze Pausen geben. Der Text geht nur an deinen eigenen Server. Ohne Verbindung werden nur die Stimmen deines Geräts angeboten. Fällt eine Server-Stimme aus, kannst du es erneut versuchen; Tsundoku wechselt nie von selbst zu einer anderen Stimme.
+Hat dein Administrator den [Sprachdienst](../admin/read-aloud.md) eingerichtet, stehen dessen Stimmen oben unter **Server** und werden benutzt, solange du keine andere wählst. Sie klingen natürlicher. Der erste Satz kann ein paar Sekunden dauern; solange dreht sich der Abspielknopf. Ohne Grafikkarte im Server kann es auch später kurze Pausen geben. Der Text geht nur an deinen eigenen Server. Ohne Verbindung werden nur die Stimmen deines Geräts angeboten und die Stimme eines [vertonten Buchs](#vertonte-bücher), das du gespeichert hast. Fällt eine Server-Stimme aus, kannst du es erneut versuchen; Tsundoku wechselt nie von selbst zu einer anderen Stimme.
 
 Server-Stimmen funktionieren auch dort, wo der Browser selbst nicht sprechen kann. Das sollte die Android-App einschließen; auf einem Gerät ist das noch nicht erprobt.
+
+### Vertonte Bücher
+
+Ein Bibliothekar oder Administrator kann ein ganzes Buch im Voraus von einer Server-Stimme lesen lassen. Dann ist es ohne Pausen bereit, und du kannst es mitnehmen:
+
+1. Wähle auf der Seite des Buchs **Vertonen** und such eine Stimme aus. Der Abspielknopf daneben liest dir zur Probe einen Satz aus dem Buch vor. Dann starte. Vorher siehst du ungefähr, wie lang das Buch zum Anhören ist und wie viel Platz es auf dem Server braucht. Danach zeigt der Knopf den Fortschritt; wähle ihn, um die Restzeit zu sehen oder anzuhalten. Eine angehaltene Vertonung lässt sich später fortsetzen.
+2. Zuhören kann jeder, der das Buch lesen darf. Du musst nicht bis zum Ende warten: Wähle **Vorlesen**, während noch vertont wird, dann spielt der fertige Teil sofort. Gehst du darüber hinaus, wartet die Vertonung, und der Server macht zuerst deine Sätze.
+3. Ist sie fertig, steht auf dem Knopf **Vertont**.
+4. Um ohne Verbindung zu hören, [speichere das Buch mit dem Vorlesen](offline.md#offline-anhören).
+
+Ohne Grafikkarte im Server dauert das Stunden. Die Seite kannst du solange schließen. Wer gerade zuhört, kommt zuerst dran, die Vertonung wartet dann. Sie bleibt auf dem Server, bis jemand sie löscht.
+
+Ändert sich der Text des Buchs danach, liest Sätze, die in der Vertonung fehlen, wieder der Server, offline eine Stimme deines Geräts; gibt es keine, werden sie übersprungen. Um die Vertonung zu erneuern, lösche sie und starte neu.
 
 ### Geräte-Stimmen
 

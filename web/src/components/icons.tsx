@@ -240,6 +240,13 @@ export const OfflineIcon = ({ size = 16 }: S) => (
     <path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5" />
   </Icon>
 )
+/** Reading aloud. */
+export const HeadphonesIcon = ({ size = 16 }: S) => (
+  <Icon size={size}>
+    <path d="M4 17v-5a8 8 0 0 1 16 0v5" />
+    <path d="M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z" />
+  </Icon>
+)
 /** The share symbol of iOS: a box with an arrow leaving it upwards. */
 export const ShareIcon = ({ size = 18 }: S) => (
   <Icon size={size}>

@@ -4,6 +4,13 @@ import { belongsToBook, marksUrl, OFFLINE_CACHE, progressUrl } from './shared'
 
 export const openOfflineCache = () => caches.open(OFFLINE_CACHE)
 
+/** Removes the saved narration of a book. */
+export async function deleteNarrationEntries(bookId: number): Promise<void> {
+  const cache = await openOfflineCache()
+  const keys = await cache.keys()
+  await Promise.all(keys.filter((r) => new URL(r.url).pathname.startsWith(`/api/v1/books/${bookId}/narration/`)).map((r) => cache.delete(r)))
+}
+
 /** Removes everything stored for one book. */
 export async function deleteBookEntries(bookId: number): Promise<void> {
   const cache = await openOfflineCache()

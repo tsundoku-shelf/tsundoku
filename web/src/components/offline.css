@@ -52,3 +52,19 @@ span.btn.offline-saved.static { padding: 0 16px; gap: 8px; pointer-events: none;
   .offline-banner { margin: 12px 16px 0; }
   .card.offline-empty { padding: 24px; }
 }
+
+/* ---------- Narration ---------- */
+.btn .offline-run-text, .menuitem .offline-run-text { min-width: 0; }
+.menuitem.offline-run .offline-run-text { gap: 10px; }
+.narration-field { display: grid; gap: 6px; }
+.narration-voice { display: flex; gap: 8px; }
+.narration-voice .sel { flex: 1; min-width: 0; }
+.narration-voice .btn { flex: none; width: 44px; height: auto; min-height: 40px; }
+.narration-wait { width: 18px; height: 18px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: narration-spin 0.9s linear infinite; }
+@keyframes narration-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .narration-wait { animation: none; } }
+.narration-sheet p, .offline-choice p { margin: 0; }
+.narration-sheet .sheet-body, .offline-choice .sheet-body { gap: 14px; }
+.narration-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.narration-bar { height: max(var(--bar-h), 8px); }
+.offline-choice .btn { height: auto; min-height: 46px; justify-content: center; }

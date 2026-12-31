@@ -42,6 +42,7 @@ Per book, in the Cache Storage cache `tsundoku-offline-v1`:
 | EPUB, MOBI, AZW3 | `GET /api/v1/books/{id}/file` |
 | PDF | the file, plus PDF.js (library chunk, worker and standard fonts), which the service worker keeps in its own cache |
 | CBZ, CBR, CB7 | the page list, every page image and every thumbnail |
+| EPUB, MOBI, AZW3 with a [narration](speech.md#narrations-whole-books-ahead-of-time), if chosen | the index of the sentences and the audio in parts of about 8 MB |
 | all | the book record, the reader settings, the reading progress, your bookmarks and notes, and the cover |
 
 An index of the saved books (title, series, size, user, download time) lives in IndexedDB
@@ -50,7 +51,8 @@ to be sent.
 
 The service worker (`web/src/sw.ts`) answers requests for exactly these URLs from the cache: files, pages,
 thumbnails and covers cache first (with `Range` support, so PDFs open), the JSON network first with a 3 second
-timeout and the stored copy as fallback. It never stores anything by itself; only a download does. Everything else
+timeout and the stored copy as fallback. It never stores anything by itself; only a download does. The narration is not answered by the service worker: the reader looks
+its sentences up in the cache itself (`web/src/reader/book/speech/stored.ts`). Everything else
 (the library, search, requests ...) needs a connection.
 
 ### Starting without a connection

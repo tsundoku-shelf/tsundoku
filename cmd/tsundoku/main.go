@@ -23,6 +23,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata/providers"
+	"github.com/tsundoku-shelf/tsundoku/internal/narration"
 	"github.com/tsundoku-shelf/tsundoku/internal/organise"
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
@@ -200,6 +201,15 @@ func run() error {
 		voice = speech.New(cfg.VoiceURL, cfg.VoiceKey, cfg.DataDir, int64(cfg.VoiceCacheMB)<<20)
 		slog.Info("voice service configured")
 	}
+	// Books read aloud ahead of time. Without a voice service the existing ones are only served.
+	narrations := &narration.Service{DB: database, DataDir: cfg.DataDir, Speech: voice}
+	if err := narrations.Start(ctx); err != nil {
+		return err
+	}
+	defer func() {
+		stop()
+		narrations.Wait()
+	}()
 
 	srv := &http.Server{
 		Addr: cfg.Addr,
@@ -208,6 +218,7 @@ func run() error {
 			TrustedProxies: cfg.TrustedProxies, Setup: setup, Box: box, PublicURL: cfg.PublicURL,
 			OIDC: cfg.OIDC, Downloads: downloads, Convert: conv, Organise: org, Gate: gate, Dictionaries: dicts,
 			Speech:                  voice,
+			Narration:               narrations,
 			DisableKoboStoreProxy:   !cfg.KoboStoreProxy,
 			AndroidCertFingerprints: cfg.AndroidCertFingerprints, AndroidPackage: cfg.AndroidPackage,
 		}),

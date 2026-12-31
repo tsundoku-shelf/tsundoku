@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/tsundoku-shelf/tsundoku/internal/narration"
 	"github.com/tsundoku-shelf/tsundoku/internal/speech"
 )
 
@@ -26,15 +27,13 @@ const (
 var languageTag = regexp.MustCompile(`^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$`)
 
 // primaryLang is "de" of "de-AT".
-func primaryLang(tag string) string {
-	p, _, _ := strings.Cut(strings.ReplaceAll(tag, "_", "-"), "-")
-	return strings.ToLower(p)
-}
+func primaryLang(tag string) string { return narration.PrimaryLang(tag) }
 
 // speechAPI reads books aloud through the voice service.
 type speechAPI struct {
-	svc    *speech.Service // nil: not configured
-	reader *readerAPI
+	svc       *speech.Service // nil: not configured
+	reader    *readerAPI
+	narration *narration.Service // answers what it has already made
 
 	mu      sync.Mutex
 	running map[int64]int // user id -> requests being answered
@@ -98,10 +97,6 @@ func (a *speechAPI) speak(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if a.svc == nil {
-		writeErrorCode(w, http.StatusServiceUnavailable, "speech_off", "no voice service is configured")
-		return
-	}
 	var req struct {
 		Text  string `json:"text"`
 		Voice string `json:"voice"`
@@ -140,12 +135,29 @@ func (a *speechAPI) speak(w http.ResponseWriter, r *http.Request) {
 	defer a.leave(user)
 
 	lang := primaryLang(req.Lang)
-	info, err := a.svc.Voices(r.Context(), lang)
-	if err != nil && len(info.Voices) == 0 {
-		writeErrorCode(w, http.StatusBadGateway, "speech_unavailable", "the voice service does not answer")
+	// What the narration of the book already has is answered from it: with the current engine and model,
+	// or with any if the voice service does not answer (or is not configured).
+	var info speech.Info
+	var err error
+	if a.svc != nil {
+		info, err = a.svc.Voices(r.Context(), lang)
+	}
+	engine, model := info.Engine, info.Model
+	if a.svc == nil || err != nil {
+		engine, model = "", ""
+	}
+	if audio := a.narration.Spoken(r.Context(), b.id, narration.Key(lang, text), req.Voice, engine, model); audio != nil {
+		writeSpeech(w, audio)
 		return
 	}
-	if !info.Has(req.Voice) {
+	switch {
+	case a.svc == nil:
+		writeErrorCode(w, http.StatusServiceUnavailable, "speech_off", "no voice service is configured")
+		return
+	case err != nil && len(info.Voices) == 0:
+		writeErrorCode(w, http.StatusBadGateway, "speech_unavailable", "the voice service does not answer")
+		return
+	case !info.Has(req.Voice):
 		writeError(w, http.StatusBadRequest, "unknown voice")
 		return
 	}
@@ -163,6 +175,10 @@ func (a *speechAPI) speak(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadGateway, "speech_unavailable", "the voice service failed")
 		return
 	}
+	writeSpeech(w, audio)
+}
+
+func writeSpeech(w http.ResponseWriter, audio []byte) {
 	w.Header().Set("Content-Type", "audio/mpeg")
 	w.Header().Set("Content-Length", strconv.Itoa(len(audio)))
 	w.Header().Set("Cache-Control", "private")

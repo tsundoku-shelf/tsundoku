@@ -13,8 +13,10 @@ export type OfflineBook = {
   cover: string
   format: string
   engine: 'epub' | 'pdf' | 'comic'
-  /** Size of everything stored for the book. */
+  /** Size of everything stored for the book, without the narration. */
   bytes: number
+  /** The saved narration, if there is one. */
+  narration?: { version: string; voice: string; voiceName: string; langs: string[]; bytes: number }
   /** ISO time of the download. */
   downloadedAt: string
   /** Size and page count of the file at download time, to notice a changed file. */

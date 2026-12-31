@@ -2,8 +2,8 @@
 // downloads (one at a time), and the number of reading positions waiting to be sent. Module level,
 // read with React's useSyncExternalStore.
 import { useSyncExternalStore } from 'react'
-import { deleteBookEntries } from './cache'
-import { downloadBook, type DownloadFailure } from './download'
+import { deleteBookEntries, deleteNarrationEntries } from './cache'
+import { downloadBook, downloadNarration, type DownloadFailure } from './download'
 import { idb, type OfflineBook } from './idb'
 import { OFFLINE_CACHE } from './shared'
 import { clearMarksQueue } from './marksQueue'
@@ -16,6 +16,9 @@ export type Job = {
   /** 0..1 */
   fraction: number
   failure?: DownloadFailure
+  /** The narration is saved as well; with `only` the book is on the device already. */
+  narration?: boolean
+  only?: boolean
 }
 
 export type OfflineState = {
@@ -65,16 +68,34 @@ export const useOffline = () => useSyncExternalStore(subscribe, () => state)
 /** The books of the offline index, once it has been read (null before). */
 export const offlineBooks = () => state.books
 
+function queue(bookId: number, userId: number, extra: Pick<Job, 'narration' | 'only'>) {
+  waiting.push(bookId)
+  setJob({ bookId, userId, state: 'queued', fraction: 0, ...extra }, bookId)
+}
+
 /** Puts books in the download queue (those already downloaded or queued are skipped). */
-export function enqueueDownloads(bookIds: number[], userId: number) {
+export function enqueueDownloads(bookIds: number[], userId: number, narration = false) {
   for (const id of bookIds) {
     const job = state.jobs[id]
     if (job && job.state !== 'failed') continue
     if (state.books?.some((b) => b.bookId === id)) continue
-    waiting.push(id)
-    setJob({ bookId: id, userId, state: 'queued', fraction: 0 }, id)
+    queue(id, userId, { narration })
   }
   void pump()
+}
+
+/** Saves (or renews) the narration of a book that is on the device. */
+export function enqueueNarration(bookId: number, userId: number) {
+  const job = state.jobs[bookId]
+  if (job && job.state !== 'failed') return
+  queue(bookId, userId, { narration: true, only: true })
+  void pump()
+}
+
+/** Starts a failed download again. */
+export function retryDownload(job: Job) {
+  if (job.only) enqueueNarration(job.bookId, job.userId)
+  else enqueueDownloads([job.bookId], job.userId, job.narration)
 }
 
 async function pump() {
@@ -88,10 +109,12 @@ async function pump() {
       controllers.set(id, ctl)
       setJob({ ...job, state: 'running' }, id)
       try {
-        await downloadBook(id, job.userId, ctl.signal, (fraction) => {
+        const progress = (fraction: number) => {
           const cur = state.jobs[id]
           if (cur?.state === 'running' && fraction - cur.fraction >= 0.005) setJob({ ...cur, fraction }, id)
-        })
+        }
+        if (job.only) await downloadNarration(id, ctl.signal, progress)
+        else await downloadBook(id, job.userId, ctl.signal, progress, job.narration)
         setJob(null, id)
       } catch (e) {
         const reason = (e as { reason?: DownloadFailure }).reason ?? 'failed'
@@ -118,9 +141,24 @@ export function cancelDownload(bookId: number) {
   if (!controllers.has(bookId)) setJob(null, bookId)
 }
 
+/** Cancels and waits until the download has cleaned up. */
+async function stopDownload(bookId: number) {
+  cancelDownload(bookId)
+  while (controllers.has(bookId)) await new Promise((r) => setTimeout(r, 50))
+}
+
 export async function removeOfflineBook(bookId: number) {
+  await stopDownload(bookId)
   await deleteBookEntries(bookId).catch(() => {})
   await idb.del('books', bookId).catch(() => {})
+  await refreshOffline()
+}
+
+/** Removes the saved narration only; the book stays. */
+export async function removeOfflineNarration(bookId: number) {
+  await stopDownload(bookId)
+  await idb.update<OfflineBook>('books', bookId, (b) => b && { ...b, narration: undefined }).catch(() => {})
+  await deleteNarrationEntries(bookId).catch(() => {})
   await refreshOffline()
 }
 
@@ -128,11 +166,10 @@ export async function removeOfflineBook(bookId: number) {
 export async function redownload(bookId: number, userId: number) {
   await refreshOffline()
   const job = state.jobs[bookId]
-  if (!state.books?.some((b) => b.bookId === bookId) && (!job || job.state === 'failed')) return
-  cancelDownload(bookId)
-  while (controllers.has(bookId)) await new Promise((r) => setTimeout(r, 50))
+  const saved = state.books?.find((b) => b.bookId === bookId)
+  if (!saved && (!job || job.state === 'failed')) return
   await removeOfflineBook(bookId)
-  enqueueDownloads([bookId], userId)
+  enqueueDownloads([bookId], userId, !!saved?.narration || !!job?.narration)
 }
 
 /** Removes every downloaded book; positions that still wait to be sent stay. */

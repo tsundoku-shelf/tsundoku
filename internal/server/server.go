@@ -20,6 +20,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/dictionary"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
 	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
+	"github.com/tsundoku-shelf/tsundoku/internal/narration"
 	"github.com/tsundoku-shelf/tsundoku/internal/organise"
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
@@ -68,6 +69,9 @@ type Deps struct {
 	Dictionaries *dictionary.Service
 	// Speech reads books aloud through the voice service; nil if none is configured.
 	Speech *speech.Service
+	// Narration keeps the books read aloud ahead of time. The server only uses it to answer; main runs it
+	// (Narration.Start). nil creates a service that queues but never makes any.
+	Narration *narration.Service
 	// DisableKoboStoreProxy stops Kobo sync from contacting the real Kobo store.
 	DisableKoboStoreProxy bool
 	// Now replaces the clock in tests.
@@ -126,7 +130,12 @@ func New(d Deps) http.Handler {
 		d.Dictionaries = dictionary.New(context.Background(), d.DataDir, nil)
 	}
 	dict := &dictionaryAPI{svc: d.Dictionaries}
+	if d.Narration == nil {
+		d.Narration = &narration.Service{DB: d.DB, DataDir: d.DataDir, Speech: d.Speech}
+	}
 	speak := newSpeechAPI(d.Speech, reader)
+	speak.narration = d.Narration
+	narrate := &narrationAPI{svc: d.Narration, reader: reader}
 	opds := newOPDSAPI(d.DB, reader, d.DataDir)
 
 	r := chi.NewRouter()
@@ -169,6 +178,7 @@ func New(d Deps) http.Handler {
 			reader.routes(r)
 			dict.routes(r)
 			speak.routes(r)
+			narrate.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
 		})
 

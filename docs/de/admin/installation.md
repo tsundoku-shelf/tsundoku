@@ -89,6 +89,7 @@ Die Pfade im Container (`/library`, `/downloads`) sind nur Vorschläge aus dem B
 | `originals/` | Originale konvertierter Dateien, so lange, wie die Bibliothek es vorgibt. |
 | `trash/` | Aus *verwalteten* Bibliotheken gelöschte Dateien. |
 | `cache/` | Wiederherstellbare Caches: `kepub/` (Kobo-Dateien), `pages/` (Comic-Seiten) und `speech/` ([Vorlesen](read-aloud.md)), je auf 2 GB begrenzt. |
+| `narrations/` | Das Audio [vertonter Bücher](read-aloud.md#ganze-bücher-vertonen), eine MP3 je Buch, etwa 36 MB je Stunde. Ohne Grenze; gelöscht wird auf der Seite des Buchs. |
 
 Halte `tsundoku.db` und `secret.key` zusammen, siehe [Backup und Updates](backup-and-updates.md).
 

@@ -2,6 +2,8 @@
 // again where the reader goes by hand.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { api, apiBlob } from '../../../api/client'
+import type { NarrationState } from '../../../api/narration'
+import { openOfflineCache } from '../../../offline/cache'
 import { countInput } from '../../keepAwake'
 import type { BookController } from '../controller'
 import { combine, SERVER_VOICE, voicesFor, webSpeech, type Voice } from './backend'
@@ -9,6 +11,7 @@ import { connectMediaSession } from './mediaSession'
 import { Player, type Pos } from './player'
 import { loadPrefs, savePrefs } from './prefs'
 import { serverSpeech, type ServerVoices } from './server'
+import { openStored, storedSpeech, withNarration, type Stored } from './stored'
 
 /** What the hook needs to know about the book and the page it follows. */
 export type SpeechView = {
@@ -32,9 +35,22 @@ const short = (lang: string) => lang.slice(0, 2).toLowerCase()
 
 function createSession(ctl: BookController, initial: SpeechView) {
   let view = initial
+  /** The narration saved on this device, once it has been looked for. */
+  let stored: Stored | null = null
+  let looked = false
+  /** The voice of the narration on the server, also of an unfinished one: what it has is played already. */
+  let remote = ''
+  const storedId = () => (stored ? SERVER_VOICE + stored.voice : '')
+  /** The voice service can be asked. */
+  const reachable = () => navigator.onLine && server.available() && !server.down
   const server = serverSpeech({
     list: () => api<ServerVoices>('GET', '/speech', undefined, { signal: AbortSignal.timeout(LIST_TIMEOUT) }),
-    speech: (text, voice, lang, signal) => apiBlob(`/books/${view.bookId}/speech`, { text, voice, lang }, signal),
+    speech: storedSpeech({
+      stored: () => stored,
+      online: () => navigator.onLine,
+      reachable,
+      speech: (text, voice, lang, signal) => apiBlob(`/books/${view.bookId}/speech`, { text, voice, lang }, signal),
+    }),
     audio: () => new Audio(),
     url: URL,
   })
@@ -52,14 +68,23 @@ function createSession(ctl: BookController, initial: SpeechView) {
     version++
     listeners.forEach((f) => f())
   }
-  // Without a connection only the voices of the device are offered.
-  const voices = (of: string): Voice[] => voicesFor(backend.voices().filter((v) => !v.server || navigator.onLine), of, navigator.language)
+  // Without a connection only the voices of the device and that of a saved narration are offered.
+  const voices = (of: string): Voice[] => {
+    const all = backend.voices().filter((v) => !v.server || navigator.onLine)
+    return voicesFor(stored ? withNarration(all, stored) : all, of, navigator.language)
+  }
   const bookLang = () => ctl.bookLang() || navigator.language
   const spokenLang = () => lang || bookLang()
   const pick = (of: string) => {
     const list = voices(of)
     const chosen = prefs.voices[short(of)]
     const found = list.find((x) => x.id === chosen)?.id
+    const saved = storedId()
+    // Without the server the saved narration is preferred to all but a chosen voice of the device.
+    if (saved && !reachable() && !(found && !found.startsWith(SERVER_VOICE)) && list.some((x) => x.id === saved)) return saved
+    // Nothing chosen: the voice that has narrated the book, if it speaks this language.
+    const narrated = saved || remote
+    if (!chosen && navigator.onLine && list.some((x) => x.id === narrated)) return narrated
     // A chosen server voice whose service does not answer is an error to show, not a reason to take another.
     if (!found && chosen?.startsWith(SERVER_VOICE) && server.down && navigator.onLine) return chosen
     return found ?? list[0]?.id
@@ -125,8 +150,28 @@ function createSession(ctl: BookController, initial: SpeechView) {
   }
   /** Within the click: lets the browser play later, when the audio is there. */
   const unlock = () => {
-    if (navigator.onLine && (!server.loaded || server.available() || server.down)) server.unlock()
+    if (!looked || stored || (navigator.onLine && (!server.loaded || server.available() || server.down))) server.unlock()
   }
+  const remoteVoice = async () => {
+    if (!navigator.onLine) return ''
+    try {
+      const { narration } = await api<NarrationState>('GET', `/books/${view.bookId}/narration`, undefined, { signal: AbortSignal.timeout(LIST_TIMEOUT) })
+      return narration ? SERVER_VOICE + narration.voice : ''
+    } catch {
+      return ''
+    }
+  }
+  let looking: Promise<void> | null = null
+  const look = () =>
+    (looking ??= openOfflineCache()
+      .then((cache) => openStored(view.bookId, cache))
+      .catch(() => null)
+      .then(async (s) => {
+        stored = s
+        if (!s) remote = await remoteVoice()
+        looked = true
+        notify()
+      }))
   let asked: Promise<void> | null = null
   const refresh = () =>
     (asked ??= server.refresh().finally(() => {
@@ -134,13 +179,14 @@ function createSession(ctl: BookController, initial: SpeechView) {
     }))
   const start = () => {
     unlock()
-    if (server.loaded || !navigator.onLine) return begin()
+    const known = () => server.loaded || !navigator.onLine
+    if (looked && known()) return begin()
     // Browsers that only speak right after a click get one now.
     if (device.available()) window.speechSynthesis.speak(new SpeechSynthesisUtterance(''))
     open = true
     waiting = true
     notify()
-    void refresh().then(() => {
+    void Promise.all([look(), known() ? null : refresh()]).then(() => {
       if (!waiting) return
       waiting = false
       begin()
@@ -214,6 +260,7 @@ function createSession(ctl: BookController, initial: SpeechView) {
       window.addEventListener('online', online)
       window.addEventListener('offline', notify)
       void refresh()
+      void look()
       return () => {
         offNav()
         offVoices()

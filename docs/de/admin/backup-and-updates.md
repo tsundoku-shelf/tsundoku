@@ -8,7 +8,7 @@
 | **`secret.key`** (im Datenordner) | Sie verschlüsselt gespeicherte Geheimnisse: Zugangsdaten von Anbietern und Download-Clients, Passkey- und TOTP-Geheimnisse. Eine Datenbank ohne ihre `secret.key` lässt sich nicht vollständig wiederherstellen: Du müsstest Schlüssel und Passwörter neu eintragen, und Passkeys und Authenticator-Apps funktionieren nicht mehr. Halte den Schlüssel in jedem Backup zusammen mit der Datenbank. |
 | **Deine Bibliotheksordner** | Die Dateien selbst. Sichere sie wie jede andere Mediensammlung. Metadaten liegen auch neben den Dateien ([NFO-Dateien](../../nfo.md), und in den Dateien verwalteter Bibliotheken mit Zurückschreiben). |
 
-`cache/` im Datenordner kannst du weglassen: Er enthält wiederherstellbare Caches (Kobo-Dateien, Comic-Seiten und vorgelesenes Audio). `originals/` und `trash/` sind Kopien von Dateien, die du vielleicht behalten willst, siehe [Originale behalten](conversion.md#originale-behalten).
+`cache/` im Datenordner kannst du weglassen: Er enthält wiederherstellbare Caches (Kobo-Dateien, Comic-Seiten und vorgelesenes Audio). `narrations/` enthält das Audio [vertonter Bücher](read-aloud.md#ganze-bücher-vertonen): Es kann groß werden und lässt sich neu erzeugen, das dauert aber Stunden. `originals/` und `trash/` sind Kopien von Dateien, die du vielleicht behalten willst, siehe [Originale behalten](conversion.md#originale-behalten).
 
 ## Ein konsistentes Backup machen
 

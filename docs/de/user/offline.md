@@ -25,6 +25,12 @@ Die Downloads laufen nacheinander. Ist das Gerät voll, stoppt der Download mit 
 
 Du kannst EPUB-, MOBI-, AZW3-, PDF-, CBZ-, CBR- und CB7-Dateien speichern. Comic-Bände können groß sein, prüfe also deinen Speicher.
 
+### Offline anhören
+
+Ist ein Buch [vertont](reading.md#vertonte-bücher), fragt **Offline speichern**, ob du das Buch mit dem Vorlesen oder nur das Buch willst, jeweils mit der Größe. Eine Stunde Audio braucht etwa 36 MB, ein Roman oft 300 bis 400 MB. Bei einem Buch, das du schon gespeichert hast, wählst du **Vorlesen dazu speichern**.
+
+Im Reader wählst du wie gewohnt **Vorlesen**. Um den Platz wieder freizugeben und das Buch zu behalten, wähle auf der Seite des Buchs **Vertont** und dann **Entfernen** neben der Größe auf diesem Gerät.
+
 ## Auf diesem Gerät
 
 Öffne das Kontomenü und wähle **Auf diesem Gerät**. Dort findest du:
@@ -38,6 +44,7 @@ Du kannst EPUB-, MOBI-, AZW3-, PDF-, CBZ-, CBR- und CB7-Dateien speichern. Comic
 | Funktioniert ohne Verbindung | Braucht eine Verbindung |
 | --- | --- |
 | Gespeicherte Bücher lesen, mit Inhalt, Suche im Buch und Seitenwechsel | In der Bibliothek stöbern, suchen und Requests |
+| Vertonte Bücher anhören, die du mit dem Vorlesen gespeichert hast | Eine Vertonung starten und alle anderen Server-Stimmen |
 | Dein Lesefortschritt, auf dem Gerät gehalten | Leser-Einstellungen ändern: Offline werden sie nicht gespeichert |
 | **Auf diesem Gerät**, um gespeicherte Bücher zu öffnen und zu entfernen | Bücher öffnen, die du nicht gespeichert hast |
 

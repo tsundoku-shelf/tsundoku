@@ -7,6 +7,7 @@ import { formatRelease, formatSize } from '../api/requests'
 import { AuthorList } from './authors/AuthorLink'
 import { PencilIcon } from './icons'
 import { OfflineButton } from './OfflineButton'
+import { NarrationButton } from './NarrationButton'
 import { useMarkRead } from './readState'
 import { ActionMenu } from './ActionMenu'
 import { HeadCard, HeadProgress } from './HeadCard'
@@ -344,7 +345,8 @@ export function BookDetail({
             <div className="head-actions">
               <ActionMenu label={t('actions.moreActions')}>
                 <ReadToggle book={book} menu />
-                <OfflineButton book={book} menu />
+                <NarrationButton key={`n${book.id}`} book={book} menu />
+                <OfflineButton key={`o${book.id}`} book={book} menu />
                 {manage && <BookManage book={book} menu />}
               </ActionMenu>
               {onEdit && (
