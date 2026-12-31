@@ -23,6 +23,7 @@ import (
 	"github.com/tsundoku-shelf/tsundoku/internal/organise"
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 	"github.com/tsundoku-shelf/tsundoku/internal/secrets"
+	"github.com/tsundoku-shelf/tsundoku/internal/speech"
 )
 
 // Deps are what the HTTP handlers need.
@@ -65,6 +66,8 @@ type Deps struct {
 	// Dictionaries serves the offline dictionaries of the reader; nil creates a service that downloads
 	// from the built-in sources.
 	Dictionaries *dictionary.Service
+	// Speech reads books aloud through the voice service; nil if none is configured.
+	Speech *speech.Service
 	// DisableKoboStoreProxy stops Kobo sync from contacting the real Kobo store.
 	DisableKoboStoreProxy bool
 	// Now replaces the clock in tests.
@@ -123,6 +126,7 @@ func New(d Deps) http.Handler {
 		d.Dictionaries = dictionary.New(context.Background(), d.DataDir, nil)
 	}
 	dict := &dictionaryAPI{svc: d.Dictionaries}
+	speak := newSpeechAPI(d.Speech, reader)
 	opds := newOPDSAPI(d.DB, reader, d.DataDir)
 
 	r := chi.NewRouter()
@@ -164,6 +168,7 @@ func New(d Deps) http.Handler {
 			reqs.routes(r)
 			reader.routes(r)
 			dict.routes(r)
+			speak.routes(r)
 			r.With(requireRole(auth.RoleAdmin)).Group(users.routes)
 		})
 

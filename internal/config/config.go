@@ -47,6 +47,12 @@ type Config struct {
 	// KoboStoreProxy lets Kobo sync pass the device's store requests on to the real Kobo store
 	// (TSUNDOKU_KOBO_STORE_PROXY, default true; "false" or "0" turns it off).
 	KoboStoreProxy bool
+	// VoiceURL (TSUNDOKU_VOICE_URL, default empty = off) is the address of the voice service that reads
+	// books aloud, e.g. "http://voice:8000". VoiceKey (TSUNDOKU_VOICE_KEY) is its token.
+	VoiceURL string
+	VoiceKey string
+	// VoiceCacheMB limits the cache of generated audio (TSUNDOKU_VOICE_CACHE_MB, default 2048).
+	VoiceCacheMB int
 	// DictionaryURLs overrides where the offline dictionaries are downloaded from, by language code
 	// (TSUNDOKU_DICTIONARY_URL_DE, TSUNDOKU_DICTIONARY_URL_EN). An http(s) URL or file:// path of a
 	// Wiktextract JSONL dump, optionally gzipped. Languages without a variable use the built-in source.
@@ -174,6 +180,24 @@ func FromEnv() (Config, error) {
 
 	if cfg.KoboStoreProxy, err = getbool("TSUNDOKU_KOBO_STORE_PROXY", true); err != nil {
 		return cfg, err
+	}
+
+	if v := strings.TrimSpace(os.Getenv("TSUNDOKU_VOICE_URL")); v != "" {
+		u, err := url.Parse(v)
+		// The value is not repeated: it could hold a password.
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" {
+			return cfg, errors.New("TSUNDOKU_VOICE_URL: want an http(s) URL like http://voice:8000 without user or query")
+		}
+		cfg.VoiceURL = v
+	}
+	cfg.VoiceKey = os.Getenv("TSUNDOKU_VOICE_KEY")
+	cfg.VoiceCacheMB = 2048
+	if v := os.Getenv("TSUNDOKU_VOICE_CACHE_MB"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 1<<30 {
+			return cfg, fmt.Errorf("TSUNDOKU_VOICE_CACHE_MB: want a number of megabytes, got %q", v)
+		}
+		cfg.VoiceCacheMB = n
 	}
 
 	if cfg.DictionaryURLs, err = languageURLs("TSUNDOKU_DICTIONARY_URL_"); err != nil {

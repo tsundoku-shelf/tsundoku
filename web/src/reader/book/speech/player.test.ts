@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import type { SpeakOptions, SpeechBackend } from './backend.ts'
 import { Player, START_TIMEOUT, type TextSource } from './player.ts'
 
-function setup(book: string[][], lazy = false) {
+const flush = () => new Promise((r) => setTimeout(r, 0))
+
+function setup(book: string[][], lazy = false, extra: Partial<SpeechBackend> = {}) {
   const spoken: { text: string; o: SpeakOptions; cancelled: boolean }[] = []
   const seen: string[] = []
   let timers: { ms: number; fn: () => void }[] = []
@@ -12,6 +14,7 @@ function setup(book: string[][], lazy = false) {
     available: () => true,
     voices: () => [],
     onVoicesChanged: () => () => {},
+    ...extra,
     speak(text, o) {
       const u = { text, o, cancelled: false }
       spoken.push(u)
@@ -130,4 +133,27 @@ test('a section that has to be loaded is not spoken after stop', async () => {
   t.player.start({ section: 0, sentence: 0 })
   await Promise.resolve()
   assert.equal(t.last().text, 'a')
+})
+
+test('the next three sentences are prepared, over section borders, and released on stop', async () => {
+  for (const lazy of [false, true]) {
+    const calls: (string[] | 'release')[] = []
+    const t = setup([['a', 'b'], [], ['c', 'd', 'e']], lazy, {
+      prepare: (texts) => void calls.push(texts),
+      release: () => void calls.push('release'),
+      startTimeout: () => 60000,
+    })
+    t.player.start({ section: 0, sentence: 0 })
+    await flush()
+    assert.deepEqual(calls, [['b', 'c', 'd']])
+    assert.equal(t.timers()[0].ms, 60000)
+    assert.ok(t.player.loading)
+    t.last().o.onStart()
+    assert.ok(!t.player.loading)
+    t.last().o.onPause!()
+    assert.equal(t.player.state, 'paused')
+    assert.equal(calls.length, 1)
+    t.player.stop()
+    assert.equal(calls.at(-1), 'release')
+  }
 })

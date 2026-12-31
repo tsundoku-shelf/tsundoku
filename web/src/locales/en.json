@@ -960,7 +960,11 @@
         "online": "Online: {{name}}",
         "close": "Stop reading aloud",
         "noVoice": "No voice for this language.",
-        "stopped": "The voice stopped."
+        "stopped": "The voice stopped.",
+        "loading": "Loading",
+        "server": "Server",
+        "device": "Device",
+        "serverFailed": "The server voice does not answer."
       }
     },
     "pdf": {

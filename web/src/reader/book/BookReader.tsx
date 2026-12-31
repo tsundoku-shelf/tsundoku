@@ -31,7 +31,7 @@ import { SearchPanel, TocContent, TocDrawer } from './Panels'
 import { BackFace, SpreadView, type LookProps } from './SpreadView'
 import { useHintSupport } from './useHints'
 import { SpeechBar } from './speech/SpeechBar'
-import { speechAvailable, useSpeech } from './speech/useSpeech'
+import { useSpeech } from './speech/useSpeech'
 import { bookCss, hintColor, hintInset, MARGINS, MEASURE, PHONE_MARGINS, deskOf, isDark, paperOf, withInk } from './style'
 import './book.css'
 
@@ -253,7 +253,14 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
 
   // ---- reading aloud ----
   const speechBar = useRef<HTMLDivElement>(null)
-  const speech = useSpeech(ctl, { paged, turn: () => turner.current?.turn(1), floor: () => speechBar.current?.getBoundingClientRect().top })
+  const speech = useSpeech(ctl, {
+    bookId: book.id,
+    title: book.title,
+    author: book.authors.map((a) => a.name).join(', '),
+    paged,
+    turn: () => turner.current?.turn(1),
+    floor: () => speechBar.current?.getBoundingClientRect().top,
+  })
 
   // ---- chrome ----
   const toggleChrome = useCallback(() => {
@@ -355,7 +362,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
         break
       case 'r':
       case 'R':
-        if (!speechAvailable) return
+        if (!speech.available) return
         if (!e.repeat) speech.toggle()
         break
       case 'n':
@@ -618,7 +625,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
             {!phone && <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.search.title')} aria-haspopup="dialog" aria-expanded={search} data-on={search} onClick={() => { setSearch((v) => !v); setPanel(false); setDrawer(false) }}>
               <IconSearch />
             </button>}
-            {!phone && speechAvailable && (
+            {!phone && speech.available && (
               <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.speech.title')} title={t('reader.book.speech.title')} aria-pressed={speech.open} onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); if (speech.open) speech.close(); else speech.start() }}>
                 <IconSpeak />
               </button>
@@ -662,7 +669,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
                   ))}
                 </div>
               </div>
-              <div className="bk-toolbar" data-count={speechAvailable ? 4 : 3}>
+              <div className="bk-toolbar" data-count={speech.available ? 4 : 3}>
                 <button type="button" onClick={() => { setDrawer(true); setChrome(false) }}>
                   <IconList />
                   <span>{t('reader.book.toc.title')}</span>
@@ -675,7 +682,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
                   <IconSliders />
                   <span>{t('reader.book.display')}</span>
                 </button>
-                {speechAvailable && (
+                {speech.available && (
                   <button type="button" aria-pressed={speech.open} onClick={() => { if (speech.open) speech.close(); else speech.start(); setChrome(false) }}>
                     <IconSpeak />
                     <span>{t('reader.book.speech.title')}</span>

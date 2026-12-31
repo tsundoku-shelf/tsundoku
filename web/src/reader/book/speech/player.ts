@@ -5,6 +5,9 @@ export type Pos = { section: number; sentence: number }
 export type PlayerState = 'idle' | 'playing' | 'paused' | 'error'
 export type PlayerError = 'noVoice' | 'stopped'
 
+/** How many sentences are prepared ahead. */
+export const AHEAD = 3
+
 export type TextSource = {
   /** At once where possible: the first sentence has to be spoken within the click that asked for it. */
   sentences(section: number): readonly { text: string; lang: string }[] | Promise<readonly { text: string; lang: string }[]>
@@ -29,6 +32,8 @@ export class Player {
   state: PlayerState = 'idle'
   error: PlayerError | null = null
   pos: Pos | null = null
+  /** The sentence was asked for and has not begun yet. */
+  loading = false
   private backend: SpeechBackend
   private source: TextSource
   private o: PlayerOptions
@@ -70,6 +75,7 @@ export class Player {
 
   stop() {
     this.halt()
+    this.backend.release?.()
     this.pos = null
     this.set('idle')
   }
@@ -82,6 +88,7 @@ export class Player {
 
   private halt() {
     this.run++
+    this.loading = false
     this.clearTimer()
     const cancel = this.cancel
     this.cancel = null
@@ -134,15 +141,23 @@ export class Player {
     if (!speak || run !== this.run) return
     const current = () => run === this.run
     const started = () => {
-      if (current()) this.clearTimer()
+      if (!current()) return
+      this.clearTimer()
+      if (this.loading) {
+        this.loading = false
+        this.o.onChange()
+      }
     }
+    const voice = this.o.voice(sentence.lang)
     this.timer = (this.o.setTimeout ?? setTimeout)(() => {
       if (current()) this.fail('stopped')
-    }, START_TIMEOUT)
+    }, this.backend.startTimeout?.(voice) ?? START_TIMEOUT)
+    this.loading = true
+    this.o.onChange()
     try {
       this.cancel = this.backend.speak(sentence.text, {
         lang: sentence.lang,
-        voice: this.o.voice(sentence.lang),
+        voice,
         rate: this.o.rate(),
         onStart: started,
         onBoundary: (char) => {
@@ -159,9 +174,39 @@ export class Player {
         onError: (code) => {
           if (current()) this.fail(code === 'language-unavailable' || code === 'voice-unavailable' ? 'noVoice' : 'stopped')
         },
+        onPause: () => {
+          if (current()) this.pause()
+        },
       })
     } catch {
       this.fail('stopped')
+      return
     }
+    if (current()) this.ahead(run, pos, sentence.lang, voice)
+  }
+
+  /** Has the next sentences of the same language prepared, also those of the following sections. */
+  private ahead(run: number, pos: Pos, lang: string, voice: string | undefined) {
+    if (!this.backend.prepare) return
+    const texts: string[] = []
+    const give = () => {
+      if (run === this.run) this.backend.prepare?.(texts, { lang, voice })
+    }
+    const walk = (section: number, from: number) => {
+      const take = (list: readonly { text: string; lang: string }[]) => {
+        if (run !== this.run) return
+        for (let i = from; i < list.length && texts.length < AHEAD; i++) {
+          if (list[i].lang !== lang) return give()
+          texts.push(list[i].text)
+        }
+        const next = texts.length < AHEAD ? this.source.adjacent(section, 1) : null
+        if (next === null) give()
+        else walk(next, 0)
+      }
+      const list = this.source.sentences(section)
+      if ('then' in list) list.then(take, give)
+      else take(list)
+    }
+    walk(pos.section, pos.sentence + 1)
   }
 }

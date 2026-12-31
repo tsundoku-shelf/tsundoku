@@ -58,6 +58,7 @@
 - Paper colours, fonts, margins and spacing, kept per user
 - Single page, double page spreads, right-to-left and webtoon scroll
 - Offline dictionary and word hints, German and English ([dictionary](docs/dictionary.md))
+- Books read aloud by your device, or by natural voices on your own server ([read aloud](docs/admin/read-aloud.md))
 - Reading progress per user and per book
 
 **Metadata and conversion**
@@ -222,6 +223,7 @@ Tsundoku is configured through environment variables:
 | `TSUNDOKU_DICTIONARY_URL_DE`, `TSUNDOKU_DICTIONARY_URL_EN` | kaikki.org dumps | where the offline dictionaries for the reader are downloaded from (http(s) or `file://`; [details](docs/dictionary.md)) |
 | `TSUNDOKU_WORDFREQ_URL_DE`, `TSUNDOKU_WORDFREQ_URL_EN` | wordfreq `large_*.msgpack.gz` on GitHub | where the word frequency lists for the reader's word hints are downloaded from while installing a dictionary (http(s) or `file://`; [details](docs/dictionary.md)) |
 | `TSUNDOKU_HINTS_URL_DE`, `TSUNDOKU_HINTS_URL_EN` | `hints-*.jsonl.gz` of tsundoku-dictionaries on GitHub | where the word hint annotations (level and short explanation per word sense) are downloaded from while installing a dictionary (http(s) or `file://`; [details](docs/dictionary.md)) |
+| `TSUNDOKU_VOICE_URL`, `TSUNDOKU_VOICE_KEY`, `TSUNDOKU_VOICE_CACHE_MB` | (off), (none), `2048` | optional voice service for reading aloud and the size of its audio cache ([details](docs/admin/read-aloud.md)) |
 | `TSUNDOKU_OIDC_*` | (none) | single sign-on, see [authentication](docs/authentication.md#single-sign-on-openid-connect) |
 | `TSUNDOKU_TRUSTED_PROXIES` | (none) | reverse proxies allowed to set `X-Forwarded-For`, e.g. `172.16.0.0/12` ([why](docs/authentication.md#behind-a-reverse-proxy)) |
 
@@ -267,7 +269,7 @@ your files and are backed up like any other media; metadata is also stored next 
 
 - [Library and shelves](docs/library.md), [phone layout](docs/phone-layout.md), [themes](docs/themes.md)
 - [Scanning](docs/scanning.md), [search](docs/search.md), [NFO files](docs/nfo.md)
-- [Reader](docs/reader.md), [dictionary](docs/dictionary.md), [offline](docs/offline.md)
+- [Reader](docs/reader.md), [read aloud](docs/speech.md), [dictionary](docs/dictionary.md), [offline](docs/offline.md)
 - [Metadata](docs/metadata.md), [conversion](docs/conversion.md), [requests](docs/requests.md)
 - [Kobo](docs/kobo.md), [OPDS](docs/opds.md), [authentication](docs/authentication.md)
 - [Changelog](CHANGELOG.md)

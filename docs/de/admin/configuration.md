@@ -37,6 +37,16 @@ Siehe [Konvertierung und Benennung](conversion.md).
 |---|---|---|
 | `TSUNDOKU_KOBO_STORE_PROXY` | `true` | Store-Anfragen eines Kobo-E-Readers an den echten Kobo-Store weiterreichen. `false` oder `0` heißt: Tsundoku kontaktiert Kobo nie. Siehe [Geräte](devices.md). |
 
+## Vorlesen
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `TSUNDOKU_VOICE_URL` | keine (aus) | Adresse des optionalen Sprachdienstes, zum Beispiel `http://voice:8000`. |
+| `TSUNDOKU_VOICE_KEY` | keine | Token des Sprachdienstes (dessen `VOICE_API_KEY`). |
+| `TSUNDOKU_VOICE_CACHE_MB` | `2048` | Größengrenze des gespeicherten Audios in MB. `0` speichert nichts. |
+
+Siehe [Vorlesen mit Server-Stimmen](read-aloud.md).
+
 ## Wörterbücher im Reader
 
 Nur nötig, wenn du die Wörterbuchdateien selbst bereitstellst, etwa für einen Server ohne Internet. Die Sprachen sind `DE` und `EN`.

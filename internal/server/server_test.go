@@ -51,6 +51,12 @@ func (ts *testServer) dist() fstest.MapFS {
 
 func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	t.Helper()
+	return newTestServerWith(t, nil, proxies...)
+}
+
+// newTestServerWith lets opts change the dependencies.
+func newTestServerWith(t *testing.T, opts []func(*Deps), proxies ...netip.Prefix) *testServer {
+	t.Helper()
 	data := t.TempDir()
 	conn, err := db.Open(data)
 	if err != nil {
@@ -74,13 +80,17 @@ func newTestServer(t *testing.T, proxies ...netip.Prefix) *testServer {
 	dicts.SetFrequencyURLs(map[string]string{"de": "file://" + freqAbs, "en": "file://" + freqAbs})
 	annAbs, _ := filepath.Abs("../dictionary/testdata/hints_none.jsonl")
 	dicts.SetAnnotationURLs(map[string]string{"de": "file://" + annAbs, "en": "file://" + annAbs})
-	ts.h = New(Deps{
+	deps := Deps{
 		DB: conn, Dist: fstest.MapFS{"index.html": {Data: []byte("<html>tsundoku</html>")}},
 		Scans: scans, Metadata: meta, DataDir: data, Setup: setup, TrustedProxies: proxies, Box: box,
 		Now:   func() time.Time { return ts.now },
 		Guard: guard, Downloads: ts.dl, Dictionaries: dicts,
 		DisableKoboStoreProxy: true, // keeps tests off the network; TestKoboStoreProxy uses a fake store
-	})
+	}
+	for _, opt := range opts {
+		opt(&deps)
+	}
+	ts.h = New(deps)
 	return ts
 }
 

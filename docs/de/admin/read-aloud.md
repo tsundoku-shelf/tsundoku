@@ -1,0 +1,119 @@
+# Vorlesen mit Server-Stimmen
+
+Mit den Stimmen ihres Geräts können sich Nutzer ohne jede Einrichtung Bücher vorlesen lassen (siehe
+[Vorlesen](../user/reading.md#vorlesen)). Klingen die zu mechanisch, lass neben Tsundoku den Sprachdienst laufen: einen
+zweiten, optionalen Container, der mit einem offenen Modell auf deiner eigenen Maschine spricht. Ein Cloud-Dienst ist
+nicht beteiligt. Der Text eines Buchs geht von Tsundoku an diesen Container und sonst nirgendwohin.
+
+**Gib seinen Port nicht ins Internet frei** (ein `ports:`-Eintrag ist nicht nötig): Nur Tsundoku spricht mit ihm.
+
+## Welches Image
+
+| Image | Stimmen | Braucht |
+|---|---|---|
+| `ghcr.io/tsundoku-shelf/tsundoku-voice:latest` | Pocket TTS | eine CPU, `amd64` oder `arm64` |
+| `ghcr.io/tsundoku-shelf/tsundoku-voice:latest-cuda` | VoxCPM2 | eine NVIDIA-Grafikkarte, `amd64` |
+
+Die Tags entsprechen denen von Tsundoku: `latest`, die Version und `edge`.
+
+Gemessen auf 4 Kernen eines Xeon mit 2,1 GHz ohne Grafikkarte:
+
+| Modell | Rechenzeit für eine Stunde Audio | Arbeitsspeicher |
+|---|---|---|
+| Pocket TTS, klein (Standard) | etwa 28 Minuten | etwa 1,4 GB |
+| Pocket TTS, groß (`VOICE_POCKET_SIZE: large`) | etwa 85 Minuten | etwa 3,3 GB |
+| VoxCPM2 | etwa 9 Stunden, ohne Grafikkarte also unbrauchbar | etwa 8 GB Grafikspeicher auf einer Grafikkarte, laut Hersteller |
+
+Das kleine Pocket ist schneller als das Zuhören und liest auf so einer Maschine ohne Pausen. Das große klingt besser,
+ist dort aber langsamer als das Zuhören: Rechne mit Pausen zwischen den Sätzen. Jede benutzte Sprache braucht ihren
+eigenen Speicher; höchstens zwei sind geladen. Ein erzeugter Satz bleibt gespeichert, ihn erneut zu hören kostet
+nichts. Hören mehrere gleichzeitig, teilen sie sich das eine Modell.
+
+## Mit CPU
+
+Füge den Dienst deiner `docker-compose.yml` hinzu und sag Tsundoku, wo er ist:
+
+```yaml
+services:
+  tsundoku:
+    # ... wie bisher
+    environment:
+      TSUNDOKU_VOICE_URL: http://voice:8000
+      TSUNDOKU_VOICE_KEY: eine-lange-zufaellige-zeichenfolge
+
+  voice:
+    image: ghcr.io/tsundoku-shelf/tsundoku-voice:latest
+    environment:
+      VOICE_API_KEY: eine-lange-zufaellige-zeichenfolge # dieselbe
+      VOICE_PRELOAD: de                                 # deine Hauptsprache: gleich nach dem Start bereit
+      # VOICE_POCKET_SIZE: large
+    volumes:
+      - voice-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  voice-data:
+```
+
+## Mit NVIDIA-Grafikkarte
+
+Der Host braucht den Treiber und das
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+
+```yaml
+services:
+  tsundoku:
+    # ... wie bisher
+    environment:
+      TSUNDOKU_VOICE_URL: http://voice:8000
+      TSUNDOKU_VOICE_KEY: eine-lange-zufaellige-zeichenfolge
+
+  voice:
+    image: ghcr.io/tsundoku-shelf/tsundoku-voice:latest-cuda
+    environment:
+      VOICE_API_KEY: eine-lange-zufaellige-zeichenfolge
+    volumes:
+      - voice-data:/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  voice-data:
+```
+
+## Erster Start
+
+Die Modelle stecken nicht im Image. Der Dienst lädt sie von Hugging Face in sein Volume: beim kleinen Pocket etwa
+220 MB je Sprache, beim großen etwa 700 MB, bei VoxCPM2 etwa 5 GB. Bis das erledigt ist, kann der erste Satz
+fehlschlagen; versuch es erneut. `docker compose logs voice` zeigt, was er gerade tut. Ein Ordner des Hosts statt des
+Volumes muss für Benutzer 1000 beschreibbar sein.
+
+Im Reader stehen die Stimmen des Servers nun oben unter **Server** und werden benutzt, solange niemand eine andere
+wählt.
+
+## Einstellungen in Tsundoku
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `TSUNDOKU_VOICE_URL` | keine (aus) | Adresse des Sprachdienstes. |
+| `TSUNDOKU_VOICE_KEY` | keine | Sein Token, dort `VOICE_API_KEY`. |
+| `TSUNDOKU_VOICE_CACHE_MB` | `2048` | Größengrenze für das gespeicherte Audio in `<data>/cache/speech`. |
+
+Alle Einstellungen des Dienstes und beide Schnittstellen stehen in der [Referenz](../../speech.md) (auf Englisch).
+
+## Lizenzen der Stimmen
+
+- Pocket TTS: Die Modellgewichte stammen von [Kyutai](https://kyutai.org/) und stehen unter
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Gibst du das Audio weiter, nenne sie. Die Lizenzen der
+  einzelnen Stimmen stehen unter [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices).
+- VoxCPM2 von OpenBMB: Apache-2.0.

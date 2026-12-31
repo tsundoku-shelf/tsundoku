@@ -26,3 +26,5 @@ Thumbs.db
 *.log
 coverage*
 docker-compose*.yml
+# The voice service is its own image (voice/Dockerfile).
+voice

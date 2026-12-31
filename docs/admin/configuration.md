@@ -37,6 +37,16 @@ See [Conversion and naming](conversion.md).
 |---|---|---|
 | `TSUNDOKU_KOBO_STORE_PROXY` | `true` | Pass a Kobo e-reader's store requests on to the real Kobo store. `false` or `0` means Tsundoku never contacts Kobo. See [Devices](devices.md). |
 
+## Read aloud
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TSUNDOKU_VOICE_URL` | none (off) | Address of the optional voice service, for example `http://voice:8000`. |
+| `TSUNDOKU_VOICE_KEY` | none | Token of the voice service (its `VOICE_API_KEY`). |
+| `TSUNDOKU_VOICE_CACHE_MB` | `2048` | Size limit of the cached audio in MB. `0` keeps nothing. |
+
+See [Read aloud with server voices](read-aloud.md).
+
 ## Reader dictionaries
 
 Only needed if you host the dictionary files yourself, for example for an offline server. The languages are `DE` and `EN`.

@@ -45,6 +45,15 @@ These are not part of the repository or the image. An administrator downloads th
 - Word frequency lists from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer (the `large` lists), data licensed under **CC BY-SA 4.0**.
 - Word hint annotations (a difficulty level and a short explanation per word sense) from [tsundoku-dictionaries](https://github.com/tsundoku-shelf/tsundoku-dictionaries), licensed under **CC BY-SA 4.0**. They were precomputed once with language models (Claude Haiku and Claude Sonnet) from Wiktionary glosses.
 
+## Voice models
+
+Not part of the repository or of the images. The optional voice service ([`voice/`](voice)) downloads them from Hugging Face when it first runs:
+
+- **Pocket TTS** model weights and voices by [Kyutai](https://kyutai.org/) ([pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning)), licensed under **CC BY 4.0**, used unchanged. The licences of the single voices are listed at [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices). The `pocket-tts` code is MIT.
+- **VoxCPM2** by [OpenBMB](https://github.com/OpenBMB/VoxCPM) (model and code), **Apache-2.0**.
+
+The voice images contain Python packages from `voice/requirements*.txt`, among them PyTorch (BSD-3-Clause) and libsndfile (LGPL-2.1, inside the `soundfile` package); the CUDA image also NVIDIA's CUDA libraries under NVIDIA's licence.
+
 ## External programs
 
 The Docker image installs Calibre (GPL-3.0), p7zip, unar and MuPDF tools (AGPL-3.0) from Debian. They run as separate programs and are not linked into Tsundoku. Each keeps its own licence.

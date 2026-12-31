@@ -2,6 +2,7 @@
 import { useLayoutEffect, type MouseEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconClose, IconPause, IconPlay, IconSkip } from '../../icons'
+import type { Voice } from './backend'
 import { RATES } from './prefs'
 import type { Speech } from './useSpeech'
 
@@ -15,6 +16,13 @@ export function SpeechBar({ speech, chrome, ref }: { speech: Speech; chrome: boo
   const { t, i18n } = useTranslation()
   const number = new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const playing = speech.state === 'playing'
+  const loading = playing && speech.loading
+  const playLabel = t(loading ? 'reader.book.speech.loading' : playing ? 'reader.book.speech.pause' : 'reader.book.speech.play')
+  const { voices, voice } = speech
+  const server = voices.filter((v) => v.server)
+  const device = voices.filter((v) => !v.server)
+  // In front: a narrow bar cuts the end of the name off.
+  const option = (v: Voice) => <option key={v.id} value={v.id}>{v.local || v.server ? v.name : t('reader.book.speech.online', { name: v.name })}</option>
 
   // While the reader's bars are shown, the controls stand above the bottom one.
   useLayoutEffect(() => {
@@ -36,7 +44,7 @@ export function SpeechBar({ speech, chrome, ref }: { speech: Speech; chrome: boo
     <div ref={ref} className="bk-speech" data-chrome={chrome} role="region" aria-label={t('reader.book.speech.title')}>
       {speech.error && (
         <div className="bk-speech-error" role="alert">
-          <span>{t(speech.error === 'noVoice' ? 'reader.book.speech.noVoice' : 'reader.book.speech.stopped')}</span>
+          <span>{t(speech.error === 'noVoice' ? 'reader.book.speech.noVoice' : speech.error === 'server' ? 'reader.book.speech.serverFailed' : 'reader.book.speech.stopped')}</span>
           <button type="button" className="btn sm" onClick={run(speech.retry)}>{t('actions.retry')}</button>
         </div>
       )}
@@ -44,8 +52,8 @@ export function SpeechBar({ speech, chrome, ref }: { speech: Speech; chrome: boo
         <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.speech.previous')} title={t('reader.book.speech.previous')} onClick={run(() => speech.skip(-1))}>
           <IconSkip />
         </button>
-        <button type="button" className="btn icon rd-ib" aria-label={t(playing ? 'reader.book.speech.pause' : 'reader.book.speech.play')} title={t(playing ? 'reader.book.speech.pause' : 'reader.book.speech.play')} onClick={run(speech.toggle)}>
-          {playing ? <IconPause /> : <IconPlay />}
+        <button type="button" className="btn icon rd-ib" aria-label={playLabel} title={playLabel} aria-busy={loading} onClick={run(speech.toggle)}>
+          {loading ? <span className="bk-speech-wait" /> : playing ? <IconPause /> : <IconPlay />}
         </button>
         <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.speech.next')} title={t('reader.book.speech.next')} onClick={run(() => speech.skip(1))}>
           <IconSkip style={{ rotate: '180deg' }} />
@@ -55,12 +63,18 @@ export function SpeechBar({ speech, chrome, ref }: { speech: Speech; chrome: boo
             <option key={r} value={r}>{`${number.format(r)}×`}</option>
           ))}
         </select>
-        <select className="bk-speech-voice" aria-label={t('reader.book.speech.voice')} value={speech.voice} onChange={(e) => speech.setVoice(e.target.value)}>
-          {speech.voices.length === 0 && <option value="">{t('reader.book.speech.deviceVoice')}</option>}
-          {speech.voices.map((v) => (
-            // In front: a narrow bar cuts the end of the name off.
-            <option key={v.id} value={v.id}>{v.local ? v.name : t('reader.book.speech.online', { name: v.name })}</option>
-          ))}
+        <select className="bk-speech-voice" aria-label={t('reader.book.speech.voice')} value={voice} onChange={(e) => speech.setVoice(e.target.value)}>
+          {voices.length === 0 && !voice && <option value="">{t('reader.book.speech.deviceVoice')}</option>}
+          {/* A chosen server voice that is not offered now. */}
+          {voice && !voices.some((v) => v.id === voice) && <option value={voice}>{t('reader.book.speech.server')}</option>}
+          {server.length > 0 ? (
+            <>
+              <optgroup label={t('reader.book.speech.server')}>{server.map(option)}</optgroup>
+              {device.length > 0 && <optgroup label={t('reader.book.speech.device')}>{device.map(option)}</optgroup>}
+            </>
+          ) : (
+            device.map(option)
+          )}
         </select>
         <button type="button" className="btn icon rd-ib" aria-label={t('reader.book.speech.close')} title={t('reader.book.speech.close')} onClick={speech.close}>
           <IconClose />

@@ -1,0 +1,92 @@
+"""Pocket TTS by Kyutai, on the CPU."""
+
+import logging
+import threading
+from collections import OrderedDict
+from importlib.metadata import version
+
+import numpy as np
+
+from ..config import Config
+from . import Cancelled, Voice
+
+log = logging.getLogger(__name__)
+
+MAX_LOADED = 2  # language models kept in memory; each takes more than a gigabyte
+
+# Language code -> names of the small and the large model in pocket_tts/config.
+MODELS = {
+    "de": ("german", "german_24l"),
+    "en": ("english", "english_2026-09_24l"),
+    "fr": ("french", "french_24l"),
+    "es": ("spanish", "spanish_24l"),
+    "it": ("italian", "italian_24l"),
+    "pt": ("portuguese", "portuguese_24l"),
+    "nl": ("dutch", "dutch_24l"),
+}
+
+# The catalogue voices of each language, the default one first.
+VOICES = {
+    "de": ["juergen", "vera"],
+    "en": [
+        "alba", "anna", "azelma", "bill_boerst", "caro_davy", "charles", "cosette", "eponine", "eve", "fantine",
+        "george", "jane", "javert", "jean", "marius", "mary", "michael", "paul", "peter_yearsley", "stuart_bell", "vera",
+    ],
+    "fr": ["estelle"],
+    "es": ["lola"],
+    "it": ["giovanni"],
+    "pt": ["rafael"],
+    "nl": ["daan"],
+}
+
+NAMES = {"juergen": "Jürgen", "eponine": "Éponine"}
+
+
+class PocketEngine:
+    name = "pocket"
+
+    def __init__(self, cfg: Config):
+        self.large = cfg.pocket_size == "large"
+        self.preload = [lang for lang in cfg.preload if lang in MODELS]
+        self.model = f"pocket-tts-{version('pocket-tts')}-{cfg.pocket_size}"
+        # Language -> (model, {voice -> state}), the least recently used first.
+        self.loaded: OrderedDict = OrderedDict()
+
+    def voices(self) -> list[Voice]:
+        langs: dict[str, list[str]] = {}
+        for lang, ids in VOICES.items():
+            for voice in ids:
+                langs.setdefault(voice, []).append(lang)
+        ordered = dict.fromkeys(v for ids in VOICES.values() for v in ids)
+        return [Voice(v, NAMES.get(v, v.replace("_", " ").title()), tuple(langs[v])) for v in ordered]
+
+    def prepare(self) -> None:
+        for lang in self.preload[:MAX_LOADED]:
+            model, states = self._load(lang)
+            self._state(model, states, VOICES[lang][0])
+
+    def _load(self, lang: str):
+        if lang in self.loaded:
+            self.loaded.move_to_end(lang)
+            return self.loaded[lang]
+        from pocket_tts import TTSModel
+
+        while len(self.loaded) >= MAX_LOADED:
+            self.loaded.popitem(last=False)
+        name = MODELS[lang][self.large]
+        log.info("loading model %s", name)
+        # Falls back to the ungated weights without voice cloning.
+        self.loaded[lang] = (TTSModel.load_model(language=name), {})
+        return self.loaded[lang]
+
+    def _state(self, model, states, voice: str):
+        if voice not in states:
+            states[voice] = model.get_state_for_audio_prompt(voice)
+        return states[voice]
+
+    def synthesize(self, text: str, voice: str, lang: str, stop: threading.Event) -> tuple[np.ndarray, int]:
+        model, states = self._load(lang)
+        chunks = list(model.generate_audio_stream(self._state(model, states, voice), text, stop=stop))
+        if stop.is_set():
+            raise Cancelled()
+        return np.concatenate([c.numpy() for c in chunks]), model.sample_rate
