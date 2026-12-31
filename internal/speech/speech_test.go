@@ -112,7 +112,7 @@ func TestBackground(t *testing.T) {
 	var calls atomic.Int32
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		var body map[string]string
+		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		switch body["input"] {
 		case "refused":
@@ -133,8 +133,8 @@ func TestBackground(t *testing.T) {
 
 	// Background audio does not go into the cache.
 	for range 2 {
-		if _, cached, err := s.SpeakBackground(ctx, info, "low", "de", "Hallo"); err != nil || cached {
-			t.Fatalf("background: %v %v", cached, err)
+		if _, err := s.SpeakBackground(ctx, "low", "de", "Hallo"); err != nil {
+			t.Fatalf("background: %v", err)
 		}
 	}
 	if calls.Load() != 2 || s.Listening() {
@@ -144,15 +144,17 @@ func TestBackground(t *testing.T) {
 	if _, err := s.Speak(ctx, info, "low", "de", "Hallo"); err != nil {
 		t.Fatal(err)
 	}
-	if _, cached, err := s.SpeakBackground(ctx, info, "low", "de", "Hallo"); err != nil || !cached {
-		t.Errorf("from the cache: %v %v", cached, err)
-	}
-	if _, _, err := s.SpeakBackground(ctx, info, "low", "de", "Neu"); !errors.Is(err, ErrPreempted) {
+	if _, err := s.SpeakBackground(ctx, "low", "de", "Neu"); !errors.Is(err, ErrPreempted) {
 		t.Errorf("while listening: %v", err)
 	}
 	start := time.Now()
 	if err := s.WaitQuiet(ctx); err != nil || time.Since(start) < 30*time.Millisecond {
 		t.Errorf("waited %v, %v", time.Since(start), err)
+	}
+	// Live audio is unchecked: the background generates its own.
+	before := calls.Load()
+	if _, err := s.SpeakBackground(ctx, "low", "de", "Hallo"); err != nil || calls.Load() != before+1 {
+		t.Errorf("cached live audio: %v", err)
 	}
 	if _, err := s.Speak(ctx, info, "low", "de", "Hallo"); err != nil || s.Listening() {
 		t.Errorf("a cache hit counts as live: %v", err)
@@ -166,12 +168,38 @@ func TestBackground(t *testing.T) {
 	}
 	// Kinds of failure; all of them are "unavailable" for live callers.
 	for text, want := range map[string]error{"refused": ErrRefused, "gone": ErrUnknownVoice, "locked": ErrUnavailable} {
-		_, _, err := s.SpeakBackground(ctx, info, "low", "de", text)
+		_, err := s.SpeakBackground(ctx, "low", "de", text)
 		if !errors.Is(err, want) || !errors.Is(err, ErrUnavailable) {
 			t.Errorf("%s: %v", text, err)
 		}
 		if want == ErrUnavailable && (errors.Is(err, ErrRefused) || errors.Is(err, ErrUnknownVoice)) {
 			t.Errorf("%s: %v", text, err)
 		}
+	}
+}
+
+func TestCareful(t *testing.T) {
+	bodies := make(chan map[string]any, 2)
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies <- body
+		w.Header().Set("Content-Type", "audio/mpeg")
+		_, _ = w.Write([]byte("mp3"))
+	}))
+	defer fake.Close()
+	s := New(fake.URL, "", t.TempDir(), 1<<20)
+	ctx := context.Background()
+	if _, err := s.SpeakBackground(ctx, "low", "de", "Hallo"); err != nil {
+		t.Fatal(err)
+	}
+	if body := <-bodies; body["careful"] != true {
+		t.Errorf("background: %v", body)
+	}
+	if _, err := s.Speak(ctx, info, "low", "de", "Hallo"); err != nil {
+		t.Fatal(err)
+	}
+	if body := <-bodies; body["careful"] != nil {
+		t.Errorf("live: %v", body)
 	}
 }

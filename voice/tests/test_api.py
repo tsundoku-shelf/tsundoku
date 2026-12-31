@@ -52,6 +52,8 @@ def test_speech_is_mono_mp3():
         ({"voice": "low", "input": "  ... "}, 400),
         ({"voice": "low"}, 400),
         ({"voice": "low", "input": 5}, 400),
+        ({"voice": "low", "input": "Hallo", "careful": "yes"}, 400),
+        ({"voice": "low", "input": "Hallo", "careful": None}, 400),
         ([1], 400),
         ({"voice": "nobody", "input": "Hallo"}, 404),
         ({"voice": "low", "input": "Hallo", "language": "fr"}, 400),
@@ -62,6 +64,20 @@ def test_bad_requests(body, status):
     with client() as c:
         r = c.post("/v1/audio/speech", json=body)
         assert r.status_code == status and r.json()["error"]["message"]
+
+
+def test_careful_reaches_the_engine():
+    seen = []
+
+    class Watching(FakeEngine):
+        def synthesize(self, text, voice, lang, stop, careful=False):
+            seen.append(careful)
+            return super().synthesize(text, voice, lang, stop)
+
+    with TestClient(create_app(Config(engine="fake"), Watching())) as c:
+        for body in ({}, {"careful": False}, {"careful": True}):
+            assert speak(c, **body).status_code == 200
+    assert seen == [False, False, True]
 
 
 def test_token():
@@ -75,7 +91,7 @@ def test_token():
 
 def test_failures_do_not_log_the_text(caplog):
     class Broken(FakeEngine):
-        def synthesize(self, text, voice, lang, stop):
+        def synthesize(self, text, voice, lang, stop, careful=False):
             raise RuntimeError(text)
 
     caplog.set_level(logging.DEBUG)
@@ -123,7 +139,7 @@ def test_a_client_that_leaves_stops_the_generation():
     stopped = threading.Event()
 
     class Slow(FakeEngine):
-        def synthesize(self, text, voice, lang, stop):
+        def synthesize(self, text, voice, lang, stop, careful=False):
             if stop.wait(10):
                 stopped.set()
                 raise Cancelled()
@@ -165,6 +181,9 @@ def test_config():
     assert Config.from_env({"VOICE_PRELOAD": "de, EN"}).preload == ("de", "en")
     with pytest.raises(ValueError):
         Config.from_env({"VOICE_ENGINE": "cloud"})
+    assert Config.from_env({}).acting and not Config.from_env({"VOICE_ACTING": "off"}).acting
+    with pytest.raises(ValueError):
+        Config.from_env({"VOICE_ACTING": "yes"})
 
 
 def test_pocket_voices():
@@ -174,3 +193,11 @@ def test_pocket_voices():
     voices = PocketEngine(Config()).voices()
     assert [v.id for v in voices if "de" in v.langs] == ["juergen", "vera"]
     assert set(MODELS) == set(VOICES)
+
+
+def test_pocket_model_name_tells_acting_apart():
+    pytest.importorskip("pocket_tts")
+    from tsundoku_voice.engines.pocket import PocketEngine
+
+    on, off = PocketEngine(Config()), PocketEngine(Config(acting=False))
+    assert on.model != off.model and on.recogniser and off.recogniser is None

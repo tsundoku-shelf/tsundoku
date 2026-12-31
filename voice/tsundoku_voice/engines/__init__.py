@@ -30,9 +30,12 @@ class Engine(Protocol):
     def prepare(self) -> None:
         """Downloads and loads what is wanted at start."""
 
-    def synthesize(self, text: str, voice: str, lang: str, stop: threading.Event) -> tuple[np.ndarray, int]:
+    def synthesize(
+        self, text: str, voice: str, lang: str, stop: threading.Event, careful: bool = False
+    ) -> tuple[np.ndarray, int]:
         """Mono samples and their rate. Called by one thread at a time. Once `stop` is set, an engine that
-        can breaks off and raises Cancelled."""
+        can breaks off and raises Cancelled. `careful`: nobody waits, so an engine that can checks the
+        result and tries again."""
 
 
 def create(cfg: Config) -> Engine:

@@ -19,7 +19,9 @@ class FakeEngine:
     def prepare(self) -> None:
         pass
 
-    def synthesize(self, text: str, voice: str, lang: str, stop: threading.Event) -> tuple[np.ndarray, int]:
+    def synthesize(
+        self, text: str, voice: str, lang: str, stop: threading.Event, careful: bool = False
+    ) -> tuple[np.ndarray, int]:
         # Longer text, longer tone, like speech.
         seconds = min(max(len(text) * 0.06, 0.3), 15)
         t = np.arange(int(seconds * RATE), dtype=np.float32) / RATE

@@ -49,11 +49,11 @@ Bücher (EPUB, MOBI, AZW3) kann dir eine Stimme deines Geräts oder deines Serve
 
 Eine kleine Leiste unten hat **Vorheriger Satz**, Abspielen und Pause, **Nächster Satz**, das Tempo (0,7× bis 2,0×), die Stimme und einen Knopf zum Beenden. `R` pausiert und setzt fort. Nach einer Pause wird der Satz wieder von vorn gesprochen. Blätterst oder springst du währenddessen selbst, geht es auf der neuen Seite weiter. Ein Wort nachschlagen, eine Notiz schreiben oder Inhalt, Suche oder Einstellungen öffnen pausiert das Vorlesen; mit Abspielen geht es weiter. Der Bildschirm bleibt solange an.
 
-Tempo und Stimme merkt sich jedes Gerät für sich. Aufgelistet werden nur Stimmen für die Sprache des Buchs.
+Tempo und Stimme merkt sich jedes Gerät für sich. Aufgelistet werden nur Stimmen für die Sprache des Buchs. Nennt dein Gerät dafür keine, der Server aber schon, lässt **Gerätestimme** das Gerät selbst eine wählen. Ein Kapitel, das im Buch fälschlich als andere Sprache markiert ist, wird trotzdem in der Sprache des Buchs gelesen.
 
 ### Server-Stimmen
 
-Hat dein Administrator den [Sprachdienst](../admin/read-aloud.md) eingerichtet, stehen dessen Stimmen oben unter **Server** und werden benutzt, solange du keine andere wählst. Sie klingen natürlicher. Der erste Satz kann ein paar Sekunden dauern; solange dreht sich der Abspielknopf. Ohne Grafikkarte im Server kann es auch später kurze Pausen geben. Der Text geht nur an deinen eigenen Server. Ohne Verbindung werden nur die Stimmen deines Geräts angeboten und die Stimme eines [vertonten Buchs](#vertonte-bücher), das du gespeichert hast. Fällt eine Server-Stimme aus, kannst du es erneut versuchen; Tsundoku wechselt nie von selbst zu einer anderen Stimme.
+Hat dein Administrator den [Sprachdienst](../admin/read-aloud.md) eingerichtet, stehen dessen Stimmen oben unter **Server** und werden benutzt, solange du keine andere wählst. Sie klingen natürlicher: Sie lesen mehrere Sätze am Stück, Hervorheben und Überspringen gehen trotzdem Satz für Satz. Auf Deutsch und Englisch flüstern Server-Stimmen, die ohne Grafikkarte laufen, außerdem oder werden lauter, wo der Text das sagt, etwa bei „flüsterte er“. Die ersten Sätze können ein paar Sekunden dauern; solange dreht sich der Abspielknopf. Ohne Grafikkarte im Server kann es auch später kurze Pausen geben. Der Text geht nur an deinen eigenen Server. Ohne Verbindung werden nur die Stimmen deines Geräts angeboten und die Stimme eines [vertonten Buchs](#vertonte-bücher), das du gespeichert hast. Fällt eine Server-Stimme aus, kannst du es erneut versuchen oder eine andere Stimme wählen, die dann gleich zu lesen beginnt. Tsundoku wechselt nie von selbst zu einer anderen Stimme.
 
 Server-Stimmen funktionieren auch dort, wo der Browser selbst nicht sprechen kann. Das sollte die Android-App einschließen; auf einem Gerät ist das noch nicht erprobt.
 
@@ -61,12 +61,14 @@ Server-Stimmen funktionieren auch dort, wo der Browser selbst nicht sprechen kan
 
 Ein Bibliothekar oder Administrator kann ein ganzes Buch im Voraus von einer Server-Stimme lesen lassen. Dann ist es ohne Pausen bereit, und du kannst es mitnehmen:
 
-1. Wähle auf der Seite des Buchs **Vertonen** und such eine Stimme aus. Der Abspielknopf daneben liest dir zur Probe einen Satz aus dem Buch vor. Dann starte. Vorher siehst du ungefähr, wie lang das Buch zum Anhören ist und wie viel Platz es auf dem Server braucht. Danach zeigt der Knopf den Fortschritt; wähle ihn, um die Restzeit zu sehen oder anzuhalten. Eine angehaltene Vertonung lässt sich später fortsetzen.
-2. Zuhören kann jeder, der das Buch lesen darf. Du musst nicht bis zum Ende warten: Wähle **Vorlesen**, während noch vertont wird, dann spielt der fertige Teil sofort. Gehst du darüber hinaus, wartet die Vertonung, und der Server macht zuerst deine Sätze.
+1. Wähle auf der Seite des Buchs **Vertonen** und such eine Stimme aus. Der Abspielknopf daneben liest dir zur Probe ein kurzes Stück aus dem Buch vor. Dann starte. Vorher siehst du ungefähr, wie lang das Buch zum Anhören ist und wie viel Platz es auf dem Server braucht. Danach zeigt der Knopf den Fortschritt; wähle ihn, um die Restzeit zu sehen oder anzuhalten. Eine angehaltene Vertonung lässt sich später fortsetzen.
+2. Zuhören kann jeder, der das Buch lesen darf. Du musst nicht bis zum Ende warten: Wähle **Vorlesen**, während noch vertont wird, dann spielt der fertige Teil sofort. Gehst du darüber hinaus, wartet die Vertonung, und der Server macht zuerst deinen Teil.
 3. Ist sie fertig, steht auf dem Knopf **Vertont**.
 4. Um ohne Verbindung zu hören, [speichere das Buch mit dem Vorlesen](offline.md#offline-anhören).
 
 Ohne Grafikkarte im Server dauert das Stunden. Die Seite kannst du solange schließen. Wer gerade zuhört, kommt zuerst dran, die Vertonung wartet dann. Sie bleibt auf dem Server, bis jemand sie löscht.
+
+Ein Buch, das mit einer früheren Version von Tsundoku vertont wurde, klingt neu vertont besser: Lösche die Vertonung und starte neu. Bis dahin spielt eine gespeicherte Kopie weiter offline; mit Verbindung liest der Server den Text neu.
 
 Ändert sich der Text des Buchs danach, liest Sätze, die in der Vertonung fehlen, wieder der Server, offline eine Stimme deines Geräts; gibt es keine, werden sie übersprungen. Um die Vertonung zu erneuern, lösche sie und starte neu.
 

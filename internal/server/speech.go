@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	maxSpeechText = 300 // characters; the reader speaks pieces of at most 220
+	maxSpeechText = 300 // characters; the reader asks for passages of at most this
 	maxSpeechBody = 4 << 10
 	// maxSpeechParallel covers the spoken sentence, the ones fetched ahead and a few just given up.
 	maxSpeechParallel = 6

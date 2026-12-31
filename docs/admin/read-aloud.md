@@ -18,16 +18,22 @@ The tags follow Tsundoku's: `latest`, the version and `edge`.
 
 Measured on 4 cores of a 2.1 GHz Xeon without a GPU:
 
-| Model | Computing time for one hour of audio | Memory |
-|---|---|---|
-| Pocket TTS, small (default) | about 28 minutes | about 1.4 GB |
-| Pocket TTS, large (`VOICE_POCKET_SIZE: large`) | about 85 minutes | about 3.3 GB |
-| VoxCPM2 | about 9 hours, so not usable without a GPU | about 8 GB of video memory on a GPU, according to its makers |
+| Model | Computing time for one hour of audio | When narrating a whole book | Memory |
+|---|---|---|---|
+| Pocket TTS, small (default) | about 40 minutes | about 100 minutes | about 2 GB |
+| Pocket TTS, large (`VOICE_POCKET_SIZE: large`) | about 2 hours | about 3 hours | about 3 to 4 GB |
+| VoxCPM2 | about 9 hours, so not usable without a GPU | the same | about 8 GB of video memory on a GPU, according to its makers |
 
 Small Pocket is faster than listening, so it reads without pauses on such a machine. Large Pocket sounds better but is
-slower than listening there: expect pauses between sentences. Every language that is in use takes its own memory; at
-most two are loaded. A generated sentence is kept, so hearing it again costs nothing. Several people listening at once
+slower than listening there: expect pauses between passages of a few sentences. Every language that is in use takes its own memory; at
+most two are loaded. Generated audio is kept, so hearing it again costs nothing. Several people listening at once
 share the one model.
+
+With Pocket, the service also follows the text: direct speech tagged "flüsterte er" or "she shouted" sounds like it
+(German and English), long pauses are shortened, and when a whole book is narrated, garbled passages are made again.
+This needs a speech recognition model, which takes about 0.6 GB of memory and computing time. Both are in the table.
+To switch it off, set `VOICE_ACTING: "off"`; details are in the
+[reference](../speech.md#following-the-text-pocket-voice_acting).
 
 ## With a CPU
 
@@ -93,10 +99,10 @@ volumes:
 
 ## First start
 
-The models are not in the image. The service downloads them from Hugging Face into its volume: about 220 MB per
-language for small Pocket, about 700 MB for large, and about 5 GB for VoxCPM2. Until that is done, the first sentence
-may fail; try again. `docker compose logs voice` shows what it is doing. A folder of the host instead of the volume has
-to be writable by user 1000.
+The models are not in the image. The service downloads them from Hugging Face into its volume: about 220 MB per language
+for small Pocket, about 700 MB for large, and about 5 GB for VoxCPM2. Pocket also downloads about 480 MB once for speech
+recognition. Until that is done, the first sentence may fail; try again. `docker compose logs voice` shows what it is
+doing. A folder of the host instead of the volume has to be writable by user 1000.
 
 In the reader, the server's voices are now listed first, under **Server**, and are used unless a reader picks another
 one.
@@ -104,11 +110,14 @@ one.
 ## Narrating whole books
 
 Librarians and administrators can have a [whole book narrated](../user/reading.md#narrated-books) ahead of time, for
-listening without pauses and offline. Tsundoku generates one book at a time, sentence by sentence, in the background. It
-continues by itself after a restart. While somebody listens to a sentence that has to be generated, the narration
+listening without pauses and offline. Tsundoku generates one book at a time, a few sentences at a time, in the background. It
+continues by itself after a restart. While somebody listens to audio that has to be generated, the narration
 stops and goes on 45 seconds after the last one.
 
-- **Time:** see the table above. A book of ten hours takes small Pocket about five hours on such a machine, plus short breaks
+Books narrated with an earlier version of Tsundoku sound better when narrated again: delete the narration on the page
+of the book and start it anew.
+
+- **Time:** see the table above. A book of ten hours takes small Pocket about 17 hours on such a machine, large Pocket about 30, plus short breaks
   that Tsundoku makes to leave the machine some air.
 - **Space:** about 36 MB per hour of audio with Pocket and 43 MB with VoxCPM2, in `<data>/narrations`. It is kept until
   somebody deletes it on the page of the book, and does not count towards `TSUNDOKU_VOICE_CACHE_MB`.
@@ -138,3 +147,4 @@ All settings of the service and both APIs are in the [reference](../speech.md).
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). If you pass its audio on, name them. The licences of the
   single voices are listed at [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices).
 - VoxCPM2 by OpenBMB: Apache-2.0.
+- Speech recognition, not heard itself: Whisper by OpenAI, converted by Systran for faster-whisper, MIT.

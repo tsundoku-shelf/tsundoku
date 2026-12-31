@@ -25,6 +25,7 @@ REVISION = "7936080b41163874f38610f46f438e2c0757f9fd"
 SEED = 1
 CFG_VALUE = 2.0
 STEPS = 10
+RECIPE = 2  # raised when the same text sounds different: part of the model name
 
 LANGS = (
     "de", "en", "ar", "da", "el", "es", "fi", "fr", "he", "hi", "id", "it", "ja", "km", "ko", "lo", "ms", "my",
@@ -44,8 +45,9 @@ class VoxCPM2Engine:
 
     def __init__(self, cfg: Config):
         recipe = hashlib.sha256(repr((REVISION, SEED, TRANSCRIPT, NARRATORS)).encode()).hexdigest()[:12]
-        self.model = f"voxcpm2-{recipe}"
-        self.dir = Path(cfg.data_dir) / "voices" / self.model
+        self.model = f"voxcpm2-{recipe}-r{RECIPE}"
+        # Without RECIPE: the reference clips stay.
+        self.dir = Path(cfg.data_dir) / "voices" / f"voxcpm2-{recipe}"
         self.tts = None
 
     def voices(self) -> list[Voice]:
@@ -89,7 +91,9 @@ class VoxCPM2Engine:
             os.replace(tmp, path)
         return path
 
-    def synthesize(self, text: str, voice: str, lang: str, stop: threading.Event) -> tuple[np.ndarray, int]:
+    def synthesize(
+        self, text: str, voice: str, lang: str, stop: threading.Event, careful: bool = False
+    ) -> tuple[np.ndarray, int]:
         # A sentence that has begun is finished: on a GPU that takes a few seconds at most.
         ref = self._reference(voice)
         if stop.is_set():

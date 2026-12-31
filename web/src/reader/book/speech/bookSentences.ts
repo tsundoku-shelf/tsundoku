@@ -1,13 +1,13 @@
-// Every sentence of a book, without a page: what a narration is made of. The texts are those the
-// reader speaks (see bookText.ts and sentences.ts).
-import { adjacentSection, bookLanguage, parseSection, type SpokenBook } from './bookText.ts'
+// Every passage of a book, without a page: what a narration is made of. The texts are those the
+// reader has the server's voices speak (see bookText.ts and sentences.ts).
+import { adjacentSection, bookLanguage, declaresLanguage, parseSection, type SpokenBook } from './bookText.ts'
 import { sentencesOf } from './sentences.ts'
 
 export type BookSentence = { lang: string; text: string }
 export type BookText = {
   /** The book's language, two letters. */
   lang: string
-  /** Each (language, text) once, in the order of its first occurrence. */
+  /** The passages: each (language, text) once, in the order of its first occurrence. */
   sentences: BookSentence[]
 }
 
@@ -21,7 +21,8 @@ export async function sentencesOfBook(book: SpokenBook, signal?: AbortSignal): P
     // The page stays usable while a big book is read.
     await new Promise((r) => setTimeout(r, 0))
     signal?.throwIfAborted()
-    for (const { lang, text } of sentencesOf(await parseSection(book, i), language)) {
+    for (const { lang, passage } of sentencesOf(await parseSection(book, i), language, declaresLanguage(book))) {
+      const { text } = passage
       const key = `${primary(lang)}\n${text}`
       if (seen.has(key)) continue
       seen.add(key)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { JSDOM } from 'jsdom'
-import { MAX_SPOKEN, piecesOf, sentencesOf, speakable, splitLong } from './sentences.ts'
+import { MAX_PASSAGE, MAX_SPOKEN, passageSizes, piecesOf, sentencesOf, speakable, splitLong } from './sentences.ts'
 
 const page = (html: string, lang = '') => new JSDOM(`<!doctype html><html${lang && ` lang="${lang}"`}><body>${html}</body></html>`).window.document
 const texts = (html: string) => sentencesOf(page(html), 'de').map((s) => s.text)
@@ -47,6 +47,62 @@ test('a sentence knows its place in the document', () => {
 
 test('the language is the closest lang attribute, else that of the book', () => {
   const langs = (doc: Document) => sentencesOf(doc, 'de-AT').map((s) => s.lang)
-  assert.deepEqual(langs(page('<p>Hallo.</p><p lang="en">Hello.</p>')), ['de-AT', 'en'])
-  assert.deepEqual(langs(page('<p>Bonjour.</p>', 'fr')), ['fr'])
+  assert.deepEqual(langs(page('<p>Hallo.</p><p lang="en">This is it.</p>')), ['de-AT', 'en'])
+  assert.deepEqual(langs(page('<p>Il est là.</p>', 'fr')), ['fr'])
+})
+
+test('a heading marked as English in a German book is German, unless the book names no language', () => {
+  const html = '<h1 lang="en" xml:lang="en">Erwachen</h1>'
+  assert.equal(sentencesOf(page(html), 'de')[0].lang, 'de')
+  assert.equal(sentencesOf(page(html, 'en'), 'de')[0].lang, 'de')
+  assert.equal(sentencesOf(page(html), 'de-AT', false)[0].lang, 'en')
+})
+
+test('a heading takes the language of its section when the book names the wrong one', () => {
+  const doc = page('<h1>Erwachen</h1><p>Es war Nacht, und der Regen fiel auf die Stadt.</p>', 'de')
+  assert.deepEqual(sentencesOf(doc, 'en').map((s) => s.lang), ['de', 'de'])
+})
+
+test('an inline element gives the language only if it holds the whole text of the block', () => {
+  const lang = (html: string) => sentencesOf(page(html), 'de', false)[0].lang
+  assert.equal(lang('<p><i lang="en">Hello</i> sagte er.</p>'), 'de')
+  assert.equal(lang('<p>\n <i lang="en">Hello there</i>\n</p>'), 'en')
+  assert.equal(lang('<p>«<i lang="en">Hello</i>»</p>'), 'en')
+  assert.equal(lang('<p lang="fr"><i lang="en">Hello</i> dit-il.</p>'), 'fr')
+})
+
+const sizes = (...lengths: (number | [number, number])[]) =>
+  passageSizes(lengths.map((l, i) => (Array.isArray(l) ? { text: 'x'.repeat(l[0]), of: l[1] } : { text: 'x'.repeat(l), of: 100 + i })))
+
+test('passages take whole sentences up to 180 characters', () => {
+  assert.deepEqual(sizes(89, 90, 50), [2, 1])
+  assert.deepEqual(sizes(90, 90, 50), [1, 2])
+  assert.deepEqual(sizes(), [])
+})
+
+test('a long sentence cut into pieces stays in one passage up to 300 characters', () => {
+  assert.deepEqual(sizes(20, [200, 1], [99, 1], 50), [1, 2, 1])
+  assert.deepEqual(sizes([200, 1], [100, 1]), [1, 1])
+  assert.deepEqual(sizes([150, 1], [149, 1], [100, 1]), [2, 1])
+})
+
+test('a short end of a paragraph is appended if the passage stays within 220', () => {
+  assert.deepEqual(sizes(180, 39), [2])
+  assert.deepEqual(sizes(180, 40), [1, 1])
+  assert.deepEqual(sizes(181, 39), [1, 1])
+  assert.deepEqual(sizes(175, 10, 10), [3])
+})
+
+test('a sentence knows its passage, which never crosses a block', () => {
+  const long = `${'wort, '.repeat(45).trim()} ende.`
+  const list = sentencesOf(page(`<p>Eins. Zwei.</p><p>Drei.</p><p>${long}</p>`), 'de')
+  assert.deepEqual(list.slice(0, 3).map((s) => s.passage), [
+    { text: 'Eins. Zwei.', starts: [0, 6], index: 0 },
+    { text: 'Eins. Zwei.', starts: [0, 6], index: 1 },
+    { text: 'Drei.', starts: [0], index: 0 },
+  ])
+  assert.equal(list.length, 5)
+  assert.ok(long.length <= MAX_PASSAGE && long.length > MAX_SPOKEN)
+  assert.equal(list[3].passage.text, long)
+  for (const s of list) assert.equal(s.passage.text.slice(s.passage.starts[s.passage.index], s.passage.starts[s.passage.index] + s.text.length), s.text)
 })
