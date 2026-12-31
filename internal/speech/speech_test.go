@@ -2,6 +2,7 @@ package speech
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -105,4 +106,65 @@ func waitFor(t *testing.T, ok func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("timed out")
+}
+
+func TestBackground(t *testing.T) {
+	var calls atomic.Int32
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		var body map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		switch body["input"] {
+		case "refused":
+			w.WriteHeader(http.StatusInternalServerError)
+		case "gone":
+			w.WriteHeader(http.StatusNotFound)
+		case "locked":
+			w.WriteHeader(http.StatusUnauthorized)
+		default:
+			w.Header().Set("Content-Type", "audio/mpeg")
+			_, _ = w.Write([]byte("mp3"))
+		}
+	}))
+	defer fake.Close()
+	s := New(fake.URL, "", t.TempDir(), 1<<20)
+	s.Quiet = 50 * time.Millisecond
+	ctx := context.Background()
+
+	// Background audio does not go into the cache.
+	for range 2 {
+		if _, cached, err := s.SpeakBackground(ctx, info, "low", "de", "Hallo"); err != nil || cached {
+			t.Fatalf("background: %v %v", cached, err)
+		}
+	}
+	if calls.Load() != 2 || s.Listening() {
+		t.Fatalf("calls %d", calls.Load())
+	}
+	// A live request makes it wait, one answered from the cache does not.
+	if _, err := s.Speak(ctx, info, "low", "de", "Hallo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, cached, err := s.SpeakBackground(ctx, info, "low", "de", "Hallo"); err != nil || !cached {
+		t.Errorf("from the cache: %v %v", cached, err)
+	}
+	if _, _, err := s.SpeakBackground(ctx, info, "low", "de", "Neu"); !errors.Is(err, ErrPreempted) {
+		t.Errorf("while listening: %v", err)
+	}
+	start := time.Now()
+	if err := s.WaitQuiet(ctx); err != nil || time.Since(start) < 30*time.Millisecond {
+		t.Errorf("waited %v, %v", time.Since(start), err)
+	}
+	if _, err := s.Speak(ctx, info, "low", "de", "Hallo"); err != nil || s.Listening() {
+		t.Errorf("a cache hit counts as live: %v", err)
+	}
+	// Kinds of failure; all of them are "unavailable" for live callers.
+	for text, want := range map[string]error{"refused": ErrRefused, "gone": ErrUnknownVoice, "locked": ErrUnavailable} {
+		_, _, err := s.SpeakBackground(ctx, info, "low", "de", text)
+		if !errors.Is(err, want) || !errors.Is(err, ErrUnavailable) {
+			t.Errorf("%s: %v", text, err)
+		}
+		if want == ErrUnavailable && (errors.Is(err, ErrRefused) || errors.Is(err, ErrUnknownVoice)) {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
 }

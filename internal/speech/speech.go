@@ -33,6 +33,29 @@ const (
 // ErrUnavailable: the voice service does not answer or fails.
 var ErrUnavailable = errors.New("voice service unavailable")
 
+// What the service said no to, for background work; both are also ErrUnavailable.
+var (
+	// ErrRefused: the service does not generate this text.
+	ErrRefused = errors.New("voice service refused the text")
+	// ErrUnknownVoice: the service does not have the voice.
+	ErrUnknownVoice = errors.New("unknown voice")
+)
+
+// statusError is an unexpected answer of the service.
+type statusError struct{ code int }
+
+func (e statusError) Error() string { return fmt.Sprintf("%v: HTTP %d", ErrUnavailable, e.code) }
+func (e statusError) Unwrap() error { return ErrUnavailable }
+func (e statusError) Is(target error) bool {
+	switch e.code {
+	case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusInternalServerError:
+		return target == ErrRefused
+	case http.StatusNotFound:
+		return target == ErrUnknownVoice
+	}
+	return false
+}
+
 // BusyError: the voice service has too many requests waiting.
 type BusyError struct{ RetryAfter int } // seconds
 
@@ -68,10 +91,19 @@ type Service struct {
 	client   *http.Client
 	cache    *cache
 	now      func() time.Time
+	// Quiet is how long background work waits after live reading (default 45 s). Set it before use.
+	Quiet time.Duration
 
 	mu      sync.Mutex
 	voices  map[string]*voiceList // by language
 	flights map[string]*flight    // by cache key
+
+	// Priority of live reading (background.go).
+	live           int
+	lastLive       time.Time
+	liveOver       chan struct{}
+	background     map[int]context.CancelCauseFunc
+	nextBackground int
 }
 
 type voiceList struct {
@@ -100,6 +132,7 @@ func New(baseURL, key, dataDir string, maxBytes int64) *Service {
 		cache:  &cache{dir: filepath.Join(dataDir, "cache", "speech"), max: maxBytes},
 		now:    time.Now,
 		voices: map[string]*voiceList{}, flights: map[string]*flight{},
+		background: map[int]context.CancelCauseFunc{},
 	}
 }
 
@@ -176,13 +209,13 @@ func (s *Service) fetchVoices(ctx context.Context, lang string) (Info, error) {
 
 // Speak returns the text as MP3, from the cache or the service. info is the answer of Voices for
 // lang. Identical requests at the same time are generated once; the generation is given up when the
-// last of them is cancelled.
+// last of them is cancelled. It counts as live reading unless the cache has the text.
 func (s *Service) Speak(ctx context.Context, info Info, voice, lang, text string) ([]byte, error) {
-	sum := sha256.Sum256([]byte(strings.Join([]string{info.Engine, info.Model, voice, lang, text}, "\x00")))
-	key := hex.EncodeToString(sum[:])
+	key := cacheKey(info, voice, lang, text)
 	if audio := s.cache.get(key); audio != nil {
 		return audio, nil
 	}
+	defer s.startLive()()
 
 	s.mu.Lock()
 	f := s.flights[key]
@@ -223,6 +256,11 @@ func (s *Service) Speak(ctx context.Context, info Info, voice, lang, text string
 	}
 }
 
+func cacheKey(info Info, voice, lang, text string) string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{info.Engine, info.Model, voice, lang, text}, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
 func (s *Service) generate(ctx context.Context, voice, lang, text string) ([]byte, error) {
 	body, err := json.Marshal(map[string]string{"voice": voice, "input": text, "language": lang, "response_format": "mp3"})
 	if err != nil {
@@ -242,14 +280,14 @@ func (s *Service) generate(ctx context.Context, voice, lang, text string) ([]byt
 	}
 	// Only the status: the service's message is not ours to pass on.
 	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "audio/mpeg" {
-		return nil, fmt.Errorf("%w: HTTP %d", ErrUnavailable, res.StatusCode)
+		return nil, statusError{res.StatusCode}
 	}
 	audio, err := io.ReadAll(io.LimitReader(res.Body, maxAudioBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	if len(audio) == 0 || len(audio) > maxAudioBytes {
-		return nil, fmt.Errorf("%w: %d bytes of audio", ErrUnavailable, len(audio))
+		return nil, fmt.Errorf("%w: %w: %d bytes of audio", ErrUnavailable, ErrRefused, len(audio))
 	}
 	return audio, nil
 }
