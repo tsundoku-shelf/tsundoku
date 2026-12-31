@@ -48,6 +48,8 @@ export const useNarrationVoices = (lang: string, enabled: boolean) =>
     queryKey: ['speech', 'voices', lang],
     queryFn: () => api<ServerVoices>('GET', `/speech?lang=${encodeURIComponent(lang)}`),
     enabled,
+    // It may just be starting.
+    refetchInterval: (q) => (q.state.data?.configured && !q.state.data.available ? 5000 : false),
   })
 
 export function useNarrationActions(bookId: number) {

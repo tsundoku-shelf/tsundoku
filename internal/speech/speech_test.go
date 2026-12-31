@@ -157,6 +157,13 @@ func TestBackground(t *testing.T) {
 	if _, err := s.Speak(ctx, info, "low", "de", "Hallo"); err != nil || s.Listening() {
 		t.Errorf("a cache hit counts as live: %v", err)
 	}
+	// Starting a job right after trying a voice does not wait.
+	if _, err := s.Speak(ctx, info, "low", "de", "Probe"); err != nil || !s.Listening() {
+		t.Errorf("after a sample: %v", err)
+	}
+	if s.Resume(); s.Listening() {
+		t.Error("still waiting after Resume")
+	}
 	// Kinds of failure; all of them are "unavailable" for live callers.
 	for text, want := range map[string]error{"refused": ErrRefused, "gone": ErrUnknownVoice, "locked": ErrUnavailable} {
 		_, _, err := s.SpeakBackground(ctx, info, "low", "de", text)

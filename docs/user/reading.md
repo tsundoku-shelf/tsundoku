@@ -61,9 +61,10 @@ Server voices also work where the browser cannot speak itself. That should inclu
 
 A librarian or administrator can have a whole book read ahead of time by a server voice. It is then ready without pauses, and you can take it with you:
 
-1. On the page of the book, choose **Narrate**, pick a voice and start. Before you start you see roughly how long the book is to listen to and how much space it takes on the server. The button then shows the progress; choose it to see the time left or to stop. A stopped narration can be continued later.
-2. When the button says **Narrated**, everyone who may read the book can listen to it.
-3. To listen without a connection, [save the book with its audio](offline.md#listen-offline).
+1. On the page of the book, choose **Narrate** and pick a voice. The play button next to it reads you a sentence of the book as a sample. Then start. Before you start you see roughly how long the book is to listen to and how much space it takes on the server. The button then shows the progress; choose it to see the time left or to stop. A stopped narration can be continued later.
+2. Everyone who may read the book can listen to it. You need not wait for the end: choose **Read aloud** while it is still being narrated, and the finished part plays at once. If you go beyond it, the narration waits and the server makes your sentences first.
+3. When it is finished, the button says **Narrated**.
+4. To listen without a connection, [save the book with its audio](offline.md#listen-offline).
 
 Without a graphics card on the server this takes hours. You can close the page meanwhile. Whoever is listening right now goes first, so the narration waits for them. It stays on the server until somebody deletes it.
 

@@ -56,6 +56,14 @@ func (s *Service) quietIn() (wait time.Duration, over chan struct{}) {
 	return max(s.quiet()-s.now().Sub(s.lastLive), 0), nil
 }
 
+// Resume ends the wait after the last live request: somebody who tried a voice and then starts a job is
+// done listening. Real listeners ask again within seconds and have priority as before.
+func (s *Service) Resume() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lastLive = time.Time{}
+}
+
 // Listening reports whether background work has to wait for live reading.
 func (s *Service) Listening() bool {
 	s.mu.Lock()

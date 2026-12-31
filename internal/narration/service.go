@@ -285,6 +285,7 @@ func (s *Service) Create(ctx context.Context, bookID int64, voice, lang string, 
 	if old.id != 0 && !resume {
 		s.remove(old.id)
 	}
+	s.Speech.Resume()
 	s.kick()
 	return nil
 }

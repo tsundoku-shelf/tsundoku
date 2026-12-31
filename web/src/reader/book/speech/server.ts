@@ -44,7 +44,7 @@ export type ServerSpeech = SpeechBackend & {
   readonly down: boolean
 }
 
-const sleep = (ms: number, signal: AbortSignal) =>
+export const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const timer = setTimeout(resolve, ms)
     signal.addEventListener('abort', () => {
@@ -54,7 +54,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
   })
 
 /** A very short silent WAV. */
-function silence(): Blob {
+export function silence(): Blob {
   const data = new Uint8Array(44 + 80)
   const view = new DataView(data.buffer)
   const ascii = (at: number, s: string) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))

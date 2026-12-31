@@ -38,7 +38,7 @@ function createSession(ctl: BookController, initial: SpeechView) {
   /** The narration saved on this device, once it has been looked for. */
   let stored: Stored | null = null
   let looked = false
-  /** The voice of a finished narration that is only on the server. */
+  /** The voice of the narration on the server, also of an unfinished one: what it has is played already. */
   let remote = ''
   const storedId = () => (stored ? SERVER_VOICE + stored.voice : '')
   /** The voice service can be asked. */
@@ -156,7 +156,7 @@ function createSession(ctl: BookController, initial: SpeechView) {
     if (!navigator.onLine) return ''
     try {
       const { narration } = await api<NarrationState>('GET', `/books/${view.bookId}/narration`, undefined, { signal: AbortSignal.timeout(LIST_TIMEOUT) })
-      return narration?.status === 'done' ? SERVER_VOICE + narration.voice : ''
+      return narration ? SERVER_VOICE + narration.voice : ''
     } catch {
       return ''
     }

@@ -1,4 +1,20 @@
 // Numbers and words around narrations.
+import type { BookText } from '../reader/book/speech/bookSentences.ts'
+
+const primary = (lang: string) => lang.split(/[-_]/)[0].toLowerCase()
+
+/**
+ * The sentence a voice is tried out with: the first of 60 to 200 characters in the book's language,
+ * past the title pages (from 5 % on). Without one, the longest of the first 50.
+ */
+export function sampleSentence({ lang, sentences }: BookText) {
+  const own = (s: { lang: string }) => primary(s.lang) === lang
+  const found = sentences.slice(Math.floor(sentences.length * 0.05)).find((s) => own(s) && s.text.length >= 60 && s.text.length <= 200)
+  if (found) return found
+  const first = sentences.slice(0, 50)
+  const inLang = first.filter(own)
+  return (inLang.length ? inLang : first).toSorted((a, b) => b.text.length - a.text.length)[0]
+}
 
 /** What a narration of this many characters will take: 15 characters a second, 10000 bytes a second. */
 export function estimateNarration(chars: number) {

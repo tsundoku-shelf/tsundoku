@@ -1,21 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Book } from '../api/books'
-import { ApiError } from '../api/client'
+import { ApiError, apiBlob } from '../api/client'
 import { isActive, useNarration, useNarrationActions, useNarrationVoices, type Narration } from '../api/narration'
 import { formatSize } from '../api/requests'
 import { atLeast, useAuth } from '../auth'
 import { errorText } from '../lib/errors'
 import { removeOfflineNarration, useOffline } from '../offline/store'
 import { SERVER_VOICE } from '../reader/book/speech/backend'
+import type { BookSentence } from '../reader/book/speech/bookSentences'
 import { readBookSentences } from '../reader/book/speech/readBook'
 import { loadPrefs } from '../reader/book/speech/prefs'
+import { silence, sleep } from '../reader/book/speech/server'
+import { IconPause, IconPlay } from '../reader/icons'
 import { engineFor } from '../reader/settings'
 import { ConfirmButton } from './ConfirmButton'
 import { CheckIcon, HeadphonesIcon, TrashIcon } from './icons'
-import { estimateNarration, formatDuration, percentOf } from './narration'
+import { estimateNarration, formatDuration, percentOf, sampleSentence } from './narration'
 import { Select } from './Select'
 import { Sheet } from './Sheet'
 import './offline.css'
@@ -90,6 +93,71 @@ function Device({ bytes, onRemove }: { bytes: number; onRemove: () => void }) {
   )
 }
 
+/** How often a busy server is asked for the sample. */
+const PREVIEW_TRIES = 4
+
+async function sampleAudio(bookId: number, voice: string, { text, lang }: BookSentence, signal: AbortSignal) {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await apiBlob(`/books/${bookId}/speech`, { text, voice, lang: lang.split(/[-_]/)[0] }, signal)
+    } catch (e) {
+      const { status, retryAfter } = e as { status?: number; retryAfter?: number }
+      if ((status !== 429 && status !== 503) || tries >= PREVIEW_TRIES) throw e
+      await sleep(Math.min(retryAfter || 2, 5) * 1000, signal)
+    }
+  }
+}
+
+/** A sentence of the book in the chosen voice; stopped by another voice and on unmount. */
+function usePreview(bookId: number, voice: string, sample: BookSentence | undefined) {
+  const [state, setState] = useState<'idle' | 'loading' | 'playing'>('idle')
+  const [error, setError] = useState<unknown>(null)
+  const end = useRef(() => {})
+  const stop = useCallback(() => {
+    end.current()
+    end.current = () => {}
+    setState('idle')
+  }, [])
+  useEffect(() => stop, [voice, stop])
+
+  const play = () => {
+    if (!sample) return
+    stop()
+    setError(null)
+    setState('loading')
+    const abort = new AbortController()
+    const audio = new Audio()
+    let url = URL.createObjectURL(silence())
+    end.current = () => {
+      abort.abort()
+      audio.onended = audio.onerror = audio.onpause = null
+      audio.pause()
+      URL.revokeObjectURL(url)
+    }
+    const fail = (e: unknown) => {
+      if (abort.signal.aborted) return
+      setError(e)
+      stop()
+    }
+    const unplayable = () => fail(new ApiError(503, 'playback', 'speech_unavailable'))
+    // Mobile browsers only let an element play that once played within a click.
+    audio.src = url
+    void audio.play().catch(() => {})
+    sampleAudio(bookId, voice, sample, abort.signal).then((blob) => {
+      if (abort.signal.aborted) return
+      URL.revokeObjectURL(url)
+      url = URL.createObjectURL(blob)
+      audio.src = url
+      audio.onended = audio.onpause = stop
+      audio.onerror = unplayable
+      audio.play().then(() => {
+        if (!abort.signal.aborted) setState('playing')
+      }, unplayable)
+    }, fail)
+  }
+  return { state, error, play, stop }
+}
+
 /** No narration yet: the voice, what it will take, start. */
 function Create({ book }: { book: Book }) {
   const { t, i18n } = useTranslation()
@@ -108,6 +176,9 @@ function Create({ book }: { book: Book }) {
   const list = voices.data?.voices ?? []
   const preferred = loadPrefs().voices[lang.slice(0, 2).toLowerCase()]?.replace(SERVER_VOICE, '')
   const voice = chosen || (list.some((v) => v.id === preferred) ? preferred! : (list[0]?.id ?? ''))
+  const sample = text.data && sampleSentence(text.data)
+  const preview = usePreview(book.id, voice, sample)
+  const previewLabel = t(preview.state === 'idle' ? 'narration.preview' : 'narration.previewStop')
   const estimate = text.data && estimateNarration(text.data.sentences.reduce((sum, s) => sum + s.text.length, 0))
   return (
     <>
@@ -115,11 +186,25 @@ function Create({ book }: { book: Book }) {
       {voices.isSuccess && list.length === 0 ? (
         <p className="error small" role="alert">{t(voices.data.available ? 'narration.noVoice' : 'narration.speechUnavailable')}</p>
       ) : (
-        <label className="narration-field">
+        <div className="narration-field">
           <span className="small muted">{t('narration.voice')}</span>
-          <Select size="form" aria-label={t('narration.voice')} value={voice} onChange={setChosen} disabled={!voice} options={list.map((v) => ({ value: v.id, label: v.name }))} />
-        </label>
+          <div className="narration-voice">
+            <Select size="form" aria-label={t('narration.voice')} value={voice} onChange={setChosen} disabled={!voice} options={list.map((v) => ({ value: v.id, label: v.name }))} />
+            <button
+              type="button"
+              className="btn icon"
+              aria-label={previewLabel}
+              title={previewLabel}
+              aria-busy={preview.state === 'loading'}
+              disabled={!voice || !sample}
+              onClick={preview.state === 'idle' ? preview.play : preview.stop}
+            >
+              {preview.state === 'loading' ? <span className="narration-wait" /> : preview.state === 'playing' ? <IconPause /> : <IconPlay />}
+            </button>
+          </div>
+        </div>
       )}
+      {preview.error !== null && <p className="error small" role="alert">{failure(t, preview.error)}</p>}
       {voices.isError && <p className="error small" role="alert">{failure(t, voices.error)}</p>}
       <div role="status">
         {text.isPending && <p className="muted small">{t('narration.reading')}</p>}
@@ -135,7 +220,10 @@ function Create({ book }: { book: Book }) {
           type="button"
           className="btn primary"
           disabled={!voice || !text.data?.sentences.length || start.isPending}
-          onClick={() => start.mutate({ voice, lang: text.data!.lang, sentences: text.data!.sentences })}
+          onClick={() => {
+            preview.stop()
+            start.mutate({ voice, lang: text.data!.lang, sentences: text.data!.sentences })
+          }}
         >
           {t('narration.start')}
         </button>
