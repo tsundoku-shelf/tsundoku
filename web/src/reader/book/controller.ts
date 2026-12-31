@@ -12,7 +12,7 @@ import { visibleSpan } from '../scrolled'
 import { installTouchMenuGuard } from '../../lib/touchMenu'
 import { COVER_ID } from './open'
 import { HintRun, type HintConfig } from './hints'
-import { adjacentSection, bookLanguage, declareLanguage, parseSection } from './speech/bookText'
+import { adjacentSection, bookLanguage, declareLanguage, declaresLanguage, parseSection } from './speech/bookText'
 import { sentencesOf, type Sentence } from './speech/sentences'
 import type { Pos } from './speech/player'
 import { passageAt, startsWithin, textRects, visiblePoint, type Extent } from '../marks/passage'
@@ -1401,6 +1401,10 @@ export class BookController {
     return bookLanguage(this.book)
   }
 
+  private sentences(doc: Document) {
+    return sentencesOf(doc, this.language, declaresLanguage(this.book))
+  }
+
   nextSection(index: number, dir: 1 | -1) {
     return this.adjacent(index, dir)
   }
@@ -1408,10 +1412,10 @@ export class BookController {
   /** At once for a section a paginator shows, so that the first sentence can be spoken within the click. */
   speechSentences(index: number): Sentence[] | Promise<Sentence[]> {
     const loaded = this.spareList().find((s) => s.overlay?.index === index)?.overlay
-    if (loaded) return sentencesOf(loaded.doc, this.language)
+    if (loaded) return this.sentences(loaded.doc)
     let list = this.spokenCache.get(index)
     if (!list) {
-      list = parseSection(this.book, index).then((doc) => sentencesOf(doc, this.language))
+      list = parseSection(this.book, index).then((doc) => this.sentences(doc))
       list.catch(() => this.spokenCache.delete(index))
       this.spokenCache.set(index, list)
       // Only the sections around the one being read are of use.
@@ -1455,7 +1459,7 @@ export class BookController {
     const s = this.cur
     const index = this.contentsOf(s)[0]?.index
     if (!this.started || !this.geo || index === undefined || !this.shows(s, index)) return null
-    const list = sentencesOf(s.overlay!.doc, this.language)
+    const list = this.sentences(s.overlay!.doc)
     const side = (i: number, char: number) => {
       const r = this.spokenRect(s, list[i], char)
       return r ? this.sideOfPage(s, r) : null
@@ -1484,7 +1488,7 @@ export class BookController {
     if (!this.geo) return 'unknown'
     const look = (s: Slot) => {
       if (s.overlay?.index !== pos.section) return undefined
-      const sentence = sentencesOf(s.overlay.doc, this.language)[pos.sentence]
+      const sentence = this.sentences(s.overlay.doc)[pos.sentence]
       const r = sentence && this.spokenRect(s, sentence, char)
       return r ? this.sideOfPage(s, r, floor) : null
     }
@@ -1519,7 +1523,7 @@ export class BookController {
     const o = s.overlay
     if (!o) return
     try {
-      const sentence = this.spoken?.section === o.index ? sentencesOf(o.doc, this.language)[this.spoken.sentence] : undefined
+      const sentence = this.spoken?.section === o.index ? this.sentences(o.doc)[this.spoken.sentence] : undefined
       if (!sentence) return o.overlayer.remove('speech')
       const range = sentence.range
       // Like the notes (see paint): one rectangle per line, also across elements.

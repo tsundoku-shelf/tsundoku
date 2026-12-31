@@ -1,13 +1,17 @@
-// The voices of the server: audio is fetched per sentence and played by one audio element. The
-// element and the request are handed in, so there is no DOM here.
-import { SERVER_VOICE, type SpeechBackend, type Voice } from './backend.ts'
+// The voices of the server: audio is fetched per passage (several sentences, see sentences.ts) and
+// played by one audio element, which runs on from sentence to sentence. The element, the request and
+// the decoder are handed in, so there is no DOM here.
+import { SERVER_VOICE, type SpeakOptions, type SpeechBackend, type Voice } from './backend.ts'
+import { sentenceTimes } from './boundaries.ts'
 
-/** Without a graphics card the first sentence takes a while. */
+/** Without a graphics card the first passage takes a while. */
 export const SERVER_START_TIMEOUT = 60_000
-/** Sentences whose audio is kept, for a new speed or a step back. */
+/** Passages whose audio is kept, for a new speed or a step back. */
 const KEPT = 8
 /** How often a busy server is asked again. */
 const BUSY_TRIES = 20
+/** A start within a passage does not wait longer than this for its audio to be measured. */
+const MEASURE_TIMEOUT = 2000
 
 export type ServerVoices = {
   /** False: no voice service is set up. */
@@ -17,6 +21,7 @@ export type ServerVoices = {
 }
 
 export type AudioLike = Pick<HTMLAudioElement, 'play' | 'pause' | 'src' | 'currentTime' | 'duration' | 'ended' | 'playbackRate' | 'defaultPlaybackRate' | 'preservesPitch'> & {
+  onloadedmetadata: unknown
   onplaying: unknown
   ontimeupdate: unknown
   onended: unknown
@@ -31,6 +36,10 @@ export type ServerDeps = {
   audio: () => AudioLike
   url: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void }
   wait?: (ms: number, signal: AbortSignal) => Promise<void>
+  /** The samples of an MP3, to find the pauses in it; without, the sentences are estimated by their length. */
+  decode?: (data: ArrayBuffer) => Promise<{ samples: Float32Array; rate: number }>
+  setTimeout?: (fn: () => void, ms: number) => unknown
+  clearTimeout?: (timer: unknown) => void
 }
 
 export type ServerSpeech = SpeechBackend & {
@@ -74,18 +83,47 @@ export function silence(): Blob {
   return new Blob([data], { type: 'audio/wav' })
 }
 
-type Entry = { audio: Promise<Blob>; abort: AbortController; done: boolean }
+type Entry = {
+  audio: Promise<Blob>
+  abort: AbortController
+  done: boolean
+  /** Where its sentences begin, in seconds, once measured. */
+  times?: number[]
+  measured?: Promise<void>
+}
+
+/** A sentence that was asked for. */
+type Heard = { text: string; index: number; o: SpeakOptions; word: number; stopped: boolean }
+
+/** The audio that plays. */
+type Clip = {
+  entry: Entry
+  text: string
+  starts: readonly number[]
+  voice: string
+  lang: string
+  rate: number
+  /** The sentence being heard. */
+  now: Heard
+  /** Its end is being reported: an order for the sentence that follows takes the audio over. */
+  handover: boolean
+}
 
 export function serverSpeech(deps: ServerDeps): ServerSpeech {
   let state: ServerVoices | null = null
   const listeners = new Set<() => void>()
   const entries = new Map<string, Entry>()
-  /** Keys that are wanted: the spoken sentence first. */
+  /** Keys that are wanted: the spoken passage first. */
   let current = ''
   let queue: { key: string; text: string; voice: string; lang: string }[] = []
   let element: AudioLike | null = null
   let unlocked = false
   let src = ''
+  let clip: Clip | null = null
+  let timer: unknown
+
+  const later = (fn: () => void, ms: number) => (deps.setTimeout ?? setTimeout)(fn, ms)
+  const forget = (t: unknown) => (deps.clearTimeout ?? ((x) => clearTimeout(x as ReturnType<typeof setTimeout>)))(t)
 
   const keyOf = (text: string, voice: string, lang: string) => `${voice}\n${lang}\n${text}`
 
@@ -129,7 +167,7 @@ export function serverSpeech(deps: ServerDeps): ServerSpeech {
     return made
   }
 
-  /** One request at a time, so that the server makes the sentences in their order. */
+  /** One request at a time, so that the server makes the passages in their order. */
   const next = () => {
     if ([...entries.values()].some((e) => !e.done)) return
     const q = queue.find((q) => !entries.has(q.key))
@@ -159,8 +197,110 @@ export function serverSpeech(deps: ServerDeps): ServerSpeech {
   }
   const detach = () => {
     if (!element) return
-    element.onplaying = element.ontimeupdate = element.onended = element.onerror = element.onpause = null
+    element.onloadedmetadata = element.onplaying = element.ontimeupdate = element.onended = element.onerror = element.onpause = null
     element.pause()
+  }
+  /** Stops the audio. */
+  const halt = () => {
+    clip = null
+    forget(timer)
+    detach()
+    revoke()
+  }
+
+  /** Looks for the pauses of a passage, once; any failure leaves the estimate. */
+  const measure = (entry: Entry, blob: Blob, text: string, starts: readonly number[]) =>
+    (entry.measured ??= (async () => {
+      try {
+        const { samples, rate } = await deps.decode!(await blob.arrayBuffer())
+        entry.times = sentenceTimes(samples, rate, text, starts)
+      } catch {
+        // the lengths of the sentences have to do
+      }
+      if (clip?.entry === entry) arm()
+    })())
+
+  const startOf = (c: Clip, index: number) => c.entry.times?.[index] ?? (c.starts[index] / c.text.length) * player().duration
+
+  /** Ends the sentence heard while the audio runs on; false if nobody took the audio over, which stops it. */
+  const pass = (c: Clip) => {
+    c.handover = true
+    c.now.o.onEnd()
+    if (clip !== c) return false
+    if (c.handover) halt()
+    return clip === c
+  }
+  /** Reports the sentences whose end has been passed, and waits for the next end. */
+  const check = () => {
+    const c = clip
+    if (!c) return
+    while (c.now.index < c.starts.length - 1 && player().currentTime >= startOf(c, c.now.index + 1) - 0.01) if (!pass(c)) return
+    arm()
+  }
+  /** timeupdate fires only a few times a second: a timer is finer. */
+  const arm = () => {
+    forget(timer)
+    const c = clip
+    if (!c || c.now.index >= c.starts.length - 1) return
+    const left = startOf(c, c.now.index + 1) - player().currentTime
+    if (left >= 0) timer = later(check, Math.max(20, (left * 1000) / c.rate))
+  }
+  /** There are no word boundaries: the place is estimated from the time, in characters. */
+  const word = (c: Clip) => {
+    const el = player()
+    const { now } = c
+    const from = startOf(c, now.index)
+    const to = now.index < c.starts.length - 1 ? startOf(c, now.index + 1) : el.duration
+    if (!(to > from) || el.currentTime < from) return
+    const at = Math.min(now.text.length - 1, Math.floor(((el.currentTime - from) / (to - from)) * now.text.length))
+    const begin = now.text.lastIndexOf(' ', at) + 1
+    if (begin <= now.word) return
+    now.word = begin
+    now.o.onBoundary(begin)
+  }
+
+  /** Plays the audio from the sentence `heard.index` on. */
+  const play = (blob: Blob, c: Clip) => {
+    halt()
+    setSource(blob)
+    clip = c
+    const el = player()
+    const first = c.now.index
+    // Setting the source resets the rate to the default one.
+    el.defaultPlaybackRate = el.playbackRate = c.rate
+    el.preservesPitch = true
+    el.onloadedmetadata = () => {
+      if (first > 0) el.currentTime = startOf(c, first)
+    }
+    el.onplaying = () => {
+      c.now.o.onStart()
+      arm()
+    }
+    el.ontimeupdate = () => {
+      check()
+      if (clip === c) word(c)
+    }
+    el.onended = () => {
+      // Sentences that were not reported in time are gone through, not spoken again.
+      while (c.now.index < c.starts.length - 1) if (!pass(c)) return
+      clip = null
+      forget(timer)
+      revoke()
+      c.now.o.onEnd()
+    }
+    el.onerror = () => c.now.o.onError('server')
+    el.onpause = () => {
+      if (!el.ended) c.now.o.onPause?.()
+    }
+    void el.play().catch(() => {
+      if (clip === c) c.now.o.onError('server')
+    })
+  }
+
+  const cancel = (heard: Heard) => () => {
+    if (heard.stopped) return
+    heard.stopped = true
+    if (clip?.now === heard) halt()
   }
 
   return {
@@ -210,10 +350,22 @@ export function serverSpeech(deps: ServerDeps): ServerSpeech {
     },
     speak(text, o) {
       const voice = o.voice ?? ''
-      const key = keyOf(text, voice, o.lang)
-      // A sentence that was not expected is a jump: what is being generated is given up before it is
+      const { passage } = o
+      const heard: Heard = { text, index: passage?.index ?? 0, o, word: 0, stopped: false }
+      const c = clip
+      if (c?.handover && passage?.text === c.text && heard.index === c.now.index + 1 && voice === c.voice && o.lang === c.lang && o.rate === c.rate) {
+        c.now = heard
+        c.handover = false
+        o.onStart()
+        return cancel(heard)
+      }
+      // Not without one: that would pause the silence that unlocks the element.
+      if (c) halt()
+      const whole = passage?.text ?? text
+      // A passage that was not expected is a jump: what is being generated is given up before it is
       // asked for, so that it does not have to wait.
-      if (!entries.has(key) && !queue.some((q) => q.key === key)) {
+      const first = keyOf(whole, voice, o.lang)
+      if (!entries.has(first) && !queue.some((q) => q.key === first)) {
         for (const [k, e] of entries) {
           if (e.done) continue
           e.abort.abort()
@@ -221,51 +373,39 @@ export function serverSpeech(deps: ServerDeps): ServerSpeech {
         }
         queue = []
       }
-      current = key
-      queue = queue.filter((q) => q.key !== key)
-      let stopped = false
-      let reported = 0
-      load(key, text, voice, o.lang).audio.then(
-        (blob) => {
-          if (stopped) return
-          detach()
-          setSource(blob)
-          const el = player()
-          // Setting the source resets the rate to the default one.
-          el.defaultPlaybackRate = el.playbackRate = o.rate
-          el.preservesPitch = true
-          el.onplaying = () => o.onStart()
-          // There are no word boundaries: the place is estimated from the time, in characters.
-          el.ontimeupdate = () => {
-            if (!(el.duration > 0)) return
-            const at = Math.min(text.length - 1, Math.floor((el.currentTime / el.duration) * text.length))
-            const word = text.lastIndexOf(' ', at) + 1
-            if (word <= reported) return
-            reported = word
-            o.onBoundary(word)
-          }
-          el.onended = () => {
-            revoke()
-            o.onEnd()
-          }
-          el.onerror = () => o.onError('server')
-          el.onpause = () => {
-            if (!el.ended) o.onPause?.()
-          }
-          void el.play().catch(() => {
-            if (!stopped) o.onError('server')
-          })
-        },
-        (e: { missing?: boolean } | undefined) => {
-          if (!stopped) o.onError(e?.missing ? 'missing' : 'server')
-        },
-      )
-      return () => {
-        if (stopped) return
-        stopped = true
-        detach()
-        revoke()
+      const get = (spoken: string, starts: readonly number[]) => {
+        const key = keyOf(spoken, voice, o.lang)
+        current = key
+        queue = queue.filter((q) => q.key !== key)
+        const entry = load(key, spoken, voice, o.lang)
+        entry.audio.then(
+          async (blob) => {
+            if (heard.stopped) return
+            if (starts.length > 1 && deps.decode) {
+              const measured = measure(entry, blob, spoken, starts)
+              // To begin within the passage its pauses are needed first; else they may follow.
+              if (heard.index > 0) {
+                let guard: unknown
+                await Promise.race([measured, new Promise<void>((resolve) => (guard = later(resolve, MEASURE_TIMEOUT)))])
+                forget(guard)
+                if (heard.stopped) return
+              }
+            }
+            play(blob, { entry, text: spoken, starts, voice, lang: o.lang, rate: o.rate, now: heard, handover: false })
+          },
+          (e: { missing?: boolean } | undefined) => {
+            if (heard.stopped) return
+            // Without the passage the sentence alone may still be there: narrations made earlier hold sentences.
+            if (spoken !== text) {
+              heard.index = 0
+              return get(text, [0])
+            }
+            o.onError(e?.missing ? 'missing' : 'server')
+          },
+        )
       }
+      get(whole, passage?.starts ?? [0])
+      return cancel(heard)
     },
   }
 }

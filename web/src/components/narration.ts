@@ -4,7 +4,7 @@ import type { BookText } from '../reader/book/speech/bookSentences.ts'
 const primary = (lang: string) => lang.split(/[-_]/)[0].toLowerCase()
 
 /**
- * The sentence a voice is tried out with: the first of 60 to 200 characters in the book's language,
+ * The passage a voice is tried out with: the first of 60 to 200 characters in the book's language,
  * past the title pages (from 5 % on). Without one, the longest of the first 50.
  */
 export function sampleSentence({ lang, sentences }: BookText) {

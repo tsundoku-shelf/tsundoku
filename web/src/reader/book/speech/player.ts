@@ -1,16 +1,19 @@
 // Reads sentence after sentence. No DOM and no React: the voice and the text are handed in.
 import type { SpeechBackend } from './backend.ts'
+import type { Passage } from './sentences.ts'
 
 export type Pos = { section: number; sentence: number }
 export type PlayerState = 'idle' | 'playing' | 'paused' | 'error'
 export type PlayerError = 'noVoice' | 'stopped'
 
-/** How many sentences are prepared ahead. */
-export const AHEAD = 3
+/** How many passages are prepared ahead. */
+export const AHEAD = 2
+
+type Said = { text: string; lang: string; passage?: Passage }
 
 export type TextSource = {
   /** At once where possible: the first sentence has to be spoken within the click that asked for it. */
-  sentences(section: number): readonly { text: string; lang: string }[] | Promise<readonly { text: string; lang: string }[]>
+  sentences(section: number): readonly Said[] | Promise<readonly Said[]>
   /** The section before or after, null at the end of the book. */
   adjacent(section: number, dir: 1 | -1): number | null
 }
@@ -115,10 +118,10 @@ export class Player {
 
   /** Goes to `pos`, or past the end of its section (sentence Infinity: the last one) on into the next with text. */
   private find(run: number, pos: Pos, dir: 1 | -1, speak: boolean, from: Pos | null) {
-    const take = (list: readonly { text: string; lang: string }[]) => {
+    const take = (list: readonly Said[]) => {
       if (run !== this.run) return
       const i = pos.sentence === Infinity ? list.length - 1 : pos.sentence
-      if (i >= 0 && i < list.length) return this.say(run, { section: pos.section, sentence: i }, list[i], speak)
+      if (i >= 0 && i < list.length) return this.say(run, { section: pos.section, sentence: i }, list, speak)
       const next = this.source.adjacent(pos.section, dir)
       if (next !== null) this.find(run, { section: next, sentence: dir > 0 ? 0 : Infinity }, dir, speak, from)
       else if (dir > 0) this.stop()
@@ -135,7 +138,8 @@ export class Player {
     } else take(list)
   }
 
-  private say(run: number, pos: Pos, sentence: { text: string; lang: string }, speak: boolean) {
+  private say(run: number, pos: Pos, list: readonly Said[], speak: boolean) {
+    const sentence = list[pos.sentence]
     this.pos = pos
     this.o.onSentence(pos, sentence.lang)
     if (!speak || run !== this.run) return
@@ -159,6 +163,7 @@ export class Player {
         lang: sentence.lang,
         voice,
         rate: this.o.rate(),
+        passage: sentence.passage,
         onStart: started,
         onBoundary: (char) => {
           if (!current()) return
@@ -169,7 +174,10 @@ export class Player {
           if (!current()) return
           this.clearTimer()
           this.cancel = null
-          this.find(++this.run, { section: pos.section, sentence: pos.sentence + 1 }, 1, true, pos)
+          const next = { section: pos.section, sentence: pos.sentence + 1 }
+          // At once, also in a section that had to be loaded: audio that runs on is only taken over within this call.
+          if (next.sentence < list.length) this.say(++this.run, next, list, true)
+          else this.find(++this.run, next, 1, true, pos)
         },
         onError: (code) => {
           if (current()) this.fail(code === 'language-unavailable' || code === 'voice-unavailable' ? 'noVoice' : 'stopped')
@@ -182,22 +190,26 @@ export class Player {
       this.fail('stopped')
       return
     }
-    if (current()) this.ahead(run, pos, sentence.lang, voice)
+    if (current()) this.ahead(run, pos, sentence, voice)
   }
 
-  /** Has the next sentences of the same language prepared, also those of the following sections. */
-  private ahead(run: number, pos: Pos, lang: string, voice: string | undefined) {
+  /** Has the next passages of the same language prepared, also those of the following sections. */
+  private ahead(run: number, pos: Pos, said: Said, voice: string | undefined) {
     if (!this.backend.prepare) return
+    const { lang } = said
+    const textOf = (s: Said) => s.passage?.text ?? s.text
+    const own = textOf(said)
     const texts: string[] = []
     const give = () => {
       if (run === this.run) this.backend.prepare?.(texts, { lang, voice })
     }
     const walk = (section: number, from: number) => {
-      const take = (list: readonly { text: string; lang: string }[]) => {
+      const take = (list: readonly Said[]) => {
         if (run !== this.run) return
         for (let i = from; i < list.length && texts.length < AHEAD; i++) {
           if (list[i].lang !== lang) return give()
-          texts.push(list[i].text)
+          const text = textOf(list[i])
+          if (text !== own && !texts.includes(text)) texts.push(text)
         }
         const next = texts.length < AHEAD ? this.source.adjacent(section, 1) : null
         if (next === null) give()

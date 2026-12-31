@@ -2828,7 +2828,7 @@
     "continue": "Fortsetzen",
     "delete": "Vom Server löschen",
     "deleteAsk": "Die Vertonung vom Server löschen?",
-    "sentences": "{{done}} von {{total}} Sätzen",
+    "sentences": "{{done}} von {{total}} Abschnitten",
     "eta": "Noch etwa {{time}}",
     "size": "{{size}} auf dem Server",
     "sizeSoFar": "Bisher {{size}} auf dem Server",

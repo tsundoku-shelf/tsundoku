@@ -15,6 +15,9 @@ const declared = (book: SpokenBook) => {
 /** The book's language as a full tag, for documents that do not name their own. */
 export const bookLanguage = (book: SpokenBook) => declared(book) || navigator.language
 
+/** False: `bookLanguage` is a guess. */
+export const declaresLanguage = (book: SpokenBook) => !!declared(book)
+
 /** A document without a `lang` attribute on its root gets that of the book, shown or not. */
 export function declareLanguage(doc: Document, book: SpokenBook) {
   if (doc.documentElement) doc.documentElement.lang ||= declared(book) ?? ''

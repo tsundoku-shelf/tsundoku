@@ -9,13 +9,13 @@ export type Stored = {
   voice: string
   voiceName: string
   langs: string[]
-  /** The audio of a sentence; null if the narration has none for it. */
+  /** The audio of a text: a passage, or a sentence in narrations made earlier; null if the narration has none for it. */
   get(text: string, lang: string): Promise<Blob | null>
 }
 
 const primary = (lang: string) => lang.split(/[-_]/)[0].toLowerCase()
 
-/** The key of a sentence, the same as on the server. */
+/** The key of a text, the same as on the server. */
 export async function sentenceKey(lang: string, text: string): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${primary(lang)}\n${text.trim()}`))
   return Array.from(new Uint8Array(hash, 0, 16), (b) => b.toString(16).padStart(2, '0')).join('')

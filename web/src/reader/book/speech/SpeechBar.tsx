@@ -2,7 +2,7 @@
 import { useLayoutEffect, type MouseEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconClose, IconPause, IconPlay, IconSkip } from '../../icons'
-import type { Voice } from './backend'
+import { DEVICE_VOICE, type Voice } from './backend'
 import { RATES } from './prefs'
 import type { Speech } from './useSpeech'
 
@@ -22,7 +22,8 @@ export function SpeechBar({ speech, chrome, ref }: { speech: Speech; chrome: boo
   const server = voices.filter((v) => v.server)
   const device = voices.filter((v) => !v.server)
   // In front: a narrow bar cuts the end of the name off.
-  const option = (v: Voice) => <option key={v.id} value={v.id}>{v.local || v.server ? v.name : t('reader.book.speech.online', { name: v.name })}</option>
+  const name = (v: Voice) => (v.id === DEVICE_VOICE ? t('reader.book.speech.deviceVoice') : v.local || v.server ? v.name : t('reader.book.speech.online', { name: v.name }))
+  const option = (v: Voice) => <option key={v.id} value={v.id}>{name(v)}</option>
 
   // While the reader's bars are shown, the controls stand above the bottom one.
   useLayoutEffect(() => {
@@ -66,7 +67,7 @@ export function SpeechBar({ speech, chrome, ref }: { speech: Speech; chrome: boo
         <select className="bk-speech-voice" aria-label={t('reader.book.speech.voice')} value={voice} onChange={(e) => speech.setVoice(e.target.value)}>
           {voices.length === 0 && !voice && <option value="">{t('reader.book.speech.deviceVoice')}</option>}
           {/* A chosen server voice that is not offered now. */}
-          {voice && !voices.some((v) => v.id === voice) && <option value={voice}>{t('reader.book.speech.server')}</option>}
+          {voice && !voices.some((v) => v.id === voice) && <option value={voice}>{t(voice === DEVICE_VOICE ? 'reader.book.speech.deviceVoice' : 'reader.book.speech.server')}</option>}
           {server.length > 0 ? (
             <>
               <optgroup label={t('reader.book.speech.server')}>{server.map(option)}</optgroup>

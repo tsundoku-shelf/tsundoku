@@ -1,6 +1,8 @@
 // Who does the speaking: the voices of the browser (Web Speech API) and those of the voice service
 // (server.ts) implement the same interface.
 
+import type { Passage } from './sentences.ts'
+
 export type Voice = {
   id: string
   name: string
@@ -14,12 +16,16 @@ export type Voice = {
 
 /** Ids of server voices begin like this, so that they cannot collide with those of the device. */
 export const SERVER_VOICE = 'server:'
+/** The device's own choice of a voice: offered where it lists none for the language. */
+export const DEVICE_VOICE = 'device:'
 
 export type SpeakOptions = {
   lang: string
   /** Id of a voice; without one the device chooses by `lang`. */
   voice?: string
   rate: number
+  /** The passage the text is a sentence of; voices of the server speak it as a whole. */
+  passage?: Passage
   onStart: () => void
   /** A word begins at character `char` of the text. */
   onBoundary: (char: number) => void
@@ -129,4 +135,13 @@ export function voicesFor(voices: Voice[], lang: string, browserLang: string): V
   const server = voices.filter((v) => v.server?.includes(primary))
   const device = voices.filter((v) => !v.server && tag(v.lang).split('-')[0] === primary).sort((a, b) => rank(b) - rank(a))
   return [...server, ...device]
+}
+
+/**
+ * For a device with speech synthesis: some list no voice for a language they can still speak. Beside
+ * voices of the server the device stays a choice then.
+ */
+export function withDeviceDefault(voices: Voice[], lang: string): Voice[] {
+  if (!voices.some((v) => v.server) || voices.some((v) => !v.server)) return voices
+  return [...voices, { id: DEVICE_VOICE, name: '', lang, local: true, isDefault: false }]
 }

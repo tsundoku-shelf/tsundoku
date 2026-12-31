@@ -1,4 +1,4 @@
-// A book read aloud ahead of time: made on the server from the sentences the browser sends.
+// A book read aloud ahead of time: made on the server from the passages (`sentences`) the browser sends.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BookSentence } from '../reader/book/speech/bookSentences'
 import { api } from './client'

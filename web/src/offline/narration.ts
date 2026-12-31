@@ -10,7 +10,7 @@ export type NarrationIndex = {
   voice_name: string
   langs: string[]
   bytes: number
-  /** Key, offset and length of each sentence, in the order of the file. */
+  /** Key, offset and length of each text (passage, or sentence in older ones), in the order of the file. */
   sentences: [string, number, number][]
 }
 

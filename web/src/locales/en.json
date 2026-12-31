@@ -2828,7 +2828,7 @@
     "continue": "Continue",
     "delete": "Delete from the server",
     "deleteAsk": "Delete the narration from the server?",
-    "sentences": "{{done}} of {{total}} sentences",
+    "sentences": "{{done}} of {{total}} passages",
     "eta": "About {{time}} left",
     "size": "{{size}} on the server",
     "sizeSoFar": "{{size}} on the server so far",

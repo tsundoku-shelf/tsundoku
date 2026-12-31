@@ -135,7 +135,7 @@ test('a section that has to be loaded is not spoken after stop', async () => {
   assert.equal(t.last().text, 'a')
 })
 
-test('the next three sentences are prepared, over section borders, and released on stop', async () => {
+test('the next two passages are prepared, over section borders, and released on stop', async () => {
   for (const lazy of [false, true]) {
     const calls: (string[] | 'release')[] = []
     const t = setup([['a', 'b'], [], ['c', 'd', 'e']], lazy, {
@@ -145,7 +145,7 @@ test('the next three sentences are prepared, over section borders, and released 
     })
     t.player.start({ section: 0, sentence: 0 })
     await flush()
-    assert.deepEqual(calls, [['b', 'c', 'd']])
+    assert.deepEqual(calls, [['b', 'c']])
     assert.equal(t.timers()[0].ms, 60000)
     assert.ok(t.player.loading)
     t.last().o.onStart()
@@ -156,4 +156,32 @@ test('the next three sentences are prepared, over section borders, and released 
     t.player.stop()
     assert.equal(calls.at(-1), 'release')
   }
+})
+
+test('the passage goes with each sentence, and what follows is prepared as passages', () => {
+  const passage = (index: number, ...parts: string[]) => ({ text: parts.join(' '), starts: parts.map((_, i) => i * 2), index })
+  const list = [['a', 'b'], ['c', 'd'], ['e'], ['f']].flatMap((p) => p.map((text, i) => ({ text, lang: 'de', passage: passage(i, ...p) })))
+  const calls: string[][] = []
+  const spoken: SpeakOptions[] = []
+  let loads = 0
+  const player = new Player(
+    { available: () => true, voices: () => [], onVoicesChanged: () => () => {}, speak: (_, o) => (spoken.push(o), () => {}), prepare: (texts) => void calls.push(texts) },
+    // A section that has to be loaded every time it is asked for.
+    { sentences: () => (loads++, Promise.resolve(list)), adjacent: () => null },
+    { rate: () => 1, voice: () => 'v', onSentence: () => {}, onWord: () => {}, onChange: () => {} },
+  )
+  player.start({ section: 0, sentence: 0 })
+  return flush().then(async () => {
+    await flush()
+    assert.deepEqual(calls.at(-1), ['c d', 'e'])
+    assert.deepEqual(spoken[0].passage, list[0].passage)
+    const before = loads
+    spoken[0].onEnd()
+    // The next sentence of the section is asked for within the call.
+    assert.equal(spoken.length, 2)
+    assert.deepEqual(spoken[1].passage, list[1].passage)
+    await flush()
+    assert.ok(loads <= before + 1)
+    player.stop()
+  })
 })

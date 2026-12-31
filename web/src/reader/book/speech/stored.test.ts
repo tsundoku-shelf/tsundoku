@@ -146,3 +146,13 @@ test('a missing sentence is spoken by the device, or skipped without a voice for
     assert.deepEqual(spoken, ['d Hallo.', 'cancelled'])
   })
 })
+
+test('an older narration with single sentences serves them while the passage cannot be had', async () => {
+  let reachable = true
+  const speech = storedSpeech({ stored: () => stored, online: () => reachable, reachable: () => reachable, speech: async (text) => new Blob([`server ${text}`]) })
+  const signal = new AbortController().signal
+  assert.equal(await (await speech('da dort', 'anna', 'de', signal)).text(), 'server da dort')
+  reachable = false
+  await assert.rejects(speech('da dort', 'anna', 'de', signal), { missing: true })
+  assert.equal(await (await speech('da', 'anna', 'de', signal)).text(), 'audio')
+})

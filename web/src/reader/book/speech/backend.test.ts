@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { voicesFor, webSpeech, type Voice } from './backend.ts'
+import { DEVICE_VOICE, voicesFor, webSpeech, withDeviceDefault, type Voice } from './backend.ts'
 
 const voice = (id: string, lang: string, local = false, isDefault = false): Voice => ({ id, name: id, lang, local, isDefault })
 
@@ -19,4 +19,23 @@ test('server voices come first, in their order, for the languages they speak', (
 
 test('without speech synthesis there is nothing to offer', () => {
   assert.equal(webSpeech({}).available(), false)
+})
+
+test('without a listed voice of the device its default is offered beside those of the server', () => {
+  const server: Voice = { ...voice('server:a', 'de'), server: ['de'] }
+  assert.deepEqual(withDeviceDefault([server], 'de').map((v) => v.id), ['server:a', DEVICE_VOICE])
+  const both = [server, voice('d', 'de-DE', true)]
+  assert.equal(withDeviceDefault(both, 'de'), both)
+  assert.deepEqual(withDeviceDefault([], 'de'), [])
+})
+
+test('the default of the device speaks with the language only', () => {
+  const said: { lang?: string; voice?: unknown }[] = []
+  class Utterance {
+    lang?: string
+    voice?: unknown
+  }
+  const scope = { speechSynthesis: { getVoices: () => [], speak: (u: Utterance) => said.push(u), cancel() {} }, SpeechSynthesisUtterance: Utterance }
+  webSpeech(scope as unknown as Parameters<typeof webSpeech>[0]).speak('Hallo.', { lang: 'de', voice: DEVICE_VOICE, rate: 1, onStart() {}, onBoundary() {}, onEnd() {}, onError() {} })
+  assert.deepEqual([said[0].lang, said[0].voice], ['de', undefined])
 })

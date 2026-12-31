@@ -6,7 +6,7 @@ import type { NarrationState } from '../../../api/narration'
 import { openOfflineCache } from '../../../offline/cache'
 import { countInput } from '../../keepAwake'
 import type { BookController } from '../controller'
-import { combine, SERVER_VOICE, voicesFor, webSpeech, type Voice } from './backend'
+import { combine, SERVER_VOICE, voicesFor, webSpeech, withDeviceDefault, type Voice } from './backend'
 import { connectMediaSession } from './mediaSession'
 import { Player, type Pos } from './player'
 import { loadPrefs, savePrefs } from './prefs'
@@ -53,6 +53,10 @@ function createSession(ctl: BookController, initial: SpeechView) {
     }),
     audio: () => new Audio(),
     url: URL,
+    decode: async (data) => {
+      const audio = await new OfflineAudioContext(1, 1, 24_000).decodeAudioData(data)
+      return { samples: audio.getChannelData(0), rate: audio.sampleRate }
+    },
   })
   const backend = combine(device, server)
   let prefs = loadPrefs()
@@ -71,7 +75,8 @@ function createSession(ctl: BookController, initial: SpeechView) {
   // Without a connection only the voices of the device and that of a saved narration are offered.
   const voices = (of: string): Voice[] => {
     const all = backend.voices().filter((v) => !v.server || navigator.onLine)
-    return voicesFor(stored ? withNarration(all, stored) : all, of, navigator.language)
+    const list = voicesFor(stored ? withNarration(all, stored) : all, of, navigator.language)
+    return device.available() ? withDeviceDefault(list, of) : list
   }
   const bookLang = () => ctl.bookLang() || navigator.language
   const spokenLang = () => lang || bookLang()
@@ -329,7 +334,9 @@ function createSession(ctl: BookController, initial: SpeechView) {
       pinned[key] = id
       savePrefs(prefs)
       unlock()
-      player.restart()
+      // After a failure the new voice begins at once.
+      if (player.state === 'error') resume()
+      else player.restart()
       notify()
     },
     /** Whether the turn to spread `i` is the voice's own. */
