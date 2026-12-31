@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-from .audio import to_mp3
+from .audio import even_pauses, to_mp3
 from .config import Config
 from .engines import Engine, create
 from .text import normalise, speakable
@@ -158,7 +158,10 @@ def create_app(cfg: Config, engine: Engine | None = None) -> FastAPI:
         stop = threading.Event()
 
         def generate() -> bytes:
-            return to_mp3(*engine.synthesize(text, voice.id, lang, stop))
+            samples, rate = engine.synthesize(text, voice.id, lang, stop)
+            if engine.name != "fake":
+                samples = even_pauses(samples, rate, text)
+            return to_mp3(samples, rate)
 
         future = asyncio.get_running_loop().run_in_executor(worker, generate)
         # Released when the generation ends, even if this request is cancelled before.

@@ -1,3 +1,5 @@
 -r requirements.txt
 pytest==9.1.1
+num2words==0.5.14
+docopt==0.6.2
 httpx2==2.18.4

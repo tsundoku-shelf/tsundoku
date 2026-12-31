@@ -8,11 +8,17 @@ from importlib.metadata import version
 import numpy as np
 
 from ..config import Config
+from ..spell import spell
 from . import Cancelled, Voice
 
 log = logging.getLogger(__name__)
 
 MAX_LOADED = 2  # language models kept in memory; each takes more than a gigabyte
+
+RECIPE = 2  # raised when the same text sounds different: part of the model name
+# Pocket splits longer text into parts that are spoken independently, which breaks the melody. Its default of
+# 50 tokens is about 140 German characters; 110 still loses no words.
+MAX_TOKENS = 110
 
 # Language code -> names of the small and the large model in pocket_tts/config.
 MODELS = {
@@ -48,7 +54,7 @@ class PocketEngine:
     def __init__(self, cfg: Config):
         self.large = cfg.pocket_size == "large"
         self.preload = [lang for lang in cfg.preload if lang in MODELS]
-        self.model = f"pocket-tts-{version('pocket-tts')}-{cfg.pocket_size}"
+        self.model = f"pocket-tts-{version('pocket-tts')}-{cfg.pocket_size}-r{RECIPE}"
         # Language -> (model, {voice -> state}), the least recently used first.
         self.loaded: OrderedDict = OrderedDict()
 
@@ -86,7 +92,8 @@ class PocketEngine:
 
     def synthesize(self, text: str, voice: str, lang: str, stop: threading.Event) -> tuple[np.ndarray, int]:
         model, states = self._load(lang)
-        chunks = list(model.generate_audio_stream(self._state(model, states, voice), text, stop=stop))
+        state = self._state(model, states, voice)
+        chunks = list(model.generate_audio_stream(state, spell(text, lang), max_tokens=MAX_TOKENS, stop=stop))
         if stop.is_set():
             raise Cancelled()
         return np.concatenate([c.numpy() for c in chunks]), model.sample_rate
