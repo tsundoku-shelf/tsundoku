@@ -7,7 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Read aloud: EPUB, MOBI and AZW3 books can be read by a voice of your device, with `R` or the loudspeaker button. The spoken sentence is highlighted and the pages turn by themselves. The text stays on the device unless the voice is marked "Online". Not yet in the Android app. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#read-aloud).
+- Read aloud: EPUB, MOBI and AZW3 books can be read to you, with `R` or the loudspeaker button. The spoken sentence is highlighted and the pages turn by themselves. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#read-aloud).
+  - Voices of your device work without any setup. The text stays on the device unless the voice is marked "Online".
+  - Optional server voices that sound more natural: a second container, `tsundoku-voice`, with Pocket TTS (CPU) or VoxCPM2 (NVIDIA GPU, tag `-cuda`). Nothing goes to a cloud service. Set `TSUNDOKU_VOICE_URL`. See [Read aloud with server voices](https://tsundoku-shelf.github.io/tsundoku/admin/read-aloud/).
 - The screen stays on while a book, comic or PDF is open in the reader. After 15 minutes without input it may turn off as usual. Needs HTTPS and a current browser (on iPhones iOS 16.4 in Safari, 18.4 from the home screen). See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#screen-stays-on).
 
 ### Fixed

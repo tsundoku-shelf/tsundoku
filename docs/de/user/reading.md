@@ -45,11 +45,21 @@ In Büchern mit der Ansicht **Scrollen** und in Webtoons (vertikal) füllt sich 
 
 ## Vorlesen
 
-Bücher (EPUB, MOBI, AZW3) kann dir eine Stimme deines Geräts vorlesen. Wähle **Vorlesen** in der oberen Leiste oder auf dem Handy in der Werkzeugleiste, oder drücke `R`. Gelesen wird ab dem ersten Satz der Seite, der gesprochene Satz ist hervorgehoben und die Seiten blättern von selbst um. Es geht durch die folgenden Kapitel weiter bis zum Ende des Buchs.
+Bücher (EPUB, MOBI, AZW3) kann dir eine Stimme deines Geräts oder deines Servers vorlesen. Wähle **Vorlesen** in der oberen Leiste oder auf dem Handy in der Werkzeugleiste, oder drücke `R`. Gelesen wird ab dem ersten Satz der Seite, der gesprochene Satz ist hervorgehoben und die Seiten blättern von selbst um. Es geht durch die folgenden Kapitel weiter bis zum Ende des Buchs.
 
 Eine kleine Leiste unten hat **Vorheriger Satz**, Abspielen und Pause, **Nächster Satz**, das Tempo (0,7× bis 2,0×), die Stimme und einen Knopf zum Beenden. `R` pausiert und setzt fort. Nach einer Pause wird der Satz wieder von vorn gesprochen. Blätterst oder springst du währenddessen selbst, geht es auf der neuen Seite weiter. Ein Wort nachschlagen, eine Notiz schreiben oder Inhalt, Suche oder Einstellungen öffnen pausiert das Vorlesen; mit Abspielen geht es weiter. Der Bildschirm bleibt solange an.
 
-Die Stimmen sind die auf deinem Gerät installierten. Sie unterscheiden sich also von Gerät zu Gerät, auch darin, wie natürlich sie klingen. Tempo und Stimme merkt sich jedes Gerät für sich. Aufgelistet werden nur Stimmen für die Sprache des Buchs. Bessere oder weitere Stimmen bekommst du so:
+Tempo und Stimme merkt sich jedes Gerät für sich. Aufgelistet werden nur Stimmen für die Sprache des Buchs.
+
+### Server-Stimmen
+
+Hat dein Administrator den [Sprachdienst](../admin/read-aloud.md) eingerichtet, stehen dessen Stimmen oben unter **Server** und werden benutzt, solange du keine andere wählst. Sie klingen natürlicher. Der erste Satz kann ein paar Sekunden dauern; solange dreht sich der Abspielknopf. Ohne Grafikkarte im Server kann es auch später kurze Pausen geben. Der Text geht nur an deinen eigenen Server. Ohne Verbindung werden nur die Stimmen deines Geräts angeboten. Fällt eine Server-Stimme aus, kannst du es erneut versuchen; Tsundoku wechselt nie von selbst zu einer anderen Stimme.
+
+Server-Stimmen funktionieren auch dort, wo der Browser selbst nicht sprechen kann. Das sollte die Android-App einschließen; auf einem Gerät ist das noch nicht erprobt.
+
+### Geräte-Stimmen
+
+Das sind die auf deinem Gerät installierten Stimmen. Sie unterscheiden sich also von Gerät zu Gerät, auch darin, wie natürlich sie klingen. Bessere oder weitere Stimmen bekommst du so:
 
 - **Android**: Suche in den Systemeinstellungen nach **Sprachausgabe** (Text-in-Sprache) und installiere Sprachdaten für die Sprache oder wähle eine andere Sprachausgabe.
 - **iPhone und iPad**: **Einstellungen**, **Bedienungshilfen**, **Gesprochene Inhalte**, **Stimmen**.
@@ -59,7 +69,7 @@ Fehlt eine neue Stimme in der Liste, starte den Browser neu.
 
 Der Text bleibt auf deinem Gerät, außer die Stimme steht als **Online** in der Liste: Eine solche Stimme braucht das Internet, und der vorgelesene Text geht an ihren Anbieter.
 
-Wo der Browser nicht sprechen kann, fehlt der Knopf. Das gilt vorerst auch für die Android-App.
+Der Knopf fehlt, wo weder der Browser sprechen kann noch der Server eine Stimme für die Sprache des Buchs hat.
 
 ## Seiten wechseln
 

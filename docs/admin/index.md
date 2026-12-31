@@ -26,6 +26,7 @@ Most day-to-day settings live in the web app under **Account menu › Administra
 | 8. One format, tidy names | [Conversion and naming](conversion.md) |
 | 9. Let users ask for titles | [Requests and downloads](requests.md) |
 | 10. E-readers and reading apps | [Devices: Kobo and OPDS](devices.md) |
+| Optional: natural voices that read books aloud | [Read aloud with server voices](read-aloud.md) |
 | 11. Stay safe | [Backup and updates](backup-and-updates.md) |
 | What changed in a version | [Release notes](release-notes.md) |
 | When something is wrong | [Troubleshooting](troubleshooting.md) |
@@ -33,7 +34,7 @@ Most day-to-day settings live in the web app under **Account menu › Administra
 ## Requirements
 
 - **Docker** with Compose, on `linux/amd64` or `linux/arm64` (Raspberry Pi 4/5 and Apple silicon hosts work). Without Docker you can [build from source](installation.md#building-from-source).
-- **Disk space** for the data folder (database, covers and caches) and for your library. Two caches are capped at 2 GB each (Kobo `kepub` files and comic pages). If you convert files, the originals are kept for a while by default, see [Conversion and naming](conversion.md#keeping-the-originals).
+- **Disk space** for the data folder (database, covers and caches) and for your library. Some caches are capped at 2 GB each (Kobo `kepub` files, comic pages and, with the [voice service](read-aloud.md), spoken audio). If you convert files, the originals are kept for a while by default, see [Conversion and naming](conversion.md#keeping-the-originals).
 - **CPU and memory** matter mostly for conversions, which are the heavy part. Tsundoku runs one conversion at a time unless you raise `TSUNDOKU_CONVERT_WORKERS`.
 - **A modern browser.** Passkeys and the installable app need HTTPS (`localhost` is the exception).
 

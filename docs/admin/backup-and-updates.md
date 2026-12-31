@@ -8,7 +8,7 @@
 | **`secret.key`** (inside the data folder) | It encrypts stored secrets: provider and download client credentials, passkey and TOTP secrets. A database without its `secret.key` cannot be fully restored: you would have to enter keys and passwords again, and passkeys and authenticator apps stop working. Keep the key together with the database in every backup. |
 | **Your library folders** | The files themselves. Back them up like any other media. Metadata is also stored next to them ([NFO files](../nfo.md), and inside the files of managed libraries with write-back). |
 
-You can leave out `cache/` in the data folder: it holds rebuildable caches (Kobo files and comic pages). `originals/` and `trash/` are copies of files you may want to keep, see [Keeping the originals](conversion.md#keeping-the-originals).
+You can leave out `cache/` in the data folder: it holds rebuildable caches (Kobo files, comic pages and spoken audio). `originals/` and `trash/` are copies of files you may want to keep, see [Keeping the originals](conversion.md#keeping-the-originals).
 
 ## Take a consistent backup
 

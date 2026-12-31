@@ -26,6 +26,7 @@ Die meisten Einstellungen für den Alltag findest du in der Weboberfläche unter
 | 8. Ein Format, aufgeräumte Namen | [Konvertierung und Benennung](conversion.md) |
 | 9. Nutzer Titel anfragen lassen | [Requests und Downloads](requests.md) |
 | 10. E-Reader und Lese-Apps | [Geräte: Kobo und OPDS](devices.md) |
+| Optional: natürliche Stimmen, die vorlesen | [Vorlesen mit Server-Stimmen](read-aloud.md) |
 | 11. Auf der sicheren Seite sein | [Backup und Updates](backup-and-updates.md) |
 | Was sich in einer Version geändert hat | [Versionshinweise](release-notes.md) |
 | Wenn etwas nicht klappt | [Fehlersuche](troubleshooting.md) |
@@ -33,7 +34,7 @@ Die meisten Einstellungen für den Alltag findest du in der Weboberfläche unter
 ## Voraussetzungen
 
 - **Docker** mit Compose, auf `linux/amd64` oder `linux/arm64` (Raspberry Pi 4/5 und Apple-Silicon-Rechner funktionieren). Ohne Docker kannst du [aus dem Quellcode bauen](installation.md#aus-dem-quellcode-bauen).
-- **Speicherplatz** für den Datenordner (Datenbank, Cover und Caches) und für deine Bibliothek. Zwei Caches sind auf je 2 GB begrenzt (Kobo-`kepub`-Dateien und Comic-Seiten). Wenn du Dateien konvertierst, werden die Originale standardmäßig eine Weile aufbewahrt, siehe [Konvertierung und Benennung](conversion.md#originale-behalten).
+- **Speicherplatz** für den Datenordner (Datenbank, Cover und Caches) und für deine Bibliothek. Einige Caches sind auf je 2 GB begrenzt (Kobo-`kepub`-Dateien, Comic-Seiten und, mit dem [Sprachdienst](read-aloud.md), vorgelesenes Audio). Wenn du Dateien konvertierst, werden die Originale standardmäßig eine Weile aufbewahrt, siehe [Konvertierung und Benennung](conversion.md#originale-behalten).
 - **CPU und Arbeitsspeicher** brauchst du vor allem für Konvertierungen, der aufwendigste Teil. Tsundoku führt jeweils eine Konvertierung aus, solange du `TSUNDOKU_CONVERT_WORKERS` nicht erhöhst.
 - **Einen aktuellen Browser.** Passkeys und die installierbare App brauchen HTTPS (`localhost` ist die Ausnahme).
 

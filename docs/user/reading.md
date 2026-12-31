@@ -45,11 +45,21 @@ In books with the **Scroll** view and in webtoons (vertical), a slim bar below t
 
 ## Read aloud
 
-Books (EPUB, MOBI, AZW3) can be read to you by a voice of your device. Select **Read aloud** in the top bar, or in the toolbar on a phone, or press `R`. Reading starts at the first sentence of the page, the spoken sentence is highlighted and the pages turn by themselves. It runs on through the following chapters to the end of the book.
+Books (EPUB, MOBI, AZW3) can be read to you by a voice of your device or of your server. Select **Read aloud** in the top bar, or in the toolbar on a phone, or press `R`. Reading starts at the first sentence of the page, the spoken sentence is highlighted and the pages turn by themselves. It runs on through the following chapters to the end of the book.
 
 A small bar at the bottom has **Previous sentence**, play and pause, **Next sentence**, the speed (0.7× to 2.0×), the voice and a button to stop. `R` pauses and resumes. After a pause the sentence is spoken again from its beginning. If you turn the page or jump somewhere while it reads, it goes on from the new page. Looking up a word, writing a note or opening the contents, search or settings pauses it; press play to continue. The screen stays on meanwhile.
 
-The voices are the ones installed on your device, so they differ from device to device, and so does how natural they sound. Speed and voice are remembered on each device. Only voices for the language of the book are listed. To get better or more voices:
+Speed and voice are remembered on each device. Only voices for the language of the book are listed.
+
+### Server voices
+
+If your administrator has set up the [voice service](../admin/read-aloud.md), its voices are listed first, under **Server**, and are used unless you pick another one. They sound more natural. The first sentence can take a few seconds; meanwhile the play button turns. Without a graphics card on the server there may be short pauses later on, too. The text is sent to your own server only. Without a connection, only the voices of your device are offered. If a server voice fails, you are asked to retry; Tsundoku never changes to another voice by itself.
+
+Server voices also work where the browser cannot speak itself. That should include the Android app, which has not been tried on a device yet.
+
+### Device voices
+
+These are the voices installed on your device, so they differ from device to device, and so does how natural they sound. To get better or more voices:
 
 - **Android**: in the system settings, look for **Text-to-speech output**, then install voice data for the language or choose another speech engine.
 - **iPhone and iPad**: **Settings**, **Accessibility**, **Spoken Content**, **Voices**.
@@ -59,7 +69,7 @@ Restart the browser if a new voice is missing from the list.
 
 The text stays on your device, unless the voice is listed as **Online**: such a voice needs the internet, and the text it reads is sent to the company that provides it.
 
-The button is missing where the browser cannot speak. That includes the Android app for now.
+The button is missing where neither the browser can speak nor the server has a voice for the book's language.
 
 ## Turning pages
 

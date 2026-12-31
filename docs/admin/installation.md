@@ -88,7 +88,7 @@ The paths inside the container (`/library`, `/downloads`) are only suggestions f
 | `dictionaries/` | Offline dictionaries installed for the reader. |
 | `originals/` | Originals of converted files, kept as long as the library says. |
 | `trash/` | Files deleted from *Managed* libraries. |
-| `cache/` | Rebuildable caches: `kepub/` (Kobo files) and `pages/` (comic pages), each limited to 2 GB. |
+| `cache/` | Rebuildable caches: `kepub/` (Kobo files), `pages/` (comic pages) and `speech/` ([read aloud](read-aloud.md)), each limited to 2 GB. |
 
 Keep `tsundoku.db` and `secret.key` together, see [Backup and updates](backup-and-updates.md).
 

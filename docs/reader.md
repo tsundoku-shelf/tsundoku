@@ -312,11 +312,13 @@ never loaded.
 - **Sentences** (`sentences.ts`): a section's text, block by block, cut with the segmenter and abbreviation rules of
   `marks/passage.ts`; pieces over 220 characters are cut again, because some browser voices stop after about 15 s. A
   sentence is addressed by (section, index), since every paginator slot has its own copy of the document.
-- **Voices** (`backend.ts`): a small interface with one implementation, the Web Speech API. Without
-  `speechSynthesis` (for example in an Android WebView) there is no button. A server voice or a bridge in the app would
-  implement the same interface.
+- **Voices** (`backend.ts`, `server.ts`): one small interface with two implementations, the Web Speech API and the
+  server's [voice service](speech.md); the voice id (`server:…`) says which one speaks. The button shows when either
+  has something for the book. Server audio is played by one audio element and the next three sentences are fetched
+  ahead. Media keys and the lock screen work through `mediaSession.ts`.
 - **Player** (`player.ts`): no DOM, no React. Pause cancels and resume speaks the sentence again (`pause()` is broken
-  on Android); a run number discards events of cancelled utterances; a voice that has not started after 5 s is an error.
+  on Android); a run number discards events of cancelled utterances; a voice that has not started after 5 s (60 s for a
+  server voice) is an error.
 - **Following** (`useSpeech.ts`): the controller tells whether a place is on the spread shown or on the one the next
   paginator holds (normal page turn) or elsewhere (jump). A sentence running over the page break turns the page at the
   first word boundary on the next page; voices without boundary events turn with the next sentence. A turn or jump by

@@ -34,4 +34,22 @@ services:
     #   TSUNDOKU_OIDC_CLIENT_ID: tsundoku
     #   TSUNDOKU_OIDC_CLIENT_SECRET: change-me
     #   TSUNDOKU_OIDC_NAME: Authelia
+    #   # Read aloud with the voice service below.
+    #   TSUNDOKU_VOICE_URL: http://voice:8000
+    #   TSUNDOKU_VOICE_KEY: change-me
     restart: unless-stopped
+
+  # Optional: natural voices that read books aloud (see docs/admin/read-aloud.md). Uncomment this, the
+  # volume below and, above under "environment:", TSUNDOKU_VOICE_URL and TSUNDOKU_VOICE_KEY.
+  # Never publish its port: only Tsundoku talks to it.
+  # voice:
+  #   image: ghcr.io/tsundoku-shelf/tsundoku-voice:latest   # NVIDIA GPU: ":latest-cuda"
+  #   environment:
+  #     VOICE_API_KEY: change-me
+  #     VOICE_PRELOAD: de
+  #   volumes:
+  #     - voice-data:/data
+  #   restart: unless-stopped
+
+# volumes:
+#   voice-data:

@@ -49,6 +49,7 @@ const reference = [
   'requests',
   'scanning',
   'search',
+  'speech',
   'themes',
 ]
 
@@ -106,6 +107,7 @@ export default defineConfig({
           { slug: 'admin/metadata' },
           { slug: 'admin/conversion' },
           { slug: 'admin/requests' },
+          { slug: 'admin/read-aloud' },
           { slug: 'admin/devices' },
           { slug: 'admin/android-app' },
           { slug: 'admin/backup-and-updates' },
