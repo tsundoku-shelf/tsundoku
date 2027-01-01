@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **On this device** shows the title, series and volume of books that are still downloading, waiting or failed, instead of only a number.
 - The page curl with a single page looks like a page now: the turned sheet disappears behind the spine instead of landing beside the book, and in comics and PDFs turning back pulls the previous page out from the spine, with the page showing faintly through the back of the sheet. Pages also no longer jump on phones.
 - **Update offline copy** on the page of a book did nothing; it now replaces the saved copy.
 - On a phone, the display settings of the book reader now slide over the page. Before, opening them squeezed the text into the space above and laid it out again.
