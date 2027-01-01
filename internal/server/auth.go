@@ -318,6 +318,7 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 		ColorMode   *string   `json:"color_mode"`  // "system", "light" or "dark"
 		Avatar      *string   `json:"avatar"`      // "" or a built-in motif; uploads go to POST /auth/me/avatar
 		HomeHidden  *[]string `json:"home_hidden"` // replaces the hidden home page sections
+		EvenSpines  *bool     `json:"even_spines"` // equally tall volumes of book series on the shelves
 	}
 	if !decode(w, r, &in) {
 		return
@@ -355,6 +356,12 @@ func (a *authAPI) updateMe(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if in.HomeHidden != nil {
 		if err := a.store.SetHomeHidden(r.Context(), u.ID, hidden); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	if in.EvenSpines != nil {
+		if err := a.store.SetEvenSpines(r.Context(), u.ID, *in.EvenSpines); err != nil {
 			serverError(w, err)
 			return
 		}

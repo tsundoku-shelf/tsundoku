@@ -12,6 +12,10 @@ Open the account menu (your avatar in the top right) and choose **My account**. 
 
 Under **Appearance** you choose the theme (**Paper** or **Ink**) and **Light or dark** (**Light**, **Dark**, **System**). It applies to your account on all devices. See [Getting started](getting-started.md#theme-and-colour-mode).
 
+### Shelf
+
+Under **Shelf**, **Books of a series equally tall** shows all volumes of a book series at the same height on the shelves. It is off by default: the spines then differ slightly in height. Manga and comics are always equally tall. It applies to your account on all devices.
+
 ### Language
 
 The **Language** card sets the language of the app: **Automatic (browser)**, **English** or **Deutsch**.
