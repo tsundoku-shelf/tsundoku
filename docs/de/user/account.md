@@ -10,7 +10,7 @@
 
 ### Darstellung
 
-Unter **Darstellung** wählst du das Theme (**Papier** oder **Tusche**) und **Hell oder dunkel** (**Hell**, **Dunkel**, **System**). Es gilt für dein Konto auf allen Geräten. Siehe [Erste Schritte](getting-started.md#theme-und-farbmodus).
+Unter **Darstellung** wählst du das Theme (**Papier** oder **Tusche**; Tusche hat drei **Farben**: **Schwarz-Weiß**, **Farbtupfer**, **Holzschnitt**) und **Hell oder dunkel** (**Hell**, **Dunkel**, **System**). Es gilt für dein Konto auf allen Geräten. Siehe [Erste Schritte](getting-started.md#theme-und-farbmodus).
 
 ### Sprache
 

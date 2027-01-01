@@ -80,7 +80,7 @@
 [data-theme='tusche'] .ph-cell-img { box-shadow: none; outline: 2px solid var(--fg); }
 .reader .ph-cell[aria-current='page'] { color: var(--fg); font-weight: 700; }
 .reader .ph-cell[aria-current='page'] .ph-cell-img { outline: 2px solid var(--accent); }
-[data-theme='tusche'] .reader .ph-cell[aria-current='page'] .ph-cell-img { outline: 3px solid #ff6a2b; }
+[data-theme='tusche'] .reader .ph-cell[aria-current='page'] .ph-cell-img { outline: 3px solid var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .ph-sheet, .ph-sheet[data-snap], .ph-scrim { transition: none !important; }

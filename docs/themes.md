@@ -12,6 +12,43 @@ Built-in themes:
 | `papier` | Paper | light, serif headings, wooden shelf |
 | `tusche` | Ink | black and white with an orange signal colour, comic-shop shelf |
 
+Ink also has colour variants, see [Variants](#variants).
+
+## Variants
+
+A variant is a theme id of its own that keeps the layout and rules of its base theme and swaps tokens.
+It is stored like any theme (`users.theme`, `localStorage` `tsundoku.theme`).
+
+| Id | Name under **Colours** | `data-theme` | `data-palette` | Look |
+|---|---|---|---|---|
+| `tusche` | Black and white | `tusche` | none | Ink as described above (the default) |
+| `tusche-dots` | Colour dots | `tusche` | `dots` | same paper, lines and header; spines, series pictures and author portraits in colour |
+| `tusche-woodcut` | Woodcut | `tusche` | `woodcut` | indigo lines, warm paper, wooden board, muted colours |
+
+`data-theme` stays `tusche`, so every `[data-theme='tusche']` rule applies; `data-palette` is removed for
+plain themes. The tokens are in `web/src/themes/tusche-variants.css`, imported after `tusche.css`.
+The ids and the helpers (`dataAttrs`, `baseTheme`, `variantsOf`) are in `web/src/themes/variants.ts`.
+
+To add a variant:
+
+1. Add it to `variants` in `web/src/themes/variants.ts` (and to the `palette` type of `dataAttrs`).
+2. Add its light and dark block to the variants CSS. Set only tokens that `tusche.css` declares, so that
+   nested previews of other looks stay correct.
+3. Map the id in `web/public/theme-init.js`, including the `theme-color` if its header differs.
+4. Add the name under `themes` in `web/src/locales/*.json`.
+
+Dark rule: a light block `[data-theme='tusche'][data-palette='<p>']` has the same specificity as Ink's dark
+block and comes later, so it also applies in dark mode. The variant's dark block
+(`[data-theme='tusche'][data-palette='<p>'][data-mode='dark'], [data-mode='dark'] [data-theme='tusche'][data-palette='<p>']`)
+must set again every token of the light block that differs in dark.
+
+### Reader ink and stage
+
+The reader has its own dark flag (the chosen paper or background), independent of the colour mode, so
+`var(--ink)` is not enough there. `tusche.css` defines both states, and a variant may override them:
+`--rd-ink-light`, `--rd-ink-dark` (lines and hard shadows), `--rd-stage-light`, `--rd-stage-dark`
+(the area around the page). The reader's paper colours do not change with the variant.
+
 ## Login and setup tokens
 
 The login and setup pages (`web/src/pages/AuthLayout.tsx`, `auth.css`) reuse the general tokens
@@ -62,7 +99,8 @@ the whole spine, Ink uses a paper spine with a colour block). Covers standing fr
 
 1. Copy `web/src/themes/papier.css` to `web/src/themes/<id>.css` and change the selector to
    `[data-theme='<id>']`. Keep every token; the file lists them all.
-2. Import it and add `{ id: '<id>', labelKey: 'themes.<id>' }` in `web/src/themes/index.ts`.
+2. Import it in `web/src/themes/index.ts` and add `{ id: '<id>', labelKey: 'themes.<id>' }` to `themes` in
+   `web/src/themes/variants.ts`.
 3. Add the name to `themes.<id>` in `web/src/locales/*.json`.
 4. Define the `--avatar-*`, `--account-*` and `--ui-*` tokens (the copy of `papier.css` has them).
 5. Add the dark tokens (see below).

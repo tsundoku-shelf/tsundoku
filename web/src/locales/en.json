@@ -472,7 +472,11 @@
   },
   "themes": {
     "papier": "Paper",
-    "tusche": "Ink"
+    "tusche": "Ink",
+    "colours": "Colours",
+    "blackWhite": "Black and white",
+    "dots": "Colour dots",
+    "woodcut": "Woodcut"
   },
   "search": {
     "label": "Search",
