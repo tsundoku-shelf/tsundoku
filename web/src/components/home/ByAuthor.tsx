@@ -27,7 +27,7 @@ export function ByAuthor() {
           {t('home.author.link')}
         </Link>
       </div>
-      <CoverShelf key={author.id} books={items} label={title} />
+      <CoverShelf key={author.id} books={items} label={title} showFormat />
     </section>
   )
 }

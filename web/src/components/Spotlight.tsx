@@ -1,13 +1,15 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Spotlight as SpotlightData } from '../api/books'
 import { bookDetailPath } from './bookMeta'
 import { AsidePending } from './home/AsidePending'
+import { ReadToggle } from './home/ReadToggle'
 import { Cover } from './shelf/Cover'
+import { stateOf } from './shelf/state'
 
 /** Days since the epoch in the local time zone, so the pick changes once a day. */
 function todaySeed() {
@@ -34,22 +36,6 @@ export function Spotlight() {
   const summary = (series?.summary || book.summary || '').trim()
   const meta = [book.format.toUpperCase(), book.year ?? series?.year].filter(Boolean).join(' · ')
 
-  const body: ReactNode = (
-    <>
-      <span className="spot-cover">
-        <Cover src={book.cover_url} title={book.title} />
-      </span>
-      <span className="spot-body">
-        <span className="spot-title">{series?.title ?? book.title}</span>
-        {series && book.title !== series.title && <span className="muted small">{book.title}</span>}
-        {authors && <span className="small">{authors}</span>}
-        {series && <span className="muted small">{t('home.spotlight.volumes', { count: series.book_count })}</span>}
-        {summary && <p className="spot-summary">{summary}</p>}
-        {meta && <span className="muted small">{meta}</span>}
-      </span>
-    </>
-  )
-
   return (
     <section aria-labelledby="h-spot" className="card side-card">
       <div className="card-head">
@@ -65,15 +51,29 @@ export function Spotlight() {
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
           transition={{ duration: reduce ? 0 : 0.2 }}
         >
-          <Link to={series ? `/series/${series.id}` : bookDetailPath(book)} className="spot">
-            {body}
-          </Link>
+          <div className="spot">
+            <span className="spot-cover" aria-hidden="true">
+              <Cover src={book.cover_url} title={book.title} />
+            </span>
+            <div className="spot-body">
+              {/* The link is stretched over cover and text; the toggle lies above it. */}
+              <Link to={series ? `/series/${series.id}` : bookDetailPath(book)} className="spot-title spot-link">
+                {series?.title ?? book.title}
+              </Link>
+              {series && book.title !== series.title && <span className="muted small">{book.title}</span>}
+              {authors && <span className="small">{authors}</span>}
+              {series && <span className="muted small">{t('home.spotlight.volumes', { count: series.book_count })}</span>}
+              {summary && <p className="spot-summary">{summary}</p>}
+              {meta && <span className="muted small">{meta}</span>}
+              <ReadToggle book={book} />
+            </div>
+          </div>
           <div className="spot-actions">
             <Link to={`/read/${book.id}`} className="btn primary">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v12" />
               </svg>
-              {t(book.progress && book.progress.percent > 0 ? 'library.continueReading' : 'library.startReading')}
+              {t(stateOf(book.progress?.percent ?? 0) === 'started' ? 'library.continueReading' : 'library.read')}
             </Link>
             <button type="button" className="btn icon" aria-label={t('home.spotlight.draw')} title={t('home.spotlight.draw')} onClick={() => setSeed((s) => s + 1)}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

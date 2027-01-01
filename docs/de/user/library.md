@@ -27,6 +27,7 @@ Tippe auf das Etikett unter einem Eintrag, um ihn als gelesen zu markieren; tipp
 - Unter einem Einzelband oder One-Shot markiert das Etikett dieses Buch, unter einem Serienbündel **alle** Bände der Serie (eine teilweise gelesene Serie wird gelesen), auf einer Serienseite diesen Band.
 - Die Serienseite hat den Schalter außerdem neben „x von y gelesen“ für die ganze Serie, und in der Listenansicht steht er in jeder Zeile.
 - Nach jedem Tippen erscheint für ein paar Sekunden eine Meldung mit **Rückgängig**. Damit stellst du den vorherigen Zustand wieder her, samt der Stellen, an denen du aufgehört hast. Ohne das verwirft „ungelesen“ deinen Fortschritt. Solange der Mauszeiger darauf steht, bleibt die Meldung stehen.
+- Auf der Startseite markiert ein solches Etikett ein einzelnes Buch: Darauf steht **Gelesen** oder **Ungelesen**, unter einem Cover im Regal der Band oder der Autor (unter **Mehr von** einem Autor das Dateiformat). Es bleibt an seinem Platz, bis du **Start** wieder öffnest; **Rückgängig** geht auch dort.
 - Suchtreffer haben keinen Schalter.
 
 ## Sortieren

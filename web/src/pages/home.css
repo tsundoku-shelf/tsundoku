@@ -30,29 +30,54 @@
 
 /* Continue reading: cards */
 .reading-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
-/* The frame is on the item: the reader link fills it, the details link lies on its right side. */
-.reading-item { position: relative; display: grid; background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); transition: translate 0.2s; }
-.reading-item:hover { translate: 0 -2px; }
-.reading-row {
-  display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 16px; padding: 14px 56px 14px 14px; color: inherit; text-decoration: none; box-sizing: border-box;
-  border-radius: var(--ui-radius-lg);
+/* The title link is stretched over the whole card (::after); the toggle and the details link lie above it. */
+.reading-item {
+  position: relative; display: grid; grid-template-columns: 82px minmax(0, 1fr) 40px; column-gap: 8px; padding: 14px 8px 14px 14px;
+  background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); transition: translate 0.2s;
 }
-.reading-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-.reading-details { position: absolute; top: 50%; right: 8px; translate: 0 -50%; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; color: var(--muted); border-radius: var(--btn-radius); }
+.reading-item:hover { translate: 0 -2px; }
+.reading-link, .newvol-link, .spot-link { color: inherit; text-decoration: none; }
+.reading-link::after, .newvol-link::after, .spot-link::after { content: ''; position: absolute; inset: 0; }
+.reading-link::after { border-radius: var(--ui-radius-lg); }
+.reading-link:focus-visible, .newvol-link:focus-visible, .spot-link:focus-visible { outline: none; }
+.reading-link:focus-visible::after, .spot-link:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 3px; }
+.newvol-link:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -1px; }
+.reading-details { position: relative; z-index: 1; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; color: var(--muted); border-radius: var(--btn-radius); }
 .reading-details:hover { color: var(--fg); background: var(--btn-hover-bg); }
 .reading-details:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
-.reading-row:hover .reading-title { text-decoration: none; }
-.reading-row .thumb { width: 74px; height: 108px; }
-.reading-row .reading-text { display: grid; align-content: space-between; gap: 8px; }
-.reading-row .reading-title { font-size: 17px; line-height: 1.25; }
-.reading-progress { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
-.reading-progress .bar { flex: 1; height: max(var(--bar-h), 6px); }
+/* One-tap read/unread: ring and word, muted, on the selected colour when read. */
+/* The slot is as wide as the longer word (the ghost); pulled left so the ring lines up with the text above.
+   Above the stretched link, so a second tap beside a shorter word opens nothing. */
+.read-slot { position: relative; z-index: 1; display: inline-grid; justify-items: start; align-items: center; flex: none; justify-self: start; margin-left: -8px; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.read-slot > * { grid-area: 1 / 1; }
+.read-ghost { display: grid; padding: 0 8px 0 29px; visibility: hidden; }
+.read-ghost > span { grid-area: 1 / 1; }
+.read-toggle {
+  position: relative; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px;
+  font: inherit; color: var(--muted); background: none; border: 0; border-radius: var(--btn-radius); box-shadow: none; cursor: pointer;
+}
+.read-toggle:hover { color: var(--fg); background: var(--tag-bg); }
+.read-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+.read-toggle .read-ring { width: 15px; height: 15px; }
+.read-toggle[aria-pressed='true'], .read-toggle[aria-pressed='true']:hover:not(:disabled) { --ring-mark: var(--ui-sel-bg); color: var(--ui-sel-fg); background: var(--ui-sel-bg); }
+@media (pointer: coarse) {
+  .read-toggle::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 40px; translate: 0 -50%; }
+}
+.reading-item .thumb { width: 74px; height: 108px; }
+.reading-item .reading-text { display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.reading-item .reading-title { font-size: 17px; line-height: 1.25; }
+/* The toggle wraps below where the progress bar would get too short. */
+.reading-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 30px; }
+.reading-progress { flex: 1 1 100px; display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.reading-progress .bar { flex: 1; min-width: 40px; height: max(var(--bar-h), 6px); }
 .reading-progress .small { flex: none; }
 
 /* New on the shelf: only as many books as fit, so the row never runs under the aside */
 .new-row { display: flex; align-items: flex-end; gap: 14px; height: var(--shelf-h); margin: 0; padding: 0 12px; list-style: none; }
 .new-row li { flex: none; width: calc(var(--shelf-h) * 2 / 3); height: 100%; }
-.new-shelf .shelf-scroll { overflow-x: clip; padding-top: 22px; }
+.new-shelf .shelf-scroll { overflow-x: clip; padding-top: 22px; padding-bottom: 4px; }
+/* The captions under the board: same gap and padding as .new-row. */
+.new-shelf .shelf-tags { column-gap: 14px; padding: 0 12px; }
 
 .next-volume { font-weight: 600; }
 .home-main .section-head .label { min-width: 0; overflow-wrap: anywhere; }
@@ -73,16 +98,19 @@
 /* Aside cards (ui.css .card) */
 .home-aside .side-card { display: block; padding: 4px 22px 6px; }
 .side-card .card-head { justify-content: stretch; align-items: stretch; }
-.spot { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: end; color: inherit; text-decoration: none; }
+.spot { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: end; }
 .spot-cover { width: 96px; }
 .spot-cover .cover { height: 144px; }
-.spot-body { display: grid; gap: 4px; min-width: 0; align-content: end; }
+.spot-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; align-content: end; overflow-wrap: anywhere; }
 .spot-title { font-family: var(--font-display); font-size: 20px; line-height: 1.2; font-weight: var(--title-weight); overflow-wrap: anywhere; }
 .spot-summary { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-a.spot:hover .spot-title { text-decoration: underline; }
-.spot-actions { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 8px; margin: 16px 0 16px; }
+.spot-link:hover { text-decoration: underline; }
+.spot-actions { display: grid; grid-template-columns: minmax(0, 1fr) 42px; align-items: center; gap: 8px; margin: 16px 0 16px; }
 .newvol-list { padding-bottom: 8px; }
 .newvol-list .thumb { width: 38px; height: 56px; }
+.newvol-item .newvol-row { position: relative; }
+.newvol-item .read-slot { align-self: flex-start; }
+.newvol-item .newvol-row:has(.read-toggle:hover) .reading-title { text-decoration: none; }
 .onway-row:hover .reading-title { text-decoration: none; }
 .onway-row .bar { height: max(var(--bar-h), 6px); margin-top: 2px; }
 .onway-more { display: block; padding: 10px 0; border-top: var(--row-line); }
@@ -126,10 +154,14 @@ a.spot:hover .spot-title { text-decoration: underline; }
   .hero-shelf { width: 100%; }
   .greeting { font-size: calc(var(--greet-size) * 0.75); }
   .reading-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .reading-row { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 10px 56px 10px 10px; }
-  .reading-details { right: 6px; width: 44px; height: 44px; }
-  .reading-row .thumb { width: 56px; height: 82px; }
+  .reading-item { grid-template-columns: 60px minmax(0, 1fr) 44px; padding: 10px 6px 10px 10px; }
+  .reading-details { width: 44px; height: 44px; }
+  .reading-item .thumb { width: 56px; height: 82px; }
   .new-row { gap: 10px; }
+  .new-shelf .shelf-tags { column-gap: 10px; }
+  /* Narrow cells: room for "Vol. 12" and for a title word that is a little wider than its cover. */
+  .new-shelf .shelf-tag-cell .tag.tag-toggle { gap: 3px; padding-inline: 3px; letter-spacing: 0; }
+  .new-shelf .shelf-tag-cell .cap-title { width: calc(100% + 8px); max-width: calc(100% + 8px); margin-inline: -4px; padding: 0; font-size: 11px; letter-spacing: -0.01em; }
   .home-aside { gap: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {

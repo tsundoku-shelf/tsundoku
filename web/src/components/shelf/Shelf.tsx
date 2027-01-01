@@ -65,7 +65,7 @@ export function Shelf({ entries, height, label, gap }: { entries: ShelfEntry[]; 
   )
 }
 
-function Tag({ tag }: { tag: ShelfTag }) {
+export function Tag({ tag }: { tag: ShelfTag }) {
   const { toggle } = tag
   const className = `tag${tag.fresh ? ' tag-new' : ''}${(toggle ? toggle.read : tag.read) ? ' tag-read' : ''}`
   if (!toggle) return <span className={className}>{tag.text}</span>
