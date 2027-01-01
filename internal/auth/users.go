@@ -57,6 +57,7 @@ type User struct {
 	CreatedAt    string   `json:"created_at"`
 	LastLoginAt  *string  `json:"last_login_at"`
 	HomeHidden   []string `json:"home_hidden"`  // ids of the home page sections the user has hidden
+	EvenSpines   bool     `json:"even_spines"`  // all volumes of a book series are equally tall on the shelves
 	MFAEnabled   bool     `json:"mfa_enabled"`  // has a passkey or TOTP
 	HasPassword  bool     `json:"has_password"` // false for accounts created through SSO
 	SSO          bool     `json:"sso"`          // linked to a single sign-on account
@@ -80,14 +81,14 @@ const userSelect = `
 	       EXISTS (SELECT 1 FROM totp t WHERE t.user_id = users.id AND t.confirmed = 1)
 	         OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = users.id),
 	       EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = users.id),
-	       home_hidden
+	       home_hidden, even_spines
 	FROM users`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var hidden string
 	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Disabled, &u.AutoApprove,
-		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.ColorMode, &u.Avatar, &u.AvatarVer, &u.MFAEnabled, &u.SSO, &hidden)
+		&u.MaxAgeRating, &u.AllowUnrated, &u.CreatedAt, &u.LastLoginAt, &u.passwordHash, &u.Theme, &u.ColorMode, &u.Avatar, &u.AvatarVer, &u.MFAEnabled, &u.SSO, &hidden, &u.EvenSpines)
 	u.HomeHidden = strings.Fields(hidden)
 	u.HasPassword = u.passwordHash != ""
 	if errors.Is(err, sql.ErrNoRows) {
@@ -312,6 +313,12 @@ func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
 // they must not contain spaces.
 func (s *Store) SetHomeHidden(ctx context.Context, id int64, sections []string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE users SET home_hidden = ? WHERE id = ?`, strings.Join(sections, " "), id)
+	return err
+}
+
+// SetEvenSpines stores whether the shelves show all volumes of a book series equally tall.
+func (s *Store) SetEvenSpines(ctx context.Context, id int64, on bool) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE users SET even_spines = ? WHERE id = ?`, on, id)
 	return err
 }
 

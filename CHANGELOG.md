@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Two colour variants for the Ink theme: **Colour dots** (book spines, series pictures and author portraits in colour) and **Woodcut** (indigo lines, warm paper, a wooden shelf board). Black and white stays the default. Choose them under **Account → Appearance** or in the avatar menu. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#theme-and-colour-mode).
+- Equally tall books: under **My account**, in the new **Shelf** card, you can show all volumes of a book series at the same height on the shelves. It is off by default and saved on your account. Manga and comics are always equally tall. Migration 0048. See [Your account](https://tsundoku-shelf.github.io/tsundoku/user/account/#shelf).
 - Hide read books: an eye button next to the sort control takes finished books and series off the shelves. It is saved per user, for each library and for the overview. Search, authors and series pages still show everything. Migration 0047. See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#hiding-read-books).
 - Read aloud: EPUB, MOBI and AZW3 books can be read to you, with `R` or the loudspeaker button. The spoken sentence is highlighted and the pages turn by themselves. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#read-aloud).
   - Voices of your device work without any setup. The text stays on the device unless the voice is marked "Online".
