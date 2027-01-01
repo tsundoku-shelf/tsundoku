@@ -194,6 +194,7 @@
   .ac-card > :is(.au-input, .sel):last-child { margin-bottom: 14px; }
   .ac-row { grid-template-columns: minmax(0, 1fr); padding: 16px 0; }
   .ac-row.ic { grid-template-columns: 44px minmax(0, 1fr); }
+  .ac-row.ac-row-switch { grid-template-columns: minmax(0, 1fr) auto; }
   .ac-row > .ac-pill { justify-self: start; }
   .ac-row.ic > .ac-actions { grid-column: 2; justify-content: flex-start; }
   .ac-row.top > .ac-actions { align-self: start; }

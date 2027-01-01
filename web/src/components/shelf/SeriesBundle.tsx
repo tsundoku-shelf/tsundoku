@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Series } from '../../api/books'
+import { useEvenSpines } from '../../auth'
 import { Cover } from './Cover'
 import { FAN_MAX, FAN_QUERY, SPINE_HEIGHTS, SPINE_PALETTE, spineCount, useMedia, type SpineFit } from './spines'
 import { inkOn, isRtl, stateOf, validColor } from './traces'
@@ -43,8 +44,10 @@ export function SeriesBundle({ series, fit: spineFit, onOpen }: { series: Series
   const cover = (k: number) => series.volume_covers?.[k] || ''
   /** Mark of spine k: its own volume's cover; the series cover only for volume 1 (it is that cover); else none. */
   const markOf = (k: number) => series.volume_covers?.[k] || (k === 0 ? series.cover_url : '')
-  // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones.
-  const heightOf = (k: number) => (series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k % SPINE_HEIGHTS.length])
+  // Manga and comic volumes are one uniform format: equal spine heights. Books keep the staggered ones,
+  // unless the user wants them equal too.
+  const even = useEvenSpines()
+  const heightOf = (k: number) => (even || series.library_kind === 'manga' || series.library_kind === 'comic' ? 1 : SPINE_HEIGHTS[k % SPINE_HEIGHTS.length])
   const pair = (i: number) => `${(i % SPINE_PALETTE) + 1}`
   // With a series picture, one wide image runs over all spines (each shows its slice). Without one, every spine takes
   // the colour of its own cover, wears the title of its volume ("Vol. N" without one) and a small round mark cut from its own cover.
