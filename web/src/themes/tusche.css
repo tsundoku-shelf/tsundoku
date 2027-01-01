@@ -21,6 +21,12 @@
   --pattern: radial-gradient(#d9d3c4 1.2px, transparent 1.4px);
   --pattern-size: 10px 10px;
 
+  /* Reader: lines and stage by the reader's own dark flag, which is independent of the colour mode. */
+  --rd-ink-light: #111111;
+  --rd-ink-dark: #f4f1ea;
+  --rd-stage-light: #f4f1ea;
+  --rd-stage-dark: #000000;
+
   /* Typography */
   --font: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
@@ -58,7 +64,7 @@
   --btn-weight: 700;
   --btn-caps: uppercase;
   --btn-track: 0.06em;
-  --pill-bg: #ff6a2b;
+  --pill-bg: var(--accent);
   --pill-fg: var(--on-accent);
   --pill-border: 2px solid var(--ink);
 
@@ -67,14 +73,14 @@
   --header-fg: #f4f1ea;
   --header-border: 0;
   --header-ctrl-border: 2px solid #f4f1ea;
-  --header-accent: #ff6a2b;
+  --header-accent: var(--accent);
   --avatar-border: 2px solid #f4f1ea;
-  --header-focus: #ff6a2b;
+  --header-focus: var(--accent);
   --menu-bg: var(--surface);
   --menu-fg: var(--ink);
   --menu-border: 3px solid var(--ink);
   --menu-shadow: 5px 5px 0 var(--ink);
-  --menu-hover-bg: #ff6a2b;
+  --menu-hover-bg: var(--accent);
 
   /* Navigation */
   --nav-fg: #f4f1ea;
@@ -120,11 +126,11 @@
   --spine-shadow: 3px 3px 0 var(--ink);
   --spine-1-bg: var(--ink); --spine-1-fg: var(--paper);
   --spine-2-bg: var(--surface); --spine-2-fg: var(--ink);
-  --spine-3-bg: #ff6a2b; --spine-3-fg: var(--on-accent);
+  --spine-3-bg: var(--accent); --spine-3-fg: var(--on-accent);
   --spine-4-bg: var(--surface-2); --spine-4-fg: var(--ink);
   --spine-5-bg: var(--ink); --spine-5-fg: var(--paper);
   --spine-6-bg: var(--surface); --spine-6-fg: var(--ink);
-  --spine-7-bg: #ff6a2b; --spine-7-fg: var(--on-accent);
+  --spine-7-bg: var(--accent); --spine-7-fg: var(--on-accent);
   --spine-8-bg: var(--surface-2); --spine-8-fg: var(--ink);
   /* Alternate neighbouring spines of one bundle between two pairs (1 = yes, 0 = no). */
   --spine-alt: 1;
@@ -223,7 +229,7 @@
   --tag-border: 2px solid var(--ink);
   --tag-bg: var(--surface);
   --tag-fg: var(--ink);
-  --tag-new-bg: #ff6a2b;
+  --tag-new-bg: var(--accent);
   --tag-new-fg: var(--on-accent);
 
   /* Volume title under the number on a series shelf */
@@ -259,7 +265,7 @@
   --auth-grip-display: none;
   --auth-field-radius: 0;
   --auth-field-border: 2px solid var(--ink);
-  --auth-field-focus-shadow: 4px 4px 0 #ff6a2b;
+  --auth-field-focus-shadow: 4px 4px 0 var(--accent);
   --auth-field-focus-shift: -2px -2px;
   --auth-btn-radius: 0;
   --auth-btn-border: 2px solid var(--ink);
@@ -274,14 +280,14 @@
   --auth-tag-track: 0;
   --auth-tag-line: 1.1;
   --auth-hl-style: normal;
-  --auth-hl-bg: #ff6a2b;
+  --auth-hl-bg: var(--accent);
   --auth-hl-fg: var(--on-accent);
   --auth-hl-border: 3px solid var(--ink);
   --auth-hl-pad: 0 8px;
   --auth-hl-rot: -1.5deg;
   --auth-rot-lh: 1.1em;
   --auth-rot-st: 1.53em;
-  --auth-kanji-bg: #ff6a2b;
+  --auth-kanji-bg: var(--accent);
   --auth-kanji-fg: var(--on-accent);
   --auth-kanji-border: 2px solid var(--ink);
   --auth-kanji-pad: 1px 5px;
@@ -290,13 +296,13 @@
   --auth-bar-off: var(--surface-2);
   --auth-step-off: var(--surface);
   --auth-step-border: 2px solid var(--ink);
-  --auth-meter-mid: #ff6a2b;
+  --auth-meter-mid: var(--accent);
   --auth-meter-good: var(--ink);
   --auth-chip-bg: var(--ink);
   --auth-chip-fg: var(--paper);
   --auth-chip-radius: 0;
   --auth-affix-fg: var(--on-accent);
-  --auth-affix-bg: #ff6a2b;
+  --auth-affix-bg: var(--accent);
   --auth-affix-border: 2px solid var(--ink);
   --auth-affix-h: 30px;
   --auth-spine-lift-shadow: 5px 5px 0 var(--ink);
@@ -330,7 +336,7 @@
   --ui-chip-border: 2px solid var(--ink);
   --ui-chip-bg: var(--surface);
   --ui-chip-fg: var(--ink);
-  --ui-chip-accent-bg: #ff6a2b;
+  --ui-chip-accent-bg: var(--accent);
   --ui-chip-accent-fg: #111111;
   --ui-chip-warn-bg: var(--ink);
   --ui-chip-warn-fg: var(--paper);
@@ -339,7 +345,7 @@
   --ui-seg-border: 2px solid var(--ink);
   --ui-seg-shadow: 3px 3px 0 var(--ink);
   --ui-seg-divider: 2px solid var(--ink);
-  --ui-sel-bg: #ff6a2b;
+  --ui-sel-bg: var(--accent);
   --ui-sel-fg: #111111;
   --ui-switch-off: var(--surface);
   --ui-switch-radius: 0;
@@ -385,7 +391,7 @@
   --account-banner-border: 2px solid var(--ink);
   --account-banner-ok-bg: var(--surface);
   --account-banner-ok-fg: var(--ink);
-  --account-banner-warn-bg: #ff6a2b;
+  --account-banner-warn-bg: var(--accent);
   --account-banner-warn-fg: var(--on-accent);
   --account-banner-warn-icon: var(--on-accent);
   --account-sub-radius: 0;
@@ -459,7 +465,7 @@
 
   --header-bg: #000000;
   --header-border: 2px solid #f4f1ea;
-  --nav-active-bg: #ff6a2b;
+  --nav-active-bg: var(--accent);
   --nav-active-fg: #111111;
   --menu-hover-bg: var(--surface-2);
 

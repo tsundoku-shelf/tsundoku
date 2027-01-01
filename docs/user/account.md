@@ -10,7 +10,7 @@ Open the account menu (your avatar in the top right) and choose **My account**. 
 
 ### Appearance
 
-Under **Appearance** you choose the theme (**Paper** or **Ink**) and **Light or dark** (**Light**, **Dark**, **System**). It applies to your account on all devices. See [Getting started](getting-started.md#theme-and-colour-mode).
+Under **Appearance** you choose the theme (**Paper** or **Ink**; Ink has three **Colours**: **Black and white**, **Colour dots**, **Woodcut**) and **Light or dark** (**Light**, **Dark**, **System**). It applies to your account on all devices. See [Getting started](getting-started.md#theme-and-colour-mode).
 
 ### Shelf
 
