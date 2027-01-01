@@ -8,6 +8,7 @@ import { Cover } from '../shelf/Cover'
 import { useWidth } from '../shelf/rows'
 import { ShelfBoard } from '../shelf/ShelfBoard'
 import { COMPACT_QUERY, useMedia } from '../shelf/spines'
+import { ReadToggle } from './ReadToggle'
 
 /** Covers on a shelf board, only as many as fit, so the row never runs under the aside. */
 export function CoverShelf({ books, label }: { books: Book[]; label: string }) {
@@ -33,6 +34,15 @@ export function CoverShelf({ books, label }: { books: Book[]; label: string }) {
               ))}
           </motion.ul>
           <ShelfBoard />
+          {/* Below the board, one under each cover; outside the animated row, so a toggle replays nothing. */}
+          <div className="new-toggles">
+            {width > 0 &&
+              books.slice(0, fit).map((b) => (
+                <div key={b.id}>
+                  <ReadToggle book={b} />
+                </div>
+              ))}
+          </div>
         </div>
       </div>
     </div>

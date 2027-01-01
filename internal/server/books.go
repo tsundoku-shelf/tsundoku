@@ -41,7 +41,7 @@ type bookJSON struct {
 	AgeRating   *string  `json:"age_rating,omitempty"`
 	Genres      []string `json:"genres,omitempty"`
 	LibraryKind string   `json:"library_kind"` // book, manga or comic
-	// Progress is only set by /books/continue.
+	// Progress is the user's; only some endpoints set it (see attachProgress and the shelf lists).
 	Progress *progressJSON `json:"progress,omitempty"`
 }
 
@@ -198,6 +198,10 @@ func (a *libraryAPI) recentBooks(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	if err := a.attachProgress(r, currentUser(r).ID, books); err != nil {
+		serverError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, books)
 }
 
@@ -261,6 +265,10 @@ func (a *libraryAPI) newVolumes(w http.ResponseWriter, r *http.Request) {
 			WHERE rp.user_id = ? AND pb.series_id = b.series_id AND (rp.percent > 0 OR rp.completed = 1)) DESC, b.created_at DESC, b.id DESC LIMIT ?`,
 		append(append([]any{}, bargs...), u.ID, limitParam(r, 5)))
 	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if err := a.attachProgress(r, u.ID, books); err != nil {
 		serverError(w, err)
 		return
 	}

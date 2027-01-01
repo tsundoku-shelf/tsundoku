@@ -5,7 +5,8 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useCallback, useSyncExternalStore } from 'react'
 import { getProgressState, markRead, markSeriesRead, restoreProgress, type ProgressState } from '../api/books'
-import { applyRead, cancelReads, refresh } from './readState'
+import { refresh } from './home/lists'
+import { applyRead, cancelReads } from './readState'
 
 export type QuickTarget = { kind: 'book'; id: number; seriesId: number | null; title: string } | { kind: 'series'; id: number; title: string }
 
@@ -32,6 +33,8 @@ export type ReadMessage = {
   count: number
   /** The states to restore. */
   previous: ProgressState[]
+  /** Toggled on the home page: its lists keep their cards, so the undo writes the old progress back into them. */
+  hold?: boolean
   failed?: 'mark' | 'undo'
   busy?: boolean
 }
@@ -55,20 +58,29 @@ export const dismissReadMessage = () => show(null)
 // refetched only after the last one, so an older answer cannot undo a newer optimistic state.
 let chain: Promise<unknown> = Promise.resolve()
 let pending = 0
-function enqueue(qc: QueryClient, task: () => Promise<void>) {
+let held = false
+function enqueue(qc: QueryClient, hold: boolean, task: () => Promise<void>) {
   pending++
+  held ||= hold
   chain = chain.then(task).finally(() => {
-    if (--pending === 0) refresh(qc)
+    if (--pending > 0) return
+    refresh(qc, held)
+    held = false
   })
 }
 
-function quickRead(qc: QueryClient, target: QuickTarget, read: boolean) {
+// The number of each book's latest toggle, so an undo does not write over a newer one.
+let toggles = 0
+const toggled = new Map<number, number>()
+
+function quickRead(qc: QueryClient, target: QuickTarget, read: boolean, hold: boolean) {
+  if (target.kind === 'book') toggled.set(target.id, ++toggles)
   const applied = cancelReads(qc).then(() =>
     target.kind === 'book' ? applyRead(qc, new Set([target.id]), target.seriesId, read) : applyRead(qc, null, target.id, read),
   )
-  enqueue(qc, async () => {
+  enqueue(qc, hold, async () => {
     const revert = await applied
-    const base = { id: ++lastId, kind: target.kind, title: target.title, read }
+    const base = { id: ++lastId, kind: target.kind, title: target.title, read, hold }
     try {
       let previous: ProgressState[]
       if (target.kind === 'book') {
@@ -86,9 +98,10 @@ function quickRead(qc: QueryClient, target: QuickTarget, read: boolean) {
   })
 }
 
-export function useQuickRead(): QuickToggle {
+/** `hold` (home page): the lists are not refetched now, so no card moves under the finger. */
+export function useQuickRead({ hold = false }: { hold?: boolean } = {}): QuickToggle {
   const qc = useQueryClient()
-  return useCallback((target: QuickTarget, read: boolean) => quickRead(qc, target, read), [qc])
+  return useCallback((target: QuickTarget, read: boolean) => quickRead(qc, target, read, hold), [qc, hold])
 }
 
 export function useUndoRead() {
@@ -96,9 +109,16 @@ export function useUndoRead() {
   return useCallback(
     (m: ReadMessage) => {
       show({ ...m, busy: true, failed: undefined })
-      enqueue(qc, async () => {
+      const since = toggles
+      enqueue(qc, m.hold ?? false, async () => {
         try {
           await restoreProgress(m.previous)
+          if (m.hold) {
+            // Nothing is refetched here: put the old percentages back into the caches.
+            const old = new Map(m.previous.filter((p) => (toggled.get(p.book_id) ?? 0) <= since).map((p) => [p.book_id, p.percent]))
+            await cancelReads(qc)
+            applyRead(qc, new Set(old.keys()), null, (id) => old.get(id) ?? 0)
+          }
           if (message?.id === m.id) show(null)
         } catch {
           if (message?.id === m.id) show({ ...m, busy: false, failed: 'undo' })

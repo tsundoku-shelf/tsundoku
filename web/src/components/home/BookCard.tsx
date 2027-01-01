@@ -5,8 +5,9 @@ import type { Book } from '../../api/books'
 import { bookDetailPath } from '../bookMeta'
 import { InfoIcon } from '../icons'
 import { Cover } from '../shelf/Cover'
+import { ReadToggle } from './ReadToggle'
 
-/** A card that opens the reader, with a button for the details. `children` is the line below the title. */
+/** A card that opens the reader, with buttons to mark it read and for the details. `children` is the line below the title. */
 export function BookCard({ book, children }: { book: Book; children?: ReactNode }) {
   const { t } = useTranslation()
   return (
@@ -21,9 +22,12 @@ export function BookCard({ book, children }: { book: Book; children?: ReactNode 
           {children}
         </span>
       </Link>
-      <Link to={bookDetailPath(book)} className="reading-details" aria-label={t('library.openVolume', { title: book.title })} title={t('home.details')}>
-        <InfoIcon size={20} />
-      </Link>
+      <div className="reading-actions">
+        <ReadToggle book={book} />
+        <Link to={bookDetailPath(book)} className="reading-details" aria-label={t('library.openVolume', { title: book.title })} title={t('home.details')}>
+          <InfoIcon size={20} />
+        </Link>
+      </div>
     </li>
   )
 }

@@ -33,6 +33,8 @@ Nach der Anmeldung landest du auf **Start**. Die Seite begrüßt dich und zeigt,
 - **Neu in deinen Serien**: Bände, die später zu einer Serie dazugekommen sind. Ein Band zeigt seine Details, und ein Knopf öffnet ihn gleich zum Lesen.
 - **Dein Lesejahr**: die Bände, die du dieses Jahr beendet hast, deine Lesetage und ein Balken pro Monat. Es zählen Bände, die du im Reader oder auf einem Kobo beendet hast. Eine ganze Serie als gelesen zu markieren zählt nicht.
 
+Der Ring an einem Buch auf der Startseite markiert es mit einem Tipp als gelesen oder ungelesen. Das Buch bleibt an seinem Platz, bis du **Start** wieder öffnest, und die Meldung, die erscheint, bietet **Rückgängig** an. Mehr dazu unter [Als gelesen markieren](library.md#als-gelesen-markieren).
+
 Was du sehen willst, legst du über **Anpassen** unter der Begrüßung fest. Schalte Bereiche ein oder aus. Die Auswahl wird sofort in deinem Konto gespeichert.
 
 Steht dort „Für dich wurden noch keine Bibliotheken freigegeben“, bitte einen Admin um Zugriff.

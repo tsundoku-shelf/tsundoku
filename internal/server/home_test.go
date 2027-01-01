@@ -198,3 +198,47 @@ func TestHomeVolumes(t *testing.T) {
 		t.Errorf("admin: %s", a)
 	}
 }
+
+// The home page's ring needs the user's own progress in the lists that may hold started and read books.
+func TestHomeListsProgress(t *testing.T) {
+	ts, admin, reader, uid := homeFixture(t)
+	exec(t, ts, `INSERT INTO series (id, library_id, title) VALUES (1, 1, 'A')`)
+	homeBook(t, ts, 1, 1, 1, 1, nil)
+	homeBook(t, ts, 2, 1, 1, 2, nil)
+	// A later arrival, so it counts as a new volume.
+	exec(t, ts, `UPDATE books SET created_at = '2024-01-01 10:00:00' WHERE id = 1`)
+	exec(t, ts, `UPDATE books SET created_at = '2024-02-01 10:00:00' WHERE id = 2`)
+	progress(t, ts, uid, 2, 0.4, "2025-01-01 10:00:00")
+	progress(t, ts, 1, 1, 1, "2025-01-01 10:00:00") // the admin's
+	if uid == 1 {
+		t.Fatal("the reader must not be user 1")
+	}
+	type books []struct {
+		ID       int64 `json:"id"`
+		Progress *struct {
+			Percent float64 `json:"percent"`
+		} `json:"progress"`
+	}
+	get := func(c *client, path string) string {
+		out := []string{}
+		for _, b := range decodeJSON[books](t, c.mustDo("GET", path, "", 200)) {
+			p := "-"
+			if b.Progress != nil {
+				p = fmt.Sprint(b.Progress.Percent)
+			}
+			out = append(out, fmt.Sprint(b.ID, ":", p))
+		}
+		return strings.Join(out, " ")
+	}
+	for _, tc := range []struct{ path, reader, admin string }{
+		{"/api/v1/books/recent", "2:0.4 1:-", "2:- 1:1"},
+		{"/api/v1/books/new-volumes", "2:0.4", "2:-"},
+	} {
+		if got := get(reader, tc.path); got != tc.reader {
+			t.Errorf("%s, reader: %s", tc.path, got)
+		}
+		if got := get(admin, tc.path); got != tc.admin {
+			t.Errorf("%s, admin: %s", tc.path, got)
+		}
+	}
+}
