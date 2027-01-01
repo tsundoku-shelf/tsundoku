@@ -52,7 +52,7 @@ Im Reader wählst du wie gewohnt **Vorlesen**. Um den Platz wieder freizugeben u
 - **Neue Bände offline speichern**: die Serien, für die das gilt, mit der letzten Prüfung oder dem Grund, warum etwas wartet.
 - **Gelesene Bücher automatisch entfernen**: ein Schalter für dieses Gerät, anfangs aus.
 
-Ist der Schalter an, wird ein gespeichertes Buch vom Gerät entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät beendet oder als gelesen markiert hast. Ein gespeichertes Vorlesen wird mit entfernt. Auf dem Server wird nichts gelöscht. Entfernt wird, während das Gerät online ist. Neue Bände werden nur bei den Serien von selbst geladen, bei denen du das eingeschaltet hast. Sind beim Einschalten schon gespeicherte Bücher gelesen, fragt Tsundoku, ob es sie jetzt entfernen oder behalten soll. Ein Buch, das du behältst oder erst nach dem Lesen speicherst, bleibt, bis du es noch einmal fertig liest.
+Ist der Schalter an, wird ein gespeichertes Buch vom Gerät entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät beendet hast. Markierst du ein gespeichertes Buch auf diesem Gerät selbst als gelesen, fragt eine Meldung am unteren Rand, ob es auch hier entfernt werden soll; bis du antwortest, bleibt es. Ein gespeichertes Vorlesen wird mit entfernt. Auf dem Server wird nichts gelöscht. Entfernt wird, während das Gerät online ist. Neue Bände werden nur bei den Serien von selbst geladen, bei denen du das eingeschaltet hast. Sind beim Einschalten schon gespeicherte Bücher gelesen, fragt Tsundoku, ob es sie jetzt entfernen oder behalten soll. Ein Buch, das du behältst oder erst nach dem Lesen speicherst, bleibt, bis du es noch einmal fertig liest.
 
 ## Was offline funktioniert
 

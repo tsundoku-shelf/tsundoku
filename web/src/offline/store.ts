@@ -74,6 +74,9 @@ export async function refreshOffline() {
 onQueueChange(() => void refreshOffline())
 if (typeof indexedDB !== 'undefined') void refreshOffline()
 
+/** Called after every change of the state; returns the unsubscribe. */
+export const onOfflineChange = (fn: () => void) => subscribe(fn)
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => void listeners.delete(fn)

@@ -70,6 +70,10 @@ Tsundoku runs as an unprivileged user inside the container (`PUID`/`PGID`, defau
 7. Run **Scan** on the library card, or **Rescan** to reread unchanged files. By default libraries are rescanned every hour (`TSUNDOKU_SCAN_INTERVAL`). For new volumes of one series, **⋯ > Check for new volumes** on its page is quicker.
 8. In a read-only library, a book you deleted stays hidden: Tsundoku remembers the path instead of touching the file.
 
+## A file is in the folder but cannot be opened
+
+The volume does not appear, and **Check for new volumes** may say that a file cannot be opened. Look for `scan: skipping unreadable file` or `file is listed but cannot be read` in the log; the line names the path. On Docker Desktop the folder mount can be the cause: the folder lists the file, but opening it fails. This can go away by itself after a while, and the next scan then adds the volume. If it does not, restarting the container may help. Also check the file's [permissions](#file-permissions).
+
 ## Metadata does not arrive
 
 - Is a provider switched on for that media type? **Account menu › Administration › Metadata**. Providers that need a key stay off until it is set.

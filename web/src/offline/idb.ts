@@ -22,7 +22,7 @@ export type OfflineBook = {
   downloadedAt: string
   /** Size and page count of the file at download time, to notice a changed file. */
   marker: string
-  /** Read already when it was saved (or kept by choice): stays until it is read to the end again. */
+  /** Read already when saved, marked as read by hand or kept by choice: stays until read to the end again. */
   keepRead?: boolean
 }
 

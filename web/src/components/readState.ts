@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { markRead, markSeriesRead, type Book, type Series } from '../api/books'
-import { tidyReadSoon } from '../offline/removeRead'
+import { duringMark, tidyReadSoon } from '../offline/removeRead'
 import type { AuthorPageData } from './authors/authors'
 import type { LibraryItem } from './shelf/entries'
 
@@ -87,7 +87,11 @@ export function applyRead(qc: QueryClient, ids: Set<number> | null, seriesId: nu
 export function useMarkRead(book: Book) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (read: boolean) => markRead(book.id, read),
+    mutationFn: (read: boolean) =>
+      duringMark(
+        () => markRead(book.id, read),
+        () => (read ? { read: [book.id] } : { unread: [book.id] }),
+      ),
     onMutate: async (read) => {
       await cancelReads(qc)
       return { undo: applyRead(qc, new Set([book.id]), book.series_id, read) }
@@ -101,7 +105,14 @@ export function useMarkRead(book: Book) {
 export function useMarkSeriesRead(seriesId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (read: boolean) => markSeriesRead(seriesId, read),
+    mutationFn: (read: boolean) =>
+      duringMark(
+        () => markSeriesRead(seriesId, read),
+        ({ previous }) => {
+          const ids = previous.map((p) => p.book_id)
+          return read ? { read: ids } : { unread: ids }
+        },
+      ),
     onMutate: async (read) => {
       await cancelReads(qc)
       return { undo: applyRead(qc, null, seriesId, read) }

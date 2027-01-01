@@ -1265,6 +1265,11 @@
       "staff": "Gilt für die Requests aller Benutzer.",
       "confirm": "Entfernen"
     },
+    "cancel": {
+      "title": "Request abbrechen?",
+      "downloading": "Der Download wird gestoppt und entfernt. Unvollständig geladene Daten werden gelöscht.",
+      "importing": "Der Download ist fertig, aber das Buch wird nicht in die Bibliothek aufgenommen."
+    },
     "deny": {
       "title": "Request ablehnen",
       "reason": "Grund (optional)",
@@ -2021,6 +2026,8 @@
     "found_one": "{{count}} neuer Band gefunden",
     "found_other": "{{count}} neue Bände gefunden",
     "none": "Keine neuen Bände gefunden",
+    "unreadable_one": "{{count}} Datei liegt im Ordner, lässt sich aber nicht öffnen. Das Server-Log nennt sie.",
+    "unreadable_other": "{{count}} Dateien liegen im Ordner, lassen sich aber nicht öffnen. Das Server-Log nennt sie.",
     "failed": "Prüfung fehlgeschlagen: {{error}}"
   },
   "libraries": {
@@ -2690,11 +2697,13 @@
     },
     "removeRead": {
       "label": "Gelesene Bücher automatisch entfernen",
-      "hint": "Gilt nur für dieses Gerät. Ein Buch wird entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät liest oder als gelesen markierst. Auf dem Server bleibt es. Speicherst du ein schon gelesenes Buch, bleibt es, bis du es noch einmal fertig liest.",
+      "hint": "Gilt nur für dieses Gerät. Ein Buch wird entfernt, sobald du es fertig gelesen und geschlossen hast, auch auf einem anderen Gerät. Markierst du es hier selbst als gelesen, fragt Tsundoku vorher nach. Auf dem Server bleibt es. Speicherst du ein schon gelesenes Buch, bleibt es, bis du es noch einmal fertig liest.",
       "question_one": "{{count}} gespeichertes Buch ist schon gelesen ({{size}}). Jetzt auch entfernen?",
       "question_other": "{{count}} gespeicherte Bücher sind schon gelesen ({{size}}). Jetzt auch entfernen?",
       "remove": "Entfernen",
-      "keep": "Behalten"
+      "keep": "Behalten",
+      "ask_one": "„{{title}}“ auch von diesem Gerät entfernen?",
+      "ask_other": "{{count}} gelesene Bücher auch von diesem Gerät entfernen?"
     },
     "storage": {
       "title": "Speicher",

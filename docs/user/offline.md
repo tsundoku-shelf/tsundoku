@@ -52,7 +52,7 @@ Open the account menu and choose **On this device**. There you find:
 - **Save new volumes offline**: the series this applies to, with the last check or why something is waiting.
 - **Remove read books automatically**: a switch for this device, off by default.
 
-With the switch on, a saved book is removed from the device once you have finished and closed it, also if you finished it on another device or marked it as read. A saved narration is removed with it. Nothing is deleted on the server. Removing happens while the device is online. New volumes are only downloaded by themselves for series where you turned that on. If some saved books are already read when you turn the switch on, Tsundoku asks whether to remove them now or keep them. A book you keep, or save after you have read it, stays until you read it to the end again.
+With the switch on, a saved book is removed from the device once you have finished and closed it, also if you finished it on another device. If you mark a saved book as read yourself on this device, a question at the bottom asks whether to remove it here too; it stays until you answer. A saved narration is removed with it. Nothing is deleted on the server. Removing happens while the device is online. New volumes are only downloaded by themselves for series where you turned that on. If some saved books are already read when you turn the switch on, Tsundoku asks whether to remove them now or keep them. A book you keep, or save after you have read it, stays until you read it to the end again.
 
 ## What works offline
 

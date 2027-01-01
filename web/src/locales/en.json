@@ -1265,6 +1265,11 @@
       "staff": "Applies to everyone's requests.",
       "confirm": "Clear"
     },
+    "cancel": {
+      "title": "Cancel request?",
+      "downloading": "The download is stopped and removed. Partly downloaded data is deleted.",
+      "importing": "The download is finished, but the book will not be added to the library."
+    },
     "deny": {
       "title": "Deny request",
       "reason": "Reason (optional)",
@@ -2021,6 +2026,8 @@
     "found_one": "{{count}} new volume found",
     "found_other": "{{count}} new volumes found",
     "none": "No new volumes found",
+    "unreadable_one": "{{count}} file is in the folder but cannot be opened. The server log names it.",
+    "unreadable_other": "{{count}} files are in the folder but cannot be opened. The server log names them.",
     "failed": "Check failed: {{error}}"
   },
   "libraries": {
@@ -2690,11 +2697,13 @@
     },
     "removeRead": {
       "label": "Remove read books automatically",
-      "hint": "Applies to this device only. A book is removed once you have finished and closed it, also if you read it on another device or mark it as read. It stays on the server. If you save a book you have already read, it stays until you finish it again.",
+      "hint": "Applies to this device only. A book is removed once you have finished and closed it, also on another device. If you mark it as read here yourself, Tsundoku asks first. It stays on the server. If you save a book you have already read, it stays until you finish it again.",
       "question_one": "{{count}} saved book is already read ({{size}}). Remove it now too?",
       "question_other": "{{count}} saved books are already read ({{size}}). Remove them now too?",
       "remove": "Remove",
-      "keep": "Keep"
+      "keep": "Keep",
+      "ask_one": "Remove “{{title}}” from this device too?",
+      "ask_other": "Remove {{count}} read books from this device too?"
     },
     "storage": {
       "title": "Storage",

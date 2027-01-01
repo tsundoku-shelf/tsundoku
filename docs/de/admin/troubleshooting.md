@@ -70,6 +70,10 @@ Tsundoku läuft im Container als unprivilegierter Benutzer (`PUID`/`PGID`, Stand
 7. Starte **Scannen** auf der Bibliothekskarte oder **Neu einlesen**, um auch unveränderte Dateien erneut zu lesen. Standardmäßig werden Bibliotheken jede Stunde neu eingelesen (`TSUNDOKU_SCAN_INTERVAL`). Für neue Bände einer einzelnen Serie geht **⋯ > Auf neue Bände prüfen** auf ihrer Seite schneller.
 8. In einer Bibliothek im Modus "Nur lesen" bleibt ein gelöschtes Buch verborgen: Tsundoku merkt sich den Pfad, statt die Datei anzufassen.
 
+## Eine Datei liegt im Ordner, lässt sich aber nicht öffnen
+
+Der Band erscheint nicht, und **Auf neue Bände prüfen** meldet eventuell, dass sich eine Datei nicht öffnen lässt. Suche im Log nach `scan: skipping unreadable file` oder `file is listed but cannot be read`; die Zeile nennt den Pfad. Unter Docker Desktop kann das Einhängen des Ordners die Ursache sein: Der Ordner listet die Datei auf, aber das Öffnen scheitert. Das kann sich nach einer Weile von selbst geben, der nächste Scan nimmt den Band dann auf. Sonst hilft eventuell ein Neustart des Containers. Prüfe auch die [Dateirechte](#dateirechte).
+
 ## Metadaten kommen nicht an
 
 - Ist für diesen Medientyp ein Anbieter eingeschaltet? **Kontomenü › Verwaltung › Metadaten**. Anbieter mit Schlüssel bleiben aus, bis er eingetragen ist.

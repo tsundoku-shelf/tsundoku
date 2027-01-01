@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - New volumes download by themselves: after **Save unread volumes offline** on a series, or with **Save new volumes offline** in its menu, this device saves volumes added later, by default only on Wi-Fi where the browser can tell. It works only while the app is open and online: iOS Safari, the Android app and Firefox have no periodic background sync (only an installed Chrome would, and that is not used). See [Offline reading](https://tsundoku-shelf.github.io/tsundoku/user/offline/#new-volumes-download-by-themselves).
-- Remove read books automatically: a switch under **On this device**, off by default and set per device, takes saved books off the device once you have finished them. Nothing is deleted on the server. See [Offline reading](https://tsundoku-shelf.github.io/tsundoku/user/offline/#on-this-device).
+- Remove read books automatically: a switch under **On this device**, off by default and set per device, takes saved books off the device once you have finished them, and asks first when you mark one as read yourself. Nothing is deleted on the server. See [Offline reading](https://tsundoku-shelf.github.io/tsundoku/user/offline/#on-this-device).
 - Two colour variants for the Ink theme: **Colour dots** (book spines, series pictures and author portraits in colour) and **Woodcut** (indigo lines, warm paper, a wooden shelf board). Black and white stays the default. Choose them under **Account → Appearance** or in the avatar menu. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#theme-and-colour-mode).
 - Equally tall books: under **My account**, in the new **Shelf** card, you can show all volumes of a book series at the same height on the shelves. It is off by default and saved on your account. Manga and comics are always equally tall. Migration 0048. See [Your account](https://tsundoku-shelf.github.io/tsundoku/user/account/#shelf).
 - Hide read books: an eye button next to the sort control takes finished books and series off the shelves. It is saved per user, for each library and for the overview. Search, authors and series pages still show everything. Migration 0047. See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#hiding-read-books).
@@ -21,9 +21,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - On wider screens, the head of the library pages with search, sorting and filters stays in view while scrolling.
+- Everyone can now cancel their own requests in every active state, also while they are searching, downloading or being imported; cancelling a download or an import asks first. The download is removed from the client: partly downloaded data is deleted, finished files stay. See [Requests](https://tsundoku-shelf.github.io/tsundoku/user/requests/#cancel-repeat-clear).
 
 ### Fixed
 
+- A library scan no longer removes a book, and its reading progress with it, when the file is there but cannot be opened, as can happen on Docker Desktop bind mounts. **Check for new volumes** says so when it finds such files, and the log names them. See [Scanning](https://github.com/tsundoku-shelf/tsundoku/blob/main/docs/scanning.md).
 - **On this device** shows the title, series and volume of books that are still downloading, waiting or failed, instead of only a number.
 - The page curl with a single page looks like a page now: the turned sheet disappears behind the spine instead of landing beside the book, and in comics and PDFs turning back pulls the previous page out from the spine, with the page showing faintly through the back of the sheet. Pages also no longer jump on phones.
 - **Update offline copy** on the page of a book did nothing; it now replaces the saved copy.

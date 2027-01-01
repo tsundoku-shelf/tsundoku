@@ -9,7 +9,7 @@ import { Cover } from '../shelf/Cover'
 import { Svg } from './icons'
 import { PATH } from './paths'
 import { ReleaseSheet } from './ReleaseSheet'
-import { DenySheet, DetailsSheet, RemoveSheet } from './RequestSheets'
+import { CancelSheet, DenySheet, DetailsSheet, RemoveSheet } from './RequestSheets'
 import { detailText, requestErrorText } from './requestText'
 import { MenuItem, RowMenu } from './RowMenu'
 
@@ -42,6 +42,7 @@ export function RequestRow({ item: r, staff, admin }: { item: RequestItem; staff
   const [details, setDetails] = useState(false)
   const [picking, setPicking] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const done = () => qc.invalidateQueries({ queryKey: requestsKey })
   const approve = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/approve`), onSuccess: done })
   const cancel = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/cancel`), onSuccess: done })
@@ -52,6 +53,8 @@ export function RequestRow({ item: r, staff, admin }: { item: RequestItem; staff
   const search = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/search`), onSuccess: done })
   const retryImport = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/import`), onSuccess: done })
   const dismiss = useMutation({ mutationFn: () => api('POST', `/requests/${r.id}/dismiss`), onSuccess: done })
+  // Cancelling a running download or an import throws work away, so those ask first.
+  const askCancel = () => (r.status === 'downloading' || r.status === 'importing' ? setCancelling(true) : cancel.mutate())
   const error = approve.error ?? cancel.error ?? again.error ?? pause.error ?? search.error ?? retryImport.error ?? dismiss.error
 
   const by = r.mine ? t('req.by.me') : r.requested_by ? t('req.by.name', { name: r.requested_by }) : ''
@@ -144,7 +147,7 @@ export function RequestRow({ item: r, staff, admin }: { item: RequestItem; staff
           {r.can_cancel && !mainCancel && (
             <MenuItem icon={PATH.x} danger onClick={() => {
                 close()
-                cancel.mutate()
+                askCancel()
               }}>
               {t('req.action.cancelRequest')}
             </MenuItem>
@@ -195,7 +198,7 @@ export function RequestRow({ item: r, staff, admin }: { item: RequestItem; staff
     side = moreBtn
   } else if (r.can_cancel) {
     main = (
-      <button type="button" className="btn" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+      <button type="button" className="btn" disabled={cancel.isPending} onClick={askCancel}>
         <Svg d={PATH.x} />
         {t('req.action.cancel')}
       </button>
@@ -247,6 +250,7 @@ export function RequestRow({ item: r, staff, admin }: { item: RequestItem; staff
       {details && <DetailsSheet item={r} onClose={() => setDetails(false)} />}
       {picking && <ReleaseSheet item={r} admin={admin} onClose={() => setPicking(false)} onDone={done} />}
       {removing && <RemoveSheet item={r} onClose={() => setRemoving(false)} onDone={done} />}
+      {cancelling && <CancelSheet item={r} onClose={() => setCancelling(false)} onDone={done} />}
     </article>
   )
 }

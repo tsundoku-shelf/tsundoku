@@ -71,7 +71,7 @@ Each request is a card with the cover, title, type, author, volume and when you 
 
 ## Cancel, repeat, clear
 
-- While a request is **Needs approval** or **Approved**, you can withdraw it with **Cancel**.
+- As long as a request is still on its way, you can withdraw it with **Cancel**. If it is already downloading or being imported, Tsundoku asks first: the download is stopped and removed, partly downloaded data is deleted, and the book is not added to the library.
 - A denied, cancelled or failed request can be asked again with **Request again**.
 - **Details** shows more about a request, such as who asked and when.
 - Finished requests can be taken off the list with **Remove from list**, or all at once with **Clear finished** on the **Done** tab. The books stay in the library.

@@ -33,9 +33,16 @@ type Deps = {
   refresh: () => Promise<void>
 }
 type Module = {
-  createRemoveRead(deps: Deps): { tidy(): Promise<void>; findRead(): Promise<OfflineBook[]>; turnOn(read: OfflineBook[], keep: boolean): Promise<void> }
+  createRemoveRead(deps: Deps): {
+    tidy(): Promise<void>
+    findRead(): Promise<OfflineBook[]>
+    turnOn(read: OfflineBook[], keep: boolean): Promise<void>
+    duringMark<T>(request: () => Promise<T>, changed: (result: T) => { read?: number[]; unread?: number[] }): Promise<T>
+    answer(remove: boolean): Promise<void>
+  }
+  askedBooks(): number[]
+  dropAsked(gone: (id: number) => boolean): void
   holdOpen(id: number): () => void
-  holdForUndo(ids: number[]): void
   removeReadOn(): boolean
   setRemoveRead(on: boolean): void
 }
@@ -56,11 +63,11 @@ browser()
 
 // Not a literal: tsc would otherwise check the app code with the stricter resolution of the tests.
 const path: string = './removeRead.ts'
-const { createRemoveRead, holdOpen, holdForUndo, removeReadOn, setRemoveRead } = (await import(path)) as Module
+const { createRemoveRead, holdOpen, askedBooks, dropAsked, removeReadOn, setRemoveRead } = (await import(path)) as Module
 
 beforeEach(() => {
   browser()
-  holdForUndo([])
+  dropAsked(() => true)
   setRemoveRead(true)
 })
 
@@ -249,16 +256,6 @@ test('a request during a sweep causes one more, not a second one beside it', asy
   assert.deepEqual(d.removed, [1])
 })
 
-test('a book held for undo stays until the offer is gone', async () => {
-  const d = device()
-  holdForUndo([1])
-  await d.tidy()
-  assert.deepEqual(d.removed, [])
-  holdForUndo([])
-  await d.tidy()
-  assert.deepEqual(d.removed, [1])
-})
-
 test('without Web Locks an open book stays until every reader released it', async () => {
   const d = device()
   const a = holdOpen(1)
@@ -340,16 +337,15 @@ test('the reader takes a shared lock and gives it back, also when released befor
   assert.deepEqual(d.removed, [1])
 })
 
-test('releasing a book or ending the undo offer schedules a sweep', async (t) => {
+test('releasing a book or finishing a mark schedules a sweep', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
+  const d = device()
   for (const end of [
-    () => holdOpen(1)(),
-    () => {
-      holdForUndo([1])
-      holdForUndo([])
-    },
+    async () => holdOpen(1)(),
+    () => d.app.duringMark(async () => {}, () => ({})),
+    () => d.app.duringMark(() => Promise.reject(new Error('no')), () => ({})).catch(() => {}),
   ]) {
-    end()
+    await end()
     settingReads = 0
     t.mock.timers.tick(1499)
     assert.equal(settingReads, 0)
@@ -401,4 +397,147 @@ test('"remove" removes at once, also offline, but not an open book', async () =>
   assert.deepEqual(d.removed, [1])
   assert.equal(d.saved.get(2)!.keepRead, false)
   release()
+})
+
+/** Marks books by hand the way the app does: the server has them once the request is answered. */
+function mark(d: ReturnType<typeof device>, read: boolean, ids: number[]) {
+  return d.app.duringMark(
+    async () => ids.forEach((id) => d.server.set(id, position(read ? 1 : 0))),
+    () => (read ? { read: ids } : { unread: ids }),
+  )
+}
+/** Saved books that are not finished anywhere yet. */
+function unread(ids = [1]) {
+  const d = device(ids)
+  ids.forEach((id) => d.server.set(id, position(0.5)))
+  return d
+}
+
+test('marking a saved book as read asks, and it stays while unanswered', async () => {
+  const d = unread([1, 2])
+  await mark(d, true, [1, 99])
+  assert.deepEqual(askedBooks(), [1]) // 99 is not saved here
+  assert.equal(d.saved.get(1)!.keepRead, true)
+  assert.equal(d.saved.has(99), false)
+  await d.tidy()
+  await d.tidy()
+  assert.deepEqual(d.removed, [])
+  assert.deepEqual(askedBooks(), [1])
+})
+
+test('with the setting off nothing is asked or kept', async () => {
+  const d = unread()
+  setRemoveRead(false)
+  await mark(d, true, [1])
+  assert.deepEqual(askedBooks(), [])
+  assert.equal(d.saved.get(1)!.keepRead, undefined)
+})
+
+test('turning the setting off closes the question', async () => {
+  const d = unread()
+  await mark(d, true, [1])
+  assert.deepEqual(askedBooks(), [1])
+  setRemoveRead(false)
+  assert.deepEqual(askedBooks(), [])
+})
+
+test('nothing is removed while the mark is on its way, though the server has it already', async () => {
+  const d = device()
+  let answer = () => {}
+  const marked = d.app.duringMark(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+    () => ({ read: [1] }),
+  )
+  await d.tidy()
+  assert.deepEqual(d.removed, [])
+  answer()
+  await marked
+  await d.tidy()
+  assert.deepEqual(d.removed, [])
+  assert.deepEqual(askedBooks(), [1])
+})
+
+test('a server answer from before the mark neither removes the book nor clears keepRead', async () => {
+  for (const percent of [0.5, 1]) {
+    const d = device([1], { keepRead: percent < 1 })
+    let answer = () => {}
+    d.respond = () => new Promise((resolve) => (answer = () => resolve(json(position(percent)))))
+    const sweep = d.tidy()
+    await settle()
+    // Unfinished then marked as read, or finished then marked as unread.
+    await mark(d, percent < 1, [1])
+    d.respond = undefined
+    const keepRead = d.saved.get(1)!.keepRead
+    answer()
+    await sweep
+    assert.equal(d.saved.get(1)!.keepRead, keepRead)
+    assert.deepEqual(d.removed, [])
+    dropAsked(() => true)
+  }
+})
+
+test('several marks make one question, without duplicates', async () => {
+  const d = unread([1, 2, 3])
+  await mark(d, true, [1, 2])
+  await mark(d, true, [2, 3])
+  assert.deepEqual(askedBooks(), [1, 2, 3])
+})
+
+test('"remove" removes the asked books, but not one that is open', async () => {
+  const d = unread([1, 2, 3])
+  await mark(d, true, [1, 2])
+  const release = holdOpen(2)
+  await d.app.answer(true)
+  assert.deepEqual(d.removed, [1])
+  assert.deepEqual(askedBooks(), [])
+  assert.equal(d.saved.get(2)!.keepRead, false)
+  release()
+  await d.tidy()
+  assert.deepEqual(d.removed, [1, 2])
+})
+
+test('"keep" closes the question and the book stays', async () => {
+  const d = unread()
+  await mark(d, true, [1])
+  await d.app.answer(false)
+  assert.deepEqual(askedBooks(), [])
+  await d.tidy()
+  assert.deepEqual(d.removed, [])
+  assert.equal(d.saved.get(1)!.keepRead, true)
+})
+
+test('marking as unread drops the question; finishing by reading later removes the book', async () => {
+  const d = unread([1, 2])
+  await mark(d, true, [1, 2])
+  await mark(d, false, [1])
+  assert.deepEqual(askedBooks(), [2])
+  await d.tidy()
+  assert.equal(d.saved.get(1)!.keepRead, false)
+  assert.deepEqual(d.removed, [])
+  d.server.set(1, position(1))
+  await d.tidy()
+  assert.deepEqual(d.removed, [1])
+})
+
+test('a book that left the device leaves the question', async () => {
+  const d = unread([1, 2])
+  await mark(d, true, [1, 2])
+  d.saved.delete(1)
+  dropAsked((id) => !d.saved.has(id))
+  assert.deepEqual(askedBooks(), [2])
+})
+
+test('a failed mark asks nothing and leaves keepRead alone', async () => {
+  const d = unread([1, 2])
+  d.saved.get(2)!.keepRead = true
+  for (const id of [1, 2]) {
+    await assert.rejects(d.app.duringMark(() => Promise.reject(new Error('refused')), () => ({ read: [id] })))
+  }
+  assert.deepEqual(askedBooks(), [])
+  assert.equal(d.saved.get(1)!.keepRead, undefined)
+  assert.equal(d.saved.get(2)!.keepRead, true)
+  // The pause is over: a book finished by reading goes.
+  d.server.set(1, position(1))
+  await d.tidy()
+  assert.deepEqual(d.removed, [1])
 })
