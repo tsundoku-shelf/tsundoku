@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -151,8 +150,9 @@ func inStarts(starts []scanStart, folder string) bool {
 }
 
 // movedFinder recognizes moves in a series scan: any book of the library with the same content counts,
-// wherever it was, but only if its file really is gone. The files are only looked at on a match.
-func movedFinder(existing map[string]*existingBook, seen map[string]bool) func(hash string) *existingBook {
+// wherever it was, but only if its file really is gone (no longer listed, see dirLister). The folders are only
+// read on a match.
+func movedFinder(existing map[string]*existingBook, seen map[string]bool, files *dirLister) func(hash string) *existingBook {
 	byHash := map[string][]*existingBook{}
 	for p, e := range existing {
 		if !seen[p] && e.hash != "" {
@@ -162,7 +162,7 @@ func movedFinder(existing map[string]*existingBook, seen map[string]bool) func(h
 	return func(hash string) *existingBook {
 		list := byHash[hash]
 		for i, e := range list {
-			if _, err := os.Stat(e.path); os.IsNotExist(err) {
+			if there, _ := files.stillThere(e.path); !there {
 				byHash[hash] = slices.Delete(list, i, i+1)
 				return e
 			}

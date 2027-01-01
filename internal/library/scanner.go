@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha1"
 	"database/sql"
@@ -102,6 +103,11 @@ type Scanner struct {
 	Gate *Gate
 
 	nfoCache sync.Map // author.nfo path -> cachedAuthorNFO
+
+	// The file system calls whose failures a test has to fake; nil means the real ones.
+	walkDir   func(root string, fn fs.WalkDirFunc) error
+	entryInfo func(d fs.DirEntry) (fs.FileInfo, error)
+	readNames func(dir string) ([]string, error)
 
 	// writeMu lets the scans of different libraries take turns for the database's write lock. Each holds it
 	// only for one short batch, so they interleave, but none of them waits out its busy_timeout on another.
@@ -243,6 +249,8 @@ type scanRun struct {
 	excl       exclusions
 	starts     []scanStart       // what to walk
 	seen       map[string]bool   // the files the walk found
+	statErrs   map[string]error  // books whose file the walk met but could not stat
+	roots      []string          // all folders of the library
 	authorDirs map[string]string // author folder (relative) -> root where it was found first
 	w          *writer
 }
@@ -256,6 +264,7 @@ func (r *scanRun) progress(phase string, total, done int) {
 // prepare loads what the database knows about the library, checks that its folders are there and works
 // out what to walk.
 func (r *scanRun) prepare(ctx context.Context, roots []string) error {
+	r.roots = roots
 	var lastScan sql.NullString
 	if err := r.s.DB.QueryRowContext(ctx, `SELECT last_scan_at FROM libraries WHERE id = ?`, r.lib.ID).Scan(&lastScan); err != nil {
 		return err
@@ -312,6 +321,14 @@ func (r *scanRun) walk(ctx context.Context) ([]job, []numberFix, error) {
 	var numberFixes []numberFix
 	r.seen = make(map[string]bool, len(r.existing))
 	r.authorDirs = map[string]string{}
+	r.statErrs = map[string]error{}
+	walkDir, entryInfo := r.s.walkDir, r.s.entryInfo
+	if walkDir == nil {
+		walkDir = filepath.WalkDir
+	}
+	if entryInfo == nil {
+		entryInfo = fs.DirEntry.Info
+	}
 	for _, start := range r.starts {
 		root := start.root
 		if r.opt.SeriesID != 0 {
@@ -320,7 +337,7 @@ func (r *scanRun) walk(ctx context.Context) ([]job, []numberFix, error) {
 				continue
 			}
 		}
-		walkErr := filepath.WalkDir(start.dir, func(p string, d fs.DirEntry, err error) error {
+		walkErr := walkDir(start.dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				if p == root {
 					return err
@@ -361,8 +378,13 @@ func (r *scanRun) walk(ctx context.Context) ([]job, []numberFix, error) {
 			if format == "" {
 				return nil
 			}
-			info, err := d.Info()
+			info, err := entryInfo(d)
 			if err != nil {
+				if r.opt.SeriesID == 0 && r.existing[p] != nil {
+					r.statErrs[p] = err // goneBooks reports it
+				} else {
+					r.s.log().Warn("scan: skipping unreadable file", "path", p, "err", err)
+				}
 				return nil
 			}
 			if r.seen[p] {
@@ -409,18 +431,34 @@ func (r *scanRun) walk(ctx context.Context) ([]job, []numberFix, error) {
 	return jobs, numberFixes, nil
 }
 
-// goneBooks returns the books to remove because their files are gone, and takeMoved, which hands out the
-// gone book with a given content and takes it off that list: it was moved.
+// goneBooks returns the books to remove because their files are gone (no longer listed, see dirLister), and
+// takeMoved, which hands out the gone book with a given content and takes it off that list: it was moved.
 func (r *scanRun) goneBooks() (map[string]*existingBook, func(hash string) *existingBook) {
 	// Files that are gone. They may show up among the new files under another name (moved).
 	missing := map[string]*existingBook{}
 	missingByHash := map[string]*existingBook{}
 	var takeMoved func(hash string) *existingBook // the gone book with this content, which is then used up
+	files := r.s.newDirLister(r.roots, r.excl.paths)
 	if r.opt.SeriesID == 0 {
+		kept := 0
 		for p, e := range r.existing {
-			if !r.seen[p] {
-				missing[p] = e
+			if r.seen[p] {
+				continue
 			}
+			// Not seen is not the same as gone: on some mounts a file that is there cannot be stat'ed now and then.
+			there, err := files.stillThere(p)
+			if !there {
+				missing[p] = e
+				continue
+			}
+			if kept++; kept <= maxKeptWarnings {
+				r.s.log().Warn("scan: file is listed but cannot be read, keeping the book",
+					"path", p, "err", cmp.Or(r.statErrs[p], err))
+			}
+		}
+		if kept > maxKeptWarnings {
+			r.s.log().Warn("scan: more files are listed but cannot be read, keeping their books",
+				"library", r.lib.ID, "total", kept, "not_logged", kept-maxKeptWarnings)
 		}
 		for _, e := range missing {
 			if e.hash != "" {
@@ -438,7 +476,7 @@ func (r *scanRun) goneBooks() (map[string]*existingBook, func(hash string) *exis
 		}
 	} else {
 		// A series scan has not seen most of the library, and it never removes a book: missing stays empty.
-		takeMoved = movedFinder(r.existing, r.seen)
+		takeMoved = movedFinder(r.existing, r.seen, files)
 	}
 	return missing, takeMoved
 }
