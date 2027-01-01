@@ -30,13 +30,13 @@ eigenen Speicher; höchstens zwei sind geladen. Erzeugtes Audio bleibt gespeiche
 nichts. Hören mehrere gleichzeitig, teilen sie sich das eine Modell.
 
 Mit Pocket achtet der Dienst auch auf den Text: Wörtliche Rede mit „flüsterte er“ oder „she shouted“ klingt entsprechend
-(Deutsch und Englisch), Aussagesätze enden nicht mehr wie Fragen, an Satzzeichen pausiert er wie ein Hörbuchsprecher,
-und beim Vertonen ganzer Bücher werden verstümmelte Abschnitte neu erzeugt. Dafür braucht es Spracherkennung: ein Modell
-von etwa 480 MB zum Herunterladen und ein zweites von etwa 145 MB nur dort, wo Pocket nicht selbst sagen kann, wann ein
-Wort gesprochen wird (kleine Modelle außer Deutsch und Englisch sowie seltene Fehlschläge). Zusammen kosten sie bis zu
-etwa 0,8 GB Arbeitsspeicher und zusätzliche Rechenzeit. Speicher und Zeit stecken in der Tabelle. Abschalten lässt sich
-das mit `VOICE_ACTING: "off"`; Einzelheiten stehen in der
-[Referenz](../../speech.md#following-the-text-pocket-voice_acting) (auf Englisch).
+(Deutsch und Englisch), Aussagesätze enden nicht mehr wie Fragen, gehetzte Stellen spricht er ruhiger (Deutsch und
+Englisch) und an Satzzeichen pausiert er wie ein Hörbuchsprecher, und beim Vertonen ganzer Bücher werden verstümmelte
+Abschnitte neu erzeugt. Dafür braucht es Spracherkennung: ein Modell von etwa 480 MB zum Herunterladen und ein zweites
+von etwa 145 MB nur dort, wo Pocket nicht selbst sagen kann, wann ein Wort gesprochen wird (kleine Modelle außer Deutsch
+und Englisch sowie seltene Fehlschläge). Zusammen kosten sie bis zu etwa 0,8 GB Arbeitsspeicher und zusätzliche
+Rechenzeit. Speicher und Zeit stecken in der Tabelle. Abschalten lässt sich das mit `VOICE_ACTING: "off"`; Einzelheiten
+stehen in der [Referenz](../../speech.md#following-the-text-pocket-voice_acting) (auf Englisch).
 
 ## Mit CPU
 

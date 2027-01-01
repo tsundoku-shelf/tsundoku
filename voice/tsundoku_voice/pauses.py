@@ -193,8 +193,18 @@ def _guessed(samples: np.ndarray, rate: int, text: str, found: list[Break]) -> l
 Edit = tuple[int, int, int, int, int]
 
 
-def plan(x: np.ndarray, rate: int, places: list[Place] | tuple) -> tuple[list[Edit], list[int | None]]:
-    """The changes that set the pauses, and per place the sample where its pause is (None: none is set)."""
+TimeMap = tuple[np.ndarray, np.ndarray]  # old and new times of a clip whose tempo was changed
+
+
+def plan(
+    x: np.ndarray, rate: int, places: list[Place] | tuple, stretched: TimeMap | None = None
+) -> tuple[list[Edit], list[int | None]]:
+    """The changes that set the pauses, and per place the sample where its pause is (None: none is set).
+
+    The times of the places are those of the clip as it was spoken. If it has been stretched since, `stretched`
+    maps them: where to look and what counts as a real silence is judged as spoken, or a stop consonant that
+    got longer would pass for a pause.
+    """
     h = rate // 100  # 10 ms
     spots: list[int | None] = [None] * len(places)
     if len(x) < h:
@@ -211,6 +221,10 @@ def plan(x: np.ndarray, rate: int, places: list[Place] | tuple) -> tuple[list[Ed
     edges = np.flatnonzero(np.diff(quiet.astype(np.int8))) + 1
     runs = [(int(a), int(b)) for a, b in zip(edges, edges[1:]) if quiet[a]]
     run_ends = [b for _, b in runs]
+    # Where each 10 ms starts and has its middle in the clip as spoken, in units of 10 ms.
+    frames = np.arange(len(rms) + 1.0)
+    at = frames if stretched is None else np.interp(frames / 100, stretched[1], stretched[0]) * 100
+    mid = (at[:-1] + at[1:]) / 2
     fade = int(FADE * rate)
     edits: list[Edit] = []
     used: set[int] = set()
@@ -232,6 +246,7 @@ def plan(x: np.ndarray, rate: int, places: list[Place] | tuple) -> tuple[list[Ed
         def near(before: float, after: float) -> list[int]:
             low, high = end - before * 100, end + after * 100
             high = high if limit is None else min(high, limit)
+            low, high = np.interp((low, high), at, frames)
             out = []
             i = bisect_right(run_ends, max(low, done))
             while i < len(runs) and runs[i][0] < high:
@@ -249,18 +264,21 @@ def plan(x: np.ndarray, rate: int, places: list[Place] | tuple) -> tuple[list[Ed
             used.add(i)
             done = b
 
-        real = [i for i in near(*SEARCH) if runs[i][1] - runs[i][0] >= REAL * 100]
+        def spoken(i: int) -> float:
+            return at[runs[i][1]] - at[runs[i][0]]
+
+        real = [i for i in near(*SEARCH) if spoken(i) >= REAL * 100 - 1e-6]
         if real:
-            take(max(real, key=lambda i: runs[i][1] - runs[i][0]))
+            take(max(real, key=spoken))
             continue
         # Frames whose middle is close to the end of the word.
-        low = max(done, int(np.ceil(end - CLOSE[0] * 100 - 0.5)), 1)
-        high = min(len(rms) - 1, int(end + CLOSE[1] * 100 - 0.5) + 1)
+        low = max(done, int(np.searchsorted(mid, end - CLOSE[0] * 100 - 1e-6)), 1)
+        high = min(len(rms) - 1, int(np.searchsorted(mid, end + CLOSE[1] * 100 + 1e-6, "right")))
         if limit is not None:
-            high = min(high, int(limit))
+            high = min(high, int(np.interp(limit, at, frames)))
         if high <= low:
             continue
-        away = np.abs(np.arange(low, high) + 0.5 - end) / 100
+        away = np.abs(mid[low:high] - end) / 100
         # A short silence is just a very low level.
         m = low + int(np.argmin(rms[low:high] / max(loud, 1e-9) + AWAY * away))
         if quiet[m]:
@@ -283,13 +301,15 @@ def plan(x: np.ndarray, rate: int, places: list[Place] | tuple) -> tuple[list[Ed
     return sorted(edits), spots
 
 
-def set_pauses(samples: np.ndarray, rate: int, places: list[Place] | tuple = ()) -> np.ndarray:
+def set_pauses(
+    samples: np.ndarray, rate: int, places: list[Place] | tuple = (), stretched: TimeMap | None = None
+) -> np.ndarray:
     """Makes the silence at each place (in their order) as long as it says, whether the voice paused longer,
     shorter or not at all; silences elsewhere inside the clip are shortened to ELSEWHERE. Takes time linear in
     the length of the clip.
     """
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
-    edits, _ = plan(x, rate, places)
+    edits, _ = plan(x, rate, places, stretched)
     if not edits:
         return x
     out, position, rising = [], 0, 0
@@ -310,12 +330,14 @@ def set_pauses(samples: np.ndarray, rate: int, places: list[Place] | tuple = ())
     return np.concatenate(out)
 
 
-def apply(samples: np.ndarray, rate: int, text: str, lang: str, times) -> np.ndarray:
+def apply(
+    samples: np.ndarray, rate: int, text: str, lang: str, times, stretched: TimeMap | None = None
+) -> np.ndarray:
     """The clip with the pauses of its text. `times` tells when words are spoken (an Alignment or Match, or
-    None if nothing does).
+    None if nothing does), in the clip as spoken; `stretched` is the change of tempo since.
     """
     found = breaks(text, lang)
     places = _timed(found, times) if times is not None else []
     if found and not places:
-        places = _guessed(samples, rate, text, found)
-    return set_pauses(samples, rate, places)
+        places, stretched = _guessed(samples, rate, text, found), None  # times of this very clip
+    return set_pauses(samples, rate, places, stretched)

@@ -1,5 +1,6 @@
 """Reads a text with a voice the way it asks to be read: garbled clips are made again, statements and clauses
-end low, quotes are whispered, soft or shouted as their speech tags say, and pauses follow the punctuation.
+end low, quotes are whispered, soft or shouted as their speech tags say, fast phrases are slowed down and pauses
+follow the punctuation.
 """
 
 import logging
@@ -14,6 +15,7 @@ from .effects import CLAUSE_END, CLAUSE_KEEP, END, KEEP, act, lower_end, silence
 from .engines import Cancelled
 from .listen import Match, Recogniser, compare
 from .pauses import apply, breaks
+from .tempo import calm
 
 log = logging.getLogger(__name__)
 
@@ -195,9 +197,17 @@ def perform(
             except Exception as e:
                 _report("restyling a quote", e)
     _check(stop)
+    # Changes the times: nothing but the pauses may follow, which are told how.
+    stretched = None
+    if times is not None:
+        try:
+            clip, stretched = calm(clip, rate, text, lang, times)
+        except Exception as e:
+            _report("calming the tempo", e)
+    _check(stop)
     # Last: everything before goes by times that this changes.
     try:
-        clip = apply(clip, rate, text, lang, times)
+        clip = apply(clip, rate, text, lang, times, stretched)
     except Exception as e:
         _report("setting the pauses", e)
     return clip
