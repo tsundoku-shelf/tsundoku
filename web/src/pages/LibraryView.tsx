@@ -20,6 +20,7 @@ import { LibrarySort } from '../components/LibrarySort'
 import { useLibrarySort } from '../components/useLibrarySort'
 import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
 import { useLibrarySearch } from '../components/useLibrarySearch'
+import { useStickyHead } from '../components/useStickyHead'
 import { BackButton } from './BackButton'
 import { LoadError } from '../components/LoadError'
 
@@ -32,21 +33,28 @@ export default function LibraryView() {
   const canRefresh = atLeast(useAuth().data?.user?.role, 'librarian')
   const libs = useQuery({ queryKey: ['libraries'], queryFn: () => api<Library[]>('GET', '/libraries') })
   const lib = libs.data?.find((l) => l.id === id)
-  const search = useLibrarySearch()
+  const head = useStickyHead()
+  const search = useLibrarySearch(head.toTop)
   // The view is in the address, so Back returns from the authors to the shelf.
   const [params, setParams] = useSearchParams()
   const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? !!lib?.has_authors : canRefresh && (lib?.series_count ?? 0) > 0))
   const view = views.find((v) => v === params.get('view')) ?? 'shelf'
-  const setView = (v: (typeof views)[number]) =>
+  const setView = (v: (typeof views)[number]) => {
+    if (v !== view) head.toTop()
     setParams((p) => {
       if (v === 'shelf') p.delete('view')
       else p.set('view', v)
       return p
     })
+  }
   const authors = useQuery({ ...libraryAuthorsQuery(id), enabled: view === 'authors' })
   const missing = useQuery({ ...missingVolumesQuery({ library: id }), enabled: view === 'missing' })
 
   const sort = useLibrarySort(id)
+  const setSort: typeof sort.set = (field, order) => {
+    if (field !== sort.sort || order !== sort.order) head.toTop()
+    sort.set(field, order)
+  }
   // Wait for the saved order, so the shelves are not loaded twice.
   const q = useQuery({ ...libraryItemsQuery(id, sort.sort, sort.order), enabled: sort.ready })
   const toggleRead = useQuickRead()
@@ -67,7 +75,7 @@ export default function LibraryView() {
 
   return (
     <div className="page-wide">
-      <div className="page-head">
+      <div ref={head.ref} className="page-head lib-head">
         <BackButton to="/library" label={t('library.title')} />
         <div className="page-head-text">
           <h1 className="page-title">{lib?.name}</h1>
@@ -78,7 +86,7 @@ export default function LibraryView() {
           )}
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={lib ? t('search.placeholderIn', { name: lib.name }) : t('search.placeholder')} />
-        {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={sort.set} />}
+        {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={setSort} />}
         {lib && (views.length > 1 || canRefresh) && (
           <div className="page-actions lib-head-actions">
             {views.length > 1 && (
@@ -105,7 +113,7 @@ export default function LibraryView() {
         </Fade>
       ) : view === 'authors' ? (
         <Fade id="authors">
-          <AuthorsView libraryId={id} authors={authors.data} failed={authors.isError} restoreKey={`/library/${id}?view=authors`} />
+          <AuthorsView libraryId={id} authors={authors.data} failed={authors.isError} top={head.bottom} restoreKey={`/library/${id}?view=authors`} />
         </Fade>
       ) : view === 'missing' ? (
         <Fade id="missing">
