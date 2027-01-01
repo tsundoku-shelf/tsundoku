@@ -57,6 +57,9 @@ export default function Offline() {
     setSyncing(false)
   }
   const pct = new Intl.NumberFormat(lang, { style: 'percent' })
+  // "Series · Volume n" of a saved book or a download; empty for a book without either.
+  const seriesLine = (b: { series: string | null; number: number | null }) =>
+    [b.series, b.number !== null && volumeNumber(b.number) ? t('book.volume', { n: volumeNumber(b.number) }) : null].filter(Boolean).join(' · ')
 
   return (
     <div className="page-wide offline-page">
@@ -108,7 +111,8 @@ export default function Offline() {
           {running.map((j) => (
             <li key={j.bookId} className="offline-item">
               <div className="offline-text">
-                <span className="offline-title">{books?.find((b) => b.bookId === j.bookId)?.title ?? `#${j.bookId}`}</span>
+                <span className="offline-title">{j.title}</span>
+                {seriesLine(j) && <span className="muted small">{seriesLine(j)}</span>}
                 {j.state === 'failed' ? (
                   <span className="small error">{failure(j.failure)}</span>
                 ) : (
@@ -151,7 +155,6 @@ export default function Offline() {
       {list.length > 0 && (
         <ul className="offline-list" aria-label={t('offline.title')}>
           {list.map((b) => {
-            const sub = [b.series, b.number !== null && volumeNumber(b.number) ? t('book.volume', { n: volumeNumber(b.number) }) : null].filter(Boolean).join(' · ')
             const p = percents[b.bookId] ?? 0
             return (
               <li key={b.bookId} className="offline-item">
@@ -160,7 +163,7 @@ export default function Offline() {
                 </Link>
                 <div className="offline-text">
                   <span className="offline-title">{b.title}</span>
-                  <span className="muted small">{[sub, b.format.toUpperCase(), formatSize(b.bytes, lang), b.narration && t('offline.narration.size', { size: formatSize(b.narration.bytes, lang) })].filter(Boolean).join(' · ')}</span>
+                  <span className="muted small">{[seriesLine(b), b.format.toUpperCase(), formatSize(b.bytes, lang), b.narration && t('offline.narration.size', { size: formatSize(b.narration.bytes, lang) })].filter(Boolean).join(' · ')}</span>
                   <span className="offline-progress">
                     <span className="bar" aria-hidden="true">
                       <span style={{ width: `${Math.round(p * 100)}%` }} />
