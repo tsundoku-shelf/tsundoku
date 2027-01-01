@@ -28,8 +28,9 @@ over HTTPS and set `TSUNDOKU_PUBLIC_URL`.
 - **Series page**: **Save unread volumes offline** downloads every volume that is not finished yet, with
   one overall progress, and follows the series. **Save new volumes offline** in the same menu switches
   following on and off by itself. See [New volumes of a series](#new-volumes-of-a-series).
-- **On this device** (`/offline`, in the account menu): the saved books with cover, size and progress, remove
-  one or all, the storage used (and the browser's estimate of what is available), and the sync state.
+- **On this device** (`/offline`, in the account menu): the saved books grouped by series with cover, size and
+  progress, remove one or all, the storage used and about how much is free, the sync state and the settings
+  below. The settings are a sidebar on wide screens and a sheet behind **Settings** otherwise.
 
 Downloads run one after another in the page. If the device is full, the download stops with a message and
 removes what it already stored.
@@ -58,7 +59,7 @@ its passages up in the cache itself (`web/src/reader/book/speech/stored.ts`). Ev
 
 ### Removing read books
 
-**Remove read books automatically** on **On this device** is a setting of the device (`localStorage`,
+**Remove read books automatically** under **Automatic** on **On this device** is a setting of the device (`localStorage`,
 `tsundoku.offline.removeRead`, off by default; it survives signing out). The logic is in
 `web/src/offline/removeRead.ts`.
 
@@ -97,7 +98,7 @@ volumes, failures, why something waits, time of the last check); the logic is in
 - **Server**: `GET /api/v1/series/{id}` without cache. A 404 from the API ends following (the series is gone or
   not visible any more); saved books stay. A 401 stops the run, other errors are tried again next time.
 - **Wi-Fi**: automatic downloads wait while `navigator.connection` reports `cellular` (or data saving, if it does not tell the type), unless
-  **Also over mobile data** is on (`localStorage`, `tsundoku.offline.followMobile`). Browsers without the
+  **Also over mobile data** (under **Automatic** on **On this device**) is on (`localStorage`, `tsundoku.offline.followMobile`). Browsers without the
   connection type (Safari, Firefox, most desktop browsers) cannot tell, so there they load over any connection.
   Downloads started by hand are not affected.
 - **Space**: a volume is only started if 1.2 times its size fits into 90 % of the free space the browser

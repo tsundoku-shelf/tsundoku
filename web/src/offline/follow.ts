@@ -84,10 +84,21 @@ export function createFollow(deps: FollowDeps) {
     })
   }
 
+  /** The records removed by unfollow, with the epoch of the removal. */
+  const removed = new WeakMap<Follow, number>()
+
   /** Saved books stay, and downloads started by hand go on. */
   async function unfollow(seriesId: number) {
+    const record = deps.follows()?.find((f) => f.seriesId === seriesId)
+    if (record) removed.set(record, deps.epoch())
     const gone = deps.change(seriesId, () => undefined)
     await Promise.all([gone, deps.stopAuto((j) => j.seriesId === seriesId)])
+  }
+
+  /** Takes an unfollow back with the same record; not after a sign-out, and not for another user. */
+  async function restoreFollow(record: Follow) {
+    if (removed.get(record) !== deps.epoch() || (user !== null && record.userId !== user)) return
+    await deps.change(record.seriesId, (old) => old ?? record)
   }
 
   type Problem = Follow['problems'][number]
@@ -213,7 +224,7 @@ export function createFollow(deps: FollowDeps) {
   /** Looks again for the user of the last run. */
   const resync = () => (user === null ? Promise.resolve() : sync(user))
 
-  return { follow, unfollow, sync, resync, networkChanged }
+  return { follow, unfollow, restoreFollow, sync, resync, networkChanged }
 }
 
 const app = createFollow({
@@ -239,6 +250,7 @@ const app = createFollow({
 
 export const follow = app.follow
 export const unfollow = app.unfollow
+export const restoreFollow = app.restoreFollow
 export const syncFollows = app.sync
 
 connection()?.addEventListener?.('change', () => void app.networkChanged())

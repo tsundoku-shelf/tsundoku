@@ -44,6 +44,7 @@ type Module = {
   createFollow(deps: Deps): {
     follow(series: { id: number; title: string }, userId: number, all: number[], wanted: number[]): Promise<void>
     unfollow(seriesId: number): Promise<void>
+    restoreFollow(record: Follow): Promise<void>
     sync(userId: number): Promise<void>
     networkChanged(): Promise<void>
   }
@@ -351,4 +352,28 @@ test('the follow of another user is ignored', async () => {
   await d.app.sync(8)
   assert.equal(d.asked.length, 0)
   assert.deepEqual(d.enqueued, [])
+})
+
+test('an unfollow can be taken back with the same record, but not after a sign-out or for another user', async () => {
+  const w = await device()
+  await w.sync()
+  w.finish(3)
+  const record = w.follow()
+  await w.app.unfollow(5)
+  assert.equal(w.follows.length, 0)
+  await w.app.restoreFollow(record)
+  assert.equal(w.follow(), record)
+  assert.deepEqual(await w.sync(), [])
+
+  await w.app.unfollow(5)
+  w.epoch++
+  await w.app.restoreFollow(record)
+  assert.equal(w.follows.length, 0)
+
+  const other = await device()
+  const theirs = other.follow()
+  await other.app.unfollow(5)
+  await other.app.sync(8)
+  await other.app.restoreFollow(theirs)
+  assert.equal(other.follows.length, 0)
 })

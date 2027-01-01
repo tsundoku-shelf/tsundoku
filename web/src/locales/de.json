@@ -2678,10 +2678,10 @@
     "downloads": "Downloads",
     "removeAll": "Alle entfernen",
     "removeAllAsk": "Alle gespeicherten Bücher von diesem Gerät entfernen?",
-    "removeAllAskFollows": "Alle gespeicherten Bücher von diesem Gerät entfernen? Neue Bände der unten aufgeführten Serien werden weiterhin gespeichert.",
+    "removeAllAskFollows": "Alle gespeicherten Bücher von diesem Gerät entfernen? Neue Bände der Serien unter „Neue Bände laden“ werden weiterhin gespeichert.",
     "follow": {
       "label": "Neue Bände offline speichern",
-      "hint": "Neue ungelesene Bände dieser Serien werden auf dieses Gerät geladen, solange die App geöffnet und online ist.",
+      "hint": "Nur solange die App geöffnet und online ist.",
       "mobile": "Auch über mobile Daten",
       "anyConnection": "Dieser Browser verrät nicht, ob das Gerät im WLAN ist. Neue Bände werden deshalb über jede Verbindung geladen.",
       "wifi_one": "{{count}} neuer Band wartet auf WLAN",
@@ -2692,12 +2692,14 @@
       "failed_other": "{{count}} Bände ließen sich nicht laden",
       "checked": "Zuletzt geprüft: {{date}}",
       "never": "Noch nicht geprüft",
-      "stop": "Nicht mehr laden",
-      "stopSeries": "Neue Bände von {{title}} nicht mehr laden"
+      "section": "Neue Bände laden",
+      "mobileHint": "Sonst nur im WLAN.",
+      "active": "Lädt neue Bände",
+      "series": "Neue Bände von {{title}} laden"
     },
     "removeRead": {
       "label": "Gelesene Bücher automatisch entfernen",
-      "hint": "Gilt nur für dieses Gerät. Ein Buch wird entfernt, sobald du es fertig gelesen und geschlossen hast, auch auf einem anderen Gerät. Markierst du es hier selbst als gelesen, fragt Tsundoku vorher nach. Auf dem Server bleibt es. Speicherst du ein schon gelesenes Buch, bleibt es, bis du es noch einmal fertig liest.",
+      "hint": "Gelesene Bücher werden von diesem Gerät entfernt, auf dem Server bleiben sie.",
       "question_one": "{{count}} gespeichertes Buch ist schon gelesen ({{size}}). Jetzt auch entfernen?",
       "question_other": "{{count}} gespeicherte Bücher sind schon gelesen ({{size}}). Jetzt auch entfernen?",
       "remove": "Entfernen",
@@ -2707,9 +2709,9 @@
     },
     "storage": {
       "title": "Speicher",
-      "of": "{{used}} belegt von etwa {{quota}} verfügbar",
       "books": "Gespeicherte Bücher: {{size}}",
-      "note": "Dein Browser kann den Speicher einer Seite freigeben, die lange nicht benutzt wurde. Öffne die App auf dem iPhone deshalb ab und zu."
+      "note": "Dein Browser kann den Speicher einer Seite freigeben, die lange nicht benutzt wurde. Öffne die App auf dem iPhone deshalb ab und zu.",
+      "free": "{{used}} belegt, etwa {{free}} frei"
     },
     "sync": {
       "title": "Synchronisierung",
@@ -2736,7 +2738,12 @@
       "onDevice": "Auf diesem Gerät: {{size}}",
       "noRoom": "Dafür reicht der Speicherplatz auf diesem Gerät nicht.",
       "size": "Vorlesen {{size}}"
-    }
+    },
+    "settings": "Einstellungen",
+    "automatic": "Automatisch",
+    "singles": "Einzelne Bücher",
+    "volumes_one": "{{count}} Band · {{size}}",
+    "volumes_other": "{{count}} Bände · {{size}}"
   },
   "serverDown": {
     "title": "Keine Verbindung zum Server",

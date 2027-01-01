@@ -27,12 +27,12 @@ You can save EPUB, MOBI, AZW3, PDF, CBZ, CBR and CB7 files. Comic volumes can be
 
 ### New volumes download by themselves
 
-In the **⋯** menu of a series, **Save new volumes offline** shows a check mark when it is on for this device. **Save unread volumes offline** turns it on as well. Turned on by itself, it only takes volumes added from then on. To turn it off, choose it again, or **Stop downloading** under **On this device**. Saved books stay. Cancelling a running download of the series does not turn it off. It is separate from **Fetch new volumes automatically** on the series page, which gets new volumes onto the server.
+In the **⋯** menu of a series, **Save new volumes offline** shows a check mark when it is on for this device. **Save unread volumes offline** turns it on as well. Turned on by itself, it only takes volumes added from then on. To turn it off, choose it again, or turn off the switch of the series under **Download new volumes** on **On this device**. Saved books stay. Cancelling a running download of the series does not turn it off. It is separate from **Fetch new volumes automatically** on the series page, which gets new volumes onto the server.
 
 Never downloaded by itself: volumes you removed (by hand or with **Remove read books automatically**), downloads you cancelled, and volumes that are already read when Tsundoku first sees them. Narrations are not downloaded either.
 
 - **Only while the app is open** and online. Tsundoku looks when it starts, when you return to it and now and then while it is visible. Nothing is downloaded while it is closed, because iPhones, the Android app and Firefox do not let web apps do that.
-- **Wi-Fi**: by default new volumes wait on mobile data or with data saving. **Also over mobile data** under **On this device** changes that. Where the browser does not tell what kind of connection it is (iPhone, Firefox and most computers), they load over any connection.
+- **Wi-Fi**: by default new volumes wait on mobile data or with data saving. **Also over mobile data** under **Automatic** on **On this device** changes that. Where the browser does not tell what kind of connection it is (iPhone, Firefox and most computers), they load over any connection.
 - **Full storage**: a volume that does not fit is not started and waits until there is room. A failed download is tried again a day later, at most three times.
 - **Signing out** turns it off for all series.
 
@@ -44,13 +44,16 @@ In the reader, choose **Read aloud** as usual. To get the space back and keep th
 
 ## On this device
 
-Open the account menu and choose **On this device**. There you find:
+Open the account menu and choose **On this device**.
 
-- The saved books with cover, size and progress, and a button to remove each one, or **Remove all**.
-- **Storage**: how much space the saved books use and how much your browser has available.
-- **Synchronisation**: whether everything is synchronised, or how many reading positions still wait to be sent, with **Synchronise now**.
-- **Save new volumes offline**: the series this applies to, with the last check or why something is waiting.
-- **Remove read books automatically**: a switch for this device, off by default.
+The saved books are grouped by series, in alphabetical order with the volumes by number; books without a series are under **Single books**. A series heading leads to the series and shows how many volumes it has on the device and their size. For a series whose new volumes are downloaded it also says **Downloading new volumes**, or why something is waiting. Select a book to read it; the button next to it removes it from the device. Running and failed downloads are listed above under **Downloads**.
+
+The settings are in a column on the right. On narrower screens and phones, open them with the **Settings** button at the top; the storage used and free is shown below the title.
+
+- **Storage**: how much space is used and about how much is still free, and **Remove all**.
+- **Synchronisation**: how many reading positions still wait to be sent, with **Synchronise now**, or just "Everything is synchronised".
+- **Automatic**: **Remove read books automatically**, a switch for this device, off by default, and **Also over mobile data** if you have series that download new volumes.
+- **Download new volumes**: those series, with the last check or why something is waiting, each with a switch. A series you turn off stays listed until you leave the page, so you can turn it on again without losing anything.
 
 With the switch on, a saved book is removed from the device once you have finished and closed it, also if you finished it on another device. If you mark a saved book as read yourself on this device, a question at the bottom asks whether to remove it here too; it stays until you answer. A saved narration is removed with it. Nothing is deleted on the server. Removing happens while the device is online. New volumes are only downloaded by themselves for series where you turned that on. If some saved books are already read when you turn the switch on, Tsundoku asks whether to remove them now or keep them. A book you keep, or save after you have read it, stays until you read it to the end again.
 

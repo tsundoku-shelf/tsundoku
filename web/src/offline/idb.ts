@@ -11,6 +11,8 @@ export type OfflineBook = {
   title: string
   series: string | null
   number: number | null
+  /** Missing for books saved before it was stored. */
+  seriesId?: number
   cover: string
   format: string
   engine: 'epub' | 'pdf' | 'comic'

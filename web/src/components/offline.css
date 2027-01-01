@@ -13,38 +13,59 @@ span.btn.offline-saved:hover:not(:disabled) { background: var(--surface); transl
 span.btn.offline-saved.static { padding: 0 16px; gap: 8px; pointer-events: none; }
 .offline-error { flex: 1 0 100%; }
 
-/* ---------- "On this device" page ---------- */
-.offline-page .page-actions .confirm { flex-wrap: wrap; }
-.card.offline-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; padding: 20px 24px; }
-.offline-stat { display: grid; align-content: start; gap: 10px; min-width: 0; }
-.offline-stat-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.offline-stat .bar { height: max(var(--bar-h), 8px); }
-.offline-stat .btn { justify-self: start; }
-.offline-auto { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; margin-top: 18px; padding-top: 16px; border-top: var(--ui-line); }
-.offline-auto-text { display: grid; gap: 4px; min-width: 0; }
+/* ---------- "On this device" page: books on the left, settings on the right (in a sheet below 901px) ---------- */
+.offline-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 32px; }
+.offline-main, .offline-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; min-width: 0; }
+.offline-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.offline-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 30px; }
+.offline-group-head h2 { margin: 0; min-width: 0; font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.offline-group-head h2 a { display: inline-flex; align-items: center; min-height: 40px; color: inherit; text-decoration: none; }
+.offline-group-head h2 a:hover { text-decoration: underline; }
+.offline-group-chip { display: flex; align-items: center; margin-left: auto; min-width: 0; }
+/* A long hold text may take two lines. */
+.offline-group-chip .chip { height: auto; min-height: 26px; padding-block: 3px; white-space: normal; }
+.offline-group-chip svg { flex: none; }
+.card.offline-rows { list-style: none; gap: 0; margin: 0; padding: 0 16px; }
+.offline-row { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: var(--ui-line); min-width: 0; }
+.offline-row:first-child { border-top: 0; }
+.offline-open { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; min-height: 62px; color: inherit; text-decoration: none; border-radius: var(--ui-radius); }
+.offline-open:hover .offline-title { text-decoration: underline; }
+.offline-open:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.offline-thumb { width: 42px; height: 62px; display: block; }
+.offline-text { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.offline-title { font-size: 15px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.offline-progress { display: flex; flex: none; align-items: center; gap: 10px; width: 250px; font-variant-numeric: tabular-nums; }
+.offline-progress .bar { flex: 1; height: max(var(--bar-h), 6px); }
+.offline-progress .small { flex: none; min-width: 5ch; }
+.offline-job { flex-wrap: wrap; gap: 8px 16px; }
+.offline-job .offline-text { flex: 1 1 200px; gap: 6px; }
+.offline-job .offline-progress { width: auto; max-width: 420px; }
+.offline-actions { display: flex; align-items: center; gap: 8px; }
+
+/* Settings: cards in the sidebar, plain sections in the sheet. */
+.card.offline-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
+.offline-section h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.offline-section .btn { justify-self: start; }
+.offline-section .confirm .btn { justify-self: auto; }
+.offline-bar { height: max(var(--bar-h), 8px); }
+.offline-synced { margin: 0; padding: 0 4px; }
+.sheet-body .offline-synced { padding: 14px 0; border-top: var(--ui-line); }
+.offline-setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; min-height: 40px; padding-top: 12px; border-top: var(--ui-line); }
+.offline-setting-text { display: grid; gap: 3px; min-width: 0; min-height: 40px; align-content: center; overflow-wrap: anywhere; color: inherit; }
+a.offline-setting-text { text-decoration: none; }
+a.offline-setting-text:hover strong { text-decoration: underline; }
+/* A larger target than the switch itself. */
+.offline-setting .switch::before { content: ''; position: absolute; inset: -9px -2px; }
 .offline-auto-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .offline-auto-ask span { flex: 1 0 100%; font-weight: 600; }
-.card.offline-follows { display: grid; gap: 14px; padding: 20px 24px; }
-.offline-follow-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.offline-follow-setting .switch { flex: none; }
-.offline-follow-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.offline-follow-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-top: var(--ui-line); }
-.offline-follow-list li:last-child { padding-bottom: 0; }
-.offline-follow-list .offline-auto-text { flex: 1 1 220px; }
-.offline-follow-list a.offline-title { color: inherit; }
-.offline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.offline-item {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 16px; min-width: 0;
-  background: var(--surface); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow);
+/* The slim storage line under the page head, where there is no sidebar. */
+.offline-storage-line { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 14px; }
+.offline-storage-line > .small { grid-column: 1 / -1; }
+.offline-settings-label { display: inline; }
+@media (min-width: 721px) {
+  .btn.icon.offline-settings { width: auto; padding: 0 16px; }
 }
-.offline-item:not(:has(.offline-thumb)) { grid-template-columns: minmax(0, 1fr) auto; }
-.offline-thumb { width: 56px; height: 82px; display: block; }
-.offline-text { display: grid; gap: 6px; min-width: 0; }
-.offline-title { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.offline-progress { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; max-width: 420px; }
-.offline-progress .bar { flex: 1; height: max(var(--bar-h), 6px); }
-.offline-progress .small { flex: none; }
-.offline-actions { display: flex; align-items: center; gap: 8px; }
+
 .card.offline-empty { display: grid; justify-items: start; gap: 10px; padding: 24px; }
 .offline-empty h2 { margin: 0; font-size: 22px; font-weight: var(--title-weight); text-transform: var(--caps); letter-spacing: var(--logo-track); }
 .offline-empty p { margin: 0; max-width: 56ch; font-size: 14.5px; line-height: 1.55; }
@@ -56,14 +77,13 @@ span.btn.offline-saved.static { padding: 0 16px; gap: 8px; pointer-events: none;
 .offline-banner svg { flex: none; }
 
 @media (max-width: 720px) {
-  .card.offline-status { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
-  /* The card's own gap already separates it. */
-  .offline-auto { margin-top: 0; }
-  .card.offline-follows { padding: 16px; }
-  .offline-item { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 12px; }
-  .offline-item:not(:has(.offline-thumb)) { grid-template-columns: minmax(0, 1fr); }
-  .offline-actions { grid-column: 1 / -1; }
-  .offline-actions .btn:not(.icon) { flex: 1; }
+  .offline-settings-label { display: none; }
+  .offline-group-chip { flex: 1 0 100%; margin-left: 0; }
+  .card.offline-rows { padding: 0 12px; }
+  .offline-row { gap: 10px; }
+  .offline-open { gap: 12px; }
+  .offline-progress { gap: 6px; width: 96px; }
+  .offline-job .offline-progress { width: auto; }
   .offline-banner { margin: 12px 16px 0; }
   .card.offline-empty { padding: 24px; }
 }
