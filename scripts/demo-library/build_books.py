@@ -139,7 +139,10 @@ def build(texts, cache, out, row):
         "p{margin:0 0 .8em;text-align:justify;text-indent:0}"))
     book.add_item(css)
     src = os.path.join(texts, f"{gid}.txt") if gid else ""
-    parts = chapters(open(src, encoding="utf8").read()) if src and os.path.exists(src) else [(title, PLACEHOLDER)]
+    parts = [(title, PLACEHOLDER)]
+    if src and os.path.exists(src):
+        with open(src, encoding="utf8") as f:
+            parts = chapters(f.read())
     chs = []
     for i, (name, body) in enumerate(parts):
         c = epub.EpubHtml(title=name, file_name=f"c{i + 1:02d}.xhtml", lang=lang)

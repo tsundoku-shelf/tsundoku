@@ -13,6 +13,7 @@ import { useAuth } from '../auth'
 import { useRefresh } from '../components/DuplicateCovers'
 import { flushMarks } from '../offline/marksQueue'
 import { flushProgress } from '../offline/progressQueue'
+import { holdOpen } from '../offline/removeRead'
 import { redownload } from '../offline/store'
 import { useReaderFullscreen } from './fullscreen'
 import { useKeepAwake } from './keepAwake'
@@ -76,6 +77,8 @@ export default function ReaderPage() {
 
   useReaderFullscreen()
   useKeepAwake()
+  // An open book is never removed from the device.
+  useEffect(() => holdOpen(id), [id])
 
   // Full-bleed: no page scroll or pull-to-refresh behind the reader.
   useEffect(() => {

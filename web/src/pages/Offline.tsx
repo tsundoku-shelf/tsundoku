@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useAuth } from '../auth'
@@ -8,12 +8,151 @@ import { useFailureText } from '../components/useFailureText'
 import { Cover } from '../components/shelf/Cover'
 import { volumeNumber } from '../components/shelf/entries'
 import { readCachedProgress } from '../offline/cache'
+import { setFollowMobile, unfollow, useConnectionKnown, useFollowMobile } from '../offline/follow'
+import type { Follow, OfflineBook } from '../offline/idb'
 import { queuedProgress, flushProgress } from '../offline/progressQueue'
+import { findRead, setRemoveRead, turnOnRemoveRead, useRemoveRead } from '../offline/removeRead'
 import { cancelDownload, removeAllOffline, removeOfflineBook, retryDownload, storageEstimate, useOffline } from '../offline/store'
 import { useOnline } from '../offline/useOnline'
 import { formatSize } from '../api/requests'
 import { BackButton } from './BackButton'
 import '../components/offline.css'
+
+const bytesOf = (books: OfflineBook[]) => books.reduce((n, b) => n + b.bytes + (b.narration?.bytes ?? 0), 0)
+
+/** The switch "remove read books automatically"; with books that are read already it asks what to do with them. */
+function RemoveReadSetting() {
+  const { t, i18n } = useTranslation()
+  const on = useRemoveRead()
+  const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState<OfflineBook[] | null>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  const id = useId()
+
+  // The switch is disabled while checking and asking; the focus goes back once it is enabled again.
+  useEffect(() => {
+    if (!refocus.current || busy || asking) return
+    refocus.current = false
+    toggle.current?.focus()
+  }, [busy, asking])
+
+  const work = async (task: () => Promise<void>) => {
+    refocus.current = true
+    setBusy(true)
+    try {
+      await task()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const click = () => {
+    if (on) return setRemoveRead(false)
+    void work(async () => {
+      const read = await findRead()
+      if (read.length > 0) setAsking(read)
+      else setRemoveRead(true)
+    })
+  }
+  const answer = (keep: boolean) => {
+    const read = asking!
+    void work(async () => {
+      await turnOnRemoveRead(read, keep)
+      setAsking(null)
+    })
+  }
+  const cancel = () => {
+    refocus.current = true
+    setAsking(null)
+  }
+
+  return (
+    <div className="offline-auto">
+      <div className="offline-auto-text">
+        <strong id={`${id}-label`}>{t('offline.removeRead.label')}</strong>
+        <span id={`${id}-hint`} className="muted small">
+          {t('offline.removeRead.hint')}
+        </span>
+      </div>
+      <button
+        ref={toggle}
+        type="button"
+        className="switch"
+        role="switch"
+        aria-checked={on}
+        aria-busy={busy}
+        disabled={busy || !!asking}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-hint`}
+        onClick={click}
+      />
+      {asking && (
+        <div className="offline-auto-ask" role="alertdialog" aria-labelledby={`${id}-question`}>
+          <span id={`${id}-question`} className="small">
+            {t('offline.removeRead.question', { count: asking.length, size: formatSize(bytesOf(asking), i18n.language) })}
+          </span>
+          <button type="button" className="btn primary danger" disabled={busy} onClick={() => answer(false)}>
+            {t('offline.removeRead.remove')}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => answer(true)} autoFocus>
+            {t('offline.removeRead.keep')}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={cancel}>
+            {t('actions.cancel')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The followed series, with why new volumes are waiting, and whether mobile data may be used. */
+function FollowedSeries({ follows, shell }: { follows: Follow[]; shell: boolean }) {
+  const { t, i18n } = useTranslation()
+  const mobile = useFollowMobile()
+  const known = useConnectionKnown()
+  const id = useId()
+  const status = ({ hold, checkedAt }: Follow) => {
+    if (hold) return t(`offline.follow.${hold.reason}`, { count: hold.count })
+    if (!checkedAt) return t('offline.follow.never')
+    return t('offline.follow.checked', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(checkedAt)) })
+  }
+  return (
+    <section className="card offline-follows" aria-labelledby={`${id}-title`}>
+      <div className="offline-auto-text">
+        <strong id={`${id}-title`}>{t('offline.follow.label')}</strong>
+        <span className="muted small">{t('offline.follow.hint')}</span>
+      </div>
+      {known ? (
+        <div className="offline-follow-setting">
+          <span id={`${id}-mobile`}>{t('offline.follow.mobile')}</span>
+          <button type="button" className="switch" role="switch" aria-checked={mobile} aria-labelledby={`${id}-mobile`} onClick={() => setFollowMobile(!mobile)} />
+        </div>
+      ) : (
+        <span className="muted small">{t('offline.follow.anyConnection')}</span>
+      )}
+      <ul className="offline-follow-list">
+        {follows.map((f) => (
+          <li key={f.seriesId}>
+            <div className="offline-auto-text">
+              {shell ? (
+                <span className="offline-title">{f.title}</span>
+              ) : (
+                <Link to={`/series/${f.seriesId}`} className="offline-title">
+                  {f.title}
+                </Link>
+              )}
+              <span className="muted small">{status(f)}</span>
+            </div>
+            <button type="button" className="btn" aria-label={t('offline.follow.stopSeries', { title: f.title })} onClick={() => void unfollow(f.seriesId)}>
+              {t('offline.follow.stop')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 /** "On this device": the books saved for offline reading, the storage they use and the sync state. */
 export default function Offline() {
@@ -23,16 +162,15 @@ export default function Offline() {
   // Without an auth state the app runs as the offline shell, where there is no home to go back to.
   const shell = !useAuth().data
   const failure = useFailureText()
-  const { books, jobs, pending } = useOffline()
+  const { books, jobs, pending, follows } = useOffline()
   const [percents, setPercents] = useState<Record<number, number>>({})
   const [estimate, setEstimate] = useState<{ usage: number; quota: number } | null>(null)
   const [syncing, setSyncing] = useState(false)
   const list = books ?? []
-  const total = list.reduce((n, b) => n + b.bytes + (b.narration?.bytes ?? 0), 0)
+  const total = bytesOf(list)
   const running = Object.values(jobs)
 
   // Reading progress of each book: the position stored with it, or a newer one still waiting to be sent.
-  const ids = list.map((b) => b.bookId).join(',')
   useEffect(() => {
     let live = true
     void (async () => {
@@ -45,7 +183,7 @@ export default function Offline() {
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, pending])
+  }, [books, pending])
 
   useEffect(() => {
     void storageEstimate().then(setEstimate)
@@ -71,7 +209,7 @@ export default function Offline() {
         </div>
         {list.length > 0 && (
           <div className="page-actions pair">
-            <ConfirmButton label={t('offline.removeAll')} question={t('offline.removeAllAsk')} onConfirm={() => void removeAllOffline()} />
+            <ConfirmButton label={t('offline.removeAll')} question={t(follows?.length ? 'offline.removeAllAskFollows' : 'offline.removeAllAsk')} onConfirm={() => void removeAllOffline()} />
           </div>
         )}
       </div>
@@ -104,7 +242,10 @@ export default function Offline() {
             </button>
           )}
         </div>
+        <RemoveReadSetting />
       </section>
+
+      {follows && follows.length > 0 && <FollowedSeries follows={follows} shell={shell} />}
 
       {running.length > 0 && (
         <ul className="offline-list" aria-label={t('offline.downloads')}>

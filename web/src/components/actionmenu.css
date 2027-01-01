@@ -20,6 +20,8 @@
 .menuitem:disabled, .menuitem[aria-disabled='true'] { opacity: 0.55; cursor: default; }
 .menuitem.bad, .menuitem.bad svg { color: var(--danger); }
 .menuitem.strong { font-weight: 700; }
+.menuitem .menu-check { margin-left: auto; color: var(--accent); }
+.menuitem[aria-checked='false'] .menu-check { visibility: hidden; }
 /* The running download keeps its tinted fill behind the label (see offline.css). */
 .menuitem.offline-run { overflow: hidden; }
 .menu-panel .offline-error { padding: 0 12px 6px; white-space: normal; }

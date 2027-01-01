@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { markRead, markSeriesRead, type Book, type Series } from '../api/books'
+import { duringMark, tidyReadSoon } from '../offline/removeRead'
 import type { AuthorPageData } from './authors/authors'
 import { applyHomeLists, cancelHomeLists, refetchRead } from './home/lists'
 import type { LibraryItem } from './shelf/entries'
@@ -9,6 +10,7 @@ type SeriesData = { series: unknown; books: Book[] }
 /** After a change of the reading state. With `hold` the lists of the home page keep their cards (see refetchRead). */
 export function refresh(qc: QueryClient, hold = false) {
   refetchRead(qc, hold)
+  tidyReadSoon()
 }
 
 /** The shelf lists of the libraries (not their author lists): queryKey ['library', id, 'all', ...]. */
@@ -88,7 +90,11 @@ export function applyRead(qc: QueryClient, ids: Set<number> | null, seriesId: nu
 export function useMarkRead(book: Book) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (read: boolean) => markRead(book.id, read),
+    mutationFn: (read: boolean) =>
+      duringMark(
+        () => markRead(book.id, read),
+        () => (read ? { read: [book.id] } : { unread: [book.id] }),
+      ),
     onMutate: async (read) => {
       await cancelReads(qc)
       return { undo: applyRead(qc, new Set([book.id]), book.series_id, read) }
@@ -102,7 +108,14 @@ export function useMarkRead(book: Book) {
 export function useMarkSeriesRead(seriesId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (read: boolean) => markSeriesRead(seriesId, read),
+    mutationFn: (read: boolean) =>
+      duringMark(
+        () => markSeriesRead(seriesId, read),
+        ({ previous }) => {
+          const ids = previous.map((p) => p.book_id)
+          return read ? { read: ids } : { unread: ids }
+        },
+      ),
     onMutate: async (read) => {
       await cancelReads(qc)
       return { undo: applyRead(qc, null, seriesId, read) }
