@@ -64,6 +64,9 @@ export async function refreshOffline() {
 onQueueChange(() => void refreshOffline())
 if (typeof indexedDB !== 'undefined') void refreshOffline()
 
+/** Called after every change of the state; returns the unsubscribe. */
+export const onOfflineChange = (fn: () => void) => subscribe(fn)
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => void listeners.delete(fn)
@@ -164,6 +167,12 @@ export async function removeOfflineBook(bookId: number) {
   await stopDownload(bookId)
   await deleteBookEntries(bookId).catch(() => {})
   await idb.del('books', bookId).catch(() => {})
+  await refreshOffline()
+}
+
+/** Sets or clears OfflineBook.keepRead. */
+export async function setKeepRead(bookId: number, keep: boolean) {
+  await idb.update<OfflineBook>('books', bookId, (b) => b && (!!b.keepRead === keep ? b : { ...b, keepRead: keep || undefined }))
   await refreshOffline()
 }
 

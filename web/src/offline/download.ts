@@ -104,7 +104,7 @@ async function run(bookId: number, userId: number, signal: AbortSignal, report: 
   const engine = engineFor(book.format)
   if (engine === 'unsupported') throw new DownloadError('unsupported')
   await keep(settingsUrl(bookId))
-  await keep(progressUrl(bookId))
+  const progress = JSON.parse(await keep(progressUrl(bookId))) as { completed?: boolean } | null
   await keep(marksUrl(bookId))
   if (book.cover_url) {
     try {
@@ -173,6 +173,8 @@ async function run(bookId: number, userId: number, signal: AbortSignal, report: 
     bytes,
     downloadedAt: new Date().toISOString(),
     marker: marker(book),
+    // Saved although read already: "remove read books" leaves it until it is finished again.
+    ...(progress?.completed === true && { keepRead: true }),
     ...(index && { narration: narrationRecord(index) }),
   }
   await idb.put('books', record)

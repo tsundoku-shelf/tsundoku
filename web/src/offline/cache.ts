@@ -47,6 +47,20 @@ export async function updateCachedProgress(bookId: number, locator: string, perc
   }
 }
 
+/** Takes over the server's answer for a downloaded book; true when the stored position changed. */
+export async function storeCachedProgress(bookId: number, position: StoredPosition | null): Promise<boolean> {
+  try {
+    const cache = await openOfflineCache()
+    const hit = await cache.match(progressUrl(bookId), { ignoreVary: true })
+    const body = JSON.stringify(position)
+    if (!hit || (await hit.text()) === body) return false
+    await cache.put(progressUrl(bookId), new Response(body, { headers: { 'Content-Type': 'application/json' } }))
+    return true
+  } catch {
+    return false
+  }
+}
+
 // One after the other: two changes must not read the same stored list.
 let marksWrite: Promise<void> = Promise.resolve()
 function changeMarks(bookId: number, change: (old: { id: string }[] | null) => unknown[] | null): Promise<void> {

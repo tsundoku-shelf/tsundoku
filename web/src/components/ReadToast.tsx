@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { dismissReadMessage, useReadMessage, useUndoRead, type ReadMessage } from './quickRead'
+import { RemoveReadAsk } from './RemoveReadAsk'
 import './quickRead.css'
 
 const SHOWN_MS = 8_000
 
-/** The message after a quick toggle, with the undo: one at a time, at the bottom of the screen. */
+/**
+ * The messages at the bottom of the screen: after a quick toggle the one with the undo (one at a time), and
+ * above it the question about saved copies of books marked as read.
+ */
 export function ReadToast() {
   const message = useReadMessage()
   // Leaving the app's pages (the reader, sign-out) ends the offer: an undo after reading would lose the new place.
   useEffect(() => dismissReadMessage, [])
   return (
-    <div className="read-toast" role="status">
+    <div className="read-toast" role="status" aria-atomic="false">
+      <RemoveReadAsk />
       {message && <Box key={message.id} message={message} />}
     </div>
   )
