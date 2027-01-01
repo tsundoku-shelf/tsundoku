@@ -34,8 +34,10 @@ type fakeQB struct {
 	mu    sync.Mutex
 	added []string
 	calls []string
-	state string
-	prog  float64
+	// deleted is "hash deleteFiles" for every removal.
+	deleted []string
+	state   string
+	prog    float64
 }
 
 func (f *fakeQB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +56,8 @@ func (f *fakeQB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/v2/torrents/info":
 		json.NewEncoder(w).Encode([]map[string]any{{"hash": strings.Repeat("a", 40), "name": "Dune - Frank Herbert pdf",
 			"progress": f.prog, "state": f.state, "save_path": "/downloads/tsundoku", "size": 2097152, "category": "tsundoku", "dlspeed": 1048576, "eta": 90}})
+	case "/api/v2/torrents/delete":
+		f.deleted = append(f.deleted, r.Form.Get("hashes")+" "+r.Form.Get("deleteFiles"))
 	default:
 		f.calls = append(f.calls, strings.TrimPrefix(r.URL.Path, "/api/v2/torrents/"))
 	}
@@ -267,5 +271,26 @@ func TestCustomReleaseSearch(t *testing.T) {
 	defer mu.Unlock()
 	if len(queries) != 1 || queries[0] != "dune frank" || len(out.Items) != 1 || out.Query == "" {
 		t.Fatalf("queries %q, out %+v", queries, out)
+	}
+}
+
+func TestReaderCancelsOwnDownload(t *testing.T) {
+	_, admin, librarian, _, reader := metadataFixture(t)
+	qb := &fakeQB{state: "downloading", prog: 0.25}
+	qbSrv := httptest.NewServer(qb)
+	t.Cleanup(qbSrv.Close)
+	admin.mustDo("PUT", "/api/v1/requests/prowlarr", `{"base_url":"`+searchProwlarr(t).URL+`","api_key":"pkey","enabled":true}`, http.StatusOK)
+	admin.mustDo("POST", "/api/v1/requests/download-clients",
+		`{"name":"qB","kind":"qbittorrent","base_url":"`+qbSrv.URL+`","username":"u","password":"p","category":"tsundoku","enabled":true,"priority":1}`, http.StatusCreated)
+	made := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", dune, http.StatusCreated))
+	id := itoa(made.Request.ID)
+	librarian.mustDo("POST", "/api/v1/requests/"+id+"/approve", "", http.StatusOK)
+	librarian.mustDo("POST", "/api/v1/requests/"+id+"/grab", `{"guid":"g-epub"}`, http.StatusOK)
+	got := decodeJSON[reqDL](t, reader.mustDo("POST", "/api/v1/requests/"+id+"/cancel", "", http.StatusOK))
+	if got.Status != "cancelled" || got.Download != nil {
+		t.Fatalf("cancel: %+v", got)
+	}
+	if want := strings.Repeat("a", 40) + " true"; len(qb.deleted) != 1 || qb.deleted[0] != want {
+		t.Fatalf("client removals: %v", qb.deleted)
 	}
 }

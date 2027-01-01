@@ -58,6 +58,13 @@ export function useSeriesScan(id: number) {
     )
   } else if (scan?.error) {
     note = <StatusNote kind="error">{t('seriesScan.failed', { error: scan.error })}</StatusNote>
+  } else if (scan?.result?.unreadable) {
+    note = (
+      <StatusNote kind="error">
+        {scan.new_volumes > 0 && `${t('seriesScan.found', { count: scan.new_volumes })}. `}
+        {t('seriesScan.unreadable', { count: scan.result.unreadable })}
+      </StatusNote>
+    )
   } else if (scan) {
     note = <StatusNote>{scan.new_volumes > 0 ? t('seriesScan.found', { count: scan.new_volumes }) : t('seriesScan.none')}</StatusNote>
   }
