@@ -51,7 +51,7 @@ export function SeriesOffline({ books, menu = false }: { books: Book[]; menu?: b
   }
   return (
     <>
-      <button type="button" {...item} className={cls} aria-label={t('offline.series.save')} disabled={!online} onClick={() => enqueueDownloads(missing.map((b) => b.id), userId)}>
+      <button type="button" {...item} className={cls} aria-label={t('offline.series.save')} disabled={!online} onClick={() => enqueueDownloads(missing, userId)}>
         <OfflineIcon />
         {labels(t('offline.series.save'), t('offline.saveShort'))}
       </button>
