@@ -2678,10 +2678,10 @@
     "downloads": "Downloads",
     "removeAll": "Remove all",
     "removeAllAsk": "Remove all saved books from this device?",
-    "removeAllAskFollows": "Remove all saved books from this device? New volumes of the series listed below will still be saved.",
+    "removeAllAskFollows": "Remove all saved books from this device? New volumes of the series under “Download new volumes” will still be saved.",
     "follow": {
       "label": "Save new volumes offline",
-      "hint": "New unread volumes of these series are saved on this device while the app is open and online.",
+      "hint": "Only while the app is open and online.",
       "mobile": "Also over mobile data",
       "anyConnection": "This browser does not tell whether the device is on Wi-Fi, so new volumes are downloaded over any connection.",
       "wifi_one": "{{count}} new volume is waiting for Wi-Fi",
@@ -2692,12 +2692,14 @@
       "failed_other": "{{count}} volumes could not be downloaded",
       "checked": "Last checked: {{date}}",
       "never": "Not checked yet",
-      "stop": "Stop downloading",
-      "stopSeries": "Stop downloading new volumes of {{title}}"
+      "section": "Download new volumes",
+      "mobileHint": "Otherwise only on Wi-Fi.",
+      "active": "Downloading new volumes",
+      "series": "Download new volumes of {{title}}"
     },
     "removeRead": {
       "label": "Remove read books automatically",
-      "hint": "Applies to this device only. A book is removed once you have finished and closed it, also on another device. If you mark it as read here yourself, Tsundoku asks first. It stays on the server. If you save a book you have already read, it stays until you finish it again.",
+      "hint": "Once read, a book is removed from this device; it stays on the server.",
       "question_one": "{{count}} saved book is already read ({{size}}). Remove it now too?",
       "question_other": "{{count}} saved books are already read ({{size}}). Remove them now too?",
       "remove": "Remove",
@@ -2707,9 +2709,9 @@
     },
     "storage": {
       "title": "Storage",
-      "of": "{{used}} used of about {{quota}} available",
       "books": "Saved books: {{size}}",
-      "note": "Your browser may free the space of a site that is not used for a long time. On iPhone, open the app now and then."
+      "note": "Your browser may free the space of a site that is not used for a long time. On iPhone, open the app now and then.",
+      "free": "{{used}} used, about {{free}} free"
     },
     "sync": {
       "title": "Synchronisation",
@@ -2736,7 +2738,12 @@
       "onDevice": "On this device: {{size}}",
       "noRoom": "There is not enough space on this device for this.",
       "size": "Narration {{size}}"
-    }
+    },
+    "settings": "Settings",
+    "automatic": "Automatic",
+    "singles": "Single books",
+    "volumes_one": "{{count}} volume · {{size}}",
+    "volumes_other": "{{count}} volumes · {{size}}"
   },
   "serverDown": {
     "title": "Can't reach the server",

@@ -167,6 +167,7 @@ async function run(bookId: number, userId: number, signal: AbortSignal, report: 
     title: book.title,
     series: book.series_title,
     number: book.number,
+    ...(book.series_id != null && { seriesId: book.series_id }),
     cover: book.cover_url,
     format: book.format,
     engine,

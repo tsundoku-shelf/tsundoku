@@ -27,12 +27,12 @@ Du kannst EPUB-, MOBI-, AZW3-, PDF-, CBZ-, CBR- und CB7-Dateien speichern. Comic
 
 ### Neue Bände offline speichern
 
-Im **⋯**-Menü einer Serie zeigt **Neue Bände offline speichern** einen Haken, wenn es für dieses Gerät an ist. **Ungelesene Bände offline speichern** schaltet es ebenfalls ein. Schaltest du es allein ein, zählen nur Bände, die danach dazukommen. Zum Ausschalten wählst du es noch einmal oder unter **Auf diesem Gerät** **Nicht mehr laden**. Gespeicherte Bücher bleiben. Brichst du einen laufenden Download der Serie ab, bleibt es an. Mit **Neue Bände automatisch laden** auf der Serienseite hat das nichts zu tun: Das holt neue Bände auf den Server.
+Im **⋯**-Menü einer Serie zeigt **Neue Bände offline speichern** einen Haken, wenn es für dieses Gerät an ist. **Ungelesene Bände offline speichern** schaltet es ebenfalls ein. Schaltest du es allein ein, zählen nur Bände, die danach dazukommen. Zum Ausschalten wählst du es noch einmal oder schaltest auf **Auf diesem Gerät** unter **Neue Bände laden** den Schalter der Serie aus. Gespeicherte Bücher bleiben. Brichst du einen laufenden Download der Serie ab, bleibt es an. Mit **Neue Bände automatisch laden** auf der Serienseite hat das nichts zu tun: Das holt neue Bände auf den Server.
 
 Nie von selbst geladen werden: Bände, die du entfernt hast (von Hand oder durch **Gelesene Bücher automatisch entfernen**), abgebrochene Downloads und Bände, die schon gelesen sind, wenn Tsundoku sie zum ersten Mal sieht. Auch Vertonungen werden nicht mitgeladen.
 
 - **Nur solange die App geöffnet** und online ist. Tsundoku schaut beim Start nach, wenn du zur App zurückkehrst und ab und zu, während sie sichtbar ist. Ist sie geschlossen, wird nichts geladen, denn iPhones, die Android-App und Firefox lassen Web-Apps das nicht.
-- **WLAN**: Bei mobilen Daten oder Datensparen warten neue Bände. **Auch über mobile Daten** unter **Auf diesem Gerät** ändert das. Wo der Browser die Art der Verbindung nicht verrät (iPhone, Firefox und die meisten Computer), wird über jede Verbindung geladen.
+- **WLAN**: Bei mobilen Daten oder Datensparen warten neue Bände. **Auch über mobile Daten** unter **Automatisch** auf **Auf diesem Gerät** ändert das. Wo der Browser die Art der Verbindung nicht verrät (iPhone, Firefox und die meisten Computer), wird über jede Verbindung geladen.
 - **Voller Speicher**: Ein Band, der nicht passt, wird nicht begonnen und wartet, bis Platz ist. Ein fehlgeschlagener Download wird frühestens einen Tag später erneut versucht, höchstens dreimal.
 - **Abmelden** schaltet es für alle Serien aus.
 
@@ -44,13 +44,16 @@ Im Reader wählst du wie gewohnt **Vorlesen**. Um den Platz wieder freizugeben u
 
 ## Auf diesem Gerät
 
-Öffne das Kontomenü und wähle **Auf diesem Gerät**. Dort findest du:
+Öffne das Kontomenü und wähle **Auf diesem Gerät**.
 
-- Die gespeicherten Bücher mit Cover, Größe und Fortschritt und einem Knopf, um jedes zu entfernen, oder **Alle entfernen**.
-- **Speicher**: wie viel Platz die gespeicherten Bücher belegen und wie viel dein Browser zur Verfügung hat.
-- **Synchronisierung**: ob alles synchronisiert ist oder wie viele Fortschritte noch auf das Senden warten, mit **Jetzt synchronisieren**.
-- **Neue Bände offline speichern**: die Serien, für die das gilt, mit der letzten Prüfung oder dem Grund, warum etwas wartet.
-- **Gelesene Bücher automatisch entfernen**: ein Schalter für dieses Gerät, anfangs aus.
+Die gespeicherten Bücher sind nach Serien gruppiert, die Serien alphabetisch und die Bände nach Nummer; Bücher ohne Serie stehen unter **Einzelne Bücher**. Die Überschrift einer Serie führt zur Serie und zeigt, wie viele Bände auf dem Gerät sind und wie groß sie sind. Bei einer Serie, deren neue Bände geladen werden, steht dort auch **Lädt neue Bände** oder der Grund, warum etwas wartet. Wähle ein Buch aus, um es zu lesen; der Knopf daneben entfernt es vom Gerät. Laufende und fehlgeschlagene Downloads stehen darüber unter **Downloads**.
+
+Die Einstellungen stehen in einer Spalte rechts. Auf schmaleren Bildschirmen und Handys öffnest du sie oben mit dem Knopf **Einstellungen**; der belegte und freie Speicher steht unter dem Titel.
+
+- **Speicher**: wie viel Platz belegt und wie viel etwa noch frei ist, und **Alle entfernen**.
+- **Synchronisierung**: wie viele Fortschritte noch auf das Senden warten, mit **Jetzt synchronisieren**, oder nur „Alles synchronisiert“.
+- **Automatisch**: **Gelesene Bücher automatisch entfernen**, ein Schalter für dieses Gerät, anfangs aus, und **Auch über mobile Daten**, wenn du Serien hast, die neue Bände laden.
+- **Neue Bände laden**: diese Serien mit der letzten Prüfung oder dem Grund, warum etwas wartet, jede mit einem Schalter. Eine ausgeschaltete Serie bleibt aufgeführt, bis du die Seite verlässt, sodass du sie wieder einschalten kannst, ohne etwas zu verlieren.
 
 Ist der Schalter an, wird ein gespeichertes Buch vom Gerät entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät beendet hast. Markierst du ein gespeichertes Buch auf diesem Gerät selbst als gelesen, fragt eine Meldung am unteren Rand, ob es auch hier entfernt werden soll; bis du antwortest, bleibt es. Ein gespeichertes Vorlesen wird mit entfernt. Auf dem Server wird nichts gelöscht. Entfernt wird, während das Gerät online ist. Neue Bände werden nur bei den Serien von selbst geladen, bei denen du das eingeschaltet hast. Sind beim Einschalten schon gespeicherte Bücher gelesen, fragt Tsundoku, ob es sie jetzt entfernen oder behalten soll. Ein Buch, das du behältst oder erst nach dem Lesen speicherst, bleibt, bis du es noch einmal fertig liest.
 
