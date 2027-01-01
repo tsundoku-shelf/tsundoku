@@ -30,8 +30,9 @@ most two are loaded. Generated audio is kept, so hearing it again costs nothing.
 share the one model.
 
 With Pocket, the service also follows the text: direct speech tagged "flüsterte er" or "she shouted" sounds like it
-(German and English), long pauses are shortened, and when a whole book is narrated, garbled passages are made again.
-This needs a speech recognition model, which takes about 0.6 GB of memory and computing time. Both are in the table.
+(German and English), statements no longer end like questions, long pauses are shortened, and when a whole book is
+narrated, garbled passages are made again. This needs a speech recognition model, which takes about 0.6 GB of memory and
+computing time. Both are in the table.
 To switch it off, set `VOICE_ACTING: "off"`; details are in the
 [reference](../speech.md#following-the-text-pocket-voice_acting).
 

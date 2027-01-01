@@ -34,7 +34,7 @@ dash, 0.9 s without punctuation (a heading).
 
 Pocket reads digits, ALL CAPS, Roman numerals and some abbreviations badly, so these are written out first
 (`spell.py`; de, en, fr, es, it, pt, nl). It splits long text into parts that are spoken independently; the limit is
-raised to 110 tokens. The model name ends in a recipe number (`-r3`), raised when the same text sounds different, so
+raised to 110 tokens. The model name ends in a recipe number (`-r4`), raised when the same text sounds different, so
 that cached audio is not used any more. With `VOICE_ACTING=off` it also ends in `-plain`.
 
 ### Following the text (Pocket, `VOICE_ACTING`)
@@ -52,6 +52,10 @@ memory.
 - **Garbled clips** are generated again when the request says `careful`: up to three times in total, until all words are
   recognised or the same ones are wrong again. The best one is kept. A capitalised word that is wrong twice in one clip,
   usually a name, is remembered in memory until the restart and no longer counts in later clips.
+- **Statements end low** (all Pocket languages). Pocket often lets the last word of a statement rise like a question.
+  In a sentence that ends in a period, and in a heading, the pitch of that word is made to fall with the vocoder, unless
+  it already does. Questions, exclamations, trailing off and whispered or shouted quotes stay as they are. When the
+  recogniser did not run, the sentence ends are found by the pauses, and one that cannot be found stays.
 - **Pauses** inside a clip are shortened to at most 0.55 s, and 0.28 s between a quote and its tag.
 
 A request only runs the recogniser if it has such a tag or is careful. If the recogniser cannot be loaded or fails, the
@@ -64,7 +68,7 @@ clip is delivered without check and styles, and only the kind of error is logged
 | `VOICE_ENGINE` | `pocket` (`voxcpm2` in the CUDA image) | see above |
 | `VOICE_API_KEY` | none | if set, `/v1/*` needs `Authorization: Bearer <key>` |
 | `VOICE_POCKET_SIZE` | `small` | `large` uses the `_24l` models: better, slower |
-| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries or shortened pauses |
+| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries, lowered sentence ends or shortened pauses |
 | `VOICE_PRELOAD` | none | languages (`de,en`) whose Pocket model is loaded at start |
 | `VOICE_QUEUE` | `8` | requests that may wait; more are answered with 503 |
 | `VOICE_DATA_DIR` | `/data` | models (`hf/`) and narrator clips (`voices/`) |

@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 MAX_LOADED = 2  # language models kept in memory; each takes more than a gigabyte
 
-RECIPE = 3  # raised when the same text sounds different: part of the model name
+RECIPE = 4  # raised when the same text sounds different: part of the model name
 # Pocket splits longer text into parts that are spoken independently, which breaks the melody. Its default of
 # 50 tokens is about 140 German characters; 110 still loses no words.
 MAX_TOKENS = 110

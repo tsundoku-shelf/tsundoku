@@ -1,4 +1,5 @@
-"""How the text wants direct speech to sound: "flüsterte er" is whispered, "she said softly" is soft.
+"""How the text wants direct speech to sound: "flüsterte er" is whispered, "she said softly" is soft. Also
+where its statements end.
 
 Offsets refer to normalised text, in which every double quote is `"`. German and English.
 """
@@ -70,6 +71,28 @@ CUES = {
 }
 
 _CLAUSE_END = re.compile(r"[.!?;…]")
+# A word of two letters or more, its period, and what closes after it.
+_PERIOD = re.compile(r"""(?<![^\W\d_])([^\W\d_]{2,})["')\]]*(?<!\.)\.(?!\.)(["')\]]*)""")
+_TITLES = frozenset("Dr Mr Mrs Ms Prof St Mme Mlle Sr Sra Dra Sig Dott Dhr Mevr".split())
+
+
+def statement_ends(text: str) -> list[tuple[int, int]]:
+    """(start, end) of the last word of every statement: a sentence that ends in a period, and a text that ends
+    without punctuation (a heading). For any language.
+    """
+    found = []
+    for m in _PERIOD.finditer(text):
+        rest = text[m.end() :]
+        after = rest.lstrip()
+        follows = rest[:1].isspace() and (after[:1].isupper() or after[:1].isdigit() or after[:1] in ('"', "'"))
+        # A quote that closes here ends its sentence, whatever comes next.
+        if m.group(1) not in _TITLES and (not after or '"' in m.group(2) or follows):
+            found.append(m.span(1))
+    body = text.rstrip(" \t\n\"')]")
+    heading = re.search(r"[^\W_]+$", body)
+    if heading:
+        found.append(heading.span())
+    return found
 
 
 def _styles(tag: str, clause: str, cues: dict, lang: str) -> set[str]:

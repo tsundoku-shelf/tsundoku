@@ -30,8 +30,8 @@ eigenen Speicher; höchstens zwei sind geladen. Erzeugtes Audio bleibt gespeiche
 nichts. Hören mehrere gleichzeitig, teilen sie sich das eine Modell.
 
 Mit Pocket achtet der Dienst auch auf den Text: Wörtliche Rede mit „flüsterte er“ oder „she shouted“ klingt entsprechend
-(Deutsch und Englisch), lange Pausen werden gekürzt, und beim Vertonen ganzer Bücher werden verstümmelte Abschnitte neu
-erzeugt. Dafür braucht es ein Modell zur Spracherkennung, das etwa 0,6 GB Arbeitsspeicher und zusätzliche Rechenzeit
+(Deutsch und Englisch), Aussagesätze enden nicht mehr wie Fragen, lange Pausen werden gekürzt, und beim Vertonen ganzer
+Bücher werden verstümmelte Abschnitte neu erzeugt. Dafür braucht es ein Modell zur Spracherkennung, das etwa 0,6 GB Arbeitsspeicher und zusätzliche Rechenzeit
 kostet. Beides steckt in der Tabelle. Abschalten lässt sich das mit `VOICE_ACTING: "off"`; Einzelheiten stehen in der
 [Referenz](../../speech.md#following-the-text-pocket-voice_acting) (auf Englisch).
 

@@ -1,6 +1,6 @@
 import pytest
 
-from tsundoku_voice.acting import Span, directions
+from tsundoku_voice.acting import Span, directions, statement_ends
 from tsundoku_voice.text import normalise
 
 
@@ -105,3 +105,23 @@ def test_an_interrupted_quote():
 def test_offsets_and_the_place_of_the_tag():
     text = 'Er rief: "Ja." "Nein", flüsterte er.'
     assert directions(text, "de") == [Span(10, 13, "shout", False), Span(16, 20, "whisper", True)]
+
+
+@pytest.mark.parametrize(
+    "text, words",
+    [
+        ("Er kam. Sie ging.", ["kam", "ging"]),
+        ('"Ich komme.", sagte er.', ["komme", "er"]),
+        ('Er rief: "Komm." Dann nicht.', ["Komm", "nicht"]),
+        ("Kapitel eins", ["eins"]),
+        ("Er ging. 1984 war das Jahr.", ["ging", "Jahr"]),
+        ("Kommst du? Nein! Oder… Doch... So: ja; und,", []),
+        ("Er nahm z. B. Brot und Dr. Weber kam", ["kam"]),
+        ("Es kostet ca. zehn Euro?", []),
+        ("He left.She stayed?", []),
+        ("", []),
+        ('"', []),
+    ],
+)
+def test_statement_ends(text, words):
+    assert [text[a:b] for a, b in statement_ends(text)] == words
