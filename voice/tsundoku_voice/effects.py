@@ -1,5 +1,5 @@
-"""Makes parts of a clip whispered, soft or shouted and lets statements end low with the WORLD vocoder, and
-shortens long silences.
+"""Makes parts of a clip whispered, soft or shouted and lets statements and clauses end low with the WORLD
+vocoder, and shortens long silences.
 """
 
 import numpy as np
@@ -10,7 +10,9 @@ TAG_PAUSE = 0.28  # between a quote and its speech tag
 SHORTEST = 0.1  # seconds: less than this is not restyled
 END = -4.0  # semitones from the pitch before, where a lowered sentence ends
 KEEP = -1.5  # an ending already this far down stays as it is
-LAST = (0.25, 0.7)  # seconds at the end of a sentence that may be lowered: at least, at most
+CLAUSE_END = -1.5  # the same two where the sentence goes on
+CLAUSE_KEEP = 0.0
+LAST = (0.25, 0.7)  # seconds at the end of a sentence or clause that may be lowered: at least, at most
 
 
 def _rms(x: np.ndarray) -> float:
@@ -61,8 +63,13 @@ def style(samples: np.ndarray, rate: int, kind: str) -> np.ndarray:
     return (np.tanh(y) if kind == "shout" else y).astype(np.float32)
 
 
-def lower_end(samples: np.ndarray, rate: int, start: float, end: float) -> np.ndarray:
-    """Lets the pitch of the last word of a statement (start and end in seconds) fall, not rise like a question.
+def lower_end(
+    samples: np.ndarray, rate: int, start: float, end: float,
+    target: float = END, keep: float = KEEP, extend: bool = True,
+) -> np.ndarray:
+    """Lets the pitch of the last word before a break (start and end in seconds) fall, not rise like a question:
+    to `target` semitones, unless it is down to `keep` already. With `extend` the word lasts as long as its
+    sound goes on; not where the next word follows at once.
 
     The same length; unchanged if the word already falls or has too little voice to tell.
     """
@@ -78,11 +85,11 @@ def lower_end(samples: np.ndarray, rate: int, start: float, end: float) -> np.nd
     energy = np.sqrt(np.convolve(seg**2, np.ones(h) / h, "same"))
     if not energy.max() > 0:
         return x
-    # Recognised times tend to stop short of the real end of the sound.
-    j = max(0, int((end - 0.05) * rate) - a0)
-    while j < len(seg) - h and energy[j] > 0.03 * energy.max():
-        j += h
-    end = max(end - 0.05, (j + a0) / rate)
+    if extend:  # recognised times tend to stop short of the real end of the sound
+        j = max(0, int((end - 0.05) * rate) - a0)
+        while j < len(seg) - h and energy[j] > 0.03 * energy.max():
+            j += h
+        end = max(end - 0.05, (j + a0) / rate)
     # DIO instead of Harvest: as good here and many times faster, which counts for live reading.
     f0, t = pw.dio(seg, rate, f0_floor=60, f0_ceil=400)
     f0 = pw.stonemask(seg, f0, t, rate)
@@ -101,12 +108,12 @@ def lower_end(samples: np.ndarray, rate: int, start: float, end: float) -> np.nd
     st[voiced] -= 12 * np.round(st[voiced] / 12) * (np.abs(st[voiced]) > 9)  # octave slips
     line = np.polyfit(at[i], st[i], 1)
     first, last = np.polyval(line, at[i[[0, -1]]])
-    if max(last, np.median(st[i[-12:]])) <= KEEP:
+    if max(last, np.median(st[i[-12:]])) <= keep:
         return x
-    # A straight fall to END, keeping some of the word's own movement.
+    # A straight fall to the target, keeping some of the word's own movement.
     top = np.clip(first, -2, 2)
     u = (at[i] - at[i[0]]) / max(1e-3, at[i[-1]] - at[i[0]])
-    fall = top + (END - top) * u
+    fall = top + (target - top) * u
     rest = np.clip(st[i] - np.polyval(line, at[i]), -1.5, 1.5)
     new = f0.copy()
     new[i] = median * 2 ** (np.minimum(fall + rest * (1 - 0.5 * u), fall + 0.8) / 12)

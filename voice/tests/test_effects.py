@@ -1,7 +1,18 @@
 import numpy as np
 import pytest
 
-from tsundoku_voice.effects import LEVEL, act, cap_pauses, lower_end, silences, style
+from tsundoku_voice.effects import (
+    CLAUSE_END,
+    CLAUSE_KEEP,
+    END,
+    KEEP,
+    LEVEL,
+    act,
+    cap_pauses,
+    lower_end,
+    silences,
+    style,
+)
 
 pytest.importorskip("pyworld")
 
@@ -136,3 +147,20 @@ def test_pauses_and_the_ends_of_the_sound():
     assert found == [pytest.approx((1.5, 1.9), abs=0.02)]
     assert (begin, end) == pytest.approx((0.5, 4.0), abs=0.02)
     assert silences(silence(1), RATE, 0.25) == ([], 0.0, 0.0) == silences(silence(0), RATE, 0.25)
+
+
+def test_a_clause_end_falls_less():
+    clip = np.concatenate(RISING)
+    out = lower_end(clip, RATE, 1.4, 1.8, CLAUSE_END, CLAUSE_KEEP)
+    assert -2.5 < 12 * np.log2(pitch(out, 1.7, 1.78) / 150) < -0.5
+    level = np.concatenate([glide((1.6, 150, 150)), silence(0.3)])
+    assert np.array_equal(lower_end(level, RATE, 1.2, 1.6), lower_end(level, RATE, 1.2, 1.6, END, KEEP, True))
+    assert not np.array_equal(lower_end(level, RATE, 1.2, 1.6, CLAUSE_END, -0.5), level)
+
+
+def test_without_extension_the_next_word_keeps_its_pitch():
+    # A rising word, then the next one at once.
+    clip = np.concatenate([glide((1.2, 150, 150), (0.4, 150, 200), (0.5, 150, 150)), silence(0.3)])
+    out = lower_end(clip, RATE, 1.2, 1.6, CLAUSE_END, CLAUSE_KEEP, extend=False)
+    assert pitch(out, 1.5, 1.58) < 160
+    assert pitch(out, 1.65, 1.8) == pytest.approx(150, rel=0.02)

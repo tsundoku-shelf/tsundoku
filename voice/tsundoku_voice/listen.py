@@ -15,6 +15,9 @@ log = logging.getLogger(__name__)
 
 REPO = "Systran/faster-whisper-small"
 REVISION = "536b0662742c02347bc0e980a01041f333bce120"
+# For clips somebody waits for: several times faster and good enough for the times of words.
+FAST_REPO = "Systran/faster-whisper-base"
+FAST_REVISION = "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66"
 RATE = 16000  # what Whisper takes
 RELOAD_AFTER = 600  # seconds before loading is tried again
 ENOUGH = 0.6  # of a quote's letters have to be heard to restyle it
@@ -120,7 +123,8 @@ def compare(expected: str, heard: list[Word], lang: str) -> Match:
 class Recogniser:
     """Whisper on the CPU. Used by the one generating thread only."""
 
-    def __init__(self):
+    def __init__(self, repo: str = REPO, revision: str = REVISION, beam: int = 3):
+        self.repo, self.revision, self.beam = repo, revision, beam
         self.model = None
         self.failed: tuple[float, Exception] | None = None
 
@@ -139,11 +143,11 @@ class Recogniser:
         from faster_whisper import WhisperModel
         from huggingface_hub import snapshot_download
 
-        log.info("loading %s", REPO)
+        log.info("loading %s", self.repo)
         try:
-            path = snapshot_download(REPO, revision=REVISION, local_files_only=True)
+            path = snapshot_download(self.repo, revision=self.revision, local_files_only=True)
         except Exception:
-            path = snapshot_download(REPO, revision=REVISION)
+            path = snapshot_download(self.repo, revision=self.revision)
         return WhisperModel(path, device="cpu", compute_type="int8")
 
     def words(self, samples: np.ndarray, rate: int, lang: str) -> list[Word]:
@@ -153,5 +157,5 @@ class Recogniser:
         # Arrays only: faster-whisper's decoding of files does not work with this version of PyAV.
         common = math.gcd(RATE, rate)
         audio = resample_poly(samples, RATE // common, rate // common).astype(np.float32)
-        segments, _ = model.transcribe(audio, language=lang, beam_size=3, word_timestamps=True)
+        segments, _ = model.transcribe(audio, language=lang, beam_size=self.beam, word_timestamps=True)
         return [Word(w.word.strip(), w.start, w.end) for s in segments for w in s.words or ()]
