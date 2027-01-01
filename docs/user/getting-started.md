@@ -33,7 +33,7 @@ After signing in you land on **Home**. It greets you and shows how many volumes 
 - **New in your series**: volumes that arrived later in a series. Selecting one shows its details, and a button reads it right away.
 - **Your reading year**: the volumes you finished this year, your reading days and one bar per month. It counts volumes finished in the reader or on a Kobo. Marking a whole series as read does not count.
 
-The ring on a book on the home page marks it read or unread with one tap. The book stays in place until you open **Home** again, and the message that appears offers **Undo**. See [Marking as read](library.md#marking-as-read).
+Each book on the home page has a label with a ring that reads **Read** or **Unread**. Under a cover on a shelf, the label shows the volume or the author instead, as in the library; under **More by** an author it shows the file format in place of the author. One tap on it marks the book read or unread. The book stays in place until you open **Home** again, and the message that appears offers **Undo**. See [Marking as read](library.md#marking-as-read).
 
 To choose what you see, select **Customise** below the greeting. Switch sections on or off. The choice is saved to your account at once.
 

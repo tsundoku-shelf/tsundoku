@@ -27,7 +27,7 @@ Tap the tag under an item to mark it as read; tap it again to mark it as unread.
 - Under a standalone book or a one-shot the tag marks that book, under a series bundle **all** volumes of the series (a partly read series becomes read), on a series page that volume.
 - The series page also has the toggle next to "x of y read", for the whole series, and the list view has it in each row.
 - After each tap a message appears for a few seconds with **Undo**. It restores the previous state, including the places where you stopped reading. Without it, marking as unread discards your progress. The message stays while the pointer is on it.
-- On the home page the ring alone marks a single book. The book stays in place until you open **Home** again; **Undo** works there too.
+- On the home page the same kind of label marks a single book: it reads **Read** or **Unread**, and under a cover on a shelf it shows the volume or the author (the file format under **More by** an author). The book stays in place until you open **Home** again; **Undo** works there too.
 - Search results have no toggle.
 
 ## Sorting
