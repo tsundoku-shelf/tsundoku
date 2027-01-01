@@ -70,24 +70,11 @@ no head (or none is named), else when first needed. Both take about 0.8 GB of me
   the like without a comma. The last words of questions, exclamations and trailing off, and whispered or shouted quotes,
   stay as they are. A word without a time stays too. Without any times, sentence ends and commas are found by the
   pauses, and words before a conjunction without a comma stay.
-- **Tempo** and **pauses** follow fixed rules (below).
+- **Pauses** follow fixed rules (below).
 
 A careful request always runs the recogniser; any other only without times from Pocket, if its text has such a tag or a
 break. A request that is not careful gets one generation and no retry. If a model cannot be loaded or fails, the clip is
 delivered without what needed it, and only the kind of error is logged.
-
-### Tempo
-
-Pocket sometimes rushes. German audiobook readers (30 of LibriVox) speak about 5 syllables per second of sound, pauses
-not counted; Pocket's narrators reach 6, single phrases 8. So a phrase, the words between two of the breaks below, that
-is faster than 4.9 syllables per second is slowed down (`tempo.py`): of what it is faster, 30 % stay, and it gets at
-most 1.4 times longer. In such a phrase the last word before a break of 0.5 s or more lasts 1.1 times longer still (at
-most 1.45 together), as readers slow down there. Slower phrases stay as they are. A phrase of fewer than 4 syllables
-(vowel groups) counts with its neighbour. The clip is stretched in one pass by overlapping short pieces of it (WSOLA),
-which keeps the pitch.
-
-This needs the times of words and happens in German and English only; other languages have other rates. The English
-value is the German one and was not measured. The numbers are constants at the top of `tempo.py`.
 
 ### Pauses
 
@@ -122,7 +109,7 @@ letters say.
 | `VOICE_ENGINE` | `pocket` (`voxcpm2` in the CUDA image) | see above |
 | `VOICE_API_KEY` | none | if set, `/v1/*` needs `Authorization: Bearer <key>` |
 | `VOICE_POCKET_SIZE` | `small` | `large` uses the `_24l` models: better, slower |
-| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries, lowered sentence and clause ends, calmer tempo or pauses by rules |
+| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries, lowered sentence and clause ends or pauses by rules |
 | `VOICE_PRELOAD` | none | languages (`de,en`) whose Pocket model is loaded at start |
 | `VOICE_QUEUE` | `8` | requests that may wait; more are answered with 503 |
 | `VOICE_DATA_DIR` | `/data` | models (`hf/`) and narrator clips (`voices/`) |

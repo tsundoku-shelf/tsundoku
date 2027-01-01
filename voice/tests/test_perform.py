@@ -291,7 +291,7 @@ TOLD = '"Der geheime Satz", flüsterte er. Er kam. Dann ging er.'
 def test_live_clips_with_times_of_the_model_need_no_recogniser(monkeypatch):
     seen = lowered(monkeypatch)
     paused = []
-    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times, stretched: paused.append(times) or clip)
+    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times: paused.append(times) or clip)
     ears, times = Ears(), Times(1.0)
     voice = Voice(times)
     perform(voice, RATE, TOLD, "de", False, threading.Event(), ears, ears, Names())
@@ -301,7 +301,7 @@ def test_live_clips_with_times_of_the_model_need_no_recogniser(monkeypatch):
 
 def test_careful_clips_are_still_checked_and_keep_the_times_of_the_chosen_try(monkeypatch):
     paused = []
-    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times, stretched: paused.append(times) or clip)
+    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times: paused.append(times) or clip)
     ears = Ears("Der Salat aus Buch.", "Der geheime Satz aus im Buch.", "Der gemeine Satz aus dem Loch.")
     times = [Times(0.1), Times(0.2), Times(0.3)]
     voice = Voice(*times)
@@ -311,7 +311,7 @@ def test_careful_clips_are_still_checked_and_keep_the_times_of_the_chosen_try(mo
 
 def test_without_times_of_the_model_those_of_the_recogniser_set_the_pauses(monkeypatch):
     paused = []
-    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times, stretched: paused.append(times) or clip)
+    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times: paused.append(times) or clip)
     run(Ears("Er kam. Ja."), "Er kam. Ja.", careful=False)
     run(Ears(), "Wirklich?", careful=False)
     assert isinstance(paused[0], module.Match) and paused[1] is None
@@ -338,21 +338,3 @@ def test_a_time_of_the_model_that_runs_into_a_pause_ends_with_the_sound(monkeypa
     ears = Ears()
     perform(lambda: (clip, Late()), RATE, "Er kam. Er ging.", "de", False, threading.Event(), ears, ears, Names())
     assert np.ravel(seen) == pytest.approx([0.5, 1.0, 1.6, 2.5])
-
-
-def test_the_tempo_is_calmed_before_the_pauses_which_are_told_how(monkeypatch):
-    seen = []
-    stretched = (np.array([0.0, 3.0]), np.array([0.0, 3.6]))
-    monkeypatch.setattr(module, "calm", lambda clip, *args: (seen.append("calm") or clip, stretched))
-    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times, how: seen.append(how) or clip)
-    run(Ears(TEXT))
-    assert seen == ["calm", stretched]
-
-
-def test_a_failing_tempo_is_passed_over(monkeypatch, caplog):
-    def broken(*args):
-        raise ValueError(TEXT)
-
-    monkeypatch.setattr(module, "calm", broken)
-    assert run(Ears(TEXT)) == (1, 0.1)
-    assert "calming the tempo failed (ValueError)" in caplog.text and "geheime" not in caplog.text
