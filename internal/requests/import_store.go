@@ -200,12 +200,20 @@ type seriesInfo struct {
 	Title     string
 	LibraryID int64
 	Folder    string
+	// What the naming templates take from a series; zero values where unknown.
+	Year      int
+	Publisher string
+	Language  string
+	Status    string
+	Total     int
 }
 
 func (s *Store) series(ctx context.Context, id int64) (*seriesInfo, error) {
 	var si seriesInfo
 	var folder sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT title, library_id, folder FROM series WHERE id = ?`, id).Scan(&si.Title, &si.LibraryID, &folder)
+	err := s.DB.QueryRowContext(ctx, `SELECT title, library_id, folder, COALESCE(year, 0), COALESCE(publisher, ''),
+		COALESCE(language, ''), COALESCE(status, ''), COALESCE(total_volumes, 0) FROM series WHERE id = ?`, id).
+		Scan(&si.Title, &si.LibraryID, &folder, &si.Year, &si.Publisher, &si.Language, &si.Status, &si.Total)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

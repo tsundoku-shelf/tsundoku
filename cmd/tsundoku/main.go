@@ -125,18 +125,27 @@ func run() error {
 		conv.CheckAfterScan(ctx, libID)
 	}
 	// Organising a library (files moved to their template names, conversions queued) is started by hand.
+	// Only the files of downloads are renamed by themselves, once their metadata is known.
 	org := &organise.Service{DB: database, DataDir: cfg.DataDir, Gate: gate, Convert: conv, Context: ctx}
 	// Approved requests are searched at the indexers, their releases handed to the download clients
 	// and the downloads followed. Watched series get their new volumes requested once metadata says they are out.
 	downloads := &requests.Service{Store: &requests.Store{DB: database, Box: box}, Scans: scans, Meta: meta, Convert: conv, DataDir: cfg.DataDir,
 		Books: &library.BookService{DB: database, DataDir: cfg.DataDir, Gate: gate}}
+	downloads.KickNaming = org.Kick
 	meta.AfterSeriesRefresh = downloads.SeriesRefreshed
+	meta.AfterLookup = func(context.Context, metadata.Target) { org.Kick() }
 	meta.Start(ctx)
 	var downloadsDone sync.WaitGroup
 	downloadsDone.Add(1)
 	go func() {
 		defer downloadsDone.Done()
 		downloads.Run(ctx)
+	}()
+	var namingDone sync.WaitGroup
+	namingDone.Add(1)
+	go func() {
+		defer namingDone.Done()
+		org.Run(ctx)
 	}()
 	go scans.Run(ctx)
 	// Books scanned before cover colours existed get theirs in the background.
@@ -180,6 +189,7 @@ func run() error {
 		conv.Wait()
 		org.Wait()
 		downloadsDone.Wait()
+		namingDone.Wait()
 		pagesDone.Wait()
 		dicts.Wait()
 	}()

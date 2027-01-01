@@ -426,7 +426,16 @@ extracted. Several archives, or one with several files, fail with a clear messag
 The name follows the scanner's layout (`library.Place`): books `Author/Title (Year).ext` or
 `Author/Series/NN - Title.ext`, manga `Series/Series v01.ext`, comics `Series (Year)/Series #001 (Year).ext`.
 If the request belongs to a series of the library that has a folder, that folder is used, also when it lies in
-an additional folder of the library.
+an additional folder of the library. The templates also get what the library already knows of that series (year,
+publisher, language, status, number of volumes, known volume titles).
+
+**The final name.** The metadata is often found only after the import, so Tsundoku renames the imported files
+(never converting them) until it has: after each lookup and every 30 seconds, for at least 10 minutes and at
+most 24 hours after the import. It waits while a first lookup, a conversion or a file write-back of the book is
+pending or running. Volumes of the same series that requests placed earlier follow (new series title or year, a
+one-shot that got a second volume). Files that were there before, or that somebody moved, are only renamed by
+[Organise](conversion.md#organise-a-library); a series with such files in its folder stays in that folder. A
+name that is already taken is left as it is.
 
 - Torrents: hard link when both folders are on the same file system, else copy, so the client keeps seeding.
 - Usenet: moved (link and delete the source; copy and delete across file systems).

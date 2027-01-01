@@ -62,7 +62,9 @@ gives a clear message such as `ebook-convert not found; it is included in the Do
 - The request importer queues the books it placed, after its scan registered them. The import does not
   wait for the conversion.
 - Changing `target_format` (or a naming template) changes nothing on disk. An existing collection is only
-  converted and renamed by the explicit [organise](#organise-a-library) action, after a preview.
+  converted and renamed by the explicit [organise](#organise-a-library) action, after a preview. The one
+  exception are files from requests, which get their [final name](requests.md#placing) once their metadata
+  has been found.
 - `POST /api/v1/books/{id}/convert` queues one book by hand.
 
 Jobs live in the `conversions` table, so the queue survives restarts: on start, jobs that were `running`
@@ -213,7 +215,7 @@ Saved folders are read back by the scanner as they are, so a library in the *sor
 The setting is part of the organise plan's cache token, so changing it gives a new plan.
 
 The request importer uses the templates and the author order for new files (an existing series folder still
-wins). Saving a template or the order touches no file. `POST /api/v1/libraries/{id}/naming/preview` (admin)
+wins) and renames them once their metadata has been found. Saving a template or the order touches no older file. `POST /api/v1/libraries/{id}/naming/preview` (admin)
 takes `{"naming_template", "naming_template_noseries", "naming_author"}` (the last one optional: omitted or
 `""` means the saved order, anything but `natural` and `sorted` is a 400) and answers
 `{"examples": [...], "errors": {...}}`: examples named with the unsaved values, and an error per field.
@@ -231,7 +233,8 @@ for books, also shows the preview under the Standard scheme.
 ## Organise a library
 
 "Organise" brings the existing files of a managed library in line with its templates and target format. It
-never runs by itself.
+never runs by itself. (Files from requests get their [final name](requests.md#placing) by themselves; files
+that were there before are only renamed here.)
 
 **Plan.** `GET /api/v1/libraries/{id}/organise?filter=all|rename|convert|conflict&limit=&cursor=` answers
 `{"counts": {rename, convert, conflict, unchanged}, "items": [{book_id, from, to, from_format, to_format,

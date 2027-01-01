@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tsundoku-shelf/tsundoku/internal/convert"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
@@ -176,7 +177,7 @@ const batchSize = 50
 
 func (s *Service) apply(ctx context.Context, r *run, l libInfo) error {
 	log := s.log().With("library", l.ID)
-	plan, err := s.compute(ctx, l)
+	plan, err := s.compute(ctx, l, nil)
 	if err != nil {
 		return err
 	}
@@ -307,12 +308,31 @@ func (s *Service) move(ctx context.Context, l libInfo, it *Item) error {
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE books SET path = ? WHERE id = ? AND path = ? AND library_id = ?`, dst, it.BookID, src, l.ID)
+	if it.auto { // inside the transaction, so no conversion can be queued in between
+		var busy bool
+		if err := tx.QueryRowContext(ctx, `SELECT `+busyBook+` FROM books b WHERE b.id = ?`, it.BookID).Scan(&busy); err != nil {
+			return err
+		}
+		if busy {
+			return errors.New("the book is busy")
+		}
+	}
+	// named_path follows a file Tsundoku named (the right-hand side sees the old path).
+	res, err := tx.ExecContext(ctx, `UPDATE books SET path = ?1, named_path = CASE WHEN named_path = path THEN ?1 ELSE named_path END
+		WHERE id = ?2 AND path = ?3 AND library_id = ?4`, dst, it.BookID, src, l.ID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return errors.New("the book changed meanwhile")
+	}
+	if it.auto { // the original of a converted file can still be put back, now next to its new name
+		if _, err := tx.ExecContext(ctx, `UPDATE conversions SET output_path = ?1,
+			source_path = CASE WHEN source_path = output_path THEN ?1 ELSE ?2 || substr(source_path, ?3) END
+			WHERE book_id = ?4 AND status = 'done' AND output_path = ?5`,
+			dst, strings.TrimSuffix(dst, fileExt(dst)), utf8.RuneCountInString(strings.TrimSuffix(src, fileExt(src)))+1, it.BookID, src); err != nil {
+			return err
+		}
 	}
 	if it.dropSeries {
 		// The series was only the author's folder: the book is a standalone one.

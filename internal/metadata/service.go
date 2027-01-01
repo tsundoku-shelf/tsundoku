@@ -54,8 +54,11 @@ type Service struct {
 	// AfterSeriesRefresh is called after a lookup of a series ran without error (volume information
 	// may have changed). It runs in the worker, so it must be quick; the watcher of requests uses it.
 	AfterSeriesRefresh func(ctx context.Context, seriesID int64)
-	Log                *slog.Logger
-	Now                func() time.Time
+	// AfterLookup is called after a lookup of a series or book ran without error. It runs in the
+	// worker, so it must be quick.
+	AfterLookup func(ctx context.Context, t Target)
+	Log         *slog.Logger
+	Now         func() time.Time
 
 	images    imageFetcher
 	banners   bannerOffers
@@ -160,6 +163,9 @@ func (s *Service) run(ctx context.Context, job *Job) {
 		qerr = s.Queue.Complete(bg, job)
 		if qerr == nil && err == nil && s.AfterSeriesRefresh != nil && job.Kind != JobWriteback && job.Target.Type == TargetSeries {
 			s.AfterSeriesRefresh(bg, job.Target.ID)
+		}
+		if qerr == nil && err == nil && s.AfterLookup != nil && job.Kind != JobWriteback {
+			s.AfterLookup(bg, job.Target)
 		}
 		if qerr == nil && err == nil && job.Kind != JobWriteback && job.Target.Type == TargetSeries {
 			s.goLocalize(ctx, job.Target.ID) // extra lookup per volume, in the background

@@ -216,9 +216,9 @@ func (s *Service) Restore(ctx context.Context, id int64) (*Job, error) {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?, page_count_source = ?,
+		UPDATE books SET named_path = CASE WHEN named_path = path THEN ? ELSE named_path END, path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?, page_count_source = ?,
 		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, duplicate_cover = NULL, updated_at = datetime('now')
-		WHERE id = ?`, j.SourcePath, string(format), st.Size(), nullStr(hash), st.ModTime().UnixNano(), pages, pagesSource, *j.BookID); err != nil {
+		WHERE id = ?`, j.SourcePath, j.SourcePath, string(format), st.Size(), nullStr(hash), st.ModTime().UnixNano(), pages, pagesSource, *j.BookID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE conversions SET status = 'restored', backup_path = '', error = '' WHERE id = ?`, id); err != nil {

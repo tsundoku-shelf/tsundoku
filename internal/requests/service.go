@@ -62,6 +62,9 @@ type Service struct {
 	Books BookEditor
 	// DataDir is Tsundoku's data directory; downloads inside or around it are refused.
 	DataDir string
+	// KickNaming is called after an import, for the service that renames the files once their metadata
+	// is known (nil: none). It must not block.
+	KickNaming func()
 
 	// Intervals; the zero value means the default.
 	SearchEvery  time.Duration // how often the worker looks for requests to search for (default 30 s)

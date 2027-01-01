@@ -47,6 +47,7 @@ type Item struct {
 	oldExt string
 	// dropSeries: the book's series is named like its author; the move detaches the book from it.
 	dropSeries bool
+	auto       bool   // moved by Settle, not by a person
 	renameTo   string // target relative path with the old extension (what the rename step moves to)
 }
 
@@ -276,7 +277,7 @@ func (s *Service) Plan(ctx context.Context, libID int64) (*Plan, error) {
 		return c, nil
 	}
 	s.mu.Unlock()
-	p, err := s.compute(ctx, l)
+	p, err := s.compute(ctx, l, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -296,8 +297,8 @@ type agg struct {
 }
 
 // compute builds the plan in one pass over the books. Only the targets of books that change are
-// looked at on disk.
-func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
+// looked at on disk. With a filter (Settle), books that are not movable stay where they are.
+func (s *Service) compute(ctx context.Context, l libInfo, f *settleFilter) (*Plan, error) {
 	namer, err := library.NewNamer(l.Kind, l.With, l.Without, l.AuthorOrder)
 	if err != nil {
 		return nil, err
@@ -341,6 +342,17 @@ func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
 		}
 		owner[strings.ToLower(b.path)] = b.id
 		root, rel := splitRoot(l.Roots, b.path)
+		if f != nil && !f.movable[b.id] {
+			if root != "" { // it owns its path, and its folder does not move as a whole
+				key := strings.ToLower(b.path)
+				if prev, ok := wanted[key]; ok && prev >= 0 {
+					markConflict(p, prev, ReasonExists)
+				}
+				wanted[key] = -1
+				addDir(dirs, root, rel, rel)
+			}
+			continue
+		}
 		srcFmt := convert.FormatOf(b.path)
 		it := Item{BookID: b.id, From: rel, To: rel, FromFormat: srcFmt, ToFormat: srcFmt, root: root, oldExt: fileExt(b.path), dropSeries: b.droppedSeries}
 		if root == "" {
@@ -360,6 +372,11 @@ func (s *Service) compute(ctx context.Context, l libInfo) (*Plan, error) {
 			p.Items = append(p.Items, it)
 			addDir(dirs, root, rel, rel)
 			continue
+		}
+		if f != nil && f.stay[b.id] {
+			if pl.Dir = path.Dir(rel); pl.Dir == "." {
+				pl.Dir = ""
+			}
 		}
 		it.To = pl.Path(ext)
 		it.renameTo = pl.Path(it.oldExt)

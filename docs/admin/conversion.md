@@ -43,11 +43,11 @@ A custom scheme is a path relative to the library folder, with `/` between folde
 
 Empty values disappear together with the text around them, so `{number:00} - {title}` without a number is just the title and `{title} ({year})` without a year loses its brackets. Books without a series have no number, so their scheme must not contain `{number}` or `{series_year}`. Characters that are not allowed in file names are replaced by look-alikes. For book libraries, **Author in the name** chooses between **First Last** and **Last, First**.
 
-The **Preview** shows real examples from your library as you type, and errors such as an unknown placeholder. Saving a scheme changes no file. Keep the series as a folder in your scheme so a later rescan finds it again. Full rules: [naming templates in the reference](../conversion.md#naming-templates).
+The **Preview** shows real examples from your library as you type, and errors such as an unknown placeholder. Saving a scheme changes no file that is already there. Files from requests get their final name once their metadata has been found, usually a few minutes after the import. Keep the series as a folder in your scheme so a later rescan finds it again. Full rules: [naming templates in the reference](../conversion.md#naming-templates).
 
 ## Organise an existing collection
 
-**Organise** (*Ordnen*) on the library card brings the files that are already there in line with the scheme and the target format. It never runs by itself.
+**Organise** (*Ordnen*) on the library card brings the files that are already there in line with the scheme and the target format. It never runs by itself: files that were there before are only renamed by **Organise**.
 
 1. Open **Organise**. You get a preview only: **This is only a preview. Nothing has been changed yet.** It counts what would be renamed, converted, left unchanged and what is a **conflict** (two files want the same name, the target exists, and so on). Conflicts are skipped.
 2. Filter the list (**Rename**, **Convert**, **Conflicts**) and check a few entries.
