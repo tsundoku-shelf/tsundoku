@@ -34,6 +34,9 @@ can tell. A file that was moved into the searched folders keeps its ID and readi
 of the library runs, the check waits for it (and a library scan waits for a running check). It does not change
 the library's **Last scanned** time.
 
+A file that is listed in a folder but cannot be opened is not added. Any scan counts such files as `unreadable`
+in its result and logs a warning with the path; after a series check the series page says so.
+
 ## Incremental scans
 
 A scan walks the folder and compares each file's size and modification time with the database.
@@ -55,7 +58,7 @@ what it had written stays, so the retry only does the rest.
   ([requests](requests.md#creating-a-series-from-the-search)). A file only counts as deleted when its folder
   no longer lists it. A file that is listed but cannot be read, and everything below a folder that cannot be
   opened, stays in the database with its reading progress, and the log names it (some mounts, such as Docker
-  Desktop bind mounts, can list a file and still refuse access to it, sometimes until the container is restarted).
+  Desktop bind mounts, can list a file and still refuse access to it for a while).
 - **Unreadable files** (corrupt, DRM-protected) are still listed, with `scan_error` set.
 - **Missing folders:** if the library folder is missing, or empty while the database still has
   books for it, the scan is aborted without changing anything. An unmounted drive therefore does not

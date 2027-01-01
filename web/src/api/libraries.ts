@@ -50,7 +50,7 @@ export type ScanStatus = {
   progress: { phase: 'walking' | 'reading' | 'cleanup' | 'metadata' | 'waiting' | ''; total: number; done: number }
   started_at?: string
   finished_at?: string
-  result?: { added: number; updated: number; moved: number; removed: number; unchanged: number }
+  result?: { added: number; updated: number; moved: number; removed: number; unchanged: number; unreadable: number }
   error?: string
 }
 

@@ -2021,6 +2021,8 @@
     "found_one": "{{count}} neuer Band gefunden",
     "found_other": "{{count}} neue Bände gefunden",
     "none": "Keine neuen Bände gefunden",
+    "unreadable_one": "{{count}} Datei liegt im Ordner, lässt sich aber nicht öffnen. Das Server-Log nennt sie.",
+    "unreadable_other": "{{count}} Dateien liegen im Ordner, lassen sich aber nicht öffnen. Das Server-Log nennt sie.",
     "failed": "Prüfung fehlgeschlagen: {{error}}"
   },
   "libraries": {

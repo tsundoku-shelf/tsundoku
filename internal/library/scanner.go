@@ -73,13 +73,15 @@ type Progress struct {
 
 // Result summarizes a finished scan.
 type Result struct {
-	Added     int           `json:"added"`
-	Updated   int           `json:"updated"`
-	Moved     int           `json:"moved"`
-	Removed   int           `json:"removed"`
-	Unchanged int           `json:"unchanged"`
-	Failed    int           `json:"failed"` // files listed with a scan_error
-	Duration  time.Duration `json:"duration_ns"`
+	Added     int `json:"added"`
+	Updated   int `json:"updated"`
+	Moved     int `json:"moved"`
+	Removed   int `json:"removed"`
+	Unchanged int `json:"unchanged"`
+	Failed    int `json:"failed"` // files listed with a scan_error
+	// Unreadable counts the files the walk met but could not stat.
+	Unreadable int           `json:"unreadable"`
+	Duration   time.Duration `json:"duration_ns"`
 
 	// AddedIDs are the IDs of the books this scan added (not moved ones), for hooks such as format
 	// conversion. Initial: it was the first scan of the library, which found its existing collection.
@@ -249,7 +251,7 @@ type scanRun struct {
 	excl       exclusions
 	starts     []scanStart       // what to walk
 	seen       map[string]bool   // the files the walk found
-	statErrs   map[string]error  // books whose file the walk met but could not stat
+	statErrs   map[string]error  // the files the walk met but could not stat
 	roots      []string          // all folders of the library
 	authorDirs map[string]string // author folder (relative) -> root where it was found first
 	w          *writer
@@ -380,10 +382,11 @@ func (r *scanRun) walk(ctx context.Context) ([]job, []numberFix, error) {
 			}
 			info, err := entryInfo(d)
 			if err != nil {
-				if r.opt.SeriesID == 0 && r.existing[p] != nil {
-					r.statErrs[p] = err // goneBooks reports it
-				} else {
+				if r.opt.SeriesID != 0 || r.existing[p] == nil { // else goneBooks reports it
 					r.s.log().Warn("scan: skipping unreadable file", "path", p, "err", err)
+				}
+				if !r.excl.paths[p] {
+					r.statErrs[p] = err
 				}
 				return nil
 			}
@@ -426,6 +429,12 @@ func (r *scanRun) walk(ctx context.Context) ([]job, []numberFix, error) {
 		})
 		if walkErr != nil {
 			return nil, nil, walkErr
+		}
+	}
+	// Counted after the walk: a path two starts met counts once, and not at all if one of them could read it.
+	for p := range r.statErrs {
+		if !r.seen[p] {
+			r.res.Unreadable++
 		}
 	}
 	return jobs, numberFixes, nil

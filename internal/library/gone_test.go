@@ -83,7 +83,7 @@ func TestScanKeepsListedFileThatCannotBeStated(t *testing.T) {
 	e.s.Log = slog.New(slog.NewTextHandler(&log, nil))
 
 	e.failStat("Saga - 002.cbz")
-	if res := e.scan(false); res.Removed != 0 || res.Added != 0 || res.Moved != 0 || res.Unchanged != 1 {
+	if res := e.scan(false); res.Removed != 0 || res.Added != 0 || res.Moved != 0 || res.Unchanged != 1 || res.Unreadable != 1 {
 		t.Fatalf("scan with failing stat: %+v", res)
 	}
 	e.kept(id, two)
@@ -212,6 +212,32 @@ func TestSeriesScanDoesNotMoveListedUnstatableBook(t *testing.T) {
 	e.kept(id, old)
 	if !e.has(twin) {
 		t.Error("the copy was not added")
+	}
+}
+
+func TestSeriesScanCountsUnreadableNewFile(t *testing.T) {
+	e := newEnv(t, library.KindManga)
+	e.write("Saga/Saga - 001.cbz", volume(1))
+	e.scan(false)
+	series := e.seriesID("Saga")
+	two := e.write("Saga/Saga - 002.cbz", volume(2))
+	var log bytes.Buffer
+	e.s.Log = slog.New(slog.NewTextHandler(&log, nil))
+
+	e.failStat("Saga - 002.cbz")
+	if res := e.scanSeries(series); res.Unreadable != 1 || res.Added != 0 || res.Failed != 0 {
+		t.Fatalf("scan with failing stat: %+v", res)
+	}
+	if got := log.String(); !strings.Contains(got, "level=WARN") || !strings.Contains(got, "skipping unreadable file") {
+		t.Errorf("log = %s", got)
+	}
+
+	e.s.FakeFS(nil, nil, nil)
+	if res := e.scanSeries(series); res.Unreadable != 0 || res.Added != 1 {
+		t.Fatalf("next scan: %+v", res)
+	}
+	if !e.has(two) {
+		t.Error("the new volume was not added")
 	}
 }
 
