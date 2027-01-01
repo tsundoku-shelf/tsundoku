@@ -7,7 +7,7 @@ A phrase is what stands between two breaks of the text (`pauses.breaks`).
 import re
 
 import numpy as np
-from scipy.fft import irfft, rfft
+from numpy.fft import irfft, rfft
 
 from .pauses import after, breaks
 
