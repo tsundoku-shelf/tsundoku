@@ -7,6 +7,8 @@ import { api } from '../api/client'
 import type { Library as Lib } from '../api/libraries'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { useQuickRead } from '../components/quickRead'
+import { AllRead, HideReadToggle } from '../components/HideRead'
+import { filterRead } from '../components/shelf/hideRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { AuthorsView } from '../components/authors/AuthorsView'
 import { allAuthorsQuery } from '../components/authors/authors'
@@ -67,6 +69,15 @@ export default function Library() {
     if (field !== sort.sort || order !== sort.order) head.toTop()
     sort.set(field, order)
   }
+  const { hideRead, setHideRead } = sort
+  const { toTop } = head
+  const toggleHideRead = useCallback(
+    (hide: boolean) => {
+      toTop()
+      setHideRead(hide)
+    },
+    [toTop, setHideRead],
+  )
   const lists = useQueries({
     queries: shown.map((l) => ({ ...libraryItemsQuery(l.id, sort.sort, sort.order), enabled: sort.ready && view === 'shelf' })),
     combine: (rs) => rs.map((r) => ({ items: r.data, error: r.isError, retry: () => void r.refetch() })),
@@ -75,10 +86,11 @@ export default function Library() {
     () =>
       shown.map((l, i) => {
         const { items, error, retry } = lists[i] ?? {}
+        const { shown: onShelf, hidden } = filterRead(items, hideRead)
         return {
           key: l.id,
           label: l.name,
-          items,
+          items: onShelf,
           head: (
             <div className="section-head">
               <h2 id={`lib-${l.id}`} className="label">
@@ -86,13 +98,18 @@ export default function Library() {
               </h2>
               <Link to={`/library/${l.id}`} className="more">
                 {t('library.series', { count: l.series_count })} · {t('library.volumes', { count: l.book_count })}
+                {hidden > 0 && ` · ${t('library.hidden', { count: hidden })}`}
               </Link>
             </div>
           ),
-          note: error && !items ? <LoadError onRetry={retry} /> : items?.length === 0 ? <p className="muted">{t('library.empty')}</p> : undefined,
+          note: error && !items ? <LoadError onRetry={retry} /> : items?.length === 0 ? (
+            <p className="muted">{t('library.empty')}</p>
+          ) : onShelf?.length === 0 ? (
+            <AllRead onShow={() => toggleHideRead(false)} />
+          ) : undefined,
         }
       }),
-    [shown, lists, t],
+    [shown, lists, t, hideRead, toggleHideRead],
   )
 
   return (
@@ -102,7 +119,12 @@ export default function Library() {
           <h1 className="page-title">{t('library.title')}</h1>
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={t('search.placeholder')} />
-        {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={setSort} />}
+        {!search.q && view === 'shelf' && (
+          <div className="lib-shelf-tools">
+            <LibrarySort sort={sort.sort} order={sort.order} onChange={setSort} />
+            <HideReadToggle on={hideRead} onChange={toggleHideRead} />
+          </div>
+        )}
         {(kinds.length > 1 || views.length > 1) && (
           <div className="page-actions">
             {views.length > 1 && (

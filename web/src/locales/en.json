@@ -662,6 +662,15 @@
     "pageCount_other": "{{count}} pages",
     "removeSeries": "Remove series",
     "removeSeriesAsk": "Remove the series? Open requests for it are cancelled.",
+    "hidden_one": "{{count}} hidden",
+    "hidden_other": "{{count}} hidden",
+    "hideRead": {
+      "label": "Hide read books",
+      "hideTitle": "Hide read books",
+      "showTitle": "Show read books again",
+      "allRead": "Everything here is read.",
+      "show": "Show read books"
+    },
     "noVolumesYet": "Empty",
     "pageCountEstimate_one": "about {{count}} page",
     "pageCountEstimate_other": "about {{count}} pages"

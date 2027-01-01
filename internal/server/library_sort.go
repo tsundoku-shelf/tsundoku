@@ -112,12 +112,21 @@ func cmpInt(a, b int64) int {
 // ---- saved preference ----
 
 type sortPref struct {
-	Sort  string `json:"sort"`
-	Order string `json:"order"`
+	Sort     string `json:"sort"`
+	Order    string `json:"order"`
+	HideRead bool   `json:"hide_read"`
+}
+
+// sortInput is the body of a PUT. Without hide_read the saved value is kept, so that a cached older web app
+// does not switch the filter off when it changes the order.
+type sortInput struct {
+	Sort     string `json:"sort"`
+	Order    string `json:"order"`
+	HideRead *bool  `json:"hide_read"`
 }
 
 func (a *libraryAPI) getLibrarySort(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.QueryContext(r.Context(), `SELECT scope, sort, sort_order FROM library_sort WHERE user_id = ?`,
+	rows, err := a.db.QueryContext(r.Context(), `SELECT scope, sort, sort_order, hide_read FROM library_sort WHERE user_id = ?`,
 		currentUser(r).ID)
 	if err != nil {
 		serverError(w, err)
@@ -128,7 +137,7 @@ func (a *libraryAPI) getLibrarySort(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var scope string
 		var p sortPref
-		if err := rows.Scan(&scope, &p.Sort, &p.Order); err != nil {
+		if err := rows.Scan(&scope, &p.Sort, &p.Order, &p.HideRead); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -162,7 +171,7 @@ func (a *libraryAPI) putLibrarySort(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var in sortPref
+	var in sortInput
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -178,9 +187,9 @@ func (a *libraryAPI) putLibrarySort(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "order must be asc or desc")
 		return
 	}
-	if _, err := a.db.ExecContext(r.Context(), `INSERT INTO library_sort (user_id, scope, sort, sort_order) VALUES (?, ?, ?, ?)
-		ON CONFLICT (user_id, scope) DO UPDATE SET sort = excluded.sort, sort_order = excluded.sort_order`,
-		currentUser(r).ID, scope, in.Sort, in.Order); err != nil {
+	if _, err := a.db.ExecContext(r.Context(), `INSERT INTO library_sort (user_id, scope, sort, sort_order, hide_read) VALUES (?, ?, ?, ?, COALESCE(?, 0))
+		ON CONFLICT (user_id, scope) DO UPDATE SET sort = excluded.sort, sort_order = excluded.sort_order, hide_read = COALESCE(?, hide_read)`,
+		currentUser(r).ID, scope, in.Sort, in.Order, in.HideRead, in.HideRead); err != nil {
 		serverError(w, err)
 		return
 	}

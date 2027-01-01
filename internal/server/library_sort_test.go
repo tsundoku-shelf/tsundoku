@@ -116,8 +116,8 @@ func TestLibraryItemsSortVisibility(t *testing.T) {
 
 func TestLibrarySortPreference(t *testing.T) {
 	_, admin, reader, _ := readerFixture(t)
-	get := func(c *client) map[string]map[string]string {
-		var m map[string]map[string]string
+	get := func(c *client) map[string]map[string]any {
+		var m map[string]map[string]any
 		if err := json.Unmarshal(c.mustDo("GET", "/api/v1/library-sort", "", 200).Body.Bytes(), &m); err != nil {
 			t.Fatal(err)
 		}
@@ -168,6 +168,39 @@ func TestLibrarySortPreference(t *testing.T) {
 	// No session.
 	ts := newTestServer(t)
 	ts.client().mustDo("GET", "/api/v1/library-sort", "", http.StatusUnauthorized)
+}
+
+func TestLibrarySortHideRead(t *testing.T) {
+	_, admin, reader, _ := readerFixture(t)
+	check := func(c *client, scope, sort string, hide bool) {
+		t.Helper()
+		var m map[string]sortPref
+		if err := json.Unmarshal(c.mustDo("GET", "/api/v1/library-sort", "", 200).Body.Bytes(), &m); err != nil {
+			t.Fatal(err)
+		}
+		if m[scope].Sort != sort || m[scope].HideRead != hide {
+			t.Errorf("scope %s: %+v, want sort %s, hide_read %v", scope, m[scope], sort, hide)
+		}
+	}
+	// A new row without hide_read starts with the filter off.
+	reader.mustDo("PUT", "/api/v1/library-sort/1", `{"sort":"title"}`, http.StatusNoContent)
+	check(reader, "1", "title", false)
+	reader.mustDo("PUT", "/api/v1/library-sort/1", `{"sort":"title","hide_read":true}`, http.StatusNoContent)
+	reader.mustDo("PUT", "/api/v1/library-sort/all", `{"sort":"read","hide_read":true}`, http.StatusNoContent) // new row
+	check(reader, "1", "title", true)
+	check(reader, "all", "read", true)
+	// Left out: kept.
+	reader.mustDo("PUT", "/api/v1/library-sort/1", `{"sort":"year","order":"asc"}`, http.StatusNoContent)
+	check(reader, "1", "year", true)
+	// Per user.
+	admin.mustDo("PUT", "/api/v1/library-sort/1", `{"sort":"added"}`, http.StatusNoContent)
+	check(admin, "1", "added", false)
+	check(reader, "1", "year", true)
+	// Off again.
+	reader.mustDo("PUT", "/api/v1/library-sort/1", `{"sort":"year","hide_read":false}`, http.StatusNoContent)
+	check(reader, "1", "year", false)
+	check(reader, "all", "read", true)
+	reader.mustDo("PUT", "/api/v1/library-sort/1", `{"sort":"year","hide_read":"yes"}`, http.StatusBadRequest)
 }
 
 // A series without author_id falls back to its first series_authors entry: "author" role first, then the lowest id.

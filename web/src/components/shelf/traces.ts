@@ -1,15 +1,10 @@
 import type { Book, Series } from '../../api/books'
+import { stateOf, type ReadState } from './state.ts'
 
-/** Where a volume stands for the reader: untouched, being read (a ribbon), finished (dog-ear, worn edges). */
-export type ReadState = 'unread' | 'started' | 'read'
+export { stateOf, type ReadState }
 
 export function readState(book: Pick<Book, 'progress'>): ReadState {
   return stateOf(book.progress?.percent ?? 0)
-}
-
-/** readState of a bare percentage (0..1), as in Series.volume_progress. */
-export function stateOf(p: number): ReadState {
-  return p >= 0.999 ? 'read' : p > 0 ? 'started' : 'unread'
 }
 
 /** Manga reads right to left: the spine is on the right, so the ribbon, the dog-ear and the other traces switch sides.
