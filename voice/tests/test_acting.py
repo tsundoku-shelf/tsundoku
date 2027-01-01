@@ -1,6 +1,6 @@
 import pytest
 
-from tsundoku_voice.acting import Span, directions
+from tsundoku_voice.acting import Span, boundaries, directions
 from tsundoku_voice.text import normalise
 
 
@@ -105,3 +105,50 @@ def test_an_interrupted_quote():
 def test_offsets_and_the_place_of_the_tag():
     text = 'Er rief: "Ja." "Nein", flüsterte er.'
     assert directions(text, "de") == [Span(10, 13, "shout", False), Span(16, 20, "whisper", True)]
+
+
+@pytest.mark.parametrize(
+    "text, words",
+    [
+        ("Er kam. Sie ging.", ["kam", "ging"]),
+        ('"Ich komme.", sagte er.', ["komme", "er"]),
+        ('Er rief: "Komm." Dann nicht.', ["Komm", "nicht"]),
+        ("Kapitel eins", ["eins"]),
+        ("Er ging. 1984 war das Jahr.", ["ging", "Jahr"]),
+        ("Kommst du? Nein! Oder… Doch... So: ja; und,", []),
+        ("Er nahm z. B. Brot und Dr. Weber kam", ["kam"]),
+        ("Es kostet ca. zehn Euro?", []),
+        ("He left.She stayed?", []),
+        ("", []),
+        ('"', []),
+    ],
+)
+def test_statement_ends(text, words):
+    assert [text[a:b] for a, b, kind in boundaries(text, "de") if kind == "statement"] == words
+
+
+@pytest.mark.parametrize(
+    "text, lang, clauses",
+    [
+        ("Er kam, sah; und ging – dann nichts.", "de", [("kam", ","), ("sah", ","), ("ging", ",")]),
+        ('"Ich weiß es nicht", sagte sie.', "de", [("nicht", ",")]),
+        ('"Gut," sagte er.', "de", [("Gut", ",")]),
+        ('"Kommst du?", fragte er. "Nein!", rief sie.', "de", []),
+        ("Es sind 3,5 Meter.", "de", []),
+        ("Brot und Salz oder nichts aber gut, denn so.", "de",
+         [("Brot", "&"), ("Salz", "&"), ("nichts", "&"), ("gut", ",")]),
+        ("Rundum die Uhr, und oderso.", "de", [("Uhr", ",")]),
+        ("Bread and butter or jam but no und.", "en", [("Bread", "&"), ("butter", "&"), ("jam", "&")]),
+        ("Lui et moi ou toi mais non.", "fr", [("Lui", "&"), ("moi", "&"), ("toi", "&")]),
+        ("Tú y yo o él pero no.", "es", [("Tú", "&"), ("yo", "&"), ("él", "&")]),
+        ("Io e te o lui ma no.", "it", [("Io", "&"), ("te", "&"), ("lui", "&")]),
+        ("Eu e tu ou ele mas não.", "pt", [("Eu", "&"), ("tu", "&"), ("ele", "&")]),
+        ("Jij en ik of hij maar nee.", "nl", [("Jij", "&"), ("ik", "&"), ("hij", "&")]),
+        ("Wort und Wort.", "xx", []),
+    ],
+)
+def test_clause_ends(text, lang, clauses):
+    kinds = {"comma": ",", "conjunction": "&"}
+    found = boundaries(text, lang)
+    assert found == sorted(found)
+    assert [(text[a:b], kinds[kind]) for a, b, kind in found if kind != "statement"] == clauses

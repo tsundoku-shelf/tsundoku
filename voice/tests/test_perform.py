@@ -45,15 +45,31 @@ class Voice:
         return np.full(3 * RATE, self.made / 10, dtype=np.float32)
 
 
-def run(ears, text=TEXT, careful=True, stop=None, names=None, lang="de"):
+def run(ears, text=TEXT, careful=True, stop=None, names=None, lang="de", fast=None):
     voice = Voice()
-    clip = perform(voice, RATE, text, lang, careful, stop or threading.Event(), ears, names or Names())
+    stop = stop or threading.Event()
+    clip = perform(voice, RATE, text, lang, careful, stop, ears, fast or ears, names or Names())
     return voice.made, round(float(clip[0]), 1)
 
 
-def test_nothing_is_checked_without_need():
+def test_nothing_is_recognised_without_need():
     ears = Ears()
-    assert run(ears, careful=False) == (1, 0.1) and ears.calls == 0
+    assert run(ears, "Wirklich?", careful=False) == (1, 0.1) and ears.calls == 0
+
+
+@pytest.mark.parametrize("text", [TEXT, QUOTE, "Ja, und?"])
+def test_careful_clips_and_live_clips_have_their_own_recogniser(text, monkeypatch):
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (clip, []))
+    for careful in (True, False):
+        small, base = Ears(text), Ears(text)
+        run(small, text, careful, fast=base)
+        assert (small.calls, base.calls) == ((1, 0) if careful else (0, 1))
+
+
+def test_live_statements_are_lowered_at_the_recognised_words(monkeypatch):
+    seen = lowered(monkeypatch)
+    run(Ears(), "Er kam. Ja.", careful=False, fast=Ears("Er kam. Ja."))
+    assert seen == [(0.5, 0.9), (1.0, 1.4)]
 
 
 def test_a_good_clip_is_enough():
@@ -169,3 +185,87 @@ def test_names_are_bounded_and_the_least_used_goes():
     names.add("de", "Cleo")
     names.add("de", "dora")
     assert list(names.known) == [("de", "Anna"), ("de", "Cleo")]
+
+
+def lowered(monkeypatch):
+    """The (start, end) that are lowered, and what else happens to the clip, in order."""
+    seen = []
+    monkeypatch.setattr(module, "lower_end", lambda clip, rate, *at: seen.append(at[:2]) or clip)
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (seen.append("act") or clip, []))
+    return seen
+
+
+def test_statements_are_lowered_at_the_recognised_words(monkeypatch):
+    seen = lowered(monkeypatch)
+    text = "Er kam. Kommst du? Ja."
+    run(Ears(text), text)
+    assert seen == [(0.5, 0.9), (2.0, 2.4)]
+
+
+def test_whispered_and_shouted_ends_keep_their_melody(monkeypatch):
+    seen = lowered(monkeypatch)
+    for tag, times in (("flüsterte er", []), ("rief er", []), ("sagte er leise", [(1.0, 1.4)])):
+        text = f'"Ich gehe jetzt.", {tag}?'
+        run(Ears(text), text)
+        assert seen == [*times, "act"]
+        seen.clear()
+
+
+def test_without_recognition_the_pauses_tell_where_sentences_end(monkeypatch):
+    seen = lowered(monkeypatch)
+    sound, pause = np.full(RATE, 0.5, np.float32), np.zeros(RATE // 2, np.float32)
+    clip = np.concatenate([sound, pause, sound, pause, sound, pause])
+    ears = Ears(*[OSError()] * 2)
+    text = "Er kam an. Sie ging weg. Dann war es still."
+    perform(lambda: clip, RATE, text, "de", False, threading.Event(), ears, ears, Names())
+    assert np.ravel(seen) == pytest.approx([0.55, 1.0, 2.05, 2.5, 3.55, 4.0])
+    # No pause near the expected place: the sentence is left alone. A question at the end too.
+    seen.clear()
+    clip = np.concatenate([sound, sound, sound])
+    perform(lambda: clip, RATE, "Er kam an. Wirklich?", "de", False, threading.Event(), ears, ears, Names())
+    assert seen == []
+
+
+def test_a_failing_lowering_is_passed_over(monkeypatch, caplog):
+    def broken(*args):
+        raise ValueError(TEXT)
+
+    monkeypatch.setattr(module, "lower_end", broken)
+    assert run(Ears(TEXT)) == (1, 0.1)
+    assert "ValueError" in caplog.text and "geheime" not in caplog.text
+
+
+def test_stop_ends_between_two_sentences(monkeypatch):
+    stop, seen = threading.Event(), []
+    monkeypatch.setattr(module, "lower_end", lambda clip, *at: stop.set() or seen.append(at) or clip)
+    with pytest.raises(Cancelled):
+        run(Ears("Er kam. Er ging."), "Er kam. Er ging.", stop=stop)
+    assert len(seen) == 1
+
+
+def test_clauses_are_lowered_less_and_after_the_statements(monkeypatch):
+    seen = []
+    monkeypatch.setattr(module, "lower_end", lambda clip, rate, *at: seen.append(at) or clip)
+    text = "Er kam, sah und ging."
+    run(Ears(text), text)
+    assert seen == [
+        (2.0, 2.4, -4.0, -1.5, True),
+        (0.5, 0.9, -1.5, 0.0, True),
+        (1.0, 1.4, -1.5, 0.0, False),
+    ]
+
+
+def test_without_recognition_commas_take_the_pauses_left_over(monkeypatch):
+    seen = lowered(monkeypatch)
+    sound, pause = np.full(RATE, 0.5, np.float32), np.zeros(RATE * 3 // 10, np.float32)
+    long = np.zeros(RATE // 2, np.float32)
+    clip = np.concatenate([sound, pause, sound, long, sound])
+    ears = Ears(*[OSError()] * 2)
+    for text, ends in (
+        ("Er kam an, sah. Dann ging er.", [2.3, 3.8, 1.0]),
+        # No pause left for the comma, and none to go by for the conjunction.
+        ("Er kam an und sah. Dann, ja, ging er.", [2.3, 3.8]),
+    ):
+        perform(lambda: clip, RATE, text, "de", False, threading.Event(), ears, ears, Names())
+        assert [end for _, end in seen] == pytest.approx(ends)
+        seen.clear()

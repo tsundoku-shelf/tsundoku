@@ -201,3 +201,25 @@ def test_pocket_model_name_tells_acting_apart():
 
     on, off = PocketEngine(Config()), PocketEngine(Config(acting=False))
     assert on.model != off.model and on.recogniser and off.recogniser is None
+
+
+def test_pocket_has_a_recogniser_of_its_own_for_live_clips(monkeypatch, caplog):
+    pytest.importorskip("pocket_tts")
+    from tsundoku_voice.engines.pocket import PocketEngine
+    from tsundoku_voice.listen import Recogniser
+
+    engine = PocketEngine(Config())
+    assert (engine.recogniser.repo, engine.recogniser.beam) == ("Systran/faster-whisper-small", 3)
+    assert (engine.fast.repo, engine.fast.beam) == ("Systran/faster-whisper-base", 1)
+    assert PocketEngine(Config(acting=False)).fast is None
+
+    def load(self):
+        if "base" in self.repo:
+            raise OSError("no network")
+        return "small"
+
+    # Both are loaded at start, and one that fails does not keep the other from it.
+    monkeypatch.setattr(Recogniser, "_load", load)
+    engine.prepare()
+    assert engine.recogniser.model == "small" and engine.fast.model is None
+    assert "faster-whisper-base failed (OSError)" in caplog.text

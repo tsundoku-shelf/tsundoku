@@ -8,7 +8,7 @@ from importlib.metadata import version
 import numpy as np
 
 from ..config import Config
-from ..listen import Recogniser
+from ..listen import FAST_REPO, FAST_REVISION, Recogniser
 from ..perform import Names, perform
 from ..spell import spell
 from . import Cancelled, Voice
@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 MAX_LOADED = 2  # language models kept in memory; each takes more than a gigabyte
 
-RECIPE = 3  # raised when the same text sounds different: part of the model name
+RECIPE = 4  # raised when the same text sounds different: part of the model name
 # Pocket splits longer text into parts that are spoken independently, which breaks the melody. Its default of
 # 50 tokens is about 140 German characters; 110 still loses no words.
 MAX_TOKENS = 110
@@ -58,7 +58,8 @@ class PocketEngine:
         self.preload = [lang for lang in cfg.preload if lang in MODELS]
         plain = "" if cfg.acting else "-plain"
         self.model = f"pocket-tts-{version('pocket-tts')}-{cfg.pocket_size}-r{RECIPE}{plain}"
-        self.recogniser = Recogniser() if cfg.acting else None
+        self.recogniser = Recogniser() if cfg.acting else None  # for careful clips
+        self.fast = Recogniser(FAST_REPO, FAST_REVISION, beam=1) if cfg.acting else None  # for all others
         self.names = Names()
         # Language -> (model, {voice -> state}), the least recently used first.
         self.loaded: OrderedDict = OrderedDict()
@@ -75,8 +76,12 @@ class PocketEngine:
         for lang in self.preload[:MAX_LOADED]:
             model, states = self._load(lang)
             self._state(model, states, VOICES[lang][0])
-        if self.recogniser:
-            self.recogniser.load()
+        for ears in (self.fast, self.recogniser):
+            if ears:
+                try:
+                    ears.load()
+                except Exception as e:  # one works without the other; tried again later
+                    log.warning("loading %s failed (%s)", ears.repo, type(e).__name__)
 
     def _load(self, lang: str):
         if lang in self.loaded:
@@ -113,4 +118,5 @@ class PocketEngine:
         if not self.recogniser:
             return generate(), model.sample_rate
         rate = model.sample_rate
-        return perform(generate, rate, spelled, lang, careful, stop, self.recogniser, self.names), rate
+        clip = perform(generate, rate, spelled, lang, careful, stop, self.recogniser, self.fast, self.names)
+        return clip, rate

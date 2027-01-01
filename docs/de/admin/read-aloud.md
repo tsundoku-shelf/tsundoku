@@ -20,7 +20,7 @@ Gemessen auf 4 Kernen eines Xeon mit 2,1 GHz ohne Grafikkarte:
 
 | Modell | Rechenzeit für eine Stunde Audio | Beim Vertonen ganzer Bücher | Arbeitsspeicher |
 |---|---|---|---|
-| Pocket TTS, klein (Standard) | etwa 40 Minuten | etwa 100 Minuten | etwa 2 GB |
+| Pocket TTS, klein (Standard) | etwa 47 Minuten | etwa 100 Minuten | etwa 2 GB |
 | Pocket TTS, groß (`VOICE_POCKET_SIZE: large`) | etwa 2 Stunden | etwa 3 Stunden | etwa 3 bis 4 GB |
 | VoxCPM2 | etwa 9 Stunden, ohne Grafikkarte also unbrauchbar | ebenso | etwa 8 GB Grafikspeicher auf einer Grafikkarte, laut Hersteller |
 
@@ -30,9 +30,10 @@ eigenen Speicher; höchstens zwei sind geladen. Erzeugtes Audio bleibt gespeiche
 nichts. Hören mehrere gleichzeitig, teilen sie sich das eine Modell.
 
 Mit Pocket achtet der Dienst auch auf den Text: Wörtliche Rede mit „flüsterte er“ oder „she shouted“ klingt entsprechend
-(Deutsch und Englisch), lange Pausen werden gekürzt, und beim Vertonen ganzer Bücher werden verstümmelte Abschnitte neu
-erzeugt. Dafür braucht es ein Modell zur Spracherkennung, das etwa 0,6 GB Arbeitsspeicher und zusätzliche Rechenzeit
-kostet. Beides steckt in der Tabelle. Abschalten lässt sich das mit `VOICE_ACTING: "off"`; Einzelheiten stehen in der
+(Deutsch und Englisch), Aussagesätze enden nicht mehr wie Fragen, lange Pausen werden gekürzt, und beim Vertonen ganzer
+Bücher werden verstümmelte Abschnitte neu erzeugt. Dafür braucht es zwei Modelle zur Spracherkennung, etwa 630 MB zum
+Herunterladen, die etwa 0,8 GB Arbeitsspeicher und zusätzliche Rechenzeit kosten. Speicher und Zeit stecken in der
+Tabelle. Abschalten lässt sich das mit `VOICE_ACTING: "off"`; Einzelheiten stehen in der
 [Referenz](../../speech.md#following-the-text-pocket-voice_acting) (auf Englisch).
 
 ## Mit CPU
@@ -100,7 +101,7 @@ volumes:
 ## Erster Start
 
 Die Modelle stecken nicht im Image. Der Dienst lädt sie von Hugging Face in sein Volume: beim kleinen Pocket etwa 220 MB
-je Sprache, beim großen etwa 700 MB, bei VoxCPM2 etwa 5 GB. Pocket lädt außerdem einmalig etwa 480 MB für die
+je Sprache, beim großen etwa 700 MB, bei VoxCPM2 etwa 5 GB. Pocket lädt außerdem einmalig etwa 630 MB für die
 Spracherkennung. Bis das erledigt ist, kann der erste Satz fehlschlagen; versuch es erneut. `docker compose logs voice`
 zeigt, was er gerade tut. Ein Ordner des Hosts statt des Volumes muss für Benutzer 1000 beschreibbar sein.
 

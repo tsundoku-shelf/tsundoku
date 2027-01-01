@@ -20,7 +20,7 @@ Measured on 4 cores of a 2.1 GHz Xeon without a GPU:
 
 | Model | Computing time for one hour of audio | When narrating a whole book | Memory |
 |---|---|---|---|
-| Pocket TTS, small (default) | about 40 minutes | about 100 minutes | about 2 GB |
+| Pocket TTS, small (default) | about 47 minutes | about 100 minutes | about 2 GB |
 | Pocket TTS, large (`VOICE_POCKET_SIZE: large`) | about 2 hours | about 3 hours | about 3 to 4 GB |
 | VoxCPM2 | about 9 hours, so not usable without a GPU | the same | about 8 GB of video memory on a GPU, according to its makers |
 
@@ -30,8 +30,9 @@ most two are loaded. Generated audio is kept, so hearing it again costs nothing.
 share the one model.
 
 With Pocket, the service also follows the text: direct speech tagged "flüsterte er" or "she shouted" sounds like it
-(German and English), long pauses are shortened, and when a whole book is narrated, garbled passages are made again.
-This needs a speech recognition model, which takes about 0.6 GB of memory and computing time. Both are in the table.
+(German and English), statements no longer end like questions, long pauses are shortened, and when a whole book is
+narrated, garbled passages are made again. This needs two speech recognition models, about 630 MB to download, which
+take about 0.8 GB of memory and computing time. Memory and time are in the table.
 To switch it off, set `VOICE_ACTING: "off"`; details are in the
 [reference](../speech.md#following-the-text-pocket-voice_acting).
 
@@ -100,7 +101,7 @@ volumes:
 ## First start
 
 The models are not in the image. The service downloads them from Hugging Face into its volume: about 220 MB per language
-for small Pocket, about 700 MB for large, and about 5 GB for VoxCPM2. Pocket also downloads about 480 MB once for speech
+for small Pocket, about 700 MB for large, and about 5 GB for VoxCPM2. Pocket also downloads about 630 MB once for speech
 recognition. Until that is done, the first sentence may fail; try again. `docker compose logs voice` shows what it is
 doing. A folder of the host instead of the volume has to be writable by user 1000.
 

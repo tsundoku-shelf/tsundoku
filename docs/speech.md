@@ -34,14 +34,15 @@ dash, 0.9 s without punctuation (a heading).
 
 Pocket reads digits, ALL CAPS, Roman numerals and some abbreviations badly, so these are written out first
 (`spell.py`; de, en, fr, es, it, pt, nl). It splits long text into parts that are spoken independently; the limit is
-raised to 110 tokens. The model name ends in a recipe number (`-r3`), raised when the same text sounds different, so
+raised to 110 tokens. The model name ends in a recipe number (`-r4`), raised when the same text sounds different, so
 that cached audio is not used any more. With `VOICE_ACTING=off` it also ends in `-plain`.
 
 ### Following the text (Pocket, `VOICE_ACTING`)
 
-On by default. Speech recognition ([faster-whisper](https://github.com/SYSTRAN/faster-whisper), model `small`, int8, on
-the CPU) listens to what Pocket made. It is loaded at start, is about 480 MB to download and takes about 0.6 GB of
-memory.
+On by default. Speech recognition ([faster-whisper](https://github.com/SYSTRAN/faster-whisper), int8, on the CPU)
+listens to what Pocket made, to find words and check them. Careful clips use the model `small` (beam 3, about 480 MB to
+download), all others `base` (beam 1, about 145 MB), which is several times faster: about 1 s instead of 3.5 s for a
+clip of a few sentences on 4 cores. Both are loaded at start and take about 0.8 GB of memory together.
 
 - **Tags of direct speech** (German and English, `acting.py`): a quote with a speech tag right after it, or before it
   ending in a colon, is whispered ("flüsterte er", "she whispered"), soft ("sagte sie leise", "he said softly") or
@@ -52,10 +53,17 @@ memory.
 - **Garbled clips** are generated again when the request says `careful`: up to three times in total, until all words are
   recognised or the same ones are wrong again. The best one is kept. A capitalised word that is wrong twice in one clip,
   usually a name, is remembered in memory until the restart and no longer counts in later clips.
+- **Statements end low** (all Pocket languages). Pocket often lets the last word of a statement rise like a question.
+  In a sentence that ends in a period, and in a heading, the pitch of that word is made to fall with the vocoder, unless
+  it already does. The same happens, less far, to the word before a comma, semicolon or dash, and before "und", "or" and
+  the like without a comma. The last words of questions, exclamations and trailing off, and whispered or shouted quotes,
+  stay as they are. A word the recogniser did not make out stays too. If recognition fails, sentence ends and commas
+  are found by the pauses, and words before a conjunction without a comma stay.
 - **Pauses** inside a clip are shortened to at most 0.55 s, and 0.28 s between a quote and its tag.
 
-A request only runs the recogniser if it has such a tag or is careful. If the recogniser cannot be loaded or fails, the
-clip is delivered without check and styles, and only the kind of error is logged.
+A request runs a recogniser if it is careful or its text has such a tag or a break as above, so nearly always. A request
+that is not careful gets one generation and no retry. If a model cannot be loaded or fails, the clip is delivered
+without check and quote styles, and only the kind of error is logged; the other model keeps working.
 
 ## Settings of the voice service
 
@@ -64,7 +72,7 @@ clip is delivered without check and styles, and only the kind of error is logged
 | `VOICE_ENGINE` | `pocket` (`voxcpm2` in the CUDA image) | see above |
 | `VOICE_API_KEY` | none | if set, `/v1/*` needs `Authorization: Bearer <key>` |
 | `VOICE_POCKET_SIZE` | `small` | `large` uses the `_24l` models: better, slower |
-| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries or shortened pauses |
+| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries, lowered sentence and clause ends or shortened pauses |
 | `VOICE_PRELOAD` | none | languages (`de,en`) whose Pocket model is loaded at start |
 | `VOICE_QUEUE` | `8` | requests that may wait; more are answered with 503 |
 | `VOICE_DATA_DIR` | `/data` | models (`hf/`) and narrator clips (`voices/`) |

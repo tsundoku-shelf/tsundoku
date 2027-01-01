@@ -1,5 +1,5 @@
-"""Reads a text with a voice the way it asks to be read: garbled clips are made again, quotes are whispered,
-soft or shouted as their speech tags say, and long silences are shortened.
+"""Reads a text with a voice the way it asks to be read: garbled clips are made again, statements and clauses
+end low, quotes are whispered, soft or shouted as their speech tags say, and long silences are shortened.
 """
 
 import logging
@@ -9,8 +9,8 @@ from collections.abc import Callable
 
 import numpy as np
 
-from .acting import directions
-from .effects import act, cap_pauses
+from .acting import Span, boundaries, directions
+from .effects import CLAUSE_END, CLAUSE_KEEP, END, KEEP, act, cap_pauses, lower_end, silences
 from .engines import Cancelled
 from .listen import Match, Recogniser, compare
 
@@ -18,6 +18,15 @@ log = logging.getLogger(__name__)
 
 ATTEMPTS = 3  # generations of a clip that is checked carefully
 NAMES = 2000  # words remembered as beyond the recogniser
+BREAK = 0.25  # seconds: a pause that may be the end of a sentence or clause
+NEAR = 1.0  # seconds between such a pause and where the letters say it should be
+WORD = 0.45  # seconds taken for the last word when nobody recognised it
+# Of lower_end: target, keep, extend.
+LOWERING = {
+    "statement": (END, KEEP, True),
+    "comma": (CLAUSE_END, CLAUSE_KEEP, True),
+    "conjunction": (CLAUSE_END, CLAUSE_KEEP, False),
+}
 _reported: set[str] = set()
 
 
@@ -61,15 +70,75 @@ def _check(stop: threading.Event) -> None:
         raise Cancelled()
 
 
+def _by_pauses(
+    clip: np.ndarray, rate: int, text: str, words: list[tuple[int, int, str]]
+) -> list[tuple[float, float, str]]:
+    """About when the words before sentence ends and commas are spoken, judged by the pauses alone. A
+    conjunction without a comma leaves no pause to go by.
+    """
+    pauses, begin, end = silences(clip, rate, BREAK)
+    total = sum(c.isalnum() for c in text)
+
+    def expected(stop: int) -> float:
+        return begin + (end - begin) * sum(c.isalnum() for c in text[:stop]) / total
+
+    # Sentence ends choose first, each the longest pause near it; commas take what is left between them.
+    at: dict[int, float] = {}  # index of the word -> when its pause begins
+    since = begin
+    for i, (_, stop, kind) in enumerate(words):
+        if kind != "statement":
+            continue
+        if not any(c.isalnum() for c in text[stop:]):
+            at[i] = end
+            continue
+        near = [p for p in pauses if p[0] > since and abs(p[0] - expected(stop)) <= NEAR]
+        if near:
+            at[i], since = max(near, key=lambda p: p[1] - p[0])
+    since = begin
+    for i, (_, stop, kind) in enumerate(words):
+        if kind == "comma":
+            until = min((t for j, t in at.items() if j > i), default=end)
+            near = [p[0] for p in pauses if since < p[0] < until and abs(p[0] - expected(stop)) <= NEAR]
+            if near:
+                at[i] = min(near, key=lambda t: abs(t - expected(stop)))
+        since = at.get(i, since)
+    return [(at[i] - WORD, at[i], words[i][2]) for i in sorted(at)]
+
+
+def _lower_ends(
+    clip: np.ndarray, rate: int, text: str, lang: str, match: Match | None, spans: list[Span],
+    stop: threading.Event,
+) -> np.ndarray:
+    """The clip with statements and clauses ending low; whispered and shouted ones keep their melody."""
+    words = [
+        (a, b, kind) for a, b, kind in boundaries(text, lang)
+        if not any(s.style != "soft" and s.start <= a < s.end for s in spans)
+    ]
+    if not words:
+        return clip
+    if match:
+        times = [(*t, kind) for a, b, kind in words if (t := match.times(a, b))]
+    else:
+        times = _by_pauses(clip, rate, text, words)
+    # Statements first: what comes after cannot change how they turn out.
+    for start, end, kind in sorted(times, key=lambda t: t[2] != "statement"):
+        _check(stop)
+        clip = lower_end(clip, rate, start, end, *LOWERING[kind])
+    return clip
+
+
 def perform(
     generate: Callable[[], np.ndarray], rate: int, text: str, lang: str, careful: bool,
-    stop: threading.Event, recogniser: Recogniser, names: Names,
+    stop: threading.Event, recogniser: Recogniser, fast: Recogniser, names: Names,
 ) -> np.ndarray:
-    """`text` is what the voice reads (spelled out); `generate` makes one clip of it."""
+    """`text` is what the voice reads (spelled out); `generate` makes one clip of it. `recogniser` listens to
+    careful clips, `fast` to those somebody waits for.
+    """
     spans = directions(text, lang)
     clip = generate()
     best: tuple[np.ndarray, Match] | None = None
-    if spans or careful:
+    if careful or spans or boundaries(text, lang):
+        ears = recogniser if careful else fast
         tries: list[tuple[np.ndarray, Match]] = []
         missed: set = set()  # wrong words of any attempt so far
         for attempt in range(ATTEMPTS):
@@ -78,7 +147,7 @@ def perform(
                 clip = generate()
             _check(stop)
             try:
-                match = compare(text, recogniser.words(clip, rate, lang), lang)
+                match = compare(text, ears.words(clip, rate, lang), lang)
             except Exception as e:
                 _report("speech recognition", e)
                 break
@@ -92,9 +161,18 @@ def perform(
             if not careful or not left[-1] or left[-1] in left[:-1]:
                 break
     _check(stop)
-    ends: list[int] = []
+    match = None
     if best:
         clip, match = best
+    try:
+        clip = _lower_ends(clip, rate, text, lang, match, spans, stop)
+    except Cancelled:
+        raise
+    except Exception as e:
+        _report("lowering the end of a sentence or clause", e)
+    _check(stop)
+    ends: list[int] = []
+    if match:
         parts = []
         for span in spans:
             times = match.times(span.start, span.end)

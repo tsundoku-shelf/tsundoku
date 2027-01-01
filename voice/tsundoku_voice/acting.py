@@ -1,4 +1,5 @@
-"""How the text wants direct speech to sound: "flüsterte er" is whispered, "she said softly" is soft.
+"""How the text wants direct speech to sound: "flüsterte er" is whispered, "she said softly" is soft. Also
+where its statements and clauses end.
 
 Offsets refer to normalised text, in which every double quote is `"`. German and English.
 """
@@ -70,6 +71,50 @@ CUES = {
 }
 
 _CLAUSE_END = re.compile(r"[.!?;…]")
+# A word of two letters or more, its period, and what closes after it.
+_PERIOD = re.compile(r"""(?<![^\W\d_])([^\W\d_]{2,})["')\]]*(?<!\.)\.(?!\.)(["')\]]*)""")
+_TITLES = frozenset("Dr Mr Mrs Ms Prof St Mme Mlle Sr Sra Dra Sig Dott Dhr Mevr".split())
+
+
+# A word before a comma, a semicolon or a dash. Not a decimal, and not after "?" or "!".
+_COMMA = re.compile(r"""([^\W_]+)["')\]]*(?:[,;]["')\]]*(?=\s)| [–—](?= ["'(]*[^\W_]))""")
+_CONJUNCTIONS = {
+    lang: re.compile(rf"""([^\W_]+)["')\]]*(?= (?:{words})\s)""")
+    for lang, words in {
+        "de": "und|oder|aber|sondern|denn",
+        "en": "and|or|but",
+        "fr": "et|ou|mais",
+        "es": "y|e|o|u|pero",
+        "it": "e|o|ma",
+        "pt": "e|ou|mas",
+        "nl": "en|of|maar",
+    }.items()
+}
+
+
+def boundaries(text: str, lang: str) -> list[tuple[int, int, str]]:
+    """(start, end, kind) of every word before a break, in the order of the text. The kinds:
+
+    - statement: a sentence ends in a period, or the text without punctuation (a heading); any language
+    - comma: a comma, semicolon or dash follows
+    - conjunction: "und", "or" and the like follow without a comma
+    """
+    found = {}
+    for m in _PERIOD.finditer(text):
+        rest = text[m.end() :]
+        after = rest.lstrip()
+        follows = rest[:1].isspace() and (after[:1].isupper() or after[:1].isdigit() or after[:1] in ('"', "'"))
+        # A quote that closes here ends its sentence, whatever comes next.
+        if m.group(1) not in _TITLES and (not after or '"' in m.group(2) or follows):
+            found[m.span(1)] = "statement"
+    body = text.rstrip(" \t\n\"')]")
+    heading = re.search(r"[^\W_]+$", body)
+    if heading:
+        found[heading.span()] = "statement"
+    for kind, pattern in (("comma", _COMMA), ("conjunction", _CONJUNCTIONS.get(lang))):
+        for m in pattern.finditer(text) if pattern else ():
+            found.setdefault(m.span(1), kind)
+    return sorted((start, end, kind) for (start, end), kind in found.items())
 
 
 def _styles(tag: str, clause: str, cues: dict, lang: str) -> set[str]:
