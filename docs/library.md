@@ -50,6 +50,11 @@ something as read or undoing it takes effect at once. It applies to the shelves 
 and gaps views, author pages and the series page stay complete. The page head of a library and the count link of
 each row on the overview say how many entries are hidden.
 
+## Spine heights
+
+In a series bundle manga and comic volumes are equally tall, the volumes of a book series are staggered. The per-user
+preference `users.even_spines` (`PATCH /api/v1/auth/me {"even_spines": true}`, off by default) makes them equal too.
+
 ## Authors: editing and merging
 
 Authors are global rows (`authors`), linked by `book_authors`, `series_authors` and `series.author_id`. Table

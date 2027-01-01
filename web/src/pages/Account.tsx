@@ -9,6 +9,7 @@ import { Avatar } from '../components/Avatar'
 import { AvatarPicker } from '../components/AvatarPicker'
 import { DevicesIcon, LaptopIcon, LogoutIcon, PasswordIcon, PencilIcon, PhoneIcon, ShieldIcon, TickIcon, UserIcon } from '../components/icons'
 import { LanguagePicker } from '../components/LanguagePicker'
+import { ShelfPrefs } from '../components/ShelfPrefs'
 import { isAndroidApp } from '../pwa/install'
 import { isAndroidViewApp, isLegacyAndroidApp } from '../pwa/userAgent'
 import { appActionUrl } from '../themes/appBar'
@@ -102,6 +103,7 @@ export default function Account({ user, minLength, sso }: { user: User; minLengt
             <>
               <Profile user={user} onPick={() => setPicking(true)} />
               <ThemePicker user={user} />
+              <ShelfPrefs user={user} />
               <LanguagePicker />
             </>
           )}
