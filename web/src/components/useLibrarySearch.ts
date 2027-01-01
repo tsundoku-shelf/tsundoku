@@ -4,8 +4,9 @@ import { useSearchParams } from 'react-router'
 const DEBOUNCE_MS = 200
 
 /** The search text of a library page: kept in the field at once, in the URL (`?q=`, replacing the history entry) and
- * as `q` for the request (trimmed, debounced). Coming back to the page restores the search from the URL. */
-export function useLibrarySearch() {
+ * as `q` for the request (trimmed, debounced). Coming back to the page restores the search from the URL.
+ * `onNewQuery` is told when typing or clearing changed `q`, not when the URL did (first load, Back, a link). */
+export function useLibrarySearch(onNewQuery?: () => void) {
   const [params, setParams] = useSearchParams()
   const urlQ = (params.get('q') ?? '').trim()
   const [text, setText] = useState(params.get('q') ?? '')
@@ -35,6 +36,7 @@ export function useLibrarySearch() {
 
   useEffect(() => {
     if (urlQ === q) return
+    onNewQuery?.()
     setParams(
       (p) => {
         if (q) p.set('q', q)

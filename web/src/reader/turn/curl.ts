@@ -5,6 +5,9 @@
 // (+1 = right of it, -1 = left). The grabbed corner starts at (W, cy) with cy = 0 (top) or H (bottom)
 // and the pointer P moves it. The fold is the perpendicular bisector of the corner and P: the part
 // of the sheet beyond the fold is flipped over (its back shows the next page), the rest stays flat.
+//
+// A single sheet (one page shown, no facing page) turns around the spine and disappears behind the
+// book: its back is cut at the spine, and the shadow and sheen fade out as the fold gets there.
 
 export type Pt = [number, number]
 
@@ -39,7 +42,7 @@ export type CurlFrame = {
   /** Soft shadow the flap casts, and the highlight along the fold: strips rotated onto the fold. */
   castTransform: string
   sheenTransform: string
-  /** 0..1, grows with the lift; scales the shadow and sheen opacity. */
+  /** 0..1, grows with the lift (a single sheet: falls again near the spine); scales the shadow and sheen opacity. */
   amount: number
 }
 
@@ -61,7 +64,7 @@ export function clampPoint(x: number, y: number, s: Pick<CurlSetup, 'W' | 'H' | 
 
 const EMPTY = 'polygon(0 0, 0 0, 0 0)'
 
-export function curlFrame(s: CurlSetup, px: number, py: number, cover = false): CurlFrame {
+export function curlFrame(s: CurlSetup, px: number, py: number, cover = false, single = false): CurlFrame {
   const { sg, W, H, X0, T, cy } = s
   const S = (q: Pt): Pt => [X0 + sg * q[0], T + q[1]]
   const Sinv = (z: Pt): Pt => [sg * (z[0] - X0), z[1] - T]
@@ -74,14 +77,14 @@ export function curlFrame(s: CurlSetup, px: number, py: number, cover = false): 
     const t = 2 * side(q)
     return [q[0] - t * nx, q[1] - t * ny]
   }
-  // Sutherland-Hodgman against the fold line.
-  const clip = (poly: Pt[], keepPositive: boolean): Pt[] => {
+  // Sutherland-Hodgman against one line: keeps the part where `dist` is not negative.
+  const clip = (poly: Pt[], dist: (q: Pt) => number): Pt[] => {
     const out: Pt[] = []
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i]
       const b = poly[(i + 1) % poly.length]
-      const sa = keepPositive ? side(a) : -side(a)
-      const sb = keepPositive ? side(b) : -side(b)
+      const sa = dist(a)
+      const sb = dist(b)
       if (sa >= 0) out.push(a)
       if (sa >= 0 !== sb >= 0) {
         const t = sa / (sa - sb)
@@ -91,8 +94,8 @@ export function curlFrame(s: CurlSetup, px: number, py: number, cover = false): 
     return out
   }
   const rect: Pt[] = [[0, 0], [W, 0], [W, H], [0, H]]
-  const flap = clip(rect, true) // lifted part, beyond the fold
-  const flat = clip(rect, false) // stays on the page
+  const flap = clip(rect, side) // lifted part, beyond the fold
+  const flat = clip(rect, (q) => -side(q)) // stays on the page
   const poly = (pts: Pt[]) =>
     pts.length < 3
       ? EMPTY
@@ -123,6 +126,9 @@ export function curlFrame(s: CurlSetup, px: number, py: number, cover = false): 
   const g0 = G([0, 0])
   const g1 = G([1, 0])
   const g2 = G([0, 1])
+  const back = flap.map(reflect)
+  // 1 while the fold is well away from the spine of a single sheet, 0 once it has reached it.
+  const nearSpine = single ? Math.max(0, Math.min(1, mid[0] / (0.2 * W))) : 1
   const midS = S(mid)
   const nS: Pt = [sg * nx, ny]
   const strip = (dir: Pt) => {
@@ -132,12 +138,12 @@ export function curlFrame(s: CurlSetup, px: number, py: number, cover = false): 
   return {
     frontClip: poly(flat),
     revealClip: poly(flap),
-    backClip: poly(flap.map(reflect)),
+    backClip: poly(single ? clip(back, (q) => q[0]) : back),
     fromClip: fromPath ? `path('${fromPath}')` : EMPTY,
     backMatrix: `matrix(${[g1[0] - g0[0], g1[1] - g0[1], g2[0] - g0[0], g2[1] - g0[1], g0[0], g0[1]].map((x) => x.toFixed(5)).join(', ')})`,
     castTransform: strip(nS),
     sheenTransform: strip([-nS[0], -nS[1]]),
-    amount: Math.min(1, len / 160),
+    amount: Math.min(1, len / 160) * nearSpine,
   }
 }
 

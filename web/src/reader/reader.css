@@ -104,6 +104,9 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 .curl { position: absolute; inset: 0; pointer-events: none; }
 .curl-layer { position: absolute; inset: 0; transform-origin: 0 0; will-change: clip-path, transform; }
 .curl-face { position: absolute; overflow: hidden; background: var(--rd-page); }
+/* The back of a single sheet shows its page through the paper, mirrored and without marks. */
+.curl-through { position: absolute; inset: 0; opacity: 0.1; transform: scaleX(-1); }
+.curl-through :is(.mk-corner, .mk-fit) { display: none; }
 .curl-spine { position: absolute; top: 0; bottom: 0; width: 12%; pointer-events: none; }
 .curl-spine.left { left: 0; background: linear-gradient(90deg, rgb(40 30 20 / 0.12), transparent); }
 .curl-spine.right { right: 0; background: linear-gradient(270deg, rgb(40 30 20 / 0.12), transparent); }
@@ -339,8 +342,9 @@ html.reader-open, html.reader-open body { overflow: hidden; overscroll-behavior:
 [data-mode='dark'] .cspread-phone, .reader[data-dark='true'] .cspread-phone { box-shadow: 0 10px 40px rgb(0 0 0 / 0.6); }
 [data-theme='tusche'] .cspread-phone { box-shadow: none; }
 .cspread-phone::after { border: 0; border-top: var(--spread-border); border-bottom: var(--spread-border); }
-.cspread-phone .cpage-img { bottom: 0; }
-.cspread-phone .cpage-num { bottom: 1.8%; height: auto; line-height: 1; font: 10px Inter, var(--font); color: #8a8a8a; }
+/* The curl faces of the comic and PDF readers (.turn-phone) lay out their page like the resting one. */
+.cspread-phone .cpage-img, .turn-phone .curl-face .cpage-img { bottom: 0; }
+.cspread-phone .cpage-num, .turn-phone .curl-face .cpage-num { bottom: 1.8%; height: auto; line-height: 1; font: 10px Inter, var(--font); color: #8a8a8a; }
 .cspread-art { box-shadow: none; clip-path: none; background: transparent; }
 .cspread-art::after { display: none; }
 .cspread-art .cpage { background: transparent; }

@@ -14,6 +14,13 @@ export const LockIcon = ({ open = false }: { open?: boolean }) => (
     <path d={open ? 'M8 11V8a4 4 0 0 1 7.5-2' : 'M8 11V8a4 4 0 0 1 8 0v3'} />
   </Icon>
 )
+export const EyeIcon = ({ off = false }: { off?: boolean }) => (
+  <Icon size={18}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {off && <path d="M4 4l16 16" />}
+  </Icon>
+)
 export const ResetIcon = () => (
   <Icon size={18}>
     <path d="M3 12a9 9 0 1 0 3-6.7" />

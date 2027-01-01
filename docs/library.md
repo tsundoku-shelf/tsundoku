@@ -26,15 +26,29 @@ row), and follows the user to other devices. Choosing a field resets the directi
   `{ "total", "sort", "order", "items" }` with the effective sort and order. A missing or unknown `sort`
   means `title`; a missing or unknown `order` means the field's default direction.
 - `GET /api/v1/library-sort` returns the saved choices of the current user:
-  `{ "<scope>": { "sort": "...", "order": "..." } }`. The scope is a library id or `all`.
-- `PUT /api/v1/library-sort/{scope}` with `{ "sort", "order" }` saves a choice (`order` may be left out for the
-  default). The scope must be `all` or a library the user can see.
+  `{ "<scope>": { "sort": "...", "order": "...", "hide_read": false } }`. The scope is a library id or `all`.
+- `PUT /api/v1/library-sort/{scope}` with `{ "sort", "order", "hide_read" }` saves a choice (`order` may be left out for the
+  default; without `hide_read` the saved value is kept, and a new choice starts with `false`). The scope must be `all` or a library the user can see.
 - `DELETE /api/v1/library-sort/{scope}` resets the scope to the default.
 
 All of them are open to every signed-in role; the changing requests need the CSRF header like other
 requests. The extra sort values are loaded with one query per field and library, respecting what the
 user may see (library assignment, age limit).
 
+
+## Hiding read books
+
+An eye button next to the sort control hides what the signed-in user has read. It is off by default and saved
+like the sort: per library, plus once for the overview page.
+
+Hidden are standalone volumes that are read, one-shot series whose volume is read, and series whose volumes at
+hand are all read. Partly read series stay, and so do series without volumes. "Read" means a progress of 99.9 %
+or more. A hidden series comes back when an unread volume arrives.
+
+The filter runs in the web app over the loaded list (the items endpoint always returns everything), so marking
+something as read or undoing it takes effect at once. It applies to the shelves only: search results, the authors
+and gaps views, author pages and the series page stay complete. The page head of a library and the count link of
+each row on the overview say how many entries are hidden.
 
 ## Authors: editing and merging
 
