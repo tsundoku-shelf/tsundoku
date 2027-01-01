@@ -19,11 +19,22 @@ Installiert öffnet sich Tsundoku in einem eigenen Fenster ohne Browserleisten, 
 ## Bücher offline speichern
 
 - **Auf der Bandseite** wählst du **Offline speichern** neben **Lesen**. Während des Ladens siehst du den Fortschritt, und **Download abbrechen** stoppt ihn. Ist er fertig, heißt der Knopf **Auf dem Gerät**; damit kannst du das Buch wieder **Vom Gerät entfernen**. Hat sich die Datei auf dem Server inzwischen geändert, bietet der Knopf **Offline-Kopie aktualisieren** an.
-- **Auf der Serienseite** lädt **Ungelesene Bände offline speichern** jeden Band, den du noch nicht fertig gelesen hast. Die Serie zeigt einen gemeinsamen Fortschritt und danach **Ungelesene Bände auf dem Gerät**.
+- **Auf der Serienseite** lädt **Ungelesene Bände offline speichern** jeden Band, den du noch nicht fertig gelesen hast. Die Serie zeigt einen gemeinsamen Fortschritt und danach **Ungelesene Bände auf dem Gerät**. Damit ist auch das automatische Laden neuer Bände der Serie an, siehe unten.
 
 Die Downloads laufen nacheinander. Ist das Gerät voll, stoppt der Download mit der Meldung „Nicht genug Speicherplatz auf diesem Gerät.“
 
 Du kannst EPUB-, MOBI-, AZW3-, PDF-, CBZ-, CBR- und CB7-Dateien speichern. Comic-Bände können groß sein, prüfe also deinen Speicher.
+
+### Neue Bände offline speichern
+
+Im **⋯**-Menü einer Serie zeigt **Neue Bände offline speichern** einen Haken, wenn es für dieses Gerät an ist. **Ungelesene Bände offline speichern** schaltet es ebenfalls ein. Schaltest du es allein ein, zählen nur Bände, die danach dazukommen. Zum Ausschalten wählst du es noch einmal oder unter **Auf diesem Gerät** **Nicht mehr laden**. Gespeicherte Bücher bleiben. Brichst du einen laufenden Download der Serie ab, bleibt es an. Mit **Neue Bände automatisch laden** auf der Serienseite hat das nichts zu tun: Das holt neue Bände auf den Server.
+
+Nie von selbst geladen werden: Bände, die du entfernt hast (von Hand oder durch **Gelesene Bücher automatisch entfernen**), abgebrochene Downloads und Bände, die schon gelesen sind, wenn Tsundoku sie zum ersten Mal sieht. Auch Vertonungen werden nicht mitgeladen.
+
+- **Nur solange die App geöffnet** und online ist. Tsundoku schaut beim Start nach, wenn du zur App zurückkehrst und ab und zu, während sie sichtbar ist. Ist sie geschlossen, wird nichts geladen, denn iPhones, die Android-App und Firefox lassen Web-Apps das nicht.
+- **WLAN**: Bei mobilen Daten oder Datensparen warten neue Bände. **Auch über mobile Daten** unter **Auf diesem Gerät** ändert das. Wo der Browser die Art der Verbindung nicht verrät (iPhone, Firefox und die meisten Computer), wird über jede Verbindung geladen.
+- **Voller Speicher**: Ein Band, der nicht passt, wird nicht begonnen und wartet, bis Platz ist. Ein fehlgeschlagener Download wird frühestens einen Tag später erneut versucht, höchstens dreimal.
+- **Abmelden** schaltet es für alle Serien aus.
 
 ### Offline anhören
 
@@ -38,9 +49,10 @@ Im Reader wählst du wie gewohnt **Vorlesen**. Um den Platz wieder freizugeben u
 - Die gespeicherten Bücher mit Cover, Größe und Fortschritt und einem Knopf, um jedes zu entfernen, oder **Alle entfernen**.
 - **Speicher**: wie viel Platz die gespeicherten Bücher belegen und wie viel dein Browser zur Verfügung hat.
 - **Synchronisierung**: ob alles synchronisiert ist oder wie viele Fortschritte noch auf das Senden warten, mit **Jetzt synchronisieren**.
+- **Neue Bände offline speichern**: die Serien, für die das gilt, mit der letzten Prüfung oder dem Grund, warum etwas wartet.
 - **Gelesene Bücher automatisch entfernen**: ein Schalter für dieses Gerät, anfangs aus.
 
-Ist der Schalter an, wird ein gespeichertes Buch vom Gerät entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät beendet hast. Markierst du ein gespeichertes Buch auf diesem Gerät selbst als gelesen, fragt eine Meldung am unteren Rand, ob es auch hier entfernt werden soll; bis du antwortest, bleibt es. Ein gespeichertes Vorlesen wird mit entfernt. Auf dem Server wird nichts gelöscht. Entfernt wird, während das Gerät online ist, und neue ungelesene Bände werden nicht von selbst heruntergeladen. Sind beim Einschalten schon gespeicherte Bücher gelesen, fragt Tsundoku, ob es sie jetzt entfernen oder behalten soll. Ein Buch, das du behältst oder erst nach dem Lesen speicherst, bleibt, bis du es noch einmal fertig liest.
+Ist der Schalter an, wird ein gespeichertes Buch vom Gerät entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät beendet hast. Markierst du ein gespeichertes Buch auf diesem Gerät selbst als gelesen, fragt eine Meldung am unteren Rand, ob es auch hier entfernt werden soll; bis du antwortest, bleibt es. Ein gespeichertes Vorlesen wird mit entfernt. Auf dem Server wird nichts gelöscht. Entfernt wird, während das Gerät online ist. Neue Bände werden nur bei den Serien von selbst geladen, bei denen du das eingeschaltet hast. Sind beim Einschalten schon gespeicherte Bücher gelesen, fragt Tsundoku, ob es sie jetzt entfernen oder behalten soll. Ein Buch, das du behältst oder erst nach dem Lesen speicherst, bleibt, bis du es noch einmal fertig liest.
 
 ## Was offline funktioniert
 

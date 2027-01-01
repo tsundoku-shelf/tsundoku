@@ -6,6 +6,9 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { api, ApiError } from '../api/client'
 import type { Book, Series } from '../api/books'
 import { atLeast, useAuth } from '../auth'
+import { syncFollows } from '../offline/follow'
+import { useOffline } from '../offline/store'
+import { engineFor } from '../reader/settings'
 import { ActionMenu, MenuConfirm } from '../components/ActionMenu'
 import { useMarkSeriesRead } from '../components/readState'
 import { toggleProps, useQuickRead } from '../components/quickRead'
@@ -62,11 +65,27 @@ function shelfItems(books: Book[], vs: VolumesStatus | undefined): ShelfItem[] {
   return list.map((e) => e.item)
 }
 
+/** Downloads at once when the page of a followed series shows a volume that was not seen yet. */
+function useFollowCheck(seriesId: number, userId: number | undefined, books: Book[] | undefined) {
+  const { follows, books: saved, jobs } = useOffline()
+  const followed = follows?.find((f) => f.seriesId === seriesId && f.userId === userId)
+  const fresh = followed && saved ? (books ?? []).filter((b) => !followed.known.includes(b.id) && !jobs[b.id] && !saved.some((s) => s.bookId === b.id) && (b.progress?.percent ?? 0) < 0.999 && engineFor(b.format) !== 'unsupported').map((b) => b.id).join(',') : ''
+  // Each volume only once: one that is held back or taken by another tab must not ask again and again.
+  const asked = useRef(new Set<string>())
+  useEffect(() => {
+    const added = fresh.split(',').filter((id) => id && !asked.current.has(id))
+    if (added.length === 0 || userId === undefined || !navigator.onLine) return
+    added.forEach((id) => asked.current.add(id))
+    void syncFollows(userId)
+  }, [fresh, userId])
+}
+
 /** A series as shelves of volumes standing frontal, each with its number. */
 export default function SeriesPage() {
   const { t, i18n } = useTranslation()
   const id = Number(useParams().id)
-  const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
+  const user = useAuth().data?.user
+  const canEdit = atLeast(user?.role, 'librarian')
   const [editing, setEditing] = useState<{ type: 'series' | 'book'; id: number; title: string } | null>(null)
   const [editVolumes, setEditVolumes] = useState(false)
   const qc = useQueryClient()
@@ -96,6 +115,7 @@ export default function SeriesPage() {
     queryFn: () => api<{ series: Series; books: Book[] }>('GET', `/series/${id}`),
     refetchInterval: moving ? 5_000 : false,
   })
+  useFollowCheck(id, user?.id, q.data?.books)
   const [view, setView] = useSeriesView()
   const scan = useSeriesScan(id)
   const box = useRef<HTMLDivElement>(null)
@@ -224,7 +244,7 @@ export default function SeriesPage() {
     <>
       {(hasBooks || shelfStatus.mark || canEdit) && (
         <ActionMenu label={t('actions.moreActions')}>
-          {hasBooks && <SeriesOffline books={books} menu />}
+          {hasBooks && <SeriesOffline series={series} books={books} />}
           {readAllItem}
           {shelfStatus.mark}
           {canEdit && (

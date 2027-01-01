@@ -50,7 +50,7 @@ export default function App() {
   useEffect(() => {
     if (user) void rememberUser(user)
   }, [user])
-  useProgressSync(!!user)
+  useProgressSync(user?.id ?? null)
 
   // No connection at start (the server cannot be reached, as opposed to refusing): with downloaded
   // books of the last signed-in user the app opens as a small offline shell instead of an error.

@@ -2678,6 +2678,23 @@
     "downloads": "Downloads",
     "removeAll": "Remove all",
     "removeAllAsk": "Remove all saved books from this device?",
+    "removeAllAskFollows": "Remove all saved books from this device? New volumes of the series listed below will still be saved.",
+    "follow": {
+      "label": "Save new volumes offline",
+      "hint": "New unread volumes of these series are saved on this device while the app is open and online.",
+      "mobile": "Also over mobile data",
+      "anyConnection": "This browser does not tell whether the device is on Wi-Fi, so new volumes are downloaded over any connection.",
+      "wifi_one": "{{count}} new volume is waiting for Wi-Fi",
+      "wifi_other": "{{count}} new volumes are waiting for Wi-Fi",
+      "room_one": "{{count}} new volume is waiting for free space",
+      "room_other": "{{count}} new volumes are waiting for free space",
+      "failed_one": "{{count}} volume could not be downloaded",
+      "failed_other": "{{count}} volumes could not be downloaded",
+      "checked": "Last checked: {{date}}",
+      "never": "Not checked yet",
+      "stop": "Stop downloading",
+      "stopSeries": "Stop downloading new volumes of {{title}}"
+    },
     "removeRead": {
       "label": "Remove read books automatically",
       "hint": "Applies to this device only. A book is removed once you have finished and closed it, also on another device. If you mark it as read here yourself, Tsundoku asks first. It stays on the server. If you save a book you have already read, it stays until you finish it again.",
