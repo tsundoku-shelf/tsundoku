@@ -128,9 +128,9 @@ const MAX_PAGE = 720
 /** The theme's stage, shadow and dot raster for the reader's own dark flag when it differs from the app's colour mode. */
 function autoDesk(ink: boolean, dark: boolean): Record<string, string> {
   if (!ink) return { '--stage': dark ? '#121110' : '#e7e1d4', '--spread-shadow': dark ? '0 18px 50px rgb(0 0 0 / 0.6)' : '10px 14px 30px rgb(0 0 0 / 0.16)' }
-  const c = dark ? '#f4f1ea' : '#111111'
+  const c = dark ? 'var(--rd-ink-dark)' : 'var(--rd-ink-light)'
   return {
-    '--stage': dark ? '#000000' : '#f4f1ea',
+    '--stage': dark ? 'var(--rd-stage-dark)' : 'var(--rd-stage-light)',
     '--spread-shadow': `8px 8px 0 ${c}`,
     '--spread-border': `3px solid ${c}`,
     backgroundImage: `radial-gradient(color-mix(in srgb, ${c} 18%, transparent) 1.2px, transparent 1.4px)`,
@@ -279,7 +279,8 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
   const { open: openTarget } = notes
   const noting = notes.target !== null
   useEffect(() => ctl.setMarks(marks.bookmarks, marks.notes), [ctl, marks.bookmarks, marks.notes])
-  const markInk = ink ? '#ff6a2b' : dark ? '#e0827a' : '#8f2a2a'
+  // The highlight is an SVG attribute, which takes no var(): read the theme's signal colour.
+  const markInk = ink ? getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() : dark ? '#e0827a' : '#8f2a2a'
   useEffect(() => ctl.setMarkColor(markInk), [ctl, markInk])
   const openNotes = useCallback((ids: string[], anchor?: Box) => openTarget({ type: 'open', ids, anchor }), [openTarget])
   const openNotesAt = (ids: string[], x: number, y: number) => openNotes(ids, { left: x, right: x, top: y - 10, bottom: y + 10 })

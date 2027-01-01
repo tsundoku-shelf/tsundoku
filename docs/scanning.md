@@ -55,7 +55,7 @@ what it had written stays, so the retry only does the rest.
   ([requests](requests.md#creating-a-series-from-the-search)). A file only counts as deleted when its folder
   no longer lists it. A file that is listed but cannot be read, and everything below a folder that cannot be
   opened, stays in the database with its reading progress, and the log names it (some mounts, such as Docker
-  Desktop bind mounts, now and then fail to read a file that is there).
+  Desktop bind mounts, can list a file and still refuse access to it, sometimes until the container is restarted).
 - **Unreadable files** (corrupt, DRM-protected) are still listed, with `scan_error` set.
 - **Missing folders:** if the library folder is missing, or empty while the database still has
   books for it, the scan is aborted without changing anything. An unmounted drive therefore does not

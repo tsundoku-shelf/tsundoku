@@ -476,7 +476,11 @@
   },
   "themes": {
     "papier": "Papier",
-    "tusche": "Tusche"
+    "tusche": "Tusche",
+    "colours": "Farben",
+    "blackWhite": "Schwarz-Weiß",
+    "dots": "Farbtupfer",
+    "woodcut": "Holzschnitt"
   },
   "search": {
     "label": "Suchen",

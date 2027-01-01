@@ -41,8 +41,8 @@
 /* The hinge: a soft groove a little inside the spine edge. */
 .bk-book::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: var(--spread-border);
   background: linear-gradient(90deg, rgb(0 0 0 / 0.3) 0, rgb(0 0 0 / 0.08) 7px, rgb(255 255 255 / 0.16) 11px, rgb(0 0 0 / 0.2) 13px, rgb(0 0 0 / 0.08) 16px, transparent 34px); }
-[data-theme='tusche'] .bk-book { border-radius: 0; --cover-line: #111111; }
-[data-theme='tusche'][data-mode='dark'] .bk-book { --cover-line: #f4f1ea; }
+[data-theme='tusche'] .bk-book { border-radius: 0; --cover-line: var(--rd-ink-light); }
+[data-theme='tusche'][data-mode='dark'] .bk-book { --cover-line: var(--rd-ink-dark); }
 [data-theme='tusche'] .bk-book::after { background: linear-gradient(90deg, transparent 0 14px, var(--cover-line) 14px 16px, transparent 16px); }
 .bk-back-cover .bk-host { visibility: hidden; }
 .bk-back-cover .bk-book { box-shadow: none; }

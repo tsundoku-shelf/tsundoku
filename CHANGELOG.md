@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Two colour variants for the Ink theme: **Colour dots** (book spines, series pictures and author portraits in colour) and **Woodcut** (indigo lines, warm paper, a wooden shelf board). Black and white stays the default. Choose them under **Account → Appearance** or in the avatar menu. See [Getting started](https://tsundoku-shelf.github.io/tsundoku/user/getting-started/#theme-and-colour-mode).
 - Equally tall books: under **My account**, in the new **Shelf** card, you can show all volumes of a book series at the same height on the shelves. It is off by default and saved on your account. Manga and comics are always equally tall. Migration 0048. See [Your account](https://tsundoku-shelf.github.io/tsundoku/user/account/#shelf).
 - Hide read books: an eye button next to the sort control takes finished books and series off the shelves. It is saved per user, for each library and for the overview. Search, authors and series pages still show everything. Migration 0047. See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#hiding-read-books).
 - Read aloud: EPUB, MOBI and AZW3 books can be read to you, with `R` or the loudspeaker button. The spoken sentence is highlighted and the pages turn by themselves. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#read-aloud).
@@ -21,7 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- A library scan no longer removes a book, and its reading progress with it, when the file is there but cannot be read for a moment, as happens on Docker Desktop bind mounts. The log names the files. See [Scanning](https://github.com/tsundoku-shelf/tsundoku/blob/main/docs/scanning.md).
+- A library scan no longer removes a book, and its reading progress with it, when the file is there but cannot be opened, as can happen on Docker Desktop bind mounts. **Check for new volumes** says so when it finds such files, and the log names them. See [Scanning](https://github.com/tsundoku-shelf/tsundoku/blob/main/docs/scanning.md).
+- **On this device** shows the title, series and volume of books that are still downloading, waiting or failed, instead of only a number.
 - The page curl with a single page looks like a page now: the turned sheet disappears behind the spine instead of landing beside the book, and in comics and PDFs turning back pulls the previous page out from the spine, with the page showing faintly through the back of the sheet. Pages also no longer jump on phones.
 - **Update offline copy** on the page of a book did nothing; it now replaces the saved copy.
 - On a phone, the display settings of the book reader now slide over the page. Before, opening them squeezed the text into the space above and laid it out again.

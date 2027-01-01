@@ -1,0 +1,69 @@
+/* Colour variants of the theme "tusche". data-theme stays "tusche", so all of its rules apply; data-palette
+   only swaps tokens. Imported after tusche.css: a light block here has the specificity of tusche's dark block
+   and wins over it, so every dark block below must set again whatever its light block sets and differs in dark. */
+
+/* "dots": paper, lines and header stay; spines, series pictures and portraits in colour. */
+[data-theme='tusche'][data-palette='dots'] {
+  --spine-1-bg: #111111; --spine-1-fg: #f4f1ea;
+  --spine-2-bg: #2f62d9; --spine-2-fg: #ffffff;
+  --spine-3-bg: #ff6a2b; --spine-3-fg: #111111;
+  --spine-4-bg: #ffc93c; --spine-4-fg: #111111;
+  --spine-5-bg: #1b8370; --spine-5-fg: #ffffff;
+  --spine-6-bg: #ffffff; --spine-6-fg: #111111;
+  --spine-7-bg: #d0314e; --spine-7-fg: #ffffff;
+  --spine-8-bg: #8fc1e8; --spine-8-fg: #111111;
+  --spine-pic-filter: contrast(1.08) saturate(1.1);
+  --hero-pic-filter: contrast(1.08) saturate(1.1);
+  --hero-veil: none;
+  --mono-img-filter: none; --mono-img-dots: none; --mono-img-blend: normal;
+  --tr-read-filter: none;
+  --spine-alt: 0;
+  --spine-col-bg: initial; --spine-col-fg: initial; --spine-tint-display: initial; --spine-tint-line: initial; --spine-col-pt: 8px; --spine-title-fg: initial;
+}
+[data-theme='tusche'][data-palette='dots'][data-mode='dark'],
+[data-mode='dark'] [data-theme='tusche'][data-palette='dots'] {
+  --spine-1-bg: #f4f1ea; --spine-1-fg: #111111; --spine-6-bg: #2a2a2a; --spine-6-fg: #f4f1ea;
+}
+
+/* "woodcut": indigo lines instead of black, warm paper, wooden board, muted colours. */
+[data-theme='tusche'][data-palette='woodcut'] {
+  --ink: #1f2d4d; --paper: #f7efdc; --fg: #1a2540; --muted: #3e4a66; --link: #1f4a86; --border: #1f2d4d; --focus: #1f2d4d;
+  --bg: #f3e8d0; --surface: #fcf6e8; --surface-2: #e5d5b3;
+  --pattern: radial-gradient(#e4d3ae 1.2px, transparent 1.4px);
+  --accent: #e0694b; --on-accent: #1a1420; --pill-bg: #e8a93a;
+  --header-bg: #1f2d4d; --header-fg: #f7efdc; --header-accent: #ef7a5a; --header-focus: #ef7a5a;
+  --header-ctrl-border: 2px solid #f7efdc; --avatar-border: 2px solid #f7efdc;
+  --nav-fg: #f7efdc; --nav-active-bg: #f7efdc; --nav-active-fg: #1f2d4d; --menu-hover-bg: #cfe0d4;
+  --label-bg: #3a715b; --label-fg: #ffffff; --badge-bg: #1f2d4d; --badge-fg: #f7efdc;
+  --ui-sel-bg: #e8a93a; --ui-chip-accent-bg: #e8a93a; --tag-new-bg: #e8a93a; --account-banner-warn-bg: #e8a93a;
+  --spine-1-bg: #27477c; --spine-1-fg: #f7efdc;
+  --spine-2-bg: #b8452f; --spine-2-fg: #ffffff;
+  --spine-3-bg: #3a715b; --spine-3-fg: #ffffff;
+  --spine-4-bg: #e0a53a; --spine-4-fg: #1a1420;
+  --spine-5-bg: #6d4672; --spine-5-fg: #ffffff;
+  --spine-6-bg: #8fb7c4; --spine-6-fg: #1a2540;
+  --spine-7-bg: #d8896a; --spine-7-fg: #1a1420;
+  --spine-8-bg: #fcf6e8; --spine-8-fg: #1a2540;
+  --spine-alt: 0;
+  --spine-col-bg: initial; --spine-col-fg: initial; --spine-tint-display: initial; --spine-tint-line: initial; --spine-col-pt: 8px; --spine-title-fg: initial;
+  --spine-pic-filter: saturate(0.95) sepia(0.12); --hero-pic-filter: saturate(0.95) sepia(0.12); --hero-veil: none;
+  --mono-img-filter: none; --mono-img-dots: none; --mono-img-blend: normal; --tr-read-filter: none; --mono-offset: #e8a93a;
+  --board-h: 16px;
+  --board: linear-gradient(#1f2d4d 0 2px, #c98f55 2px 8px, #a86f3b 8px 14px, #1f2d4d 14px);
+  --board-shadow: 0 6px 0 rgb(31 45 77 / 0.2);
+  --track: #e5d5b3; --auth-scene-pattern: radial-gradient(#dcc99f 1.6px, transparent 1.8px);
+  /* The reader picks ink and stage by its own dark flag, so both states are set here. */
+  --rd-ink-light: #1f2d4d; --rd-ink-dark: #efe2c4; --rd-stage-light: #f3e8d0; --rd-stage-dark: #0f1420;
+}
+[data-theme='tusche'][data-palette='woodcut'][data-mode='dark'],
+[data-mode='dark'] [data-theme='tusche'][data-palette='woodcut'] {
+  --bg: #161c2b; --surface: #1f2739; --surface-2: #2e384f; --muted: #c6c3b6; --link: #e8c07a;
+  --ink: #efe2c4; --paper: #161c2b; --fg: #f2e8d2; --border: #efe2c4; --focus: #efe2c4; --input-bg: #121724;
+  --pattern: radial-gradient(#242d42 1.2px, transparent 1.4px);
+  --accent: #ef7a5a; --header-bg: #0f1420; --header-border: 2px solid #efe2c4; --chip-bg: #121724; --seg-bg: #121724;
+  --nav-active-bg: #ef7a5a; --nav-active-fg: #1a1420;
+  --menu-hover-bg: #2e384f; --badge-bg: #efe2c4; --badge-fg: #161c2b;
+  --spine-8-fg: #1a2540;
+  --board: linear-gradient(#efe2c4 0 2px, #8a5f38 2px 8px, #6b4727 8px 14px, #efe2c4 14px); --board-shadow: 0 6px 0 rgb(239 226 196 / 0.14);
+  --track: #2e384f; --auth-scene-bg: #1f2739; --auth-scene-pattern: radial-gradient(#323d57 1.6px, transparent 1.8px);
+}

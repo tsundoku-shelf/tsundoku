@@ -436,7 +436,7 @@ ol.codes li { padding: 0.2rem 0; }
 .change-btn:hover:not(:disabled) { background: #f1ece2; }
 .change-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .change-btn svg { width: 15px; height: 15px; }
-[data-theme='tusche'] .change-btn { color: #111111; background: var(--accent); border: 2px solid #111111; border-radius: 0; box-shadow: 2px 2px 0 #111111; }
+[data-theme='tusche'] .change-btn { color: var(--on-accent); background: var(--accent); border: 2px solid var(--rd-ink-light); border-radius: 0; box-shadow: 2px 2px 0 var(--rd-ink-light); }
 [data-theme='tusche'] .change-btn:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
 .change-menu { position: fixed; z-index: 100; display: grid; gap: 2px; box-sizing: border-box; padding: 6px; background: var(--menu-bg); color: var(--menu-fg); border: var(--menu-border); border-radius: var(--ui-radius); box-shadow: var(--menu-shadow); text-align: left; }
 .change-menu :focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }

@@ -77,7 +77,7 @@
 .mk-pin > span { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 26px; height: 26px; box-sizing: border-box; padding: 0 5px; border-radius: 8px; background: rgb(251 250 247 / 0.9); color: #8f2a2a; box-shadow: 0 1px 4px rgb(0 0 0 / 0.28); font-size: 12px; transition: transform 0.15s ease; }
 .mk-pin b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .mk-pin:hover > span { transform: scale(1.08); }
-[data-theme='tusche'] .mk-pin > span { border-radius: 0; background: #ffffff; color: #111111; box-shadow: 0 0 0 2px #111111; }
+[data-theme='tusche'] .mk-pin > span { border-radius: 0; background: #ffffff; color: var(--rd-ink-light); box-shadow: 0 0 0 2px var(--rd-ink-light); }
 /* On the paper of a text book the marker is only a small drawing in the margin. */
 .bk .mk-pin > span { background: none; box-shadow: none; color: var(--mk-color); }
 [data-theme='tusche'] .bk .mk-pin > span { color: var(--mk-color); }

@@ -11,9 +11,10 @@ import { AndroidAppSheet } from '../pwa/AndroidAppSheet'
 import { installable, offersAndroidApp, promptInstall, useInstall } from '../pwa/install'
 import { InstallSheet } from '../pwa/InstallSheet'
 import { themes } from '../themes'
+import { baseTheme, dataAttrs, normalizeTheme, variantsOf } from '../themes/variants'
 import { Avatar } from './Avatar'
 import { ColorModeControl } from './ColorModeControl'
-import { ConvertIcon, DictionaryIcon, DownloadIcon, LibrariesIcon, LogoutIcon, OfflineIcon, PhoneIcon, TagIcon, UserIcon, UsersIcon } from './icons'
+import { ConvertIcon, DictionaryIcon, DownloadIcon, LibrariesIcon, LogoutIcon, OfflineIcon, PhoneIcon, TagIcon, TickIcon, UserIcon, UsersIcon } from './icons'
 import './accountmenu.css'
 import { useBackClose } from './useBackClose'
 
@@ -39,7 +40,9 @@ export function AccountMenu({ user }: { user: User }) {
   const panel = useRef<HTMLDivElement>(null)
   useBackClose(open, () => setOpen(false))
   const name = user.display_name || user.username
-  const theme = themes.some((th) => th.id === user.theme) ? user.theme : themes[0].id
+  const theme = normalizeTheme(user.theme)
+  const base = baseTheme(theme)
+  const colours = variantsOf(theme)
   const admin = user.role === 'admin'
 
   const items = () => [...(panel.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
@@ -169,16 +172,43 @@ export function AccountMenu({ user }: { user: User }) {
                   key={th.id}
                   type="button"
                   role="menuitemradio"
-                  aria-checked={theme === th.id}
+                  aria-checked={base === th.id}
                   tabIndex={-1}
-                  className={theme === th.id ? 'am-opt on' : 'am-opt'}
-                  onClick={() => theme !== th.id && setTheme.mutate(th.id)}
+                  className={base === th.id ? 'am-opt on' : 'am-opt'}
+                  onClick={() => base !== th.id && setTheme.mutate(th.id)}
                 >
-                  <span className="am-swatch" data-theme={th.id} aria-hidden="true" />
+                  <span className="am-swatch" data-theme={th.id} data-palette={base === th.id ? dataAttrs(theme).palette : undefined} aria-hidden="true" />
                   {t(th.labelKey)}
                 </button>
               ))}
             </div>
+            {colours.length > 0 && (
+              <div className="am-seg am-colours" role="group" aria-label={t('themes.colours')}>
+                {colours.map((v) => {
+                  const a = dataAttrs(v.id)
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={theme === v.id}
+                      tabIndex={-1}
+                      className={theme === v.id ? 'am-opt on' : 'am-opt'}
+                      onClick={() => theme !== v.id && setTheme.mutate(v.id)}
+                    >
+                      <span className="am-spines" data-theme={a.theme} data-palette={a.palette} aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <span className="am-colour-name">{t(v.labelKey)}</span>
+                      {theme === v.id && <TickIcon size={13} />}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             <div className="am-label" id="am-colormode">
               {t('colorMode.label')}
             </div>
