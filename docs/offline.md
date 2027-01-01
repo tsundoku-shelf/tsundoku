@@ -26,7 +26,8 @@ over HTTPS and set `TSUNDOKU_PUBLIC_URL`.
   **On this device** with a button to remove the book from the device again. If the file on the server
   changed since (its size), the button offers **Update offline copy**.
 - **Series page**: **Save unread volumes offline** downloads every volume that is not finished yet, with
-  one overall progress.
+  one overall progress, and follows the series. **Save new volumes offline** in the same menu switches
+  following on and off by itself. See [New volumes of a series](#new-volumes-of-a-series).
 - **On this device** (`/offline`, in the account menu): the saved books with cover, size and progress, remove
   one or all, the storage used (and the browser's estimate of what is available), and the sync state.
 
@@ -75,6 +76,37 @@ its passages up in the cache itself (`web/src/reader/book/speech/stored.ts`). Ev
   the setting is turned on, at start and when the browser goes online (after the queues were sent), and at most
   once a minute when the app returns to the foreground.
 
+### New volumes of a series
+
+A device can follow a series: unread volumes added to it later are downloaded without being asked for, while the
+app is open and online. The records are in the `follows` store of IndexedDB (per series: user, title, dealt-with
+volumes, failures, why something waits, time of the last check); the logic is in `web/src/offline/follow.ts`.
+
+- **Start**: **Save unread volumes offline** follows the series and downloads what is missing.
+  **Save new volumes offline** alone only takes volumes added from then on.
+- **Dealt with**: these are never downloaded by themselves (again): what existed when following began (unless
+  wanted right then), everything downloaded once, every cancelled download and volumes first seen already read.
+  So a volume removed by hand or by "remove read books" does not come back, even if marked unread later. A
+  download that was not finished (the app was closed) is still wanted and starts again.
+- **When**: at start, when the browser goes online, when the app returns to the foreground if the last check is
+  five minutes old, every 15 minutes while visible, and when the page of a followed series shows a volume not seen
+  yet. Queued positions and marks are sent first, then read books are removed, then the series are asked for.
+- **Server**: `GET /api/v1/series/{id}` without cache. A 404 from the API ends following (the series is gone or
+  not visible any more); saved books stay. A 401 stops the run, other errors are tried again next time.
+- **Wi-Fi**: automatic downloads wait while `navigator.connection` reports `cellular` (or data saving, if it does not tell the type), unless
+  **Also over mobile data** is on (`localStorage`, `tsundoku.offline.followMobile`). Browsers without the
+  connection type (Safari, Firefox, most desktop browsers) cannot tell, so there they load over any connection.
+  Downloads started by hand are not affected.
+- **Space**: a volume is only started if 1.2 times its size fits into 90 % of the free space the browser
+  estimates. After a full device nothing is started automatically for a day, or until the free space has grown by
+  the size of that volume.
+- **Failures**: a failed volume is tried again a day later at the earliest, three attempts in total. Lost
+  connections do not count.
+- **Two tabs**: a download holds the Web Lock `tsundoku-download-{id}`, so only one tab loads a book.
+- Narration is not downloaded. Signing out forgets all follows.
+- **Limit**: nothing happens while the app is closed. iOS Safari, the WebView of the Android app and Firefox have
+  no periodic background sync; only an installed Chrome would, and that is not used.
+
 ### Starting without a connection
 
 When the app starts and the server cannot be reached (or the browser is offline), and the device holds books of
@@ -84,7 +116,7 @@ appears.
 
 ### Privacy
 
-Signing out deletes all saved books, the index, unsent reading positions and unsent bookmarks and notes from
+Signing out deletes all saved books, the index, the followed series, unsent reading positions and unsent bookmarks and notes from
 the device. The same happens
 when a different user signs in on the device. Do not rely on offline copies on a shared device without signing out.
 

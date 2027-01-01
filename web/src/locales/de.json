@@ -2671,6 +2671,23 @@
     "downloads": "Downloads",
     "removeAll": "Alle entfernen",
     "removeAllAsk": "Alle gespeicherten Bücher von diesem Gerät entfernen?",
+    "removeAllAskFollows": "Alle gespeicherten Bücher von diesem Gerät entfernen? Neue Bände der unten aufgeführten Serien werden weiterhin gespeichert.",
+    "follow": {
+      "label": "Neue Bände offline speichern",
+      "hint": "Neue ungelesene Bände dieser Serien werden auf dieses Gerät geladen, solange die App geöffnet und online ist.",
+      "mobile": "Auch über mobile Daten",
+      "anyConnection": "Dieser Browser verrät nicht, ob das Gerät im WLAN ist. Neue Bände werden deshalb über jede Verbindung geladen.",
+      "wifi_one": "{{count}} neuer Band wartet auf WLAN",
+      "wifi_other": "{{count}} neue Bände warten auf WLAN",
+      "room_one": "{{count}} neuer Band wartet auf freien Speicherplatz",
+      "room_other": "{{count}} neue Bände warten auf freien Speicherplatz",
+      "failed_one": "{{count}} Band ließ sich nicht laden",
+      "failed_other": "{{count}} Bände ließen sich nicht laden",
+      "checked": "Zuletzt geprüft: {{date}}",
+      "never": "Noch nicht geprüft",
+      "stop": "Nicht mehr laden",
+      "stopSeries": "Neue Bände von {{title}} nicht mehr laden"
+    },
     "removeRead": {
       "label": "Gelesene Bücher automatisch entfernen",
       "hint": "Gilt nur für dieses Gerät. Ein Buch wird entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät liest oder als gelesen markierst. Auf dem Server bleibt es. Speicherst du ein schon gelesenes Buch, bleibt es, bis du es noch einmal fertig liest.",

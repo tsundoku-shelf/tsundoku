@@ -8,7 +8,8 @@ import { useFailureText } from '../components/useFailureText'
 import { Cover } from '../components/shelf/Cover'
 import { volumeNumber } from '../components/shelf/entries'
 import { readCachedProgress } from '../offline/cache'
-import type { OfflineBook } from '../offline/idb'
+import { setFollowMobile, unfollow, useConnectionKnown, useFollowMobile } from '../offline/follow'
+import type { Follow, OfflineBook } from '../offline/idb'
 import { queuedProgress, flushProgress } from '../offline/progressQueue'
 import { findRead, setRemoveRead, turnOnRemoveRead, useRemoveRead } from '../offline/removeRead'
 import { cancelDownload, removeAllOffline, removeOfflineBook, retryDownload, storageEstimate, useOffline } from '../offline/store'
@@ -105,6 +106,54 @@ function RemoveReadSetting() {
   )
 }
 
+/** The followed series, with why new volumes are waiting, and whether mobile data may be used. */
+function FollowedSeries({ follows, shell }: { follows: Follow[]; shell: boolean }) {
+  const { t, i18n } = useTranslation()
+  const mobile = useFollowMobile()
+  const known = useConnectionKnown()
+  const id = useId()
+  const status = ({ hold, checkedAt }: Follow) => {
+    if (hold) return t(`offline.follow.${hold.reason}`, { count: hold.count })
+    if (!checkedAt) return t('offline.follow.never')
+    return t('offline.follow.checked', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(checkedAt)) })
+  }
+  return (
+    <section className="card offline-follows" aria-labelledby={`${id}-title`}>
+      <div className="offline-auto-text">
+        <strong id={`${id}-title`}>{t('offline.follow.label')}</strong>
+        <span className="muted small">{t('offline.follow.hint')}</span>
+      </div>
+      {known ? (
+        <div className="offline-follow-setting">
+          <span id={`${id}-mobile`}>{t('offline.follow.mobile')}</span>
+          <button type="button" className="switch" role="switch" aria-checked={mobile} aria-labelledby={`${id}-mobile`} onClick={() => setFollowMobile(!mobile)} />
+        </div>
+      ) : (
+        <span className="muted small">{t('offline.follow.anyConnection')}</span>
+      )}
+      <ul className="offline-follow-list">
+        {follows.map((f) => (
+          <li key={f.seriesId}>
+            <div className="offline-auto-text">
+              {shell ? (
+                <span className="offline-title">{f.title}</span>
+              ) : (
+                <Link to={`/series/${f.seriesId}`} className="offline-title">
+                  {f.title}
+                </Link>
+              )}
+              <span className="muted small">{status(f)}</span>
+            </div>
+            <button type="button" className="btn" aria-label={t('offline.follow.stopSeries', { title: f.title })} onClick={() => void unfollow(f.seriesId)}>
+              {t('offline.follow.stop')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** "On this device": the books saved for offline reading, the storage they use and the sync state. */
 export default function Offline() {
   const { t, i18n } = useTranslation()
@@ -113,7 +162,7 @@ export default function Offline() {
   // Without an auth state the app runs as the offline shell, where there is no home to go back to.
   const shell = !useAuth().data
   const failure = useFailureText()
-  const { books, jobs, pending } = useOffline()
+  const { books, jobs, pending, follows } = useOffline()
   const [percents, setPercents] = useState<Record<number, number>>({})
   const [estimate, setEstimate] = useState<{ usage: number; quota: number } | null>(null)
   const [syncing, setSyncing] = useState(false)
@@ -160,7 +209,7 @@ export default function Offline() {
         </div>
         {list.length > 0 && (
           <div className="page-actions pair">
-            <ConfirmButton label={t('offline.removeAll')} question={t('offline.removeAllAsk')} onConfirm={() => void removeAllOffline()} />
+            <ConfirmButton label={t('offline.removeAll')} question={t(follows?.length ? 'offline.removeAllAskFollows' : 'offline.removeAllAsk')} onConfirm={() => void removeAllOffline()} />
           </div>
         )}
       </div>
@@ -195,6 +244,8 @@ export default function Offline() {
         </div>
         <RemoveReadSetting />
       </section>
+
+      {follows && follows.length > 0 && <FollowedSeries follows={follows} shell={shell} />}
 
       {running.length > 0 && (
         <ul className="offline-list" aria-label={t('offline.downloads')}>

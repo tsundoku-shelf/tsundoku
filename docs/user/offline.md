@@ -19,11 +19,22 @@ Installed, Tsundoku opens in its own window without browser bars, and the app ic
 ## Save books for offline reading
 
 - **On a volume page**, choose **Save offline** next to **Read**. It shows the progress while downloading, and **Cancel download** stops it. When it is done the button reads **On this device**; use it to **Remove from this device** again. If the file on the server changed in the meantime, the button offers **Update offline copy**.
-- **On a series page**, choose **Save unread volumes offline** to download every volume you have not finished. The series shows one overall progress, and then **Unread volumes on this device**.
+- **On a series page**, choose **Save unread volumes offline** to download every volume you have not finished. The series shows one overall progress, and then **Unread volumes on this device**. This also turns on downloading new volumes of the series, see below.
 
 Downloads run one after another. If the device runs out of space, the download stops with the message "Not enough storage space on this device."
 
 You can save EPUB, MOBI, AZW3, PDF, CBZ, CBR and CB7 files. Comic volumes can be large, so check your space.
+
+### New volumes download by themselves
+
+In the **⋯** menu of a series, **Save new volumes offline** shows a check mark when it is on for this device. **Save unread volumes offline** turns it on as well. Turned on by itself, it only takes volumes added from then on. To turn it off, choose it again, or **Stop downloading** under **On this device**. Saved books stay. Cancelling a running download of the series does not turn it off. It is separate from **Fetch new volumes automatically** on the series page, which gets new volumes onto the server.
+
+Never downloaded by itself: volumes you removed (by hand or with **Remove read books automatically**), downloads you cancelled, and volumes that are already read when Tsundoku first sees them. Narrations are not downloaded either.
+
+- **Only while the app is open** and online. Tsundoku looks when it starts, when you return to it and now and then while it is visible. Nothing is downloaded while it is closed, because iPhones, the Android app and Firefox do not let web apps do that.
+- **Wi-Fi**: by default new volumes wait on mobile data or with data saving. **Also over mobile data** under **On this device** changes that. Where the browser does not tell what kind of connection it is (iPhone, Firefox and most computers), they load over any connection.
+- **Full storage**: a volume that does not fit is not started and waits until there is room. A failed download is tried again a day later, at most three times.
+- **Signing out** turns it off for all series.
 
 ### Listen offline
 
@@ -38,9 +49,10 @@ Open the account menu and choose **On this device**. There you find:
 - The saved books with cover, size and progress, and a button to remove each one, or **Remove all**.
 - **Storage**: how much space the saved books use and how much your browser has available.
 - **Synchronisation**: whether everything is synchronised, or how many reading positions still wait to be sent, with **Synchronise now**.
+- **Save new volumes offline**: the series this applies to, with the last check or why something is waiting.
 - **Remove read books automatically**: a switch for this device, off by default.
 
-With the switch on, a saved book is removed from the device once you have finished and closed it, also if you finished it on another device or marked it as read. A saved narration is removed with it. Nothing is deleted on the server. Removing happens while the device is online, and new unread volumes are not downloaded by themselves. If some saved books are already read when you turn the switch on, Tsundoku asks whether to remove them now or keep them. A book you keep, or save after you have read it, stays until you read it to the end again.
+With the switch on, a saved book is removed from the device once you have finished and closed it, also if you finished it on another device or marked it as read. A saved narration is removed with it. Nothing is deleted on the server. Removing happens while the device is online. New volumes are only downloaded by themselves for series where you turned that on. If some saved books are already read when you turn the switch on, Tsundoku asks whether to remove them now or keep them. A book you keep, or save after you have read it, stays until you read it to the end again.
 
 ## What works offline
 

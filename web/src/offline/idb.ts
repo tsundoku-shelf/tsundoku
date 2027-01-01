@@ -1,7 +1,8 @@
-// A tiny IndexedDB wrapper: one database with three stores.
+// A tiny IndexedDB wrapper: one database with four stores.
 //  - books: the index of downloaded books (what the "On this device" page lists)
 //  - queue: reading positions that could not be sent yet (the latest one per book)
 //  - marks: changes of bookmarks and notes that could not be sent yet (the latest one per mark)
+//  - follows: series whose new volumes are downloaded by themselves (follow.ts)
 import type { QueuedMark } from '../reader/marks/mark'
 
 export type OfflineBook = {
@@ -29,7 +30,20 @@ export type QueuedProgress = { bookId: number; locator: string; percent: number;
 
 export type { QueuedMark }
 
-type StoreName = 'books' | 'queue' | 'marks'
+export type Follow = {
+  seriesId: number
+  userId: number
+  title: string
+  /** Volumes that are dealt with and never downloaded by themselves (again). */
+  known: number[]
+  /** Failed automatic downloads by book ID; `free` is the space left after a full disk. */
+  problems: Record<number, { n: number; at: string; quota?: boolean; free?: number | null }>
+  /** Why new volumes are not downloading, as of the last check. */
+  hold?: { reason: 'wifi' | 'room' | 'failed'; count: number }
+  checkedAt?: string
+}
+
+type StoreName = 'books' | 'queue' | 'marks' | 'follows'
 
 /** How long to wait for another tab with the old database version. */
 const BLOCKED_WAIT = 3000
@@ -38,10 +52,10 @@ let db: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   db ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('tsundoku-offline', 2)
+    const req = indexedDB.open('tsundoku-offline', 3)
     let gaveUp = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    // Only what is missing: version 1 had books and queue, and their contents stay.
+    // Only what is missing: the contents of older stores stay.
     req.onupgradeneeded = () => {
       const d = req.result
       const create = (name: StoreName, keyPath: string) => {
@@ -50,6 +64,7 @@ function open(): Promise<IDBDatabase> {
       create('books', 'bookId')
       create('queue', 'bookId')
       create('marks', 'id')
+      create('follows', 'seriesId')
     }
     // A tab of an older version keeps the database open: fail instead of waiting for ever.
     req.onblocked = () => {
@@ -94,7 +109,7 @@ async function run<T>(store: StoreName, mode: IDBTransactionMode, fn: (s: IDBObj
 export const idb = {
   all: <T>(store: StoreName) => run<T[]>(store, 'readonly', (s) => s.getAll()),
   get: <T>(store: StoreName, key: number | string) => run<T | undefined>(store, 'readonly', (s) => s.get(key)),
-  put: (store: StoreName, value: OfflineBook | QueuedProgress | QueuedMark) => run(store, 'readwrite', (s) => s.put(value)),
+  put: (store: StoreName, value: OfflineBook | QueuedProgress | QueuedMark | Follow) => run(store, 'readwrite', (s) => s.put(value)),
   del: (store: StoreName, key: number | string) => run(store, 'readwrite', (s) => s.delete(key)),
   /** Reads and writes one entry in one transaction; `fn` returns the new value, undefined to delete it. */
   update: <T>(store: StoreName, key: number | string, fn: (old: T | undefined) => T | undefined) =>

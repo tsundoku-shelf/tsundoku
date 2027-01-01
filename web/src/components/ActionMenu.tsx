@@ -7,13 +7,14 @@ import { useBackClose } from './useBackClose'
 
 const OpenContext = createContext(false)
 
-const ITEMS = '[role="menuitem"]:not([aria-disabled="true"]):not(:disabled)'
+const ROLES = '[role="menuitem"], [role="menuitemcheckbox"]'
+const ITEMS = `:is(${ROLES}):not([aria-disabled="true"]):not(:disabled)`
 
 /**
  * A "⋯" button with a popover menu for the rare actions of a header. The panel is rendered in the body (the header
  * clips its content) and placed next to the button: below it, or above when there is no room, and kept on screen.
  * It stays mounted while closed (hidden), so sheets opened by an item survive the menu closing.
- * Items are `role="menuitem"` elements; choosing one closes the menu unless it has `data-keep`.
+ * Items are `role="menuitem"` or `"menuitemcheckbox"` elements; choosing one closes the menu unless it has `data-keep`.
  */
 export function ActionMenu({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -87,7 +88,7 @@ export function ActionMenu({ label, children }: { label: string; children: React
   }
 
   const onPanelClick = (e: MouseEvent) => {
-    const item = (e.target as Element).closest('[role="menuitem"]')
+    const item = (e.target as Element).closest(ROLES)
     if (item && !item.closest('[data-keep]')) setOpen(false)
   }
 

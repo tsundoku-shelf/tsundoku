@@ -24,6 +24,14 @@ span.btn.offline-saved.static { padding: 0 16px; gap: 8px; pointer-events: none;
 .offline-auto-text { display: grid; gap: 4px; min-width: 0; }
 .offline-auto-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .offline-auto-ask span { flex: 1 0 100%; font-weight: 600; }
+.card.offline-follows { display: grid; gap: 14px; padding: 20px 24px; }
+.offline-follow-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.offline-follow-setting .switch { flex: none; }
+.offline-follow-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.offline-follow-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-top: var(--ui-line); }
+.offline-follow-list li:last-child { padding-bottom: 0; }
+.offline-follow-list .offline-auto-text { flex: 1 1 220px; }
+.offline-follow-list a.offline-title { color: inherit; }
 .offline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .offline-item {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 16px; min-width: 0;
@@ -51,6 +59,7 @@ span.btn.offline-saved.static { padding: 0 16px; gap: 8px; pointer-events: none;
   .card.offline-status { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
   /* The card's own gap already separates it. */
   .offline-auto { margin-top: 0; }
+  .card.offline-follows { padding: 16px; }
   .offline-item { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 12px; }
   .offline-item:not(:has(.offline-thumb)) { grid-template-columns: minmax(0, 1fr); }
   .offline-actions { grid-column: 1 / -1; }
