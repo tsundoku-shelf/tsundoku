@@ -29,27 +29,38 @@ once: a reference clip is generated from the description with a fixed seed, kept
 `/data/voices/`, and passed as the reference for every clip.
 
 Audio is mono MP3 with 80 kbit/s (Pocket, 24 kHz) or 96 kbit/s (VoxCPM2, 48 kHz). The irregular silence around a clip
-is replaced by about 40 ms before it and a pause by how its text ends: 0.6 s after a sentence, 0.2 s after a comma or
-dash, 0.9 s without punctuation (a heading).
+is replaced by about 40 ms before it and a pause by how its text ends: 0.8 s after a sentence, 0.6 s after an
+ellipsis, 0.5 s after a semicolon, 0.45 s after a dash, 0.4 s after a colon, 0.3 s after a comma, 0.9 s without
+punctuation (a heading). This goes for every engine.
 
 Pocket reads digits, ALL CAPS, Roman numerals and some abbreviations badly, so these are written out first
 (`spell.py`; de, en, fr, es, it, pt, nl). It splits long text into parts that are spoken independently; the limit is
-raised to 110 tokens. The model name ends in a recipe number (`-r4`), raised when the same text sounds different, so
+raised to 110 tokens. The model name ends in a recipe number (`-r5`), raised when the same text sounds different, so
 that cached audio is not used any more. With `VOICE_ACTING=off` it also ends in `-plain`.
 
 ### Following the text (Pocket, `VOICE_ACTING`)
 
-On by default. Speech recognition ([faster-whisper](https://github.com/SYSTRAN/faster-whisper), int8, on the CPU)
-listens to what Pocket made, to find words and check them. Careful clips use the model `small` (beam 3, about 480 MB to
-download), all others `base` (beam 1, about 145 MB), which is several times faster: about 1 s instead of 3.5 s for a
-clip of a few sentences on 4 cores. Both are loaded at start and take about 0.8 GB of memory together.
+On by default. Everything below needs to know when each word is spoken.
+
+**Times of words** come from Pocket itself (`align.py`). One attention head of the model follows the text while it
+speaks, within about 0.1 s where a word ends: layer 14, head 10 in the large models, layer 3, head 10 in the small
+German and layer 2, head 0 in the small English one. Its scores over the text tokens are recorded for every 80 ms frame
+(only while a clip is generated), and the most likely path through the tokens that never goes back gives the words their
+times, in a few milliseconds. The other small models have no such head. There, and whenever the words of the prompt are
+not those of the text or the path is unlikely, speech recognition finds the times.
+
+**Speech recognition** ([faster-whisper](https://github.com/SYSTRAN/faster-whisper), int8, on the CPU) checks careful
+clips with the model `small` (beam 3, about 480 MB to download). Other clips need it only without times from Pocket;
+they use `base` (beam 1, about 145 MB), which is several times faster: about 1 s instead of 3.5 s for a clip of a few
+sentences on 4 cores. `small` is loaded at start; `base` too if the small models are used and a language to preload has
+no head (or none is named), else when first needed. Both take about 0.8 GB of memory together.
 
 - **Tags of direct speech** (German and English, `acting.py`): a quote with a speech tag right after it, or before it
   ending in a colon, is whispered ("flüsterte er", "she whispered"), soft ("sagte sie leise", "he said softly") or
-  louder and brighter ("rief sie", "he shouted"). The recogniser finds when the quote is spoken, and only that part is
-  changed with the [WORLD vocoder](https://github.com/JeremyCCHsu/Python-Wrapper-for-World-Vocoder) (`effects.py`). A
-  quote of which too little is recognised stays as it is, as does everything when the passage holds only one of the two
-  quotation marks.
+  louder and brighter ("rief sie", "he shouted"). Only that part is changed, keeping its length, with the
+  [WORLD vocoder](https://github.com/JeremyCCHsu/Python-Wrapper-for-World-Vocoder) (`effects.py`). Without times from
+  Pocket a quote of which too little is recognised stays as it is, as does everything when the passage holds only one of
+  the two quotation marks.
 - **Garbled clips** are generated again when the request says `careful`: up to three times in total, until all words are
   recognised or the same ones are wrong again. The best one is kept. A capitalised word that is wrong twice in one clip,
   usually a name, is remembered in memory until the restart and no longer counts in later clips.
@@ -57,13 +68,39 @@ clip of a few sentences on 4 cores. Both are loaded at start and take about 0.8 
   In a sentence that ends in a period, and in a heading, the pitch of that word is made to fall with the vocoder, unless
   it already does. The same happens, less far, to the word before a comma, semicolon or dash, and before "und", "or" and
   the like without a comma. The last words of questions, exclamations and trailing off, and whispered or shouted quotes,
-  stay as they are. A word the recogniser did not make out stays too. If recognition fails, sentence ends and commas
-  are found by the pauses, and words before a conjunction without a comma stay.
-- **Pauses** inside a clip are shortened to at most 0.55 s, and 0.28 s between a quote and its tag.
+  stay as they are. A word without a time stays too. Without any times, sentence ends and commas are found by the
+  pauses, and words before a conjunction without a comma stay.
+- **Pauses** follow fixed rules (below).
 
-A request runs a recogniser if it is careful or its text has such a tag or a break as above, so nearly always. A request
-that is not careful gets one generation and no retry. If a model cannot be loaded or fails, the clip is delivered
-without check and quote styles, and only the kind of error is logged; the other model keeps working.
+A careful request always runs the recogniser; any other only without times from Pocket, if its text has such a tag or a
+break. A request that is not careful gets one generation and no retry. If a model cannot be loaded or fails, the clip is
+delivered without what needed it, and only the kind of error is logged.
+
+### Pauses
+
+Pocket pauses as it likes, and hardly at all at dashes and semicolons. So the silence at each break is set to a fixed
+length, like an audiobook reader's (`pauses.py`): the same text gets the same pauses.
+
+| Break | Silence |
+|---|---|
+| end of a sentence (`.` `!` `?` before a capital, a number or a quotation mark; not "Dr." or "3,5") | 0.8 s |
+| ellipsis | 0.6 s |
+| semicolon | 0.5 s |
+| dash (" – ", " - " between words, "word—word") | 0.45 s |
+| an aside of at most three words between two dashes, on each side | 0.3 s |
+| colon | 0.4 s |
+| quote and its speech tag | 0.28 s |
+| comma with at least 20 letters since the last pause, 15 until the next of the breaks above, and at least three words after it up to the next comma or such break | 0.3 s |
+| "und", "oder", "aber", "sondern", "denn" (and the like in the other languages) without a comma, with at least 45 letters since the last pause and 20 until the next break above | 0.2 s |
+| any other comma | at most 0.15 s |
+| anywhere else | at most 0.3 s |
+
+The numbers are constants at the top of `pauses.py`. The spot is the longest silence (below 3 % of the loudest 10 ms, at
+least 0.12 s; a shorter one may be a "t" inside a word) near the end of the word before. Without one it is the quietest
+10 ms from 0.04 s before to 0.08 s after that end, the nearer the better: farther off lies inside or after a short next
+word. Where that is louder than 35 % of the speech (60 % at the breaks above the commas), the voice ran on and the clip
+stays as it is. Without any times, only the breaks above the commas are set, at the silences that are about where the
+letters say.
 
 ## Settings of the voice service
 
@@ -72,7 +109,7 @@ without check and quote styles, and only the kind of error is logged; the other 
 | `VOICE_ENGINE` | `pocket` (`voxcpm2` in the CUDA image) | see above |
 | `VOICE_API_KEY` | none | if set, `/v1/*` needs `Authorization: Bearer <key>` |
 | `VOICE_POCKET_SIZE` | `small` | `large` uses the `_24l` models: better, slower |
-| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries, lowered sentence and clause ends or shortened pauses |
+| `VOICE_ACTING` | `on` | `off`: Pocket does not follow the text: no speech recognition, styles, retries, lowered sentence and clause ends or pauses by rules |
 | `VOICE_PRELOAD` | none | languages (`de,en`) whose Pocket model is loaded at start |
 | `VOICE_QUEUE` | `8` | requests that may wait; more are answered with 503 |
 | `VOICE_DATA_DIR` | `/data` | models (`hf/`) and narrator clips (`voices/`) |

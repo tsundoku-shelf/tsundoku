@@ -7,6 +7,7 @@ from importlib.metadata import version
 
 import numpy as np
 
+from ..align import Recording, head_of
 from ..config import Config
 from ..listen import FAST_REPO, FAST_REVISION, Recogniser
 from ..perform import Names, perform
@@ -17,7 +18,7 @@ log = logging.getLogger(__name__)
 
 MAX_LOADED = 2  # language models kept in memory; each takes more than a gigabyte
 
-RECIPE = 4  # raised when the same text sounds different: part of the model name
+RECIPE = 5  # raised when the same text sounds different: part of the model name
 # Pocket splits longer text into parts that are spoken independently, which breaks the melody. Its default of
 # 50 tokens is about 140 German characters; 110 still loses no words.
 MAX_TOKENS = 110
@@ -59,7 +60,8 @@ class PocketEngine:
         plain = "" if cfg.acting else "-plain"
         self.model = f"pocket-tts-{version('pocket-tts')}-{cfg.pocket_size}-r{RECIPE}{plain}"
         self.recogniser = Recogniser() if cfg.acting else None  # for careful clips
-        self.fast = Recogniser(FAST_REPO, FAST_REVISION, beam=1) if cfg.acting else None  # for all others
+        # For others whose words the model gives no times for.
+        self.fast = Recogniser(FAST_REPO, FAST_REVISION, beam=1) if cfg.acting else None
         self.names = Names()
         # Language -> (model, {voice -> state}), the least recently used first.
         self.loaded: OrderedDict = OrderedDict()
@@ -76,7 +78,9 @@ class PocketEngine:
         for lang in self.preload[:MAX_LOADED]:
             model, states = self._load(lang)
             self._state(model, states, VOICES[lang][0])
-        for ears in (self.fast, self.recogniser):
+        # Without a language to preload any may come.
+        deaf = any(not head_of(lang, self.large) for lang in self.preload or MODELS)
+        for ears in (self.fast if deaf else None, self.recogniser):
             if ears:
                 try:
                     ears.load()
@@ -109,14 +113,24 @@ class PocketEngine:
         state = self._state(model, states, voice)
         spelled = spell(text, lang)
 
-        def generate() -> np.ndarray:
+        def read() -> np.ndarray:
             chunks = list(model.generate_audio_stream(state, spelled, max_tokens=MAX_TOKENS, stop=stop))
             if stop.is_set():
                 raise Cancelled()
             return np.concatenate([c.numpy() for c in chunks])
 
         if not self.recogniser:
-            return generate(), model.sample_rate
+            return read(), model.sample_rate
         rate = model.sample_rate
+        head = head_of(lang, self.large)
+
+        def generate() -> tuple:
+            """A clip and, where the model can tell, the times of its words."""
+            if not head:
+                return read(), None
+            with Recording(model, head) as heard:
+                clip = read()
+            return clip, heard.align(spelled, len(clip), rate)
+
         clip = perform(generate, rate, spelled, lang, careful, stop, self.recogniser, self.fast, self.names)
         return clip, rate

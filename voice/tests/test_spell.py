@@ -143,13 +143,15 @@ def clip(before=0.5, sound=1.0, after=0.3):
 @pytest.mark.parametrize(
     "text, tail",
     [
-        ("Er ging.", 0.6),
-        ('"Wirklich?"', 0.6),
-        ("(Nein!)", 0.6),
+        ("Er ging.", 0.8),
+        ('"Wirklich?"', 0.8),
+        ("(Nein!)", 0.8),
         ("Und dann…", 0.6),
-        ("Er ging,", 0.2),
-        ("Er ging —", 0.2),
-        ("so:", 0.2),
+        ("Und dann...", 0.6),
+        ("Er ging,", 0.3),
+        ("Er ging;", 0.5),
+        ("Er ging —", 0.45),
+        ("so:", 0.4),
         ("Kapitel 12", 0.9),
     ],
 )
@@ -167,4 +169,10 @@ def test_even_pauses_keeps_soft_sounds_and_survives_silence():
     assert np.count_nonzero(even_pauses(soft, RATE, "a.") == np.float32(0.02)) >= 50
     assert len(even_pauses(np.zeros(0), RATE, "a.")) == 0
     assert not even_pauses(np.zeros(100), RATE, "a.").any()
-    assert len(even_pauses(clip(0, 0.005, 0), RATE, "a.")) == 5 + 600
+    assert len(even_pauses(clip(0, 0.005, 0), RATE, "a.")) == 5 + 800
+
+
+def test_a_hyphen_between_words_is_a_dash():
+    assert spell("Er kam - und ging.", "de") == "Er kam – und ging."
+    assert spell("Ein- und Ausgang, Nord-Süd.", "de") == "Ein- und Ausgang, Nord-Süd."
+    assert "–" not in spell("1914 - 1918", "de") and spell("Es sind -5 Grad.", "de") == "Es sind minus fünf Grad."

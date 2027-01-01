@@ -102,9 +102,9 @@ def test_an_interrupted_quote():
     assert found("„Komm“, flüsterte er. „Schnell.“", "de") == [("Komm", "whisper")]
 
 
-def test_offsets_and_the_place_of_the_tag():
+def test_offsets():
     text = 'Er rief: "Ja." "Nein", flüsterte er.'
-    assert directions(text, "de") == [Span(10, 13, "shout", False), Span(16, 20, "whisper", True)]
+    assert directions(text, "de") == [Span(10, 13, "shout"), Span(16, 20, "whisper")]
 
 
 @pytest.mark.parametrize(

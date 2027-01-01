@@ -223,3 +223,22 @@ def test_pocket_has_a_recogniser_of_its_own_for_live_clips(monkeypatch, caplog):
     engine.prepare()
     assert engine.recogniser.model == "small" and engine.fast.model is None
     assert "faster-whisper-base failed (OSError)" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "size, preload, loads_fast",
+    [("large", (), False), ("large", ("fr",), False), ("small", ("de", "en"), False), ("small", ("de", "fr"), True),
+     ("small", (), True)],
+)
+def test_pocket_loads_the_live_recogniser_only_where_it_may_be_needed(size, preload, loads_fast, monkeypatch):
+    pytest.importorskip("pocket_tts")
+    from tsundoku_voice.engines.pocket import PocketEngine
+    from tsundoku_voice.listen import Recogniser
+
+    loaded = []
+    monkeypatch.setattr(Recogniser, "_load", lambda self: loaded.append(self.repo.split("-")[-1]) or "model")
+    engine = PocketEngine(Config(pocket_size=size, preload=preload))
+    monkeypatch.setattr(engine, "_load", lambda lang: (None, {}))
+    monkeypatch.setattr(engine, "_state", lambda *args: None)
+    engine.prepare()
+    assert loaded == (["base", "small"] if loads_fast else ["small"])

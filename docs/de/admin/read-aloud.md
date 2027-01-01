@@ -30,10 +30,12 @@ eigenen Speicher; höchstens zwei sind geladen. Erzeugtes Audio bleibt gespeiche
 nichts. Hören mehrere gleichzeitig, teilen sie sich das eine Modell.
 
 Mit Pocket achtet der Dienst auch auf den Text: Wörtliche Rede mit „flüsterte er“ oder „she shouted“ klingt entsprechend
-(Deutsch und Englisch), Aussagesätze enden nicht mehr wie Fragen, lange Pausen werden gekürzt, und beim Vertonen ganzer
-Bücher werden verstümmelte Abschnitte neu erzeugt. Dafür braucht es zwei Modelle zur Spracherkennung, etwa 630 MB zum
-Herunterladen, die etwa 0,8 GB Arbeitsspeicher und zusätzliche Rechenzeit kosten. Speicher und Zeit stecken in der
-Tabelle. Abschalten lässt sich das mit `VOICE_ACTING: "off"`; Einzelheiten stehen in der
+(Deutsch und Englisch), Aussagesätze enden nicht mehr wie Fragen, an Satzzeichen pausiert er wie ein Hörbuchsprecher,
+und beim Vertonen ganzer Bücher werden verstümmelte Abschnitte neu erzeugt. Dafür braucht es Spracherkennung: ein Modell
+von etwa 480 MB zum Herunterladen und ein zweites von etwa 145 MB nur dort, wo Pocket nicht selbst sagen kann, wann ein
+Wort gesprochen wird (kleine Modelle außer Deutsch und Englisch sowie seltene Fehlschläge). Zusammen kosten sie bis zu
+etwa 0,8 GB Arbeitsspeicher und zusätzliche Rechenzeit. Speicher und Zeit stecken in der Tabelle. Abschalten lässt sich
+das mit `VOICE_ACTING: "off"`; Einzelheiten stehen in der
 [Referenz](../../speech.md#following-the-text-pocket-voice_acting) (auf Englisch).
 
 ## Mit CPU
@@ -101,7 +103,7 @@ volumes:
 ## Erster Start
 
 Die Modelle stecken nicht im Image. Der Dienst lädt sie von Hugging Face in sein Volume: beim kleinen Pocket etwa 220 MB
-je Sprache, beim großen etwa 700 MB, bei VoxCPM2 etwa 5 GB. Pocket lädt außerdem einmalig etwa 630 MB für die
+je Sprache, beim großen etwa 700 MB, bei VoxCPM2 etwa 5 GB. Pocket lädt außerdem einmalig bis zu etwa 630 MB für die
 Spracherkennung. Bis das erledigt ist, kann der erste Satz fehlschlagen; versuch es erneut. `docker compose logs voice`
 zeigt, was er gerade tut. Ein Ordner des Hosts statt des Volumes muss für Benutzer 1000 beschreibbar sein.
 
