@@ -7,7 +7,7 @@ Source: the Hugging Face dataset manu/project_gutenberg (parquet, one row per bo
     pip install pyarrow huggingface_hub
     python3 fetch_texts.py OUT_DIR
 """
-import json, os, sys
+import os, sys
 import pyarrow.parquet as pq
 from huggingface_hub import HfFileSystem
 
@@ -41,7 +41,8 @@ def main(out):
             if here:
                 col = pf.read_row_group(rg, columns=["text"]).column("text")
                 for j, b in here:
-                    open(f"{out}/{b}.txt", "w", encoding="utf8").write(col[j].as_py())
+                    with open(f"{out}/{b}.txt", "w", encoding="utf8") as f:
+                        f.write(col[j].as_py())
                     print("got", b, flush=True)
             off += n
 

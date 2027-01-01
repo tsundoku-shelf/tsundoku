@@ -25,7 +25,8 @@ def page_info(cache, page, lang="en"):
     """Returns {file, caption, thumb_path} of the infobox image, cached as JSON."""
     jf = os.path.join(cache, "pages", re.sub(r"\W", "_", lang + "_" + page) + ".json")
     if os.path.exists(jf):
-        return json.load(open(jf))
+        with open(jf) as f:
+            return json.load(f)
     os.makedirs(os.path.dirname(jf), exist_ok=True)
     url = f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(page)}"
     r = subprocess.run(["curl", "-s", "-L", "-m", "60", "-A", UA, url], capture_output=True)
@@ -40,7 +41,8 @@ def page_info(cache, page, lang="en"):
         c = re.search(r'class="infobox-caption"[^>]*>(.*?)</div>', h[m.start():], re.S)
         if c:
             info["caption"] = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c.group(1))).strip()
-    json.dump(info, open(jf, "w"), indent=1)
+    with open(jf, "w") as f:
+        json.dump(info, f, indent=1)
     return info
 
 
@@ -96,9 +98,11 @@ def page_images(cache, page, lang="en"):
     if not os.path.exists(hf):
         url = f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(page)}"
         r = subprocess.run(["curl", "-s", "-L", "-m", "60", "-A", UA, url], capture_output=True)
-        open(hf, "wb").write(r.stdout)
+        with open(hf, "wb") as f:
+            f.write(r.stdout)
         time.sleep(1)
-    h = open(hf, encoding="utf8", errors="replace").read()
+    with open(hf, encoding="utf8", errors="replace") as f:
+        h = f.read()
     seen, out = set(), []
     for m in re.finditer(r"wikipedia/commons/(?:thumb/)?([0-9a-f]/[0-9a-f]{2})/([^/\"?]+)", h):
         name = urllib.parse.unquote(m.group(2))

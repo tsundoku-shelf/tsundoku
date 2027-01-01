@@ -60,7 +60,8 @@ def main(cache, scans):
                 n += 1
                 out.append(f"| {title} (one-shot, comics) | {writer} | [{f}]({commons(f)}) | <{upload(f)}> |")
     out += ["", f"{n} scans used.", "", "Wikimedia Commons file pages list the licence and the original publication of each image.", ""]
-    open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "SOURCES.md"), "w").write("\n".join(out))
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "SOURCES.md"), "w") as f:
+        f.write("\n".join(out))
 
 
 if __name__ == "__main__":

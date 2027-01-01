@@ -57,7 +57,8 @@ DARK = dict(ink="#f6f0e4", blue="#8fb0f0", fill="#1b222c", edge="#3d4756", suffi
 
 
 def write(name, svg):
-    open(os.path.join(out, name + ".svg"), "w").write(svg)
+    with open(os.path.join(out, name + ".svg"), "w") as f:
+        f.write(svg)
 
 
 def wordmark(c):
