@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Hide read books: an eye button next to the sort control takes finished books and series off the shelves. It is saved per user, for each library and for the overview. Search, authors and series pages still show everything. Migration 0047. See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#hiding-read-books).
 - Read aloud: EPUB, MOBI and AZW3 books can be read to you, with `R` or the loudspeaker button. The spoken sentence is highlighted and the pages turn by themselves. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#read-aloud).
   - Voices of your device work without any setup. The text stays on the device unless the voice is marked "Online".
   - Optional server voices that sound more natural: a second container, `tsundoku-voice`, with Pocket TTS (CPU) or VoxCPM2 (NVIDIA GPU, tag `-cuda`). They read several sentences in one go, like a reader; Pocket TTS gets numbers, capitals, Roman numerals and some abbreviations written out. It also follows the text: in German and English it whispers, speaks softly or raises its voice as the speech tags say, statements and clauses do not end on a rising pitch like questions, long pauses are shortened, and garbled passages of narrated books are generated again (`VOICE_ACTING`, on by default). Nothing goes to a cloud service. Set `TSUNDOKU_VOICE_URL`. See [Read aloud with server voices](https://tsundoku-shelf.github.io/tsundoku/admin/read-aloud/).

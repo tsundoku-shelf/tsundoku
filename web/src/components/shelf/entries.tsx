@@ -8,7 +8,8 @@ import { Cover } from './Cover'
 import { SeriesBundle } from './SeriesBundle'
 import type { ShelfEntry } from './Shelf'
 import { fitSpines, shelfMetrics, spineCount, type SpineFit } from './spines'
-import { isRtl, readState, stateOf } from './traces'
+import { readCounts } from './hideRead'
+import { isRtl, readState } from './traces'
 import { shortVolumeTitle, volumeDisplayTitle } from './volumeTitle'
 
 /** Item of a library shelf: a series bundle or a standalone volume. */
@@ -90,9 +91,7 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
       }
     }
     const n = item.fit?.shown ?? spineCount(s)
-    // volume_progress is absent while nothing has been read.
-    const done = s.volume_progress?.filter((p) => stateOf(p) === 'read').length ?? 0
-    const total = s.volume_progress?.length ?? s.book_count
+    const { done, total } = readCounts(s)
     const toggle = onToggle && toggleProps(t, { kind: 'series', id: s.id, title: s.title }, total > 0 && done === total, onToggle, { read: done, total })
     return {
       key: itemKey(item),

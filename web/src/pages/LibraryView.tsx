@@ -12,6 +12,8 @@ import { MetadataRefresh } from '../components/MetadataRefresh'
 import { ReviewLink } from '../components/ReviewLink'
 import { fitItem, itemKey, itemSize, libraryEntry, type LibraryItem } from '../components/shelf/entries'
 import { useQuickRead } from '../components/quickRead'
+import { AllRead, HideReadToggle } from '../components/HideRead'
+import { filterRead } from '../components/shelf/hideRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
 import { MissingView } from '../components/missing/MissingView'
 import { missingVolumesQuery } from '../components/missing/query'
@@ -55,20 +57,37 @@ export default function LibraryView() {
     if (field !== sort.sort || order !== sort.order) head.toTop()
     sort.set(field, order)
   }
+  const { hideRead, setHideRead } = sort
+  const { toTop } = head
+  const toggleHideRead = useCallback(
+    (hide: boolean) => {
+      toTop()
+      setHideRead(hide)
+    },
+    [toTop, setHideRead],
+  )
   // Wait for the saved order, so the shelves are not loaded twice.
   const q = useQuery({ ...libraryItemsQuery(id, sort.sort, sort.order), enabled: sort.ready })
   const toggleRead = useQuickRead()
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (sid) => navigate(`/series/${sid}`), true, toggleRead), [t, navigate, toggleRead])
   const retry = q.refetch
+  const { shown, hidden } = useMemo(() => filterRead(q.data, hideRead), [q.data, hideRead])
   const sections = useMemo<ShelfSection<LibraryItem>[]>(
     () => [
       {
         key: id,
-        items: q.data,
-        note: q.isError && !q.data ? <LoadError onRetry={() => void retry()} /> : q.data?.length === 0 ? <p className="muted">{t('library.empty')}</p> : undefined,
+        items: shown,
+        note:
+          q.isError && !q.data ? (
+            <LoadError onRetry={() => void retry()} />
+          ) : q.data?.length === 0 ? (
+            <p className="muted">{t('library.empty')}</p>
+          ) : shown?.length === 0 ? (
+            <AllRead onShow={() => toggleHideRead(false)} />
+          ) : undefined,
       },
     ],
-    [id, q.data, q.isError, retry, t],
+    [id, q.data, shown, q.isError, retry, t, toggleHideRead],
   )
 
   if (libs.data && !lib) return <Navigate to="/library" replace />
@@ -82,11 +101,18 @@ export default function LibraryView() {
           {lib && (
             <span className="page-meta">
               {t('library.series', { count: lib.series_count })} · {t('library.volumes', { count: lib.book_count })}
+              {/* The count belongs to the shelf view, not to search results, authors or gaps. */}
+              {!search.q && view === 'shelf' && hidden > 0 && ` · ${t('library.hidden', { count: hidden })}`}
             </span>
           )}
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={lib ? t('search.placeholderIn', { name: lib.name }) : t('search.placeholder')} />
-        {!search.q && view === 'shelf' && <LibrarySort sort={sort.sort} order={sort.order} onChange={setSort} />}
+        {!search.q && view === 'shelf' && (
+          <div className="lib-shelf-tools">
+            <LibrarySort sort={sort.sort} order={sort.order} onChange={setSort} />
+            <HideReadToggle on={hideRead} onChange={toggleHideRead} />
+          </div>
+        )}
         {lib && (views.length > 1 || canRefresh) && (
           <div className="page-actions lib-head-actions">
             {views.length > 1 && (

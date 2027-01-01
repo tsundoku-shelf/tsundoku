@@ -43,6 +43,12 @@ Neben dem Suchfeld sortieren eine Auswahl und ein Knopf die Regale. Der Knopf ke
 
 Einträge ohne Wert (ohne Autor, nie gelesen, ohne Jahr) stehen immer am Ende. Deine Wahl wird pro Bibliothek gespeichert und folgt dir auf deine anderen Geräte. Während eine Suche läuft, ist die Sortierung ausgeblendet, denn Treffer haben ihre eigene Reihenfolge. Mehr dazu steht in [Library shelves](../../library.md) (auf Englisch).
 
+## Gelesene ausblenden
+
+Der Knopf mit dem Auge neben der Sortierung blendet aus, was du gelesen hast, und ein weiterer Klick zeigt es wieder an. Die Einstellung ist zunächst aus, wird pro Bibliothek und für die Übersicht gespeichert und folgt dir auf deine anderen Geräte.
+
+Ausgeblendet werden gelesene Einzelbände und Serien, von denen du jeden Band im Regal gelesen hast. Eine nur teilweise gelesene Serie bleibt stehen. Kommt zu einer ausgeblendeten Serie ein neuer Band dazu, taucht sie wieder auf. Die Seite sagt dir, wie viele Einträge ausgeblendet sind. Die Suche, die Autoren und die Serienseiten zeigen weiterhin alles.
+
 ## Eine Serie
 
 Wähle eine Serie, um ihre Seite zu öffnen.

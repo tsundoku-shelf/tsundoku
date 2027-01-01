@@ -662,6 +662,15 @@
     "pageCount_other": "{{count}} Seiten",
     "removeSeries": "Serie entfernen",
     "removeSeriesAsk": "Serie entfernen? Offene Anfragen dazu werden abgebrochen.",
+    "hidden_one": "{{count}} ausgeblendet",
+    "hidden_other": "{{count}} ausgeblendet",
+    "hideRead": {
+      "label": "Gelesene ausblenden",
+      "hideTitle": "Gelesene ausblenden",
+      "showTitle": "Gelesene wieder anzeigen",
+      "allRead": "Hier ist alles gelesen.",
+      "show": "Gelesene anzeigen"
+    },
     "noVolumesYet": "Noch leer",
     "pageCountEstimate_one": "ca. {{count}} Seite",
     "pageCountEstimate_other": "ca. {{count}} Seiten"

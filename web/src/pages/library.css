@@ -184,12 +184,22 @@
 .lib-sort-arrow { transition: rotate 0.2s ease; }
 .lib-sort-dir.desc .lib-sort-arrow { rotate: 180deg; }
 @media (prefers-reduced-motion: reduce) { .lib-sort-arrow { transition: none; } }
+/* "Hide read books": a square .seg with one button right after the sort pill. On = filled, like a chosen chip. */
+.lib-shelf-tools { display: flex; flex: none; align-items: center; gap: 8px; }
+.lib-hide.seg.seg > button { width: 36px; padding: 0; }
+.lib-hide.seg.seg > button[aria-pressed='true'],
+.lib-hide.seg.seg > button[aria-pressed='true']:hover:not(:disabled) { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+.lib-all-read { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 4px 0; }
 @media (max-width: 720px) {
-  /* Phones: its own row under the search field, the field name takes what the arrow leaves. */
-  .page-head > .lib-sort { order: 1; flex: 1 0 100%; width: 100%; grid-template-columns: minmax(0, 1fr) 44px; }
+  /* Phones: its own row under the search field, the field name takes what the arrow and the eye button leave. */
+  .page-head > .lib-shelf-tools { order: 1; flex: 1 0 100%; align-items: stretch; min-width: 0; }
+  .lib-shelf-tools > .lib-sort { flex: 1 1 0; grid-template-columns: minmax(0, 1fr) 44px; }
+  .lib-shelf-tools > .lib-sort.seg > button { height: auto; }
+  .lib-shelf-tools > .lib-hide { flex: none; width: 44px; height: 44px; grid-template-columns: minmax(0, 1fr); }
+  .lib-shelf-tools > .lib-hide.seg.seg > button { width: auto; height: auto; }
   /* With head actions (librarians, admins) the sort control and the actions share one row; the actions
      show their icon only (aria-label and title carry the text), so nothing outgrows 390px. */
-  .page-head > .lib-sort:has(~ .lib-head-actions) { flex: 1 1 0; width: auto; }
+  .page-head > .lib-shelf-tools:has(~ .lib-head-actions) { flex: 1 1 0; }
   .page-head > .lib-head-actions { display: contents; }
   .lib-head-actions .btn { order: 2; flex: none; width: 44px; min-width: 0; height: 44px; min-height: 0; padding: 0; justify-content: center; }
   .lib-head-actions .btn.review-link { width: auto; min-width: 44px; padding: 0 10px; }

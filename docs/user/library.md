@@ -43,6 +43,12 @@ Next to the search field, a select and a button sort the shelves. The button fli
 
 Items without a value (no author, never read, no year) always come last. Your choice is saved per library and follows you to your other devices. While a search is active the sort control is hidden, because results have their own order. More detail is in [Library shelves](../library.md).
 
+## Hiding read books
+
+The eye button next to the sort control hides what you have read, and shows it again with another click. The setting is off at first, is saved per library and for the overview page, and follows you to your other devices.
+
+Hidden are read standalone volumes and series in which you have read every volume on the shelf. A series you have only partly read stays. When a new volume arrives for a hidden series, the series returns. The page says how many entries are hidden. The search, the authors and the series pages still show everything.
+
 ## A series
 
 Select a series to open its page.
