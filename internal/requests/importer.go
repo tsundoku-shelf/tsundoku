@@ -197,6 +197,12 @@ func (s *Service) ImportOne(ctx context.Context, r *Request) {
 			return
 		}
 		// The import is ours now: metadata lookup and conversion only for a request that stays imported.
+		// The names of the placed files are settled once the metadata is known (organise.Settle).
+		for _, b := range res.placed {
+			if _, err := s.Store.DB.ExecContext(ctx, `UPDATE books SET named_path = path, naming_since = ? WHERE id = ?`, s.now().Unix(), b.id); err != nil {
+				slog.Warn("requests: noting the name of an imported file failed", "request", r.ID, "book", b.id, "err", err)
+			}
+		}
 		for _, b := range res.placed {
 			s.pinMetadata(ctx, r, b.id, b.series)
 		}
@@ -210,6 +216,9 @@ func (s *Service) ImportOne(ctx context.Context, r *Request) {
 			if _, err := s.Convert.EnqueueBooks(ctx, ids); err != nil && ctx.Err() == nil {
 				slog.Warn("requests: queueing the conversion of imported books failed", "request", r.ID, "err", err)
 			}
+		}
+		if s.KickNaming != nil && len(res.placed) > 0 {
+			s.KickNaming() // after the lookup and the conversion are queued, which hold it back
 		}
 		s.afterImport(ctx, r)
 		s.cleanupDownload(ctx, r)
@@ -341,11 +350,26 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 		return nil, fail("the naming template of the library %s is not valid: %v", lib.Name, err)
 	}
 	move := r.ReleaseProtocol == string(Usenet)
+	var titles map[float64]string // known volume titles of the series
+	if si != nil {
+		if si.LibraryID == lib.ID {
+			if vol.SeriesBooks, err = s.seriesBooksAfter(ctx, *r.SeriesID, picked); err != nil {
+				return nil, transient("%v", err)
+			}
+		}
+		if kind != library.KindBook {
+			known, err := s.Store.SeriesVolumes(ctx, *r.SeriesID)
+			if err != nil {
+				return nil, transient("%v", err)
+			}
+			titles = known.Info.Titles
+		}
+	}
 	// Last look before the first change to the library.
 	if err := s.stillImporting(ctx, r.ID); err != nil {
 		return nil, err
 	}
-	placed, skipped, numbers, err := placeFiles(picked, namer, kind, vol, root, folder, move)
+	placed, skipped, numbers, err := placeFiles(picked, namer, kind, vol, titles, root, folder, move)
 	if err != nil {
 		return nil, err
 	}
@@ -354,6 +378,15 @@ func (s *Service) doImport(ctx context.Context, r *Request) (*importResult, erro
 	rows, err := s.scanPlaced(ctx, lib.ID, all)
 	if err != nil {
 		return nil, err
+	}
+
+	// A name without the number (a one-shot) leaves the scan without one.
+	for _, p := range placed {
+		if x, ok := rows[p]; ok && numbers[p] != nil && x.series.Valid {
+			if _, err := s.Store.DB.ExecContext(ctx, `UPDATE books SET number = ? WHERE id = ? AND number IS NULL`, *numbers[p], x.id); err != nil {
+				return nil, transient("%v", err)
+			}
+		}
 	}
 
 	if si != nil && si.LibraryID == lib.ID {
@@ -413,6 +446,33 @@ func (s *Service) destination(ctx context.Context, lib *LibraryRef, si *seriesIn
 	return root, folder, nil
 }
 
+// seriesBooksAfter is the number of books the series has once the picked files are in it.
+func (s *Service) seriesBooksAfter(ctx context.Context, seriesID int64, picked []candidate) (int, error) {
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT number FROM books WHERE series_id = ?`, seriesID)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	have := map[float64]bool{}
+	for rows.Next() {
+		var num sql.NullFloat64
+		if err := rows.Scan(&num); err != nil {
+			return 0, err
+		}
+		n++
+		if num.Valid {
+			have[num.Float64] = true
+		}
+	}
+	for _, c := range picked {
+		if c.number == nil || !have[*c.number] {
+			n++
+		}
+	}
+	return n, rows.Err()
+}
+
 // volumeFor is what the request says about the file names of its volumes.
 func volumeFor(r *Request, si *seriesInfo, kind library.Kind) library.Volume {
 	vol := library.Volume{Title: r.Title, Year: r.Year}
@@ -421,6 +481,8 @@ func volumeFor(r *Request, si *seriesInfo, kind library.Kind) library.Volume {
 	}
 	if si != nil {
 		vol.Series = si.Title
+		vol.SeriesYear, vol.Publisher, vol.Language = si.Year, si.Publisher, si.Language
+		vol.SeriesStatus, vol.SeriesTotal = si.Status, si.Total
 		if r.MediaType != metadata.MediaBook {
 			vol.Title = si.Title
 		}
@@ -435,11 +497,14 @@ func volumeFor(r *Request, si *seriesInfo, kind library.Kind) library.Volume {
 // placeFiles puts the picked files into the library. placed are the absolute paths of the new files, skipped
 // those of files that were there already; numbers holds the volume number of each. On an error, what was
 // placed before stays.
-func placeFiles(picked []candidate, namer library.Namer, kind library.Kind, vol library.Volume, root, folder string, move bool) (placed, skipped []string, numbers map[string]*float64, err error) {
+func placeFiles(picked []candidate, namer library.Namer, kind library.Kind, vol library.Volume, titles map[float64]string, root, folder string, move bool) (placed, skipped []string, numbers map[string]*float64, err error) {
 	numbers = map[string]*float64{}
 	for _, c := range picked {
 		v := vol
 		v.Number = c.number
+		if c.number != nil && titles[*c.number] != "" {
+			v.Title = titles[*c.number]
+		}
 		pl := namer.Place(v)
 		if folder != "" {
 			pl.Dir = folder

@@ -1,5 +1,6 @@
 // Package organise brings the files of a managed library in line with its naming template and target
 // format: it plans what would change, and on request moves the files and queues their conversions.
+// Files of downloads are also renamed by themselves once their metadata is known (Settle).
 // See docs/conversion.md.
 package organise
 
@@ -34,6 +35,7 @@ type Service struct {
 	plans map[int64]*Plan
 	runs  map[int64]*run
 	wg    sync.WaitGroup
+	kick  chan struct{} // wakes Run
 }
 
 func (s *Service) now() time.Time {

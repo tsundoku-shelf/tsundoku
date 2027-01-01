@@ -41,11 +41,11 @@ Ein eigenes Schema ist ein Pfad relativ zum Bibliotheksordner, mit `/` zwischen 
 
 Leere Werte verschwinden samt dem Text davor, aus `{number:00} - {title}` ohne Nummer wird also nur der Titel, und `{title} ({year})` ohne Jahr verliert die Klammern. Bücher ohne Serie haben keine Nummer, ihr Schema darf deshalb weder `{number}` noch `{series_year}` enthalten. Zeichen, die in Dateinamen nicht erlaubt sind, werden durch ähnlich aussehende ersetzt. Bei Buchbibliotheken wählst du unter **Autor im Namen** zwischen **Vorname Nachname** und **Nachname, Vorname**.
 
-Die **Vorschau** zeigt beim Tippen echte Beispiele aus deiner Bibliothek und Fehler wie einen unbekannten Platzhalter. Ein Schema zu speichern ändert keine Datei. Halte die Reihe als Ordner in deinem Schema, damit ein späterer Scan sie wiederfindet. Alle Regeln: [Namensschemata in der Referenz](../../conversion.md#naming-templates) (englisch).
+Die **Vorschau** zeigt beim Tippen echte Beispiele aus deiner Bibliothek und Fehler wie einen unbekannten Platzhalter. Ein Schema zu speichern ändert keine vorhandene Datei. Dateien aus Anfragen bekommen ihren endgültigen Namen, sobald ihre Metadaten gefunden sind, meist wenige Minuten nach dem Import. Halte die Reihe als Ordner in deinem Schema, damit ein späterer Scan sie wiederfindet. Alle Regeln: [Namensschemata in der Referenz](../../conversion.md#naming-templates) (englisch).
 
 ## Eine vorhandene Sammlung ordnen
 
-**Ordnen** (*Organise*) auf der Bibliothekskarte bringt die schon vorhandenen Dateien mit dem Schema und dem Zielformat in Einklang. Es läuft nie von selbst.
+**Ordnen** (*Organise*) auf der Bibliothekskarte bringt die schon vorhandenen Dateien mit dem Schema und dem Zielformat in Einklang. Es läuft nie von selbst: Dateien, die schon vorher da waren, werden nur durch **Ordnen** umbenannt.
 
 1. Öffne **Ordnen**. Du bekommst nur eine Vorschau: **Das ist nur eine Vorschau. Noch wurde nichts verändert.** Sie zählt, was umbenannt und konvertiert würde, was unverändert bleibt und was ein **Konflikt** ist (zwei Dateien wollen denselben Namen, das Ziel existiert schon und so weiter). Konflikte werden übersprungen.
 2. Filtere die Liste (**Umbenennen**, **Konvertieren**, **Konflikte**) und prüfe ein paar Einträge.

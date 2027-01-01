@@ -252,9 +252,9 @@ func (s *Service) swapLocked(ctx context.Context, t *task, out, dest, backup str
 	format := string(media.DetectFormat(dest))
 	pages, pagesSource := library.PageColumns(meta, nil)
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE books SET path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?, page_count_source = ?,
+		UPDATE books SET named_path = CASE WHEN named_path = path THEN ? ELSE named_path END, path = ?, format = ?, size_bytes = ?, file_hash = ?, mtime = ?, page_count = ?, page_count_source = ?,
 		       scan_error = NULL, writeback_spec = NULL, writeback_fp = NULL, duplicate_cover = NULL, updated_at = datetime('now')
-		WHERE id = ?`, dest, format, outInfo.Size(), nullStr(hash), outInfo.ModTime().UnixNano(), pages, pagesSource, t.bookID); err != nil {
+		WHERE id = ?`, dest, dest, format, outInfo.Size(), nullStr(hash), outInfo.ModTime().UnixNano(), pages, pagesSource, t.bookID); err != nil {
 		undo()
 		return err
 	}
