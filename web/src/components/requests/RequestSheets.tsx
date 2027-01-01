@@ -143,6 +143,48 @@ export function DetailsSheet({ item: r, onClose }: { item: RequestItem; onClose:
   )
 }
 
+/** Confirm cancelling a request whose download is running or being imported. */
+export function CancelSheet({ item, onClose, onDone }: { item: RequestItem; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation()
+  const cancel = useMutation({
+    mutationFn: () => api('POST', `/requests/${item.id}/cancel`),
+    onSuccess: () => {
+      onDone()
+      onClose()
+    },
+  })
+  return (
+    <Sheet
+      open
+      title={t('req.cancel.title')}
+      subtitle={item.title}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            {t('actions.close')}
+          </button>
+          <button type="submit" form="cancel-form" className="btn primary danger" disabled={cancel.isPending}>
+            {t('req.action.cancelRequest')}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="cancel-form"
+        className="form sheet-sec"
+        onSubmit={(e) => {
+          e.preventDefault()
+          cancel.mutate()
+        }}
+      >
+        <p className="req-sheet-detail">{t(item.status === 'importing' ? 'req.cancel.importing' : 'req.cancel.downloading')}</p>
+        {cancel.isError && <p className="error">{requestErrorText(t, cancel.error)}</p>}
+      </form>
+    </Sheet>
+  )
+}
+
 /** Take a download out of its client; the request goes back to the search or is cancelled. */
 export function RemoveSheet({ item, onClose, onDone }: { item: RequestItem; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation()

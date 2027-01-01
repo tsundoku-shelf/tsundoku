@@ -292,7 +292,7 @@ func (m *Manager) afterScan(log *slog.Logger, libID int64, res Result, err error
 		return
 	}
 	log.Info("scan finished", "added", res.Added, "updated", res.Updated, "moved", res.Moved,
-		"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "took", res.Duration)
+		"removed", res.Removed, "unchanged", res.Unchanged, "failed", res.Failed, "unreadable", res.Unreadable, "took", res.Duration)
 	// Authors the scan created in another word order than an existing one are merged (cheap if there are none).
 	if n, err := UnifyAuthorOrder(m.ctx, m.Scanner.DB, m.Scanner.DataDir); err != nil && m.ctx.Err() == nil {
 		log.Warn("unifying author names failed", "err", err)

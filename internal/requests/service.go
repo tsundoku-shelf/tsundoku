@@ -723,14 +723,126 @@ func (s *Service) removeFromClient(ctx context.Context, r *Request, deleteFiles 
 	return c.Remove(ctx, id, deleteFiles)
 }
 
+// cancelTimeout bounds the calls to a client for a cancelled request: an unreachable client must
+// not keep the caller waiting for long.
+const cancelTimeout = 15 * time.Second
+
+// Cancel cancels an active request, whatever state it is in, and takes a download it has out of the
+// client, best effort. The caller has checked that the user may do that. ErrConflict if the request
+// is not active.
+func (s *Service) Cancel(ctx context.Context, id int64) (*Request, error) {
+	s.mu.Lock() // no grab and no removal meanwhile
+	defer s.mu.Unlock()
+	cur, err := s.Store.Request(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !cur.Status.IsActive() {
+		return nil, ErrConflict
+	}
+	// First the request, so that neither the poller nor the importer can win any more (an importer that
+	// is at work undoes it, see undoImport). A closed browser tab must not leave a stray download.
+	out, err := s.Store.Transition(context.WithoutCancel(ctx), id, Active, StatusCancelled, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	s.missed(id, false)
+	// out has the item ID the poller may have found since cur was read; the status is the one from before.
+	r := *out
+	r.Status = cur.Status
+	s.dropDownload(ctx, &r)
+	return out, nil
+}
+
 // ForgetDownload removes the download of a request that is cancelled by other means, best effort.
 func (s *Service) ForgetDownload(ctx context.Context, r *Request) {
 	if r.Status != StatusDownloading && r.Status != StatusImporting {
 		return
 	}
-	if err := s.removeFromClient(ctx, r, false); err != nil {
-		slog.Warn("requests: removing a cancelled download failed", "request", r.ID, "err", err)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dropDownload(ctx, r)
+}
+
+// deletePartialData decides what happens to the files of a cancelled download: only those of a
+// download that is known to be unfinished are deleted. it is the download as the client lists it now,
+// nil if it does not; the poller may be behind, so status alone does not tell.
+func deletePartialData(status Status, it *Item) bool {
+	return status == StatusDownloading && it != nil && it.State != StateCompleted && it.State != StateSeeding && it.Progress < 1
+}
+
+// dropDownload takes the download of a cancelled request out of its client and logs what fails.
+// r.Status is the state the request was cancelled in. The caller holds s.mu.
+func (s *Service) dropDownload(ctx context.Context, r *Request) {
+	if (r.Status != StatusDownloading && r.Status != StatusImporting) || r.ClientID == nil {
+		return
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancelTimeout)
+	defer cancel()
+	warn := func(msg string, err error) {
+		slog.Warn("requests: "+msg, "request", r.ID, "release", r.ReleaseTitle, "err", err)
+	}
+	rec, c, err := s.clientFor(ctx, *r.ClientID)
+	if errors.Is(err, ErrNotFound) {
+		return
+	}
+	if err != nil {
+		warn("removing a cancelled download failed", err)
+		return
+	}
+	id := r.ClientItemID
+	var it *Item
+	items, err := c.List(ctx, rec.Category)
+	switch {
+	case err != nil && id == "":
+		warn("removing a cancelled download failed", err)
+		return
+	case err != nil:
+		warn("listing downloads failed, a cancelled download is removed without its files", err)
+	case id != "":
+		it = findItem(items, id)
+	default:
+		// The client did not tell the ID and the poller has not found the download yet.
+		if it, err = s.findByName(ctx, r, items); it == nil {
+			warn("the download of a cancelled request was not found in its client", err)
+			return
+		}
+		id = it.ID
+	}
+	if err := c.Remove(ctx, id, deletePartialData(r.Status, it)); err != nil {
+		warn("removing a cancelled download failed", err)
+	}
+}
+
+// findByName finds the download of a request without an item ID by the release name, leaving out the
+// items of other requests of the client. An exact name wins; of several that only start alike none is
+// taken ("Vol 1" and "Vol 10").
+func (s *Service) findByName(ctx context.Context, r *Request, items []Item) (*Item, error) {
+	others, err := s.Store.query(ctx, `r.status IN ('downloading', 'importing')`)
+	if err != nil {
+		return nil, err
+	}
+	claimed := map[string]bool{}
+	for _, o := range others {
+		if o.ID != r.ID && o.ClientID != nil && *o.ClientID == *r.ClientID {
+			claimed[o.ClientItemID] = true
+		}
+	}
+	want := strings.Join(fold(trimExt(r.ReleaseTitle)), " ")
+	var alike []*Item
+	for i := range items {
+		if claimed[items[i].ID] || !sameName(items[i].Name, r.ReleaseTitle) {
+			continue
+		}
+		if strings.Join(fold(trimExt(items[i].Name)), " ") == want {
+			return &items[i], nil
+		}
+		alike = append(alike, &items[i])
+	}
+	if len(alike) == 1 {
+		return alike[0], nil
+	}
+	return nil, nil
 }
 
 // ---- progress ----

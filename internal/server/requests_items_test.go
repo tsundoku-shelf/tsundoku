@@ -125,7 +125,7 @@ func TestRequestsCreateAndApproval(t *testing.T) {
 	}
 	admin.mustDo("POST", path(r2.Request.ID, "cancel"), "", http.StatusConflict)
 
-	// The owner cancels while pending or approved, but not after a download started.
+	// The owner cancels their own request, also after a download started.
 	r3 := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Ulysses"}`, http.StatusCreated))
 	if c := decodeJSON[reqItem](t, reader.mustDo("POST", path(r3.Request.ID, "cancel"), "", http.StatusOK)); c.Status != "cancelled" {
 		t.Fatalf("cancel: %+v", c)
@@ -133,11 +133,10 @@ func TestRequestsCreateAndApproval(t *testing.T) {
 	if _, err := ts.db.Exec(`UPDATE requests SET status = 'downloading' WHERE id = ?`, r1.Request.ID); err != nil {
 		t.Fatal(err)
 	}
-	reader.mustDo("POST", path(r1.Request.ID, "cancel"), "", http.StatusConflict)
-	if v := listReqs(t, reader, "open").Items[0]; v.CanCancel {
-		t.Fatalf("a running download is not cancellable by the owner: %+v", v)
+	if v := listReqs(t, reader, "open").Items[0]; !v.CanCancel {
+		t.Fatalf("a running download is cancellable by the owner: %+v", v)
 	}
-	librarian.mustDo("POST", path(r1.Request.ID, "cancel"), "", http.StatusOK)
+	reader.mustDo("POST", path(r1.Request.ID, "cancel"), "", http.StatusOK)
 
 	// Filters and counts.
 	if l := listReqs(t, reader, "done"); len(l.Items) != 3 || l.Counts["done"] != 3 || l.Counts["open"] != 0 {
@@ -148,6 +147,53 @@ func TestRequestsCreateAndApproval(t *testing.T) {
 	}
 	if l := listReqs(t, librarian, "pending"); len(l.Items) != 0 || l.Counts["open"] != 2 {
 		t.Fatalf("pending: %+v", l)
+	}
+}
+
+func TestRequestsCancelByOwnerInEveryState(t *testing.T) {
+	ts, admin, librarian, _, reader := metadataFixture(t)
+	admin.mustDo("POST", "/api/v1/users", `{"current_password":"correct horse battery","username":"other","password":"a long password for other","role":"reader","library_ids":[1]}`, http.StatusCreated)
+	other := ts.login("other", "a long password for other")
+	status := func(id int64) (s string) {
+		t.Helper()
+		if err := ts.db.QueryRow(`SELECT status FROM requests WHERE id = ?`, id).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	set := func(id int64, s string) {
+		t.Helper()
+		if _, err := ts.db.Exec(`UPDATE requests SET status = ? WHERE id = ?`, s, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, st := range []string{"pending", "approved", "searching", "downloading", "importing"} {
+		made := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", `{"media_type":"book","title":"Own `+itoa(int64(i))+`"}`, http.StatusCreated))
+		id := made.Request.ID
+		set(id, st)
+		other.mustDo("POST", "/api/v1/requests/"+itoa(id)+"/cancel", "", http.StatusNotFound)
+		if got := status(id); got != st {
+			t.Fatalf("%s: changed by another reader to %s", st, got)
+		}
+		for name, c := range map[string]*client{"owner": reader, "librarian": librarian} {
+			if l := listReqs(t, c, "open"); len(l.Items) != 1 || !l.Items[0].CanCancel {
+				t.Fatalf("%s, %s view: %+v", st, name, l.Items)
+			}
+		}
+		got := decodeJSON[reqItem](t, reader.mustDo("POST", "/api/v1/requests/"+itoa(id)+"/cancel", "", http.StatusOK))
+		if got.Status != "cancelled" || got.CanCancel || status(id) != "cancelled" {
+			t.Fatalf("%s: %+v", st, got)
+		}
+	}
+	made := decodeJSON[createResp](t, reader.mustDo("POST", "/api/v1/requests", dune, http.StatusCreated))
+	for _, st := range []string{"available", "failed", "denied", "cancelled"} {
+		set(made.Request.ID, st)
+		for _, c := range []*client{reader, librarian} {
+			c.mustDo("POST", "/api/v1/requests/"+itoa(made.Request.ID)+"/cancel", "", http.StatusConflict)
+		}
+		if got := status(made.Request.ID); got != st {
+			t.Fatalf("%s: changed to %s", st, got)
+		}
 	}
 }
 
