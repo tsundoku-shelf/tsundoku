@@ -37,12 +37,16 @@ class Ears:
 
 
 class Voice:
-    def __init__(self):
+    """Makes clips; `aligned` are the times of their words, one per clip, if the voice can tell."""
+
+    def __init__(self, *aligned):
+        self.aligned = aligned
         self.made = 0
 
     def __call__(self):
         self.made += 1
-        return np.full(3 * RATE, self.made / 10, dtype=np.float32)
+        times = self.aligned[self.made - 1] if self.aligned else None
+        return np.full(3 * RATE, self.made / 10, dtype=np.float32), times
 
 
 def run(ears, text=TEXT, careful=True, stop=None, names=None, lang="de", fast=None):
@@ -59,7 +63,7 @@ def test_nothing_is_recognised_without_need():
 
 @pytest.mark.parametrize("text", [TEXT, QUOTE, "Ja, und?"])
 def test_careful_clips_and_live_clips_have_their_own_recogniser(text, monkeypatch):
-    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (clip, []))
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: clip)
     for careful in (True, False):
         small, base = Ears(text), Ears(text)
         run(small, text, careful, fast=base)
@@ -91,16 +95,16 @@ def test_the_best_of_three_is_kept():
 
 
 def test_live_requests_are_not_tried_again(monkeypatch):
-    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (clip, []))
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: clip)
     ears = Ears("Unsinn.")
     assert run(ears, QUOTE, careful=False) == (1, 0.1) and ears.calls == 1
 
 
 def test_the_quote_is_restyled(monkeypatch):
     seen = []
-    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (seen.extend(parts) or clip, []))
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: seen.extend(parts) or clip)
     run(Ears("Der geheime Satz, flüsterte er."), QUOTE)
-    assert seen == [(0.0, 1.4, "whisper", True)]
+    assert seen == [(0.0, 1.4, "whisper")]
 
 
 @pytest.mark.parametrize("careful", [True, False])
@@ -191,7 +195,7 @@ def lowered(monkeypatch):
     """The (start, end) that are lowered, and what else happens to the clip, in order."""
     seen = []
     monkeypatch.setattr(module, "lower_end", lambda clip, rate, *at: seen.append(at[:2]) or clip)
-    monkeypatch.setattr(module, "act", lambda clip, rate, parts: (seen.append("act") or clip, []))
+    monkeypatch.setattr(module, "act", lambda clip, rate, parts: seen.append("act") or clip)
     return seen
 
 
@@ -217,12 +221,12 @@ def test_without_recognition_the_pauses_tell_where_sentences_end(monkeypatch):
     clip = np.concatenate([sound, pause, sound, pause, sound, pause])
     ears = Ears(*[OSError()] * 2)
     text = "Er kam an. Sie ging weg. Dann war es still."
-    perform(lambda: clip, RATE, text, "de", False, threading.Event(), ears, ears, Names())
+    perform(lambda: (clip, None), RATE, text, "de", False, threading.Event(), ears, ears, Names())
     assert np.ravel(seen) == pytest.approx([0.55, 1.0, 2.05, 2.5, 3.55, 4.0])
     # No pause near the expected place: the sentence is left alone. A question at the end too.
     seen.clear()
     clip = np.concatenate([sound, sound, sound])
-    perform(lambda: clip, RATE, "Er kam an. Wirklich?", "de", False, threading.Event(), ears, ears, Names())
+    perform(lambda: (clip, None), RATE, "Er kam an. Wirklich?", "de", False, threading.Event(), ears, ears, Names())
     assert seen == []
 
 
@@ -266,6 +270,71 @@ def test_without_recognition_commas_take_the_pauses_left_over(monkeypatch):
         # No pause left for the comma, and none to go by for the conjunction.
         ("Er kam an und sah. Dann, ja, ging er.", [2.3, 3.8]),
     ):
-        perform(lambda: clip, RATE, text, "de", False, threading.Event(), ears, ears, Names())
+        perform(lambda: (clip, None), RATE, text, "de", False, threading.Event(), ears, ears, Names())
         assert [end for _, end in seen] == pytest.approx(ends)
         seen.clear()
+
+
+class Times:
+    """An alignment that has every word from `at` on."""
+
+    def __init__(self, at):
+        self.at = at
+
+    def times(self, start, end):
+        return self.at, self.at + 0.25
+
+
+TOLD = '"Der geheime Satz", flüsterte er. Er kam. Dann ging er.'
+
+
+def test_live_clips_with_times_of_the_model_need_no_recogniser(monkeypatch):
+    seen = lowered(monkeypatch)
+    paused = []
+    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times: paused.append(times) or clip)
+    ears, times = Ears(), Times(1.0)
+    voice = Voice(times)
+    perform(voice, RATE, TOLD, "de", False, threading.Event(), ears, ears, Names())
+    assert ears.calls == 0 and voice.made == 1 and paused == [times]
+    assert seen == [(1.0, 1.25)] * (len(seen) - 1) + ["act"] and len(seen) > 1
+
+
+def test_careful_clips_are_still_checked_and_keep_the_times_of_the_chosen_try(monkeypatch):
+    paused = []
+    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times: paused.append(times) or clip)
+    ears = Ears("Der Salat aus Buch.", "Der geheime Satz aus im Buch.", "Der gemeine Satz aus dem Loch.")
+    times = [Times(0.1), Times(0.2), Times(0.3)]
+    voice = Voice(*times)
+    clip = perform(voice, RATE, TEXT, "de", True, threading.Event(), ears, ears, Names())
+    assert ears.calls == 3 and round(float(clip[0]), 1) == 0.2 and paused == [times[1]]
+
+
+def test_without_times_of_the_model_those_of_the_recogniser_set_the_pauses(monkeypatch):
+    paused = []
+    monkeypatch.setattr(module, "apply", lambda clip, rate, text, lang, times: paused.append(times) or clip)
+    run(Ears("Er kam. Ja."), "Er kam. Ja.", careful=False)
+    run(Ears(), "Wirklich?", careful=False)
+    assert isinstance(paused[0], module.Match) and paused[1] is None
+
+
+def test_a_failing_pause_setting_is_passed_over(monkeypatch, caplog):
+    def broken(*args):
+        raise ValueError(TEXT)
+
+    monkeypatch.setattr(module, "apply", broken)
+    assert run(Ears(TEXT)) == (1, 0.1)
+    assert "setting the pauses failed (ValueError)" in caplog.text and "geheime" not in caplog.text
+
+
+def test_a_time_of_the_model_that_runs_into_a_pause_ends_with_the_sound(monkeypatch):
+    seen = lowered(monkeypatch)
+    sound, pause = np.full(RATE, 0.5, np.float32), np.zeros(RATE // 2, np.float32)
+    clip = np.concatenate([sound, pause, sound, pause])
+
+    class Late:
+        def times(self, start, end):
+            return (0.5, 1.4) if start < 5 else (1.6, 2.9)
+
+    ears = Ears()
+    perform(lambda: (clip, Late()), RATE, "Er kam. Er ging.", "de", False, threading.Event(), ears, ears, Names())
+    assert np.ravel(seen) == pytest.approx([0.5, 1.0, 1.6, 2.5])

@@ -380,6 +380,8 @@ def spell(text: str, lang: str) -> str:
     if lang not in LANGS:
         return text
     out = _abbreviations(text) if lang == "de" else text
+    # A dash typed as a hyphen, not between two numbers: Pocket and the rules of pauses know it as a dash.
+    out = _sub(r"(?<=[^\s\d]) - (?=\S)|(?<=\d) - (?=[^\s\d])", lambda m: " – ", out)
     out = _caps(_roman(out, lang))
     out = _sub(r"(?<= )&(?= )", lambda m: AND[lang], out)
     out = _numbers(out, lang)

@@ -1,5 +1,5 @@
 """Reads a text with a voice the way it asks to be read: garbled clips are made again, statements and clauses
-end low, quotes are whispered, soft or shouted as their speech tags say, and long silences are shortened.
+end low, quotes are whispered, soft or shouted as their speech tags say, and pauses follow the punctuation.
 """
 
 import logging
@@ -10,9 +10,10 @@ from collections.abc import Callable
 import numpy as np
 
 from .acting import Span, boundaries, directions
-from .effects import CLAUSE_END, CLAUSE_KEEP, END, KEEP, act, cap_pauses, lower_end, silences
+from .effects import CLAUSE_END, CLAUSE_KEEP, END, KEEP, act, lower_end, silences
 from .engines import Cancelled
 from .listen import Match, Recogniser, compare
+from .pauses import apply, breaks
 
 log = logging.getLogger(__name__)
 
@@ -105,8 +106,19 @@ def _by_pauses(
     return [(at[i] - WORD, at[i], words[i][2]) for i in sorted(at)]
 
 
+def _sound_ends(clip: np.ndarray, rate: int, times: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]:
+    """The times of words from the model, ending where the sound does: before a pause the model may stay with a
+    word up to 0.5 s into the silence.
+    """
+    pauses, _, last = silences(clip, rate, 0.08)
+    return [
+        (start, next((a for a, b in pauses if start < a < end <= b + 0.02), min(end, last)), kind)
+        for start, end, kind in times
+    ]
+
+
 def _lower_ends(
-    clip: np.ndarray, rate: int, text: str, lang: str, match: Match | None, spans: list[Span],
+    clip: np.ndarray, rate: int, text: str, lang: str, match, spans: list[Span],
     stop: threading.Event,
 ) -> np.ndarray:
     """The clip with statements and clauses ending low; whispered and shouted ones keep their melody."""
@@ -116,8 +128,10 @@ def _lower_ends(
     ]
     if not words:
         return clip
-    if match:
+    if match is not None:
         times = [(*t, kind) for a, b, kind in words if (t := match.times(a, b))]
+        if not isinstance(match, Match):
+            times = _sound_ends(clip, rate, times)
     else:
         times = _by_pauses(clip, rate, text, words)
     # Statements first: what comes after cannot change how they turn out.
@@ -128,34 +142,35 @@ def _lower_ends(
 
 
 def perform(
-    generate: Callable[[], np.ndarray], rate: int, text: str, lang: str, careful: bool,
+    generate: Callable[[], tuple], rate: int, text: str, lang: str, careful: bool,
     stop: threading.Event, recogniser: Recogniser, fast: Recogniser, names: Names,
 ) -> np.ndarray:
-    """`text` is what the voice reads (spelled out); `generate` makes one clip of it. `recogniser` listens to
-    careful clips, `fast` to those somebody waits for.
+    """`text` is what the voice reads (spelled out); `generate` makes one clip of it and, if the voice can tell,
+    the times of its words (an Alignment, else None). `recogniser` listens to careful clips; `fast` to those
+    somebody waits for whose words have no times.
     """
     spans = directions(text, lang)
-    clip = generate()
-    best: tuple[np.ndarray, Match] | None = None
-    if careful or spans or boundaries(text, lang):
+    clip, aligned = generate()
+    best: tuple[np.ndarray, object, Match] | None = None
+    if careful or (aligned is None and (spans or boundaries(text, lang) or breaks(text, lang))):
         ears = recogniser if careful else fast
-        tries: list[tuple[np.ndarray, Match]] = []
+        tries: list[tuple[np.ndarray, object, Match]] = []
         missed: set = set()  # wrong words of any attempt so far
         for attempt in range(ATTEMPTS):
             if attempt:
                 _check(stop)
-                clip = generate()
+                clip, aligned = generate()
             _check(stop)
             try:
                 match = compare(text, ears.words(clip, rate, lang), lang)
             except Exception as e:
                 _report("speech recognition", e)
                 break
-            tries.append((clip, match))
+            tries.append((clip, aligned, match))
             for _, word in match.wrong & missed:
                 names.add(lang, word)
             missed |= match.wrong
-            left = [names.without(lang, m.wrong) for _, m in tries]
+            left = [names.without(lang, m.wrong) for *_, m in tries]
             best = tries[min(range(len(left)), key=lambda i: len(left[i]))]
             # The same words again: a weakness of the recogniser rather than of the voice.
             if not careful or not left[-1] or left[-1] in left[:-1]:
@@ -163,25 +178,26 @@ def perform(
     _check(stop)
     match = None
     if best:
-        clip, match = best
+        clip, aligned, match = best
+    times = aligned if aligned is not None else match
     try:
-        clip = _lower_ends(clip, rate, text, lang, match, spans, stop)
+        clip = _lower_ends(clip, rate, text, lang, times, spans, stop)
     except Cancelled:
         raise
     except Exception as e:
         _report("lowering the end of a sentence or clause", e)
     _check(stop)
-    ends: list[int] = []
-    if match:
-        parts = []
-        for span in spans:
-            times = match.times(span.start, span.end)
-            if times:
-                parts.append((*times, span.style, span.tag_follows))
+    if times is not None:
+        parts = [(*t, span.style) for span in spans if (t := times.times(span.start, span.end))]
         if parts:
             try:
-                clip, ends = act(clip, rate, parts)
+                clip = act(clip, rate, parts)
             except Exception as e:
                 _report("restyling a quote", e)
     _check(stop)
-    return cap_pauses(clip, rate, ends)
+    # Last: everything before goes by times that this changes.
+    try:
+        clip = apply(clip, rate, text, lang, times)
+    except Exception as e:
+        _report("setting the pauses", e)
+    return clip

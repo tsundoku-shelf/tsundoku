@@ -16,7 +16,6 @@ class Span:
     start: int  # the words between the quotes
     end: int
     style: str  # whisper, soft or shout
-    tag_follows: bool = False  # the speech tag comes right after the quote
 
 
 def _re(pattern: str) -> re.Pattern:
@@ -73,22 +72,22 @@ CUES = {
 _CLAUSE_END = re.compile(r"[.!?;…]")
 # A word of two letters or more, its period, and what closes after it.
 _PERIOD = re.compile(r"""(?<![^\W\d_])([^\W\d_]{2,})["')\]]*(?<!\.)\.(?!\.)(["')\]]*)""")
-_TITLES = frozenset("Dr Mr Mrs Ms Prof St Mme Mlle Sr Sra Dra Sig Dott Dhr Mevr".split())
+TITLES = frozenset("Dr Mr Mrs Ms Prof St Mme Mlle Sr Sra Dra Sig Dott Dhr Mevr".split())
 
 
 # A word before a comma, a semicolon or a dash. Not a decimal, and not after "?" or "!".
 _COMMA = re.compile(r"""([^\W_]+)["')\]]*(?:[,;]["')\]]*(?=\s)| [–—](?= ["'(]*[^\W_]))""")
+CONJUNCTIONS = {
+    "de": "und|oder|aber|sondern|denn",
+    "en": "and|or|but",
+    "fr": "et|ou|mais",
+    "es": "y|e|o|u|pero",
+    "it": "e|o|ma",
+    "pt": "e|ou|mas",
+    "nl": "en|of|maar",
+}
 _CONJUNCTIONS = {
-    lang: re.compile(rf"""([^\W_]+)["')\]]*(?= (?:{words})\s)""")
-    for lang, words in {
-        "de": "und|oder|aber|sondern|denn",
-        "en": "and|or|but",
-        "fr": "et|ou|mais",
-        "es": "y|e|o|u|pero",
-        "it": "e|o|ma",
-        "pt": "e|ou|mas",
-        "nl": "en|of|maar",
-    }.items()
+    lang: re.compile(rf"""([^\W_]+)["')\]]*(?= (?:{words})\s)""") for lang, words in CONJUNCTIONS.items()
 }
 
 
@@ -105,7 +104,7 @@ def boundaries(text: str, lang: str) -> list[tuple[int, int, str]]:
         after = rest.lstrip()
         follows = rest[:1].isspace() and (after[:1].isupper() or after[:1].isdigit() or after[:1] in ('"', "'"))
         # A quote that closes here ends its sentence, whatever comes next.
-        if m.group(1) not in _TITLES and (not after or '"' in m.group(2) or follows):
+        if m.group(1) not in TITLES and (not after or '"' in m.group(2) or follows):
             found[m.span(1)] = "statement"
     body = text.rstrip(" \t\n\"')]")
     heading = re.search(r"[^\W_]+$", body)
@@ -180,5 +179,5 @@ def directions(text: str, lang: str) -> list[Span]:
         carried = after if runs_on and following < len(text) else set()
         style = next((s for s in STYLES if s in found), None)
         if style:
-            spans.append(Span(start + 1, end, style, bool(after)))
+            spans.append(Span(start + 1, end, style))
     return spans

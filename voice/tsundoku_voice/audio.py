@@ -5,19 +5,11 @@ import io
 import numpy as np
 import soundfile as sf
 
+from .pauses import after
+
 SILENCE = 0.02  # of the clip's peak
 LEAD = 0.04  # seconds of silence kept at the start
 MARGIN = 0.06  # seconds kept after the last loud frame
-
-
-def _tail(text: str) -> float:
-    """Seconds of silence after a clip, by how its text ends."""
-    end = text.rstrip(" \"')]}»”’“‘›")[-1:]
-    if end and end in ".!?…。！？؟":
-        return 0.6
-    if end and end in ",;:—–-，、；：،؛":
-        return 0.2
-    return 0.9  # no punctuation: a heading
 
 
 def even_pauses(samples: np.ndarray, rate: int, text: str) -> np.ndarray:
@@ -36,7 +28,7 @@ def even_pauses(samples: np.ndarray, rate: int, text: str) -> np.ndarray:
     ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
     out[:fade] *= ramp
     out[len(out) - fade :] *= ramp[::-1]
-    return np.concatenate([out, np.zeros(int(_tail(text) * rate), dtype=np.float32)])
+    return np.concatenate([out, np.zeros(int(after(text) * rate), dtype=np.float32)])
 
 
 def to_mp3(samples: np.ndarray, rate: int) -> bytes:
