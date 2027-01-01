@@ -541,6 +541,88 @@ func TestControlPauseResumeRemove(t *testing.T) {
 	}
 }
 
+func TestCancelRemovesTheDownload(t *testing.T) {
+	const other = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	const name = "Dune - Frank Herbert [EPUB]"
+	unfinished := qbItem{Hash: hashA, Name: name, State: "downloading", Progress: 0.5}
+	seeding := qbItem{Hash: hashA, Name: name, State: "stalledUP", Progress: 1}
+	for _, tc := range []struct {
+		label   string
+		status  Status
+		itemID  string // what the request knows
+		items   []qbItem
+		removed string // "hash deleteFiles", "" for nothing
+	}{
+		{"unfinished", StatusDownloading, hashA, []qbItem{unfinished}, hashA + " true"},
+		{"finished, not polled yet", StatusDownloading, hashA, []qbItem{seeding}, hashA + " false"},
+		{"completed and paused", StatusDownloading, hashA, []qbItem{{Hash: hashA, Name: name, State: "pausedUP", Progress: 1}}, hashA + " false"},
+		{"importing", StatusImporting, hashA, []qbItem{seeding}, hashA + " false"},
+		{"importing, client says unfinished", StatusImporting, hashA, []qbItem{unfinished}, hashA + " false"},
+		{"not listed", StatusDownloading, hashA, nil, hashA + " false"},
+		{"found by name", StatusDownloading, "", []qbItem{unfinished, {Hash: other, Name: "Emma", State: "downloading"}}, hashA + " true"},
+		{"exact name wins", StatusDownloading, "", []qbItem{{Hash: other, Name: name + " Deluxe", State: "downloading"}, unfinished}, hashA + " true"},
+		{"several alike", StatusDownloading, "", []qbItem{{Hash: hashA, Name: name + " 1", State: "downloading"}, {Hash: other, Name: name + " 2", State: "downloading"}}, ""},
+		{"nothing matches", StatusDownloading, "", []qbItem{{Hash: other, Name: "Emma", State: "downloading"}}, ""},
+		{"searching", StatusSearching, "", []qbItem{unfinished}, ""},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			f := newFixture(t, false)
+			rec := f.addQB(1, PathMapping{})
+			for _, it := range tc.items {
+				f.qb.items[it.Hash] = &it
+			}
+			r := f.request(tc.status, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+			if tc.status != StatusSearching {
+				f.store.DB.Exec(`UPDATE requests SET client_id = ?, client_item_id = ?, release_title = ? WHERE id = ?`, rec.ID, tc.itemID, name, r.ID)
+			}
+			out, err := f.svc.Cancel(ctx(t), r.ID)
+			if err != nil || out.Status != StatusCancelled {
+				t.Fatalf("cancel: %+v %v", out, err)
+			}
+			var got []string
+			for i := range f.qb.removed {
+				got = append(got, f.qb.removed[i]+" "+f.qb.delFile[i])
+			}
+			if strings.Join(got, ",") != tc.removed {
+				t.Fatalf("removed %v, want %q", got, tc.removed)
+			}
+			if _, err := f.svc.Cancel(ctx(t), r.ID); err != ErrConflict {
+				t.Fatalf("again: %v", err)
+			}
+		})
+	}
+}
+
+func TestCancelLeavesTheItemOfAnotherRequest(t *testing.T) {
+	f := newFixture(t, false)
+	rec := f.addQB(1, PathMapping{})
+	const name = "Dune - Frank Herbert [EPUB]"
+	f.qb.items[hashA] = &qbItem{Hash: hashA, Name: name, State: "downloading"}
+	mine := f.request(StatusDownloading, metadata.MediaBook, "Dune", "Frank Herbert", nil, "")
+	theirs := f.request(StatusDownloading, metadata.MediaBook, "Emma", "Jane Austen", nil, "")
+	f.store.DB.Exec(`UPDATE requests SET client_id = ?, release_title = ? WHERE id IN (?, ?)`, rec.ID, name, mine.ID, theirs.ID)
+	f.store.DB.Exec(`UPDATE requests SET client_item_id = ? WHERE id = ?`, hashA, theirs.ID)
+	if _, err := f.svc.Cancel(ctx(t), mine.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.qb.removed) != 0 || f.get(theirs.ID).Status != StatusDownloading {
+		t.Fatalf("touched the other request: %v", f.qb.removed)
+	}
+}
+
+func TestCancelWithTheClientDown(t *testing.T) {
+	f := newFixture(t, false)
+	rec := f.addQB(1, PathMapping{})
+	f.qbSrv.Close()
+	for _, itemID := range []string{hashA, ""} {
+		r := f.request(StatusDownloading, metadata.MediaBook, "Dune "+itemID, "Frank Herbert", nil, "")
+		f.store.DB.Exec(`UPDATE requests SET client_id = ?, client_item_id = ? WHERE id = ?`, rec.ID, itemID, r.ID)
+		if out, err := f.svc.Cancel(ctx(t), r.ID); err != nil || out.Status != StatusCancelled {
+			t.Fatalf("cancel: %+v %v", out, err)
+		}
+	}
+}
+
 func TestStatusAndAddressCheck(t *testing.T) {
 	f := newFixture(t, true)
 	c := f.addQB(1, PathMapping{})

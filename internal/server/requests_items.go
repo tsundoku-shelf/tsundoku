@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -356,7 +355,7 @@ func (a *requestsAPI) requestView(u *auth.User, r *requests.Request) requestJSON
 	}
 	v.CanApprove = staff && r.Status == requests.StatusPending
 	v.CanDeny = staff && (r.Status == requests.StatusPending || r.Status == requests.StatusApproved)
-	v.CanCancel = r.Status.IsActive() && (staff || (mine && (r.Status == requests.StatusPending || r.Status == requests.StatusApproved)))
+	v.CanCancel = r.Status.IsActive() && (staff || mine)
 	return v
 }
 
@@ -508,19 +507,23 @@ func (a *requestsAPI) deny(w http.ResponseWriter, r *http.Request) {
 	a.transition(w, r, []requests.Status{requests.StatusPending, requests.StatusApproved}, requests.StatusDenied, true, in.Reason)
 }
 
+// cancel withdraws an active request. Everyone may cancel their own, whatever state it is in, librarians
+// and admins any.
 func (a *requestsAPI) cancel(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	from := []requests.Status{requests.StatusPending, requests.StatusApproved}
-	if isStaff(u) {
-		from = requests.Active
-		// A download that is cancelled does not stay in the client.
-		if id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64); err == nil {
-			if req, err := a.store.Request(r.Context(), id); err == nil {
-				a.dl.ForgetDownload(r.Context(), req)
-			}
-		}
+	req, ok := a.target(w, r)
+	if !ok {
+		return
 	}
-	a.transition(w, r, from, requests.StatusCancelled, false, "")
+	out, err := a.dl.Cancel(r.Context(), req.ID)
+	if errors.Is(err, requests.ErrConflict) {
+		writeError(w, http.StatusConflict, "the request is "+string(a.statusNow(r, req.ID))+" and cannot be changed that way")
+		return
+	}
+	if err != nil {
+		requestsError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a.requestView(currentUser(r), out))
 }
 
 // dismiss hides one finished request from the lists. Readers may only hide their own.

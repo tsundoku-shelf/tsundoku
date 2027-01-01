@@ -185,7 +185,7 @@ imports; the page shows it as its own tab with a highlighted count when it is no
 | starts as | `pending`, or `approved` with `auto_approve_requests` | `approved` |
 | list | own requests, no requester name | everyone's, with `requested_by` |
 | approve, deny | no (403) | yes, from `pending` (deny also from `approved`) |
-| cancel | own, while `pending` or `approved` | any active request |
+| cancel | own, in any active state | any active request |
 
 A reader asking for another user's request gets 404. Changing a request that is not in the right
 state answers 409. Creating a request for an item that already has an active one (same provider ID,
@@ -386,7 +386,9 @@ with a note.
 
 Requests carry `download` (state, progress, ETA for everyone; speed, client, release, indexer, size only
 for librarians and admins), `next_search_at` and the flags `can_pick`, `can_control`, `can_remove`. Cancelling a
-downloading request as staff also removes it from the client. Migration `0015_request_downloads.sql`.
+downloading or importing request (`POST /requests/{id}/cancel`, owner or staff) also takes the download out of
+the client, best effort: an unreachable client does not stop the cancel. The files of an unfinished download are
+deleted with it; those of a finished one stay, and an import that is running is undone. Migration `0015_request_downloads.sql`.
 The Requests page polls every 5 s while a request is on the move and the Downloads card every 5 s; both
 stop in a hidden tab.
 
