@@ -83,10 +83,10 @@
 .au-view { min-width: 0; }
 /* Less headroom than the book shelves: tiles only lift a few pixels, nothing fans out above them. */
 .au-view .shelf-scroll { padding-top: 22px; }
-.au-letter { display: flex; align-items: baseline; gap: 12px; margin: 0; padding: 4px 4px 0; scroll-margin-top: 130px; }
+.au-letter { display: flex; align-items: baseline; gap: 12px; margin: 0; padding: 4px 4px 0; scroll-margin-top: calc(var(--lib-head-bottom, 64px) + 66px); }
 .au-letter-mark { font-family: var(--font-display); font-weight: var(--title-weight); font-size: 30px; line-height: 1; letter-spacing: var(--logo-track); text-transform: var(--caps); }
 .au-letter-count { font-size: 13px; color: var(--muted); }
-.au-jump { position: sticky; top: 64px; z-index: 10; box-sizing: border-box; margin: 0 -40px 6px; padding: 8px 40px; background: var(--bg); border-bottom: var(--ui-line); }
+.au-jump { position: sticky; top: var(--lib-head-bottom, 64px); z-index: 10; box-sizing: border-box; margin: 0 -40px 6px; padding: 8px 40px; background: var(--bg); border-bottom: var(--ui-line); }
 .au-jump ul { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .au-jump ul::-webkit-scrollbar { display: none; }
 .au-jump li { flex: none; }

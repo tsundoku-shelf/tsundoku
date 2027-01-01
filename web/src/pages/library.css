@@ -158,6 +158,21 @@
   .page-head > .lib-search { flex: 1 1 200px; max-width: 380px; }
 }
 
+/* The head row stays in view under the site header (useStickyHead.ts has the same media query). Not on phones, where it
+   is several rows high, nor in low windows. Margin and padding cancel out: at rest nothing moves. */
+@media (min-width: 721px) and (min-height: 560px) {
+  /* min-height: the 52px of .page-head plus the padding (border-box). */
+  .page-head.lib-head { position: sticky; top: var(--site-header-h, 64px); z-index: 15; margin: -8px -40px; padding: 8px 40px; min-height: 68px; }
+  .lib-head[data-stuck] { background: var(--bg); }
+  .lib-head[data-stuck]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: var(--ui-line); }
+  /* Keyboard focus must not land under the stuck bars. Off while the focus is in one of them: they are always in view,
+     and the browser would scroll the page to "reveal" them. */
+  html:has(.lib-head) { scroll-padding-top: var(--lib-head-bottom, 64px); }
+  html:has(.lib-head):has(.au-jump) { scroll-padding-top: calc(var(--lib-head-bottom, 64px) + 54px); }
+  html:has(.lib-head):has(.site-header :focus, .lib-head :focus, .au-jump :focus) { scroll-padding-top: 0; }
+  html:has(.lib-head) .au-letter { scroll-margin-top: 12px; }
+}
+
 /* ---------- Shelf sort: one segmented pill (field menu + direction), same look as the .seg next to it ---------- */
 .lib-sort { flex: none; grid-template-columns: auto auto; min-width: 0; }
 .lib-sort.seg > .lib-sort-select { gap: 8px; padding: 0 12px 0 16px; width: auto; font-size: 13.5px; font-weight: 600; color: var(--seg-fg); text-transform: var(--caps); letter-spacing: var(--nav-track); }

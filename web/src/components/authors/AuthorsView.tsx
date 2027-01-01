@@ -9,16 +9,15 @@ import { authorEntry, tileMin } from './AuthorTile'
 
 const keyOf = (a: AuthorSummary) => a.id
 const noSize = () => 0
-/** Height of the jump bar plus the gap under it: where a section head lands when a letter is chosen (the site header is added on top). */
-const HEADER = 64
+/** Height of the jump bar plus the gap under it: where a section head lands when a letter is chosen (what sticks above the bar is added on top). */
 const BAR = 54
 
 /**
  * The authors of a library on shelves, grouped by the first letter of the sort name, with a jump bar of letters that sticks
- * under the site header. Tiles stand on boards like the books do; the list is virtual, so thousands of authors cost the
+ * under the site header and the page head. Tiles stand on boards like the books do; the list is virtual, so thousands of authors cost the
  * same as a few.
  */
-export function AuthorsView({ libraryId, authors, failed, restoreKey }: { libraryId?: number; authors?: AuthorSummary[]; failed: boolean; restoreKey: string }) {
+export function AuthorsView({ libraryId, authors, failed, restoreKey, top }: { libraryId?: number; authors?: AuthorSummary[]; failed: boolean; restoreKey: string; top: number }) {
   const { t } = useTranslation()
   const canEdit = atLeast(useAuth().data?.user?.role, 'librarian')
   const dups = useQuery(libraryDuplicatesQuery(libraryId ?? 0, libraryId !== undefined && canEdit && !!authors))
@@ -87,7 +86,7 @@ export function AuthorsView({ libraryId, authors, failed, restoreKey }: { librar
           </ul>
         </nav>
       )}
-      <VirtualShelves sections={sections} size={noSize} keyOf={keyOf} entry={entry} restoreKey={restoreKey} tile={tileMin} handle={handle} onActive={setActive} scrollPad={HEADER + BAR} />
+      <VirtualShelves sections={sections} size={noSize} keyOf={keyOf} entry={entry} restoreKey={restoreKey} tile={tileMin} handle={handle} onActive={setActive} scrollPad={top + BAR} />
     </div>
   )
 }

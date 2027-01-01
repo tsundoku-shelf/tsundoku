@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Narrate whole books ahead of time: librarians start it on the page of the book, with a sample of each voice, and the server works through it in the background and always lets listeners go first. What is finished can be heard at once. Narrated books play without pauses and can be saved with their audio to listen offline. The audio is kept in `<data>/narrations` (about 36 MB per hour) until somebody deletes it. Migration 0046. Books narrated with an earlier development build sound better when narrated again. See [Narrated books](https://tsundoku-shelf.github.io/tsundoku/user/reading/#narrated-books).
 - The screen stays on while a book, comic or PDF is open in the reader. After 15 minutes without input it may turn off as usual. Needs HTTPS and a current browser (on iPhones iOS 16.4 in Safari, 18.4 from the home screen). See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#screen-stays-on).
 
+### Changed
+
+- On wider screens, the head of the library pages with search, sorting and filters stays in view while scrolling.
+
 ### Fixed
 
 - **Update offline copy** on the page of a book did nothing; it now replaces the saved copy.
