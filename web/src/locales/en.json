@@ -2021,6 +2021,8 @@
     "found_one": "{{count}} new volume found",
     "found_other": "{{count}} new volumes found",
     "none": "No new volumes found",
+    "unreadable_one": "{{count}} file is in the folder but cannot be opened. The server log names it.",
+    "unreadable_other": "{{count}} files are in the folder but cannot be opened. The server log names them.",
     "failed": "Check failed: {{error}}"
   },
   "libraries": {
