@@ -43,7 +43,7 @@ The reader should feel like a book.
 | Option | Behaviour |
 |---|---|
 | Automatic (default) | Page curl with two columns or spreads, slide with one column or single pages |
-| Page curl | Real page curl: grab a corner and drag, the fold follows the finger; the back of the sheet already shows the next page; releasing past the middle (or a quick flick) completes the turn, otherwise the sheet falls back. A tap turns the page in a short arc (~0.55 s). |
+| Page curl | Real page curl: grab a corner and drag, the fold follows the finger; the back of the sheet already shows the next page (with a single page: the same page, faintly mirrored); releasing past the middle (or a quick flick) completes the turn, otherwise the sheet falls back. A tap turns the page in a short arc (~0.55 s). |
 | Slide | Horizontal slide (reading direction aware) |
 | Off | Instant |
 
@@ -52,6 +52,12 @@ grabbed corner and the pointer), the sheet is clipped with `clip-path` polygons 
 the next page transformed with a single `matrix()`; the corner is constrained so the page never
 tears from the spine. During the animation only the clip paths and transforms of the curl
 layers are updated (no re-render of the page content), and no CSS `filter` is used.
+
+With one page shown (books, comics and PDFs alike) the sheet turns around the spine and goes behind
+the book: its back is cut at the spine, and shadow and sheen fade out as the fold gets there. Turning
+back plays this in reverse: the previous page is pulled out from the spine over the current one, and
+while dragging the fold stays under the finger. The back shows the sheet's own page mirrored at ~10 %
+opacity, without bookmark ribbon or note marker in comics and PDFs. Two-page turns are not affected.
 
 Tap zones: left 30 %, middle 40 % (chrome), right 30 %. For right-to-left content the sides
 swap meaning.
@@ -111,8 +117,8 @@ Drawn on the design canvas, page "Reader": `HandyBuch` (Paper) and `HandyBuchTus
     written, no re-render.
   - *Page curl* (selectable): one sheet turning around the spine on the left. The corner you grab
     (top or bottom half) folds and follows the finger; the back of the sheet shows the same page
-    mirrored at ~10 % opacity (see-through paper). Turning back pulls the previous page in from
-    the left. Same release rules as on wide screens; a tap turns in a short arc (~0.6 s).
+    mirrored at ~10 % opacity (see-through paper). Nothing shows on the far side of the spine.
+    Turning back pulls the previous page in from the left. Same release rules as on wide screens; a tap turns in a short arc (~0.6 s).
     The book edge and the page stack stay on the flat page; only the lifted sheet covers them.
   - Two-page spreads with curl apply in landscape (not drawn yet).
   - Tap zones as on wide screens (30 / 40 / 30 %); a page turn hides the chrome.
@@ -149,7 +155,9 @@ Shares chrome, bottom sheets and gestures with the phone book layout above.
   next page; progress track, scrubber and page grid run from the right, page 1 at the far right
   (progress is `(page − 1) / (pages − 1)`).
 - **Page turning**: slide by default, page curl selectable (single sheet, spine on the right
-  for right to left; implemented by mirroring the curl layer). Spreads always slide.
+  for right to left; implemented by mirroring the curl layer). It turns like the single sheet of a
+  book (see "Page curl" there): it goes behind the spine, shows through on its back, and turning back
+  pulls the previous page out from the spine. Spreads always slide.
 - **Zoom**: pinch with two fingers, continuous from 1× to 4× (rubber band to 0.8× / 5× during
   the gesture), anchored at the point between the fingers; releasing below ~1.1× resets.
   Double tap in the middle third toggles 2× at the tapped point; because of this a single tap

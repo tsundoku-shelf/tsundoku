@@ -92,8 +92,9 @@ type Drag = {
 }
 
 /**
- * `rev`: a single page turned back in place. The previous page is the sheet: it starts fully turned over
- * on the spine side and is pulled over the current page (the forward curl played in reverse).
+ * `rev`: a single page turned back. The previous page is the sheet: it starts fully turned over behind
+ * the spine and is pulled over the current page (the forward curl played in reverse). The current page
+ * stays where it is underneath (in place or not).
  */
 type CurlState = { setup: CurlSetup; from: number; to: number; tap: boolean; rev: boolean }
 /** The spread whose element is clipped and lies on top. */
@@ -159,7 +160,8 @@ export function PageTurner(props: TurnerProps) {
     const c = curlRef.current
     const L = layers.current
     if (!c || (!L.front && !P.current.inplace)) return
-    const fr = curlFrame(c.setup, p[0], p[1], P.current.slots(c.from) === 2)
+    const double = P.current.slots(c.from) === 2
+    const fr = curlFrame(c.setup, p[0], p[1], double, !double)
     if (L.reveal) L.reveal.style.clipPath = fr.revealClip
     if (P.current.inplace) {
       const el = cellEls.current.get(topOf(c))
@@ -205,8 +207,8 @@ export function PageTurner(props: TurnerProps) {
     const el = content.current
     if (!el) return
     const { pageW: W, pageH: H, top: topPx, index: from, slots: sl, rtl } = P.current
-    const rev = !!P.current.inplace && sl(from) === 1 && delta < 0
-    // Turning back is the forward sheet of the previous page, played in reverse.
+    const rev = sl(from) === 1 && delta < 0
+    // Turning a single page back is the forward sheet of the previous page, played in reverse.
     if (rev) sg = rtl ? -1 : 1
     const cw = el.clientWidth
     const setup: CurlSetup = {
@@ -302,9 +304,10 @@ export function PageTurner(props: TurnerProps) {
     const t = track.current
     if (!t) return
     if (curl) {
-      // The resting layer shows the target; the curl layers draw the old page on top of it.
+      // The resting layer shows the target and the curl layers draw the old page on top of it; turned
+      // in place or a single page turned back, it keeps showing the old page.
       const w = root.current?.clientWidth ?? 0
-      t.style.transform = P.current.inplace ? '' : tx((rtl ? 1 : -1) * (curl.to - curl.from) * w)
+      t.style.transform = P.current.inplace || curl.rev ? '' : tx((rtl ? 1 : -1) * (curl.to - curl.from) * w)
       apply(point.current)
       if (curl.tap) {
         const bottom = curl.setup.cy > 0
@@ -400,7 +403,8 @@ export function PageTurner(props: TurnerProps) {
     if (g.phase === 'curl') {
       const c = curlRef.current
       if (!c) return
-      point.current = clampPoint((c.rev ? -c.setup.W : c.setup.W) + c.setup.sg * dx * 1.15, c.setup.cy + dy, c.setup)
+      // The fold lies at (W + x) / 2: pulling a page back, twice the finger's way keeps it under the finger.
+      point.current = clampPoint((c.rev ? -c.setup.W : c.setup.W) + c.setup.sg * dx * (c.rev ? 2 : 1.15), c.setup.cy + dy, c.setup)
       schedule()
     } else if (g.phase === 'slide' && g.follow && !busy.current) {
       sliding.current = true
@@ -537,7 +541,10 @@ export function PageTurner(props: TurnerProps) {
   )
 }
 
-/** The sheet being turned: old page on top of the new spread, flap with the next page on its back. */
+/**
+ * The sheet being turned: the old page on top of the new spread (`rev`: the previous page on top of the
+ * current one), flap with the next page on its back. A single sheet shows its own page through the paper.
+ */
 function CurlLayers({ curl, layers, renderFace, slots, gutter, inplace }: { curl: CurlState; layers: RefObject<Layers>; renderFace: TurnerProps['renderFace']; slots: TurnerProps['slots']; gutter: boolean; inplace: boolean }) {
   const { setup: s, from, to } = curl
   const double = slots(from) === 2
@@ -562,12 +569,18 @@ function CurlLayers({ curl, layers, renderFace, slots, gutter, inplace }: { curl
       </div>
       {!inplace && (
         <div className="curl-layer" ref={set('front')}>
-          {face(sheetX, 'sheet', renderFace(from, sheet), 'front')}
+          {face(sheetX, 'sheet', renderFace(curl.rev ? to : from, sheet), 'front')}
         </div>
       )}
       <div className="curl-layer" ref={set('back')}>
         <div className="curl-layer" ref={set('matrix')}>
-          {face(oppX, 'opp', double ? renderFace(to, opp) : inplace ? renderFace(curl.rev ? to : from, opp) : null, 'back')}
+          {face(
+            oppX,
+            'opp',
+            // In place, renderFace draws the see-through back of a single sheet itself.
+            double ? renderFace(to, opp) : inplace ? renderFace(curl.rev ? to : from, opp) : <div className="curl-through">{renderFace(curl.rev ? to : from, sheet)}</div>,
+            'back',
+          )}
         </div>
         <div className="curl-sheen" ref={set('sheen')} />
       </div>
