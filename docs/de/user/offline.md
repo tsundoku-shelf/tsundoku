@@ -38,6 +38,9 @@ Im Reader wählst du wie gewohnt **Vorlesen**. Um den Platz wieder freizugeben u
 - Die gespeicherten Bücher mit Cover, Größe und Fortschritt und einem Knopf, um jedes zu entfernen, oder **Alle entfernen**.
 - **Speicher**: wie viel Platz die gespeicherten Bücher belegen und wie viel dein Browser zur Verfügung hat.
 - **Synchronisierung**: ob alles synchronisiert ist oder wie viele Fortschritte noch auf das Senden warten, mit **Jetzt synchronisieren**.
+- **Gelesene Bücher automatisch entfernen**: ein Schalter für dieses Gerät, anfangs aus.
+
+Ist der Schalter an, wird ein gespeichertes Buch vom Gerät entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät beendet oder als gelesen markiert hast. Ein gespeichertes Vorlesen wird mit entfernt. Auf dem Server wird nichts gelöscht. Entfernt wird, während das Gerät online ist, und neue ungelesene Bände werden nicht von selbst heruntergeladen. Sind beim Einschalten schon gespeicherte Bücher gelesen, fragt Tsundoku, ob es sie jetzt entfernen oder behalten soll. Ein Buch, das du behältst oder erst nach dem Lesen speicherst, bleibt, bis du es noch einmal fertig liest.
 
 ## Was offline funktioniert
 

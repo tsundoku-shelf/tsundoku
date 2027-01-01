@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../api/client'
 import { updateCachedProgress } from '../offline/cache'
 import { queueProgress } from '../offline/progressQueue'
+import { holdOpen } from '../offline/removeRead'
+import { offlineBooks, setKeepRead } from '../offline/store'
 
 const DELAY = 1000
 
@@ -29,6 +31,8 @@ export function useProgressSaver(bookId: number) {
       const body = { locator: p.locator, percent: Math.min(1, Math.max(0, p.percent)) }
       const readAt = new Date().toISOString()
       void updateCachedProgress(bookId, body.locator, body.percent, readAt)
+      // Being read again: once finished, it counts as read anew ("remove read books").
+      if (body.percent < 0.999 && offlineBooks()?.some((b) => b.bookId === bookId && b.keepRead)) void setKeepRead(bookId, false).catch(() => {})
       const later = () => queueProgress({ bookId, locator: body.locator, percent: body.percent, updatedAt: readAt })
       if (!navigator.onLine) return later()
       if (keepalive) {
@@ -99,8 +103,11 @@ export function useProgressSaver(bookId: number) {
       void flush(false).then(() => {
         for (const key of ['books', 'series', 'library', 'spotlight', 'reading', 'home']) void qc.invalidateQueries({ queryKey: [key] })
       })
+      // The book counts as open until the last position is out; the release then removes it if it is read.
+      const release = holdOpen(bookId)
+      void inFlight.current.finally(release).catch(() => {})
     }
-  }, [flush, qc])
+  }, [bookId, flush, qc])
 
   return { report, hold }
 }

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { markRead, markSeriesRead, type Book, type Series } from '../api/books'
+import { tidyReadSoon } from '../offline/removeRead'
 import type { AuthorPageData } from './authors/authors'
 import type { LibraryItem } from './shelf/entries'
 
@@ -8,6 +9,7 @@ type SeriesData = { series: unknown; books: Book[] }
 /** Same keys the reader invalidates on exit: everything that shows progress. */
 export function refresh(qc: QueryClient) {
   for (const key of ['books', 'series', 'book', 'library', 'spotlight', 'author', 'reading', 'home']) void qc.invalidateQueries({ queryKey: [key] })
+  tidyReadSoon()
 }
 
 /** The shelf lists of the libraries (not their author lists): queryKey ['library', id, 'all', ...]. */

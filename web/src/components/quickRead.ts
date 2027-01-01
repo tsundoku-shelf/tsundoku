@@ -5,6 +5,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useCallback, useSyncExternalStore } from 'react'
 import { getProgressState, markRead, markSeriesRead, restoreProgress, type ProgressState } from '../api/books'
+import { holdForUndo } from '../offline/removeRead'
 import { applyRead, cancelReads, refresh } from './readState'
 
 export type QuickTarget = { kind: 'book'; id: number; seriesId: number | null; title: string } | { kind: 'series'; id: number; title: string }
@@ -41,6 +42,8 @@ let lastId = 0
 const listeners = new Set<() => void>()
 function show(m: ReadMessage | null) {
   message = m
+  // As long as the undo is offered, a saved copy of the book stays on the device.
+  holdForUndo(m?.read && m.failed !== 'mark' ? m.previous.map((p) => p.book_id) : [])
   listeners.forEach((fn) => fn())
 }
 const subscribe = (fn: () => void) => {

@@ -167,6 +167,12 @@ export async function removeOfflineBook(bookId: number) {
   await refreshOffline()
 }
 
+/** Sets or clears OfflineBook.keepRead. */
+export async function setKeepRead(bookId: number, keep: boolean) {
+  await idb.update<OfflineBook>('books', bookId, (b) => b && (!!b.keepRead === keep ? b : { ...b, keepRead: keep || undefined }))
+  await refreshOffline()
+}
+
 /** Removes the saved narration only; the book stays. */
 export async function removeOfflineNarration(bookId: number) {
   await stopDownload(bookId)

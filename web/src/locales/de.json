@@ -2671,6 +2671,14 @@
     "downloads": "Downloads",
     "removeAll": "Alle entfernen",
     "removeAllAsk": "Alle gespeicherten Bücher von diesem Gerät entfernen?",
+    "removeRead": {
+      "label": "Gelesene Bücher automatisch entfernen",
+      "hint": "Gilt nur für dieses Gerät. Ein Buch wird entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät liest oder als gelesen markierst. Auf dem Server bleibt es. Speicherst du ein schon gelesenes Buch, bleibt es, bis du es noch einmal fertig liest.",
+      "question_one": "{{count}} gespeichertes Buch ist schon gelesen ({{size}}). Jetzt auch entfernen?",
+      "question_other": "{{count}} gespeicherte Bücher sind schon gelesen ({{size}}). Jetzt auch entfernen?",
+      "remove": "Entfernen",
+      "keep": "Behalten"
+    },
     "storage": {
       "title": "Speicher",
       "of": "{{used}} belegt von etwa {{quota}} verfügbar",
