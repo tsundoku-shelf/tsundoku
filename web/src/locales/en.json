@@ -2673,11 +2673,13 @@
     "removeAllAsk": "Remove all saved books from this device?",
     "removeRead": {
       "label": "Remove read books automatically",
-      "hint": "Applies to this device only. A book is removed once you have finished and closed it, also if you read it on another device or mark it as read. It stays on the server. If you save a book you have already read, it stays until you finish it again.",
+      "hint": "Applies to this device only. A book is removed once you have finished and closed it, also on another device. If you mark it as read here yourself, Tsundoku asks first. It stays on the server. If you save a book you have already read, it stays until you finish it again.",
       "question_one": "{{count}} saved book is already read ({{size}}). Remove it now too?",
       "question_other": "{{count}} saved books are already read ({{size}}). Remove them now too?",
       "remove": "Remove",
-      "keep": "Keep"
+      "keep": "Keep",
+      "ask_one": "Remove “{{title}}” from this device too?",
+      "ask_other": "Remove {{count}} read books from this device too?"
     },
     "storage": {
       "title": "Storage",

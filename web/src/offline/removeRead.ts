@@ -1,19 +1,20 @@
 // "Remove read books automatically", a setting of the device: a saved book leaves it once it is finished.
-// The server is asked before anything is removed, and an open book or one whose "mark as read" can still
-// be undone stays. Files on the server are never touched.
+// The server is asked before anything is removed, and an open book stays. A book marked as read by hand on
+// this device is not removed without asking. Files on the server are never touched.
 import { useSyncExternalStore } from 'react'
 import { readCachedProgress, storeCachedProgress, type StoredPosition } from './cache'
 import type { OfflineBook } from './idb'
 import { queuedMarks } from './marksQueue'
 import { queuedProgress } from './progressQueue'
 import { progressUrl } from './shared'
-import { offlineBooks, offlineJobs, refreshOffline, removeOfflineBook, setKeepRead } from './store'
+import { offlineBooks, offlineJobs, onOfflineChange, refreshOffline, removeOfflineBook, setKeepRead } from './store'
 
 const KEY = 'tsundoku.offline.removeRead'
 const PARALLEL = 4
 const DEBOUNCE = 1500
 
 const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((fn) => fn())
 
 export function removeReadOn(): boolean {
   try {
@@ -30,7 +31,8 @@ export function setRemoveRead(on: boolean) {
   } catch {
     // storage blocked: the setting stays off
   }
-  listeners.forEach((fn) => fn())
+  if (!on) asked = []
+  emit()
   if (on) tidyReadSoon()
 }
 
@@ -40,10 +42,30 @@ const subscribe = (fn: () => void) => {
 }
 export const useRemoveRead = () => useSyncExternalStore(subscribe, removeReadOn)
 
+// ---- The question after marking as read by hand ----
+
+// Only in memory: unanswered, the books stay (they have keepRead).
+let asked: number[] = []
+
+/** The books the question is about. */
+export const askedBooks = () => asked
+export const useAskedBooks = () => useSyncExternalStore(subscribe, askedBooks)
+
+/** Takes the books out of the question that `gone` says yes to. */
+export function dropAsked(gone: (bookId: number) => boolean) {
+  const next = asked.filter((id) => !gone(id))
+  if (next.length === asked.length) return
+  asked = next
+  emit()
+}
+
 // ---- What keeps a book on the device for the moment ----
 
 const open = new Map<number, number>()
-let held = new Set<number>()
+/** Marks whose request runs: nothing is removed until the books concerned have keepRead. */
+let marking = 0
+/** Counts the marks, to notice that a server answer is older than one of them. */
+let marks = 0
 
 const lockName = (bookId: number) => `tsundoku-reading-${bookId}`
 /** Web Locks are missing in an insecure context; then only this tab is known. */
@@ -68,14 +90,6 @@ export function holdOpen(bookId: number): () => void {
     done()
     tidyReadSoon()
   }
-}
-
-/** The books whose "mark as read" can still be undone; replaces the earlier ones. */
-export function holdForUndo(ids: number[]) {
-  const next = new Set(ids)
-  const freed = [...held].some((id) => !next.has(id))
-  held = next
-  if (freed) tidyReadSoon()
 }
 
 /** Runs `fn` unless a reader, here or in another tab, has the book; readers that open meanwhile wait. */
@@ -121,7 +135,7 @@ async function parallel<T>(items: T[], fn: (item: T) => Promise<void>) {
 }
 
 export function createRemoveRead(deps: RemoveReadDeps) {
-  const busy = (id: number) => open.has(id) || held.has(id) || deps.hasJob(id)
+  const busy = (id: number) => open.has(id) || marking > 0 || deps.hasJob(id)
   const unsent = async (id: number) => (await deps.queuedPercent(id)) !== undefined || (await deps.hasQueuedMark(id))
 
   // The service worker answers a saved book's progress from the stored copy when the network fails, and an
@@ -147,22 +161,23 @@ export function createRemoveRead(deps: RemoveReadDeps) {
     await parallel(await deps.books(), async ({ bookId }) => {
       try {
         if (signedOut || !removeReadOn() || busy(bookId) || (await unsent(bookId))) return
+        const before = marks
         const answer = await ask(bookId)
         if (answer === 'signedOut') signedOut = true
         if (signedOut || typeof answer === 'string') return
         await unlessOpen(bookId, async () => {
-          if ((await deps.queuedPercent(bookId)) !== undefined) return
+          if ((await deps.queuedPercent(bookId)) !== undefined || marks !== before) return
           if (await deps.storeProgress(bookId, answer.progress)) stored = true
           const book = deps.book(bookId)
           if (!book) return
           if (!answer.progress?.completed) {
-            if (book.keepRead) await deps.setKeepRead(bookId, false)
+            if (book.keepRead && marks === before) await deps.setKeepRead(bookId, false)
             return
           }
           if (book.keepRead || (await unsent(bookId))) return
           // The request took a while: look again, with nothing awaited before the removal.
           const now = deps.book(bookId)
-          if (now && !now.keepRead && removeReadOn() && !busy(bookId)) await deps.remove(bookId)
+          if (now && !now.keepRead && removeReadOn() && !busy(bookId) && marks === before) await deps.remove(bookId)
         })
       } catch {
         // this book is looked at again next time
@@ -220,7 +235,51 @@ export function createRemoveRead(deps: RemoveReadDeps) {
     if (!keep) for (const { bookId } of read) await unlessOpen(bookId, () => deps.remove(bookId))
   }
 
-  return { tidy, findRead, turnOn }
+  /** Keeps the saved ones of the books just marked as read and asks about them. */
+  async function keepAndAsk(ids: number[]) {
+    if (ids.length === 0 || !removeReadOn()) return
+    await deps.books()
+    const saved = ids.filter((id) => deps.book(id))
+    for (const id of saved) await deps.setKeepRead(id, true)
+    const added = saved.filter((id) => !asked.includes(id))
+    if (added.length === 0 || !removeReadOn()) return
+    asked = [...asked, ...added]
+    emit()
+  }
+
+  /**
+   * Runs a request that marks books as read or unread by hand, or undoes that. `changed` names the books it
+   * marked. No sweep removes anything until those read ones are kept and in the question.
+   */
+  async function duringMark<T>(request: () => Promise<T>, changed: (result: T) => { read?: number[]; unread?: number[] }): Promise<T> {
+    marking++
+    marks++
+    try {
+      const result = await request()
+      const { read = [], unread = [] } = changed(result)
+      dropAsked((id) => unread.includes(id))
+      // The mark itself went through: a failure here must not look like it did not.
+      await keepAndAsk(read).catch(() => {})
+      return result
+    } finally {
+      marking--
+      tidyReadSoon()
+    }
+  }
+
+  /** "Remove" is an explicit wish (no server check); an open book is left to the next sweep. */
+  async function answer(remove: boolean) {
+    const ids = asked
+    asked = []
+    emit()
+    if (!remove) return
+    for (const id of ids) {
+      await deps.setKeepRead(id, false)
+      await unlessOpen(id, () => deps.remove(id))
+    }
+  }
+
+  return { tidy, findRead, turnOn, duringMark, answer }
 }
 
 const app = createRemoveRead({
@@ -247,6 +306,13 @@ const app = createRemoveRead({
 export const tidyRead = app.tidy
 export const findRead = app.findRead
 export const turnOnRemoveRead = app.turnOn
+export const duringMark = app.duringMark
+export const answerRemoveRead = app.answer
+// A book that left the device by other means (also at sign-out) leaves the question.
+onOfflineChange(() => {
+  const books = offlineBooks()
+  if (books) dropAsked((id) => !books.some((b) => b.bookId === id))
+})
 
 let timer: ReturnType<typeof setTimeout> | undefined
 export function tidyReadSoon() {

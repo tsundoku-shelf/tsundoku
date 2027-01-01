@@ -5,7 +5,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useCallback, useSyncExternalStore } from 'react'
 import { getProgressState, markRead, markSeriesRead, restoreProgress, type ProgressState } from '../api/books'
-import { holdForUndo } from '../offline/removeRead'
+import { duringMark } from '../offline/removeRead'
 import { applyRead, cancelReads, refresh } from './readState'
 
 export type QuickTarget = { kind: 'book'; id: number; seriesId: number | null; title: string } | { kind: 'series'; id: number; title: string }
@@ -42,8 +42,6 @@ let lastId = 0
 const listeners = new Set<() => void>()
 function show(m: ReadMessage | null) {
   message = m
-  // As long as the undo is offered, a saved copy of the book stays on the device.
-  holdForUndo(m?.read && m.failed !== 'mark' ? m.previous.map((p) => p.book_id) : [])
   listeners.forEach((fn) => fn())
 }
 const subscribe = (fn: () => void) => {
@@ -73,13 +71,19 @@ function quickRead(qc: QueryClient, target: QuickTarget, read: boolean) {
     const revert = await applied
     const base = { id: ++lastId, kind: target.kind, title: target.title, read }
     try {
-      let previous: ProgressState[]
-      if (target.kind === 'book') {
-        previous = [await getProgressState(target.id)]
-        await markRead(target.id, read)
-      } else {
-        previous = (await markSeriesRead(target.id, read)).previous
-      }
+      const previous = await duringMark(
+        async (): Promise<ProgressState[]> => {
+          if (target.kind === 'series') return (await markSeriesRead(target.id, read)).previous
+          const before = await getProgressState(target.id)
+          await markRead(target.id, read)
+          return [before]
+        },
+        (states) => {
+          // A volume that was read already did not change.
+          const ids = states.filter((p) => !read || !(p.completed && p.percent >= 1)).map((p) => p.book_id)
+          return read ? { read: ids } : { unread: ids }
+        },
+      )
       // Nothing changed (someone else was faster): nothing to report.
       if (previous.length > 0) show({ ...base, count: previous.length, previous })
     } catch {
@@ -101,7 +105,14 @@ export function useUndoRead() {
       show({ ...m, busy: true, failed: undefined })
       enqueue(qc, async () => {
         try {
-          await restoreProgress(m.previous)
+          // Undoing "unread" marks books as read again.
+          await duringMark(
+            () => restoreProgress(m.previous),
+            () => ({
+              read: m.previous.filter((p) => p.completed).map((p) => p.book_id),
+              unread: m.previous.filter((p) => !p.completed).map((p) => p.book_id),
+            }),
+          )
           if (message?.id === m.id) show(null)
         } catch {
           if (message?.id === m.id) show({ ...m, busy: false, failed: 'undo' })

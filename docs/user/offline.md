@@ -40,7 +40,7 @@ Open the account menu and choose **On this device**. There you find:
 - **Synchronisation**: whether everything is synchronised, or how many reading positions still wait to be sent, with **Synchronise now**.
 - **Remove read books automatically**: a switch for this device, off by default.
 
-With the switch on, a saved book is removed from the device once you have finished and closed it, also if you finished it on another device or marked it as read. A saved narration is removed with it. Nothing is deleted on the server. Removing happens while the device is online, and new unread volumes are not downloaded by themselves. If some saved books are already read when you turn the switch on, Tsundoku asks whether to remove them now or keep them. A book you keep, or save after you have read it, stays until you read it to the end again.
+With the switch on, a saved book is removed from the device once you have finished and closed it, also if you finished it on another device. If you mark a saved book as read yourself on this device, a question at the bottom asks whether to remove it here too; it stays until you answer. A saved narration is removed with it. Nothing is deleted on the server. Removing happens while the device is online, and new unread volumes are not downloaded by themselves. If some saved books are already read when you turn the switch on, Tsundoku asks whether to remove them now or keep them. A book you keep, or save after you have read it, stays until you read it to the end again.
 
 ## What works offline
 

@@ -62,16 +62,19 @@ its passages up in the cache itself (`web/src/reader/book/speech/stored.ts`). Ev
 `web/src/offline/removeRead.ts`.
 
 - **Rule**: a saved book is removed, with its narration, once its progress is `completed`. Books that are open,
-  have a running or queued download, an unsent reading position, bookmark or note, or whose "mark as read" can
-  still be undone, stay for the moment.
+  have a running or queued download, or an unsent reading position, bookmark or note, stay for the moment.
+- **Marked as read by hand** on this device (one tap, the book page, the series menu): the saved copy gets
+  `keepRead` and a question offers to remove it. It has no timer; unanswered, the book stays. Nothing is
+  removed while such a request runs.
 - **Server confirmed**: the service worker answers the progress of a saved book from the stored copy when the
   network fails, so the sweep asks for `/api/v1/books/{id}/progress?fresh`, which the worker does not find in
   its cache. Without a clear answer nothing is removed. The answer also updates the stored progress.
 - **Open books**: the reader holds a shared Web Lock (`tsundoku-reading-{id}`), and removing needs the
   exclusive one, so a reader in another tab counts too. Without Web Locks (no HTTPS) only the current tab is known.
-- **`keepRead`**: set on the index entry when a book is already read when it is saved, or when you choose
-  **Keep** while turning the setting on. Such a book stays until it has been seen unfinished and is finished again.
-- **When**: shortly after the reader is closed, after marking as read or unread, when the undo offer ends, when
+- **`keepRead`**: set on the index entry when a book is already read when it is saved, when it is marked as read
+  by hand, or when you choose **Keep** while turning the setting on. Such a book stays until it has been seen
+  unfinished and is finished again.
+- **When**: shortly after the reader is closed, after marking as read or unread, when
   the setting is turned on, at start and when the browser goes online (after the queues were sent), and at most
   once a minute when the app returns to the foreground.
 

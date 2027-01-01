@@ -2673,11 +2673,13 @@
     "removeAllAsk": "Alle gespeicherten Bücher von diesem Gerät entfernen?",
     "removeRead": {
       "label": "Gelesene Bücher automatisch entfernen",
-      "hint": "Gilt nur für dieses Gerät. Ein Buch wird entfernt, sobald du es fertig gelesen und geschlossen hast, auch wenn du es auf einem anderen Gerät liest oder als gelesen markierst. Auf dem Server bleibt es. Speicherst du ein schon gelesenes Buch, bleibt es, bis du es noch einmal fertig liest.",
+      "hint": "Gilt nur für dieses Gerät. Ein Buch wird entfernt, sobald du es fertig gelesen und geschlossen hast, auch auf einem anderen Gerät. Markierst du es hier selbst als gelesen, fragt Tsundoku vorher nach. Auf dem Server bleibt es. Speicherst du ein schon gelesenes Buch, bleibt es, bis du es noch einmal fertig liest.",
       "question_one": "{{count}} gespeichertes Buch ist schon gelesen ({{size}}). Jetzt auch entfernen?",
       "question_other": "{{count}} gespeicherte Bücher sind schon gelesen ({{size}}). Jetzt auch entfernen?",
       "remove": "Entfernen",
-      "keep": "Behalten"
+      "keep": "Behalten",
+      "ask_one": "„{{title}}“ auch von diesem Gerät entfernen?",
+      "ask_other": "{{count}} gelesene Bücher auch von diesem Gerät entfernen?"
     },
     "storage": {
       "title": "Speicher",
