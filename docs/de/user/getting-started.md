@@ -52,7 +52,7 @@ Der Konto-Knopf (dein Avatar) öffnet ein Menü:
 | **Mein Konto** | Profil, Passwort, Sicherheit und Geräte. Siehe [Dein Konto](account.md). |
 | **Auf diesem Gerät** | Die Bücher, die du offline gespeichert hast. Siehe [Offline lesen](offline.md). |
 | **App installieren** | Legt Tsundoku auf deinen Home-Bildschirm. Nur sichtbar, solange die App nicht installiert ist. |
-| **Darstellung** | Das Theme (Papier oder Tusche). |
+| **Darstellung** | Das Theme (Papier oder Tusche) und bei Tusche die Farben. |
 | **Hell oder dunkel** | **Hell**, **Dunkel** oder **System**. |
 | **Abmelden** | Beendet die Sitzung auf diesem Gerät. |
 
@@ -63,6 +63,7 @@ Admins und Bibliothekare sehen weitere Einträge für die Verwaltung.
 Zwei Einstellungen bestimmen das Aussehen. Du findest sie unter **Mein Konto** im Bereich Profil und im Kontomenü:
 
 - **Darstellung**: **Papier** (hell, Serifenschrift in den Überschriften, Holzregal) oder **Tusche** (Schwarz-Weiß mit orangefarbener Signalfarbe, wie im Comicladen).
+- **Farben** (nur bei Tusche): **Schwarz-Weiß** (die Voreinstellung), **Farbtupfer** (dasselbe Schwarz-Weiß, aber Buchrücken, Serienbilder und Autorenporträts sind farbig) oder **Holzschnitt** (Linien in Indigo statt Schwarz, warmes Papier, ein Regalbrett aus Holz und gedeckte Farben). Du kannst sie auch im Avatar-Menü wählen.
 - **Hell oder dunkel**: **Hell**, **Dunkel** oder **System**. „System“ folgt der Einstellung deines Geräts.
 
 Beides ist unabhängig voneinander: Du kannst Tusche mit hellem Modus oder Papier mit dunklem Modus kombinieren. Die Wahl wird in deinem Konto gespeichert und gilt auf allen deinen Geräten.

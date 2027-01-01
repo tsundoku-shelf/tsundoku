@@ -10,7 +10,11 @@
 
 ### Darstellung
 
-Unter **Darstellung** wählst du das Theme (**Papier** oder **Tusche**) und **Hell oder dunkel** (**Hell**, **Dunkel**, **System**). Es gilt für dein Konto auf allen Geräten. Siehe [Erste Schritte](getting-started.md#theme-und-farbmodus).
+Unter **Darstellung** wählst du das Theme (**Papier** oder **Tusche**; Tusche hat drei **Farben**: **Schwarz-Weiß**, **Farbtupfer**, **Holzschnitt**) und **Hell oder dunkel** (**Hell**, **Dunkel**, **System**). Es gilt für dein Konto auf allen Geräten. Siehe [Erste Schritte](getting-started.md#theme-und-farbmodus).
+
+### Regal
+
+Unter **Regal** stellt **Bücher einer Serie gleich hoch** alle Bände einer Buchserie im Regal gleich hoch dar. Standardmäßig ist das aus: Die Rücken sind dann leicht unterschiedlich hoch. Manga und Comics sind immer gleich hoch. Es gilt für dein Konto auf allen Geräten.
 
 ### Sprache
 

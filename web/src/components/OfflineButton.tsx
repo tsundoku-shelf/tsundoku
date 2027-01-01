@@ -38,7 +38,7 @@ export function OfflineButton({ book, menu = false }: { book: Book; menu?: boole
     if (done) void storageEstimate().then((e) => setFree(e && e.quota - e.usage))
   }, [done, books])
   if (engineFor(book.format) === 'unsupported' || userId === undefined) return null
-  const save = () => enqueueDownloads([book.id], userId)
+  const save = () => enqueueDownloads([book], userId)
   const size = (bytes: number) => formatSize(bytes, i18n.language)
   const fits = (bytes: number) => free === null || bytes <= free
   const failed = job?.state === 'failed' && (
@@ -70,7 +70,7 @@ export function OfflineButton({ book, menu = false }: { book: Book; menu?: boole
     const audio = (
       <>
         {add && (
-          <button type="button" {...item} className={cls} aria-label={t(renew ? 'offline.narration.update' : 'offline.narration.add', { size: size(add.bytes) })} disabled={!online || !room} onClick={() => enqueueNarration(book.id, userId)}>
+          <button type="button" {...item} className={cls} aria-label={t(renew ? 'offline.narration.update' : 'offline.narration.add', { size: size(add.bytes) })} disabled={!online || !room} onClick={() => enqueueNarration(book, userId)}>
             <HeadphonesIcon />
             {labels(t(renew ? 'offline.narration.update' : 'offline.narration.add', { size: size(add.bytes) }), t(renew ? 'offline.narration.updateShort' : 'offline.narration.addShort'))}
           </button>
@@ -139,7 +139,7 @@ export function OfflineButton({ book, menu = false }: { book: Book; menu?: boole
                 disabled={!fits(bytes)}
                 onClick={() => {
                   setChoosing(false)
-                  enqueueDownloads([book.id], userId, audio)
+                  enqueueDownloads([book], userId, audio)
                 }}
               >
                 {t(audio ? 'offline.narration.withAudio' : 'offline.narration.bookOnly', { size: size(bytes) })}

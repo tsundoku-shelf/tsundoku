@@ -205,6 +205,40 @@ func TestHomeHiddenPreference(t *testing.T) {
 	}
 }
 
+func TestEvenSpinesPreference(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.admin()
+	get := func() string {
+		var out struct {
+			User struct {
+				EvenSpines json.RawMessage `json:"even_spines"`
+			} `json:"user"`
+		}
+		if err := json.Unmarshal(c.mustDo("GET", "/api/v1/auth/me", "", 200).Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return string(out.User.EvenSpines)
+	}
+	if got := get(); got != "false" {
+		t.Fatalf("default: %s", got)
+	}
+	c.mustDo("PATCH", "/api/v1/auth/me", `{"even_spines":true}`, 200)
+	if got := get(); got != "true" {
+		t.Fatalf("stored: %s", got)
+	}
+	for _, bad := range []string{`"true"`, `1`, `[]`} {
+		c.mustDo("PATCH", "/api/v1/auth/me", `{"even_spines":`+bad+`}`, http.StatusBadRequest)
+	}
+	c.mustDo("PATCH", "/api/v1/auth/me", `{"theme":"tusche"}`, 200)
+	if got := get(); got != "true" {
+		t.Fatalf("kept: %s", got)
+	}
+	c.mustDo("PATCH", "/api/v1/auth/me", `{"even_spines":false}`, 200)
+	if got := get(); got != "false" {
+		t.Fatalf("cleared: %s", got)
+	}
+}
+
 func TestRestoreReadingLog(t *testing.T) {
 	ts, _, reader, _ := readerFixture(t)
 	check := func(step, want string) {

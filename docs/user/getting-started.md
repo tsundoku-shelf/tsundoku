@@ -52,7 +52,7 @@ The account button (your avatar) opens a menu:
 | **My account** | Profile, password, security and devices. See [Your account](account.md). |
 | **On this device** | The books you saved for offline reading. See [Offline reading](offline.md). |
 | **Install app** | Adds Tsundoku to your home screen. Only shown while the app is not installed. |
-| **Appearance** | The theme (Paper or Ink). |
+| **Appearance** | The theme (Paper or Ink) and, for Ink, its colours. |
 | **Light or dark** | **Light**, **Dark** or **System**. |
 | **Sign out** | Ends the session on this device. |
 
@@ -63,6 +63,7 @@ Admins and librarians see a few more entries for administration.
 Two settings control the look, both under **My account**, in the profile section, and in the account menu:
 
 - **Appearance**: **Paper** (light, serif headings, a wooden shelf) or **Ink** (black and white with an orange signal colour, like a comic shop).
+- **Colours** (only for Ink): **Black and white** (the default), **Colour dots** (the same black and white, but book spines, series pictures and author portraits are in colour) or **Woodcut** (indigo lines instead of black, warm paper, a wooden shelf board and muted colours). You can also pick them in the avatar menu.
 - **Light or dark**: **Light**, **Dark** or **System**. "System" follows the setting of your device.
 
 They are independent: you can combine Ink with light mode or Paper with dark mode. The choice is saved to your account and applies on all your devices.

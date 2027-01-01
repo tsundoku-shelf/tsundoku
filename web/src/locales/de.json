@@ -245,6 +245,10 @@
     "profileHint": "So sehen dich andere in Tsundoku.",
     "usernameHint": "@{{username}} · Damit meldest du dich an.",
     "appearanceHint": "Gilt für dieses Konto auf allen Geräten.",
+    "shelf": "Regal",
+    "shelfHint": "Wie Serien im Regal stehen. Gilt für dein Konto auf allen Geräten.",
+    "evenSpines": "Bücher einer Serie gleich hoch",
+    "evenSpinesHint": "Aus: Die Rücken einer Buchserie sind leicht unterschiedlich hoch. Manga und Comics sind immer gleich hoch.",
     "passwordHint": "Nach dem Ändern bleibst du nur auf diesem Gerät angemeldet.",
     "sessionsHint": "Hier bist du gerade angemeldet. Unbekannt? Melde das Gerät ab und ändere dein Passwort.",
     "revokeOthersHint": "Alle anderen Sitzungen auf einmal beenden.",
@@ -472,7 +476,11 @@
   },
   "themes": {
     "papier": "Papier",
-    "tusche": "Tusche"
+    "tusche": "Tusche",
+    "colours": "Farben",
+    "blackWhite": "Schwarz-Weiß",
+    "dots": "Farbtupfer",
+    "woodcut": "Holzschnitt"
   },
   "search": {
     "label": "Suchen",

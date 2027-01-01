@@ -2,6 +2,7 @@
 // downloads (one at a time), and the number of reading positions waiting to be sent. Module level,
 // read with React's useSyncExternalStore.
 import { useSyncExternalStore } from 'react'
+import type { Book } from '../api/books'
 import { deleteBookEntries, deleteNarrationEntries } from './cache'
 import { downloadBook, downloadNarration, type DownloadFailure } from './download'
 import { idb, type OfflineBook } from './idb'
@@ -12,6 +13,10 @@ import { clearQueue, onQueueChange, queuedProgress } from './progressQueue'
 export type Job = {
   bookId: number
   userId: number
+  /** Known from the start, as the index only has the book once it is finished. */
+  title: string
+  series: string | null
+  number: number | null
   state: 'queued' | 'running' | 'failed'
   /** 0..1 */
   fraction: number
@@ -67,35 +72,43 @@ export const useOffline = () => useSyncExternalStore(subscribe, () => state)
 
 /** The books of the offline index, once it has been read (null before). */
 export const offlineBooks = () => state.books
+/** The running, queued and failed downloads. */
+export const offlineJobs = () => state.jobs
 
-function queue(bookId: number, userId: number, extra: Pick<Job, 'narration' | 'only'>) {
+/** What a download needs to know about its book. */
+type DownloadBook = Pick<Book, 'id' | 'title' | 'series_title' | 'number'>
+const fromInfo = (bookId: number, { title, series, number }: Pick<Job, 'title' | 'series' | 'number'>): DownloadBook => ({ id: bookId, title, series_title: series, number })
+
+function queue({ id: bookId, title, series_title: series, number }: DownloadBook, userId: number, extra: Pick<Job, 'narration' | 'only'>) {
   waiting.push(bookId)
-  setJob({ bookId, userId, state: 'queued', fraction: 0, ...extra }, bookId)
+  setJob({ bookId, userId, title, series, number, state: 'queued', fraction: 0, ...extra }, bookId)
 }
 
 /** Puts books in the download queue (those already downloaded or queued are skipped). */
-export function enqueueDownloads(bookIds: number[], userId: number, narration = false) {
-  for (const id of bookIds) {
+export function enqueueDownloads(books: DownloadBook[], userId: number, narration = false) {
+  for (const book of books) {
+    const id = book.id
     const job = state.jobs[id]
     if (job && job.state !== 'failed') continue
     if (state.books?.some((b) => b.bookId === id)) continue
-    queue(id, userId, { narration })
+    queue(book, userId, { narration })
   }
   void pump()
 }
 
 /** Saves (or renews) the narration of a book that is on the device. */
-export function enqueueNarration(bookId: number, userId: number) {
-  const job = state.jobs[bookId]
+export function enqueueNarration(book: DownloadBook, userId: number) {
+  const job = state.jobs[book.id]
   if (job && job.state !== 'failed') return
-  queue(bookId, userId, { narration: true, only: true })
+  queue(book, userId, { narration: true, only: true })
   void pump()
 }
 
 /** Starts a failed download again. */
 export function retryDownload(job: Job) {
-  if (job.only) enqueueNarration(job.bookId, job.userId)
-  else enqueueDownloads([job.bookId], job.userId, job.narration)
+  const book = fromInfo(job.bookId, job)
+  if (job.only) enqueueNarration(book, job.userId)
+  else enqueueDownloads([book], job.userId, job.narration)
 }
 
 async function pump() {
@@ -167,9 +180,10 @@ export async function redownload(bookId: number, userId: number) {
   await refreshOffline()
   const job = state.jobs[bookId]
   const saved = state.books?.find((b) => b.bookId === bookId)
-  if (!saved && (!job || job.state === 'failed')) return
+  const info = saved ?? (job?.state === 'failed' ? undefined : job)
+  if (!info) return
   await removeOfflineBook(bookId)
-  enqueueDownloads([bookId], userId, !!saved?.narration || !!job?.narration)
+  enqueueDownloads([fromInfo(bookId, info)], userId, !!saved?.narration || !!job?.narration)
 }
 
 /** Removes every downloaded book; positions that still wait to be sent stay. */
