@@ -61,7 +61,7 @@ export function cancelHomeLists(qc: QueryClient) {
 
 /** Same keys the reader invalidates on exit: everything that shows progress. With `hold` the home lists are only marked
  * stale, so they are refetched the next time they are mounted. */
-export function refresh(qc: QueryClient, hold = false) {
+export function refetchRead(qc: QueryClient, hold = false) {
   for (const key of ['books', 'series', 'book', 'library', 'spotlight', 'author', 'reading', 'home']) {
     void qc.invalidateQueries({ queryKey: [key], refetchType: hold && HOME_KEYS.includes(key) ? 'none' : 'active' })
   }

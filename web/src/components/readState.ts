@@ -1,10 +1,15 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { markRead, markSeriesRead, type Book, type Series } from '../api/books'
 import type { AuthorPageData } from './authors/authors'
-import { applyHomeLists, cancelHomeLists, refresh } from './home/lists'
+import { applyHomeLists, cancelHomeLists, refetchRead } from './home/lists'
 import type { LibraryItem } from './shelf/entries'
 
 type SeriesData = { series: unknown; books: Book[] }
+
+/** After a change of the reading state. With `hold` the lists of the home page keep their cards (see refetchRead). */
+export function refresh(qc: QueryClient, hold = false) {
+  refetchRead(qc, hold)
+}
 
 /** The shelf lists of the libraries (not their author lists): queryKey ['library', id, 'all', ...]. */
 const shelfLists = { queryKey: ['library'], predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[2] === 'all' }

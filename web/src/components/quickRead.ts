@@ -5,8 +5,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useCallback, useSyncExternalStore } from 'react'
 import { getProgressState, markRead, markSeriesRead, restoreProgress, type ProgressState } from '../api/books'
-import { refresh } from './home/lists'
-import { applyRead, cancelReads } from './readState'
+import { applyRead, cancelReads, refresh } from './readState'
 
 export type QuickTarget = { kind: 'book'; id: number; seriesId: number | null; title: string } | { kind: 'series'; id: number; title: string }
 

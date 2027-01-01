@@ -2,7 +2,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyHomeLists, cancelHomeLists, mapHomeData, refresh } from './lists.ts'
+import { applyHomeLists, cancelHomeLists, mapHomeData, refetchRead } from './lists.ts'
 
 const book = (id: number, percent?: number, series_id: number | null = null) => ({
   id,
@@ -79,7 +79,7 @@ test('running refetches are cancelled, first loads go on', async () => {
   assert.deepEqual(qc.getQueryData(['books', 'new-volumes']), [book(4)])
 })
 
-test('a held refresh leaves the shown home lists and marks them stale; the rest is refetched', async () => {
+test('a held refetchRead leaves the shown home lists and marks them stale; the rest is refetched', async () => {
   const qc = new QueryClient()
   const fetched: string[] = []
   const stop = [['books', 'recent'], ['spotlight', 7], ['series', 1]].map((queryKey) => {
@@ -87,12 +87,12 @@ test('a held refresh leaves the shown home lists and marks them stale; the rest 
     const queryFn = async () => (fetched.push(String(queryKey[0])), [])
     return new QueryObserver(qc, { queryKey, queryFn, staleTime: Infinity }).subscribe(() => {})
   })
-  refresh(qc, true)
+  refetchRead(qc, true)
   await new Promise((resolve) => setTimeout(resolve))
   assert.deepEqual(fetched, ['series'])
   assert.equal(qc.getQueryState(['books', 'recent'])?.isInvalidated, true)
   assert.equal(qc.getQueryState(['spotlight', 7])?.isInvalidated, true)
-  refresh(qc)
+  refetchRead(qc)
   await new Promise((resolve) => setTimeout(resolve))
   assert.deepEqual(fetched.sort(), ['books', 'series', 'series', 'spotlight'])
   stop.forEach((fn) => fn())
