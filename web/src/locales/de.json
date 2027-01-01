@@ -1257,6 +1257,11 @@
       "staff": "Gilt für die Requests aller Benutzer.",
       "confirm": "Entfernen"
     },
+    "cancel": {
+      "title": "Request abbrechen?",
+      "downloading": "Der Download wird gestoppt und entfernt. Unvollständig geladene Daten werden gelöscht.",
+      "importing": "Der Download ist fertig, aber das Buch wird nicht in die Bibliothek aufgenommen."
+    },
     "deny": {
       "title": "Request ablehnen",
       "reason": "Grund (optional)",

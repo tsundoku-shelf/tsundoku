@@ -1257,6 +1257,11 @@
       "staff": "Applies to everyone's requests.",
       "confirm": "Clear"
     },
+    "cancel": {
+      "title": "Cancel request?",
+      "downloading": "The download is stopped and removed. Partly downloaded data is deleted.",
+      "importing": "The download is finished, but the book will not be added to the library."
+    },
     "deny": {
       "title": "Deny request",
       "reason": "Reason (optional)",

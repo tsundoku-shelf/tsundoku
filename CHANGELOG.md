@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - On wider screens, the head of the library pages with search, sorting and filters stays in view while scrolling.
+- Everyone can now cancel their own requests in every active state, also while they are searching, downloading or being imported; cancelling a download or an import asks first. The download is removed from the client: partly downloaded data is deleted, finished files stay. See [Requests](https://tsundoku-shelf.github.io/tsundoku/user/requests/#cancel-repeat-clear).
 
 ### Fixed
 

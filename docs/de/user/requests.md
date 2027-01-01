@@ -71,7 +71,7 @@ Jeder Request ist eine Karte mit Cover, Titel, Typ, Autor, Band und dem Zeitpunk
 
 ## Abbrechen, wiederholen, aufräumen
 
-- Solange ein Request **Freigabe nötig** oder **Freigegeben** ist, kannst du ihn mit **Abbrechen** zurückziehen.
+- Solange ein Request noch unterwegs ist, kannst du ihn mit **Abbrechen** zurückziehen. Läuft schon der Download oder der Import, fragt Tsundoku vorher nach: Der Download wird gestoppt und entfernt, unvollständig geladene Daten werden gelöscht, und das Buch kommt nicht in die Bibliothek.
 - Einen abgelehnten, abgebrochenen oder fehlgeschlagenen Request kannst du mit **Erneut anfragen** noch einmal stellen.
 - **Details** zeigt mehr über einen Request, etwa wer ihn wann gestellt hat.
 - Erledigte Requests nimmst du mit **Aus der Liste entfernen** von der Liste, oder alle auf einmal mit **Erledigte entfernen** im Reiter **Erledigt**. Die Bücher bleiben in der Bibliothek.
