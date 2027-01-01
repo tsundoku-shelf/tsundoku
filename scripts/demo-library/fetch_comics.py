@@ -16,7 +16,6 @@ import comics_catalog, wikicover
 def main(out):
     os.makedirs(out, exist_ok=True)
     for name in comics_catalog.all_files():
-        ext = ".png" if name.lower().endswith(".png") else ".jpg"
         dest = os.path.join(out, name.replace("/", "_"))
         ok = wikicover.commons_thumb(dest, name, 1280)
         print("ok " if ok else "-- ", name, flush=True)

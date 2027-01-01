@@ -5,7 +5,7 @@
 
 Resumable: everything lives in CACHE_DIR and finished files are not fetched again.
 """
-import os, sys, urllib.parse
+import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catalog, wikicover
 
