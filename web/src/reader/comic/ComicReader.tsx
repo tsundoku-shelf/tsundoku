@@ -290,6 +290,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, hol
   const turnerEl = w > 0 && (
             <PageTurner
               ref={turner}
+              className={narrow ? 'turn-phone' : undefined}
               count={spreads.length}
               index={index}
               onIndexChange={setIndex}
