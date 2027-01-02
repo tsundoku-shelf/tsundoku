@@ -21,6 +21,7 @@ func (a *requestsAPI) volumeRoutes(r chi.Router) {
 	r.Post("/series/{id}/request-missing", a.requestMissing)
 	staff := r.With(requireRole(auth.RoleLibrarian))
 	staff.Get("/missing-volumes", a.missingVolumes)
+	staff.Post("/missing-volumes/refresh", a.refreshUnknownVolumes)
 	staff.Put("/series/{id}/watch", a.watch)
 	staff.Put("/series/{id}/complete", a.markComplete)
 	staff.Get("/requests/watched", a.watchedList)

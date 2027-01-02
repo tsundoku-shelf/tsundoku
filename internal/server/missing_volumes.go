@@ -2,7 +2,10 @@ package server
 
 import (
 	"cmp"
+	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -13,6 +16,7 @@ import (
 
 	"github.com/tsundoku-shelf/tsundoku/internal/auth"
 	"github.com/tsundoku-shelf/tsundoku/internal/library"
+	"github.com/tsundoku-shelf/tsundoku/internal/metadata"
 	"github.com/tsundoku-shelf/tsundoku/internal/requests"
 )
 
@@ -27,7 +31,10 @@ type missingSeriesJSON struct {
 	MediaType string                `json:"media_type"`
 	CoverURL  string                `json:"cover_url"`
 	Total     *int                  `json:"total"`
-	Have      int                   `json:"have"` // owned volumes of 1..total; without a total all owned numbers
+	Have      int                   `json:"have"` // len(shelf); if unknown all owned numbers
+	Unknown   bool                  `json:"unknown"`
+	Shelf     []float64             `json:"shelf"`    // owned whole volumes of the series proper, ascending
+	Expected  *int                  `json:"expected"` // volumes on the shelf, missing, requested or announced
 	Finished  bool                  `json:"finished"`
 	Missing   []float64             `json:"missing"`
 	Titles    map[string]string     `json:"titles"` // of the missing and requested volumes
@@ -35,9 +42,60 @@ type missingSeriesJSON struct {
 	Next      *announcedJSON        `json:"next"` // the first announced volume, if any
 }
 
-// missingVolumes lists the series with gaps or requested volumes, in the order of the library shelves. Per
-// series it answers like volumesStatus, without extras; series marked as complete are left out.
+// missingVolumes lists the series with gaps, requested volumes or an unknown number of volumes, in the order of
+// the library shelves. Per series it answers like volumesStatus, without extras; series marked as complete are
+// left out, and so are one-shots of unknown length that have nothing requested.
 func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
+	items, ok := a.missingSeries(w, r)
+	if !ok {
+		return
+	}
+	missingTotal, unknown := 0, 0
+	for _, s := range items {
+		missingTotal += len(s.Missing)
+		if s.Unknown {
+			unknown++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "missing_total": missingTotal, "unknown": unknown})
+}
+
+// refreshUnknownVolumes queues a metadata refresh for every series missingVolumes reports as unknown for the same
+// parameters. Series whose kind has no provider are skipped; if that leaves nothing queued, it answers like a
+// single refresh does.
+func (a *requestsAPI) refreshUnknownVolumes(w http.ResponseWriter, r *http.Request) {
+	items, ok := a.missingSeries(w, r)
+	if !ok {
+		return
+	}
+	queued := 0
+	var noProviders error
+	for _, s := range items {
+		if !s.Unknown {
+			continue
+		}
+		err := a.meta.Refresh(r.Context(), metadata.Target{Type: metadata.TargetSeries, ID: s.SeriesID})
+		switch {
+		case err == nil:
+			queued++
+		case errors.Is(err, metadata.ErrNoProviders):
+			noProviders = err
+		case errors.Is(err, metadata.ErrTargetGone): // deleted meanwhile
+		default:
+			metadataError(w, err)
+			return
+		}
+	}
+	if queued == 0 && noProviders != nil {
+		metadataError(w, noProviders)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"queued": queued})
+}
+
+// missingSeries reads the library and kind parameters and builds the list of missingVolumes from what the user may
+// see. It answers the request itself and returns false on errors.
+func (a *requestsAPI) missingSeries(w http.ResponseWriter, r *http.Request) ([]missingSeriesJSON, bool) {
 	u := currentUser(r)
 	cond, args := seriesVisible(u)
 	q := r.URL.Query()
@@ -45,7 +103,7 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseInt(q.Get("library"), 10, 64)
 		if err != nil || id <= 0 {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "library must be a positive number", "field": "library"})
-			return
+			return nil, false
 		}
 		cond, args = cond+` AND s.library_id = ?`, append(args, id)
 	}
@@ -53,7 +111,7 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		kind := q.Get("kind")
 		if kind != "book" && kind != "manga" && kind != "comic" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "kind must be book, manga or comic", "field": "kind"})
-			return
+			return nil, false
 		}
 		cond, args = cond+` AND l.kind = ?`, append(args, kind)
 	}
@@ -63,7 +121,7 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		WHERE `+cond+` ORDER BY COALESCE(s.sort_title, s.title) COLLATE NOCASE, s.id`, args...)
 	if err != nil {
 		serverError(w, err)
-		return
+		return nil, false
 	}
 	defer rows.Close()
 	var series []missingSeriesJSON
@@ -73,7 +131,7 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		var author, authorSort, order sql.NullString
 		if err := rows.Scan(&s.SeriesID, &s.LibraryID, &s.Title, &author, &authorSort, &s.AuthorID, &s.MediaType, &order); err != nil {
 			serverError(w, err)
-			return
+			return nil, false
 		}
 		if author.Valid {
 			s.Author = library.AuthorName(author.String, authorSort.String, order.String)
@@ -83,33 +141,40 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := rows.Err(); err != nil {
 		serverError(w, err)
-		return
+		return nil, false
 	}
 	rows.Close()
 	volumes, err := a.store.SeriesVolumesBulk(r.Context(), ids)
 	if err != nil {
 		serverError(w, err)
-		return
+		return nil, false
 	}
 	items := []missingSeriesJSON{}
-	missingTotal, unknown := 0, 0
+	single := map[int64]string{} // series of unknown length with nothing requested: possible one-shots, with status
 	now := time.Now().UTC()
 	for _, s := range series {
 		v := volumes[s.SeriesID]
 		if v == nil || v.MarkedComplete { // nil: deleted meanwhile
 			continue
 		}
-		if !v.Info.HasInfo() {
-			unknown++
-		}
 		plan := v.Plan(now)
 		s.Requested = openRequests(v, u)
-		if len(plan.Missing) == 0 && len(s.Requested) == 0 {
+		s.Unknown = v.Info.Total <= 0 && len(v.Info.Known) == 0
+		if !s.Unknown && len(plan.Missing) == 0 && len(s.Requested) == 0 {
 			continue
 		}
-		missingTotal += len(plan.Missing)
+		if s.Unknown && len(s.Requested) == 0 {
+			single[s.SeriesID] = v.Status
+		}
 		s.CoverURL = fmt.Sprintf("/api/v1/series/%d/cover", s.SeriesID)
-		s.Finished, s.Missing, s.Have = v.Finished(), nonNilF(plan.Missing), haveVolumes(v)
+		s.Finished, s.Missing, s.Shelf = v.Finished(), nonNilF(plan.Missing), shelfVolumes(v)
+		s.Have = len(s.Shelf)
+		if s.Unknown {
+			s.Have = len(v.Owned)
+		} else {
+			n := expectedVolumes(v.Info.Total, s.Shelf, plan, s.Requested)
+			s.Expected = &n
+		}
 		if total := v.Info.Total; total > 0 {
 			s.Total = &total
 		}
@@ -131,7 +196,88 @@ func (a *requestsAPI) missingVolumes(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, s)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "missing_total": missingTotal, "unknown": unknown})
+	oneShots, err := a.oneShotSeries(r.Context(), items, single)
+	if err != nil {
+		serverError(w, err)
+		return nil, false
+	}
+	return slices.DeleteFunc(items, func(s missingSeriesJSON) bool { return oneShots[s.SeriesID] }), true
+}
+
+// oneShotSeries tells which of the candidates (series id to series status, all without a total) are one-shots by
+// the rule of the shelf (see library.IsOneShot). One query for all of them.
+func (a *requestsAPI) oneShotSeries(ctx context.Context, items []missingSeriesJSON, candidates map[int64]string) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	if len(candidates) == 0 {
+		return out, nil
+	}
+	titles := map[int64]string{}
+	var ids []int64
+	for _, s := range items {
+		if _, ok := candidates[s.SeriesID]; ok {
+			titles[s.SeriesID] = s.Title
+			ids = append(ids, s.SeriesID)
+		}
+	}
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := a.db.QueryContext(ctx, `SELECT series_id, MIN(path) FROM books
+		WHERE series_id IN (SELECT value FROM json_each(?)) GROUP BY series_id HAVING COUNT(*) = 1`, string(list))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var path string
+		if err := rows.Scan(&id, &path); err != nil {
+			return nil, err
+		}
+		if isOneShotFile(1, candidates[id], 0, path, titles[id]) {
+			out[id] = true
+		}
+	}
+	return out, rows.Err()
+}
+
+// shelfVolumes are the owned whole volume numbers of the series proper (no extras, nothing hidden), ascending.
+func shelfVolumes(v *requests.SeriesVolumes) []float64 {
+	out := []float64{}
+	for _, n := range v.Owned {
+		if n == math.Trunc(n) && n > 0 && !v.Info.IsExtra(n) && !v.Info.Hidden[n] {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// expectedVolumes counts the distinct whole volumes that are on the shelf, missing, requested or announced within
+// 1..total. Unlike the total it does not fall short when the provider's total lags behind its volume list.
+func expectedVolumes(total int, shelf []float64, plan requests.VolumePlan, requested []requestedVolumeJSON) int {
+	seen := map[float64]bool{}
+	add := func(n float64) {
+		if n == math.Trunc(n) && n > 0 {
+			seen[n] = true
+		}
+	}
+	for _, n := range shelf {
+		add(n)
+	}
+	for _, n := range plan.Missing {
+		add(n)
+	}
+	for _, q := range requested {
+		add(q.Number)
+	}
+	for _, k := range plan.Announced {
+		if k.Number <= float64(total) {
+			add(k.Number)
+		}
+	}
+	return len(seen)
 }
 
 // haveVolumes counts the owned volumes of 1..total; without a total all owned numbers.

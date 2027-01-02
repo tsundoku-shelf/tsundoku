@@ -91,11 +91,22 @@ Danach gehen die Bände denselben Weg wie jeder andere Request. Die Meldung „2
 
 ### Alle fehlenden Bände auf einmal
 
-Für Bibliothekare und Admins: Stelle in der **Bibliothek** (oder in einer einzelnen Bibliothek) den Schalter **Ansicht** auf **Lücken**. Du siehst jede Serie, bei der Bände fehlen oder angefragt, aber noch nicht im Regal sind, mit den fehlenden Nummern, zum Beispiel „3, 5–7, 12“.
+Für Bibliothekare und Admins: Stelle in der **Bibliothek** (oder in einer einzelnen Bibliothek) den Schalter **Ansicht** auf **Lücken**. Die Seite hat bis zu drei Abschnitte. Der kleine Streifen in jeder Zeile steht für die Bände: im Regal, fehlt oder angefragt. Der Schalter **Medientyp** gilt auch hier.
 
-- Sortiere nach **Titel**, **Die meisten fehlen** oder **Fast vollständig**. Der Schalter **Medientyp** gilt auch hier.
-- **Fehlende anfragen (n)** fragt alle fehlenden Bände dieser Serie an. Der Pfeil daneben öffnet die Bandliste: Dort fragst du Bände einzeln an oder siehst, wie weit ein Request ist.
-- Es gelten dieselben Regeln wie auf der Serienseite: Sonderbände, angekündigte Bände und als vollständig markierte Serien stehen nicht dabei. Bei Serien mit unbekannter Bandzahl lassen sich keine Lücken zeigen; eine Zeile unter der Liste nennt ihre Zahl.
+- **Fehlt:** Serien mit Bänden, die weder im Regal noch angefragt sind, zum Beispiel „Fehlt 3, 5–7“. Sortiere sie nach **Titel**, **Die meisten fehlen** oder **Fast vollständig**.
+- **Alles angefragt:** Serien, bei denen alles Fehlende angefragt, aber noch nicht im Regal ist.
+- **Bandzahl unbekannt:** Serien, bei denen noch nicht bekannt ist, wie viele Bände es gibt. Darum lässt sich nicht sagen, ob etwas fehlt. Ein gestricheltes Feld und „Nr. 4 übersprungen?“ weisen auf eine Nummer hin, die nicht in deinem Regal steht, obwohl spätere da sind.
+
+In den ersten beiden Abschnitten:
+
+- **Anfragen** (oder **2 anfragen**) fragt alle fehlenden Bände dieser Serie an. Der Pfeil öffnet die Bandliste: Dort fragst du Bände einzeln an oder siehst, wie weit ein Request ist.
+- Es gelten dieselben Regeln wie auf der Serienseite: Sonderbände, angekündigte Bände und als vollständig markierte Serien stehen nicht dabei.
+
+Bei Serien mit unbekannter Bandzahl:
+
+- **Bandzahlen suchen** fragt für alle bei deinen Anbietern nach. Das kann dauern; die Seite aktualisiert sich ein paar Minuten lang selbst.
+- Mit **Anzahl eintragen** tippst du ein, wie viele Bände die Reihe insgesamt hat. Danach rückt die Serie nach oben zu **Fehlt** oder verschwindet, wenn du alle hast.
+- Das Menü **⋯** sucht nur für diese Serie, öffnet ihre Bandliste zum Pflegen oder markiert die Reihe als vollständig (direkt danach mit **Rückgängig**).
 
 ## Weiter
 
