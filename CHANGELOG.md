@@ -48,6 +48,7 @@ Books read aloud, boards of your own, more automatic offline reading and calmer 
 - The page curl with a single page looks like a page now: the turned sheet disappears behind the spine instead of landing beside the book, and in comics and PDFs turning back pulls the previous page out from the spine, with the page showing faintly through the back of the sheet. Pages also no longer jump on phones.
 - **Update offline copy** on the page of a book did nothing; it now replaces the saved copy.
 - On a phone, the display settings of the book reader now slide over the page. Before, opening them squeezed the text into the space above and laid it out again.
+- The list of duplicate covers could stay empty, and its count out of date, when a check ended at the wrong moment.
 - The page turning choices in the display settings of the reader stand in one row on a phone. If the labels need more room, the row scrolls sideways.
 
 ## [0.3.0] - 2026-12-26
