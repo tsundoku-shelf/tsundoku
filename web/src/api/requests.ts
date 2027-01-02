@@ -402,7 +402,7 @@ export function formatRelease(date: string, lang: string, now = new Date()): str
 
 // ---------- All missing volumes at once ----------
 
-/** A series of GET /missing-volumes: it has at least one missing or requested (not yet arrived) volume. */
+/** A series of GET /missing-volumes: it has missing or requested (not yet arrived) volumes, or its number of volumes is unknown. */
 export type MissingSeries = {
   series_id: number
   library_id: number
@@ -413,7 +413,14 @@ export type MissingSeries = {
   cover_url: string
   /** Volumes of the series according to the metadata; null if unknown. */
   total: number | null
+  /** Owned volumes of 1..total; without a total all owned ones. */
   have: number
+  /** The number of volumes is unknown, so gaps cannot be told; `missing` is empty. */
+  unknown: boolean
+  /** Owned whole numbers of the series proper, ascending. */
+  shelf: number[]
+  /** Volumes that should exist; null if unknown. */
+  expected: number | null
   finished: boolean
   missing: number[]
   titles: Record<string, string>
@@ -425,7 +432,7 @@ export type MissingVolumes = {
   /** Sorted by title. */
   items: MissingSeries[]
   missing_total: number
-  /** Series whose number of volumes is unknown, so gaps cannot be shown. */
+  /** Number of series whose number of volumes is unknown. */
   unknown: number
 }
 

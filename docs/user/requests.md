@@ -90,11 +90,22 @@ After that, the volumes follow the same path as any other request. The message "
 
 ### All missing volumes at once
 
-Librarians and admins: in the **Library** (or inside one library) set the **View** switch to **Gaps**. You see every series with volumes that are missing, or requested and not yet on the shelf, with the missing numbers, for example "3, 5–7, 12".
+Librarians and admins: in the **Library** (or inside one library) set the **View** switch to **Gaps**. The page has up to three sections. The small strip in each row stands for the volumes: on the shelf, missing or requested. The **Media type** switch applies here too.
 
-- Sort by **Title**, **Most missing** or **Almost complete**. The **Media type** switch applies here too.
-- **Request missing (n)** asks for all missing volumes of that series. The arrow next to it opens the list of volumes, where you can request one at a time or see how far a request is.
-- The same rules as on the series page apply: special volumes, announced volumes and series marked as complete are not listed. Series whose number of volumes is unknown cannot show gaps; a line below the list says how many there are.
+- **Missing:** series with volumes that are neither on the shelf nor requested, for example "Missing 3, 5–7". Sort them by **Title**, **Most missing** or **Almost complete**.
+- **All requested:** series where everything that is missing has been requested and is not yet on the shelf.
+- **Number of volumes unknown:** series where nobody has said yet how many volumes there are, so there is no telling whether something is missing. A dashed cell and "No. 4 skipped?" point at a number that is not on your shelf although later ones are.
+
+In the first two sections:
+
+- **Request** (or **Request 2**) asks for all missing volumes of that series. The arrow opens the list of volumes, where you can request one at a time or see how far a request is.
+- The same rules as on the series page apply: special volumes, announced volumes and series marked as complete are not listed.
+
+For series with an unknown number of volumes:
+
+- **Look up volume numbers** asks your providers about all of them. This can take a while; the page updates itself for a few minutes.
+- **Enter number** lets you type how many volumes the series has in total. Then the series moves up to **Missing**, or leaves the page if you have them all.
+- The **⋯** menu looks up just this series, opens its volume list to edit it, or marks the series as complete (with **Undo** right after).
 
 ## Next
 

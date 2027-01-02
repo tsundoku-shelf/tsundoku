@@ -143,7 +143,7 @@ export default function LibraryView() {
         </Fade>
       ) : view === 'missing' ? (
         <Fade id="missing">
-          <MissingView data={missing.data} failed={missing.isError} onRetry={() => void missing.refetch()} restoreKey={`/library/${id}?view=missing`} />
+          <MissingView scope={{ library: id }} data={missing.data} failed={missing.isError} onRetry={() => void missing.refetch()} restoreKey={`/library/${id}?view=missing`} />
         </Fade>
       ) : (
         <Fade id="shelves">

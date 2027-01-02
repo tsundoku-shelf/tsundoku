@@ -116,6 +116,12 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 	return items, nil
 }
 
+// isOneShotFile is library.IsOneShot for a book given by its path.
+func isOneShotFile(books int, status string, total int, path, series string) bool {
+	stem := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	return library.IsOneShot(books, status, total, stem, series)
+}
+
 // attachOneShots sets the volume of every series that is a one-shot (see library.IsOneShot), with the reader's
 // progress, so the shelf can show it like a standalone volume. The file name is looked up for all candidates in
 // chunks, to stay below SQLite's variable limit.
@@ -161,8 +167,7 @@ func (a *libraryAPI) attachOneShots(r *http.Request, items []itemJSON) error {
 			if s.TotalVolumes != nil {
 				total = *s.TotalVolumes
 			}
-			stem := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-			if library.IsOneShot(s.BookCount, derefString(s.Status), total, stem, s.Title) {
+			if isOneShotFile(s.BookCount, derefString(s.Status), total, path, s.Title) {
 				oneShotOf[bid] = i
 			}
 		}

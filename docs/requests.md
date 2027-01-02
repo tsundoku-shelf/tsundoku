@@ -576,7 +576,8 @@ are `approved`, in the name of whoever switched watching on (the first active ad
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /missing-volumes?library=<id>&kind=book\|manga\|comic` | librarian, admin; both parameters optional. `items` (series with at least one missing or requested, not yet arrived volume, by title: `series_id`, `library_id`, `title`, `author`, `author_id`, `media_type`, `cover_url`, `total`, `have`, `finished`, `missing`, `titles`, `requested`, `next`), `missing_total`, `unknown` (series with an unknown number of volumes) |
+| `GET /missing-volumes?library=<id>&kind=book\|manga\|comic` | librarian, admin; both parameters optional. `items` (series with at least one missing or requested, not yet arrived volume, and series with an unknown number of volumes, by title: `series_id`, `library_id`, `title`, `author`, `author_id`, `media_type`, `cover_url`, `total`, `have`, `unknown`, `shelf`, `expected`, `finished`, `missing`, `titles`, `requested`, `next`), `missing_total`, `unknown` (number of items with `unknown`). `unknown`: no total and no known volumes (hand-added ones count as known). `shelf`: owned whole volumes of the series proper. `expected`: distinct whole volumes on the shelf, missing, requested or announced up to the total (so a lagging total does not read as "20 of 20, 21 missing"); null if unknown. `have`: length of `shelf`, for unknown series all owned numbers. One-shots of unknown length are left out unless something is requested; series marked complete are always left out |
+| `POST /missing-volumes/refresh?library=<id>&kind=book\|manga\|comic` | librarian, admin; same parameters and scope as the GET. Queues a metadata refresh for every series the GET reports as unknown. 202 `{"queued": n}`; 409 if nothing could be queued because no provider is enabled for the kind |
 | `GET /series/{id}/volumes-status` | `total`, `checked_at`, `owned`, `missing`, `requested` (`number`, `request_id`, `status`, `progress`, `mine`), `announced` and `extras` (`number`, `date`, `title` where known; `titles` maps every known number to its title), `marked_complete`, `watched`, `watched_by` (staff), `can_watch`, `finished` (metadata status `ended`), `complete` (nothing missing or announced), `request_status` |
 | `POST /series/{id}/request-missing` | `{"numbers": [..]}` (default: all missing; at most 200). One request per volume, started like any request (pending, or approved for staff and `auto_approve_requests`). Numbers that are not missing are returned in `skipped`. 201 if something was created, else 200: `created`, `existing`, `skipped` |
 | `PUT /series/{id}/complete` | `{"on": bool}`; marks the series as complete (ends its watch) or undoes it; librarian, admin |
@@ -602,9 +603,12 @@ in the language of the series, from an extra lookup per volume (see metadata.md)
 volumes, in a collapsed `<details>` section.
 
 For librarians and admins the library has a third view, **Gaps** (`?view=missing` on `/library` and `/library/{id}`), built on
-`GET /missing-volumes`: one row per series with the missing numbers as ranges, **Request missing (n)** and a volume
-list to request one at a time. It counts by the same rules as the series page: extras, announced volumes and series
-marked complete are not included. The page asks again every 15 s while a requested volume is on the move.
+`GET /missing-volumes`, in three sections: **Missing** (series with volumes to request, with **Request missing (n)** and a
+volume list to request one at a time), **All requested** (series whose gaps are all requested) and **Number of volumes
+unknown** (enter the total by hand, or search the providers, for all of them with `POST /missing-volumes/refresh`). Each
+series shows a strip with one cell per volume. It counts by the same rules as the series page: extras, announced volumes
+and series marked complete are not counted as missing. The page asks again every 15 s while a requested volume is on the
+move.
 
 ## Creating a series from the search
 
