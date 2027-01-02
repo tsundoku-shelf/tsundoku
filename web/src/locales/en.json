@@ -720,6 +720,17 @@
     "pageCountEstimate_other": "about {{count}} pages"
   },
   "reader": {
+    "night": {
+      "title": "Night light",
+      "short": "Night",
+      "darker": "Darker",
+      "warmer": "Warmer",
+      "auto": "Turn on by itself in the evening",
+      "off": "Off",
+      "byTime": "By time",
+      "from": "from",
+      "to": "to"
+    },
     "removeCover": {
       "button": "Delete cover on page 2",
       "title": "Delete cover on page 2?",

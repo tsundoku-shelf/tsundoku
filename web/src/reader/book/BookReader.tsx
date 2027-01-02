@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useTranslation } from 'react-i18next'
 import { atLeast, useAuth } from '../../auth'
 import { Chrome } from '../Chrome'
+import { NightButton } from '../night/NightPanel'
 import { toggleFullscreen, useFullBleed } from '../fullscreen'
 import { IconList, IconSearch, IconSliders, IconSpeak } from '../icons'
 import { MarkButtons, PageCorner } from '../marks/MarkParts'
@@ -609,6 +610,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
         onBack={onExit}
         settingsLabel={t('reader.settings.title')}
         settingsOpen={panel && !phone}
+        onNightOpen={closeAll}
         onSettings={() => {
           setPanel((p) => !p)
           setSearch(false)
@@ -670,7 +672,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
                   ))}
                 </div>
               </div>
-              <div className="bk-toolbar" data-count={speech.available ? 4 : 3}>
+              <div className="bk-toolbar" data-count={speech.available ? 5 : 4}>
                 <button type="button" onClick={() => { setDrawer(true); setChrome(false) }}>
                   <IconList />
                   <span>{t('reader.book.toc.title')}</span>
@@ -679,6 +681,7 @@ function Viewer({ book, settings, initialLocator, onExit, marks, holdPosition, o
                   <IconSearch />
                   <span>{t('reader.book.search.short')}</span>
                 </button>
+                <NightButton toolbar />
                 <button type="button" onClick={() => { setPanel(true); setPanelFull(false); setChrome(false) }}>
                   <IconSliders />
                   <span>{t('reader.book.display')}</span>

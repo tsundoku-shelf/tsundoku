@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SVGProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconArrow, IconSliders } from '../icons'
+import { NightButton } from '../night/NightPanel'
 import type { ComicSettings, Scope } from '../settings'
 import { useSize } from '../useSize'
 import type { ReaderSettingsApi } from '../useReaderSettings'
@@ -103,6 +104,7 @@ export function PhoneBar(p: BarProps) {
           <IconGrid />
           <span>{t('reader.cp.pages')}</span>
         </button>
+        <NightButton toolbar />
         <button type="button" className="ph-btn" aria-haspopup="dialog" aria-expanded={p.viewOpen} onClick={p.onView}>
           <IconSliders />
           <span>{t('reader.cp.view')}</span>

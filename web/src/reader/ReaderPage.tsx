@@ -18,6 +18,7 @@ import { redownload } from '../offline/store'
 import { useReaderFullscreen } from './fullscreen'
 import { useKeepAwake } from './keepAwake'
 import { useMarks } from './marks/useMarks'
+import { NightLight } from './night/NightLight'
 import { CoverRemoved } from './RemoveCover'
 import './reader.css'
 import { engineFor, type BookSettings, type ComicSettings, type SettingsResponse } from './settings'
@@ -107,8 +108,9 @@ export default function ReaderPage() {
   const dismiss = useCallback(() => setRemoved(null), [])
 
   const failed = book.error ?? settings.error ?? progress.error
+  let content
   if (failed) {
-    return (
+    content = (
       <div className="reader rd-fill" data-dark="false">
         <div className="rd-status">
           <LoadError kind={failed instanceof ApiError && failed.status === 404 ? 'notFound' : 'network'} message={failed instanceof ApiError && failed.status === 404 ? t('reader.notFound') : undefined}>
@@ -119,30 +121,37 @@ export default function ReaderPage() {
         </div>
       </div>
     )
-  }
-  if (!book.data || !settings.data || progress.data === undefined) {
-    return (
+  } else if (!book.data || !settings.data || progress.data === undefined) {
+    content = (
       <div className="reader rd-fill" data-dark="false" aria-busy="true">
         <div className="rd-status">{t('reader.loading')}</div>
       </div>
     )
+  } else {
+    content = (
+      <Session
+        key={rev.n}
+        book={book.data}
+        settingsData={settings.data}
+        progress={progress.data}
+        openAt={rev.locator}
+        onExit={exit}
+        removed={removed}
+        onRemoved={(job, locator) => void fileChanged().then(() => setRemoved({ job, locator }))}
+        onUndone={async (locator) => {
+          await fileChanged(locator)
+          setRemoved(null)
+        }}
+        onDismiss={dismiss}
+      />
+    )
   }
+  // One night light for all of them: it stays when the session is loaded again.
   return (
-    <Session
-      key={rev.n}
-      book={book.data}
-      settingsData={settings.data}
-      progress={progress.data}
-      openAt={rev.locator}
-      onExit={exit}
-      removed={removed}
-      onRemoved={(job, locator) => void fileChanged().then(() => setRemoved({ job, locator }))}
-      onUndone={async (locator) => {
-        await fileChanged(locator)
-        setRemoved(null)
-      }}
-      onDismiss={dismiss}
-    />
+    <>
+      {content}
+      <NightLight />
+    </>
   )
 }
 

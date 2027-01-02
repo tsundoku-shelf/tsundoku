@@ -597,6 +597,7 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, lib
           onBack={onExit}
           settingsLabel={t('reader.settings.title')}
           settingsOpen={panel && !narrow}
+          onNightOpen={closeAll}
           onSettings={() => {
             setPanel((p) => !p)
             setSearch(false)

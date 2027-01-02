@@ -426,6 +426,10 @@ function Viewer({ book, settings, initialLocator, onPosition, onExit, marks, hol
         onBack={onExit}
         settingsLabel={t('reader.settings.title')}
         settingsOpen={panel && !narrow}
+        onNightOpen={() => {
+          setPanel(false)
+          setDrawer(false)
+        }}
         onSettings={() => {
           setPanel((p) => !p)
           setDrawer(false)
