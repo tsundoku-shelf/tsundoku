@@ -10,6 +10,7 @@ import { useQuickRead } from '../components/quickRead'
 import { AllRead, HideReadToggle } from '../components/HideRead'
 import { filterRead } from '../components/shelf/hideRead'
 import { VirtualShelves, type ShelfSection } from '../components/shelf/VirtualShelves'
+import { BoardsView } from '../components/boards/BoardsView'
 import { AuthorsView } from '../components/authors/AuthorsView'
 import { allAuthorsQuery } from '../components/authors/authors'
 import { MissingView } from '../components/missing/MissingView'
@@ -17,7 +18,7 @@ import { missingVolumesQuery } from '../components/missing/query'
 import { libraryItemsQuery } from '../components/useLibraryItems'
 import { segStyle } from '../components/seg'
 import { LibrarySort } from '../components/LibrarySort'
-import { useLibrarySort } from '../components/useLibrarySort'
+import { BOARD_SORT_FIELDS, useLibrarySort } from '../components/useLibrarySort'
 import { Fade, SearchField, SearchResults } from '../components/LibrarySearch'
 import { useLibrarySearch } from '../components/useLibrarySearch'
 import { useStickyHead } from '../components/useStickyHead'
@@ -28,7 +29,7 @@ const KINDS: Lib['kind'][] = ['book', 'manga', 'comic']
 // Kept while a series page is open, so back returns to the same view.
 let lastFilter: 'all' | Lib['kind'] = 'all'
 
-/** The whole library as shelves: one row per library, filtered by kind. */
+/** The whole library as shelves: one row per library (or, with ?view=boards, per board of the user), filtered by kind. */
 export default function Library() {
   const { t } = useTranslation()
   const role = useAuth().data?.user?.role
@@ -48,7 +49,7 @@ export default function Library() {
   const hasAuthors = shown.some((l) => l.has_authors)
   // The gaps are for librarians and admins.
   const hasGaps = atLeast(role, 'librarian') && shown.some((l) => l.series_count > 0)
-  const views = (['shelf', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'authors' ? hasAuthors : hasGaps))
+  const views = (['shelf', 'boards', 'authors', 'missing'] as const).filter((v) => v === 'shelf' || (v === 'boards' ? !!libs.data?.length : v === 'authors' ? hasAuthors : hasGaps))
   const view = views.find((v) => v === params.get('view')) ?? 'shelf'
   const setView = (v: (typeof views)[number]) => {
     if (v !== view) head.toTop()
@@ -64,7 +65,10 @@ export default function Library() {
   const toggleRead = useQuickRead()
   const entry = useCallback((it: LibraryItem) => libraryEntry(it, t, (id) => navigate(`/series/${id}`), true, toggleRead), [t, navigate, toggleRead])
   // One request pair per library, all of it: the shelves are virtualised, so every entry is there at once.
-  const sort = useLibrarySort('all')
+  // The boards keep their own sort and "hide read" switch.
+  const shelfSort = useLibrarySort('all')
+  const boardSort = useLibrarySort('boards')
+  const sort = view === 'boards' ? boardSort : shelfSort
   const setSort: typeof sort.set = (field, order) => {
     if (field !== sort.sort || order !== sort.order) head.toTop()
     sort.set(field, order)
@@ -78,6 +82,7 @@ export default function Library() {
     },
     [toTop, setHideRead],
   )
+  const showRead = useCallback(() => toggleHideRead(false), [toggleHideRead])
   const lists = useQueries({
     queries: shown.map((l) => ({ ...libraryItemsQuery(l.id, sort.sort, sort.order), enabled: sort.ready && view === 'shelf' })),
     combine: (rs) => rs.map((r) => ({ items: r.data, error: r.isError, retry: () => void r.refetch() })),
@@ -119,9 +124,9 @@ export default function Library() {
           <h1 className="page-title">{t('library.title')}</h1>
         </div>
         <SearchField text={search.text} onChange={search.setText} onClear={search.clear} placeholder={t('search.placeholder')} />
-        {!search.q && view === 'shelf' && (
+        {!search.q && (view === 'shelf' || view === 'boards') && (
           <div className="lib-shelf-tools">
-            <LibrarySort sort={sort.sort} order={sort.order} onChange={setSort} />
+            <LibrarySort sort={sort.sort} order={sort.order} onChange={setSort} fields={view === 'boards' ? BOARD_SORT_FIELDS : undefined} />
             <HideReadToggle on={hideRead} onChange={toggleHideRead} />
           </div>
         )}
@@ -163,6 +168,10 @@ export default function Library() {
       {search.q ? (
         <Fade id="results">
           <SearchResults q={search.q} kind={filter === 'all' ? undefined : filter} />
+        </Fade>
+      ) : view === 'boards' ? (
+        <Fade id="boards">
+          <BoardsView libraries={libs.data ?? []} filter={filter} sort={sort.sort} order={sort.order} ready={sort.ready} hideRead={hideRead} onShowRead={showRead} entry={entry} />
         </Fade>
       ) : view === 'authors' ? (
         <Fade id="authors">

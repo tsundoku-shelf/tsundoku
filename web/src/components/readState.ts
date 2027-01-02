@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { markRead, markSeriesRead, type Book, type Series } from '../api/books'
 import { duringMark, tidyReadSoon } from '../offline/removeRead'
 import type { AuthorPageData } from './authors/authors'
+import { patchShelfItems } from './boards/logic'
 import { applyHomeLists, cancelHomeLists, refetchRead } from './home/lists'
 import type { LibraryItem } from './shelf/entries'
 
@@ -13,7 +14,7 @@ export function refresh(qc: QueryClient, hold = false) {
   tidyReadSoon()
 }
 
-/** The shelf lists of the libraries (not their author lists): queryKey ['library', id, 'all', ...]. */
+/** The shelf lists of the libraries (not their author lists) and of the boards: queryKey ['library', id or 'boards', 'all', ...]. */
 const shelfLists = { queryKey: ['library'], predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[2] === 'all' }
 
 /** Stops running reads of what applyRead is about to write, so they cannot overwrite it. */
@@ -53,21 +54,7 @@ export function applyRead(qc: QueryClient, ids: Set<number> | null, seriesId: nu
     if (ids !== null || s.id !== seriesId) return s
     return { ...s, volume_progress: Array<number>(s.volume_colors?.length ?? s.book_count).fill(to === true ? 1 : 0) }
   }
-  const patchItems = (items: LibraryItem[]) => {
-    let changed = false
-    const next = items.map((it): LibraryItem => {
-      if (it.type === 'book') {
-        if (!ids?.has(it.book.id)) return it
-        changed = true
-        return { ...it, book: patchOne(it.book) }
-      }
-      const series = patchSeries(it.series)
-      if (series === it.series) return it
-      changed = true
-      return { ...it, series }
-    })
-    return changed ? next : items
-  }
+  const patchItems = (items: LibraryItem[]) => patchShelfItems<Book, Series, LibraryItem>(items, ids, seriesId, patchOne, patchSeries)
   for (const [key, data] of qc.getQueriesData<LibraryItem[]>(shelfLists)) {
     const next = data && patchItems(data)
     if (next && next !== data) {

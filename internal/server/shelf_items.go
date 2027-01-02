@@ -17,6 +17,9 @@ type itemJSON struct {
 	key    string
 	id     int64
 	val    sortValue // what a sort other than title orders by
+	// A volume of a series on a board sorts by the series title (key) and then by its number.
+	numbered bool
+	number   float64
 }
 
 // itemKey is what the shelf sorts by: the sort title (leading articles moved to the end) without case.
@@ -27,9 +30,37 @@ func itemKey(title string, sortTitle *string) string {
 	return strings.ToLower(strings.TrimSpace(library.SortTitle(title)))
 }
 
-// itemScope says which entries shelfItems builds: all of one library (libraryID), or every work of one author across
-// the libraries the user may see (authorID). Exactly one is set.
-type itemScope struct{ libraryID, authorID int64 }
+// itemScope says which entries shelfItems builds: all of one library (libraryID), every work of one author across
+// the libraries the user may see (authorID), or what is on a board (boardID). Exactly one is set.
+type itemScope struct{ libraryID, authorID, boardID int64 }
+
+const (
+	boardSeriesIDs = `SELECT series_id FROM board_items WHERE board_id = ? AND series_id IS NOT NULL`
+	boardBookIDs   = `SELECT book_id FROM board_items WHERE board_id = ? AND book_id IS NOT NULL`
+)
+
+// seriesCond returns the condition on a series aliased "s" for the scope.
+func (sc itemScope) seriesCond() (string, []any) {
+	switch {
+	case sc.authorID != 0:
+		return `s.id IN (` + authorSeriesIDs + `)`, []any{sc.authorID, sc.authorID, sc.authorID}
+	case sc.boardID != 0:
+		return `s.id IN (` + boardSeriesIDs + `)`, []any{sc.boardID}
+	}
+	return `s.library_id = ?`, []any{sc.libraryID}
+}
+
+// bookCond returns the condition on a book aliased "b" for the entries of the scope that are books. Only a
+// board lists volumes of series this way.
+func (sc itemScope) bookCond() (string, []any) {
+	switch {
+	case sc.authorID != 0:
+		return `b.id IN (` + authorStandaloneIDs + `)`, []any{sc.authorID}
+	case sc.boardID != 0:
+		return `b.id IN (` + boardBookIDs + `)`, []any{sc.boardID}
+	}
+	return `b.library_id = ? AND b.series_id IS NULL`, []any{sc.libraryID}
+}
 
 // authorSeriesIDs selects the series an author is attached to: filed under them, credited on the series, or
 // containing a volume they are credited on. It takes the author id three times.
@@ -49,10 +80,7 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 	ctx := r.Context()
 	u := currentUser(r)
 	sv, sargs := seriesVisible(u)
-	cond, cargs := `s.library_id = ?`, []any{sc.libraryID}
-	if sc.authorID != 0 {
-		cond, cargs = `s.id IN (`+authorSeriesIDs+`)`, []any{sc.authorID, sc.authorID, sc.authorID}
-	}
+	cond, cargs := sc.seriesCond()
 	rows, err := a.db.QueryContext(ctx, seriesSelect+` WHERE `+cond+` AND `+sv, append(cargs, sargs...)...)
 	if err != nil {
 		return nil, err
@@ -72,9 +100,12 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 		return nil, err
 	}
 	var covers map[int64][]volumeCover
-	if sc.authorID == 0 {
+	switch {
+	case sc.libraryID != 0:
 		covers, err = a.libraryVolumeCovers(r, sc.libraryID)
-	} else {
+	case sc.boardID != 0:
+		covers, err = a.volumeCoversWhere(r, `b.series_id IN (`+boardSeriesIDs+`)`, []any{sc.boardID})
+	default:
 		ids := make([]int64, len(items))
 		for i, it := range items {
 			ids[i] = it.id
@@ -93,10 +124,7 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 	}
 
 	bv, bargs := bookVisible(u)
-	bcond, bcargs := `b.library_id = ? AND b.series_id IS NULL`, []any{sc.libraryID}
-	if sc.authorID != 0 {
-		bcond, bcargs = `b.id IN (`+authorStandaloneIDs+`)`, []any{sc.authorID}
-	}
+	bcond, bcargs := sc.bookCond()
 	books, err := a.queryBooks(r, ` WHERE `+bcond+` AND `+bv, append(bcargs, bargs...))
 	if err != nil {
 		return nil, err
@@ -111,6 +139,11 @@ func (a *libraryAPI) shelfItems(r *http.Request, sc itemScope) ([]itemJSON, erro
 			b.Progress = &p
 		}
 		items = append(items, itemJSON{Type: "book", Book: b, key: itemKey(b.Title, nil), id: b.ID})
+	}
+	if sc.boardID != 0 {
+		if err := a.keyBoardVolumes(r, sc.boardID, items); err != nil {
+			return nil, err
+		}
 	}
 	sortItemsBy(items, sortTitle, orderAsc)
 	return items, nil
@@ -211,7 +244,7 @@ func (a *libraryAPI) attachOneShots(r *http.Request, items []itemJSON) error {
 	return nil
 }
 
-// standaloneProgress returns the user's progress in the standalone volumes of a scope, by book id.
+// standaloneProgress returns the user's progress in the books a scope lists as entries, by book id.
 func (a *libraryAPI) standaloneProgress(r *http.Request, userID int64, sc itemScope, books []bookJSON) (map[int64]progressJSON, error) {
 	prog := map[int64]progressJSON{}
 	collect := func(rows *sql.Rows, err error) error {
@@ -229,13 +262,13 @@ func (a *libraryAPI) standaloneProgress(r *http.Request, userID int64, sc itemSc
 		}
 		return rows.Err()
 	}
-	if sc.authorID == 0 {
+	if sc.libraryID != 0 {
 		err := collect(a.db.QueryContext(r.Context(), `
 			SELECT rp.book_id, rp.percent, rp.updated_at FROM read_progress rp JOIN books b ON b.id = rp.book_id
 			WHERE rp.user_id = ? AND b.library_id = ? AND b.series_id IS NULL`, userID, sc.libraryID))
 		return prog, err
 	}
-	// An author's volumes are few; in chunks all the same, to stay below SQLite's variable limit.
+	// The books of an author or a board are few; in chunks all the same, to stay below SQLite's variable limit.
 	const chunk = 500
 	for start := 0; start < len(books); start += chunk {
 		part := books[start:min(start+chunk, len(books))]
@@ -271,19 +304,27 @@ func (a *libraryAPI) listItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sortBy != sortTitle {
-		sv, bv, err := a.sortValues(r, id, sortBy)
-		if err != nil {
+		if err := a.setSortValues(r, itemScope{libraryID: id}, sortBy, items); err != nil {
 			serverError(w, err)
 			return
-		}
-		for i := range items {
-			if items[i].Type == "series" {
-				items[i].val = sv[items[i].id]
-			} else {
-				items[i].val = bv[items[i].id]
-			}
 		}
 	}
 	sortItemsBy(items, sortBy, order)
 	writeJSON(w, http.StatusOK, map[string]any{"total": len(items), "sort": sortBy, "order": order, "items": items})
+}
+
+// setSortValues fills in what the entries of a library or board are ordered by (see sortValues).
+func (a *libraryAPI) setSortValues(r *http.Request, sc itemScope, sortBy string, items []itemJSON) error {
+	sv, bv, err := a.sortValues(r, sc, sortBy)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if items[i].Type == "series" {
+			items[i].val = sv[items[i].id]
+		} else {
+			items[i].val = bv[items[i].id]
+		}
+	}
+	return nil
 }

@@ -50,6 +50,16 @@ The eye button next to the sort control hides what you have read, and shows it a
 
 Hidden are read standalone volumes and series in which you have read every volume on the shelf. A series you have only partly read stays. When a new volume arrives for a hidden series, the series returns. The page says how many entries are hidden. The search, the authors and the series pages still show everything.
 
+## Boards
+
+Boards are shelves of your own, such as favourites or the books for a holiday. A board holds series, single volumes and standalone books from all libraries. Only you see your boards. Choose **Boards** next to **Shelf** in the library.
+
+- **New board** at the bottom creates a board. Names have up to 60 characters.
+- The **plus** of a board opens a search; tick everything that should stand on it. Or use **Add to a board** on the page of a series or a book (**Board** on a phone) and tick the boards. A one-shot always goes on a board as its series.
+- A single volume of a series stands with its cover, captioned with the series and its number, and leads to that volume.
+- The **⋯** menu renames or deletes a board, moves it up or down, and **Arrange entries** changes the order: drag an entry by its handle or use the arrows. There you can also take entries off. Deleting a board or taking something off leaves the books in the library.
+- Sorting offers **Custom**, your own order, in addition to the usual fields. The eye button and the media type filter work here too.
+
 ## A series
 
 Select a series to open its page.

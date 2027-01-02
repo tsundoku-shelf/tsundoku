@@ -5,6 +5,8 @@ import { useParams } from 'react-router'
 import { api, ApiError } from '../api/client'
 import type { Book, Series } from '../api/books'
 import { atLeast, useAuth } from '../auth'
+import { OnBoardButton } from '../components/boards/OnBoardButton'
+import { isOneShot, volumeCaption } from '../components/boards/logic'
 import { EditSheet } from '../components/metadata/EditSheet'
 import { PencilIcon } from '../components/icons'
 import { BookDetail, ReadButton, ReadToggle } from '../components/BookDetail'
@@ -31,6 +33,8 @@ export default function BookPage() {
   })
   const backTo = book ? (book.series_id !== null ? `/series/${book.series_id}` : `/library/${book.library_id}`) : '/library'
   const metaLine = book ? bookMeta(book, t) : ''
+  // A one-shot goes on a board as its series (known once the series has loaded).
+  const oneShot = sq.data && isOneShot(sq.data.series, sq.data.books) ? sq.data.series : null
 
   return (
     <div className="page-wide book-page">
@@ -52,6 +56,9 @@ export default function BookPage() {
             <ReadToggle book={book} />
             <NarrationButton key={`n${book.id}`} book={book} />
             <OfflineButton key={`o${book.id}`} book={book} />
+            {(seriesId === null || !sq.isPending) && (
+              <OnBoardButton key={`s${book.id}`} item={oneShot ? { type: 'series', id: oneShot.id } : { type: 'book', id: book.id }} title={oneShot ? oneShot.title : volumeCaption(book)} />
+            )}
             <ReadButton book={book} />
           </div>
         )}

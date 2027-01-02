@@ -585,6 +585,40 @@
       "none": "No duplicates found."
     }
   },
+  "boards": {
+    "new": "New board",
+    "name": "Name of the board",
+    "create": "Create",
+    "rename": "Rename",
+    "renameTitle": "Rename board",
+    "order": "Arrange entries",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete",
+    "deleteAsk": "Delete “{{name}}”? The books stay in the library.",
+    "actions": "Actions for “{{name}}”",
+    "putOn": "Add to “{{name}}”",
+    "entries_one": "{{count}} entry",
+    "entries_other": "{{count}} entries",
+    "emptyBoard": "Nothing here yet. Use the plus above to put something on this board.",
+    "noneOfKind": "Nothing of the type “{{kind}}” on this board.",
+    "emptyTitle": "No boards yet",
+    "emptyText": "A board is a shelf of your own: series, single volumes and books from all libraries, in the order you like.",
+    "emptySheet": "There is nothing on this board.",
+    "addTo": "Add to a board",
+    "addToShort": "Board",
+    "addTitle": "Add {{title}} to a board",
+    "seriesResult_one": "Series, {{count}} volume",
+    "seriesResult_other": "Series, {{count}} volumes",
+    "drag": "Drag to move {{title}}",
+    "entryUp": "Move {{title}} up",
+    "entryDown": "Move {{title}} down",
+    "entryRemove": "Remove {{title}} from the board",
+    "duplicate": "You already have a board with this name.",
+    "limitBoards": "That did not work. You can have up to 100 boards with names of 1 to 60 characters.",
+    "limitItems": "That did not work. A board holds up to 2000 entries.",
+    "addEntries": "Add entries to “{{name}}”"
+  },
   "quickRead": {
     "markBook": "Mark “{{title}}” as read",
     "markBookUnread": "Mark “{{title}}” as unread",
@@ -606,6 +640,7 @@
     "view": {
       "label": "View",
       "shelf": "Shelf",
+      "boards": "Boards",
       "authors": "Authors",
       "missing": "Gaps"
     },
@@ -647,6 +682,7 @@
     "openVolume": "Details for {{title}}",
     "sort": {
       "label": "Sort",
+      "own": "Custom",
       "title": "Title",
       "author": "Author",
       "added": "Recently added",

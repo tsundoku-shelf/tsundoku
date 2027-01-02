@@ -109,8 +109,9 @@
   .head-nav .btn { flex: 1; min-width: 0; }
   .head-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .head-panel > div.wide { grid-column: 1 / -1; }
-  .head-actions { width: 100%; margin-left: 0; }
-  .head-actions .btn.primary { flex: 1; min-width: 0; }
+  .head-actions { width: 100%; margin-left: 0; flex-wrap: wrap; }
+  .head-actions .btn.primary { flex: 1; min-width: max-content; }
+  .head-actions .btn.on-board { flex: 1 0 auto; padding: 0 12px; }
   .head-actions .lbl-long { display: none; }
   .head-actions .lbl-short { display: inline; }
   .head-actions .btn.edit { width: 42px; padding: 0; }

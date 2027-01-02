@@ -3,24 +3,25 @@ import { useCallback } from 'react'
 import { api } from '../api/client'
 
 export const SORT_FIELDS = ['title', 'author', 'added', 'read', 'year'] as const
-export type LibrarySortField = (typeof SORT_FIELDS)[number]
+/** Boards can also keep the user's own order. */
+export const BOARD_SORT_FIELDS = ['own', ...SORT_FIELDS] as const
+export type LibrarySortField = (typeof BOARD_SORT_FIELDS)[number]
 export type LibraryOrder = 'asc' | 'desc'
 export type LibrarySort = { sort: LibrarySortField; order: LibraryOrder }
-/** A library id, or 'all' for the overview page (it applies to every row). */
-export type SortScope = number | 'all'
+/** A library id, 'all' for the overview page (it applies to every row) or 'boards'. */
+export type SortScope = number | 'all' | 'boards'
 
 export const DEFAULT_SORT: LibrarySort = { sort: 'title', order: 'asc' }
 
 /** The direction a field starts with: names ascending, dates and years newest first. */
 export function defaultOrder(sort: LibrarySortField): LibraryOrder {
-  return sort === 'title' || sort === 'author' ? 'asc' : 'desc'
+  return sort === 'own' || sort === 'title' || sort === 'author' ? 'asc' : 'desc'
 }
 
 type Saved = Record<string, { sort: string; order: string; hide_read?: boolean }>
 
 const KEY = ['library-sort'] as const
 
-const isField = (s: string): s is LibrarySortField => (SORT_FIELDS as readonly string[]).includes(s)
 
 /** The saved shelf order of this scope and its "hide read books" switch (per user, kept on the server) with setters that
  * update them at once and save them.
@@ -31,7 +32,13 @@ export function useLibrarySort(scope: SortScope) {
   const key = String(scope)
   const saved = useQuery({ queryKey: KEY, queryFn: () => api<Saved>('GET', '/library-sort'), staleTime: 60_000 })
   const mine = saved.data?.[key]
-  const current: LibrarySort = mine && isField(mine.sort) ? { sort: mine.sort, order: mine.order === 'desc' ? 'desc' : 'asc' } : DEFAULT_SORT
+  const fields: readonly string[] = scope === 'boards' ? BOARD_SORT_FIELDS : SORT_FIELDS
+  const current: LibrarySort =
+    mine && fields.includes(mine.sort)
+      ? { sort: mine.sort as LibrarySortField, order: mine.order === 'desc' ? 'desc' : 'asc' }
+      : scope === 'boards'
+        ? { sort: 'own', order: 'asc' }
+        : DEFAULT_SORT
 
   const save = useMutation({
     mutationFn: (next: Saved[string]) => api('PUT', `/library-sort/${key}`, next),

@@ -585,6 +585,40 @@
       "none": "Keine Dubletten gefunden."
     }
   },
+  "boards": {
+    "new": "Neues Brett",
+    "name": "Name des Bretts",
+    "create": "Anlegen",
+    "rename": "Umbenennen",
+    "renameTitle": "Brett umbenennen",
+    "order": "Einträge ordnen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "delete": "Löschen",
+    "deleteAsk": "„{{name}}“ löschen? Die Bücher bleiben in der Bibliothek.",
+    "actions": "Aktionen für „{{name}}“",
+    "putOn": "Auf „{{name}}“ stellen",
+    "entries_one": "{{count}} Eintrag",
+    "entries_other": "{{count}} Einträge",
+    "emptyBoard": "Noch leer. Über das Plus oben stellst du etwas auf dieses Brett.",
+    "noneOfKind": "Auf diesem Brett steht nichts vom Typ „{{kind}}“.",
+    "emptyTitle": "Noch kein Brett",
+    "emptyText": "Ein Brett ist dein eigenes Regal: Serien, einzelne Bände und Bücher aus allen Bibliotheken, in deiner Reihenfolge.",
+    "emptySheet": "Auf diesem Brett steht nichts.",
+    "addTo": "Auf ein Brett",
+    "addToShort": "Brett",
+    "addTitle": "{{title}} auf ein Brett stellen",
+    "seriesResult_one": "Serie, {{count}} Band",
+    "seriesResult_other": "Serie, {{count}} Bände",
+    "drag": "{{title}} ziehen",
+    "entryUp": "{{title}} nach oben",
+    "entryDown": "{{title}} nach unten",
+    "entryRemove": "{{title}} vom Brett nehmen",
+    "duplicate": "Du hast schon ein Brett mit diesem Namen.",
+    "limitBoards": "Das hat nicht geklappt. Du kannst höchstens 100 Bretter mit Namen von 1 bis 60 Zeichen haben.",
+    "limitItems": "Das hat nicht geklappt. Auf ein Brett passen höchstens 2000 Einträge.",
+    "addEntries": "Einträge zu „{{name}}“ hinzufügen"
+  },
   "quickRead": {
     "markBook": "„{{title}}“ als gelesen markieren",
     "markBookUnread": "„{{title}}“ als ungelesen markieren",
@@ -606,6 +640,7 @@
     "view": {
       "label": "Ansicht",
       "shelf": "Regal",
+      "boards": "Bretter",
       "authors": "Autoren",
       "missing": "Lücken"
     },
@@ -647,6 +682,7 @@
     "openVolume": "Details zu {{title}}",
     "sort": {
       "label": "Sortieren",
+      "own": "Eigene",
       "title": "Titel",
       "author": "Autor",
       "added": "Zuletzt hinzugefügt",

@@ -35,6 +35,36 @@ All of them are open to every signed-in role; the changing requests need the CSR
 requests. The extra sort values are loaded with one query per field and library, respecting what the
 user may see (library assignment, age limit).
 
+## Boards
+
+A board is a user's own named shelf. It holds series, single volumes of a series and standalone books of all
+libraries, in an order the user chooses. Boards are private: another user's board answers 404
+`board not found`. Lists and counts only show what the user may see (library assignment, age limit); hidden
+entries stay on the board.
+
+All endpoints are under `/api/v1` and open to every signed-in role:
+
+- `GET /boards` answers `[{ "id", "name", "item_count", "contains" }]` in board order. `item_count` counts
+  visible entries. `contains` is only there with `?series={id}` or `?book={id}`.
+- `POST /boards` with `{ "name", "series_id" | "book_id" }` (the item is optional) answers 201 and the board.
+- `PATCH /boards/{id}` with `{ "name" }` renames; `DELETE /boards/{id}` removes.
+- `PUT /boards/order` with `{ "ids": [...] }` orders the boards; boards left out follow in their old order.
+- `GET /boards/{id}/items?sort=own|title|author|added|read|year&order=asc|desc` answers like the library items
+  endpoint. `own` (the default, also for unknown values) is the board's order, ascending unless `desc` is asked.
+  A volume of a series sorts by title as its series title and number.
+- `PUT /boards/{id}/items` with `{ "series_id" }` or `{ "book_id" }` appends an entry (nothing happens if it is
+  there); `DELETE /boards/{id}/items/series/{itemID}` and `.../items/book/{itemID}` remove one.
+- `PUT /boards/{id}/items/order` with `{ "items": [{ "type": "series" | "book", "id" }] }` orders the entries;
+  entries left out follow in their old order, unknown ones are ignored.
+
+Names are trimmed, 1 to 60 characters without control characters, and unique per user regardless of case
+(409). A user has at most 100 boards, a board at most 2000 entries. The sort choice is saved with
+`PUT /library-sort/boards`, which also accepts `own`.
+
+The tables are `boards` and `board_items` (migration 0049). An entry refers to a series or a book, not both,
+and goes with it: a deleted series or book leaves the boards. A series on a board does not keep an emptied
+series from being removed.
+
 
 ## Hiding read books
 
