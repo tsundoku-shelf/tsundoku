@@ -9,6 +9,8 @@ import { PencilIcon } from './icons'
 import { OfflineButton } from './OfflineButton'
 import { NarrationButton } from './NarrationButton'
 import { useMarkRead } from './readState'
+import { OnBoardButton } from './boards/OnBoardButton'
+import { volumeCaption, type BoardRef } from './boards/logic'
 import { ActionMenu } from './ActionMenu'
 import { HeadCard, HeadProgress } from './HeadCard'
 import { Cover } from './shelf/Cover'
@@ -92,6 +94,7 @@ export function BookDetail({
   manage = false,
   banner,
   knownTitle,
+  boardItem,
 }: {
   book: Book
   /** The volumes of the series in order; empty for a standalone book. */
@@ -111,6 +114,8 @@ export function BookDetail({
   banner?: ReactNode
   /** The title providers know for this volume: shown where the book's own title is empty or only a volume label. */
   knownTitle?: string | null
+  /** Card only: what "Add to a board" puts on the board where that is not the volume (a one-shot: its series). */
+  boardItem?: { ref: BoardRef; title: string }
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -356,6 +361,7 @@ export function BookDetail({
                 </button>
               )}
               <ReadButton book={book} />
+              <OnBoardButton item={boardItem?.ref ?? { type: 'book', id: book.id }} title={boardItem?.title ?? volumeCaption(book)} />
             </div>
           </>
         }

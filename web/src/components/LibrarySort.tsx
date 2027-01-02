@@ -3,7 +3,7 @@ import { Select } from './Select'
 import { SORT_FIELDS, defaultOrder, type LibraryOrder, type LibrarySortField } from './useLibrarySort'
 
 /** Compact sort control for the page head: one segmented pill: the field (opens the custom menu) and a button that flips the direction. */
-export function LibrarySort({ sort, order, onChange }: { sort: LibrarySortField; order: LibraryOrder; onChange: (sort: LibrarySortField, order: LibraryOrder) => void }) {
+export function LibrarySort({ sort, order, onChange, fields = SORT_FIELDS }: { sort: LibrarySortField; order: LibraryOrder; onChange: (sort: LibrarySortField, order: LibraryOrder) => void; /** The fields to offer. */ fields?: readonly LibrarySortField[] }) {
   const { t } = useTranslation()
   const desc = order === 'desc'
   const title = desc ? t('library.sort.descTitle') : t('library.sort.ascTitle')
@@ -14,7 +14,7 @@ export function LibrarySort({ sort, order, onChange }: { sort: LibrarySortField;
         className="lib-sort-select"
         value={sort}
         onChange={(v) => onChange(v as LibrarySortField, defaultOrder(v as LibrarySortField))}
-        options={SORT_FIELDS.map((f) => ({ value: f, label: t(`library.sort.${f}`) }))}
+        options={fields.map((f) => ({ value: f, label: t(`library.sort.${f}`) }))}
         aria-label={t('library.sort.label')}
       />
       <button type="button" className={desc ? 'lib-sort-dir desc' : 'lib-sort-dir'} aria-label={title} title={title} onClick={() => onChange(sort, desc ? 'asc' : 'desc')}>

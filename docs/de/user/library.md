@@ -50,6 +50,16 @@ Der Knopf mit dem Auge neben der Sortierung blendet aus, was du gelesen hast, un
 
 Ausgeblendet werden gelesene Einzelbände und Serien, von denen du jeden Band im Regal gelesen hast. Eine nur teilweise gelesene Serie bleibt stehen. Kommt zu einer ausgeblendeten Serie ein neuer Band dazu, taucht sie wieder auf. Die Seite sagt dir, wie viele Einträge ausgeblendet sind. Die Suche, die Autoren und die Serienseiten zeigen weiterhin alles.
 
+## Bretter
+
+Bretter sind deine eigenen Regale, etwa für Lieblinge oder Urlaubslektüre. Auf ein Brett passen Serien, einzelne Bände und Einzelbücher aus allen Bibliotheken. Deine Bretter siehst nur du. Wähle in der Bibliothek neben **Regal** die Ansicht **Bretter**.
+
+- **Neues Brett** ganz unten legt ein Brett an. Namen dürfen bis zu 60 Zeichen haben.
+- Das **Plus** an einem Brett öffnet eine Suche; hake an, was darauf stehen soll. Oder nutze **Auf ein Brett** auf der Seite einer Serie oder eines Buchs (auf dem Handy **Brett**) und hake die Bretter an. Ein One-Shot kommt immer als Serie auf ein Brett.
+- Ein einzelner Band einer Serie steht mit seinem Cover da, beschriftet mit Serie und Bandnummer, und führt zu diesem Band.
+- Im Menü **⋯** benennst du ein Brett um, löschst es oder schiebst es nach oben oder unten. **Einträge ordnen** ändert die Reihenfolge: Ziehe einen Eintrag am Griff oder nutze die Pfeile. Dort nimmst du Einträge auch wieder herunter. Beim Löschen oder Herunternehmen bleiben die Bücher in der Bibliothek.
+- Beim Sortieren gibt es zusätzlich **Eigene**, deine Reihenfolge. Das Auge und der Filter nach Medientyp wirken auch hier.
+
 ## Eine Serie
 
 Wähle eine Serie, um ihre Seite zu öffnen.

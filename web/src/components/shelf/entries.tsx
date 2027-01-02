@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { Link, type To } from 'react-router'
 import { PencilIcon } from '../icons'
+import { bookTarget, volumeCaption } from '../boards/logic'
 import type { Book, Series } from '../../api/books'
 import { formatRelease, type RequestStatus } from '../../api/requests'
 import { toggleProps, type QuickTarget, type QuickToggle } from '../quickRead'
@@ -27,9 +28,9 @@ const COVER_WIDTH = 'calc(var(--shelf-h) * 2 / 3)'
 
 /** A cover that opens the detail of the volume (the page, or `to`); reading starts from there. With `traces` it shows
  * the reading state (ribbon, dog-ear, sheen); `rtl` puts the traces on the manga side. */
-function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, current = false, traces = true, rtl = isRtl(book)) {
+function readCover(book: Book, t: TFunction, to: To = `/book/${book.id}`, current = false, traces = true, rtl = isRtl(book), name = book.title) {
   return (
-    <Link to={to} className="cover-link" aria-current={current || undefined} aria-label={t('library.openVolume', { title: book.title })}>
+    <Link to={to} className="cover-link" aria-current={current || undefined} aria-label={t('library.openVolume', { title: name })}>
       <Cover src={book.cover_url} title={book.title} traces={traces ? { state: readState(book), rtl, id: book.id } : undefined} />
     </Link>
   )
@@ -100,12 +101,14 @@ export function libraryEntry(item: LibraryItem, t: TFunction, open: (seriesId: n
       tag: { title: s.title, wrap: n <= 2, text: t('library.volumes', { count: s.book_count }), toggle },
     }
   }
+  // A single volume of a series (on a board) is named after the series and leads to the series page.
   const b = item.book
+  const name = volumeCaption(b)
   return {
     key: itemKey(item),
     width: COVER_WIDTH,
-    node: readCover(b, t, undefined, false, traces),
-    tag: { title: b.title, wrap: true, text: b.authors?.[0]?.display_name || b.authors?.[0]?.name || b.format.toUpperCase(), progress: b.progress?.percent, toggle: bookToggle(b, t, b.title, onToggle) },
+    node: readCover(b, t, bookTarget(b), false, traces, isRtl(b), name),
+    tag: { title: name, wrap: true, text: b.authors?.[0]?.display_name || b.authors?.[0]?.name || b.format.toUpperCase(), progress: b.progress?.percent, toggle: bookToggle(b, t, name, onToggle) },
   }
 }
 

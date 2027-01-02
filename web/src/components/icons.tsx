@@ -21,6 +21,23 @@ export const EyeIcon = ({ off = false }: { off?: boolean }) => (
     {off && <path d="M4 4l16 16" />}
   </Icon>
 )
+/** Books standing on a board. */
+export const BoardIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M3 20h18M6 16V6h3v10M11 16V4h3v12M16 16V7h3v9" />
+  </Icon>
+)
+export const ChevronIcon = ({ up = false, size = 16 }: { up?: boolean; size?: number }) => (
+  <Icon size={size}>
+    <path d={up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
+  </Icon>
+)
+/** Six dots: a handle to drag by. */
+export const GripIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="3.4" />
+  </Icon>
+)
 export const ResetIcon = () => (
   <Icon size={18}>
     <path d="M3 12a9 9 0 1 0 3-6.7" />

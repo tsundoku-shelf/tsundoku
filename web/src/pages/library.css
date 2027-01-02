@@ -156,6 +156,12 @@
   .page-head:has(> .lib-search) > .page-head-text { flex: 1 0 auto; min-width: min-content; max-width: 100%; }
   .page-head:has(> .lib-search) .page-title { overflow-wrap: break-word; }
   .page-head > .lib-search { flex: 1 1 200px; max-width: 380px; }
+  /* Four views and the media types do not always fit in one row: the two controls wrap. */
+  .lib-head > .page-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
+}
+/* Narrow phones: four views share the row. */
+@media (max-width: 420px) {
+  .lib-head .page-actions .seg.seg > button { padding: 0 2px; letter-spacing: 0; font-size: 12px; }
 }
 
 /* The head row stays in view under the site header (useStickyHead.ts has the same media query). Not on phones, where it
@@ -227,3 +233,10 @@
 .extras-rows { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .extras-chev { transition: none; } }
 @media (max-width: 720px) { .extras-hint { font-size: 12px; } }
+
+/* Book page: its actions do not fit beside the title on narrower windows; they drop below it and wrap. */
+@media (min-width: 721px) {
+  .book-page > .page-head { flex-wrap: wrap; }
+  .book-page > .page-head > .page-head-text { flex: 1 1 260px; }
+  .book-page > .page-head > .page-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
+}

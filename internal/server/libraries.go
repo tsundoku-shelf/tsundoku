@@ -63,6 +63,7 @@ func (a *libraryAPI) routes(r chi.Router) {
 	r.Get("/library-sort", a.getLibrarySort)
 	r.Put("/library-sort/{scope}", a.putLibrarySort)
 	r.Delete("/library-sort/{scope}", a.deleteLibrarySort)
+	a.boardRoutes(r) // boards.go
 	r.Put("/series/{id}/read", a.putSeriesRead)
 	r.Get("/libraries/{id}/books", a.listBooks)
 	r.Get("/books/recent", a.recentBooks)

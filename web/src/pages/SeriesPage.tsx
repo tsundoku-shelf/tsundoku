@@ -27,6 +27,8 @@ import { justifyGap, splitRows, useWidth } from '../components/shelf/rows'
 import { COMPACT_QUERY, shelfMetrics, useMedia } from '../components/shelf/spines'
 import { CheckIcon, CircleIcon, DownloadIcon, PencilIcon, ResetIcon, TrashIcon } from '../components/icons'
 import { formatRelease, isMoving, missingVolumesKey, requestsKey, volumesKey, watchedKey, type VolumesStatus } from '../api/requests'
+import { OnBoardButton } from '../components/boards/OnBoardButton'
+import { isOneShot } from '../components/boards/logic'
 import { BackButton } from './BackButton'
 import { RescanIcon } from '../components/libraryIcons'
 import { errorText } from '../lib/errors'
@@ -169,6 +171,8 @@ export default function SeriesPage() {
     else setParams((p) => { p.delete('band'); return p }, { replace: true })
   }
   const series = q.data?.series
+  // A one-shot goes on a board as its series.
+  const oneShot = !!series && !!books && isOneShot(series, books)
   const seriesName = series?.title ?? books?.[0]?.series_title ?? null
   // What providers know as the title of a volume's number (also for owned volumes): stands in for an empty or generic own title.
   const knownTitle = (b: Book) => (b.number === null ? null : vs?.titles?.[String(b.number)] || null)
@@ -283,6 +287,7 @@ export default function SeriesPage() {
           )}
         </Link>
       )}
+      <OnBoardButton key={series.id} item={{ type: 'series', id: series.id }} title={series.title} />
     </>
   )
   const fade = {
@@ -326,6 +331,7 @@ export default function SeriesPage() {
                       manage={canEdit}
                       banner={<SeriesBanner series={series} />}
                       knownTitle={knownTitle(detail)}
+                      boardItem={oneShot ? { ref: { type: 'series', id: series.id }, title: series.title } : undefined}
                     />
                   </motion.div>
                 </AnimatePresence>
