@@ -66,7 +66,19 @@ function syncThemeColor() {
     document.head.appendChild(meta)
   }
   const hex = toHex6(color)
-  meta.content = hex ? `#${hex}` : color
+  meta.content = hex ? `#${barShade < 1 ? shaded(hex, barShade) : hex}` : color
+}
+
+/** How much of its light the bar colour keeps: below 1 while the reader's night light is on. */
+let barShade = 1
+
+const shaded = (hex: string, k: number) => [0, 2, 4].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')
+
+/** Dims the browser and system bar colour. Only the meta tag: the Android app 1.x keeps its bar colours. */
+export function setBarShade(k: number) {
+  if (k === barShade) return
+  barShade = k
+  syncThemeColor()
 }
 
 const BAR_KEY = 'tsundoku.appBar'

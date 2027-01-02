@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { canFullscreen, toggleFullscreen, useFullscreen } from './fullscreen'
 import { IconBack, IconClose, IconFullscreen, IconFullscreenExit, IconSliders } from './icons'
+import { setNightPanel, useNightPanel } from './night/night'
+import { NightButton, NightPanel } from './night/NightPanel'
 import { useBackClose } from '../components/useBackClose'
 import { useTranslation } from 'react-i18next'
 
@@ -17,7 +19,9 @@ export type ChromeProps = {
   settingsLabel: string
   settingsOpen: boolean
   onSettings: () => void
-  /** Phone layouts have their own display settings entry in the bottom bar. */
+  /** The night light panel opens: the engine closes what else is open. */
+  onNightOpen?: () => void
+  /** Phone layouts have their own display settings entry in the bottom bar (and the night light there). */
   hideSettings?: boolean
   /** Engine specific buttons right after the back button (contents). */
   leading?: ReactNode
@@ -43,9 +47,43 @@ export function Chrome(p: ChromeProps) {
   const full = useFullscreen()
   const fullLabel = t(full ? 'reader.fullscreenExit' : 'reader.fullscreen')
   useBackClose(!!(p.visible && p.settingsOpen && p.panel), p.onSettings)
+
+  // ---- night light: its panel goes above the bottom bar on phones, below the top bar otherwise ----
+  const nightOpen = useNightPanel()
+  const night = p.visible && nightOpen
+  const closeNight = () => setNightPanel(false)
+  const onNightOpen = useRef(p.onNightOpen)
+  useEffect(() => {
+    onNightOpen.current = p.onNightOpen
+  })
+  useEffect(() => {
+    if (nightOpen) onNightOpen.current?.()
+  }, [nightOpen])
+  // One panel at a time, and none without the bars.
+  useEffect(() => {
+    if (p.settingsOpen || !p.visible) closeNight()
+  }, [p.settingsOpen, p.visible])
+  const onBarClick = (e: MouseEvent) => {
+    const button = (e.target as Element).closest('button')
+    if (button && !button.matches('[data-night]') && !button.closest('.night-panel')) closeNight()
+  }
+  useBackClose(night, closeNight)
+  // Before the engines' own Escape handling, which leaves prevented events alone.
+  useEffect(() => {
+    if (!night) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      closeNight()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [night])
+  const nightPanel = (below: boolean) => <AnimatePresence>{night && <NightPanel below={below} />}</AnimatePresence>
+
   return (
     <>
-      <header className="rd-bar rd-top" data-hidden={!p.visible} inert={!p.visible}>
+      <header className="rd-bar rd-top" data-hidden={!p.visible} inert={!p.visible} onClickCapture={onBarClick}>
         <button type="button" className="btn rd-ib rd-back" onClick={p.onBack} aria-label={p.backLabel}>
           <IconBack />
           <span>{p.backText}</span>
@@ -62,6 +100,7 @@ export function Chrome(p: ChromeProps) {
             {full ? <IconFullscreenExit /> : <IconFullscreen />}
           </button>
         )}
+        {!p.hideSettings && <NightButton />}
         {!p.hideSettings && (
           <button
             type="button"
@@ -75,10 +114,12 @@ export function Chrome(p: ChromeProps) {
             <IconSliders />
           </button>
         )}
+        {!p.hideSettings && nightPanel(true)}
       </header>
 
-      <footer className="rd-bar rd-bottom" data-hidden={!p.visible} inert={!p.visible}>
+      <footer className="rd-bar rd-bottom" data-hidden={!p.visible} inert={!p.visible} onClickCapture={onBarClick}>
         {p.bottom}
+        {p.hideSettings && nightPanel(false)}
       </footer>
 
       <AnimatePresence>

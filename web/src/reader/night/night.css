@@ -1,0 +1,50 @@
+/* Night light. The page shade lies below the bars (10), the top layer above everything (.rc-done is 55).
+   --night-page and --night-fade are set on <html> by NightLight.tsx, only while a reader is open. */
+.reader::after { content: ''; position: absolute; inset: 0; z-index: 9; background: #000000; opacity: var(--night-page, 0); pointer-events: none; transition: opacity var(--night-fade, 0ms) linear; }
+/* Messages (errors, unknown formats) stay readable; loading screens are shaded. */
+.reader:not([aria-busy]) > .rd-status { z-index: 10; }
+
+.night-top { position: fixed; inset: 0; z-index: 60; pointer-events: none; background-color: var(--night-c); opacity: var(--night-o); transition: opacity var(--night-fade) linear, background-color var(--night-fade) linear; }
+.night-top.tinted { mix-blend-mode: multiply; }
+@starting-style {
+  .night-top { opacity: 0; }
+  .night-top.tinted { opacity: var(--night-o); background-color: #ffffff; }
+}
+
+/* The panel, inside the top or bottom bar. */
+.rd-bar:has(.night-panel) { z-index: 12; }
+.night-panel { position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); max-height: calc(100dvh - 250px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 4px 18px 10px; background: var(--surface); color: var(--fg); border: var(--card-border); border-radius: var(--ui-radius-lg); box-shadow: var(--card-shadow); font-size: 14px; text-align: left; }
+.night-panel.below { left: auto; bottom: auto; top: calc(100% + 10px); width: min(360px, 100%); max-height: calc(100dvh - 100px - env(safe-area-inset-top)); }
+.reader .night-head .rd-switch { font-family: var(--font-display); font-size: 18px; font-weight: var(--title-weight); text-transform: var(--caps); letter-spacing: var(--logo-track); }
+.night-panel .rd-sec { gap: 2px; padding: 6px 0 0; border: 0; }
+.night-panel .rd-label { font-size: 13.5px; font-weight: 600; color: var(--fg); text-transform: var(--caps); letter-spacing: var(--nav-track); }
+.reader .night-panel .rd-range { height: 44px; }
+.night-auto { margin-top: 8px; padding-top: 4px; border-top: var(--row-line); }
+.night-auto .rd-sec { gap: 8px; }
+.reader .night-auto .seg.seg.scope-seg > button { min-height: 44px; }
+.night-times { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 10px 0 2px; }
+.night-times label { display: flex; align-items: center; gap: 8px; }
+.reader .night-times input { box-sizing: border-box; min-height: 44px; width: auto; padding: 0 10px; border: var(--input-border); border-radius: var(--input-radius); background: var(--input-bg); color: var(--fg); font: inherit; }
+[data-mode='dark'] .night-times input { color-scheme: dark; }
+
+/* Edge swipe indicator, just below the top layer. */
+.night-pill { position: fixed; z-index: 59; left: calc(18px + env(safe-area-inset-left)); top: 50%; translate: 0 -50%; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 52px; height: min(300px, 60vh); box-sizing: border-box; padding: 14px 0 12px; background: var(--surface); color: var(--fg); border: var(--card-border); border-radius: 99px; box-shadow: var(--card-shadow); font: 600 12px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; transition: opacity 250ms ease 700ms; }
+.night-pill[data-held='true'] { opacity: 1; transition: none; }
+.night-pill[data-held='false'] { opacity: 0; }
+.night-pill svg { flex: none; }
+.night-pill-track { position: relative; flex: 1; width: 8px; overflow: hidden; border-radius: 99px; background: var(--track); }
+.night-pill-track i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); }
+[data-theme='tusche'] .night-pill, [data-theme='tusche'] .night-pill-track { border-radius: 0; }
+
+/* The toolbar button (book toolbar; the page-image one styles it itself). */
+.reader .bk-toolbar .night-tool[aria-expanded='true'] { background: var(--ui-sel-bg); color: var(--ui-sel-fg); }
+
+/* With the night light the toolbars have up to five buttons: a column grows for a long label, the others share the rest. */
+.reader .bk-toolbar:is([data-count='4'], [data-count='5']) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); }
+.reader .ph-toolbar:has(> :nth-child(5)) { grid-auto-columns: minmax(max-content, 1fr); }
+/* Less tracking too, so that long labels do not run into each other (Ink sets capitals wide). */
+.reader .bk-toolbar[data-count='5'] button, .reader .ph-toolbar:has(> :nth-child(5)) button { letter-spacing: 0.01em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reader::after, .night-top, .night-pill { transition: none !important; }
+}

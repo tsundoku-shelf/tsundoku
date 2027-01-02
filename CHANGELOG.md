@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Night light in the reader: makes manga, comics, books and PDFs darker than the lowest brightness of the screen, and warmer. Open it with the moon (**Night** on a phone), or swipe up and down along the left edge of the page. It can also turn on by itself in the evening, and is remembered per device. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#night-light).
+
 ## [0.4.0] - 2027-01-02
 
 Books read aloud, boards of your own, more automatic offline reading and calmer shelves.

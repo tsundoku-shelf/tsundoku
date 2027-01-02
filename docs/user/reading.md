@@ -25,7 +25,7 @@ While you read, the bars are hidden. Tap or click the **middle** of the page, or
 - **Top bar**: back (**Close the reader**), the title with the chapter or page, and **Display settings**. The ribbon sets a **bookmark**, the pencil adds a **note**. The corner brackets switch to [full screen](#full-screen). In books and PDFs the bar also has **Contents** and **Search in book**, in comics on a wide screen **Bookmarks and notes**.
 - **Bottom bar, books**: the progress track with chapter ticks. Drag it to jump through the book. You also see the page, the percentage and the time left in the chapter and in the book (estimates that get better as you read).
 - **Bottom bar, comics and manga**: the reading direction, a strip of page thumbnails and the progress track.
-- **On a phone** the bottom bar has a toolbar: **Contents**, **Search** and **Display** for books, **Bookmarks**, **Pages** and **View** for comics. Dragging the track shows a bubble with the page and chapter, or a thumbnail of the page you would land on.
+- **On a phone** the bottom bar has a toolbar: **Contents**, **Search**, **Night** and **Display** for books, **Bookmarks**, **Pages**, **Night** and **View** for comics. Dragging the track shows a bubble with the page and chapter, or a thumbnail of the page you would land on.
 
 ## Full screen
 
@@ -38,6 +38,16 @@ There is no such button on an iPhone, because Safari does not allow full screen 
 While a book, comic or PDF is open, the screen does not dim or turn off. After 15 minutes without touching anything (no tap, scroll or key) it may turn off as usual; the next touch keeps it on again.
 
 This needs HTTPS and a current browser. On an iPhone or iPad that is iOS 16.4 or newer in Safari, and iOS 18.4 or newer if Tsundoku is installed on the home screen. The battery saver of a device can prevent it.
+
+## Night light
+
+If the lowest brightness of your screen is still too bright, the night light makes the reader darker and warmer. Open it with the moon: in the top bar, or **Night** in the toolbar on a phone.
+
+- The switch turns it on and off. **Darker** and **Warmer** set how much. The page changes while you move the sliders. Menus stay a bit brighter than the page, so that you can still read them.
+- With a finger or a pen you can also swipe up or down along the **left edge** of the page: down is darker, up is brighter. This does not work in webtoons and in books with the **Scroll** view (they scroll there), while a page is zoomed in, or while you select text in a PDF.
+- **Turn on by itself in the evening**: choose **By time** and set the times. If you switch the light by hand, that holds until the next of these two times.
+
+A web page cannot change the real brightness of your screen. The night light only makes the picture darker. The settings are remembered on each device. Outside the reader nothing is darkened.
 
 ## Scrolled reading
 

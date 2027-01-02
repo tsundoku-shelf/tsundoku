@@ -720,6 +720,17 @@
     "pageCountEstimate_other": "ca. {{count}} Seiten"
   },
   "reader": {
+    "night": {
+      "title": "Nachtlicht",
+      "short": "Nacht",
+      "darker": "Dunkler",
+      "warmer": "Wärmer",
+      "auto": "Abends von selbst einschalten",
+      "off": "Aus",
+      "byTime": "Nach Uhrzeit",
+      "from": "von",
+      "to": "bis"
+    },
     "removeCover": {
       "button": "Cover auf Seite 2 löschen",
       "title": "Cover auf Seite 2 löschen?",

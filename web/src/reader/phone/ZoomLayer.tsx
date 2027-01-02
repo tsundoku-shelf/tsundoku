@@ -84,6 +84,7 @@ export function ZoomLayer(props: Props) {
       const z = T.current.s > 1.001
       if (z !== zoomed) {
         zoomed = z
+        el.toggleAttribute('data-zoomed', z)
         P.current.onZoomed(z)
       }
     }
@@ -282,6 +283,7 @@ export function ZoomLayer(props: Props) {
       T.current = { s: 1, x: 0, y: 0 }
       lay.style.transition = ''
       lay.style.transform = ''
+      el.removeAttribute('data-zoomed')
       if (zoomed) P.current.onZoomed(false)
     }
   }, [props.enabled])

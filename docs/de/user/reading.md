@@ -25,7 +25,7 @@ Beim Lesen sind die Leisten ausgeblendet. Tippe oder klicke in die **Mitte** der
 - **Obere Leiste**: Zurück (**Leser schließen**), Titel mit Kapitel oder Seite und **Ansicht anpassen**. Das Bändchen setzt ein **Lesezeichen**, der Stift fügt eine **Notiz** hinzu. Die Eckklammern schalten auf [Vollbild](#vollbild). In Büchern und PDFs gibt es dort auch **Inhalt** und **Im Buch suchen**, in Comics auf einem breiten Bildschirm **Lesezeichen und Notizen**.
 - **Untere Leiste, Bücher**: die Fortschrittsleiste mit Kapitelmarken. Ziehe daran, um durch das Buch zu springen. Du siehst auch Seite, Prozent und die Restzeit im Kapitel und im Buch (Schätzungen, die beim Lesen besser werden).
 - **Untere Leiste, Comics und Manga**: die Leserichtung, ein Streifen mit Seitenvorschauen und die Fortschrittsleiste.
-- **Auf dem Handy** hat die untere Leiste eine Werkzeugleiste: **Inhalt**, **Suche** und **Darstellung** bei Büchern, **Lesezeichen**, **Seiten** und **Ansicht** bei Comics. Ziehst du an der Leiste, erscheint eine Blase mit Seite und Kapitel oder eine Vorschau der Seite, auf der du landen würdest.
+- **Auf dem Handy** hat die untere Leiste eine Werkzeugleiste: **Inhalt**, **Suche**, **Nacht** und **Darstellung** bei Büchern, **Lesezeichen**, **Seiten**, **Nacht** und **Ansicht** bei Comics. Ziehst du an der Leiste, erscheint eine Blase mit Seite und Kapitel oder eine Vorschau der Seite, auf der du landen würdest.
 
 ## Vollbild
 
@@ -38,6 +38,16 @@ Auf dem iPhone gibt es den Knopf nicht, weil Safari dort kein Vollbild erlaubt. 
 Solange ein Buch, Comic oder PDF geöffnet ist, wird der Bildschirm nicht dunkler und schaltet sich nicht aus. Berührst du 15 Minuten lang nichts (kein Tippen, Scrollen oder Tastendruck), darf er sich wie gewohnt ausschalten; mit der nächsten Berührung bleibt er wieder an.
 
 Dafür braucht es HTTPS und einen aktuellen Browser. Auf iPhone und iPad heißt das iOS 16.4 oder neuer in Safari und iOS 18.4 oder neuer, wenn Tsundoku auf dem Home-Bildschirm installiert ist. Der Energiesparmodus des Geräts kann es verhindern.
+
+## Nachtlicht
+
+Ist dir dein Bildschirm selbst auf der kleinsten Helligkeit noch zu hell, macht das Nachtlicht den Leser dunkler und wärmer. Du öffnest es mit dem Mond: in der oberen Leiste oder auf dem Handy mit **Nacht** in der Werkzeugleiste.
+
+- Mit dem Schalter machst du es an und aus. **Dunkler** und **Wärmer** stellen ein, wie stark. Die Seite ändert sich schon beim Schieben. Die Menüs bleiben etwas heller als die Seite, damit du sie noch lesen kannst.
+- Mit dem Finger oder einem Stift kannst du auch am **linken Rand** der Seite nach oben oder unten wischen: nach unten wird es dunkler, nach oben heller. Das geht nicht in Webtoons und in Büchern mit der Ansicht **Scrollen** (dort wird gescrollt), nicht bei einer gezoomten Seite und nicht, während du in einem PDF Text markierst.
+- **Abends von selbst einschalten**: Wähle **Nach Uhrzeit** und stelle die Zeiten ein. Schaltest du das Licht von Hand um, gilt das bis zur nächsten dieser beiden Zeiten.
+
+Eine Webseite kann die echte Helligkeit deines Bildschirms nicht ändern. Das Nachtlicht dunkelt nur das Bild ab. Die Einstellungen werden auf jedem Gerät für sich gemerkt. Außerhalb des Lesers wird nichts abgedunkelt.
 
 ## Scrollend lesen
 

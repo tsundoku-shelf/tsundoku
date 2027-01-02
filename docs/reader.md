@@ -373,6 +373,17 @@ never loaded.
   becomes visible again or gets input after the idle time) and `{"type":"awake","on":false}` (reader closed, idle time
   over), as JSON strings, whether or not the Wake Lock API works. App versions that do not know the message ignore it.
 
+## Night light
+
+`night/` (all engines): darker than the system's lowest brightness, and warmer. A web page cannot set the screen brightness, so it paints over the picture. No CSS filter.
+
+- **Button and panel.** A moon in the top bar (wide layouts) or **Night** in the toolbar (phone layouts). `Chrome` renders the panel, under the top bar or above the bottom bar; it is not modal. Hiding the bars or opening another panel closes it; back and `Esc` close it first. Switch, *Darker* (0 to 90 %), *Warmer* (0 to 100 %), schedule.
+- **Layers.** With the light left `k = 1 - dim`, menus and dialogs keep `ui = max(floor, k)` (floor 0.6 in dark app mode, 0.35 in light mode). `.reader::after` (z-index 9, below the bars) shades the page by `1 - k / ui`; a fixed layer above everything multiplies by `ui`, tinted when warm. Both have `pointer-events: none`. The `theme-color` meta tag is dimmed by `k` while the reader is open (`setBarShade`); the Android app 1.x colours are not touched.
+- **Fades.** 250 ms by hand, none while a slider or swipe moves, 30 s when the schedule switches during reading, none with reduced motion.
+- **Edge swipe** (`useEdgeSwipe`, touch and pen): starts within the left 64 px (at most 15 % of the width), below the top 40 px, and counts if the first 8 px are mostly vertical and come within 450 ms. About 300 px cover the whole range; the first 16 px do nothing. It only listens, the page turner ignores vertical drags itself. Not in webtoons, the book scroll view, fit-width scrolling, the progress strip, on buttons, while zoomed or in PDF text selection; a second finger ends it. 0 % switches off and keeps the previous value.
+- **Storage.** Per device in `localStorage` (`tsundoku.reader.night`).
+- **Schedule.** With *By time*, the light is on from *from* to *to* (may cross midnight, local time). A switch by hand holds until the next of these two times. Equal times mean no schedule. Switching the schedule off leaves the light as it is.
+
 ## Frontend notes: bookmarks and notes
 
 `web/src/reader/marks/` is shared by the three engines; the data comes from `useMarks.ts` (see [Marks](#marks)).
