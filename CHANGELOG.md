@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-02
+
+Books read aloud, boards of your own, more automatic offline reading and calmer shelves.
+
+### Upgrading
+
+- **Database migrations 0046 to 0049** run on start. There are no down migrations: take a backup of the data folder before you update if you may want to go back to 0.3.0.
+- There are no new required settings. Server voices for reading aloud are optional and need a second container, see [Read aloud with server voices](https://tsundoku-shelf.github.io/tsundoku/admin/read-aloud/).
+- **Files imported from requests are renamed by themselves** in managed libraries with a naming scheme, once their metadata is known. Files that are already in the library are not touched.
+- **Narrated books** add `<data>/narrations` to the data folder. It can grow large; include or leave it out of your backups on purpose, see [Backup and updates](https://tsundoku-shelf.github.io/tsundoku/admin/backup-and-updates/).
+- **Android app:** device voices for reading aloud need app 2.1.0, and waiting for Wi-Fi before new volumes are saved needs app 2.2.0.
+
 ### Added
 
 - Boards: shelves of your own for series, single volumes and books from all libraries, under **Library → Boards**. Fill them with the plus of a board or with **Add to a board** on a series or book, and arrange boards and entries in your own order. See [Library](https://tsundoku-shelf.github.io/tsundoku/user/library/#boards).
@@ -22,6 +34,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Files imported from requests get the name the library's scheme asks for by themselves: the folder uses what is already known of the series, such as its year, and the file is renamed once its metadata has been found, usually a few minutes after the import. Only files Tsundoku placed itself are renamed. Migration 0047. See [Conversion and naming](https://tsundoku-shelf.github.io/tsundoku/admin/conversion/).
+- The **Gaps** view is easier to scan: sections for missing, fully requested and unknown, and a strip of volumes for each series. It now also lists series whose number of volumes is unknown; enter the number there, or look it up at the providers for all of them at once. See [Requests](https://tsundoku-shelf.github.io/tsundoku/user/requests/#all-missing-volumes-at-once).
 - A book counts as started only after it has been open for a minute: looking in briefly leaves it unread, or finished if you had finished it. See [Reading](https://tsundoku-shelf.github.io/tsundoku/user/reading/#progress-and-sync).
 - **On this device** is clearer: saved books are grouped by series, with the volumes in order, and selecting one opens it. The settings are a sidebar on wide screens and a **Settings** button on phones, and each series that downloads new volumes has a switch.
 - On wider screens, the head of the library pages with search, sorting and filters stays in view while scrolling.
@@ -189,7 +203,8 @@ First public release.
 - Interface in English and German.
 - Docker image for linux/amd64 and linux/arm64 with Calibre, 7z and MuPDF included, and a built-in health check. Release builds also ship plain binaries for Linux, macOS (arm64) and Windows.
 
-[Unreleased]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tsundoku-shelf/tsundoku/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tsundoku-shelf/tsundoku/releases/tag/v0.1.0
