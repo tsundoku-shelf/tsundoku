@@ -34,12 +34,16 @@ func (a *libraryAPI) fillDuplicates(ctx context.Context, u *auth.User, libs []li
 	if a.convert == nil || !u.Role.AtLeast(auth.RoleLibrarian) || len(libs) == 0 {
 		return nil
 	}
+	// The status comes first, as in list: counts read after "not running" are final.
+	for i := range libs {
+		libs[i].DuplicateCovers = &duplicateSummary{Status: a.convert.DupStatus(libs[i].ID)}
+	}
 	counts, err := a.convert.DuplicateCounts(ctx)
 	if err != nil {
 		return err
 	}
 	for i := range libs {
-		libs[i].DuplicateCovers = &duplicateSummary{DupCounts: counts[libs[i].ID], Status: a.convert.DupStatus(libs[i].ID)}
+		libs[i].DuplicateCovers.DupCounts = counts[libs[i].ID]
 	}
 	return nil
 }
@@ -79,6 +83,9 @@ func (a *dupCoverAPI) list(w http.ResponseWriter, r *http.Request) {
 	if !ok || !a.libs.canSeeLibrary(w, r, id) {
 		return
 	}
+	// Before the books: a check that ends in between would otherwise say "not running" next to a list
+	// without its last findings, and nobody would ask again.
+	status := a.svc.DupStatus(id)
 	books, err := a.svc.DuplicateCovers(r.Context(), id)
 	if err != nil {
 		serverError(w, err)
@@ -96,7 +103,7 @@ func (a *dupCoverAPI) list(w http.ResponseWriter, r *http.Request) {
 			items[i].CoverURL = bookCoverURL(b.BookID, b.CoverVer)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "counts": counts[id], "status": a.svc.DupStatus(id)})
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "counts": counts[id], "status": status})
 }
 
 func (a *dupCoverAPI) check(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,46 @@
 
 What changed for you in each version, and what to do when you update. The complete list of changes is in the [changelog](../../CHANGELOG.md). How to update and roll back is described in [Backup and updates](backup-and-updates.md).
 
+## 0.4.0 (January 2027)
+
+Books read aloud, boards of your own, more automatic offline reading and calmer shelves.
+
+### Before you update
+
+- **Take a backup** of the data folder. The update runs database migrations, and an older version cannot read the migrated database. Rolling back to 0.3.0 needs that backup.
+- There are no new required settings. Coming from 0.2.0 or older, also read the notes for the versions in between.
+
+### What may behave differently
+
+- **Started books:** a book counts as started only after it has been open for a minute. Looking in briefly leaves it unread, or finished if you had finished it.
+- **Files from requests** are renamed by themselves in managed libraries with a naming scheme, usually a few minutes after the import, once their metadata is known. Files that are already in the library stay as they are; **Organise** is still the way to rename those. See [Conversion and naming](conversion.md).
+- **Cancelling requests:** everyone can now cancel their own requests while they are searching, downloading or being imported. The download is removed from the client: partly downloaded data is deleted, finished files stay.
+- **Gaps** also lists series whose number of volumes is unknown, so the view may be longer than before.
+- **The screen stays on** while a book is open in the reader. After 15 minutes without input it may turn off as usual.
+
+### New
+
+- **Read aloud** for EPUB, MOBI and AZW3 books, with the voices of your device and no setup. In the Android app this needs version 2.1.0. See [Reading](../user/reading.md#read-aloud).
+- **Natural voices from your own server**, with an optional second container, `tsundoku-voice`. It runs on a CPU or an NVIDIA GPU and uses no cloud service. See [Read aloud with server voices](read-aloud.md).
+- **Narrated books:** librarians can have a whole book narrated ahead of time. It then plays without pauses and can be saved to listen offline. The audio takes about 36 MB per hour in the data folder and is kept until somebody deletes it. See [Reading](../user/reading.md#narrated-books).
+- **Boards**, shelves of your own for series, volumes and books from all libraries. See [Library](../user/library.md#boards).
+- **New volumes download by themselves** for series you save offline, while the app is open. In the Android app, version 2.2.0 is needed to wait for Wi-Fi. See [Offline reading](../user/offline.md#new-volumes-download-by-themselves).
+- **Remove read books automatically** from a device, off by default. See [Offline reading](../user/offline.md#on-this-device).
+- **Hide read books** on the shelves with the eye button next to the sort control. See [Library](../user/library.md#hiding-read-books).
+- **Two colour variants for Ink**, Colour dots and Woodcut. Black and white stays the default. See [Getting started](../user/getting-started.md#theme-and-colour-mode).
+- **Equally tall books** of a series on the shelves, off by default. See [Your account](../user/account.md#shelf).
+- **Read or unread in one tap** on the home page too.
+
+### Improved and fixed
+
+- A library scan no longer removes a book and its reading progress when its file is there but cannot be opened for a while, as can happen on Docker Desktop.
+- **On this device** groups saved books by series, and names the books that are still downloading.
+- The head of the library pages stays in view while scrolling on wider screens.
+- The page curl with a single page looks like a real page, and pages no longer jump on phones.
+- The display settings of the book reader slide over the page on a phone instead of squeezing the text.
+- **Update offline copy** works again.
+- The complete list is in the [changelog](../../CHANGELOG.md).
+
 ## 0.3.0 (December 2026)
 
 Bookmarks and notes, whole series from the request search, a view of all missing volumes, a richer home page and an official Android app.
@@ -27,7 +67,7 @@ Bookmarks and notes, whole series from the request search, a view of all missing
 - **Add a whole series** from the request search and choose the volumes you want. See [Requests](../user/requests.md#add-a-whole-series).
 - **Gaps**, a view of all missing volumes of all series, for librarians and admins. See [Requests](../user/requests.md#all-missing-volumes-at-once).
 - **Home page** with six new sections, among them Up next, Coming soon and Your reading year. **Customise** chooses which ones you see.
-- **Android app**, with a separate one for old devices (Android 5 to 7). See [Android app](../user/android-app.md). Known problem: passkeys can still fail in app version 2.0.0; sign in with your password there until an app update fixes it.
+- **Android app**, with a separate one for old devices (Android 5 to 7). See [Android app](../user/android-app.md). If a passkey fails in the app, open your password manager once and check that it is unlocked: Google Password Manager may first ask for its passphrase. Or sign in with your password.
 - **Read or unread in one tap** on the shelf, for books and whole series, with undo. See [Library](../user/library.md#marking-as-read).
 - **Full screen** in the reader, and a progress bar below scrolled books.
 - **Better word hints:** each meaning of a word has its own level and short explanation. See [Dictionary](../user/dictionary.md).
