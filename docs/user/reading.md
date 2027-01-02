@@ -179,6 +179,7 @@ Limits:
 
 Tsundoku saves your place as you read: shortly after each page turn, and right away when you leave the reader or switch to another app. Your position is stored on the server with your account.
 
+- A book counts as started only after it has been open for a minute. If you only look in briefly, it stays unread, or finished if you had finished it, and opens at the beginning again.
 - Open the same book on another device and it continues where you stopped.
 - **Continue reading** on the home page, the progress bars on the shelves and the percentage on the volume page all use this progress.
 - If you read offline, your position is kept on the device and sent when you are back online. If two devices disagree, the reading that happened last wins. See [Offline reading](offline.md#progress-sync).
