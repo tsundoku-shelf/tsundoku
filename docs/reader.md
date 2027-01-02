@@ -311,6 +311,10 @@ never loaded.
   reader is left. A position that cannot be sent (offline, server unreachable) is kept on the device and
   sent later with the time it was read at; the server keeps the newer of two readings. See
   [offline.md](offline.md#reading-progress-sync).
+- A book that is not being read yet (no progress, 0 percent or completed) is saved only after it was open for a
+  minute in this reader session (`readingTime.ts`); until then the position is neither sent nor stored. Only time
+  with the page visible counts, except that a position reported while it is hidden (read aloud with the screen off)
+  counts the time up to it. A book already started is saved at once.
 - Not done yet: footnote popups, fixed layout EPUB (shows a message and the download link).
 
 ## Frontend notes: read aloud

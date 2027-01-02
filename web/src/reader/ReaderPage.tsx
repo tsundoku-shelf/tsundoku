@@ -162,7 +162,7 @@ function Session({ book, settingsData, progress, openAt, onExit, removed, onRemo
   const engine = engineFor(book.format)
   // PDFs use the fixed-layout (page image) settings of the reader type of their library.
   const settings = useReaderSettings(book, settingsData, engine === 'pdf')
-  const { report, hold } = useProgressSaver(book.id)
+  const { report, hold } = useProgressSaver(book.id, progress !== null && progress.percent > 0 && !progress.completed)
   const holdPosition = useCallback(
     async (on: boolean) => {
       await hold(on)

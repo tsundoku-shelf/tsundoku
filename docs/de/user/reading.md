@@ -179,6 +179,7 @@ Grenzen:
 
 Tsundoku speichert deine Stelle beim Lesen: kurz nach jedem Umblättern und sofort, wenn du den Reader verlässt oder zu einer anderen App wechselst. Deine Position liegt mit deinem Konto auf dem Server.
 
+- Ein Buch gilt erst als angefangen, wenn es eine Minute lang geöffnet war. Schaust du nur kurz hinein, bleibt es ungelesen, oder gelesen, falls du es schon beendet hattest, und öffnet sich wieder am Anfang.
 - Öffnest du dasselbe Buch auf einem anderen Gerät, geht es dort weiter, wo du aufgehört hast.
 - **Weiterlesen** auf der Startseite, die Fortschrittsbalken in den Regalen und die Prozentangabe auf der Bandseite nutzen alle diesen Fortschritt.
 - Liest du offline, bleibt deine Position auf dem Gerät und wird gesendet, sobald du wieder online bist. Sind sich zwei Geräte uneins, gewinnt das Lesen, das zuletzt stattfand. Siehe [Offline lesen](offline.md#synchronisierung-des-fortschritts).

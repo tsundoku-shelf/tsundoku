@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { updateCachedProgress } from '../offline/cache'
 import { queueProgress } from '../offline/progressQueue'
 import { holdOpen } from '../offline/removeRead'
 import { offlineBooks, setKeepRead } from '../offline/store'
+import { createReadingClock } from './readingTime'
 
 const DELAY = 1000
 
@@ -13,9 +14,12 @@ const DELAY = 1000
  * closed (keepalive fetch) and on leaving the reader. Lists that show progress are refreshed on exit.
  * A position that cannot be sent (offline, server unreachable) goes to the offline queue and is sent
  * later (offline/sync.ts); a downloaded book also keeps it for reopening offline.
+ * Unless the book is already `started`, nothing is saved or sent before it was open for a while
+ * (readingTime.ts): a short look does not mark it as started.
  */
-export function useProgressSaver(bookId: number) {
+export function useProgressSaver(bookId: number, started: boolean) {
   const qc = useQueryClient()
+  const [clock] = useState(() => createReadingClock(started, document.visibilityState === 'visible', performance.now()))
   const pending = useRef<{ locator: string; percent: number } | null>(null)
   const sent = useRef<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -56,12 +60,13 @@ export function useProgressSaver(bookId: number) {
   const flush = useCallback(
     (keepalive: boolean) => {
       clearTimeout(timer.current)
-      if (held.current) return Promise.resolve()
+      // Too early: the position stays pending until the clock has run out.
+      if (held.current || clock.remaining(performance.now()) > 0) return Promise.resolve()
       const sending = send(keepalive)
       inFlight.current = Promise.all([inFlight.current, sending])
       return sending
     },
-    [send],
+    [send, clock],
   )
 
   // Held while the file is changed on the server, which moves the stored positions: what this session
@@ -83,21 +88,41 @@ export function useProgressSaver(bookId: number) {
   const report = useCallback(
     (locator: string, percent: number) => {
       pending.current = { locator, percent }
+      clock.report(performance.now())
       clearTimeout(timer.current)
       timer.current = setTimeout(() => void flush(false), DELAY)
     },
-    [flush],
+    [flush, clock],
   )
 
   useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') void flush(true)
+    let wake: ReturnType<typeof setTimeout> | undefined
+    // Sends what is pending as soon as the book counts as started, without another page turn.
+    const wait = () => {
+      const rest = clock.remaining(performance.now())
+      if (rest > 0) wake = setTimeout(wait, rest)
+      else void flush(false)
     }
+    const onVisibility = () => {
+      clearTimeout(wake)
+      if (document.visibilityState === 'hidden') {
+        clock.hide(performance.now())
+        void flush(true)
+      } else {
+        clock.show(performance.now())
+        if (clock.remaining(performance.now()) > 0) wait()
+      }
+    }
+    if (document.visibilityState === 'visible') {
+      clock.show(performance.now())
+      if (clock.remaining(performance.now()) > 0) wait()
+    } else clock.hide(performance.now())
     const onPageHide = () => void flush(true)
-    document.addEventListener('visibilitychange', onHide)
+    document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', onPageHide)
     return () => {
-      document.removeEventListener('visibilitychange', onHide)
+      clearTimeout(wake)
+      document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
       // On exit: send what is left, then refresh everything that shows progress.
       void flush(false).then(() => {
@@ -107,7 +132,7 @@ export function useProgressSaver(bookId: number) {
       const release = holdOpen(bookId)
       void inFlight.current.finally(release).catch(() => {})
     }
-  }, [bookId, flush, qc])
+  }, [bookId, flush, qc, clock])
 
   return { report, hold }
 }
